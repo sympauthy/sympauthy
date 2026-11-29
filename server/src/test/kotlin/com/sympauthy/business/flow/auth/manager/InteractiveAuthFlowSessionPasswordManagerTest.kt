@@ -37,6 +37,7 @@ import io.mockk.junit5.MockKExtension
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -215,6 +216,28 @@ class InteractiveAuthFlowSessionPasswordManagerTest {
         assertSame(session, result)
         assertTrue(metrics.pointsOrEmpty(AUTHENTICATION_ATTEMPTS).isEmpty(), "a retried sign-up creates nothing")
     }
+
+    @Test
+    fun `signUpWithClaimsAndPassword - Refuses while password sign-up is disabled, before creating the account`() =
+        runTest {
+            val session = mockk<OnGoingInteractiveFlowSession> { every { userId } returns null }
+            every { manager.signUpEnabled } returns false
+
+            val exception = assertThrows<BusinessException> {
+                manager.signUpWithClaimsAndPassword(
+                    session = session,
+                    unfilteredUpdates = listOf(claimUpdate("email", login)),
+                    password = password,
+                    observedRequest = observedRequestOf()
+                )
+            }
+
+            assertEquals("flow.password.sign_up.disabled", exception.detailsId)
+            assertFalse(exception.recoverable)
+            coVerify(exactly = 0) { oauth2Manager.fetchOAuth2(any()) }
+            coVerify(exactly = 0) { userManager.createUser(any()) }
+            coVerify(exactly = 0) { passwordManager.createPassword(any(), any()) }
+        }
 
     @Test
     fun `signInWithPassword - Normal sign-in establishes identity and skips the re-authentication branch`() = runTest {
