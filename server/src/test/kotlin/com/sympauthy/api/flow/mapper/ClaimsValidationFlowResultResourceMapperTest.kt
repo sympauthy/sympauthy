@@ -20,6 +20,7 @@ class ClaimsValidationFlowResultResourceMapperTest {
         userId = UUID.randomUUID(),
         media = ValidationCodeMedia.SMS,
         reasons = listOf(ValidationCodeReason.PHONE_NUMBER_CLAIM),
+        recipient = "+33600000000",
         sessionId = UUID.randomUUID(),
         creationDate = LocalDateTime.of(2026, 1, 1, 10, 0),
         resendDate = LocalDateTime.of(2026, 1, 1, 10, 1),

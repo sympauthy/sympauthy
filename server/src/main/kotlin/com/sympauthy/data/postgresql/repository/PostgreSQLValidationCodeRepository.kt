@@ -19,8 +19,8 @@ interface PostgreSQLValidationCodeRepository : ValidationCodeRepository {
     @Query(
         """
         INSERT INTO validation_codes
-            (code, user_id, media, reasons, session_id, creation_date, resend_date, expiration_date)
-        VALUES (:code, :userId, :media, :reasons, :sessionId, :creationDate, :resendDate, :expirationDate)
+            (code, user_id, media, reasons, recipient, session_id, creation_date, resend_date, expiration_date)
+        VALUES (:code, :userId, :media, :reasons, :recipient, :sessionId, :creationDate, :resendDate, :expirationDate)
         ON CONFLICT (session_id, code) DO NOTHING
         """
     )
@@ -29,6 +29,7 @@ interface PostgreSQLValidationCodeRepository : ValidationCodeRepository {
         userId: UUID,
         media: String,
         @TypeDef(type = DataType.STRING_ARRAY) reasons: Array<String>,
+        recipient: String,
         sessionId: UUID,
         creationDate: LocalDateTime,
         resendDate: LocalDateTime?,

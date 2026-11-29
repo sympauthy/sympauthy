@@ -64,12 +64,12 @@ class ValidationCodeGeneratorTest {
         every { generator.getResendDate(any()) } returns null
         coEvery {
             validationCodeRepository.insertUnlessCodeHeld(
-                "000345", any(), any(), any(), sessionId, any(), any(), any()
+                "000345", any(), any(), any(), any(), sessionId, any(), any(), any()
             )
         } returns 0
         coEvery {
             validationCodeRepository.insertUnlessCodeHeld(
-                "000678", any(), any(), any(), sessionId, any(), any(), any()
+                "000678", any(), any(), any(), "person@example.com", sessionId, any(), any(), any()
             )
         } returns 1
         coEvery { validationCodeRepository.findBySessionIdAndCode(sessionId, "000678") } returns stored
@@ -79,6 +79,7 @@ class ValidationCodeGeneratorTest {
             user = mockk { every { id } returns UUID.randomUUID() },
             session = session,
             media = ValidationCodeMedia.EMAIL,
+            recipient = "person@example.com",
             reasons = emptyList()
         )
 
@@ -92,7 +93,7 @@ class ValidationCodeGeneratorTest {
         every { generator.getExpirationDate(session, any()) } returns LocalDateTime.MAX
         every { generator.getResendDate(any()) } returns null
         coEvery {
-            validationCodeRepository.insertUnlessCodeHeld(any(), any(), any(), any(), any(), any(), any(), any())
+            validationCodeRepository.insertUnlessCodeHeld(any(), any(), any(), any(), any(), any(), any(), any(), any())
         } returns 0
 
         val exception = assertThrows<BusinessException> {
@@ -100,13 +101,14 @@ class ValidationCodeGeneratorTest {
                 user = mockk { every { id } returns UUID.randomUUID() },
                 session = session,
                 media = ValidationCodeMedia.EMAIL,
+                recipient = "person@example.com",
                 reasons = emptyList()
             )
         }
 
         assertEquals("validationcode.every_draw_held", exception.detailsId)
         coVerify(exactly = ValidationCodeGenerator.MAX_ATTEMPTS) {
-            validationCodeRepository.insertUnlessCodeHeld(any(), any(), any(), any(), any(), any(), any(), any())
+            validationCodeRepository.insertUnlessCodeHeld(any(), any(), any(), any(), any(), any(), any(), any(), any())
         }
     }
 

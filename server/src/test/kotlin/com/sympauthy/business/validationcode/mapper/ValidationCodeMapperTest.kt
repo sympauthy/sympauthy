@@ -36,6 +36,7 @@ class ValidationCodeMapperTest {
         assertEquals(sessionId, code.sessionId)
         assertEquals(ValidationCodeMedia.SMS, code.media)
         assertEquals(listOf(ValidationCodeReason.PHONE_NUMBER_CLAIM), code.reasons)
+        assertEquals("+33600000000", code.recipient)
     }
 
     @Test
@@ -72,6 +73,7 @@ class ValidationCodeMapperTest {
             userId = userId,
             media = media,
             reasons = reasons,
+            recipient = "+33600000000",
             sessionId = sessionId,
             creationDate = LocalDateTime.now(),
             resendDate = null,

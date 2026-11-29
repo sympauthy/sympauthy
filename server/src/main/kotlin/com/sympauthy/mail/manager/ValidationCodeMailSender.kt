@@ -1,6 +1,5 @@
 package com.sympauthy.mail.manager
 
-import com.sympauthy.business.claim.model.CollectedClaim
 import com.sympauthy.business.user.model.User
 import com.sympauthy.business.validationcode.manager.ValidationCodeMediaSender
 import com.sympauthy.business.validationcode.model.ValidationCode
@@ -32,18 +31,16 @@ class ValidationCodeMailSender(
 
     override suspend fun sendValidationCode(
         user: User,
-        collectedClaim: CollectedClaim,
         validationCode: ValidationCode
     ) {
-        val email = collectedClaim.value?.toString()
-        require(collectedClaim.claim.id == media.claim && !email.isNullOrBlank()) {
-            "${this::class.simpleName} requires a ${media.claim} claim as parameter."
+        require(validationCode.media == media) {
+            "${this::class.simpleName} requires a code sent through $media."
         }
 
         mailQueue.send(
             mail = Mail.CLAIM_VALIDATION,
             locale = Locale.US,
-            receiver = email,
+            receiver = validationCode.recipient,
             parameters = mapOf("code" to validationCode.code),
             maxAge = Duration.between(LocalDateTime.now(), validationCode.expirationDate)
         )

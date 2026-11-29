@@ -7,6 +7,7 @@ CREATE TABLE validation_codes
     session_id      uuid      NOT NULL,
     media           text      NOT NULL,
     reasons         text array NOT NULL,
+    recipient       text      NOT NULL,
 
     creation_date   timestamp NOT NULL,
     resend_date     timestamp,

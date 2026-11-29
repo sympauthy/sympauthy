@@ -80,6 +80,7 @@ class ValidationCodeManagerTest {
         }
         val collectedEmailClaim = mockk<CollectedClaim> {
             every { claim } returns emailClaim
+            every { value } returns "person@example.com"
         }
 
         senders.add(sender)
@@ -92,7 +93,7 @@ class ValidationCodeManagerTest {
         val resultSender = result[EMAIL]
         assertNotNull(resultSender)
         assertSame(EMAIL, resultSender?.media)
-        assertSame(collectedEmailClaim, resultSender?.collectedClaim)
+        assertEquals("person@example.com", resultSender?.recipient)
         assertSame(sender, resultSender?.sender)
     }
 
@@ -126,6 +127,27 @@ class ValidationCodeManagerTest {
     }
 
     @Test
+    fun `getSenderByMediaMap - Throws exception if collected claim holds no value`() {
+        val sender = mockk<ValidationCodeMediaSender> {
+            every { media } returns EMAIL
+            every { enabled } returns true
+        }
+        val collectedEmailClaim = mockk<CollectedClaim> {
+            every { claim.id } returns EMAIL.claim
+            every { value } returns null
+        }
+
+        senders.add(sender)
+
+        assertThrowsLocalizedException("validationcode.missing_claim") {
+            manager.getSenderByMediaMap(
+                medias = setOf(EMAIL),
+                collectedClaims = listOf(collectedEmailClaim)
+            )
+        }
+    }
+
+    @Test
     fun `queueRequiredValidationCodes - Generate codes for each reasons and send them through associated medias`() =
         runTest {
             val reason = EMAIL_CLAIM
@@ -140,9 +162,9 @@ class ValidationCodeManagerTest {
                 every { userId } returns mockUserId
             }
             val sender = mockk<ValidationCodeMediaSender>()
-            val senderClaimTuple = ValidationCodeManager.SenderClaimTuple(
+            val senderRecipientTuple = ValidationCodeManager.SenderRecipientTuple(
                 media = EMAIL,
-                collectedClaim = collectedClaim,
+                recipient = "person@example.com",
                 sender = sender
             )
             val validationCode = mockk<ValidationCode> {
@@ -154,19 +176,19 @@ class ValidationCodeManagerTest {
                     medias = setOf(EMAIL),
                     collectedClaims = listOf(collectedClaim)
                 )
-            } returns mapOf(EMAIL to senderClaimTuple)
+            } returns mapOf(EMAIL to senderRecipientTuple)
             coEvery {
                 validationCodeGenerator.generateValidationCode(
                     user = user,
                     session = session,
                     media = EMAIL,
+                    recipient = "person@example.com",
                     reasons = listOf(reason)
                 )
             } returns validationCode
             coEvery {
                 sender.sendValidationCode(
                     user = user,
-                    collectedClaim = collectedClaim,
                     validationCode = validationCode
                 )
             } returns Unit
@@ -290,11 +312,13 @@ class ValidationCodeManagerTest {
         }
         val claimCodeEntity = mockk<ValidationCodeEntity>()
         val claimCode = mockk<ValidationCode> {
+            every { recipient } returns "person@example.com"
             every { reasons } returns listOf(EMAIL_CLAIM)
             every { creationDate } returns LocalDateTime.now().minusMinutes(2)
         }
         val resetCodeEntity = mockk<ValidationCodeEntity>()
         val resetCode = mockk<ValidationCode> {
+            every { recipient } returns "person@example.com"
             every { reasons } returns listOf(RESET_PASSWORD)
         }
         coEvery { validationCodeRepository.findBySessionIdAndMedia(sessionId, EMAIL.name) } returns listOf(
@@ -306,11 +330,47 @@ class ValidationCodeManagerTest {
         val result = manager.findLatestCodeSentByMediaDuringSession(
             session = session,
             media = EMAIL,
+            recipient = "person@example.com",
             reasons = listOf(EMAIL_CLAIM),
             includesExpired = true
         )
 
         assertSame(claimCode, result)
+    }
+
+    @Test
+    fun `findLatestCodeSentByMediaDuringSession - Passes over a later code sent to another value`() = runTest {
+        val sessionId = UUID.randomUUID()
+        val session = mockk<InteractiveFlowSession> {
+            every { id } returns sessionId
+        }
+        val currentCodeEntity = mockk<ValidationCodeEntity>()
+        val currentCode = mockk<ValidationCode> {
+            every { recipient } returns "person@example.com"
+            every { reasons } returns listOf(EMAIL_CLAIM)
+            every { creationDate } returns LocalDateTime.now().minusMinutes(2)
+        }
+        val otherCodeEntity = mockk<ValidationCodeEntity>()
+        val otherCode = mockk<ValidationCode> {
+            every { recipient } returns "other@example.com"
+            every { reasons } returns listOf(EMAIL_CLAIM)
+            every { creationDate } returns LocalDateTime.now()
+        }
+        coEvery { validationCodeRepository.findBySessionIdAndMedia(sessionId, EMAIL.name) } returns listOf(
+            currentCodeEntity, otherCodeEntity
+        )
+        every { validationCodeMapper.toValidationCode(currentCodeEntity) } returns currentCode
+        every { validationCodeMapper.toValidationCode(otherCodeEntity) } returns otherCode
+
+        val result = manager.findLatestCodeSentByMediaDuringSession(
+            session = session,
+            media = EMAIL,
+            recipient = "person@example.com",
+            reasons = listOf(EMAIL_CLAIM),
+            includesExpired = true
+        )
+
+        assertSame(currentCode, result)
     }
 
     @Test
@@ -339,7 +399,7 @@ class ValidationCodeManagerTest {
 
         assertFalse(result.refreshed)
         assertSame(validationCode, result.validationCode)
-        coVerify(exactly = 0) { validationCodeGenerator.generateValidationCode(mockk(), mockk(), mockk(), mockk()) }
+        coVerify(exactly = 0) { validationCodeGenerator.generateValidationCode(any(), any(), any(), any(), any()) }
     }
 
     @Test

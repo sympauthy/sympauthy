@@ -24,9 +24,7 @@ import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK
 import io.mockk.impl.annotations.SpyK
 import io.mockk.junit5.MockKExtension
-import io.mockk.just
 import io.mockk.mockk
-import io.mockk.runs
 import io.mockk.slot
 import io.opentelemetry.api.OpenTelemetry
 import kotlinx.coroutines.flow.flowOf
@@ -371,19 +369,46 @@ class CollectedClaimManagerTest {
     }
 
     @Test
-    fun `validateClaims - Date every claim it verifies with one instant`() = runTest {
+    fun `markClaimsVerified - Date every claim it verifies with one instant`() = runTest {
         val user = committedUser()
         val emailDate = slot<LocalDateTime>()
         val phoneDate = slot<LocalDateTime>()
 
-        coEvery { collectedClaimRepository.updateClaimsToVerified(user.id, EMAIL_CLAIM, capture(emailDate)) } just runs
+        every { claimValueMapper.toEntity("ada@example.com") } returns "\"ada@example.com\""
         coEvery {
-            collectedClaimRepository.updateClaimsToVerified(user.id, PHONE_NUMBER_CLAIM, capture(phoneDate))
-        } just runs
+            collectedClaimRepository.updateClaimsToVerified(
+                user.id, EMAIL_CLAIM, "\"ada@example.com\"", capture(emailDate)
+            )
+        } returns 1
+        coEvery {
+            collectedClaimRepository.updateClaimsToVerified(
+                user.id, PHONE_NUMBER_CLAIM, "\"ada@example.com\"", capture(phoneDate)
+            )
+        } returns 0
 
-        manager.validateClaims(user, listOf(mockEmailClaim(), mockk { every { id } returns PHONE_NUMBER_CLAIM }))
+        manager.markClaimsVerified(
+            user,
+            listOf(mockEmailClaim(), mockk { every { id } returns PHONE_NUMBER_CLAIM }),
+            "ada@example.com"
+        )
 
         assertEquals(emailDate.captured, phoneDate.captured)
+    }
+
+    @Test
+    fun `markClaimsVerified - Answer whether a claim still held the value`() = runTest {
+        val user = committedUser()
+
+        every { claimValueMapper.toEntity("ada@example.com") } returns "\"ada@example.com\""
+        coEvery {
+            collectedClaimRepository.updateClaimsToVerified(user.id, EMAIL_CLAIM, "\"ada@example.com\"", any())
+        } returns 1
+        assertTrue(manager.markClaimsVerified(user, listOf(mockEmailClaim()), "ada@example.com"))
+
+        coEvery {
+            collectedClaimRepository.updateClaimsToVerified(user.id, EMAIL_CLAIM, "\"ada@example.com\"", any())
+        } returns 0
+        assertFalse(manager.markClaimsVerified(user, listOf(mockEmailClaim()), "ada@example.com"))
     }
 
     @Test

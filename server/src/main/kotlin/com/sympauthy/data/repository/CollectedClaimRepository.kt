@@ -26,23 +26,20 @@ interface CollectedClaimRepository : CoroutineCrudRepository<CollectedClaimEntit
     suspend fun findMaxCollectionDateByUserId(userId: UUID): LocalDateTime?
 
     /**
-     * Set verified on a collected [claim] for a given user (identified by [userId]) and date the verification
-     * [verificationDate]. If the verified is already at true, the verification date will not be updated to keep
-     * the original date.
+     * Set verified on a collected [claim] for a given user (identified by [userId]) where it still holds [value],
+     * date the verification [verificationDate], and answer how many rows that verified. If the verified is already
+     * at true, the verification date will not be updated to keep the original date.
+     *
+     * [value] is compared as stored, so a row written since the caller read it is left alone by the statement
+     * itself rather than by a read made before it. Each dialect spells the statement for itself: H2 reserves
+     * `value` and reads the column only in the backticks its migration declares it in, which PostgreSQL refuses.
      */
-    @Query(
-        """
-        UPDATE collected_claims SET
-        verification_date = CASE WHEN verified IS TRUE THEN verification_date ELSE :verificationDate END,
-        verified = TRUE
-        WHERE user_id = :userId and claim = :claim
-        """
-    )
     suspend fun updateClaimsToVerified(
         userId: UUID,
         claim: String,
+        value: String,
         verificationDate: LocalDateTime
-    )
+    ): Int
 
     /**
      * Promote every claim the account [userId] owns and the interactive flow session

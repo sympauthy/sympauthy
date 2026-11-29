@@ -117,10 +117,11 @@ class InteractiveAuthFlowSessionClaimValidationManager(
      *
      * This method will:
      * - If there is no claim that requires a validation, then this method returns null.
-     * - If a [ValidationCode] has been previously sent, then this method does not send a new code
-     * and return the latest generated [ValidationCode] (even if it is expired).
+     * - If a [ValidationCode] has been previously sent to the value the claim holds, then this method does not send
+     * a new code and return the latest generated [ValidationCode] (even if it is expired).
      * - Otherwise, send a validation code to the [user] using the provided [media] to validate claims collected by this
-     * authorization server.
+     * authorization server. A code sent to a value the claim held before is not one sent to this one, so a value
+     * written since the last code is sent one of its own.
      *
      * The claims are the audience's, the one the session's authorization is for, read through the flow's own
      * half of the ACL, per [ConsentAwareCollectedClaimManager.findByUserIdAndCollectedInFlow], so the code
@@ -145,10 +146,13 @@ class InteractiveAuthFlowSessionClaimValidationManager(
             collectedClaims = collectedClaims
         ).filter { it.media == media }
         if (reasons.isEmpty()) return null
+        // A reason is only ever found for a claim holding a value.
+        val recipient = validationCodeManager.getRecipientOrNull(media, collectedClaims) ?: return null
 
         val existingCode = validationCodeManager.findLatestCodeSentByMediaDuringSession(
             session = session,
             media = media,
+            recipient = recipient,
             reasons = validationCodeReasons,
             includesExpired = true
         )
@@ -170,8 +174,9 @@ class InteractiveAuthFlowSessionClaimValidationManager(
      * their [ValidationCode.resendDate]. A null [ValidationCode.resendDate] correspond to a never expiring code.
      *
      * The claims it resends against are the ones [getOrSendValidationCode] sent against, and it asks the same
-     * question of them: both halves of the step answer from one set and one rule, rather than the send
-     * narrowing and the resend not. A medium with nothing left to prove resends nothing — without that, a
+     * questions of them: both halves of the step answer from one set and one rule, rather than the send
+     * narrowing and the resend not. The code it refreshes is the latest sent to the value the claim holds, and a
+     * medium with nothing left to prove resends nothing — without that, a
      * value cleared between the send and the resend reaches
      * [ValidationCodeMediaSender][com.sympauthy.business.validationcode.manager.ValidationCodeMediaSender]
      * with no address on it.
@@ -181,19 +186,6 @@ class InteractiveAuthFlowSessionClaimValidationManager(
         user: User,
         media: ValidationCodeMedia
     ): ResendResult {
-        val existingCode = validationCodeManager.findLatestCodeSentByMediaDuringSession(
-            session = session,
-            media = media,
-            reasons = validationCodeReasons,
-            includesExpired = true,
-        )
-        if (existingCode == null || !validationCodeManager.canBeRefreshed(existingCode)) {
-            return ResendResult(
-                resent = false,
-                validationCode = existingCode,
-            )
-        }
-
         val oauth2 = oauth2Manager.fetchOAuth2(session)
         val client = oauth2Manager.getClient(oauth2)
         val audience = client.audience
@@ -202,6 +194,23 @@ class InteractiveAuthFlowSessionClaimValidationManager(
             client = client,
             consentedScopes = oauth2.consentedScopes ?: emptyList()
         )
+
+        val existingCode = validationCodeManager.getRecipientOrNull(media, collectedClaims)?.let { recipient ->
+            validationCodeManager.findLatestCodeSentByMediaDuringSession(
+                session = session,
+                media = media,
+                recipient = recipient,
+                reasons = validationCodeReasons,
+                includesExpired = true,
+            )
+        }
+        if (existingCode == null || !validationCodeManager.canBeRefreshed(existingCode)) {
+            return ResendResult(
+                resent = false,
+                validationCode = existingCode,
+            )
+        }
+
         val hasReasonForMedia = getReasonsToSendValidationCode(audience, collectedClaims)
             .any { it.media == media }
         if (!hasReasonForMedia) {
@@ -246,10 +255,18 @@ class InteractiveAuthFlowSessionClaimValidationManager(
         }
 
         val claims = matchingValidationCode.reasons.mapNotNull(this::getClaimValidatedBy)
-        collectedClaimManager.validateClaims(
+        val verified = collectedClaimManager.markClaimsVerified(
             user = user,
-            claims = claims
+            claims = claims,
+            value = matchingValidationCode.recipient
         )
+        // A code proves the value it reached, so one sent to a value the claim no longer holds proves nothing.
+        if (!verified) {
+            throw recoverableBusinessExceptionOf(
+                detailsId = "flow.claim_validation.invalid_code",
+                descriptionId = "description.flow.claim_validation.invalid_code"
+            )
+        }
     }
 
     /**

@@ -41,6 +41,14 @@ class ValidationCode(
     val reasons: List<ValidationCodeReason>,
 
     /**
+     * The value this code was sent to: the address of a mail, the number of an SMS.
+     *
+     * **A code proves this value and no other.** Entering it verifies a claim only while the claim still holds
+     * it, since a claim written since the code was sent holds a value no code of the session reached.
+     */
+    val recipient: String,
+
+    /**
      * Identifier of the interactive flow session that requested a validation.
      */
     val sessionId: UUID,
