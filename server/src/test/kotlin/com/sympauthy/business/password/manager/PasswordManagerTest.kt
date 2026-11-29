@@ -123,6 +123,22 @@ class PasswordManagerTest {
         assertEquals("flow.password.too_short", exception.detailsId)
     }
 
+    @Test
+    fun `normalizePasswordOrNull - Compose a letter typed with a combining accent`() {
+        assertEquals(COMPOSED, manager.normalizePasswordOrNull(DECOMPOSED))
+        assertEquals(COMPOSED, manager.normalizePasswordOrNull(COMPOSED))
+    }
+
+    @Test
+    fun `normalizePasswordOrNull - Keep a character only alike another`() {
+        assertEquals("\uFF23r\u00E8me", manager.normalizePasswordOrNull("\uFF23r\u00E8me"))
+    }
+
+    @Test
+    fun `normalizePasswordOrNull - Answer null for a password holding an unassigned code point`() {
+        assertNull(manager.normalizePasswordOrNull("cr\u00E8me\u0378"))
+    }
+
     private suspend fun hashPassword(password: String?) =
         manager.hashPassword(password, missingDetailsId = MISSING, missingDescriptionId = "description.$MISSING")
 
@@ -152,6 +168,45 @@ class PasswordManagerTest {
         assertEquals("flow.password.too_short", exception.detailsId)
         verify(exactly = 0) { randomGenerator.generate(any()) }
         coVerify(exactly = 0) { hashGenerator.hash(any(), any(), any()) }
+    }
+
+    @Test
+    fun `hashPassword - Refuse an unassigned code point before the rules and before drawing a salt`() =
+        runTest {
+            val exception = assertThrows<BusinessException> {
+                hashPassword("a\u0378")
+            }
+
+            assertEquals("flow.password.unassigned_code_point", exception.detailsId)
+            assertEquals("description.flow.password.unassigned_code_point", exception.descriptionId)
+            assertTrue(exception.recoverable)
+            verify(exactly = 0) { uncheckedAuthConfig.byPassword }
+            verify(exactly = 0) { randomGenerator.generate(any()) }
+        }
+
+    @Test
+    fun `hashPassword - Hold the rules to the length of the normal form`() = runTest {
+        givenPasswordRules(PasswordRule.MinLength(15))
+
+        val exception = assertThrows<BusinessException> {
+            hashPassword("e\u0301".repeat(14))
+        }
+
+        assertEquals("flow.password.too_short", exception.detailsId)
+    }
+
+    @Test
+    fun `hashPassword - Hash the normal form of the password`() = runTest {
+        givenPasswordRules(PasswordRule.MinLength(15))
+        val salt = byteArrayOf(1)
+        val hash = byteArrayOf(2)
+        every { uncheckedAdvancedConfig.hashConfig } returns mockk { every { saltLengthInBytes } returns 1 }
+        every { randomGenerator.generate(1) } returns salt
+        coEvery { hashGenerator.hash("\u00E9".repeat(15), salt, PasswordHashGenerator.CREATE) } returns hash
+
+        val hashed = hashPassword("e\u0301".repeat(15))
+
+        assertSame(hash, hashed.hash)
     }
 
     @Test
@@ -223,6 +278,23 @@ class PasswordManagerTest {
     }
 
     @Test
+    fun `findMatchingPasswordIdOrNull - Compare the normal form of the password typed`() = runTest {
+        val matching = stored(UUID.randomUUID(), hash = 2)
+        coEvery { passwordRepository.findByUserId(user.id) } returns listOf(matching)
+        coEvery { hashGenerator.hash(COMPOSED, any(), PasswordHashGenerator.VERIFY) } returns byteArrayOf(2)
+
+        assertEquals(matching.id, manager.findMatchingPasswordIdOrNull(user, DECOMPOSED))
+    }
+
+    @Test
+    fun `findMatchingPasswordIdOrNull - Return null for an unassigned code point, whatever is stored`() =
+        runTest {
+            assertNull(manager.findMatchingPasswordIdOrNull(user, "typed\u0378"))
+            coVerify(exactly = 0) { passwordRepository.findByUserId(any()) }
+            coVerify(exactly = 0) { hashGenerator.hash(any(), any(), any()) }
+        }
+
+    @Test
     fun `findMatchingPasswordIdOrNull - Return null where only an expired password matches`() = runTest {
         val expired = stored(UUID.randomUUID(), hash = 2, expirationDate = now().minusDays(1))
         coEvery { passwordRepository.findByUserId(user.id) } returns listOf(expired)
@@ -275,5 +347,7 @@ class PasswordManagerTest {
 
     private companion object {
         const val MISSING = "flow.password.reset.missing_password"
+        const val COMPOSED = "cr\u00E8me br\u00FBl\u00E9e au caf\u00E9"
+        const val DECOMPOSED = "cre\u0300me bru\u0302le\u0301e au cafe\u0301"
     }
 }

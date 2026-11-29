@@ -314,6 +314,8 @@ class ResetPasswordController(
                 responseCode = "400",
                 description = FLOW_STATE_BAD_REQUEST_DESCRIPTION +
                     "\n- `flow.password.reset.missing_password`: `password` is absent or blank.\n" +
+                    "- `flow.password.unassigned_code_point`: `password` holds a character the Unicode version " +
+                    "of this server does not assign.\n" +
                     "- `flow.password.too_short`: `password` is shorter than its `min_length` rule.\n" +
                     "- `flow.password.too_long`: `password` is longer than its `max_length` rule.\n" +
                     BODY_BAD_REQUEST_DESCRIPTION

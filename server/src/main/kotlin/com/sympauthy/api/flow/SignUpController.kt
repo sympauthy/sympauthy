@@ -156,6 +156,8 @@ class SignUpController(
                     "invitation, and the flow was started without one.\n" +
                     "- `flow.password.sign_up.missing_claim`: an identifier claim has no value.\n" +
                     "- `flow.password.sign_up.missing_password`: `password` is absent or blank.\n" +
+                    "- `flow.password.unassigned_code_point`: `password` holds a character the Unicode version " +
+                    "of this server does not assign.\n" +
                     "- `flow.password.too_short`: `password` is shorter than its `min_length` rule.\n" +
                     "- `flow.password.too_long`: `password` is longer than its `max_length` rule.\n" +
                     "- `flow.password.sign_up.existing`: another user already holds one of the identifier claim " +

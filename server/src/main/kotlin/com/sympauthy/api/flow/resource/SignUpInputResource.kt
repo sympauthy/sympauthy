@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.media.Schema
 class SignUpInputResource(
     @get:Schema(
         description = "Password of the user to create, held to the `password_rules` the sign-up step publishes. " +
+            "It is stored in Unicode Normalization Form C (NFC), so two spellings of one text are one password. " +
             "When absent, the request is refused with `flow.password.sign_up.missing_password`."
     )
     val password: String?

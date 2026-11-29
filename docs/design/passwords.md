@@ -1,11 +1,48 @@
 # Passwords
 
 A password is one credential an account may hold, and the only one the person chooses themselves
-rather than being issued. This document covers what a chosen password is held to, where
-that is checked and where it is not, and how a person who forgot theirs resets it from the sign-in
-step. How a password checked at sign-in becomes an authentication, and what the tokens it leads to
+rather than being issued. This document covers the form a password is compared in, what a chosen
+password is held to, where that is checked and where it is not, and how a person who forgot theirs
+resets it from the sign-in step. How a password checked at sign-in becomes an authentication, and what the tokens it leads to
 carry, is [security](security.md); the steps a person goes through are [the interactive
 flow](interactive-flow.md).
+
+## Two spellings of one text are one password
+
+**Every password the server hashes or checks is first put into Unicode Normalization Form C
+(NFC).** Unicode spells many letters two ways — `é` is one code point, U+00E9, or an `e` followed by
+the combining accent U+0301 — and a keyboard, an input method or a paste picks one without the
+person knowing which. Sign-up, [the reset's choice step](#a-forgotten-password) and sign-in,
+re-authentication included, each normalise the password before hashing it, as [NIST SP
+800-63B](https://pages.nist.gov/800-63-4/sp800-63b.html) (rev. 4, §3.1.1.2) asks, so a person who
+signed up from one device signs in from another whatever spelling each sends. A password of ASCII
+alone is already in NFC, and unchanged.
+
+**Normalisation is always on, and no key turns it off.** Nothing imports password hashes from
+another system, so no deployment holds a hash that only the unnormalised password would match.
+[The design FAQ](design-faq.md#is-a-password-normalised-before-it-is-hashed-and-to-which-form)
+holds the shapes that lost.
+
+**The form is canonical composition, and never compatibility composition.** NFKC would also merge
+characters that are only alike — a full-width `Ｃ` with `C`, the ligature `ﬁ` with `fi`, a
+superscript `²` with `2` — which a person may have chosen as distinct. NIST names NFC, and so does
+[RFC 8265](https://www.rfc-editor.org/rfc/rfc8265#section-4.2)'s OpaqueString profile for
+passwords.
+
+**A password holding a code point the server's Unicode version leaves unassigned is refused where
+it is chosen**, with `flow.password.unassigned_code_point` at sign-up and at the reset's choice step
+alike, and the person stays on the step. The normalisation NIST names is UAX #15's [process for
+stabilized strings](https://www.unicode.org/reports/tr15/#Normalization_Process_for_Stabilized_Strings),
+which aborts on such a code point: a later Unicode version can assign it as a combining mark
+that NFC reorders or composes with its neighbour, and a password stored today would stop matching
+its own hash once the server runs on that version. The version is the one the server's runtime
+carries, so a character newer than it — a recent emoji, most likely — is refused until the server
+runs on a version assigning it.
+
+**At sign-in, a password holding an unassigned code point matches nothing, whatever the account
+stores**, and is refused with `flow.password.sign_in.invalid`, as [every other miss
+is](telemetry.md#what-an-authorization-server-counts): the process aborts before there is anything
+to hash.
 
 ## What a chosen password is held to
 
@@ -22,8 +59,10 @@ FAQ](design-faq.md#what-is-a-chosen-password-held-to) holds the shapes that lost
 one, what a password holds is bounded by [the size of a
 request](../standards/api-standard.md#verbs-and-status-codes). A password longer than the maximum is
 refused rather than cut, so nobody is signed up with a password other than the one they typed. A
-length counts Unicode code points, as NIST has it: 😀 counts once though it takes two UTF-16 units,
-and a letter followed by a combining accent counts twice.
+length counts Unicode code points, as NIST has it, and counts them in [the normal
+form](#two-spellings-of-one-text-are-one-password), since that is the password stored: 😀 counts
+once though it takes two UTF-16 units, an `e` typed with a combining accent counts once, as the `é`
+it composes into, and a letter followed by an accent it has no composed form with counts twice.
 
 **The minimum ships in the `default` environment, and the comment on the key says why it is the
 value it is.** It is required, as [every shipped default
@@ -36,18 +75,22 @@ step](#a-forgotten-password) check them; signing in does not. A password already
 signing in after a deployment tightens its rules, since refusing it there would lock out a person
 who did nothing.
 
-**A blank password is refused at both steps, before the length rules are asked.** A password absent,
+**A blank password is refused at both steps, before anything else is asked of it.** A password absent,
 empty or of nothing but whitespace is `flow.password.sign_up.missing_password` at sign-up and
 `flow.password.reset.missing_password` at the reset. Sign-in refuses a blank password before looking
 up an account, so one accepted at sign-up would make an account whose password can never sign it in.
 Refusing whitespace alone departs from NIST, which says a verifier should accept the space
-character, for that reason.
+character, for that reason. A blank password is blank in either form, so the check reads the one
+typed.
+
+**An unassigned code point is refused after a blank password and before the length rules**, at both
+steps.
 
 **A sign-up breaking several refusals is answered with the first of them**, in this order: an
 identifier value its claim refuses, a sign-up the audience does not allow, a missing identifier
-claim, a blank password, a password the length rules refuse, and a taken identifier. The length
-rules come before the identifier is looked up, so a refused password says nothing of which accounts
-exist. A post repeated on a session that has already signed up creates nothing, and is answered
+claim, a blank password, a password holding an unassigned code point, a password the length rules
+refuse, and a taken identifier. The password's checks come before the identifier is looked up, so a
+refused password says nothing of which accounts exist. A post repeated on a session that has already signed up creates nothing, and is answered
 before any of them but the first, which is asked as the request is read.
 
 **A password the rules refuse is answered under the code of the rule it broke, and the person stays
@@ -56,7 +99,7 @@ the reset, and recoverable, as [the exception
 standard](../standards/exception-code-standard.md#the-question-that-tells-the-business-failures-apart)
 has it for something the caller can send differently. Both steps publish the rules in force as
 `password_rules`, [as codes a page words](interactive-flow.md#writing-a-step-endpoint), so a page
-can check a password before it is sent; the sign-in step publishes none, since a page holding a
+can check a password before it is sent, putting it into NFC first; the sign-in step publishes none, since a page holding a
 sign-in password to them would refuse one the server still accepts.
 
 ## A forgotten password
@@ -123,8 +166,10 @@ completing at once leave one password rather than both.
 ## What implements it
 
 **`PasswordManager.hashPassword` is how a chosen password reaches storage, and `PasswordRule` is
-what the rules are.** It refuses a blank password under the code of the step choosing it, holds the
-rest to the rules and hashes it, so no step stores a password it did not refuse blank. Sign-up
+what the rules are.** It refuses a blank password under the code of the step choosing it, puts the
+rest into NFC, refusing one holding an unassigned code point, holds that form to the rules and
+hashes it, so no step stores a password it did not check. `findMatchingPasswordIdOrNull` compares
+the same form at sign-in, and `normalizePasswordOrNull` is the one place either is computed. Sign-up
 hashes before it looks the identifier up, so a taken identifier takes as long to answer as a free
 one. The configuration builds the list of rules once, in the order a password is checked against it.
 
@@ -142,9 +187,16 @@ for all of them.
 **It does not check a chosen password against breached or common passwords.** NIST asks a verifier
 to, and [the rules](#what-a-chosen-password-is-held-to) hold a password to its length alone.
 
-**It does not normalise a password's Unicode before hashing it.** Two spellings of one accented
-letter are two passwords, and a person typing the same word on two keyboards may be told it is
-wrong.
+**It does not apply RFC 8265's other rules for passwords.** A space other than U+0020 is not mapped
+to it, and a control character is not refused: [the normal
+form](#two-spellings-of-one-text-are-one-password) is the only thing done to a password before it is
+hashed.
+
+**It does not publish the server's Unicode version.** A page checking a password before sending it
+cannot tell which code points the server leaves unassigned, and learns of one from the refusal.
+
+**It does not record the form a stored password was hashed in, nor rehash one at sign-in.** Every
+password is hashed in NFC, and nothing released holds one hashed otherwise.
 
 **It does not force the change of a password known to be compromised.** Nothing marks a password
 that way, and a person whose password leaked replaces it through [a reset](#a-forgotten-password)

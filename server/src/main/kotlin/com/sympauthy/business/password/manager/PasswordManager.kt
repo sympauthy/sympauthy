@@ -17,6 +17,7 @@ import jakarta.inject.Singleton
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import java.text.Normalizer
 import java.time.LocalDateTime.now
 import java.util.*
 
@@ -36,11 +37,27 @@ class PasswordManager(
     fun getPasswordRules(): List<PasswordRule> = uncheckedAuthConfig.orThrow().byPassword.passwordRules
 
     /**
+     * Return [password] in Unicode Normalization Form C, or null where it holds a code point the Unicode version of
+     * the runtime leaves unassigned.
+     *
+     * This is the normalization process for stabilized strings of UAX #15 §12.1, which refuses an unassigned code
+     * point: a later Unicode version may assign it as a combining mark that NFC reorders or composes, and a password
+     * hashed under this version would then stop matching its own hash. See `docs/design/passwords.md`.
+     */
+    internal fun normalizePasswordOrNull(password: String): String? {
+        if (password.codePoints().anyMatch { Character.getType(it) == Character.UNASSIGNED.toInt() }) {
+            return null
+        }
+        return Normalizer.normalize(password, Normalizer.Form.NFC)
+    }
+
+    /**
      * Throw where [password] breaks one of [getPasswordRules], with the recoverable failure of the first it breaks:
      * `flow.password.too_short` or `flow.password.too_long`.
      *
-     * A length counts Unicode code points, so a character outside the Basic Multilingual Plane counts once although
-     * it takes two UTF-16 units.
+     * A length counts the Unicode code points of [password] as it is handed over, so a character outside the Basic
+     * Multilingual Plane counts once although it takes two UTF-16 units. A caller holds a chosen password to the
+     * rules once [normalizePasswordOrNull] has normalised it, since that form is the one stored.
      */
     internal fun validatePassword(password: String) {
         val length = password.codePointCount(0, password.length)
@@ -73,10 +90,14 @@ class PasswordManager(
     /**
      * Hash the [password] a person chose under a salt of its own, as it would be stored, without storing it.
      *
+     * The password hashed is [password] in Unicode Normalization Form C, as [normalizePasswordOrNull] answers it, so
+     * that two spellings of one text are one password.
+     *
      * Throws the recoverable [missingDetailsId], described by [missingDescriptionId], where [password] is absent or
-     * blank: each step choosing a password refuses one under a code of its own. Throws whatever [validatePassword]
-     * refuses it with otherwise. Both refusals come before any salt is drawn, so a password the rules refuse costs
-     * no hash.
+     * blank: each step choosing a password refuses one under a code of its own. Throws the recoverable
+     * `flow.password.unassigned_code_point` where it holds a code point [normalizePasswordOrNull] refuses, and
+     * whatever [validatePassword] refuses its normal form with otherwise. Every refusal comes before any salt is
+     * drawn, so a password refused costs no hash.
      */
     suspend fun hashPassword(
         password: String?,
@@ -88,11 +109,16 @@ class PasswordManager(
         if (password.isNullOrBlank()) {
             throw recoverableBusinessExceptionOf(detailsId = missingDetailsId, descriptionId = missingDescriptionId)
         }
-        validatePassword(password)
+        val normalizedPassword = normalizePasswordOrNull(password)
+            ?: throw recoverableBusinessExceptionOf(
+                detailsId = "flow.password.unassigned_code_point",
+                descriptionId = "description.flow.password.unassigned_code_point"
+            )
+        validatePassword(normalizedPassword)
 
         val hashConfig = uncheckedAdvancedConfig.orThrow().hashConfig
         val salt = randomGenerator.generate(hashConfig.saltLengthInBytes)
-        val hashedPassword = hashGenerator.hash(password, salt, PasswordHashGenerator.CREATE)
+        val hashedPassword = hashGenerator.hash(normalizedPassword, salt, PasswordHashGenerator.CREATE)
         return HashedPassword(salt = salt, hash = hashedPassword)
     }
 
@@ -162,10 +188,14 @@ class PasswordManager(
     /**
      * Return the identifier of the non-expired password stored for the [user] that [password] matches, or null
      * where it matches none.
+     *
+     * [password] is compared in Unicode Normalization Form C, the form [hashPassword] stores. One holding a code
+     * point [normalizePasswordOrNull] refuses has no normal form to compare, and matches nothing whatever is stored.
      */
     suspend fun findMatchingPasswordIdOrNull(user: User, password: String): UUID? = coroutineScope {
+        val normalizedPassword = normalizePasswordOrNull(password) ?: return@coroutineScope null
         val usable = passwordRepository.findByUserId(user.id).filter { it.isUsable() }
-        usable.map { async { isPasswordMatching(it, password) } }
+        usable.map { async { isPasswordMatching(it, normalizedPassword) } }
             .let { awaitAll(*it.toTypedArray()) }
             .zip(usable)
             .firstOrNull { (matching, _) -> matching }
