@@ -121,9 +121,9 @@ security-context:
     providers: [ ]
 ```
 
-**A comment sits on what it explains and not on the block above it.** The retention beside that key
-needs no comment — six months is a number an operator changes — and a comment written over the whole
-domain would have read as explaining it too.
+**A comment sits on what it explains and not on the block above it.** The one on `geo` explains the
+empty list of providers, and written over the whole domain it would have read as explaining the
+retention beside it too.
 
 **A file shipping an environment says what the environment is and how to turn it on**, at its top.
 That is the preset naming itself, rather than a key documenting itself.
