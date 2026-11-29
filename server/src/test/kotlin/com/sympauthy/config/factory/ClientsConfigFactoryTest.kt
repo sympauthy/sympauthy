@@ -91,6 +91,7 @@ class ClientsConfigFactoryTest {
         allowedRedirectUris: List<String>? = null,
         returnUri: String? = null,
         allowedReturnUris: List<String>? = null,
+        allowedPostLogoutRedirectUris: List<String>? = null,
         allowedScopes: Set<EnabledScope>? = null,
         defaultScopes: List<EnabledScope>? = null
     ): ClientTemplate {
@@ -103,6 +104,7 @@ class ClientsConfigFactoryTest {
             allowedRedirectUris = allowedRedirectUris,
             returnUri = returnUri,
             allowedReturnUris = allowedReturnUris,
+            allowedPostLogoutRedirectUris = allowedPostLogoutRedirectUris,
             allowedScopes = allowedScopes,
             defaultScopes = defaultScopes,
             authorizationWebhook = null
@@ -538,6 +540,23 @@ class ClientsConfigFactoryTest {
         val client = (result as EnabledClientsConfig).clients.single()
         assertEquals("https://app.example.com/account", client.returnUri)
         assertEquals(listOf("myapp://account"), client.allowedReturnUris)
+    }
+
+    @Test
+    fun `provideClients - Client inherits the post-logout redirect URIs of its template`() = runTest {
+        passGrantTypesThrough()
+        val factory = factory(
+            clientTemplate(
+                id = "default",
+                allowedGrantTypes = setOf(GrantType.CLIENT_CREDENTIALS),
+                allowedPostLogoutRedirectUris = listOf("https://app.example.com/signed-out")
+            )
+        )
+
+        val result = factory.provideClients(listOf(clientProperties(id = "my-app", secret = "secret"))).first()
+
+        val client = (result as EnabledClientsConfig).clients.single()
+        assertEquals(listOf("https://app.example.com/signed-out"), client.allowedPostLogoutRedirectUris)
     }
 
     @Test

@@ -146,6 +146,7 @@ class ClientsConfigValidator(
             allowedRedirectUris = allowedRedirectUris!!,
             returnUri = parsed.returnUri,
             allowedReturnUris = parsed.allowedReturnUris.orEmpty(),
+            allowedPostLogoutRedirectUris = parsed.allowedPostLogoutRedirectUris.orEmpty(),
             allowedScopes = allowedScopes,
             defaultScopes = defaultScopes,
             authorizationWebhook = authorizationWebhook

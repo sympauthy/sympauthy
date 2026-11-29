@@ -160,6 +160,15 @@ class IdTokenGeneratorTest {
     }
 
     @Test
+    fun `generateIdToken - Claim the grant it is issued under as its sid`() = runTest {
+        val grant = grant()
+
+        val claimsSet = issue(grant)
+
+        assertEquals(grant.id.toString(), claimsSet.getStringClaim("sid"))
+    }
+
+    @Test
     fun `generateIdToken - Claim the moment the grant records the person proved a credential`() = runTest {
         val claimsSet = issue(grant())
 

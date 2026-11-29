@@ -25,7 +25,8 @@ and `GrantType` are the authority on what is.
 
 **A code goes only to a URL declared to receive one.** A flow a client started [returns the
 person](interactive-flow.md#how-a-session-hands-the-person-back) to a page compared the same way,
-against the client's return URIs, and neither list is ever read for the other. A page that was not
+against the client's return URIs, and [a logout](grants.md#how-a-person-signs-out-of-a-client)
+against its post-logout redirect URIs; no list is ever read for another. A page that was not
 built to exchange a code would leave one in its URL, where the browser history and the `Referer`
 header can expose it.
 
@@ -494,6 +495,9 @@ carries this challenge beside the others the door's expression names. A read is 
 **An id token names the access token it was issued beside**, as the `at_hash` claim of OpenID
 Connect Core §3.1.3.6. A third-party provider's id token is held to the same claim by the same
 computation, so the rule this server enforces and the rule it obeys cannot drift apart.
+
+**An id token names the grant it was issued under**, as the `sid` [a logout finds the grant
+by](grants.md#how-a-person-signs-out-of-a-client).
 
 **An id token is issued only for a grant carrying `openid`**, at the authorization-code exchange and
 at the refresh alike. A grant that never asked for OpenID Connect is a plain OAuth 2.0 one, and

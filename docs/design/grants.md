@@ -57,10 +57,10 @@ FAQ](design-faq.md#does-a-grant-outlive-its-client) argues the alternatives.
 ## How a revocation reaches a grant
 
 **Every revocation revokes grants, never a single token.** An administrator revoking the grants a
-request names, a consent revoked, an authorization code replayed, a password reset and a client's
-call to the revocation endpoint each name the grants they reach, and every token under them stops
-working at once. A revocation almost always means everything an authorization was issued, and that
-is one row however often its client refreshed.
+request names, a consent revoked, an authorization code replayed, a password reset, a client's call
+to the revocation endpoint and a person signing out of a client each name the grants they reach, and
+every token under them stops working at once. A revocation almost always means everything an
+authorization was issued, and that is one row however often its client refreshed.
 
 **The revocation endpoint revokes the grant of whichever token it is given**, a refresh token or an
 access token. RFC 7009 §2.1 lets a server revoke the refresh token when it is presented an access
@@ -134,6 +134,49 @@ grants therefore counts the ones it took out of service, and repeating it finds 
 
 **An administrator's revocation answers how many grants it revoked.** A grant is what was taken out
 of service, and how many tokens stood under one depends only on how often its client refreshed.
+
+## How a person signs out of a client
+
+**A client signs a person out by sending them to the logout endpoint with an id token it holds, and
+the grant that id token was issued under is revoked.** That is OpenID Connect RP-Initiated Logout
+1.0. This server [keeps no session of its own between
+authorizations](oauth2-authorization.md#what-this-document-does-not-settle), so there is no provider
+session to end: what a person is signed in to is a grant, and a logout is a revocation like every
+other. It revokes that one grant. The person's other grants, on the same client or another, stay
+live, as a phone signed out leaves the laptop signed in; a person wanting everything withdrawn
+revokes their consent. [The design FAQ](design-faq.md#what-does-a-logout-end) holds the reaches that
+lost.
+
+**An id token names the grant it was issued under as `sid`.** That is how a logout finds the grant,
+whatever the age of the id token: the token's own row is [collected minutes after it
+expires](#what-is-collected), and the grant outlives it for as long as its refresh token does. An id
+token issued before `sid` was claimed names no grant, and is refused as a hint; the next refresh
+issues one that does. [The design
+FAQ](design-faq.md#how-does-an-id-token-name-its-grant-to-a-logout) holds the lookup that lost.
+
+**The id token is required, and it is the only proof asked for.** Without one nothing says which
+grant or which person is signing out, so a request carrying none is refused rather than read as
+ending nothing. With one, the person is never asked to confirm: whoever holds an id token of a grant
+can sign the person out of it, which is accepted for the reason [the holder of a public client's
+access token](#how-a-revocation-reaches-a-grant) is. Its signature and its issuer are checked and
+its expiry is not, since a client that has not refreshed lately still holds the id token of a live
+grant. [The design FAQ](design-faq.md#does-a-logout-ask-the-person-to-confirm-it) weighs the
+confirmations that lost.
+
+**The page the person is sent to is required too, and is one the client registered.** A logout names
+its `post_logout_redirect_uri`, and the client the id token was issued to must list it under
+`allowed-post-logout-redirect-uris`, compared as [a redirect URI
+is](security.md#the-protocol-surfaces). The specification makes it optional and has the provider
+show a page of its own when it is absent; this server's pages are a separate application a flow
+drives, and a logout has no flow, so every logout ends on a page of the client's.
+[The design FAQ](design-faq.md#is-post_logout_redirect_uri-required) holds the pages that lost.
+
+**A refused logout is answered, never redirected, and revokes nothing.** A missing or foreign id
+token, a client the configuration no longer declares, a `client_id` other than the one the id token
+names and a URL the client does not list are each a `400` with `invalid_request`, since a redirect
+to a URL this server could not check is the open redirect the list exists to prevent. A grant that
+is no longer live, or already collected, leaves nothing to revoke, and the person is sent to the
+client's page all the same.
 
 ## How long a grant lives
 
@@ -296,6 +339,11 @@ would hand a client revoking its own token a lock over every one of them — [th
 FAQ](design-faq.md#does-revoking-a-grant-lock-the-accounts-of-the-grants-exchanged-from-it) holds
 what that weighed.
 
+**`LogoutManager` is the logout.** It checks the id token against the key id tokens are signed
+with, without reading its expiry, resolves the client it names, checks the URL through
+`ClientRedirectUriManager`, and only then revokes the grant `sid` names through `GrantManager`.
+`sid` is a generated claim like `auth_time`, which `IdTokenGenerator` writes.
+
 **`GrantStatus` is where a grant stands, and `GrantManager` reads it.** A grant is live when it
 passes the condition every revocation in `GrantRepository` writes under, read at the same moment,
 so a grant listed live is one a revocation then would take out of service. The rest is read off the
@@ -322,9 +370,9 @@ grant keeps beside it — see [telemetry](telemetry.md#the-requests-of-one-flow-
 until it expires, and one replaced by a refresh is not refused afterwards, so a refresh token that
 leaked is not recognised as a replay when the thief and the client both use it.
 
-**It does not show a grant to the client it was opened for.** The OpenID Grant Management API, which
-puts a grant's identifier on the wire for a client to query and revoke, is not served; the name
-leaves room for it.
+**It shows a client nothing of its grant but the identifier.** An id token carries it as `sid`, and
+the OpenID Grant Management API, which would let a client query and revoke a grant by it, is not
+served; the name leaves room for it.
 
 **It does not keep a record of revocations.** A revoked grant is deleted on the next run, and with
 it who revoked it and when; an audit trail is a gap

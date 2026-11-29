@@ -65,6 +65,14 @@ data class Client(
     val allowedReturnUris: List<String> = emptyList(),
 
     /**
+     * The URIs a logout request may name as its `post_logout_redirect_uri`, compared as [allowedRedirectUris]
+     * are. Empty where the configuration declares none, and every logout of this client is then refused.
+     *
+     * Never read for [allowedRedirectUris] nor they for it — see `docs/design/security.md`.
+     */
+    val allowedPostLogoutRedirectUris: List<String> = emptyList(),
+
+    /**
      * Set of [EnabledScope] that can be issued to a token request by this [Client].
      * When null, all scopes are allowed.
      */

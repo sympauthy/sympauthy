@@ -2,6 +2,7 @@ package com.sympauthy.business.client.manager
 
 import com.sympauthy.business.client.model.Client
 import com.sympauthy.business.exception.BusinessException
+import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import io.micronaut.http.HttpStatus.BAD_REQUEST
 import jakarta.inject.Singleton
@@ -10,10 +11,11 @@ import java.net.URISyntaxException
 
 /**
  * Validates the URLs a request asks to send a person back to against what a [Client] declared: the OAuth2
- * `redirect_uri` of an authorization against its redirect URIs, and the `return_uri` of a flow a client or an
- * administrator started against its return URIs.
+ * `redirect_uri` of an authorization against its redirect URIs, the `return_uri` of a flow a client or an
+ * administrator started against its return URIs, and the `post_logout_redirect_uri` of a logout against its
+ * post-logout redirect URIs.
  *
- * The two lists are never read for each other, as `docs/design/security.md` has it.
+ * No list is ever read for another, as `docs/design/security.md` has it.
  */
 @Singleton
 class ClientRedirectUriManager {
@@ -103,6 +105,43 @@ class ClientRedirectUriManager {
             )
         }
         return parsedReturnUri
+    }
+
+    /**
+     * Parses [uncheckedPostLogoutRedirectUri] and checks it against [Client.allowedPostLogoutRedirectUris],
+     * compared as a redirect URI is, returning the validated [URI].
+     *
+     * Throws a [BusinessException], since the URL is the request's own to correct:
+     * - `client.post_logout_redirect_uri.missing` where the request names none. OpenID Connect RP-Initiated
+     *   Logout 1.0 §2 makes it optional, and this server requires it: see `docs/design/grants.md`.
+     * - `client.post_logout_redirect_uri.invalid` where the URL cannot be parsed.
+     * - `client.post_logout_redirect_uri.not_allowed` where the client does not declare it.
+     */
+    fun parseRequestedPostLogoutRedirectUri(
+        client: Client,
+        uncheckedPostLogoutRedirectUri: String?
+    ): URI {
+        if (uncheckedPostLogoutRedirectUri.isNullOrBlank()) {
+            throw businessExceptionOf("client.post_logout_redirect_uri.missing")
+        }
+        val postLogoutRedirectUri = try {
+            URI(uncheckedPostLogoutRedirectUri)
+        } catch (e: URISyntaxException) {
+            throw businessExceptionOf(
+                "client.post_logout_redirect_uri.invalid",
+                "post_logout_redirect_uri" to uncheckedPostLogoutRedirectUri,
+                "message" to (e.message ?: ""),
+                throwable = e
+            )
+        }
+        if (!matchesAllowedRedirectUri(uncheckedPostLogoutRedirectUri, client.allowedPostLogoutRedirectUris)) {
+            throw businessExceptionOf(
+                "client.post_logout_redirect_uri.not_allowed",
+                "post_logout_redirect_uri" to uncheckedPostLogoutRedirectUri,
+                "clientId" to client.id
+            )
+        }
+        return postLogoutRedirectUri
     }
 
     /**

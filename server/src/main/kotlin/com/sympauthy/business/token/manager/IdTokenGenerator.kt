@@ -112,6 +112,8 @@ class IdTokenGenerator(
                 // https://openid.net/specs/openid-connect-basic-1_0.html#IDToken
                 audience(listOf(grant.clientId))
                 subject(generatedClaimsManager.computeSubject(userId))
+                // What an `id_token_hint` names its grant by once this token's own row has been collected.
+                claim(OpenIdConnectClaimId.SID, grant.id.toString())
                 issueTime(Date.from(issueDate.toInstant(ZoneOffset.UTC)))
                 expirationDate?.let { expirationTime(Date.from(it.toInstant(ZoneOffset.UTC))) }
                 nonce?.let { claim("nonce", it) }

@@ -505,6 +505,114 @@ rationale above wants one.
 
 ---
 
+### What does a logout end?
+
+**Decision:** The one grant the id token sent as `id_token_hint` was issued under.
+
+**Options considered:**
+
+- **The grant of the id token** — what the revocation endpoint revokes for a token of it.
+- **Every grant of the person on the client the id token names.**
+- **Every grant of the person**, on every client — a sign-out of everything this server issued them.
+
+**Rationale:**
+
+A person signing out of a client on their phone is signing that phone out. Their laptop holds
+another grant of the same client, opened by another authorization, and a logout reaching it would
+sign out a device nobody touched — the reason [an administrator's
+revocation](grants.md#what-an-administrator-sees-of-a-grant) names grants rather than people. Every
+grant of the person is a global sign-out, which a provider keeping a session offers because its
+session spans the clients; this server keeps none, and the consent revocation already withdraws
+everything an audience holds for a person who wants that.
+
+---
+
+### How does an id token name its grant to a logout?
+
+**Decision:** Every id token claims `sid`, the identifier of the grant it was issued under, and a
+logout revokes the grant `sid` names.
+
+**Options considered:**
+
+- **`sid`, the grant's identifier** — the claim OpenID Connect Front-Channel and Back-Channel Logout
+  define for the session an id token belongs to.
+- **The id token's own `jti`**, looked up among the stored tokens for the grant it was issued under.
+
+**Rationale:**
+
+A token's row is [collected a few minutes after it expires](grants.md#what-is-collected), and an id
+token lives an hour unless a deployment says otherwise. A client that has not refreshed for longer —
+a page left open overnight — would send an id token whose row is gone, and the lookup would find no
+grant, end nothing and say so to nobody, while the refresh token beside it stayed live. The grant
+outlives every id token issued under it for as long as its refresh token does, so the claim naming
+it is what reaches it.
+
+What `sid` costs is a grant's identifier on the wire, which [the
+grants](grants.md#what-this-document-does-not-settle) had kept off it. It names a session the client
+already holds, and lets it do nothing the id token does not, so the deferral ends for the identifier
+alone. An id token issued before the claim names no grant and is refused as a hint, until the next
+refresh issues one that does.
+
+---
+
+### Does a logout ask the person to confirm it?
+
+**Decision:** No. A logout carries the id token of the grant it ends as `id_token_hint`, a request
+without one is refused, and the id token is the only proof asked for.
+
+**Options considered:**
+
+- **Confirm every logout** — a purpose of the interactive flow, and a page of the flow asking the
+  person to approve signing out.
+- **Confirm only a logout without `id_token_hint`**, and end one with a valid hint at once — what
+  Keycloak and Auth0 do.
+- **Require `id_token_hint`, and confirm nothing** — what Okta does.
+
+**Rationale:**
+
+RP-Initiated Logout 1.0 §2 has the provider ask the person when it cannot verify the request came
+from them. A provider keeping a session asks so that a link nobody followed cannot end the session
+its cookie names. This server keeps none, so the case those providers confirm — a request without a
+hint — names no grant and no person here, and a confirmed logout would end nothing. The client
+would be redirected believing the person signed out while every token it holds stayed live, so the
+request is refused instead.
+
+With a hint, a confirmation would ask the person to approve what the id token already proves, and
+none of the providers surveyed asks then. Whoever holds the id token can therefore sign the person
+out of its grant, which is accepted as it is for [the holder of a public client's access
+token](#does-revoking-an-access-token-revoke-the-refresh-token-beside-it): the holder reads nothing
+and acts as nobody, and the person signs in again.
+
+---
+
+### Is `post_logout_redirect_uri` required?
+
+**Decision:** Yes. A logout without it is refused with `invalid_request`, and one with it is sent
+there once it matches a URL the client lists under `allowed-post-logout-redirect-uris`.
+
+**Options considered:**
+
+- **Required**, the person always ending on a page of the client's.
+- **Optional, answered with a `200` and no page.**
+- **Optional, with every logout an interactive flow session** — a refusal sent to the flow's error
+  page, and a logout naming no URL to a page of the flow saying the person is signed out.
+
+**Rationale:**
+
+The specification makes the parameter optional and has the provider show a page of its own when it
+is absent. This server has no page of its own: [the sign-in pages are a separate
+application](../index.md#goals) driven by a flow, and a logout asks the person nothing, so there is
+no step for a flow to run. Making every logout a session for the sake of an error page and a
+closing page would build a purpose with no step, a page in that application, and a session per
+logout, to serve a client's integration mistakes and a URL it chose not to send. A `200` with no
+page would leave the person in front of a blank one.
+
+Requiring the URL is stricter than the specification, and a client omitting it is refused rather
+than shown a page. The client is the one that knows what to show a person who has just signed out of
+it, and every logout then ends there.
+
+---
+
 ### Is a revoked grant kept?
 
 **Decision:** No. The job collecting expired tokens deletes a revoked grant, with its tokens, on

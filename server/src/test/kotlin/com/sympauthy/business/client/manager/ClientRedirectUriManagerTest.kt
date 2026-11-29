@@ -207,6 +207,51 @@ class ClientRedirectUriManagerTest {
         assertTrue(exception.recoverable)
     }
 
+    @Test
+    fun `parseRequestedPostLogoutRedirectUri - Accepts an allowed post-logout redirect URI`() {
+        val client = postLogoutClient()
+
+        assertEquals(
+            URI("https://example.com/signed-out"),
+            manager.parseRequestedPostLogoutRedirectUri(client, "https://example.com/signed-out")
+        )
+    }
+
+    @Test
+    fun `parseRequestedPostLogoutRedirectUri - Refuses with missing when the request names none`() {
+        val client = postLogoutClient()
+        val exception = assertThrows<BusinessException> {
+            manager.parseRequestedPostLogoutRedirectUri(client, " ")
+        }
+        assertEquals("client.post_logout_redirect_uri.missing", exception.detailsId)
+    }
+
+    @Test
+    fun `parseRequestedPostLogoutRedirectUri - Refuses with invalid a URI that cannot be read`() {
+        val client = postLogoutClient()
+        val exception = assertThrows<BusinessException> {
+            manager.parseRequestedPostLogoutRedirectUri(client, "://not-valid")
+        }
+        assertEquals("client.post_logout_redirect_uri.invalid", exception.detailsId)
+    }
+
+    @Test
+    fun `parseRequestedPostLogoutRedirectUri - Refuses a URI declared only as a redirect URI`() {
+        val client = postLogoutClient(allowedRedirectUris = listOf("https://example.com/callback"))
+        val exception = assertThrows<BusinessException> {
+            manager.parseRequestedPostLogoutRedirectUri(client, "https://example.com/callback")
+        }
+        assertEquals("client.post_logout_redirect_uri.not_allowed", exception.detailsId)
+    }
+
+    private fun postLogoutClient(
+        allowedRedirectUris: List<String> = emptyList()
+    ) = mockk<Client> {
+        every { id } returns "app"
+        every { allowedPostLogoutRedirectUris } returns listOf("https://example.com/signed-out")
+        every { this@mockk.allowedRedirectUris } returns allowedRedirectUris
+    }
+
     private fun returnClient(
         returnUri: String? = "https://example.com/account",
         allowedReturnUris: List<String> = emptyList(),

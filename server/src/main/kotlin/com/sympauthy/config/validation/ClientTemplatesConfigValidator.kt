@@ -61,6 +61,7 @@ class ClientTemplatesConfigValidator(
             allowedRedirectUris = parsed.allowedRedirectUris,
             returnUri = parsed.returnUri,
             allowedReturnUris = parsed.allowedReturnUris,
+            allowedPostLogoutRedirectUris = parsed.allowedPostLogoutRedirectUris,
             allowedScopes = allowedScopes,
             defaultScopes = defaultScopes,
             authorizationWebhook = authorizationWebhook

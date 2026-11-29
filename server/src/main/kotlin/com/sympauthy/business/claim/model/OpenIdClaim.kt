@@ -71,6 +71,17 @@ enum class GeneratedOpenIdConnectClaim(
             ClaimPublicationPlace.DISCOVERY
         ),
         computedPerAccount = false
+    ),
+
+    /**
+     * The grant an id token was issued under, which is the client's session with the person and the one an
+     * `id_token_hint` names to the logout endpoint. Nothing gates it on consent. See `docs/design/grants.md`.
+     */
+    SESSION_ID(
+        id = OpenIdConnectClaimId.SID,
+        dataType = ClaimDataType.STRING,
+        publishedIn = setOf(ClaimPublicationPlace.ID_TOKEN, ClaimPublicationPlace.DISCOVERY),
+        computedPerAccount = false
     );
 
     /**
@@ -138,6 +149,14 @@ object OpenIdConnectClaimId {
     const val AUTH_TIME = "auth_time"
 
     /**
+     * The session an id token belongs to, which OpenID Connect Front-Channel Logout §3 and Back-Channel
+     * Logout §2.1 define. This server's is the identifier of the grant the token was issued under.
+     *
+     * **A deployment may not declare a claim under this name**, for the reason [AUTH_TIME] gives.
+     */
+    const val SID = "sid"
+
+    /**
      * The composite claim OpenID Connect Core §5.1.1 defines, whose members are the claims of
      * [ClaimGroup.ADDRESS] rather than claims of their own, and [FORMATTED] the one member no claim
      * carries.
@@ -176,7 +195,7 @@ object OpenIdConnectClaimId {
     const val COUNTRY = "country"
 
     val ALL: Set<String> = setOf(
-        AUTH_TIME, SUB, NAME, GIVEN_NAME, FAMILY_NAME, MIDDLE_NAME, NICKNAME,
+        AUTH_TIME, SID, SUB, NAME, GIVEN_NAME, FAMILY_NAME, MIDDLE_NAME, NICKNAME,
         PREFERRED_USERNAME, PROFILE, PICTURE, WEBSITE, EMAIL, EMAIL_VERIFIED,
         GENDER, BIRTHDATE, ZONEINFO, LOCALE, PHONE_NUMBER, PHONE_NUMBER_VERIFIED,
         UPDATED_AT, STREET_ADDRESS, LOCALITY, REGION, POSTAL_CODE, COUNTRY

@@ -4,6 +4,7 @@ import com.sympauthy.api.protocol.oauth2.AuthorizeController.Companion.OAUTH2_AU
 import com.sympauthy.api.protocol.oauth2.IntrospectionController.Companion.OAUTH2_INTROSPECTION_ENDPOINT
 import com.sympauthy.api.protocol.oauth2.RevokeController.Companion.OAUTH2_REVOKE_ENDPOINT
 import com.sympauthy.api.protocol.oauth2.TokenController.Companion.OAUTH2_TOKEN_ENDPOINT
+import com.sympauthy.api.protocol.openid.OpenIdLogoutController.Companion.OPENID_LOGOUT_ENDPOINT
 import com.sympauthy.api.protocol.openid.OpenIdUserInfoController.Companion.OPENID_USERINFO_ENDPOINT
 import com.sympauthy.api.protocol.openid.discovery.PublicKeySetController.Companion.OPENID_JWKS_ENDPOINT
 import com.sympauthy.api.protocol.openid.resource.OpenIdConfigurationResource
@@ -102,6 +103,8 @@ class OpenIdConfigurationController(
             revocationEndpointAuthMethodsSupported = listOf("client_secret_basic", "client_secret_post", "none"),
             introspectionEndpoint = urlsConfig.getUri(OAUTH2_INTROSPECTION_ENDPOINT).toString(),
             introspectionEndpointAuthMethodsSupported = listOf("client_secret_basic", "client_secret_post"),
+            endSessionEndpoint = urlsConfig.getUri(OPENID_LOGOUT_ENDPOINT).toString(),
+            frontchannelLogoutSupported = false,
             scopesSupported = scopes,
             responseTypesSupported = ResponseType.entries.map { it.wireName },
             responseModesSupported = listOf("query"),

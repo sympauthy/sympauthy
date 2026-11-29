@@ -54,16 +54,16 @@ their score — consent gates disclosure, and says nothing about whose the value
 
 ### A generated claim
 
-**A generated claim is computed, not collected, and is neither kind.** `sub`, `updated_at` and
-`auth_time` are answered by this server rather than from a row, belong to every audience, and are
-written by nobody. A key written on one is refused at startup, and [the design
+**A generated claim is computed, not collected, and is neither kind.** `sub`, `updated_at`,
+`auth_time` and `sid` are answered by this server rather than from a row, belong to every audience,
+and are written by nobody. A key written on one is refused at startup, and [the design
 FAQ](design-faq.md#why-is-a-key-written-on-a-generated-claim-refused-rather-than-applied-or-ignored)
 says why refusing beat applying or ignoring it.
 
 **What they share is where the value comes from, not who it is about.** `sub` and `updated_at`
 describe the account and are answered for a person wherever this server is asked about one.
-`auth_time` describes a single authorization, so there is no value to answer for a person in the
-abstract, and the surfaces that list what is known about somebody leave it out rather than
+`auth_time` and `sid` describe a single authorization, so there is no value to answer for a person
+in the abstract, and the surfaces that list what is known about somebody leave it out rather than
 answering null for everybody.
 
 ## Who may read and write a claim
@@ -565,14 +565,15 @@ refused at startup.** Advertising a name no client could ever obtain a value for
 list prevented by construction, and it survives as a rule about the file rather than as a
 consequence of one.
 
-**A generated claim's places are recorded rather than configured.** `sub`, `updated_at` and
-`auth_time` are computed rather than collected, so no place reads them out of the claims it filters
-— the id token claims the subject and the authentication time itself, the `/userinfo` mapper
-computes what it answers, and the access token and the introspection response state `auth_time` out
-of the authorization. The enum states where each one arrives all the same, because that is the truth
-an operator is owed off the administration API and what the discovery document is answered from:
-`sub` reaches both channels and the document, `updated_at` `/userinfo` and the document, and
-`auth_time` the id token, the access token, the introspection response and the document.
+**A generated claim's places are recorded rather than configured.** `sub`, `updated_at`,
+`auth_time` and `sid` are computed rather than collected, so no place reads them out of the claims
+it filters — the id token claims the subject, the authentication time and its grant itself, the
+`/userinfo` mapper computes what it answers, and the access token and the introspection response
+state `auth_time` out of the authorization. The enum states where each one arrives all the same,
+because that is the truth an operator is owed off the administration API and what the discovery
+document is answered from: `sub` reaches both channels and the document, `updated_at` `/userinfo`
+and the document, `auth_time` the id token, the access token, the introspection response and the
+document, and `sid` the id token and the document.
 
 ### A channel a client may ask a claim into
 

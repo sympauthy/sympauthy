@@ -19,5 +19,11 @@ enum class GrantRevokedBy {
     /**
      * The grant was opened by proving a password the person has since replaced through a password reset.
      */
-    PASSWORD_RESET
+    PASSWORD_RESET,
+
+    /**
+     * The grant was revoked by the person signing out of its client, which sent them to the logout endpoint with
+     * an id token of the grant, OpenID Connect RP-Initiated Logout 1.0.
+     */
+    LOGOUT
 }
