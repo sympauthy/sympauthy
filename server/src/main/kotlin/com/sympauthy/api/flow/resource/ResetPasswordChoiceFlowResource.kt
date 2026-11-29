@@ -21,6 +21,13 @@ data class ResetPasswordChoiceFlowResource(
     @get:JsonProperty("login")
     val login: String? = null,
     @get:Schema(
+        name = "password_rules",
+        description = "Rules the new password is held to, `min_length` always among them. Absent when " +
+            "`redirect_url` is present."
+    )
+    @get:JsonProperty("password_rules")
+    val passwordRules: List<PasswordRuleResource>? = null,
+    @get:Schema(
         description = STEP_CLIENT_DESCRIPTION + " Absent too when `redirect_url` is present."
     )
     @get:JsonProperty("client")

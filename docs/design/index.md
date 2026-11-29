@@ -30,6 +30,8 @@ to change it, and why it was settled that way. The rules a change is held to are
 - **[Security](security.md)** — what each surface's gate does and does not protect, what a scope is
   allowed to mean, how a credential becomes an authentication, what a token carries and how it is
   checked, and when a person was last active.
+- **[Passwords](passwords.md)** — the credential a person chooses: the length it is held to, where
+  that is checked and where it is not, and how a forgotten one is reset from the sign-in step.
 - **[The security context](security-context.md)** — the address, the user agent and the location a
   request is believed to carry: which proxy a deployment names, what naming one promises and what it
   does not, and how long a place somebody signs in from is kept.

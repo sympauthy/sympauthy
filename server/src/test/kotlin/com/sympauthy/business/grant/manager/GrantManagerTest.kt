@@ -99,7 +99,7 @@ class GrantManagerTest {
         grant = GrantConfig(expiration = grantExpiration),
         identifierClaims = emptyList(),
         userMergingEnabled = false,
-        byPassword = ByPasswordConfig(enabled = false)
+        byPassword = ByPasswordConfig(enabled = false, passwordRules = emptyList())
     )
 
     /** Stub the save to answer the row it was given, with the identifier the database would have set. */

@@ -2,6 +2,7 @@ package com.sympauthy.business.flow.auth.manager
 
 import com.sympauthy.business.claim.manager.CollectedClaimManager
 import com.sympauthy.business.exception.BusinessException
+import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowPurpose
@@ -573,5 +574,22 @@ class InteractiveAuthFlowSessionPasswordResetManagerTest {
         assertSame(session, manager.choosePassword(session, flow, "new-s3cret"))
 
         coVerify(exactly = 0) { passwordManager.hashPassword(any()) }
+    }
+
+    @Test
+    fun `choosePassword - Records no password the rules refuse`() = runTest {
+        val passwordReset = reset(codeProvenDate = LocalDateTime.now())
+        every { session.userId } returns userId
+        coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns passwordReset
+        coEvery { passwordManager.hashPassword("short") } throws recoverableBusinessExceptionOf(
+            detailsId = "flow.password.too_short",
+            descriptionId = "description.flow.password.too_short",
+            "minLength" to "15"
+        )
+
+        val exception = assertThrows<BusinessException> { manager.choosePassword(session, flow, "short") }
+
+        assertEquals("flow.password.too_short", exception.detailsId)
+        coVerify(exactly = 0) { passwordResetManager.markPasswordChosen(any(), any(), any()) }
     }
 }

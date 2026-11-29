@@ -99,7 +99,7 @@ class MultipleIdentifierClaimsFeatureIT : AbstractSympauthyIT() {
 
         const val USERNAME = "ada.lovelace"
         const val OTHER_EMAIL = "grace@example.com"
-        const val OTHER_PASSWORD = "0therP@ssw0rd!"
+        const val OTHER_PASSWORD = "0therP@ssw0rd!!"
 
         val SCOPES = listOf("openid", "profile")
     }

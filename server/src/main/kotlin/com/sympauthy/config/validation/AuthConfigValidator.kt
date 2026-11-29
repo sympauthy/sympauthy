@@ -1,6 +1,7 @@
 package com.sympauthy.config.validation
 
 import com.sympauthy.business.claim.model.EnabledClaim
+import com.sympauthy.business.password.model.PasswordRule
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.exception.configExceptionOf
 import com.sympauthy.config.model.*
@@ -62,6 +63,8 @@ class AuthConfigValidator {
             )
         }
 
+        val passwordRules = validatePasswordRules(ctx, parsed)
+
         validatePositiveDuration(ctx, "$TOKEN_KEY.access-expiration", parsed.accessExpiration)
         validatePositiveDuration(ctx, "$TOKEN_KEY.id-expiration", parsed.idExpiration)
         validatePositiveDuration(ctx, "$TOKEN_KEY.refresh-expiration", parsed.refreshExpiration)
@@ -93,8 +96,50 @@ class AuthConfigValidator {
             identifierClaims = parsed.identifierClaims,
             userMergingEnabled = parsed.userMergingEnabled!!,
             byPassword = ByPasswordConfig(
-                enabled = parsed.byPasswordEnabled!!
+                enabled = parsed.byPasswordEnabled!!,
+                passwordRules = passwordRules
             )
+        )
+    }
+
+    /**
+     * Return the rules [parsed] holds a chosen password to, recording an error against each length key whose value
+     * is refused.
+     *
+     * `min-length` is accepted while password sign-in is off, because the `default` environment ships it, and
+     * `max-length` is refused there, because no environment does: `docs/standards/config-layer-code-standard.md`
+     * holds both rules.
+     */
+    private fun validatePasswordRules(ctx: ConfigParsingContext, parsed: ParsedAuthConfig): List<PasswordRule> {
+        val minLengthKey = "$BY_PASSWORD_KEY.min-length"
+        val maxLengthKey = "$BY_PASSWORD_KEY.max-length"
+        val minLength = parsed.byPasswordMinLength
+        val maxLength = parsed.byPasswordMaxLength
+
+        if (minLength != null && minLength < 1) {
+            ctx.addError(configExceptionOf(minLengthKey, "config.auth.by_password.min_length.not_positive"))
+        }
+        if (maxLength != null && maxLength < 1) {
+            ctx.addError(configExceptionOf(maxLengthKey, "config.auth.by_password.max_length.not_positive"))
+        }
+        val enabled = parsed.byPasswordEnabled == true
+        if (maxLength != null && !enabled) {
+            ctx.addError(configExceptionOf(maxLengthKey, "config.auth.by_password.max_length.unnecessary"))
+        }
+        if (enabled && minLength != null && maxLength != null && maxLength >= 1 && minLength > maxLength) {
+            ctx.addError(
+                configExceptionOf(
+                    minLengthKey,
+                    "config.auth.by_password.min_exceeds_max",
+                    "minLength" to "$minLength",
+                    "maxLength" to "$maxLength"
+                )
+            )
+        }
+
+        return listOfNotNull(
+            minLength?.let(PasswordRule::MinLength),
+            maxLength?.let(PasswordRule::MaxLength)
         )
     }
 }

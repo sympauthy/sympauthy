@@ -158,7 +158,7 @@ class IdentifierSpellingFeatureIT : AbstractSympauthyIT() {
         const val LOWERED_USERNAME = "ada.lovelace"
         const val SHOUTED_USERNAME = "ADA.LOVELACE"
 
-        const val OTHER_PASSWORD = "0therP@ssw0rd!"
+        const val OTHER_PASSWORD = "0therP@ssw0rd!!"
         const val OTHER_EMAIL = "grace@example.com"
 
         val SCOPES = listOf("openid", "email")

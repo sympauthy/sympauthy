@@ -1,8 +1,11 @@
 package com.sympauthy.business.password.manager
 
+import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.password.model.HashedPassword
+import com.sympauthy.business.password.model.PasswordRule
 import com.sympauthy.business.user.model.User
 import com.sympauthy.config.model.AdvancedConfig
+import com.sympauthy.config.model.AuthConfig
 import com.sympauthy.config.model.orThrow
 import com.sympauthy.data.model.PasswordEntity
 import com.sympauthy.data.repository.PasswordRepository
@@ -23,15 +26,43 @@ class PasswordManager(
     @Inject private val randomGenerator: RandomGenerator,
     @Inject private val passwordRepository: PasswordRepository,
     @Inject private val lockManager: LockManager,
-    @Inject private val uncheckedAdvancedConfig: AdvancedConfig
+    @Inject private val uncheckedAdvancedConfig: AdvancedConfig,
+    @Inject private val uncheckedAuthConfig: AuthConfig
 ) {
 
     /**
-     * Check if the [password] is valid against the rule defined in this authorization server configuration.
-     * Throws otherwise.
+     * The rules a password a person chooses is held to, as `auth.by-password` configures them.
+     */
+    fun getPasswordRules(): List<PasswordRule> = uncheckedAuthConfig.orThrow().byPassword.passwordRules
+
+    /**
+     * Throw where [password] breaks one of [getPasswordRules], with the recoverable failure of the first it breaks:
+     * `flow.password.too_short` or `flow.password.too_long`.
+     *
+     * A length counts Unicode code points, so a character outside the Basic Multilingual Plane counts once although
+     * it takes two UTF-16 units. A blank password is the caller's to refuse, with the code of the step choosing it.
      */
     fun validatePassword(password: String) {
-        // To be implemented
+        val length = password.codePointCount(0, password.length)
+        getPasswordRules().forEach { rule ->
+            when (rule) {
+                is PasswordRule.MinLength -> if (length < rule.value) {
+                    throw recoverableBusinessExceptionOf(
+                        detailsId = "flow.password.too_short",
+                        descriptionId = "description.flow.password.too_short",
+                        "minLength" to "${rule.value}"
+                    )
+                }
+
+                is PasswordRule.MaxLength -> if (length > rule.value) {
+                    throw recoverableBusinessExceptionOf(
+                        detailsId = "flow.password.too_long",
+                        descriptionId = "description.flow.password.too_long",
+                        "maxLength" to "${rule.value}"
+                    )
+                }
+            }
+        }
     }
 
     /**

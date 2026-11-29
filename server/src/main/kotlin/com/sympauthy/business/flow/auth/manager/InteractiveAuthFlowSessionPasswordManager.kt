@@ -198,13 +198,17 @@ open class InteractiveAuthFlowSessionPasswordManager(
      * allows: the step offers no password form then, and an account created anyway would hold a credential
      * sign-in refuses.
      *
+     * Throws the recoverable `flow.password.sign_up.missing_password` where [password] is absent or blank, and
+     * whatever [PasswordManager.validatePassword] refuses it with otherwise. The refusals are answered in the order
+     * `docs/design/passwords.md` gives them.
+     *
      * Recorded as a sign-up attempt, except a post that finds the session already signed up, which creates
      * nothing.
      */
     suspend fun signUpWithClaimsAndPassword(
         session: OnGoingInteractiveFlowSession,
         unfilteredUpdates: List<CollectedClaimUpdate>,
-        password: String,
+        password: String?,
         observedRequest: ObservedRequest
     ): InteractiveFlowSession {
         // Signing up ESTABLISHES identity, so it only runs while the session has none. A second post — a back
@@ -223,7 +227,7 @@ open class InteractiveAuthFlowSessionPasswordManager(
     private suspend fun signUp(
         session: OnGoingInteractiveFlowSession,
         unfilteredUpdates: List<CollectedClaimUpdate>,
-        password: String,
+        password: String?,
         observedRequest: ObservedRequest
     ): InteractiveFlowSession {
         val (updatedSession, passwordId) = createAccountWithClaimsAndPassword(session, unfilteredUpdates, password)
@@ -246,7 +250,7 @@ open class InteractiveAuthFlowSessionPasswordManager(
     internal open suspend fun createAccountWithClaimsAndPassword(
         session: OnGoingInteractiveFlowSession,
         unfilteredUpdates: List<CollectedClaimUpdate>,
-        password: String
+        password: String?
     ): Pair<OnGoingInteractiveFlowSession, UUID> {
         val oauth2 = oauth2Manager.fetchOAuth2(session)
         interactiveAuthFlowSessionManager.checkSignUpAllowed(oauth2, recoverable = true)
@@ -257,6 +261,14 @@ open class InteractiveAuthFlowSessionPasswordManager(
         val claimUpdates = claimUpdateMap.values.filterNotNull()
 
         checkForMissingClaims(claimUpdateMap)
+        // Sign-in refuses a blank password before looking up an account, so one accepted here would make an
+        // account whose password can never sign it in.
+        if (password.isNullOrBlank()) {
+            throw recoverableBusinessExceptionOf(
+                detailsId = "flow.password.sign_up.missing_password",
+                descriptionId = "description.flow.password.sign_up.missing_password"
+            )
+        }
         passwordManager.validatePassword(password)
         checkForConflictingUsers(claimUpdates)
 

@@ -5,6 +5,7 @@ import com.sympauthy.business.claim.manager.CollectedClaimManager
 import com.sympauthy.business.claim.model.CollectedClaimUpdate
 import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.exception.BusinessException
+import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.model.InteractiveFlowPurpose
@@ -35,6 +36,7 @@ import io.mockk.impl.annotations.MockK
 import io.mockk.impl.annotations.SpyK
 import io.mockk.junit5.MockKExtension
 import io.mockk.mockk
+import io.mockk.verify
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -45,6 +47,9 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertDoesNotThrow
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.NullSource
+import org.junit.jupiter.params.provider.ValueSource
 import java.time.LocalDateTime
 import java.util.*
 
@@ -428,6 +433,60 @@ class InteractiveAuthFlowSessionPasswordManagerTest {
             }
 
             assertEquals("flow.password.sign_up.missing_claim", exception.detailsId)
+            coVerify(exactly = 0) { userManager.createUser(any()) }
+        }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = ["", "                    "])
+    fun `createAccountWithClaimsAndPassword - Refuses a blank password before the password rules`(blank: String?) =
+        runTest {
+            val session = mockk<OnGoingInteractiveFlowSession>()
+            val email = claimOf("email")
+            val oauth2 = mockk<InteractiveFlowSessionOAuth2>()
+            coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
+            coEvery { interactiveAuthFlowSessionManager.checkSignUpAllowed(oauth2, true) } returns Unit
+            every { claimManager.listIdentifierClaims() } returns listOf(email)
+
+            val exception = assertThrows<BusinessException> {
+                manager.createAccountWithClaimsAndPassword(
+                    session = session,
+                    unfilteredUpdates = listOf(CollectedClaimUpdate(email, Optional.of("a@example.com"))),
+                    password = blank
+                )
+            }
+
+            assertEquals("flow.password.sign_up.missing_password", exception.detailsId)
+            assertTrue(exception.recoverable)
+            verify(exactly = 0) { passwordManager.validatePassword(any()) }
+            coVerify(exactly = 0) { userManager.createUser(any()) }
+        }
+
+    @Test
+    fun `createAccountWithClaimsAndPassword - Refuses a password the rules refuse before a taken identifier`() =
+        runTest {
+            val session = mockk<OnGoingInteractiveFlowSession>()
+            val email = claimOf("email")
+            val oauth2 = mockk<InteractiveFlowSessionOAuth2>()
+            coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
+            coEvery { interactiveAuthFlowSessionManager.checkSignUpAllowed(oauth2, true) } returns Unit
+            every { claimManager.listIdentifierClaims() } returns listOf(email)
+            every { passwordManager.validatePassword(password) } throws recoverableBusinessExceptionOf(
+                detailsId = "flow.password.too_short",
+                descriptionId = "description.flow.password.too_short",
+                "minLength" to "15"
+            )
+
+            val exception = assertThrows<BusinessException> {
+                manager.createAccountWithClaimsAndPassword(
+                    session = session,
+                    unfilteredUpdates = listOf(CollectedClaimUpdate(email, Optional.of("a@example.com"))),
+                    password = password
+                )
+            }
+
+            assertEquals("flow.password.too_short", exception.detailsId)
+            coVerify(exactly = 0) { userManager.findTakenIdentifierOrNull(any(), any(), any()) }
             coVerify(exactly = 0) { userManager.createUser(any()) }
         }
 

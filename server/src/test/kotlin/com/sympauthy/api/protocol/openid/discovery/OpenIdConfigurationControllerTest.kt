@@ -74,7 +74,7 @@ class OpenIdConfigurationControllerTest {
         grant = GrantConfig(expiration = null),
         identifierClaims = emptyList(),
         userMergingEnabled = false,
-        byPassword = ByPasswordConfig(enabled = false)
+        byPassword = ByPasswordConfig(enabled = false, passwordRules = emptyList())
     )
 
     private val uncheckedUrlsConfig: UrlsConfig = EnabledUrlsConfig(

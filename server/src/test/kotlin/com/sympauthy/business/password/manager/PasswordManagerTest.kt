@@ -1,9 +1,13 @@
 package com.sympauthy.business.password.manager
 
+import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.password.model.HashedPassword
+import com.sympauthy.business.password.model.PasswordRule
 import com.sympauthy.business.user.model.User
 import com.sympauthy.business.user.model.UserStatus
 import com.sympauthy.config.model.AdvancedConfig
+import com.sympauthy.config.model.ByPasswordConfig
+import com.sympauthy.config.model.EnabledAuthConfig
 import com.sympauthy.data.model.PasswordEntity
 import com.sympauthy.data.repository.ObjectLockRepository
 import com.sympauthy.data.repository.PasswordRepository
@@ -22,11 +26,13 @@ import io.mockk.junit5.MockKExtension
 import io.mockk.mockk
 import io.opentelemetry.api.OpenTelemetry
 import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Assertions.assertDoesNotThrow
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
 import java.time.LocalDateTime
 import java.time.LocalDateTime.now
@@ -48,6 +54,9 @@ class PasswordManagerTest {
     @MockK
     lateinit var uncheckedAdvancedConfig: AdvancedConfig
 
+    @MockK
+    lateinit var uncheckedAuthConfig: EnabledAuthConfig
+
     private val objectLockRepository = mockk<ObjectLockRepository>(relaxed = true)
 
     @SpyK
@@ -55,6 +64,58 @@ class PasswordManagerTest {
 
     @InjectMockKs
     lateinit var manager: PasswordManager
+
+    private fun givenPasswordRules(vararg rules: PasswordRule) {
+        every { uncheckedAuthConfig.byPassword } returns
+            ByPasswordConfig(enabled = true, passwordRules = rules.toList())
+    }
+
+    @Test
+    fun `validatePassword - Accept a password as long as the minimum`() {
+        givenPasswordRules(PasswordRule.MinLength(15))
+
+        assertDoesNotThrow { manager.validatePassword("a".repeat(15)) }
+    }
+
+    @Test
+    fun `validatePassword - Refuse a password shorter than the minimum, naming it`() {
+        givenPasswordRules(PasswordRule.MinLength(15))
+
+        val exception = assertThrows<BusinessException> { manager.validatePassword("a".repeat(14)) }
+
+        assertEquals("flow.password.too_short", exception.detailsId)
+        assertTrue(exception.recoverable)
+        assertEquals(mapOf("minLength" to "15"), exception.values)
+    }
+
+    @Test
+    fun `validatePassword - Accept a password of any length where no maximum is set`() {
+        givenPasswordRules(PasswordRule.MinLength(15))
+
+        assertDoesNotThrow { manager.validatePassword("a".repeat(10_000)) }
+    }
+
+    @Test
+    fun `validatePassword - Refuse a password longer than the maximum, naming it`() {
+        givenPasswordRules(PasswordRule.MinLength(15), PasswordRule.MaxLength(128))
+
+        assertDoesNotThrow { manager.validatePassword("a".repeat(128)) }
+        val exception = assertThrows<BusinessException> { manager.validatePassword("a".repeat(129)) }
+
+        assertEquals("flow.password.too_long", exception.detailsId)
+        assertTrue(exception.recoverable)
+        assertEquals(mapOf("maxLength" to "128"), exception.values)
+    }
+
+    @Test
+    fun `validatePassword - Count a character outside the Basic Multilingual Plane once`() {
+        givenPasswordRules(PasswordRule.MinLength(4))
+        val grinning = String(Character.toChars(0x1F600))
+
+        assertDoesNotThrow { manager.validatePassword(grinning.repeat(4)) }
+        val exception = assertThrows<BusinessException> { manager.validatePassword(grinning.repeat(3)) }
+        assertEquals("flow.password.too_short", exception.detailsId)
+    }
 
     @Test
     fun `isPasswordMatching - Return true if matching`() = runTest {

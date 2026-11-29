@@ -29,7 +29,9 @@ data class ParsedAuthConfig(
     val grantExpiration: Duration?,
     val identifierClaims: List<String>,
     val userMergingEnabled: Boolean?,
-    val byPasswordEnabled: Boolean?
+    val byPasswordEnabled: Boolean?,
+    val byPasswordMinLength: Int?,
+    val byPasswordMaxLength: Int?
 )
 
 @Singleton
@@ -127,6 +129,25 @@ class AuthConfigParser(
             }
         }
 
+        // Required only where a password is chosen at all: a deployment signing nobody in with one need not
+        // write it.
+        val byPasswordMinLength = ctx.parse {
+            byPasswordProperties?.let {
+                val key = "$BY_PASSWORD_KEY.min-length"
+                if (byPasswordEnabled == true) {
+                    parser.getIntOrThrow(it, key, ByPasswordConfigurationProperties::minLength)
+                } else {
+                    parser.getInt(it, key, ByPasswordConfigurationProperties::minLength)
+                }
+            }
+        }
+
+        val byPasswordMaxLength = ctx.parse {
+            byPasswordProperties?.let {
+                parser.getInt(it, "$BY_PASSWORD_KEY.max-length", ByPasswordConfigurationProperties::maxLength)
+            }
+        }
+
         return ParsedAuthConfig(
             issuer = issuer,
             accessExpiration = accessExpiration,
@@ -139,7 +160,9 @@ class AuthConfigParser(
             grantExpiration = grantExpiration,
             identifierClaims = identifierClaims,
             userMergingEnabled = userMergingEnabled,
-            byPasswordEnabled = byPasswordEnabled
+            byPasswordEnabled = byPasswordEnabled,
+            byPasswordMinLength = byPasswordMinLength,
+            byPasswordMaxLength = byPasswordMaxLength
         )
     }
 }

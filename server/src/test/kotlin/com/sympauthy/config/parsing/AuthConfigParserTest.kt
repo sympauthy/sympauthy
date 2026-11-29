@@ -55,10 +55,57 @@ class AuthConfigParserTest {
         )
     }
 
+    @Test
+    fun `parse - Read the lengths a deployment wrote`() {
+        val ctx = ConfigParsingContext()
+
+        val parsed = parse(ctx, byPasswordEnabled = "true", minLength = "15", maxLength = "128")
+
+        assertEquals(15, parsed.byPasswordMinLength)
+        assertEquals(128, parsed.byPasswordMaxLength)
+        assertEquals(emptyList<Pair<String, String>>(), ctx.errors.map { it.key to it.messageId })
+    }
+
+    @Test
+    fun `parse - Require a minimum length where password sign-in is enabled`() {
+        val ctx = ConfigParsingContext()
+
+        parse(ctx, byPasswordEnabled = "true", minLength = null)
+
+        assertEquals(
+            listOf("auth.by-password.min-length" to "config.missing"),
+            ctx.errors.map { it.key to it.messageId }
+        )
+    }
+
+    @Test
+    fun `parse - Require no minimum length where password sign-in is disabled`() {
+        val ctx = ConfigParsingContext()
+
+        val parsed = parse(ctx, byPasswordEnabled = "false", minLength = null)
+
+        assertNull(parsed.byPasswordMinLength)
+        assertEquals(emptyList<Pair<String, String>>(), ctx.errors.map { it.key to it.messageId })
+    }
+
+    @Test
+    fun `parse - Refuse a minimum length that is not an integer`() {
+        val ctx = ConfigParsingContext()
+
+        parse(ctx, byPasswordEnabled = "true", minLength = "ten")
+
+        assertEquals(
+            listOf("auth.by-password.min-length" to "config.invalid_int"),
+            ctx.errors.map { it.key to it.messageId }
+        )
+    }
+
     private fun parse(
         ctx: ConfigParsingContext,
         byPasswordEnabled: String? = "false",
-        dpopRequired: String? = "false"
+        dpopRequired: String? = "false",
+        minLength: String? = "15",
+        maxLength: String? = null
     ) = parser.parse(
         ctx = ctx,
         properties = object : AuthConfigurationProperties {
@@ -84,6 +131,8 @@ class AuthConfigParserTest {
         },
         byPasswordProperties = object : ByPasswordConfigurationProperties {
             override val enabled = byPasswordEnabled
+            override val minLength = minLength
+            override val maxLength = maxLength
         }
     )
 }

@@ -16,4 +16,11 @@ data class PasswordResource(
     )
     @get:JsonProperty("identifier_claims")
     val identifierClaims: List<CollectableClaimResource>,
+    @get:Schema(
+        name = "password_rules",
+        description = "Rules the password the end-user chooses is held to, `min_length` always among them. Absent " +
+            "on the sign-in step, where no rule holds."
+    )
+    @get:JsonProperty("password_rules")
+    val passwordRules: List<PasswordRuleResource>? = null
 )

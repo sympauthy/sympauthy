@@ -45,7 +45,7 @@ import java.util.*
  * forgot: asking for a code, proving the account with it, and choosing the new password.
  *
  * **Every identifier is answered alike**, whatever account holds it, if any; only what reaches an inbox differs,
- * as [prepareResetMail] decides. Why is `docs/design/security.md`.
+ * as [prepareResetMail] decides. Why is `docs/design/passwords.md`.
  *
  * The new password is held on the session's reset record until the session completes, which is when
  * [com.sympauthy.business.flow.reset.manager.PasswordResetInteractiveFlowPurposeHandler] applies it.
@@ -94,7 +94,7 @@ open class InteractiveAuthFlowSessionPasswordResetManager(
      * again, for another identifier or the same one, the reset starts over: a code sent before proves only the
      * account it was sent to, and only while that account is the one asked for.
      *
-     * Asking again is held to the delay [resendCode] is, for the reason `docs/design/security.md` gives. Asked too
+     * Asking again is held to the delay [resendCode] is, for the reason `docs/design/passwords.md` gives. Asked too
      * soon, nothing is sent: the same identifier keeps the reset as it was, and another is recorded with no code
      * sent, so that a resend once the delay has passed goes to it.
      *
@@ -320,8 +320,8 @@ open class InteractiveAuthFlowSessionPasswordResetManager(
      * Record the [password] the end-user chose for the account a code proved in [session], and return the session.
      * The account keeps signing in with its own until the session completes.
      *
-     * Throws the recoverable `flow.password.reset.missing_password` where [password] is blank, whatever the
-     * password rules refuse a sign-up password with otherwise, and the internal `flow.password.reset.disabled`
+     * Throws the recoverable `flow.password.reset.missing_password` where [password] is blank, whatever
+     * [PasswordManager.validatePassword] refuses it with otherwise, and the internal `flow.password.reset.disabled`
      * where [flow] offers no reset. A session whose reset has no code proven yet is answered unchanged: choosing a
      * password does not apply there.
      */
