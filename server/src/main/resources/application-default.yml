@@ -38,6 +38,9 @@ advanced:
       # an outage of about eight and a half minutes, where five would cover about five.
       max-delay: 2m
   security-context:
+    # Six months, which is long enough for a place somebody uses a few times a year to still be one
+    # this server recognises, and short enough that an operator who never looks is not holding a
+    # year of addresses.
     known-user-retention: 180d
     # Empty because naming a proxy promises this server is only reachable through it, and no file
     # shipped with the server can make that promise on a deployment's behalf.
@@ -63,6 +66,8 @@ auth:
   interactive-flow:
     expiration: 30m
   user-merging-enabled: false
+  by-password:
+    enabled: false
   token:
     access-expiration: 1h
     refresh-enabled: true

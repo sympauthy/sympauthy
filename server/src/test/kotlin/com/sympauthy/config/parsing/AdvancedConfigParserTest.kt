@@ -155,7 +155,6 @@ class AdvancedConfigParserTest {
         assertNull(parsed.securityContext.ip.provider)
         assertNull(parsed.securityContext.ip.header)
         assertEquals(emptyList<String>(), parsed.securityContext.geo.providers.map { it.implementation.qualifier })
-        assertNull(parsed.securityContext.geo.autoDetect)
         assertEquals(emptyList<Pair<String, String>>(), ctx.errors.map { it.key to it.messageId })
     }
 
@@ -164,6 +163,19 @@ class AdvancedConfigParserTest {
         val ctx = ConfigParsingContext()
 
         assertEquals(true, parse(ctx, autoDetect = "true").securityContext.geo.autoDetect)
+    }
+
+    @Test
+    fun `parse - Report an auto-detect the deployment did not write`() {
+        val ctx = ConfigParsingContext()
+
+        val parsed = parse(ctx, autoDetect = null)
+
+        assertNull(parsed.securityContext.geo.autoDetect)
+        assertEquals(
+            listOf("advanced.security-context.geo.auto-detect" to "config.missing"),
+            ctx.errors.map { it.key to it.messageId }
+        )
     }
 
     @Test
@@ -207,10 +219,43 @@ class AdvancedConfigParserTest {
     }
 
     @Test
-    fun `parse - Read no retention where the deployment wrote none`() {
+    fun `parse - Report a retention the deployment did not write`() {
         val ctx = ConfigParsingContext()
 
-        assertNull(parse(ctx).securityContext.knownUserRetention)
+        assertNull(parse(ctx, knownUserRetention = null).securityContext.knownUserRetention)
+        assertEquals(
+            listOf("advanced.security-context.known-user-retention" to "config.missing"),
+            ctx.errors.map { it.key to it.messageId }
+        )
+    }
+
+    @Test
+    fun `parse - Read the authorization webhook timeout a deployment wrote`() {
+        val ctx = ConfigParsingContext()
+
+        assertEquals(Duration.ofSeconds(5), parse(ctx).webhookTimeout)
+    }
+
+    @Test
+    fun `parse - Report an authorization webhook timeout the deployment did not write`() {
+        val ctx = ConfigParsingContext()
+
+        assertNull(parse(ctx, webhookTimeout = null).webhookTimeout)
+        assertEquals(
+            listOf("advanced.webhooks.authorization.timeout" to "config.missing"),
+            ctx.errors.map { it.key to it.messageId }
+        )
+    }
+
+    @Test
+    fun `parse - Report an authorization webhook timeout that is not a duration`() {
+        val ctx = ConfigParsingContext()
+
+        assertNull(parse(ctx, webhookTimeout = "soon").webhookTimeout)
+        assertEquals(
+            listOf("advanced.webhooks.authorization.timeout" to "config.invalid_duration"),
+            ctx.errors.map { it.key to it.messageId }
+        )
     }
 
     @Test
@@ -254,10 +299,11 @@ class AdvancedConfigParserTest {
         keysGenerationStrategy: String? = "auto-increment",
         ipProvider: String? = null,
         ipHeader: String? = null,
-        autoDetect: String? = null,
+        autoDetect: String? = "false",
         geoProviders: List<String>? = null,
         geoHeaders: SecurityContextGeoHeadersConfigurationProperties = noGeoHeaders,
-        knownUserRetention: String? = null,
+        knownUserRetention: String? = "180d",
+        webhookTimeout: String? = "5s",
         pollInterval: String? = "5s",
         shutdownGrace: String? = "5s"
     ) = parser.parse(
@@ -269,7 +315,9 @@ class AdvancedConfigParserTest {
         invitationProperties = invitationProperties,
         invitationHashProperties = invitationHashProperties,
         validationCodeProperties = validationCodeProperties,
-        authorizationWebhookProperties = authorizationWebhookProperties,
+        authorizationWebhookProperties = object : AuthorizationWebhookConfigurationProperties {
+            override val timeout = webhookTimeout
+        },
         paginationProperties = paginationProperties,
         securityContextProperties = object : SecurityContextConfigurationProperties {
             override val knownUserRetention = knownUserRetention
@@ -373,10 +421,6 @@ class AdvancedConfigParserTest {
         override val expiration = "10m"
         override val length = "6"
         override val resendDelay = "1m"
-    }
-
-    private val authorizationWebhookProperties = object : AuthorizationWebhookConfigurationProperties {
-        override val timeout = "5s"
     }
 
     private val paginationProperties = object : PaginationConfigurationProperties {

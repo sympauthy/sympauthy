@@ -147,16 +147,6 @@ class AdvancedConfigValidatorTest {
     }
 
     @Test
-    fun `validate - Leave auto-detect off where the deployment did not write it`() {
-        val ctx = ConfigParsingContext()
-
-        val config = validator.validate(ctx, parsedConfig(autoDetect = null))
-
-        assertNotNull(config)
-        assertEquals(false, config!!.securityContext.geo.autoDetect)
-    }
-
-    @Test
     fun `validate - Reject a header named for the address that no request could carry`() {
         val ctx = ConfigParsingContext()
 
@@ -197,16 +187,6 @@ class AdvancedConfigValidatorTest {
 
         assertNotNull(config)
         assertEquals("X-My-Proxy-Ip", config!!.securityContext.ip.header)
-    }
-
-    @Test
-    fun `validate - Keep six months of retention where the deployment wrote no number`() {
-        val ctx = ConfigParsingContext()
-
-        val config = validator.validate(ctx, parsedConfig(knownUserRetention = null))
-
-        assertNotNull(config)
-        assertEquals(Duration.ofDays(180), config!!.securityContext.knownUserRetention)
     }
 
     @Test
@@ -352,12 +332,12 @@ class AdvancedConfigValidatorTest {
 
     private fun parsedConfig(
         pagination: ParsedPaginationConfig = ParsedPaginationConfig(20, 100),
-        autoDetect: Boolean? = null,
+        autoDetect: Boolean = false,
         geoProviders: List<String> = emptyList(),
         geoProvidersAt: List<Pair<Int, String>> = geoProviders.mapIndexed { index, qualifier -> index to qualifier },
         ipHeader: String? = null,
         cityHeader: String? = null,
-        knownUserRetention: Duration? = null,
+        knownUserRetention: Duration = Duration.ofDays(180),
         invitationDefaultExpiration: Duration = Duration.ofDays(7),
         invitationMaxExpiration: Duration = Duration.ofDays(30),
         validationCodeExpiration: Duration = Duration.ofMinutes(10),

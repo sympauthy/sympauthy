@@ -79,7 +79,7 @@ class AuthConfigValidator {
                 idExpiration = parsed.idExpiration ?: parsed.accessExpiration!!,
                 refreshEnabled = parsed.refreshEnabled!!,
                 refreshExpiration = parsed.refreshExpiration,
-                dpopRequired = parsed.dpopRequired ?: false
+                dpopRequired = parsed.dpopRequired!!
             ),
             authorizationCode = AuthorizationCodeConfig(
                 expiration = parsed.authorizationCodeExpiration!!

@@ -170,7 +170,7 @@ class AdvancedConfigParser(
         val validationCode = parseValidationCodeConfig(ctx, validationCodeProperties)
 
         val webhookTimeout = ctx.parse {
-            parser.getDuration(
+            parser.getDurationOrThrow(
                 authorizationWebhookProperties, "$AUTHORIZATION_WEBHOOK_KEY.timeout",
                 AuthorizationWebhookConfigurationProperties::timeout
             )
@@ -181,7 +181,7 @@ class AdvancedConfigParser(
             ip = parseSecurityContextIpConfig(ctx, ipProperties, ipProviders),
             geo = parseSecurityContextGeoConfig(ctx, geoProperties, geoHeadersProperties, geoProviders),
             knownUserRetention = ctx.parse {
-                parser.getDuration(
+                parser.getDurationOrThrow(
                     securityContextProperties, "$SECURITY_CONTEXT_KEY.known-user-retention",
                     SecurityContextConfigurationProperties::knownUserRetention
                 )
@@ -283,7 +283,7 @@ class AdvancedConfigParser(
         geoProviders: PublishedImplementations<GeoProvider>
     ): ParsedSecurityContextGeoConfig {
         val autoDetect = ctx.parse {
-            parser.getBoolean(
+            parser.getBooleanOrThrow(
                 properties, "$SECURITY_CONTEXT_GEO_KEY.auto-detect",
                 SecurityContextGeoConfigurationProperties::autoDetect
             )
