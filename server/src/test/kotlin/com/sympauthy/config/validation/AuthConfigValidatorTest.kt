@@ -10,6 +10,7 @@ import com.sympauthy.business.claim.model.DisabledClaim
 import com.sympauthy.business.claim.model.PersonalClaim
 import com.sympauthy.business.password.model.PasswordRule
 import com.sympauthy.config.ConfigParsingContext
+import com.sympauthy.config.exception.configExceptionOf
 import com.sympauthy.config.model.EnabledClaimsConfig
 import com.sympauthy.config.parsing.ParsedAuthConfig
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -64,7 +65,7 @@ class AuthConfigValidatorTest {
         authorizationCodeExpiration: Duration = Duration.ofMinutes(1),
         interactiveFlowExpiration: Duration = Duration.ofMinutes(30),
         grantExpiration: Duration? = null,
-        byPasswordEnabled: Boolean = true,
+        byPasswordEnabled: Boolean? = true,
         byPasswordMinLength: Int? = 15,
         byPasswordMaxLength: Int? = null
     ) = ParsedAuthConfig(
@@ -91,11 +92,11 @@ class AuthConfigValidatorTest {
     }
 
     private fun validatePasswordLengths(
-        enabled: Boolean = true,
+        enabled: Boolean? = true,
         minLength: Int? = 15,
-        maxLength: Int? = null
+        maxLength: Int? = null,
+        ctx: ConfigParsingContext = ConfigParsingContext()
     ): Pair<ConfigParsingContext, List<PasswordRule>?> {
-        val ctx = ConfigParsingContext()
         val validated = validator.validate(
             ctx,
             parsedAuth(
@@ -173,6 +174,17 @@ class AuthConfigValidatorTest {
             listOf("auth.by-password.max-length" to "config.auth.by_password.max_length.unnecessary"),
             ctx.errors.map { it.key to it.messageId }
         )
+    }
+
+    @Test
+    fun `validate - Refuse no maximum as unnecessary where the password sign-in switch did not parse`() {
+        val ctx = ConfigParsingContext()
+        val unparsedSwitch = configExceptionOf("auth.by-password.enabled", "config.invalid_boolean")
+        ctx.addError(unparsedSwitch)
+
+        validatePasswordLengths(enabled = null, minLength = 15, maxLength = 128, ctx = ctx)
+
+        assertEquals(listOf(unparsedSwitch), ctx.errors)
     }
 
     @Test

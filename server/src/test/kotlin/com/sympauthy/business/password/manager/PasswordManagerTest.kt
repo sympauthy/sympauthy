@@ -5,8 +5,8 @@ import com.sympauthy.business.password.model.HashedPassword
 import com.sympauthy.business.password.model.PasswordRule
 import com.sympauthy.business.user.model.User
 import com.sympauthy.business.user.model.UserStatus
-import com.sympauthy.config.model.AdvancedConfig
 import com.sympauthy.config.model.ByPasswordConfig
+import com.sympauthy.config.model.EnabledAdvancedConfig
 import com.sympauthy.config.model.EnabledAuthConfig
 import com.sympauthy.data.model.PasswordEntity
 import com.sympauthy.data.repository.ObjectLockRepository
@@ -17,6 +17,7 @@ import com.sympauthy.platform.lock.LockManager
 import com.sympauthy.platform.monitoring.telemetry.manager.LockMetrics
 import com.sympauthy.platform.random.RandomGenerator
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs
@@ -24,16 +25,21 @@ import io.mockk.impl.annotations.MockK
 import io.mockk.impl.annotations.SpyK
 import io.mockk.junit5.MockKExtension
 import io.mockk.mockk
+import io.mockk.verify
 import io.opentelemetry.api.OpenTelemetry
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertDoesNotThrow
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.NullSource
+import org.junit.jupiter.params.provider.ValueSource
 import java.time.LocalDateTime
 import java.time.LocalDateTime.now
 import java.util.*
@@ -52,7 +58,7 @@ class PasswordManagerTest {
     lateinit var passwordRepository: PasswordRepository
 
     @MockK
-    lateinit var uncheckedAdvancedConfig: AdvancedConfig
+    lateinit var uncheckedAdvancedConfig: EnabledAdvancedConfig
 
     @MockK
     lateinit var uncheckedAuthConfig: EnabledAuthConfig
@@ -115,6 +121,53 @@ class PasswordManagerTest {
         assertDoesNotThrow { manager.validatePassword(grinning.repeat(4)) }
         val exception = assertThrows<BusinessException> { manager.validatePassword(grinning.repeat(3)) }
         assertEquals("flow.password.too_short", exception.detailsId)
+    }
+
+    private suspend fun hashPassword(password: String?) =
+        manager.hashPassword(password, missingDetailsId = MISSING, missingDescriptionId = "description.$MISSING")
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = ["", "                    "])
+    fun `hashPassword - Refuse a blank password under the code passed, before drawing a salt`(blank: String?) =
+        runTest {
+            val exception = assertThrows<BusinessException> {
+                hashPassword(blank)
+            }
+
+            assertEquals(MISSING, exception.detailsId)
+            assertEquals("description.$MISSING", exception.descriptionId)
+            assertTrue(exception.recoverable)
+            verify(exactly = 0) { randomGenerator.generate(any()) }
+        }
+
+    @Test
+    fun `hashPassword - Refuse a password the rules refuse, before drawing a salt`() = runTest {
+        givenPasswordRules(PasswordRule.MinLength(15))
+
+        val exception = assertThrows<BusinessException> {
+            hashPassword("short")
+        }
+
+        assertEquals("flow.password.too_short", exception.detailsId)
+        verify(exactly = 0) { randomGenerator.generate(any()) }
+        coVerify(exactly = 0) { hashGenerator.hash(any(), any(), any()) }
+    }
+
+    @Test
+    fun `hashPassword - Hash a password the rules accept under a salt of its own`() = runTest {
+        givenPasswordRules(PasswordRule.MinLength(15))
+        val password = "a".repeat(15)
+        val salt = byteArrayOf(1)
+        val hash = byteArrayOf(2)
+        every { uncheckedAdvancedConfig.hashConfig } returns mockk { every { saltLengthInBytes } returns 1 }
+        every { randomGenerator.generate(1) } returns salt
+        coEvery { hashGenerator.hash(password, salt, PasswordHashGenerator.CREATE) } returns hash
+
+        val hashed = hashPassword(password)
+
+        assertSame(salt, hashed.salt)
+        assertSame(hash, hashed.hash)
     }
 
     @Test
@@ -218,5 +271,9 @@ class PasswordManagerTest {
 
         assertFalse(manager.hasPassword(user))
         assertTrue(manager.hasPassword(user, includesExpired = true))
+    }
+
+    private companion object {
+        const val MISSING = "flow.password.reset.missing_password"
     }
 }

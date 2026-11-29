@@ -321,7 +321,7 @@ open class InteractiveAuthFlowSessionPasswordResetManager(
      * The account keeps signing in with its own until the session completes.
      *
      * Throws the recoverable `flow.password.reset.missing_password` where [password] is blank, whatever
-     * [PasswordManager.validatePassword] refuses it with otherwise, and the internal `flow.password.reset.disabled`
+     * [PasswordManager.hashPassword] refuses it with otherwise, and the internal `flow.password.reset.disabled`
      * where [flow] offers no reset. A session whose reset has no code proven yet is answered unchanged: choosing a
      * password does not apply there.
      */
@@ -333,13 +333,12 @@ open class InteractiveAuthFlowSessionPasswordResetManager(
         checkOffered(flow)
         val passwordReset = passwordResetManager.fetchPasswordResetOrNull(session)
         if (passwordReset?.codeProvenDate == null || passwordReset.userId != session.userId) return session
-        if (password.isNullOrBlank()) {
-            throw recoverableBusinessExceptionOf(
-                detailsId = "flow.password.reset.missing_password",
-                descriptionId = "description.flow.password.reset.missing_password"
-            )
-        }
-        passwordResetManager.markPasswordChosen(session, passwordReset, passwordManager.hashPassword(password))
+        val hashedPassword = passwordManager.hashPassword(
+            password,
+            missingDetailsId = "flow.password.reset.missing_password",
+            missingDescriptionId = "description.flow.password.reset.missing_password"
+        )
+        passwordResetManager.markPasswordChosen(session, passwordReset, hashedPassword)
         return session
     }
 

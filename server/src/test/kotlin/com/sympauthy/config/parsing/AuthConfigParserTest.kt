@@ -67,25 +67,18 @@ class AuthConfigParserTest {
     }
 
     @Test
-    fun `parse - Require a minimum length where password sign-in is enabled`() {
-        val ctx = ConfigParsingContext()
+    fun `parse - Require a minimum length, whether password sign-in is on or off`() {
+        listOf("true", "false").forEach { enabled ->
+            val ctx = ConfigParsingContext()
 
-        parse(ctx, byPasswordEnabled = "true", minLength = null)
+            parse(ctx, byPasswordEnabled = enabled, minLength = null)
 
-        assertEquals(
-            listOf("auth.by-password.min-length" to "config.missing"),
-            ctx.errors.map { it.key to it.messageId }
-        )
-    }
-
-    @Test
-    fun `parse - Require no minimum length where password sign-in is disabled`() {
-        val ctx = ConfigParsingContext()
-
-        val parsed = parse(ctx, byPasswordEnabled = "false", minLength = null)
-
-        assertNull(parsed.byPasswordMinLength)
-        assertEquals(emptyList<Pair<String, String>>(), ctx.errors.map { it.key to it.messageId })
+            assertEquals(
+                listOf("auth.by-password.min-length" to "config.missing"),
+                ctx.errors.map { it.key to it.messageId },
+                "enabled = $enabled"
+            )
+        }
     }
 
     @Test

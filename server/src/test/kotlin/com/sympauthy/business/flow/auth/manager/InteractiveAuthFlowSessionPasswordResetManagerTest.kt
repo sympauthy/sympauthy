@@ -558,7 +558,13 @@ class InteractiveAuthFlowSessionPasswordResetManagerTest {
         val hashed = HashedPassword(byteArrayOf(1), byteArrayOf(2))
         every { session.userId } returns userId
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns passwordReset
-        coEvery { passwordManager.hashPassword("new-s3cret") } returns hashed
+        coEvery {
+            passwordManager.hashPassword(
+                "new-s3cret",
+                missingDetailsId = "flow.password.reset.missing_password",
+                missingDescriptionId = "description.flow.password.reset.missing_password"
+            )
+        } returns hashed
         coEvery { passwordResetManager.markPasswordChosen(session, passwordReset, hashed) } returns passwordReset
 
         assertSame(session, manager.choosePassword(session, flow, "new-s3cret"))
@@ -573,7 +579,7 @@ class InteractiveAuthFlowSessionPasswordResetManagerTest {
 
         assertSame(session, manager.choosePassword(session, flow, "new-s3cret"))
 
-        coVerify(exactly = 0) { passwordManager.hashPassword(any()) }
+        coVerify(exactly = 0) { passwordManager.hashPassword(any(), any(), any()) }
     }
 
     @Test
@@ -581,7 +587,7 @@ class InteractiveAuthFlowSessionPasswordResetManagerTest {
         val passwordReset = reset(codeProvenDate = LocalDateTime.now())
         every { session.userId } returns userId
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns passwordReset
-        coEvery { passwordManager.hashPassword("short") } throws recoverableBusinessExceptionOf(
+        coEvery { passwordManager.hashPassword("short", any(), any()) } throws recoverableBusinessExceptionOf(
             detailsId = "flow.password.too_short",
             descriptionId = "description.flow.password.too_short",
             "minLength" to "15"

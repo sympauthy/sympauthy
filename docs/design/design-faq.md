@@ -1943,7 +1943,8 @@ the person up with a password other than the one they typed.
 
 ### What is the default minimum?
 
-**Decision:** 15, shipped in the `default` environment.
+**Decision:** 15, shipped in the `default` environment, and required of a deployment running
+without it whether or not password sign-in is on.
 
 **Options considered:**
 
@@ -1951,15 +1952,20 @@ the person up with a password other than the one they typed.
 - **15 while `mfa.required` is `false`, and 8 while it is `true`.**
 - **No minimum, the blank check the only floor**, written as `0`.
 - **15, applied by the server where the key is absent.**
-- **15, shipped in the `default` environment.**
+- **15, shipped in the `default` environment, and required only while password sign-in is on.**
+- **15, shipped in the `default` environment, and required.**
 
 **Rationale:**
 
-NIST allows 8 only where a second factor follows, and the shipped `mfa.required` is `false`, so no
-account is promised one. Following `mfa.required` would change a deployment's minimum, unannounced,
-the day it turns that key on. Once a blank password is refused, a minimum below 1 refuses nothing
-more, so it is refused as a length below 1 is elsewhere in the configuration. A default the server
-applied in code would be a second home for a value the shipped environment already states.
+Why 15 rather than 8 is the comment on the key in `application-default.yml`, which is where the
+value is changed. Following `mfa.required` would change a deployment's minimum, unannounced, the
+day it turns that key on. Once a blank password is refused, a minimum below 1 refuses nothing more,
+so it is refused as a length below 1 is elsewhere in the configuration. A default the server applied
+in code would be a second home for a value the shipped environment already states. Required only
+while password sign-in is on, it would be the one shipped default the parser reads as optional,
+against [where a default
+lives](../standards/config-layer-code-standard.md#where-a-default-lives); a deployment running
+without `default` already writes every other default it does not use.
 
 ### Where are the rules checked, and how is a refusal answered?
 
@@ -1979,12 +1985,13 @@ in `password_rules`.
 **Rationale:**
 
 Checked at sign-in, a tightened rule would lock out a person whose stored password it refuses, who
-did nothing. A password is either too short or too long, so it breaks one rule at most and there is
-nothing else to report. One code for every rule would leave a page reading the sentence to tell
-which broke; a code per rule answers in the vocabulary `password_rules` publishes. A sentence the
-server wrote can only be in the languages its bundle ships, while a page keys its own on the code.
-Two fixed fields would make each later rule a field every page has to learn, where a list takes one
-without changing its shape.
+did nothing. A refusal names the first rule broken, in the order the rules are published, and a page
+holding `password_rules` can check every one of them before the password is sent, so listing every
+rule broken would tell it nothing it could not know already. One code for every rule would leave a
+page reading the sentence to tell which broke; a code per rule answers in the vocabulary
+`password_rules` publishes. A sentence the server wrote can only be in the languages its bundle
+ships, while a page keys its own on the code. Two fixed fields would make each later rule a field
+every page has to learn, where a list takes one without changing its shape.
 
 ## Password reset
 

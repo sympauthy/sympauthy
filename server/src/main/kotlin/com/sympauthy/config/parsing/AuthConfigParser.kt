@@ -129,16 +129,9 @@ class AuthConfigParser(
             }
         }
 
-        // Required only where a password is chosen at all: a deployment signing nobody in with one need not
-        // write it.
         val byPasswordMinLength = ctx.parse {
             byPasswordProperties?.let {
-                val key = "$BY_PASSWORD_KEY.min-length"
-                if (byPasswordEnabled == true) {
-                    parser.getIntOrThrow(it, key, ByPasswordConfigurationProperties::minLength)
-                } else {
-                    parser.getInt(it, key, ByPasswordConfigurationProperties::minLength)
-                }
+                parser.getIntOrThrow(it, "$BY_PASSWORD_KEY.min-length", ByPasswordConfigurationProperties::minLength)
             }
         }
 

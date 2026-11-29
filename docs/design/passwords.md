@@ -25,11 +25,11 @@ refused rather than cut, so nobody is signed up with a password other than the o
 length counts Unicode code points, as NIST has it: 😀 counts once though it takes two UTF-16 units,
 and a letter followed by a combining accent counts twice.
 
-**The shipped minimum is 15**, the length NIST asks of a password that is the only factor proving an
-account, because the shipped `mfa.required` is `false` and no account is promised a second one. It
-ships in the `default` environment rather than in the code, so a deployment running without that
-environment and signing people in with a password writes `min-length` itself, and is refused
-readiness until it does.
+**The minimum ships in the `default` environment, and the comment on the key says why it is the
+value it is.** It is required, as [every shipped default
+is](../standards/config-layer-code-standard.md#where-a-default-lives), so a deployment running
+without that environment writes `min-length` itself, whether it signs people in with a password or
+not, and is refused readiness until it does.
 
 **The rules hold where a password is chosen, and nowhere else.** Sign-up and [the reset's choice
 step](#a-forgotten-password) check them; signing in does not. A password already stored keeps
@@ -48,7 +48,7 @@ identifier value its claim refuses, a sign-up the audience does not allow, a mis
 claim, a blank password, a password the length rules refuse, and a taken identifier. The length
 rules come before the identifier is looked up, so a refused password says nothing of which accounts
 exist. A post repeated on a session that has already signed up creates nothing, and is answered
-before any of them.
+before any of them but the first, which is asked as the request is read.
 
 **A password the rules refuse is answered under the code of the rule it broke, and the person stays
 on the step.** `flow.password.too_short` and `flow.password.too_long` are the same at sign-up and at
@@ -108,9 +108,9 @@ account is sent nothing, as a password sign-in refuses one.
 
 **The code proves the account as a password does.** It establishes the session's user, marks the
 place the request came from as one a credential was proven at, and is the moment
-[`auth_time`](security.md#when-the-person-authenticated) states. A second factor the account is enrolled in
-still follows: the code proves the person reads the inbox, and skipping the factor would make the
-inbox enough for both.
+[`auth_time`](security.md#when-the-person-authenticated) states. A second factor the account is
+enrolled in still follows: the code proves the person reads the inbox, and skipping the factor would
+make the inbox enough for both.
 
 **What a reset changes is applied as the session completes, and not before.** The new password
 replaces every one the account holds, expired or not, the grants those opened are
@@ -122,9 +122,11 @@ completing at once leave one password rather than both.
 
 ## What implements it
 
-**`PasswordManager.validatePassword` holds a password to the rules, and `PasswordRule` is what they
-are.** The configuration builds the list once, in the order a password is checked against it, and
-every step choosing a password reads that list rather than the keys.
+**`PasswordManager.hashPassword` is how a chosen password reaches storage, and `PasswordRule` is
+what the rules are.** It refuses a blank password under the code of the step choosing it, holds the
+rest to the rules and hashes it, so no step stores a password it did not refuse blank. Sign-up
+hashes before it looks the identifier up, so a taken identifier takes as long to answer as a free
+one. The configuration builds the list of rules once, in the order a password is checked against it.
 
 **`InteractiveAuthFlowSessionPasswordResetManager` decides what each identifier is sent, and
 `PasswordResetInteractiveFlowPurposeHandler` applies the reset.** The new password waits, hashed, on

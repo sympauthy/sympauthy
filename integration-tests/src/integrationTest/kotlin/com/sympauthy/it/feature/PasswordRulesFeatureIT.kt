@@ -20,10 +20,11 @@ import org.junit.jupiter.params.provider.EnumSource
  * configures, and the sign-up step publishes them.**
  *
  * The minimum comes from the shipped `default` environment, which every scenario boots under, so a
- * deployment writing nothing under `auth.by-password` beyond `enabled` holds a new password to 15
- * characters. The sign-up step's password configuration carries the rules as codes, the sign-in step's
- * carries none, and a password breaking one is refused under that rule's code; a password absent or blank
- * is refused as missing. A maximum appears in the rules, and refuses, only once a deployment writes one.
+ * deployment writing nothing under `auth.by-password` beyond `enabled` holds a new password to it. The
+ * sign-up step's password configuration carries the rules as codes and the sign-in step's carries none,
+ * a password one character short of the published minimum is refused under that rule's code, and an
+ * absent one is refused as missing. A maximum appears in the rules only once a deployment writes one.
+ * Which refusal answers which password is the managers' own, and their unit tests hold it.
  *
  * Issue: [#192](https://github.com/sympauthy/sympauthy/issues/192), and `docs/design/passwords.md`.
  */
@@ -37,42 +38,40 @@ class PasswordRulesFeatureIT : AbstractSympauthyIT() {
             withFlowState(sympauthy, registry) { flowApi ->
                 val signUpRules = flowApi.getSignUpConfiguration().block()?.password?.passwordRules
                 assertEquals(
-                    listOf(Triple("min_length", "integer", 15)),
-                    signUpRules?.map { Triple(it.code, it.type.value, (it.value as Number).toInt()) },
-                    "the sign-up step publishes the shipped minimum"
+                    listOf("min_length" to "integer"),
+                    signUpRules?.map { it.code to it.type.value },
+                    "the sign-up step publishes the shipped minimum alone"
                 )
+                val minimum = (signUpRules!!.single().value as Number).toInt()
                 assertNull(
                     flowApi.getSignInConfiguration().block()?.password?.passwordRules,
                     "the sign-in step publishes no rule"
                 )
 
-                assertRefused(flowApi, "a".repeat(14), "flow.password.too_short")
+                assertRefused(flowApi, "a".repeat(minimum - 1), "flow.password.too_short")
                 assertRefused(flowApi, null, "flow.password.sign_up.missing_password")
-                assertRefused(flowApi, "", "flow.password.sign_up.missing_password")
-                assertRefused(flowApi, " ".repeat(20), "flow.password.sign_up.missing_password")
 
                 assertNotNull(
-                    flowApi.signUp(signUpInput("a".repeat(15))).block()?.redirectUrl,
-                    "a password as long as the minimum signs the person up"
+                    flowApi.signUp(signUpInput("a".repeat(minimum))).block()?.redirectUrl,
+                    "a password as long as the published minimum signs the person up"
                 )
             }
         }
     }
 
-    @ParameterizedTest(name = "a sign-up password is held to a configured maximum on {0}")
+    @ParameterizedTest(name = "the sign-up step publishes a configured maximum on {0}")
     @EnumSource(Database::class)
-    fun holdsASignUpPasswordToAConfiguredMaximum(database: Database) {
+    fun publishesAConfiguredMaximum(database: Database) {
         val maximum = mapOf("auth" to mapOf("by-password" to mapOf("max-length" to 128)))
         withContainer(database, extraConfig = maximum) { sympauthy, registry ->
             withFlowState(sympauthy, registry) { flowApi ->
                 val signUpRules = flowApi.getSignUpConfiguration().block()?.password?.passwordRules
                 assertEquals(
-                    listOf("min_length" to 15, "max_length" to 128),
-                    signUpRules?.map { it.code to (it.value as Number).toInt() },
+                    listOf("min_length", "max_length"),
+                    signUpRules?.map { it.code },
                     "the sign-up step publishes the configured maximum after the minimum"
                 )
-
-                assertRefused(flowApi, "a".repeat(129), "flow.password.too_long")
+                assertEquals(128, (signUpRules!!.last().value as Number).toInt(), "the maximum configured")
 
                 assertNotNull(
                     flowApi.signUp(signUpInput("a".repeat(128))).block()?.redirectUrl,

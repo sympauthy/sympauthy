@@ -40,9 +40,9 @@ class PasswordManager(
      * `flow.password.too_short` or `flow.password.too_long`.
      *
      * A length counts Unicode code points, so a character outside the Basic Multilingual Plane counts once although
-     * it takes two UTF-16 units. A blank password is the caller's to refuse, with the code of the step choosing it.
+     * it takes two UTF-16 units.
      */
-    fun validatePassword(password: String) {
+    internal fun validatePassword(password: String) {
         val length = password.codePointCount(0, password.length)
         getPasswordRules().forEach { rule ->
             when (rule) {
@@ -66,19 +66,31 @@ class PasswordManager(
     }
 
     /**
-     * Create a new [password] for the [user], and return the identifier of the row holding it.
+     * Store [password] as a new password of the [user], and return the identifier of the row holding it.
      */
-    suspend fun createPassword(user: User, password: String): UUID = savePassword(user, hashPassword(password))
+    suspend fun createPassword(user: User, password: HashedPassword): UUID = savePassword(user, password)
 
     /**
-     * Hash [password] under a salt of its own, as it would be stored, without storing it.
+     * Hash the [password] a person chose under a salt of its own, as it would be stored, without storing it.
      *
-     * The password is held to the rules [validatePassword] applies, and its failure is thrown.
+     * Throws the recoverable [missingDetailsId], described by [missingDescriptionId], where [password] is absent or
+     * blank: each step choosing a password refuses one under a code of its own. Throws whatever [validatePassword]
+     * refuses it with otherwise. Both refusals come before any salt is drawn, so a password the rules refuse costs
+     * no hash.
      */
-    suspend fun hashPassword(password: String): HashedPassword {
-        val hashConfig = uncheckedAdvancedConfig.orThrow().hashConfig
+    suspend fun hashPassword(
+        password: String?,
+        missingDetailsId: String,
+        missingDescriptionId: String
+    ): HashedPassword {
+        // Sign-in refuses a blank password before looking up an account, so one stored here would be a password
+        // that can never sign its account in.
+        if (password.isNullOrBlank()) {
+            throw recoverableBusinessExceptionOf(detailsId = missingDetailsId, descriptionId = missingDescriptionId)
+        }
         validatePassword(password)
 
+        val hashConfig = uncheckedAdvancedConfig.orThrow().hashConfig
         val salt = randomGenerator.generate(hashConfig.saltLengthInBytes)
         val hashedPassword = hashGenerator.hash(password, salt, PasswordHashGenerator.CREATE)
         return HashedPassword(salt = salt, hash = hashedPassword)

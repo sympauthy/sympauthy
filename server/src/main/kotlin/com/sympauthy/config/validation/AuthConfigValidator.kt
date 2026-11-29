@@ -122,11 +122,13 @@ class AuthConfigValidator {
         if (maxLength != null && maxLength < 1) {
             ctx.addError(configExceptionOf(maxLengthKey, "config.auth.by_password.max_length.not_positive"))
         }
-        val enabled = parsed.byPasswordEnabled == true
-        if (maxLength != null && !enabled) {
+        // Null where `enabled` did not parse, which is refused already: such a switch is neither on nor off, and
+        // asks neither rule below.
+        val enabled = parsed.byPasswordEnabled
+        if (maxLength != null && enabled == false) {
             ctx.addError(configExceptionOf(maxLengthKey, "config.auth.by_password.max_length.unnecessary"))
         }
-        if (enabled && minLength != null && maxLength != null && maxLength >= 1 && minLength > maxLength) {
+        if (enabled == true && minLength != null && maxLength != null && maxLength >= 1 && minLength > maxLength) {
             ctx.addError(
                 configExceptionOf(
                     minLengthKey,
