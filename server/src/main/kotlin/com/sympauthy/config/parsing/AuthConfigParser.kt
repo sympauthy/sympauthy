@@ -79,7 +79,7 @@ class AuthConfigParser(
 
         val dpopRequired = ctx.parse {
             tokenProperties?.let {
-                parser.getBoolean(it, "$TOKEN_KEY.dpop-required", TokenConfigurationProperties::dpopRequired)
+                parser.getBooleanOrThrow(it, "$TOKEN_KEY.dpop-required", TokenConfigurationProperties::dpopRequired)
             }
         }
 
@@ -123,9 +123,9 @@ class AuthConfigParser(
 
         val byPasswordEnabled = ctx.parse {
             byPasswordProperties?.let {
-                parser.getBoolean(it, "$BY_PASSWORD_KEY.enabled", ByPasswordConfigurationProperties::enabled)
+                parser.getBooleanOrThrow(it, "$BY_PASSWORD_KEY.enabled", ByPasswordConfigurationProperties::enabled)
             }
-        } ?: false
+        }
 
         return ParsedAuthConfig(
             issuer = issuer,

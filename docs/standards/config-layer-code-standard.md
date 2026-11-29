@@ -23,8 +23,8 @@ with a YAML file, so every mistake in it is made by an operator who cannot read 
 
 **A property prefix is written in kebab-case.** Micronaut hyphenates whatever a properties class
 declares, so `rules.act_as` is published as `rules.act-as`, and a file written the way the constant
-reads leaves the fields unbound. Only a value the parser requires reports it; the rest default in
-silence.
+reads leaves the fields unbound. A key at a fixed path under it is then missing and reported, and
+a key read once per entry takes the default the server supplies for it in silence.
 
 **Every value the YAML offers arrives as a nullable string-shaped property**, including what looks
 like a boolean, a number or a duration. The parser converts it, and names the key when it cannot.
@@ -39,6 +39,11 @@ bound through its setters needs nothing.
 error naming the key, so a setting that will not take effect is never accepted in silence. It is
 refused against the key and not against the value, so a value equal to the one the server would have
 used is refused too.
+
+**A line the `default` environment ships is accepted while the feature it configures is off.** A
+deployment cannot remove a line from a file it does not own, so refusing it would leave every
+deployment that turned the feature off unable to start. The refusal above holds the files a
+deployment wrote itself.
 
 **A rule about a key rather than about a value reads the keys a deployment wrote.**
 `WrittenConfigurationKeys` holds them as the files spell them, because a properties class cannot
@@ -81,6 +86,26 @@ let everything downstream read the result.
 **The factory is thin enough to read in one breath.** Create the context, parse, validate, and
 return the enabled model or the disabled one; its non-null assertions are legal there and only
 there.
+
+## Where a default lives
+
+**A configuration default is a line in the `default` environment, and the parser reads its key as
+required.** Neither the parser nor the validator supplies a value for an absent key, so a deployment
+running without `default` writes it or is refused with `config.missing`. The shipped file is what an
+operator reads to learn what they did not write, and a value in the code beside it would go on
+answering after the line had been changed.
+
+**What is not a default stays optional:**
+
+- **A list whose absence means the empty list.** An absent list and `[ ]` say the same thing, so
+  there is no value to ship.
+- **A key whose absence names a state none of its values can spell**, as `auth.grant.expiration`
+  does: left unset, a grant has no lifetime of its own.
+- **A key whose absence means another key's value**, as `auth.token.id-expiration` means
+  `auth.token.access-expiration`. That is a relation, and no literal in YAML spells it.
+- **A key read once per entry**, such as a client's `public` or a rule's `order`. The `default`
+  environment can only write a value at a fixed path, and no template reaches every entry, so the
+  server supplies the default where it reads the entry.
 
 ## The model
 

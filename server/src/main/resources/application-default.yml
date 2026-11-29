@@ -63,6 +63,8 @@ auth:
   interactive-flow:
     expiration: 30m
   user-merging-enabled: false
+  by-password:
+    enabled: false
   token:
     access-expiration: 1h
     refresh-enabled: true

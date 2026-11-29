@@ -51,9 +51,6 @@ class AdvancedConfigValidator {
         val hashConfig = validateHashConfig(ctx, HASH_KEY, parsed.hash)
         val invitationConfig = validateInvitationConfig(ctx, parsed.invitation)
         val validationCodeConfig = validateValidationCodeConfig(ctx, parsed.validationCode)
-        val webhookConfig = AuthorizationWebhookAdvancedConfig(
-            timeout = parsed.webhookTimeout ?: DEFAULT_WEBHOOK_TIMEOUT
-        )
         val paginationConfig = validatePaginationConfig(ctx, parsed.pagination)
         val securityContextConfig = validateSecurityContextConfig(ctx, parsed.securityContext)
         val queueConfig = validateQueueConfig(ctx, parsed.queue)
@@ -67,7 +64,7 @@ class AdvancedConfigValidator {
             hashConfig = hashConfig!!,
             invitationConfig = invitationConfig!!,
             validationCode = validationCodeConfig!!,
-            authorizationWebhook = webhookConfig,
+            authorizationWebhook = AuthorizationWebhookAdvancedConfig(timeout = parsed.webhookTimeout!!),
             pagination = paginationConfig!!,
             securityContext = securityContextConfig!!,
             queue = queueConfig!!
@@ -130,13 +127,10 @@ class AdvancedConfigValidator {
     }
 
     /**
-     * How long a place is kept, the default where the deployment wrote none, or null where it is
-     * not a lifetime.
+     * How long a place is kept, or null where the deployment wrote none or it is not a lifetime.
      */
     private fun validateKnownUserRetention(ctx: ConfigParsingContext, parsed: Duration?): Duration? {
-        return validatePositiveDuration(
-            ctx, "$SECURITY_CONTEXT_KEY.known-user-retention", parsed ?: DEFAULT_KNOWN_USER_RETENTION
-        )
+        return validatePositiveDuration(ctx, "$SECURITY_CONTEXT_KEY.known-user-retention", parsed)
     }
 
     private fun validateSecurityContextIpConfig(
@@ -184,11 +178,11 @@ class AdvancedConfigValidator {
         validateHeaderName(subCtx, "$GEO_HEADERS_KEY.time-zone", headers.timeZone)
 
         ctx.merge(subCtx)
-        if (subCtx.hasErrors) {
+        if (subCtx.hasErrors || parsed.autoDetect == null) {
             return null
         }
         return SecurityContextGeoConfig(
-            autoDetect = parsed.autoDetect ?: false,
+            autoDetect = parsed.autoDetect,
             providers = parsed.providers.map { it.implementation },
             headers = SecurityContextGeoHeadersConfig(
                 countryCode = headers.countryCode,
@@ -428,15 +422,6 @@ class AdvancedConfigValidator {
     private fun isPowerOf2(var0: Int): Boolean = (var0 and var0 - 1) == 0
 
     companion object {
-        private val DEFAULT_WEBHOOK_TIMEOUT: Duration = Duration.ofSeconds(5)
-
-        /**
-         * Six months, which is long enough for a place somebody uses a few times a year to still be one
-         * this server recognises, and short enough that an operator who never looks is not holding a
-         * year of addresses.
-         */
-        private val DEFAULT_KNOWN_USER_RETENTION: Duration = Duration.ofDays(180)
-
         /**
          * The shape of an HTTP field name, which RFC 9110 section 5.1 defines as a token.
          */
