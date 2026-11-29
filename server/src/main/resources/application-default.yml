@@ -68,6 +68,10 @@ auth:
   user-merging-enabled: false
   by-password:
     enabled: false
+    # Fifteen, the length NIST SP 800-63B (rev. 4, §3.1.1.2) asks of a password that is the only factor
+    # proving an account, because mfa.required below is false and no account is promised a second one.
+    # No maximum: a cap is a deployment's to choose, and the size of a request already bounds a password.
+    min-length: 15
   token:
     access-expiration: 1h
     refresh-enabled: true

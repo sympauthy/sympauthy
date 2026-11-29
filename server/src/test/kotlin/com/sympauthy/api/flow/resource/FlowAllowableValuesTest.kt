@@ -5,6 +5,7 @@ import com.sympauthy.business.claim.model.ClaimDataType
 import com.sympauthy.business.claim.model.ClaimGroup
 import com.sympauthy.business.flow.model.ConfirmActionType
 import com.sympauthy.business.mfa.model.MfaMethodType
+import com.sympauthy.business.password.model.PasswordRuleType
 import com.sympauthy.business.validationcode.model.ValidationCodeMedia
 import com.sympauthy.platform.util.wireName
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -47,6 +48,11 @@ class FlowAllowableValuesTest {
     @Test
     fun `Every MFA method type is published where an MFA method to choose is`() {
         assertPublished(MfaMethodType.entries.map { it.wireName }, MfaMethodResource::class, "method")
+    }
+
+    @Test
+    fun `Every password rule type is published where a password rule's type is`() {
+        assertPublished(PasswordRuleType.entries.map { it.wireName }, PasswordRuleResource::class, "type")
     }
 
     private fun assertPublished(values: List<String>, resource: KClass<*>, property: String) {

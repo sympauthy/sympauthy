@@ -4,6 +4,7 @@ import com.sympauthy.api.FLOW_SURFACE
 import com.sympauthy.api.filter.ObservedRequestFilter.Companion.OBSERVED_REQUEST
 import com.sympauthy.api.flow.mapper.ClientReferenceResourceMapper
 import com.sympauthy.api.flow.mapper.CollectableClaimResourceMapper
+import com.sympauthy.api.flow.mapper.PasswordRuleResourceMapper
 import com.sympauthy.api.flow.resource.ResendResetPasswordCodeResultResource
 import com.sympauthy.api.flow.resource.ResetPasswordChoiceFlowResource
 import com.sympauthy.api.flow.resource.ResetPasswordChoiceInputResource
@@ -25,6 +26,7 @@ import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.claim.manager.ClaimManager
 import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionPasswordResetManager
 import com.sympauthy.business.flow.reset.manager.InteractiveFlowSessionPasswordResetManager
+import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.securitycontext.model.ObservedRequest
 import com.sympauthy.platform.util.orDefault
 import com.sympauthy.security.SecurityRule.HAS_STATE
@@ -51,8 +53,10 @@ class ResetPasswordController(
     @Inject private val claimManager: ClaimManager,
     @Inject private val passwordResetFlowManager: InteractiveAuthFlowSessionPasswordResetManager,
     @Inject private val passwordResetManager: InteractiveFlowSessionPasswordResetManager,
+    @Inject private val passwordManager: PasswordManager,
     @Inject private val collectableClaimResourceMapper: CollectableClaimResourceMapper,
     @Inject private val clientMapper: ClientReferenceResourceMapper,
+    @Inject private val passwordRuleMapper: PasswordRuleResourceMapper,
     @Inject private val stepUriMapper: InteractiveFlowStepUriMapper,
     @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil
 ) {
@@ -285,6 +289,7 @@ class ResetPasswordController(
                     ?.let {
                         ResetPasswordChoiceFlowResource(
                             login = it.login,
+                            passwordRules = passwordRuleMapper.toResources(passwordManager.getPasswordRules()),
                             client = clientMapper.toResourceOrNull(session),
                             cancelUrl = stepUriMapper.getCancelUriOrNull(session, state)?.toString()
                         )
@@ -309,6 +314,8 @@ class ResetPasswordController(
                 responseCode = "400",
                 description = FLOW_STATE_BAD_REQUEST_DESCRIPTION +
                     "\n- `flow.password.reset.missing_password`: `password` is absent or blank.\n" +
+                    "- `flow.password.too_short`: `password` is shorter than its `min_length` rule.\n" +
+                    "- `flow.password.too_long`: `password` is longer than its `max_length` rule.\n" +
                     BODY_BAD_REQUEST_DESCRIPTION
             ),
             ApiResponse(responseCode = "401", description = FLOW_HEADER_STATE_UNAUTHORIZED_DESCRIPTION),

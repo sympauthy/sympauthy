@@ -4,6 +4,7 @@ import com.sympauthy.api.FLOW_SURFACE
 import com.sympauthy.api.filter.ObservedRequestFilter.Companion.OBSERVED_REQUEST
 import com.sympauthy.api.flow.mapper.ClientReferenceResourceMapper
 import com.sympauthy.api.flow.mapper.CollectableClaimResourceMapper
+import com.sympauthy.api.flow.mapper.PasswordRuleResourceMapper
 import com.sympauthy.api.flow.resource.PasswordResource
 import com.sympauthy.api.flow.resource.SignUpFlowResource
 import com.sympauthy.api.flow.resource.SignUpInputResource
@@ -24,6 +25,7 @@ import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionPasswo
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
+import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.securitycontext.model.ObservedRequest
 import com.sympauthy.platform.util.orDefault
 import com.sympauthy.security.SecurityRule.HAS_STATE
@@ -46,11 +48,13 @@ import java.util.Locale
 class SignUpController(
     @Inject private val claimManager: ClaimManager,
     @Inject private val passwordFlowManager: InteractiveAuthFlowSessionPasswordManager,
+    @Inject private val passwordManager: PasswordManager,
     @Inject private val interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager,
     @Inject private val oauth2Manager: InteractiveFlowSessionOAuth2Manager,
     @Inject private val stepUriMapper: InteractiveFlowStepUriMapper,
     @Inject private val collectedClaimUpdateMapper: CollectedClaimUpdateMapper,
     @Inject private val collectableClaimResourceMapper: CollectableClaimResourceMapper,
+    @Inject private val passwordRuleMapper: PasswordRuleResourceMapper,
     @Inject private val clientMapper: ClientReferenceResourceMapper,
     @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil
 ) {
@@ -117,7 +121,8 @@ class SignUpController(
             PasswordResource(
                 identifierClaims = collectableClaimResourceMapper.toResources(
                     claimManager.listIdentifierClaims(), locale
-                )
+                ),
+                passwordRules = passwordRuleMapper.toResources(passwordManager.getPasswordRules())
             )
         } else null
         val signInRedirectUrl = if (oauth2Manager.fetchOAuth2(session).invitationId == null) {
@@ -150,6 +155,9 @@ class SignUpController(
                     "- `flow.sign_up.invitation_required`: the client's audience allows signing up only with an " +
                     "invitation, and the flow was started without one.\n" +
                     "- `flow.password.sign_up.missing_claim`: an identifier claim has no value.\n" +
+                    "- `flow.password.sign_up.missing_password`: `password` is absent or blank.\n" +
+                    "- `flow.password.too_short`: `password` is shorter than its `min_length` rule.\n" +
+                    "- `flow.password.too_long`: `password` is longer than its `max_length` rule.\n" +
                     "- `flow.password.sign_up.existing`: another user already holds one of the identifier claim " +
                     "values.\n" +
                     BODY_BAD_REQUEST_DESCRIPTION

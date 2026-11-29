@@ -1916,6 +1916,83 @@ a difference no probe reading the status code can see: a degraded readiness stil
 
 ---
 
+## Password rules
+
+### What is a chosen password held to?
+
+**Decision:** A minimum length always, and a maximum only where a deployment sets one, the same for
+every audience and every client. A password longer than the maximum is refused rather than cut.
+
+**Options considered:**
+
+- **Composition rules** — an uppercase letter, a lowercase letter, a digit, a special character.
+- **Length rules alone.**
+- **A maximum of 64 by default**, or **no maximum at all.**
+- **A maximum below 64 refused.**
+- **Rules per audience, or per client.**
+- **A password over the maximum cut to it.**
+
+**Rationale:**
+
+NIST SP 800-63B forbids composition rules, and they push people to predictable passwords that meet
+them. A cap is something deployments ask for rather than something NIST asks for, so it is offered
+and off; a maximum below 64 departs from NIST, and is the deployment's to choose, as a minimum below
+15 is. An account and its password are the deployment's, so a rule per audience or per client would
+refuse in one what another accepted for the same account. A password cut to the maximum would sign
+the person up with a password other than the one they typed.
+
+### What is the default minimum?
+
+**Decision:** 15, shipped in the `default` environment, and required of a deployment running
+without it whether or not password sign-in is on.
+
+**Options considered:**
+
+- **8.**
+- **15 while `mfa.required` is `false`, and 8 while it is `true`.**
+- **No minimum, the blank check the only floor**, written as `0`.
+- **15, applied by the server where the key is absent.**
+- **15, shipped in the `default` environment, and required only while password sign-in is on.**
+- **15, shipped in the `default` environment, and required.**
+
+**Rationale:**
+
+Why 15 rather than 8 is the comment on the key in `application-default.yml`, which is where the
+value is changed. Following `mfa.required` would change a deployment's minimum, unannounced, the
+day it turns that key on. Once a blank password is refused, a minimum below 1 refuses nothing more,
+so it is refused as a length below 1 is elsewhere in the configuration. A default the server applied
+in code would be a second home for a value the shipped environment already states. Required only
+while password sign-in is on, it would be the one shipped default the parser reads as optional,
+against [where a default
+lives](../standards/config-layer-code-standard.md#where-a-default-lives); a deployment running
+without `default` already writes every other default it does not use.
+
+### Where are the rules checked, and how is a refusal answered?
+
+**Decision:** Where a password is chosen — sign-up and the reset's choice step — and not at
+sign-in. A refusal carries the code of the rule broken, and each step publishes the rules as codes
+in `password_rules`.
+
+**Options considered:**
+
+- **At sign-in too.**
+- **Every broken rule reported at once.**
+- **One code for every rule, carrying the limit.**
+- **The server writing each rule's sentence.**
+- **Two fixed fields, `min_length` and `max_length`, in the step's configuration.**
+- **A list of codes, each with its type and value.**
+
+**Rationale:**
+
+Checked at sign-in, a tightened rule would lock out a person whose stored password it refuses, who
+did nothing. A refusal names the first rule broken, in the order the rules are published, and a page
+holding `password_rules` can check every one of them before the password is sent, so listing every
+rule broken would tell it nothing it could not know already. One code for every rule would leave a
+page reading the sentence to tell which broke; a code per rule answers in the vocabulary
+`password_rules` publishes. A sentence the server wrote can only be in the languages its bundle
+ships, while a page keys its own on the code. Two fixed fields would make each later rule a field
+every page has to learn, where a list takes one without changing its shape.
+
 ## Password reset
 
 ### Is a password reset a flow of its own?

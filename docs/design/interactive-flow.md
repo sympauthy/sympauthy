@@ -355,6 +355,16 @@ configuration fields are absent, and the client tests for the redirect first.
 no purpose, no OAuth2 request data. What the pages are allowed to know is what they have to render,
 because everything else is a decision the server has already made and the client must not re-make.
 
+**A rule a page words is published as a code, and the page writes the sentence.** The
+`password_rules` a step choosing a password carries are each a code, the type of its value and the
+value the deployment configured, as [a purpose's debug entry
+is](#a-handler-describes-its-own-purpose): a page keys its wording on the code in the person's
+language, and draws by its type a rule whose code it does not know yet, so a rule added later is one
+more entry rather than a field every page must learn. Their types are a set of their own, apart from
+the debug entries', and `PasswordRule` is the authority on both. [A claim's name is localised by the
+server](../standards/i18n-standard.md#a-bundle-per-audience) because the claim is the deployment's;
+a rule is the server's own, and its code is what a page is written against.
+
 **Every step answering a `GET` names the client the session was started for**, the error page
 included, in a `client` holding its identifier and the display name the configuration gives it. A
 page can then say who is asking on any step it draws. It is absent on a session no client started,

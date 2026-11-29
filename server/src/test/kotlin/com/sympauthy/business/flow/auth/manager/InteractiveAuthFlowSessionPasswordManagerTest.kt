@@ -5,6 +5,7 @@ import com.sympauthy.business.claim.manager.CollectedClaimManager
 import com.sympauthy.business.claim.model.CollectedClaimUpdate
 import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.exception.BusinessException
+import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.model.InteractiveFlowPurpose
@@ -14,6 +15,7 @@ import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Ma
 import com.sympauthy.business.flow.reauth.manager.InteractiveFlowSessionReauthenticationManager
 import com.sympauthy.business.invitation.manager.InvitationManager
 import com.sympauthy.business.password.manager.PasswordManager
+import com.sympauthy.business.password.model.HashedPassword
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
 import com.sympauthy.business.securitycontext.manager.UserSecurityContextManager
 import com.sympauthy.business.user.manager.TakenIdentifier
@@ -29,6 +31,7 @@ import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics
 import com.sympauthy.platform.monitoring.telemetry.manager.InMemoryMetrics
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK
@@ -430,6 +433,72 @@ class InteractiveAuthFlowSessionPasswordManagerTest {
             assertEquals("flow.password.sign_up.missing_claim", exception.detailsId)
             coVerify(exactly = 0) { userManager.createUser(any()) }
         }
+
+    @Test
+    fun `createAccountWithClaimsAndPassword - Refuses a blank password under the sign-up code first`() =
+        runTest {
+            val session = mockk<OnGoingInteractiveFlowSession>()
+            val email = claimOf("email")
+            val oauth2 = mockk<InteractiveFlowSessionOAuth2>()
+            coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
+            coEvery { interactiveAuthFlowSessionManager.checkSignUpAllowed(oauth2, true) } returns Unit
+            every { claimManager.listIdentifierClaims() } returns listOf(email)
+            coEvery {
+                passwordManager.hashPassword(
+                    null,
+                    missingDetailsId = "flow.password.sign_up.missing_password",
+                    missingDescriptionId = "description.flow.password.sign_up.missing_password"
+                )
+            } throws recoverableBusinessExceptionOf(
+                detailsId = "flow.password.sign_up.missing_password",
+                descriptionId = "description.flow.password.sign_up.missing_password"
+            )
+
+            val exception = assertThrows<BusinessException> {
+                manager.createAccountWithClaimsAndPassword(
+                    session = session,
+                    unfilteredUpdates = listOf(CollectedClaimUpdate(email, Optional.of("a@example.com"))),
+                    password = null
+                )
+            }
+
+            assertEquals("flow.password.sign_up.missing_password", exception.detailsId)
+            coVerify(exactly = 0) { userManager.findTakenIdentifierOrNull(any(), any(), any()) }
+            coVerify(exactly = 0) { userManager.createUser(any()) }
+        }
+
+    @Test
+    fun `createAccountWithClaimsAndPassword - Saves the hash it computed before the identifier lookup`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        val signedUp = mockk<OnGoingInteractiveFlowSession>()
+        val email = claimOf("email")
+        val updates = listOf(CollectedClaimUpdate(email, Optional.of("a@example.com")))
+        val offered = mapOf("email" to "\"a@example.com\"")
+        val oauth2 = mockk<InteractiveFlowSessionOAuth2> { every { invitationId } returns null }
+        val hashed = HashedPassword(salt = byteArrayOf(1), hash = byteArrayOf(2))
+        val passwordId = UUID.randomUUID()
+        every { session.id } returns UUID.randomUUID()
+        coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
+        coEvery { interactiveAuthFlowSessionManager.checkSignUpAllowed(oauth2, true) } returns Unit
+        every { claimManager.listIdentifierClaims() } returns listOf(email)
+        coEvery { passwordManager.hashPassword(password, any(), any()) } returns hashed
+        every { collectedClaimManager.getIdentifierFoldedValuesIn(updates) } returns offered
+        coEvery { userManager.findTakenIdentifierOrNull(null, listOf("email"), offered) } returns null
+        coEvery { userManager.createUser(session.id) } returns user
+        coEvery { collectedClaimManager.update(user, updates) } returns emptyList()
+        coEvery { passwordManager.createPassword(user, hashed) } returns passwordId
+        coEvery { sessionManager.setAuthenticatedUserId(session, user.id, signedUp = true) } returns signedUp
+
+        val result = manager.createAccountWithClaimsAndPassword(session, updates, password)
+
+        assertSame(signedUp, result.first)
+        assertEquals(passwordId, result.second)
+        coVerifyOrder {
+            passwordManager.hashPassword(password, any(), any())
+            userManager.findTakenIdentifierOrNull(null, listOf("email"), offered)
+            passwordManager.createPassword(user, hashed)
+        }
+    }
 
     private fun claimUpdate(claimId: String, value: String) = CollectedClaimUpdate(
         claim = claimOf(claimId),

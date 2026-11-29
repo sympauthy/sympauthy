@@ -55,10 +55,50 @@ class AuthConfigParserTest {
         )
     }
 
+    @Test
+    fun `parse - Read the lengths a deployment wrote`() {
+        val ctx = ConfigParsingContext()
+
+        val parsed = parse(ctx, byPasswordEnabled = "true", minLength = "15", maxLength = "128")
+
+        assertEquals(15, parsed.byPasswordMinLength)
+        assertEquals(128, parsed.byPasswordMaxLength)
+        assertEquals(emptyList<Pair<String, String>>(), ctx.errors.map { it.key to it.messageId })
+    }
+
+    @Test
+    fun `parse - Require a minimum length, whether password sign-in is on or off`() {
+        listOf("true", "false").forEach { enabled ->
+            val ctx = ConfigParsingContext()
+
+            parse(ctx, byPasswordEnabled = enabled, minLength = null)
+
+            assertEquals(
+                listOf("auth.by-password.min-length" to "config.missing"),
+                ctx.errors.map { it.key to it.messageId },
+                "enabled = $enabled"
+            )
+        }
+    }
+
+    @Test
+    fun `parse - Refuse a minimum length that is not an integer`() {
+        val ctx = ConfigParsingContext()
+
+        parse(ctx, byPasswordEnabled = "true", minLength = "ten")
+
+        assertEquals(
+            listOf("auth.by-password.min-length" to "config.invalid_int"),
+            ctx.errors.map { it.key to it.messageId }
+        )
+    }
+
     private fun parse(
         ctx: ConfigParsingContext,
         byPasswordEnabled: String? = "false",
-        dpopRequired: String? = "false"
+        dpopRequired: String? = "false",
+        minLength: String? = "15",
+        maxLength: String? = null
     ) = parser.parse(
         ctx = ctx,
         properties = object : AuthConfigurationProperties {
@@ -84,6 +124,8 @@ class AuthConfigParserTest {
         },
         byPasswordProperties = object : ByPasswordConfigurationProperties {
             override val enabled = byPasswordEnabled
+            override val minLength = minLength
+            override val maxLength = maxLength
         }
     )
 }

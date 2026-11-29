@@ -15,7 +15,7 @@ code a resend draws are stored in the same commit as their mail, so a person is 
 the server did not store, and a code is never stored with no mail on its way.
 
 **A password reset request commits what it records together with its mail, code or notice.** The
-reset's record is what [the resend delay counts from](security.md#a-forgotten-password), whatever
+reset's record is what [the resend delay counts from](passwords.md#a-forgotten-password), whatever
 the request sent, so a notice to an address no account uses is held to the same rule as a code: it
 goes out only if the record that rate-limits the next request is committed.
 

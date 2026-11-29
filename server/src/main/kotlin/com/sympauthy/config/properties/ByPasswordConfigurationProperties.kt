@@ -10,6 +10,12 @@ interface ByPasswordConfigurationProperties {
     @get:Nullable
     val enabled: String?
 
+    @get:Nullable
+    val minLength: String?
+
+    @get:Nullable
+    val maxLength: String?
+
     companion object {
         const val BY_PASSWORD_KEY = "$AUTH_KEY.by-password"
     }

@@ -8,7 +8,9 @@ import com.sympauthy.business.claim.model.ClaimKind
 import com.sympauthy.business.claim.model.ClaimPublicationPlace
 import com.sympauthy.business.claim.model.DisabledClaim
 import com.sympauthy.business.claim.model.PersonalClaim
+import com.sympauthy.business.password.model.PasswordRule
 import com.sympauthy.config.ConfigParsingContext
+import com.sympauthy.config.exception.configExceptionOf
 import com.sympauthy.config.model.EnabledClaimsConfig
 import com.sympauthy.config.parsing.ParsedAuthConfig
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -62,7 +64,10 @@ class AuthConfigValidatorTest {
         refreshExpiration: Duration? = null,
         authorizationCodeExpiration: Duration = Duration.ofMinutes(1),
         interactiveFlowExpiration: Duration = Duration.ofMinutes(30),
-        grantExpiration: Duration? = null
+        grantExpiration: Duration? = null,
+        byPasswordEnabled: Boolean? = true,
+        byPasswordMinLength: Int? = 15,
+        byPasswordMaxLength: Int? = null
     ) = ParsedAuthConfig(
         issuer = "https://auth.example.com",
         accessExpiration = accessExpiration,
@@ -75,13 +80,111 @@ class AuthConfigValidatorTest {
         grantExpiration = grantExpiration,
         identifierClaims = identifierClaims,
         userMergingEnabled = false,
-        byPasswordEnabled = true
+        byPasswordEnabled = byPasswordEnabled,
+        byPasswordMinLength = byPasswordMinLength,
+        byPasswordMaxLength = byPasswordMaxLength
     )
 
     private fun validate(identifierClaims: List<String>, vararg claims: Claim): ConfigParsingContext {
         val ctx = ConfigParsingContext()
         validator.validate(ctx, parsedAuth(identifierClaims), EnabledClaimsConfig(claims.toList()))
         return ctx
+    }
+
+    private fun validatePasswordLengths(
+        enabled: Boolean? = true,
+        minLength: Int? = 15,
+        maxLength: Int? = null,
+        ctx: ConfigParsingContext = ConfigParsingContext()
+    ): Pair<ConfigParsingContext, List<PasswordRule>?> {
+        val validated = validator.validate(
+            ctx,
+            parsedAuth(
+                listOf("email"),
+                byPasswordEnabled = enabled,
+                byPasswordMinLength = minLength,
+                byPasswordMaxLength = maxLength
+            ),
+            EnabledClaimsConfig(listOf(claim("email", ClaimDataType.EMAIL)))
+        )
+        return ctx to validated?.byPassword?.passwordRules
+    }
+
+    @Test
+    fun `validate - Hold a password to the minimum alone where no maximum is written`() {
+        val (ctx, rules) = validatePasswordLengths(minLength = 15)
+
+        assertEquals(emptyList<String>(), ctx.errors.map { it.messageId })
+        assertEquals(listOf(PasswordRule.MinLength(15)), rules)
+    }
+
+    @Test
+    fun `validate - Hold a password to the minimum then the maximum`() {
+        val (ctx, rules) = validatePasswordLengths(minLength = 15, maxLength = 128)
+
+        assertEquals(emptyList<String>(), ctx.errors.map { it.messageId })
+        assertEquals(listOf(PasswordRule.MinLength(15), PasswordRule.MaxLength(128)), rules)
+    }
+
+    @Test
+    fun `validate - Refuse a minimum above the maximum, against the minimum`() {
+        val (ctx, _) = validatePasswordLengths(minLength = 20, maxLength = 10)
+
+        assertEquals(
+            listOf("auth.by-password.min-length" to "config.auth.by_password.min_exceeds_max"),
+            ctx.errors.map { it.key to it.messageId }
+        )
+    }
+
+    @Test
+    fun `validate - Refuse a minimum below one, whether password sign-in is on or off`() {
+        listOf(true, false).forEach { enabled ->
+            val (ctx, _) = validatePasswordLengths(enabled = enabled, minLength = 0)
+
+            assertEquals(
+                listOf("auth.by-password.min-length" to "config.auth.by_password.min_length.not_positive"),
+                ctx.errors.map { it.key to it.messageId },
+                "enabled = $enabled"
+            )
+        }
+    }
+
+    @Test
+    fun `validate - Refuse a maximum below one, whatever the minimum holds`() {
+        val (ctx, _) = validatePasswordLengths(minLength = 15, maxLength = 0)
+
+        assertEquals(
+            listOf("auth.by-password.max-length" to "config.auth.by_password.max_length.not_positive"),
+            ctx.errors.map { it.key to it.messageId }
+        )
+    }
+
+    @Test
+    fun `validate - Accept a minimum while password sign-in is off`() {
+        val (ctx, _) = validatePasswordLengths(enabled = false, minLength = 15)
+
+        assertEquals(emptyList<String>(), ctx.errors.map { it.messageId })
+    }
+
+    @Test
+    fun `validate - Refuse a maximum while password sign-in is off`() {
+        val (ctx, _) = validatePasswordLengths(enabled = false, minLength = 15, maxLength = 128)
+
+        assertEquals(
+            listOf("auth.by-password.max-length" to "config.auth.by_password.max_length.unnecessary"),
+            ctx.errors.map { it.key to it.messageId }
+        )
+    }
+
+    @Test
+    fun `validate - Refuse no maximum as unnecessary where the password sign-in switch did not parse`() {
+        val ctx = ConfigParsingContext()
+        val unparsedSwitch = configExceptionOf("auth.by-password.enabled", "config.invalid_boolean")
+        ctx.addError(unparsedSwitch)
+
+        validatePasswordLengths(enabled = null, minLength = 15, maxLength = 128, ctx = ctx)
+
+        assertEquals(listOf(unparsedSwitch), ctx.errors)
     }
 
     @Test

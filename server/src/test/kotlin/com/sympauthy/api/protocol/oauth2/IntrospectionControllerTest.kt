@@ -65,7 +65,7 @@ class IntrospectionControllerTest {
         grant = GrantConfig(expiration = null),
         identifierClaims = emptyList(),
         userMergingEnabled = false,
-        byPassword = ByPasswordConfig(enabled = false)
+        byPassword = ByPasswordConfig(enabled = false, passwordRules = emptyList())
     )
 
     @InjectMockKs

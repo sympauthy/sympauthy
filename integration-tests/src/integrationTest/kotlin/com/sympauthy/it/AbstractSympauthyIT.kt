@@ -928,7 +928,10 @@ abstract class AbstractSympauthyIT {
          */
         const val DEFAULT_EMAIL = "ada@example.com"
 
-        /** The password a scenario signs its person up with, valid against the shipped validation rules. */
+        /**
+         * The password a scenario signs its person up with, as long as the minimum the shipped `default`
+         * environment holds a password to.
+         */
         const val DEFAULT_PASSWORD = "Str0ngP@ssw0rd!"
 
         /** The `state` [authorizeUrl] sends, which the server echoes back on the redirect it ends at. */

@@ -10,8 +10,11 @@ import io.swagger.v3.oas.annotations.media.Schema
 )
 @Serdeable
 class SignUpInputResource(
-    @get:Schema(description = "Password of the user to create.")
-    val password: String
+    @get:Schema(
+        description = "Password of the user to create, held to the `password_rules` the sign-up step publishes. " +
+            "When absent, the request is refused with `flow.password.sign_up.missing_password`."
+    )
+    val password: String?
 ) {
     @set:JsonAnySetter
     var claims: Map<String, Any> = emptyMap()

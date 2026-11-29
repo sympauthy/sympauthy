@@ -119,7 +119,7 @@ class ProvisionalSignUpFeatureIT : AbstractSympauthyIT() {
 
         const val RACING_CLIENT_ID = "racing-app"
         const val EMAIL = "provisional@example.com"
-        const val FIRST_PASSWORD = "F1rstP@ssw0rd!"
+        const val FIRST_PASSWORD = "F1rstP@ssw0rd!!"
         const val RACING_PASSWORD = "S3condP@ssw0rd!"
         const val NAME = "Ada Lovelace"
 
