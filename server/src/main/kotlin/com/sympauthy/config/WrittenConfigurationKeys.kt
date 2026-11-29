@@ -34,7 +34,23 @@ class WrittenConfigurationKeys(
      * one key however their file spells it: a YAML file holds the entries in the value of one key, and
      * a properties file writes a key per entry.
      */
-    fun under(prefix: String): Set<String> = sources
+    fun under(prefix: String): Set<String> = keysUnder(sources, prefix)
+
+    /**
+     * Every key written under [prefix] in a file the deployment wrote itself, leaving out the files the server
+     * ships.
+     *
+     * A line the server ships is accepted while the feature it configures is off, since a deployment cannot
+     * remove it, so a rule refusing a key written beside a feature that is off reads this rather than [under]
+     * (`docs/standards/config-layer-code-standard.md`). Micronaut names a file it reads off the classpath for an
+     * environment `application` or `application-<environment>`, and a file a deployment names by its path.
+     */
+    fun underDeploymentFiles(prefix: String): Set<String> = keysUnder(
+        sources.filterNot { it.name == SHIPPED_NAME || it.name.startsWith("$SHIPPED_NAME-") },
+        prefix
+    )
+
+    private fun keysUnder(sources: List<PropertySource>, prefix: String): Set<String> = sources
         .flatten()
         .filter { it.startsWith(prefix) }
         .mapTo(mutableSetOf()) { INDEX.replace(it, "") }
@@ -42,5 +58,7 @@ class WrittenConfigurationKeys(
     private companion object {
 
         val INDEX = Regex("""\[\d+]$""")
+
+        const val SHIPPED_NAME = "application"
     }
 }

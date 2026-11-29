@@ -4,6 +4,7 @@ import io.micronaut.context.ApplicationContext
 import io.micronaut.context.env.PropertySource
 import io.micronaut.context.env.yaml.YamlPropertySourceLoader
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 /**
@@ -17,6 +18,22 @@ class WrittenConfigurationKeysTest {
         return builder.build().use { context ->
             context.environment.start()
             WrittenConfigurationKeys(context.environment).under(prefix)
+        }
+    }
+
+    /**
+     * The keys under [prefix] the deployment's own files wrote, with [source] read as one of them beside the
+     * `default` environment the server ships.
+     */
+    private fun deploymentKeysUnder(prefix: String, source: PropertySource? = null): Set<String> =
+        withDefaultEnvironment(source) { it.underDeploymentFiles(prefix) }
+
+    private fun <T> withDefaultEnvironment(source: PropertySource?, block: (WrittenConfigurationKeys) -> T): T {
+        val builder = ApplicationContext.builder().deduceEnvironment(false).environments("default")
+        source?.let { builder.propertySources(it) }
+        return builder.build().use { context ->
+            context.environment.start()
+            block(WrittenConfigurationKeys(context.environment))
         }
     }
 
@@ -98,5 +115,26 @@ class WrittenConfigurationKeysTest {
         )
 
         assertEquals(setOf("claims.email.type"), keysUnder("claims.", source))
+    }
+
+    @Test
+    fun `underDeploymentFiles - Leave out a key the default environment ships`() {
+        val shipped = withDefaultEnvironment(null) { it.under("auth.token.") }
+
+        assertTrue("auth.token.refresh-expiration" in shipped)
+        assertEquals(emptySet<String>(), deploymentKeysUnder("auth.token."))
+    }
+
+    @Test
+    fun `underDeploymentFiles - Return a key a deployment wrote beside one the default environment ships`() {
+        val source = yaml(
+            """
+            auth:
+              token:
+                refresh-expiration: 7d
+            """
+        )
+
+        assertEquals(setOf("auth.token.refresh-expiration"), deploymentKeysUnder("auth.token.", source))
     }
 }

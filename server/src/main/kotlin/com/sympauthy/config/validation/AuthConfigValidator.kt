@@ -18,10 +18,16 @@ import jakarta.inject.Singleton
 @Singleton
 class AuthConfigValidator {
 
+    /**
+     * [deploymentTokenKeys] are the keys the deployment's own files wrote under `auth.token`, which is what
+     * `refresh-expiration` is refused by while refresh is off: the `default` environment ships a lifetime there,
+     * and a deployment cannot remove that line.
+     */
     fun validate(
         ctx: ConfigParsingContext,
         parsed: ParsedAuthConfig,
-        uncheckedClaimsConfig: ClaimsConfig
+        uncheckedClaimsConfig: ClaimsConfig,
+        deploymentTokenKeys: Set<String>
     ): EnabledAuthConfig? {
         // Validate identifier claims exist, are enabled, and are of a type an identifier can be compared in.
         val enabledClaimsConfig = uncheckedClaimsConfig as? EnabledClaimsConfig
@@ -68,6 +74,12 @@ class AuthConfigValidator {
         validatePositiveDuration(ctx, "$TOKEN_KEY.access-expiration", parsed.accessExpiration)
         validatePositiveDuration(ctx, "$TOKEN_KEY.id-expiration", parsed.idExpiration)
         validatePositiveDuration(ctx, "$TOKEN_KEY.refresh-expiration", parsed.refreshExpiration)
+        // Null where `refresh-enabled` did not parse, which is refused already.
+        if (parsed.refreshEnabled == false && "$TOKEN_KEY.refresh-expiration" in deploymentTokenKeys) {
+            ctx.addError(
+                configExceptionOf("$TOKEN_KEY.refresh-expiration", "config.auth.token.refresh_expiration.unnecessary")
+            )
+        }
         validatePositiveDuration(ctx, "$AUTHORIZATION_CODE_KEY.expiration", parsed.authorizationCodeExpiration)
         validatePositiveDuration(ctx, "$INTERACTIVE_FLOW_KEY.expiration", parsed.interactiveFlowExpiration)
         validatePositiveDuration(ctx, "$GRANT_KEY.expiration", parsed.grantExpiration)
