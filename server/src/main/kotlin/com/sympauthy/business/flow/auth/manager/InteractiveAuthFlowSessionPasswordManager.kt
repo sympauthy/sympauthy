@@ -194,6 +194,10 @@ open class InteractiveAuthFlowSessionPasswordManager(
      * Only identifier claims are saved on the created account. Any other claim present in [unfilteredUpdates] is
      * discarded.
      *
+     * Throws the internal `flow.password.sign_up.disabled` while [signUpEnabled] is false, whatever the audience
+     * allows: the step offers no password form then, and an account created anyway would hold a credential
+     * sign-in refuses.
+     *
      * Recorded as a sign-up attempt, except a post that finds the session already signed up, which creates
      * nothing.
      */
@@ -209,6 +213,9 @@ open class InteractiveAuthFlowSessionPasswordManager(
         // guards the same way in signInOrSignUpUsingProvider.
         if (session.userId != null) return session
         return authenticationMetrics.recordAttempt(PASSWORD, null, SIGN_UP, Throwable::toOutcome) {
+            if (!signUpEnabled) {
+                throw internalBusinessExceptionOf("flow.password.sign_up.disabled")
+            }
             signUp(session, unfilteredUpdates, password, observedRequest)
         }
     }
