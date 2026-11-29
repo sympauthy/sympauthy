@@ -282,6 +282,22 @@ class AuthConfigValidatorTest {
     }
 
     @Test
+    fun `validate - Refuse a refresh lifetime a deployment spelt another way while refresh is off, as it spelt it`() {
+        listOf("auth.token.refreshExpiration", "auth.token.refresh_expiration").forEach { key ->
+            val (ctx, _) = validateRefresh(
+                enabled = false,
+                expiration = Duration.ofDays(7),
+                deploymentTokenKeys = setOf(key)
+            )
+
+            assertEquals(
+                listOf(key to "config.auth.token.refresh_expiration.unnecessary"),
+                ctx.errors.map { it.key to it.messageId }
+            )
+        }
+    }
+
+    @Test
     fun `validate - Accept a refresh lifetime a deployment wrote while refresh is on`() {
         val (ctx, refreshExpiration) = validateRefresh(
             enabled = true,
