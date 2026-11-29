@@ -127,6 +127,11 @@ since a caller refused for holding the wrong scope is refused either way. That t
 surface is a property of the whole set of controllers, and it is checked by reading them — the row
 this table gives to a rule holding two files to each other.
 
+**A [configuration default](config-layer-code-standard.md#where-a-default-lives) is not tested by a
+scenario.** One would prove what the `default` environment holds rather than what the server does
+with a value, and fail on an edit to the file that broke nothing. What the server does with the key
+is its parser's and its validator's, and tested there.
+
 **Every scenario runs against every database**, as a parameterized test over them.
 
 **A parameterized display name is written without an apostrophe.** Say *another client* rather than
