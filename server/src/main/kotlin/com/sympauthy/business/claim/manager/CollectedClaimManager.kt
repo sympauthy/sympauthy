@@ -367,10 +367,11 @@ open class CollectedClaimManager(
     suspend fun markClaimsVerified(
         user: User,
         claims: List<EnabledClaim>,
-        value: Any
+        value: String
     ): Boolean {
         val verificationDate = LocalDateTime.now()
-        val storedValue = claimValueMapper.toEntity(value) ?: return false
+        // !! because a value that is not null never writes as null.
+        val storedValue = claimValueMapper.toEntity(value)!!
         return claims.map(Claim::id).sumOf {
             collectedClaimRepository.updateClaimsToVerified(
                 userId = user.id,

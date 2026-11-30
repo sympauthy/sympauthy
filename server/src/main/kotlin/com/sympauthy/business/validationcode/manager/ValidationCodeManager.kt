@@ -10,7 +10,6 @@ import com.sympauthy.business.validationcode.model.ValidationCode
 import com.sympauthy.business.validationcode.model.ValidationCodeMedia
 import com.sympauthy.business.validationcode.model.ValidationCodeReason
 import com.sympauthy.data.repository.ValidationCodeRepository
-import com.sympauthy.exception.localizedExceptionOf
 import io.micronaut.transaction.annotation.Transactional
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
@@ -70,7 +69,7 @@ open class ValidationCodeManager(
 
     /**
      * Return the latest [ValidationCode] generated during the [session], sent using the provided [media] to the
-     * [recipient] for one of the provided [reasons].
+     * [recipient], or to any value where it is null, for one of the provided [reasons].
      *
      * A session sends codes through one media for more than one purpose, and to more than one account: a reset
      * sends its own to whichever account it was asked for. A code sent for another reason says nothing of whether
@@ -79,7 +78,7 @@ open class ValidationCodeManager(
     internal suspend fun findLatestCodeSentByMediaDuringSession(
         session: InteractiveFlowSession,
         media: ValidationCodeMedia,
-        recipient: String,
+        recipient: String?,
         reasons: List<ValidationCodeReason>,
         includesExpired: Boolean = false
     ): ValidationCode? {
@@ -87,7 +86,7 @@ open class ValidationCodeManager(
             session = session,
             media = media,
             includesExpired = includesExpired
-        ).filter { code -> code.recipient == recipient && code.reasons.any(reasons::contains) }
+        ).filter { code -> (recipient == null || code.recipient == recipient) && code.reasons.any(reasons::contains) }
             .maxByOrNull(ValidationCode::creationDate)
     }
 
@@ -197,14 +196,10 @@ open class ValidationCodeManager(
             )
         }
 
-        val senderByMediaMap = getSenderByMediaMap(
+        val sender = getSenderByMediaMap(
             medias = setOf(validationCode.media),
             collectedClaims = collectedClaims
-        )
-        val sender = senderByMediaMap[validationCode.media] ?: throw localizedExceptionOf(
-            "validationcode.missing_sender",
-            "media" to validationCode.media.name
-        )
+        ).getValue(validationCode.media)
 
         // To the value the claim holds now, which a value written since the code was sent makes another one.
         val newValidationCode = validationCodeGenerator.generateValidationCode(

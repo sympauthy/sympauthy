@@ -374,6 +374,40 @@ class ValidationCodeManagerTest {
     }
 
     @Test
+    fun `findLatestCodeSentByMediaDuringSession - Answers the latest code sent to any value without a recipient`() =
+        runTest {
+            val sessionId = UUID.randomUUID()
+            val session = mockk<InteractiveFlowSession> {
+                every { id } returns sessionId
+            }
+            val earlierCodeEntity = mockk<ValidationCodeEntity>()
+            val earlierCode = mockk<ValidationCode> {
+                every { reasons } returns listOf(EMAIL_CLAIM)
+                every { creationDate } returns LocalDateTime.now().minusMinutes(2)
+            }
+            val laterCodeEntity = mockk<ValidationCodeEntity>()
+            val laterCode = mockk<ValidationCode> {
+                every { reasons } returns listOf(EMAIL_CLAIM)
+                every { creationDate } returns LocalDateTime.now()
+            }
+            coEvery { validationCodeRepository.findBySessionIdAndMedia(sessionId, EMAIL.name) } returns listOf(
+                earlierCodeEntity, laterCodeEntity
+            )
+            every { validationCodeMapper.toValidationCode(earlierCodeEntity) } returns earlierCode
+            every { validationCodeMapper.toValidationCode(laterCodeEntity) } returns laterCode
+
+            val result = manager.findLatestCodeSentByMediaDuringSession(
+                session = session,
+                media = EMAIL,
+                recipient = null,
+                reasons = listOf(EMAIL_CLAIM),
+                includesExpired = true
+            )
+
+            assertSame(laterCode, result)
+        }
+
+    @Test
     fun `refreshAndQueueValidationCode - Do nothing if validation is not refreshable`() = runTest {
         val mockUserId = UUID.randomUUID()
         val user = mockk<User> {

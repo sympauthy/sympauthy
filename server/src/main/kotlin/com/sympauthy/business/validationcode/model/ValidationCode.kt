@@ -43,8 +43,10 @@ class ValidationCode(
     /**
      * The value this code was sent to: the address of a mail, the number of an SMS.
      *
-     * **A code proves this value and no other.** Entering it verifies a claim only while the claim still holds
-     * it, since a claim written since the code was sent holds a value no code of the session reached.
+     * **A code sent to validate a claim proves this value and no other.** Entering it verifies the claim only
+     * while the claim holds it, so a code sent to a value the claim has since left verifies nothing — and one
+     * sent to a value the claim was written back to verifies it again. A reset code records the address it was
+     * mailed to, and is not checked against it.
      */
     val recipient: String,
 

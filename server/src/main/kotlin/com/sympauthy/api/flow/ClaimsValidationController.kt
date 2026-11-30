@@ -53,9 +53,12 @@ class ClaimsValidationController(
 
     @Operation(
         description = "Retrieve the claims validation step for one media: the validation code the end-user is " +
-            "to enter, sent first if none was sent yet. A code already sent is not sent again; " +
-            "`POST /api/v1/flow/claims/validation/resend` sends a new one. When no claim is left to validate " +
-            "through `media`, the response carries only `redirect_url`. " + FLOW_FAILURE_DESCRIPTION,
+            "to enter, sent first if none was sent to the value the claim holds yet. A code already sent is not " +
+            "sent again; `POST /api/v1/flow/claims/validation/resend` sends a new one. A value written since " +
+            "the last code is sent one at once if that code has reached its `resend_date` or expired, and " +
+            "otherwise answered with that code, for the resend to send one to the new value. When no claim " +
+            "is left to validate through `media`, the response carries only `redirect_url`. " +
+            FLOW_FAILURE_DESCRIPTION,
         responses = [
             ApiResponse(
                 responseCode = "200",
@@ -119,7 +122,8 @@ class ClaimsValidationController(
                 responseCode = "400",
                 description = FLOW_STATE_BAD_REQUEST_DESCRIPTION +
                     "\n- `flow.claim_validation.invalid_code`: `code` matches no validation code sent through " +
-                    "`media` during this interactive flow session.\n" +
+                    "`media` during this interactive flow session, or matches one sent to a value the claim no " +
+                    "longer holds.\n" +
                     "- `flow.claim_validation.expired_code`: `code` matches a validation code that has expired.\n" +
                     UNKNOWN_MEDIA_BAD_REQUEST_DESCRIPTION + "\n" +
                     BODY_BAD_REQUEST_DESCRIPTION
@@ -151,8 +155,9 @@ class ClaimsValidationController(
         )
 
     @Operation(
-        description = "Send a new validation code through a media. A code sent through it earlier in this " +
-            "interactive flow session is still accepted until it expires. Nothing is sent, and `resent` is " +
+        description = "Send a new validation code through a media, to the value the claim holds now. A code " +
+            "sent through it earlier in this interactive flow session is still accepted until it expires, " +
+            "while the claim holds the value it was sent to. Nothing is sent, and `resent` is " +
             "`false`, when no code was sent through it yet, when the earlier code has neither expired nor " +
             "reached its `resend_date`, or when no claim is left to validate through it.",
         responses = [
