@@ -7,6 +7,7 @@ import com.sympauthy.business.claim.model.CollectedClaimUpdate
 import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
+import com.sympauthy.business.flow.link.manager.InteractiveFlowSessionLinkProviderManager
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.flow.provider.manager.ProviderUserEstablisher
@@ -15,7 +16,6 @@ import com.sympauthy.business.invitation.manager.InvitationManager
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import com.sympauthy.business.provider.model.EnabledProvider
 import com.sympauthy.business.provider.model.RawProviderClaims
-import com.sympauthy.business.user.manager.CreateOrAssociateResult
 import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.business.user.model.User
 import com.sympauthy.config.model.AuthConfig
@@ -34,8 +34,10 @@ import kotlin.jvm.optionals.getOrNull
  *
  * Establishes the end-user from a provider round-trip during a sign-in / sign-up
  * ([com.sympauthy.business.flow.model.InteractiveFlowPurpose.OAUTH2_AUTHORIZE]): it enforces the sign-up
- * rules, creates or associates the [User] (honoring `auth.user-merging-enabled` and the configured
- * identifier claims), and applies the claims any invitation carries. The generic
+ * rules, creates the [User] with the configured identifier claims, and applies the claims any invitation carries.
+ * Where `auth.user-merging-enabled` is set and those claims identify an existing account, it creates nothing and
+ * puts in front of the authorization the gates that make the end-user prove that account before the provider is
+ * linked to it. The generic
  * [com.sympauthy.business.flow.provider.manager.InteractiveFlowSessionOAuth2ProviderManager] owns the provider
  * protocol and delegates this outcome here.
  */
@@ -43,6 +45,7 @@ import kotlin.jvm.optionals.getOrNull
 open class InteractiveAuthFlowSessionProviderEstablisher(
     @Inject private val oauth2Manager: InteractiveFlowSessionOAuth2Manager,
     @Inject private val interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager,
+    @Inject private val linkProviderManager: InteractiveFlowSessionLinkProviderManager,
     @Inject private val invitationManager: InvitationManager,
     @Inject private val userManager: UserManager,
     @Inject private val providerClaimsManager: ProviderClaimsManager,
@@ -53,56 +56,92 @@ open class InteractiveAuthFlowSessionProviderEstablisher(
     @Inject private val uncheckedAuthConfig: AuthConfig,
 ) : ProviderUserEstablisher {
 
+    /**
+     * Sign the end-user of [session] up with the identity [rawUserInfo] asserts at [provider], or, where
+     * `auth.user-merging-enabled` is set and the identifier claim values it asserts identify a committed account,
+     * gate the session on proving that account instead.
+     *
+     * The account is found by [UserManager.findByIdentifierClaims], which answers one account holding every
+     * asserted value; why that read and not another is `docs/design/identifier-claims.md`. Nothing is linked
+     * here, and nothing serialises the read against a writer: the link is written by the gate, under the lock
+     * over the identity, against what is committed then.
+     *
+     * Signing in to an existing account is not a sign-up, so the sign-up rules are checked only where an account
+     * is about to be created.
+     */
     override suspend fun establishNewProviderUser(
         session: OnGoingInteractiveFlowSession,
         provider: EnabledProvider,
         rawUserInfo: RawProviderClaims
     ): ProviderUserEstablishment {
+        val authConfig = uncheckedAuthConfig.orThrow()
+        // Where no existing account can be matched, the sign-up rules answer first, before anything the identity
+        // asserts is read.
+        val matchedIdentifierClaims = if (authConfig.userMergingEnabled) {
+            val identifierClaims = resolveIdentifierClaims(authConfig, provider, rawUserInfo)
+            val existingUser = userManager.findByIdentifierClaims(
+                identifierClaims.mapValues { (_, pair) -> pair.second }
+            )
+            if (existingUser != null) {
+                return ProviderUserEstablishment.Gated(
+                    linkProviderManager.insertLinkProviderGates(
+                        session = session,
+                        user = existingUser,
+                        providerId = provider.id,
+                        subject = rawUserInfo.subject
+                    )
+                )
+            }
+            identifierClaims
+        } else {
+            null
+        }
         val oauth2 = oauth2Manager.fetchOAuth2(session)
         interactiveAuthFlowSessionManager.checkSignUpAllowed(oauth2, recoverable = false)
-        val result = createOrAssociateUserWithProviderUserInfo(session.id, provider, rawUserInfo)
+        val identifierClaims = matchedIdentifierClaims ?: resolveIdentifierClaims(authConfig, provider, rawUserInfo)
+        val user = createUserWithProviderUserInfo(session.id, identifierClaims, provider, rawUserInfo)
         oauth2.invitationId?.let {
-            invitationManager.applyInvitationClaims(invitationManager.findById(it), result.user)
+            invitationManager.applyInvitationClaims(invitationManager.findById(it), user)
         }
-        // `created` is false when the provider was merged into an existing account (sign-in, not sign-up).
-        return ProviderUserEstablishment(userId = result.user.id, signedUp = result.created)
+        return ProviderUserEstablishment.Established(userId = user.id)
     }
 
     /**
-     * Create a new [User] or associate the provider to an existing [User]. Then update the provider user
-     * info with the newly collected [providerUserInfo].
+     * Create a new [User] with the provider user info [providerUserInfo] and its [identifierClaims]. An account
+     * this server already holds is never reached from here, so a provider asserting an identifier one of them owns
+     * is refused rather than merged: the end-user has an account and signs in with it.
      *
-     * Depending on ```auth.user-merging-enabled```, we may instead associate the [providerUserInfo] to
-     * an existing user based on the configured identifier claims.
-     *
-     * An account this creates is provisional for [sessionId] until the session completes; one it associates
-     * to was already committed and stays so, which is why the rows written below take their session id from
-     * the user rather than from [sessionId]. See [com.sympauthy.data.model.SessionScoped].
+     * An account this creates is provisional for [sessionId] until the session completes, and so is the link.
+     * See [com.sympauthy.data.model.SessionScoped].
      *
      * The whole of it runs under the lock over the identity being linked, and re-reads that identity inside
-     * it: the caller resolved it as unknown before this transaction began, and one of the other two writers
-     * of a committed link may have taken it since. See [LockKey.ProviderSubject]. The lock is held until
-     * the account, its identifier claims and the link commit together, so a writer of the same subject
-     * waiting on it reads the link this one wrote, and a failure partway leaves no provisional account
-     * without the link it was created for.
+     * it: the caller resolved it as unknown before this transaction began, and one of the other writers of a
+     * committed link may have taken it since. See [LockKey.ProviderSubject]. The lock is held until the account,
+     * its identifier claims and the link commit together, so a writer of the same subject waiting on it reads the
+     * link this one wrote, and a failure partway leaves no provisional account without the link it was created
+     * for.
+     *
+     * There is no resolving read in here. Whether an account matches every asserted value is a question only the
+     * attach asks; the one this asks is whether the values are free, which [createUserWithIdentifierClaims]
+     * answers and which refuses strictly more.
      */
     @Transactional
-    open suspend fun createOrAssociateUserWithProviderUserInfo(
+    internal open suspend fun createUserWithProviderUserInfo(
         sessionId: UUID,
+        identifierClaims: Map<String, Pair<EnabledClaim, Any>>,
         provider: EnabledProvider,
         providerUserInfo: RawProviderClaims
-    ): CreateOrAssociateResult {
-        val authConfig = uncheckedAuthConfig.orThrow()
-        val identifierClaims = resolveIdentifierClaims(authConfig, provider, providerUserInfo)
+    ): User {
         return lockManager.withLock(listOf(LockKey.ProviderSubject(provider.id, providerUserInfo.subject))) {
             checkSubjectStillFree(provider, providerUserInfo.subject)
-            if (authConfig.userMergingEnabled) {
-                createOrAssociateUserByIdentifierClaimsWithProviderUserInfo(
-                    sessionId, identifierClaims, provider, providerUserInfo
-                )
-            } else {
-                createUserWithProviderUserInfo(sessionId, identifierClaims, provider, providerUserInfo)
-            }
+            val user = createUserWithIdentifierClaims(sessionId, identifierClaims)
+            providerClaimsManager.saveUserInfo(
+                provider = provider,
+                userId = user.id,
+                sessionId = user.sessionId,
+                rawProviderClaims = providerUserInfo
+            )
+            user
         }
     }
 
@@ -112,9 +151,8 @@ open class InteractiveAuthFlowSessionProviderEstablisher(
      *
      * **Recoverable on purpose.** The end-user going through the provider again resolves the link that now
      * exists and signs them in, which is the outcome they came for — where failing the flow would leave them
-     * with an account they cannot reach. It covers the account this would create as well as the one it would
-     * merge into: a provisional link written now against a subject already committed elsewhere fails at the
-     * promotion instead, at the end of the flow and with nothing left to retry.
+     * with an account they cannot reach. A provisional link written now against a subject already committed
+     * elsewhere would fail at the promotion instead, at the end of the flow and with nothing left to retry.
      */
     private suspend fun checkSubjectStillFree(provider: EnabledProvider, subject: String) {
         if (providerClaimsManager.findByProviderAndSubject(provider, subject) != null) {
@@ -124,69 +162,6 @@ open class InteractiveAuthFlowSessionProviderEstablisher(
                 "providerId" to provider.id
             )
         }
-    }
-
-    /**
-     * Associate the provider to the account the identifier claims it asserts resolve to, or create one
-     * where they resolve to none.
-     *
-     * [UserManager.findByIdentifierClaims] is the read for resolving, and not the one that says whether the
-     * values are free, which is why creating goes through [createUserWithIdentifierClaims] below. Which
-     * read answers which question is `docs/design/identifier-claims.md`.
-     *
-     * The identifier claim values are collected and copied as first-party data. We want this information
-     * to be stable and not be affected by changes from the third party in the future.
-     * Otherwise, an update from a provider may break our uniqueness and cause uncontrolled side effects.
-     */
-    private suspend fun createOrAssociateUserByIdentifierClaimsWithProviderUserInfo(
-        sessionId: UUID,
-        identifierClaims: Map<String, Pair<EnabledClaim, Any>>,
-        provider: EnabledProvider,
-        providerUserInfo: RawProviderClaims
-    ): CreateOrAssociateResult {
-        val identifierMap = identifierClaims.map { (claimId, pair) -> claimId to pair.second }.toMap()
-        val existingUser = userManager.findByIdentifierClaims(identifierMap)
-
-        val user = existingUser ?: createUserWithIdentifierClaims(sessionId, identifierClaims)
-
-        providerClaimsManager.saveUserInfo(
-            provider = provider,
-            userId = user.id,
-            sessionId = user.sessionId,
-            rawProviderClaims = providerUserInfo
-        )
-        return CreateOrAssociateResult(
-            created = existingUser == null,
-            user = user
-        )
-    }
-
-    /**
-     * Create a new [User] with the provider user info. An account this server already holds is never
-     * reached from here, so a provider asserting an identifier one of them owns is refused rather than
-     * merged: the end-user has an account and signs in with it.
-     *
-     * There is no resolving read above this. Whether an account matches every asserted value is a
-     * question only merging asks; the one this branch asks is whether the values are free, which
-     * [createUserWithIdentifierClaims] answers and which refuses strictly more.
-     */
-    private suspend fun createUserWithProviderUserInfo(
-        sessionId: UUID,
-        identifierClaims: Map<String, Pair<EnabledClaim, Any>>,
-        provider: EnabledProvider,
-        providerUserInfo: RawProviderClaims
-    ): CreateOrAssociateResult {
-        val user = createUserWithIdentifierClaims(sessionId, identifierClaims)
-        providerClaimsManager.saveUserInfo(
-            provider = provider,
-            userId = user.id,
-            sessionId = user.sessionId,
-            rawProviderClaims = providerUserInfo
-        )
-        return CreateOrAssociateResult(
-            created = true,
-            user = user
-        )
     }
 
     /**

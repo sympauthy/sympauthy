@@ -430,3 +430,13 @@ val InteractiveFlowSession.mfaPassedDateOrNull: LocalDateTime?
         is CompletedInteractiveFlowSession -> mfaPassedDate
         is CancelledInteractiveFlowSession, is FailedInteractiveFlowSession -> null
     }
+
+/**
+ * Whether a sign-in, a sign-up or a password reset may still give this session an account: it has none yet, and no
+ * re-authentication names the one it is for.
+ *
+ * Where a re-authentication does, only proving that account gives the session one, and nothing establishes another
+ * meanwhile — `docs/design/interactive-flow.md`.
+ */
+val OnGoingInteractiveFlowSession.acceptsAnyUser: Boolean
+    get() = userId == null && InteractiveFlowPurpose.REAUTHENTICATION !in purposes

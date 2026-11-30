@@ -17,6 +17,7 @@ class InteractiveFlowSessionLinkProviderMapper {
         return InteractiveFlowSessionLinkProvider(
             sessionId = entity.sessionId,
             providerId = entity.providerId,
+            subject = entity.subject,
         )
     }
 }

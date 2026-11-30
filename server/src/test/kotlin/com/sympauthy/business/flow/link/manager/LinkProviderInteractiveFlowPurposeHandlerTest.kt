@@ -10,6 +10,7 @@ import com.sympauthy.business.flow.provider.manager.InteractiveFlowSessionProvid
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import com.sympauthy.business.provider.model.ProviderUserInfo
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK
@@ -78,16 +79,32 @@ class LinkProviderInteractiveFlowPurposeHandlerTest {
     }
 
     @Test
-    fun `debugInformation - Names the target provider and the one being authorized with`() = runTest {
+    fun `nextStepOrNull - Asks for nothing while the session has no user`() = runTest {
         val session = sessionWithoutUser()
+        every { session.userId } returns null
         coEvery { linkProviderManager.fetchLinkProviderOrNull(session) } returns
             InteractiveFlowSessionLinkProvider(sessionId = session.id, providerId = "target-provider")
+
+        assertNull(handler.nextStepOrNull(session))
+        coVerify(exactly = 0) { providerClaimsManager.findByUserIdAndProviderIdOrNull(any(), any()) }
+    }
+
+    @Test
+    fun `debugInformation - Names the target, the identity bound to it and the provider in flight`() = runTest {
+        val session = sessionWithoutUser()
+        coEvery { linkProviderManager.fetchLinkProviderOrNull(session) } returns
+            InteractiveFlowSessionLinkProvider(
+                sessionId = session.id,
+                providerId = "target-provider",
+                subject = "subject"
+            )
         coEvery { providerManager.fetchProviderOrNull(session) } returns
             InteractiveFlowSessionProvider(sessionId = session.id, providerId = "target-provider")
 
         assertEquals(
             listOf(
                 PurposeDebugInformation.Text("target_provider_id", "target-provider"),
+                PurposeDebugInformation.Text("target_subject", "subject"),
                 PurposeDebugInformation.Text("authorizing_provider_id", "target-provider")
             ),
             handler.debugInformation(session)
@@ -114,7 +131,10 @@ class LinkProviderInteractiveFlowPurposeHandlerTest {
 
         val information = handler.debugInformation(failed)
 
-        assertEquals(listOf("target_provider_id", "authorizing_provider_id"), information.map { it.code })
+        assertEquals(
+            listOf("target_provider_id", "target_subject", "authorizing_provider_id"),
+            information.map { it.code }
+        )
         assertTrue(information.all { it.value == null })
     }
 }

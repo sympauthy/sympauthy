@@ -11,6 +11,7 @@ import com.sympauthy.business.claim.manager.ClaimManager
 import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionManager
 import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionPasswordManager
 import com.sympauthy.business.flow.model.InteractiveFlow
+import com.sympauthy.business.flow.model.InteractiveFlowPurpose
 import com.sympauthy.business.flow.model.InteractiveFlowSessionOAuth2
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
@@ -80,6 +81,7 @@ class SignUpControllerTest {
      */
     private fun givenTheSignUpStep(passwordEnabled: Boolean) {
         every { session.userId } returns null
+        every { session.purposes } returns listOf(InteractiveFlowPurpose.OAUTH2_AUTHORIZE)
         coEvery { interactiveAuthFlowSessionManager.isSignUpAllowed(session) } returns true
         every { passwordFlowManager.signUpEnabled } returns passwordEnabled
         coEvery { oauth2Manager.fetchOAuth2(session) } returns

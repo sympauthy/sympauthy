@@ -591,6 +591,14 @@ against the same method and URI until it ages out. Without the nonce of §8, not
 or the person using it, signing proofs ahead for a future `iat` and carrying them away from the key;
 the `ath` they carry bounds that to the access token's lifetime.
 
+**It does not tie a flow to the browser that started it.** [The
+state](#the-state-authentication-is-not-a-session) is the only thing naming a session, so a person
+who signs in on a flow somebody else started, from a link they were sent, signs in for whoever holds
+that state. Where a provider sign-in [asserted the identifier of their
+account](interactive-flow.md#purposes), the sender can then complete the provider link with their own
+identity, and that link outlives the flow. Binding a session to the browser it was started in is
+not built.
+
 **It does not challenge a request to the flow surface that carries no state.** The state is not an
 access token, and on a `GET` it travels as a query parameter rather than under an authentication
 scheme, so neither [challenge](#a-refused-token-is-challenged) applies to it. RFC 9110 §15.5.2 asks

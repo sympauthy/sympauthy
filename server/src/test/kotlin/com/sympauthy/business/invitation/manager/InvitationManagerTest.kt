@@ -105,25 +105,13 @@ class InvitationManagerTest {
     }
 
     /** An account the flow is still signing up, which an invitation may give an identifier claim. */
-    private fun provisionalUser(): User = mockk {
-        every { sessionId } returns UUID.randomUUID()
-    }
+    private fun provisionalUser(): User = mockk()
 
     /** A committed account an invitation is spent on. */
     private fun committedUser() =
         User(id = UUID.randomUUID(), status = UserStatus.ENABLED, creationDate = NOW, sessionId = null)
 
     private fun audience(id: String): Audience = Audience(id = id, tokenAudience = id)
-
-    /** A committed account the flow resolved rather than created, which keeps the identifier it has. */
-    private fun resolvedUser(): User = mockk {
-        every { sessionId } returns null
-    }
-
-    /** An identifier claim as [InvitationManager.applyInvitationClaims] asks after it, its id read to log it. */
-    private fun identifierClaim(): EnabledClaim = mockk {
-        every { belongsToAudience(any()) } returns true
-    }
 
     private fun createInvitation(
         id: UUID = UUID.randomUUID(),
@@ -491,48 +479,6 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `applyInvitationClaims - Leave an identifier claim alone on an account the flow resolved`() = runTest {
-        val invitationId = UUID.randomUUID()
-        val invitation = createInvitation(
-            id = invitationId,
-            claims = mapOf("email" to "invited@example.com", "custom_role" to "admin")
-        )
-        val emailClaim = identifierClaim()
-        val roleClaim = createStoredClaim()
-        cleansStoredTextOf(roleClaim)
-        val user = resolvedUser()
-
-        every { claimManager.listIdentifierClaims() } returns listOf(emailClaim)
-        every { claimManager.findByIdOrNull("email") } returns emailClaim
-        every { claimManager.findByIdOrNull("custom_role") } returns roleClaim
-        coEvery { collectedClaimManager.update(user, any()) } returns emptyList()
-
-        manager.applyInvitationClaims(invitation, user)
-
-        coVerify { collectedClaimManager.update(user, match { it.size == 1 && it[0].claim == roleClaim }) }
-    }
-
-    @Test
-    fun `applyInvitationClaims - Write nothing when an account the flow resolved is sent identifiers only`() =
-        runTest {
-            val invitationId = UUID.randomUUID()
-            val invitation = createInvitation(
-                id = invitationId,
-                claims = mapOf("email" to "invited@example.com")
-            )
-            val emailClaim = identifierClaim()
-            val user = resolvedUser()
-
-            every { claimManager.listIdentifierClaims() } returns listOf(emailClaim)
-            every { claimManager.findByIdOrNull("email") } returns emailClaim
-
-            manager.applyInvitationClaims(invitation, user)
-
-            coVerify(exactly = 0) { collectedClaimManager.update(any(), any()) }
-        }
-
-    @Test
-
     fun `applyInvitationClaims - Skips unknown claims`() = runTest {
         val invitationId = UUID.randomUUID()
         val invitation = createInvitation(

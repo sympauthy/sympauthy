@@ -26,8 +26,11 @@ class ProvidersConfigFactory(
     ): ProvidersConfig {
         val ctx = ConfigParsingContext()
         val parsed = providersParser.parse(ctx, providers)
-        val userMergingEnabled = (uncheckedAuthConfig as? EnabledAuthConfig)?.userMergingEnabled == true
-        val providerConfigs = providersValidator.validate(ctx, parsed, userMergingEnabled)
+        val requiredIdentifierClaims = (uncheckedAuthConfig as? EnabledAuthConfig)
+            ?.takeIf(EnabledAuthConfig::userMergingEnabled)
+            ?.identifierClaims
+            .orEmpty()
+        val providerConfigs = providersValidator.validate(ctx, parsed, requiredIdentifierClaims)
         return if (ctx.hasErrors) DisabledProvidersConfig(ctx.errors)
         else EnabledProvidersConfig(providerConfigs)
     }

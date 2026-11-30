@@ -52,7 +52,8 @@ class ProvidersController(
     @Operation(
         description = "Start signing in with a provider: redirect the browser to the provider's authorization " +
             "page, which sends it back to `/api/v1/flow/providers/{providerId}/callback`. An end-user " +
-            "re-authenticating can only use a provider linked to their user. " + FLOW_FAILURE_SEE_OTHER_DESCRIPTION,
+            "re-authenticating can only use a provider linked to the user they must prove. " +
+            FLOW_FAILURE_SEE_OTHER_DESCRIPTION,
         responses = [
             ApiResponse(
                 responseCode = "303",
@@ -64,7 +65,7 @@ class ProvidersController(
                 responseCode = "400",
                 description = FLOW_STATE_BAD_REQUEST_DESCRIPTION +
                     "\n- `flow.reauthentication.provider_not_linked`: the end-user is re-authenticating, and this " +
-                    "provider is not linked to their user.\n" +
+                    "provider is not linked to the user they must prove.\n" +
                     "- `flow.link_provider.wrong_provider`: the interactive flow session links a provider to the " +
                     "user, and `providerId` is not the one it was started for."
             ),
@@ -110,7 +111,9 @@ class ProvidersController(
                     "`state`, or an empty one.\n" +
                     FLOW_STATE_BAD_REQUEST_DESCRIPTION +
                     "\n- `flow.reauthentication.provider_not_linked`: the end-user is re-authenticating, and the " +
-                    "identity the provider vouches for is not linked to their user.\n" +
+                    "identity the provider vouches for is not linked to the user they must prove.\n" +
+                    "- `flow.link_provider.wrong_subject`: the interactive flow session links the identity the " +
+                    "end-user signed in with to an existing user, and the provider vouches for another one.\n" +
                     "- `user.create_with_provider.subject_taken`: the identity the provider vouches for was linked " +
                     "to another user meanwhile; signing in with the provider again reaches that user.\n" +
                     "- `user.claim_value_validator.invalid_type`: an identifier claim value the provider asserts " +

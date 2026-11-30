@@ -22,12 +22,13 @@ class InteractiveFlowSessionLinkProviderRepositoryTest {
         val records = repository<InteractiveFlowSessionLinkProviderRepository>()
         val session = newSession()
 
-        saveRecord(session.id!!)
+        saveRecord(session.id!!, subject = "subject")
 
         val stored = records.findById(session.id!!)
         assertNotNull(stored)
         assertEquals(session.id, stored!!.sessionId)
         assertEquals(providerId, stored.providerId)
+        assertEquals("subject", stored.subject)
     }
 
     @ParameterizedTest
@@ -58,10 +59,10 @@ class InteractiveFlowSessionLinkProviderRepositoryTest {
         assertNotNull(records.findBySessionId(kept.id!!))
     }
 
-    private suspend fun RepositoryFixture.saveRecord(sessionId: UUID) {
+    private suspend fun RepositoryFixture.saveRecord(sessionId: UUID, subject: String? = null) {
         val records = repository<InteractiveFlowSessionLinkProviderRepository>()
         records.save(
-            InteractiveFlowSessionLinkProviderEntity(sessionId = sessionId, providerId = providerId)
+            InteractiveFlowSessionLinkProviderEntity(sessionId = sessionId, providerId = providerId, subject = subject)
         )
         deleteOnEnd { records.deleteBySessionIdIn(listOf(sessionId)) }
     }

@@ -23,6 +23,7 @@ import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionManage
 import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionPasswordManager
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.acceptsAnyUser
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.password.model.NormalizedPassword
@@ -97,14 +98,14 @@ class SignUpController(
     }
 
     /**
-     * The sign-up step applies while no user is associated to the [session] yet and sign-up is allowed for
-     * the audience of the client. When it does not apply, [OAuth2AuthorizeInteractiveFlowPurposeHandler] redirects an
+     * The sign-up step applies while the [session] may still take any account and sign-up is allowed for the
+     * audience of the client. When it does not apply, [OAuth2AuthorizeInteractiveFlowPurposeHandler] redirects an
      * unauthenticated end-user with no invitation to the sign-in page.
      */
     private suspend fun signUpApplies(
         session: OnGoingInteractiveFlowSession
     ): Boolean {
-        if (session.userId != null) {
+        if (!session.acceptsAnyUser) {
             return false
         }
         return interactiveAuthFlowSessionManager.isSignUpAllowed(session)

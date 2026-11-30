@@ -1,7 +1,8 @@
 package com.sympauthy.config.validation
 
-import com.sympauthy.business.provider.model.ProviderUserInfoPathKey.EMAIL
+import com.sympauthy.business.provider.model.ProviderUserInfoPathKey
 import com.sympauthy.business.provider.model.ProviderUserInfoPathKey.SUB
+import com.sympauthy.business.scope.model.OpenIdConnectScope
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.exception.configExceptionOf
 import com.sympauthy.config.model.*
@@ -13,23 +14,28 @@ import jakarta.inject.Singleton
 class ProvidersConfigValidator {
 
     /**
-     * Build the providers the deployment configured. A provider must expose an email path when
-     * [userMergingEnabled], since that is what an account is merged on.
+     * Build the providers the deployment configured. Each must be able to assert every claim of
+     * [requiredIdentifierClaims] — the identifier claims, where `auth.user-merging-enabled` is set, since an
+     * existing account is found by them, and empty otherwise — an OAuth2 provider by a path in its user info,
+     * and an OpenID Connect one by requesting the scope OpenID Connect Core §5.4 returns the claim under.
+     *
+     * A claim no scope of OpenID Connect Core §5.4 returns is not checked on an OpenID Connect provider: which
+     * scope of that provider yields it, if any, is the provider's own to say.
      */
     fun validate(
         ctx: ConfigParsingContext,
         parsed: List<ParsedProviderConfig>,
-        userMergingEnabled: Boolean
+        requiredIdentifierClaims: List<String>
     ): List<ProviderConfig> {
         return parsed.mapNotNull { provider ->
-            validateProvider(ctx, provider, userMergingEnabled)
+            validateProvider(ctx, provider, requiredIdentifierClaims)
         }
     }
 
     private fun validateProvider(
         ctx: ConfigParsingContext,
         parsed: ParsedProviderConfig,
-        userMergingEnabled: Boolean
+        requiredIdentifierClaims: List<String>
     ): ProviderConfig? {
         val subCtx = ctx.child()
         val keyPrefix = "$PROVIDERS_KEY.${parsed.id}"
@@ -79,11 +85,17 @@ class ProvidersConfigValidator {
                         configExceptionOf("$keyPrefix.user-info.paths", "config.provider.user_info.missing_subject_key")
                     )
                 }
-                if (userMergingEnabled && parsed.userInfoPaths[EMAIL] == null) {
-                    subCtx.addError(
-                        configExceptionOf("$keyPrefix.user-info.paths", "config.provider.user_info.missing_email_key")
-                    )
-                }
+                requiredIdentifierClaims
+                    .filter { claimId -> getUserInfoPathKeyOrNull(claimId)?.let(parsed.userInfoPaths::get) == null }
+                    .forEach { claimId ->
+                        subCtx.addError(
+                            configExceptionOf(
+                                "$keyPrefix.user-info.paths",
+                                "config.provider.user_info.missing_identifier_claim_key",
+                                "claim" to claimId
+                            )
+                        )
+                    }
                 if (subCtx.hasErrors) null
                 else com.sympauthy.business.provider.config.model.ProviderUserInfoConfig(
                     uri = parsed.userInfoUri,
@@ -91,6 +103,22 @@ class ProvidersConfigValidator {
                 )
             } else null
         } else null
+
+        if (auth is ProviderOpenIdConnectInputConfig) {
+            requiredIdentifierClaims
+                .mapNotNull { claimId -> getScopeOrNull(claimId)?.let { claimId to it.scope } }
+                .filter { (_, scope) -> scope !in auth.scopes }
+                .forEach { (claimId, scope) ->
+                    subCtx.addError(
+                        configExceptionOf(
+                            "$keyPrefix.oidc.scopes",
+                            "config.provider.oidc.missing_identifier_claim_scope",
+                            "claim" to claimId,
+                            "scope" to scope
+                        )
+                    )
+                }
+        }
 
         ctx.merge(subCtx)
         if (subCtx.hasErrors || parsed.name == null || auth == null) return null
@@ -101,5 +129,21 @@ class ProvidersConfigValidator {
             auth = auth,
             userInfo = userInfo
         )
+    }
+
+    /**
+     * The user info path an OAuth2 provider maps the claim [claimId] under, or null where the claim is not one
+     * of the OpenID Connect claims a path can be configured for.
+     */
+    private fun getUserInfoPathKeyOrNull(claimId: String): ProviderUserInfoPathKey? {
+        return ProviderUserInfoPathKey.entries.firstOrNull { it.name.lowercase() == claimId }
+    }
+
+    /**
+     * The scope an OpenID Connect provider returns the claim [claimId] under, or null where it returns it under
+     * none.
+     */
+    private fun getScopeOrNull(claimId: String): OpenIdConnectScope? {
+        return OpenIdConnectScope.entries.firstOrNull { claimId in it.claimIds }
     }
 }

@@ -16,6 +16,7 @@ class InteractiveFlowSessionReauthenticationMapper {
     ): InteractiveFlowSessionReauthentication {
         return InteractiveFlowSessionReauthentication(
             sessionId = entity.sessionId,
+            userId = entity.userId,
             primaryCredentialProvenDate = entity.primaryCredentialProvenDate,
         )
     }

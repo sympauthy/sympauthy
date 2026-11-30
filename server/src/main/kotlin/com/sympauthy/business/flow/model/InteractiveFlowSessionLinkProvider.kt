@@ -4,7 +4,7 @@ import java.util.*
 
 /**
  * The intent of an [InteractiveFlowPurpose.LINK_PROVIDER] purpose: which third-party identity provider is to
- * be linked to the session's already-fixed [InteractiveFlowSession.userId], attached to an
+ * be linked to the session's [InteractiveFlowSession.userId], fixed by the time the purpose runs, attached to an
  * [InteractiveFlowSession].
  *
  * Keyed by [sessionId] and fetched via
@@ -23,4 +23,14 @@ data class InteractiveFlowSessionLinkProvider(
      * Identifier of the third-party identity provider to link to the session's user.
      */
     val providerId: String,
+
+    /**
+     * The subject, at [providerId], of the only identity this purpose may link, or null where it links whichever
+     * identity the provider answers with.
+     *
+     * Set where the end-user signed in with that identity before the link was asked for — a sign-in colliding
+     * with an existing account — so that the identity they approved attaching is the one linked. A link a client
+     * or an administrator started names none.
+     */
+    val subject: String? = null,
 )
