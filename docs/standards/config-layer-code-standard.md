@@ -45,7 +45,7 @@ deployment cannot remove a line from a file it does not own, so refusing it woul
 deployment that turned the feature off unable to start. The refusal above holds the files a
 deployment wrote itself.
 
-**A rule about a key rather than about a value reads the keys a deployment wrote.**
+**A rule about a key rather than about a value reads the keys written in the files.**
 `WrittenConfigurationKeys` holds them as the files spell them, because a properties class cannot
 answer for a key — one written with nothing under it binds to null, exactly as a key nobody wrote
 does. The error then names the key the operator wrote rather than the one Micronaut normalised it

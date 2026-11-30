@@ -61,6 +61,7 @@ class AuthConfigValidatorTest {
         identifierClaims: List<String>,
         accessExpiration: Duration = Duration.ofMinutes(5),
         idExpiration: Duration? = Duration.ofMinutes(5),
+        refreshEnabled: Boolean? = false,
         refreshExpiration: Duration? = null,
         authorizationCodeExpiration: Duration = Duration.ofMinutes(1),
         interactiveFlowExpiration: Duration = Duration.ofMinutes(30),
@@ -72,7 +73,7 @@ class AuthConfigValidatorTest {
         issuer = "https://auth.example.com",
         accessExpiration = accessExpiration,
         idExpiration = idExpiration,
-        refreshEnabled = false,
+        refreshEnabled = refreshEnabled,
         refreshExpiration = refreshExpiration,
         dpopRequired = false,
         authorizationCodeExpiration = authorizationCodeExpiration,
@@ -87,7 +88,7 @@ class AuthConfigValidatorTest {
 
     private fun validate(identifierClaims: List<String>, vararg claims: Claim): ConfigParsingContext {
         val ctx = ConfigParsingContext()
-        validator.validate(ctx, parsedAuth(identifierClaims), EnabledClaimsConfig(claims.toList()))
+        validator.validate(ctx, parsedAuth(identifierClaims), EnabledClaimsConfig(claims.toList()), emptySet())
         return ctx
     }
 
@@ -105,9 +106,30 @@ class AuthConfigValidatorTest {
                 byPasswordMinLength = minLength,
                 byPasswordMaxLength = maxLength
             ),
-            EnabledClaimsConfig(listOf(claim("email", ClaimDataType.EMAIL)))
+            EnabledClaimsConfig(listOf(claim("email", ClaimDataType.EMAIL))),
+            emptySet()
         )
         return ctx to validated?.byPassword?.passwordRules
+    }
+
+    private fun validateRefresh(
+        enabled: Boolean?,
+        expiration: Duration?,
+        deploymentTokenKeys: Set<String>,
+        ctx: ConfigParsingContext = ConfigParsingContext()
+    ): Pair<ConfigParsingContext, Duration?> {
+        val validated = validator.validate(
+            ctx,
+            parsedAuth(
+                emptyList(),
+                refreshEnabled = enabled,
+                refreshExpiration = expiration,
+                byPasswordEnabled = false
+            ),
+            EnabledClaimsConfig(emptyList()),
+            deploymentTokenKeys
+        )
+        return ctx to validated?.token?.refreshExpiration
     }
 
     @Test
@@ -202,7 +224,8 @@ class AuthConfigValidatorTest {
                 interactiveFlowExpiration = Duration.ZERO,
                 grantExpiration = Duration.ZERO
             ),
-            EnabledClaimsConfig(emptyList())
+            EnabledClaimsConfig(emptyList()),
+            emptySet()
         )
 
         assertNull(validated)
@@ -220,13 +243,97 @@ class AuthConfigValidatorTest {
     }
 
     @Test
+    fun `validate - Accept the refresh lifetime the default environment ships while refresh is off`() {
+        val (ctx, _) = validateRefresh(
+            enabled = false,
+            expiration = Duration.ofDays(30),
+            deploymentTokenKeys = emptySet()
+        )
+
+        assertEquals(emptyList<String>(), ctx.errors.map { it.messageId })
+    }
+
+    @Test
+    fun `validate - Refuse a refresh lifetime a deployment wrote while refresh is off`() {
+        val (ctx, _) = validateRefresh(
+            enabled = false,
+            expiration = Duration.ofDays(7),
+            deploymentTokenKeys = setOf("auth.token.refresh-enabled", "auth.token.refresh-expiration")
+        )
+
+        assertEquals(
+            listOf("auth.token.refresh-expiration" to "config.auth.token.refresh_expiration.unnecessary"),
+            ctx.errors.map { it.key to it.messageId }
+        )
+    }
+
+    @Test
+    fun `validate - Refuse a refresh lifetime a deployment wrote with nothing under it while refresh is off`() {
+        val (ctx, _) = validateRefresh(
+            enabled = false,
+            expiration = null,
+            deploymentTokenKeys = setOf("auth.token.refresh-expiration")
+        )
+
+        assertEquals(
+            listOf("auth.token.refresh-expiration" to "config.auth.token.refresh_expiration.unnecessary"),
+            ctx.errors.map { it.key to it.messageId }
+        )
+    }
+
+    @Test
+    fun `validate - Refuse a refresh lifetime a deployment spelt another way while refresh is off, as it spelt it`() {
+        listOf("auth.token.refreshExpiration", "auth.token.refresh_expiration").forEach { key ->
+            val (ctx, _) = validateRefresh(
+                enabled = false,
+                expiration = Duration.ofDays(7),
+                deploymentTokenKeys = setOf(key)
+            )
+
+            assertEquals(
+                listOf(key to "config.auth.token.refresh_expiration.unnecessary"),
+                ctx.errors.map { it.key to it.messageId }
+            )
+        }
+    }
+
+    @Test
+    fun `validate - Accept a refresh lifetime a deployment wrote while refresh is on`() {
+        val (ctx, refreshExpiration) = validateRefresh(
+            enabled = true,
+            expiration = Duration.ofDays(7),
+            deploymentTokenKeys = setOf("auth.token.refresh-expiration")
+        )
+
+        assertEquals(emptyList<String>(), ctx.errors.map { it.messageId })
+        assertEquals(Duration.ofDays(7), refreshExpiration)
+    }
+
+    @Test
+    fun `validate - Refuse no refresh lifetime as unnecessary where the refresh switch did not parse`() {
+        val ctx = ConfigParsingContext()
+        val unparsedSwitch = configExceptionOf("auth.token.refresh-enabled", "config.invalid_boolean")
+        ctx.addError(unparsedSwitch)
+
+        validateRefresh(
+            enabled = null,
+            expiration = Duration.ofDays(7),
+            deploymentTokenKeys = setOf("auth.token.refresh-expiration"),
+            ctx = ctx
+        )
+
+        assertEquals(listOf(unparsedSwitch), ctx.errors)
+    }
+
+    @Test
     fun `validate - Give the id token the lifetime of the access token where none is written`() {
         val ctx = ConfigParsingContext()
 
         val validated = validator.validate(
             ctx,
             parsedAuth(listOf("email"), accessExpiration = Duration.ofMinutes(7), idExpiration = null),
-            EnabledClaimsConfig(listOf(claim("email", ClaimDataType.EMAIL)))
+            EnabledClaimsConfig(listOf(claim("email", ClaimDataType.EMAIL))),
+            emptySet()
         )
 
         assertEquals(emptyList<String>(), ctx.errors.map { it.messageId })
@@ -241,7 +348,8 @@ class AuthConfigValidatorTest {
         validator.validate(
             ctx,
             parsedAuth(emptyList(), accessExpiration = Duration.ZERO, idExpiration = null),
-            EnabledClaimsConfig(emptyList())
+            EnabledClaimsConfig(emptyList()),
+            emptySet()
         )
 
         assertEquals(
@@ -256,7 +364,8 @@ class AuthConfigValidatorTest {
         val validated = validator.validate(
             ctx,
             parsedAuth(listOf("email"), grantExpiration = Duration.ofHours(1)),
-            EnabledClaimsConfig(listOf(claim("email", ClaimDataType.EMAIL)))
+            EnabledClaimsConfig(listOf(claim("email", ClaimDataType.EMAIL))),
+            emptySet()
         )
 
         assertEquals(emptyList<String>(), ctx.errors.map { it.messageId })

@@ -3,6 +3,7 @@ package com.sympauthy.config.validation
 import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.password.model.PasswordRule
 import com.sympauthy.config.ConfigParsingContext
+import com.sympauthy.config.ConfigurationKeySegment.Companion.hyphenated
 import com.sympauthy.config.exception.configExceptionOf
 import com.sympauthy.config.model.*
 import com.sympauthy.config.parsing.ParsedAuthConfig
@@ -18,10 +19,16 @@ import jakarta.inject.Singleton
 @Singleton
 class AuthConfigValidator {
 
+    /**
+     * [deploymentTokenKeys] are the keys the deployment's own files wrote under `auth.token`, which is what
+     * `refresh-expiration` is refused by while refresh is off: the `default` environment ships a lifetime there,
+     * and a deployment cannot remove that line.
+     */
     fun validate(
         ctx: ConfigParsingContext,
         parsed: ParsedAuthConfig,
-        uncheckedClaimsConfig: ClaimsConfig
+        uncheckedClaimsConfig: ClaimsConfig,
+        deploymentTokenKeys: Set<String>
     ): EnabledAuthConfig? {
         // Validate identifier claims exist, are enabled, and are of a type an identifier can be compared in.
         val enabledClaimsConfig = uncheckedClaimsConfig as? EnabledClaimsConfig
@@ -68,6 +75,7 @@ class AuthConfigValidator {
         validatePositiveDuration(ctx, "$TOKEN_KEY.access-expiration", parsed.accessExpiration)
         validatePositiveDuration(ctx, "$TOKEN_KEY.id-expiration", parsed.idExpiration)
         validatePositiveDuration(ctx, "$TOKEN_KEY.refresh-expiration", parsed.refreshExpiration)
+        validateRefreshExpirationApplies(ctx, parsed, deploymentTokenKeys)
         validatePositiveDuration(ctx, "$AUTHORIZATION_CODE_KEY.expiration", parsed.authorizationCodeExpiration)
         validatePositiveDuration(ctx, "$INTERACTIVE_FLOW_KEY.expiration", parsed.interactiveFlowExpiration)
         validatePositiveDuration(ctx, "$GRANT_KEY.expiration", parsed.grantExpiration)
@@ -100,6 +108,23 @@ class AuthConfigValidator {
                 passwordRules = passwordRules
             )
         )
+    }
+
+    /**
+     * Record an error against the refresh lifetime a deployment wrote in [deploymentTokenKeys] while refresh is off,
+     * under the spelling it was written in.
+     *
+     * A `refresh-enabled` that did not parse is refused already, and is neither on nor off here.
+     */
+    private fun validateRefreshExpirationApplies(
+        ctx: ConfigParsingContext,
+        parsed: ParsedAuthConfig,
+        deploymentTokenKeys: Set<String>
+    ) {
+        if (parsed.refreshEnabled != false) return
+        deploymentTokenKeys.filter { hyphenated(it) == "$TOKEN_KEY.refresh-expiration" }.forEach { key ->
+            ctx.addError(configExceptionOf(key, "config.auth.token.refresh_expiration.unnecessary"))
+        }
     }
 
     /**

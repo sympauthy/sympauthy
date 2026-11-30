@@ -4,19 +4,49 @@ import io.micronaut.context.ApplicationContext
 import io.micronaut.context.env.PropertySource
 import io.micronaut.context.env.yaml.YamlPropertySourceLoader
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
+import java.nio.file.Path
 
 /**
- * No bean is instantiated for these: the environment is built with the one source the case names and
- * started, which is what reads a property source, and nothing is asked of a database.
+ * No bean is instantiated for these: an environment is built and started, which is what reads a property
+ * source, and nothing is asked of a database. One built for an `under` case reads only the source the case
+ * names; one built for an `underDeploymentFiles` case reads the files the `default` environment ships beside
+ * it, and no `config` directory but the one the case names.
  */
 class WrittenConfigurationKeysTest {
+
+    @TempDir
+    lateinit var directory: Path
 
     private fun keysUnder(prefix: String, source: PropertySource): Set<String> {
         val builder = ApplicationContext.builder().deduceEnvironment(false).propertySources(source)
         return builder.build().use { context ->
             context.environment.start()
             WrittenConfigurationKeys(context.environment).under(prefix)
+        }
+    }
+
+    /**
+     * Run [block] over the keys of an environment running `default` and [environments], reading [source] and the
+     * files in [configDirectory] the way Micronaut reads a `config` directory beside the server.
+     */
+    private fun <T> withDefaultEnvironment(
+        source: PropertySource? = null,
+        configDirectory: Path? = null,
+        environments: List<String> = emptyList(),
+        block: (WrittenConfigurationKeys) -> T
+    ): T {
+        val locations = listOfNotNull("classpath:/", configDirectory?.let { "file:$it/" })
+        val builder = ApplicationContext.builder().deduceEnvironment(false)
+            .environments("default", *environments.toTypedArray())
+            .overrideConfigLocations(*locations.toTypedArray())
+        source?.let { builder.propertySources(it) }
+        return builder.build().use { context ->
+            context.environment.start()
+            block(WrittenConfigurationKeys(context.environment))
         }
     }
 
@@ -98,5 +128,41 @@ class WrittenConfigurationKeysTest {
         )
 
         assertEquals(setOf("claims.email.type"), keysUnder("claims.", source))
+    }
+
+    @Test
+    fun `underDeploymentFiles - Leave out every key the default environment ships`() {
+        withDefaultEnvironment { keys ->
+            assertTrue(keys.under("").isNotEmpty())
+            assertEquals(emptySet<String>(), keys.underDeploymentFiles(""))
+        }
+    }
+
+    @Test
+    fun `underDeploymentFiles - Return a key a deployment wrote in a config directory, named as a shipped file is`() {
+        Files.writeString(directory.resolve("application-prod.yml"), "auth:\n  token:\n    refresh-expiration: 7d\n")
+
+        val keys = withDefaultEnvironment(configDirectory = directory, environments = listOf("prod")) {
+            it.underDeploymentFiles("auth.token.")
+        }
+
+        assertEquals(setOf("auth.token.refresh-expiration"), keys)
+    }
+
+    /**
+     * Micronaut names a source it reads off `micronaut.config.files` by the path exactly as the deployment wrote
+     * it, and gives it a `file:` origin.
+     */
+    @Test
+    fun `underDeploymentFiles - Return a key a deployment wrote in a file it named by a relative path`() {
+        val source = PropertySource.of(
+            "application-prod.yml",
+            mapOf<String, Any>("auth.token.refresh-expiration" to "7d"),
+            PropertySource.Origin.of("file:application-prod.yml")
+        )
+
+        val keys = withDefaultEnvironment(source = source) { it.underDeploymentFiles("auth.token.") }
+
+        assertEquals(setOf("auth.token.refresh-expiration"), keys)
     }
 }

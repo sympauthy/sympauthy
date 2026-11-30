@@ -34,5 +34,11 @@ data class ConfigurationKeySegment(
                 index = index?.value
             )
         }
+
+        /**
+         * [key] with each segment hyphenated, which is the one spelling of every key Micronaut binds to the same
+         * property: `refreshExpiration` and `refresh_expiration` both read as `refresh-expiration`.
+         */
+        fun hyphenated(key: String): String = segmentsOf(key).joinToString("$SEPARATOR") { it.name + (it.index ?: "") }
     }
 }
