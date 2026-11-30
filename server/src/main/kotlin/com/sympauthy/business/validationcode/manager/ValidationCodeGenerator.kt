@@ -85,12 +85,14 @@ class ValidationCodeGenerator(
     }
 
     /**
-     * Draw a code of [validationCodeLength] digits, each drawn on its own so a code is one of 10^length whatever the
-     * length, which no bound on a single draw could hold past the range of an [Int].
+     * Draw a code of [validationCodeLength] digits, each from 0 to 9, so a code is one of 10^length.
+     *
+     * Each digit is drawn on its own rather than the code as one number below 10^length, which an [Int] cannot hold
+     * past a length of 9.
      */
-    internal fun generateCode(): String {
-        return (1..validationCodeLength).joinToString(separator = "") {
-            randomGenerator.generateInt(origin = 0, bound = 10).toString()
+    internal fun generateCode(): String = buildString {
+        repeat(validationCodeLength) {
+            append(randomGenerator.generateInt(origin = 0, bound = 10))
         }
     }
 

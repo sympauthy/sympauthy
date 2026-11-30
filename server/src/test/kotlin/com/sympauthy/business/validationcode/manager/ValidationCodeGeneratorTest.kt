@@ -109,9 +109,9 @@ class ValidationCodeGeneratorTest {
     @Test
     fun `generateCode - Draws each of the X digits from 0 to 9`() {
         every { generator.validationCodeLength } returns 6
-        every { randomGenerator.generateInt(0, 10) } returnsMany listOf(9, 0, 0, 3, 4, 5)
+        every { randomGenerator.generateInt(0, 10) } returnsMany DRAWN_DIGITS
         val code = generator.generateCode()
-        assertEquals("900345", code)
+        assertEquals(DRAWN_CODE, code)
     }
 
     @Test
@@ -120,7 +120,7 @@ class ValidationCodeGeneratorTest {
         // Without the JDK's locale data, fa-IR formats in ASCII digits and this test would prove nothing.
         assumeTrue(String.format(persian, "%d", 0) != "0")
         every { generator.validationCodeLength } returns 6
-        every { randomGenerator.generateInt(0, 10) } returnsMany listOf(9, 0, 0, 3, 4, 5)
+        every { randomGenerator.generateInt(0, 10) } returnsMany DRAWN_DIGITS
         val defaultLocale = Locale.getDefault()
         val displayLocale = Locale.getDefault(Locale.Category.DISPLAY)
         val formatLocale = Locale.getDefault(Locale.Category.FORMAT)
@@ -132,6 +132,11 @@ class ValidationCodeGeneratorTest {
             Locale.setDefault(Locale.Category.DISPLAY, displayLocale)
             Locale.setDefault(Locale.Category.FORMAT, formatLocale)
         }
-        assertEquals("900345", code)
+        assertEquals(DRAWN_CODE, code)
+    }
+
+    companion object {
+        private val DRAWN_DIGITS = listOf(9, 0, 0, 3, 4, 5)
+        private const val DRAWN_CODE = "900345"
     }
 }
