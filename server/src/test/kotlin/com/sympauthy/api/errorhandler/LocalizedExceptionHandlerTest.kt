@@ -293,7 +293,9 @@ class LocalizedExceptionHandlerTest {
 
         val response = handler.handle(
             request(OPENID_LOGOUT_ENDPOINT),
-            recoverableHttpExceptionOf(HttpStatus.REQUEST_ENTITY_TOO_LARGE, "body.too_large", "description.body.too_large")
+            recoverableHttpExceptionOf(
+                HttpStatus.REQUEST_ENTITY_TOO_LARGE, "body.too_large", "description.body.too_large"
+            )
         )
 
         assertEquals(HttpStatus.REQUEST_ENTITY_TOO_LARGE, response.status)

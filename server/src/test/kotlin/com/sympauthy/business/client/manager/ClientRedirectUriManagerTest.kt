@@ -40,7 +40,7 @@ class ClientRedirectUriManagerTest {
 
     @Test
     fun `parseRequestedRedirectUri - Throws when redirect_uri is not a valid URI`() {
-        val client = mockk<Client>()
+        val client = mockk<Client> { every { allowedRedirectUris } returns emptyList() }
         val exception = assertThrows<BusinessException> {
             manager.parseRequestedRedirectUri(client, "://not-valid")
         }
@@ -247,8 +247,9 @@ class ClientRedirectUriManagerTest {
 
     @Test
     fun `parseRequestedRedirectUri - Refuses an unparsable URI with its value, its message and its cause`() {
+        val client = mockk<Client> { every { allowedRedirectUris } returns emptyList() }
         val exception = assertThrows<BusinessException> {
-            manager.parseRequestedRedirectUri(mockk<Client>(), "://not-valid")
+            manager.parseRequestedRedirectUri(client, "://not-valid")
         }
         assertEquals("description.client.redirect_uri.invalid", exception.descriptionId)
         assertNull(exception.recommendedStatus)
