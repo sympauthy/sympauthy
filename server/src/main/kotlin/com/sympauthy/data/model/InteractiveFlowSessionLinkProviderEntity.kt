@@ -11,4 +11,5 @@ data class InteractiveFlowSessionLinkProviderEntity(
     @get:Id
     val sessionId: UUID,
     val providerId: String,
+    val subject: String? = null,
 )

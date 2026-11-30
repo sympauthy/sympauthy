@@ -21,16 +21,18 @@ class InteractiveFlowSessionReauthenticationRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `save - Carries the assigned key and leaves the marker unset`(database: Database) =
+    fun `save - Carries the assigned key and the account, and leaves the marker unset`(database: Database) =
         withFixture(database) {
             val records = repository<InteractiveFlowSessionReauthenticationRepository>()
             val session = newSession()
+            val userId = UUID.randomUUID()
 
-            saveRecord(session.id!!)
+            saveRecord(session.id!!, userId = userId)
 
             val stored = records.findById(session.id!!)
             assertNotNull(stored)
             assertEquals(session.id, stored!!.sessionId)
+            assertEquals(userId, stored.userId)
             assertNull(stored.primaryCredentialProvenDate)
         }
 
@@ -76,12 +78,14 @@ class InteractiveFlowSessionReauthenticationRepositoryTest {
 
     private suspend fun RepositoryFixture.saveRecord(
         sessionId: UUID,
-        primaryCredentialProvenDate: LocalDateTime? = null
+        primaryCredentialProvenDate: LocalDateTime? = null,
+        userId: UUID = UUID.randomUUID()
     ) {
         val records = repository<InteractiveFlowSessionReauthenticationRepository>()
         records.save(
             InteractiveFlowSessionReauthenticationEntity(
                 sessionId = sessionId,
+                userId = userId,
                 primaryCredentialProvenDate = primaryCredentialProvenDate
             )
         )

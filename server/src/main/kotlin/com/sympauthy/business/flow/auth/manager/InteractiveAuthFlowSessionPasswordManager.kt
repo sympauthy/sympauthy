@@ -96,7 +96,7 @@ open class InteractiveAuthFlowSessionPasswordManager(
      *
      * [observedRequest] names the place this request came from, which the controller helper has already
      * recorded against the session; it is marked as one a credential was proven at only on the two branches
-     * below that establish or confirm **this session's** user. The password is verified against whatever
+     * below that establish or prove **this session's** user. The password is verified against whatever
      * account matches [login], which is not necessarily the session's, so marking it any earlier would let
      * anybody holding the session's state write their own address into somebody else's history.
      *
@@ -135,14 +135,19 @@ open class InteractiveAuthFlowSessionPasswordManager(
                     descriptionId = "description.flow.password.sign_in.invalid"
                 )
 
-            // Bind the authenticated user to the session — but NEVER switch an already-fixed session user:
+            // Bind the authenticated user to the session — but NEVER establish an account a gate did not name:
+            // - under a re-authentication gate -> PROVE the account it names. It signs that account in where the
+            //   session has no user yet (a gate in front of a sign-in), and confirms it where the user is fixed.
             // - no user yet -> normal sign-in ESTABLISHES identity.
-            // - user already fixed under a re-authentication gate -> CONFIRM it (assert it is that same user).
             // - user already fixed but a later purpose is now active (e.g. an MFA challenge appended after the
             //   primary credential was proven, or a CONFIRM gate still pending) -> sign-in no longer applies;
             //   return the session unchanged so the flow redirects to its current step, without switching identity.
-            // Checking `userId == null` first keeps the normal sign-in path off the engine walk.
+            // The gate is asked first because it applies with or without a user, and asking it walks the
+            // purposes only on a session carrying one.
             return@recordAttemptOfDeclaredKind when {
+                engine.isCurrentPurpose(session, InteractiveFlowPurpose.REAUTHENTICATION) ->
+                    proveReauthenticatedUser(session, user, passwordId, observedRequest)
+
                 session.userId == null -> {
                     // Stamped before the flow advances, because completing it is what folds the observation
                     // into the person's record — one stamped afterwards would arrive a completion too late.
@@ -154,9 +159,6 @@ open class InteractiveAuthFlowSessionPasswordManager(
                     authenticated
                 }
 
-                engine.currentPurposeOrNull(session) == InteractiveFlowPurpose.REAUTHENTICATION ->
-                    confirmReauthenticatedUser(session, user, observedRequest)
-
                 // A credential that verified for an account this session's user is already fixed as somebody
                 // else, or at a step where signing in no longer applies. Nothing is recorded: it proves who the
                 // poster is, not who this flow belongs to.
@@ -165,27 +167,26 @@ open class InteractiveAuthFlowSessionPasswordManager(
         }
 
     /**
-     * Re-authentication path: the [user] just authenticated with a password must be the session's
-     * already-fixed [OnGoingInteractiveFlowSession.userId] — **confirm, never establish**. On a match, record
-     * the primary credential as proven on the re-authentication record **without** touching the session's user
-     * id. A mismatch (someone proving a *different* account) is a recoverable error so the end-user retries on
-     * the same sign-in step; the session user is never switched.
+     * Re-authentication path: the [user] just authenticated with the password [passwordId] must be the account the
+     * re-authentication gate of [session] names — **prove, never establish another**. On a match, the proof is
+     * recorded, which signs that account in where the session has no user yet. A mismatch (someone proving a
+     * *different* account) is a recoverable `flow.reauthentication.wrong_account` so the end-user retries on the
+     * same sign-in step; no account is established.
      */
-    private suspend fun confirmReauthenticatedUser(
+    private suspend fun proveReauthenticatedUser(
         session: OnGoingInteractiveFlowSession,
         user: User,
+        passwordId: UUID,
         observedRequest: ObservedRequest
     ): InteractiveFlowSession {
-        if (user.id != session.userId) {
+        val reauthentication = reauthenticationManager.fetchReauthenticationOrNull(session)
+        if (reauthentication == null || user.id != reauthentication.userId) {
             throw recoverableBusinessExceptionOf(
                 detailsId = "flow.reauthentication.wrong_account",
                 descriptionId = "description.flow.reauthentication.wrong_account"
             )
         }
-        // After the match above and not before it: until then the credential proves an account, not this one.
-        userSecurityContextManager.markProven(session.id, observedRequest)
-        reauthenticationManager.markPrimaryCredentialProven(session)
-        return session
+        return reauthenticationManager.markAccountProven(session, reauthentication, passwordId, observedRequest)
     }
 
     /**

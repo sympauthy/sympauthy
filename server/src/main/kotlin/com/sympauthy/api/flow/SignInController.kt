@@ -6,6 +6,7 @@ import com.sympauthy.api.flow.ProvidersController.Companion.FLOW_PROVIDER_AUTHOR
 import com.sympauthy.api.flow.ProvidersController.Companion.FLOW_PROVIDER_ENDPOINTS
 import com.sympauthy.api.flow.mapper.ClientReferenceResourceMapper
 import com.sympauthy.api.flow.mapper.CollectableClaimResourceMapper
+import com.sympauthy.api.flow.resource.LinkProviderReferenceResource
 import com.sympauthy.api.flow.resource.PasswordResource
 import com.sympauthy.api.flow.resource.ProviderResource
 import com.sympauthy.api.flow.resource.SignInFlowResource
@@ -25,18 +26,20 @@ import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionManager
 import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionPasswordManager
 import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionPasswordResetManager
+import com.sympauthy.business.flow.link.manager.InteractiveFlowSessionLinkProviderManager
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
-import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowPurpose
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
+import com.sympauthy.business.flow.reauth.manager.InteractiveFlowSessionReauthenticationManager
 import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import com.sympauthy.business.provider.manager.ProviderManager
 import com.sympauthy.business.provider.model.EnabledProvider
 import com.sympauthy.business.securitycontext.model.ObservedRequest
+import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.config.model.EnabledUrlsConfig
 import com.sympauthy.config.model.UrlsConfig
 import com.sympauthy.config.model.getUri
@@ -69,7 +72,9 @@ class SignInController(
     @Inject private val engine: InteractiveFlowEngine,
     @Inject private val interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager,
     @Inject private val oauth2Manager: InteractiveFlowSessionOAuth2Manager,
-    @Inject private val sessionManager: InteractiveFlowSessionManager,
+    @Inject private val reauthenticationManager: InteractiveFlowSessionReauthenticationManager,
+    @Inject private val linkProviderManager: InteractiveFlowSessionLinkProviderManager,
+    @Inject private val userManager: UserManager,
     @Inject private val stepUriMapper: InteractiveFlowStepUriMapper,
     @Inject private val collectableClaimResourceMapper: CollectableClaimResourceMapper,
     @Inject private val clientMapper: ClientReferenceResourceMapper,
@@ -79,7 +84,8 @@ class SignInController(
 
     @Operation(
         description = "Retrieve the sign-in step: the methods the end-user can sign in with. An end-user " +
-            "re-authenticating is offered only the methods their user holds. When the end-user is not expected " +
+            "re-authenticating is offered only the methods of the user they must prove, and is told which " +
+            "provider the session will then link to it, if any. When the end-user is not expected " +
             "to sign in, for example once signed in or when an invitation sends them to sign up, the response " +
             "carries only `redirect_url`. " + FLOW_FAILURE_DESCRIPTION,
         responses = [
@@ -117,23 +123,20 @@ class SignInController(
     }
 
     /**
-     * The sign-in step applies while no user is associated to the [session] yet, unless the flow is an
-     * invitation flow with a sign-up page (in which case the end-user must be redirected to sign-up).
-     * The predicate mirrors [OAuth2AuthorizeInteractiveFlowPurposeHandler] so a not-applicable step never redirects to
-     * itself.
+     * The sign-in step applies under a [InteractiveFlowPurpose.REAUTHENTICATION] gate, which reuses it to make the
+     * end-user prove the account the gate names, whether or not the session has a user yet. The predicate mirrors
+     * that purpose's handler.
      *
-     * A [session] whose user is already fixed normally does not apply — **except** under a
-     * [InteractiveFlowPurpose.REAUTHENTICATION] gate, which reuses the sign-in step to make that user re-prove
-     * ownership. The re-authentication check runs only when a user is already set, so the common
-     * unauthenticated sign-in path is unaffected.
+     * Otherwise it applies while no user is associated to the [session] yet, unless the flow is an invitation flow
+     * with a sign-up page (in which case the end-user must be redirected to sign-up). The predicate mirrors
+     * [OAuth2AuthorizeInteractiveFlowPurposeHandler] so a not-applicable step never redirects to itself.
      */
     private suspend fun signInApplies(
         session: OnGoingInteractiveFlowSession,
         flow: InteractiveFlow
     ): Boolean {
-        if (session.userId != null) {
-            return engine.currentPurposeOrNull(session) == InteractiveFlowPurpose.REAUTHENTICATION
-        }
+        if (engine.isCurrentPurpose(session, InteractiveFlowPurpose.REAUTHENTICATION)) return true
+        if (session.userId != null) return false
         val invitationId = oauth2Manager.fetchOAuth2(session).invitationId
         return invitationId == null || flow.signUpUri == null
     }
@@ -145,10 +148,12 @@ class SignInController(
         state: String?
     ): SignInFlowResource {
         val urlsConfig = uncheckedUrlsConfig.orThrow()
-        // When re-authenticating, the session user is already fixed (see signInApplies) and only the methods
-        // that account actually has are offered — password if it has one, providers already linked to it —
-        // and there is no sign-up. Otherwise this is a normal sign-in and every configured method is offered.
-        val reauthUser = session.userId?.let { sessionManager.getUser(session) }
+        // When re-authenticating, only the methods of the account the gate names are offered — password if it
+        // has one, providers already linked to it — and there is no sign-up. Otherwise this is a normal sign-in
+        // and every configured method is offered.
+        val reauthUser = if (engine.isCurrentPurpose(session, InteractiveFlowPurpose.REAUTHENTICATION)) {
+            reauthenticationManager.fetchReauthenticationOrNull(session)?.let { userManager.findById(it.userId) }
+        } else null
 
         val password = if (
             passwordFlowManager.signInEnabled &&
@@ -198,11 +203,28 @@ class SignInController(
         return SignInFlowResource(
             password = password,
             providers = providers,
+            linkProvider = reauthUser?.let { getLinkProviderOrNull(session, enabledProviders) },
             signUpRedirectUrl = signUpRedirectUrl,
             resetPasswordRedirectUrl = resetPasswordRedirectUrl,
             client = clientMapper.toResourceOrNull(session),
             cancelUrl = stepUriMapper.getCancelUriOrNull(session, state)?.toString()
         )
+    }
+
+    /**
+     * The provider a [InteractiveFlowPurpose.LINK_PROVIDER] still ahead in [session] will link, among
+     * [enabledProviders], or null where none is ahead or it names a provider no longer enabled.
+     */
+    private suspend fun getLinkProviderOrNull(
+        session: OnGoingInteractiveFlowSession,
+        enabledProviders: List<EnabledProvider>
+    ): LinkProviderReferenceResource? {
+        if (InteractiveFlowPurpose.LINK_PROVIDER !in session.purposes ||
+            InteractiveFlowPurpose.LINK_PROVIDER in session.completedPurposes
+        ) return null
+        val providerId = linkProviderManager.fetchLinkProviderOrNull(session)?.providerId ?: return null
+        return enabledProviders.firstOrNull { it.id == providerId }
+            ?.let { LinkProviderReferenceResource(id = it.id, name = it.name) }
     }
 
     private suspend fun getProvider(
@@ -224,7 +246,7 @@ class SignInController(
 
     @Operation(
         description = "Sign the end-user in with a login and a password. An end-user re-authenticating must " +
-            "sign in as their own user. " + FLOW_FAILURE_DESCRIPTION,
+            "sign in as the user they must prove. " + FLOW_FAILURE_DESCRIPTION,
         responses = [
             ApiResponse(
                 responseCode = "200",

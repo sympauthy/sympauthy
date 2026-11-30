@@ -11,5 +11,6 @@ import java.util.*
 data class InteractiveFlowSessionReauthenticationEntity(
     @get:Id
     val sessionId: UUID,
+    val userId: UUID,
     val primaryCredentialProvenDate: LocalDateTime? = null,
 )

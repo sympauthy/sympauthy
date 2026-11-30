@@ -83,6 +83,16 @@ open class InteractiveFlowEngine(
     }
 
     /**
+     * Whether [purpose] is the one currently driving [session], as [currentPurposeOrNull] answers it.
+     *
+     * A session not carrying [purpose] at all is answered without walking its purposes, so a caller can ask on
+     * a path every session takes without paying for the walk on the sessions the purpose was never put on.
+     */
+    suspend fun isCurrentPurpose(session: OnGoingInteractiveFlowSession, purpose: InteractiveFlowPurpose): Boolean {
+        return purpose in session.purposes && currentPurposeOrNull(session) == purpose
+    }
+
+    /**
      * Return the step [session] stands on — the one the first purpose still needing a step asks for — or null when
      * every purpose has resolved. Read-only, as [currentPurposeOrNull] is: it neither records a purpose complete nor
      * completes the session.

@@ -16,8 +16,10 @@ import jakarta.inject.Singleton
  * [InteractiveFlowPurposeHandler] for [InteractiveFlowPurpose.LINK_PROVIDER].
  *
  * Drives the end-user to authorize with the target provider (its id is on the session's link-provider record)
- * so it can be linked to the session's already-fixed [OnGoingInteractiveFlowSession.userId]. The purpose is
- * resolved once the durable link exists — i.e. the target provider is linked to the session user.
+ * so it can be linked to the session's [OnGoingInteractiveFlowSession.userId]. The purpose is resolved once the
+ * durable link exists — i.e. the target provider is linked to the session user — and asks for nothing while the
+ * session has no user: the re-authentication gate in front of it is what sets one, and a link to nobody is not
+ * a step.
  *
  * The link itself is created in the provider callback
  * ([InteractiveFlowSessionOAuth2ProviderManager.signInOrSignUpUsingProvider]),
@@ -42,18 +44,18 @@ class LinkProviderInteractiveFlowPurposeHandler(
     }
 
     /**
-     * Which provider is to be linked, and which one the end-user is away authorizing with right now.
+     * Which provider is to be linked, which identity at it where the link is bound to one, and which provider the
+     * end-user is away authorizing with right now.
      *
      * The second is read from [com.sympauthy.business.flow.model.InteractiveFlowSessionProvider], which the
      * OAuth2 sign-in leg also names — so two purposes of one session may each report the provider in flight.
      * That is preferable to a session-level bucket, which would put the value where no purpose owns it.
      */
     override suspend fun debugInformation(session: InteractiveFlowSession): List<PurposeDebugInformation> {
+        val linkProvider = linkProviderManager.fetchLinkProviderOrNull(session)
         return listOf(
-            PurposeDebugInformation.Text(
-                "target_provider_id",
-                linkProviderManager.fetchLinkProviderOrNull(session)?.providerId
-            ),
+            PurposeDebugInformation.Text("target_provider_id", linkProvider?.providerId),
+            PurposeDebugInformation.Text("target_subject", linkProvider?.subject),
             PurposeDebugInformation.Text(
                 "authorizing_provider_id",
                 providerManager.fetchProviderOrNull(session)?.providerId

@@ -288,8 +288,3 @@ data class TakenIdentifier(
     /** The committed account holding that value. */
     val userId: UUID
 )
-
-data class CreateOrAssociateResult(
-    val created: Boolean,
-    val user: User
-)

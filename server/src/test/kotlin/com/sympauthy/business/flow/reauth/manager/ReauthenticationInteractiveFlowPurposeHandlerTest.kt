@@ -60,7 +60,7 @@ class ReauthenticationInteractiveFlowPurposeHandlerTest {
         val provenDate = LocalDateTime.of(2026, 11, 5, 10, 0)
         every { session.userId } returns userId
         coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns
-            InteractiveFlowSessionReauthentication(UUID.randomUUID(), provenDate)
+            InteractiveFlowSessionReauthentication(UUID.randomUUID(), userId, provenDate)
         coEvery { userManager.markAuthenticated(userId, provenDate) } just runs
 
         val effect = assertInstanceOf(PreparedTerminalEffect.Apply::class.java, handler.prepareTerminalEffect(session))
@@ -107,16 +107,21 @@ class ReauthenticationInteractiveFlowPurposeHandlerTest {
     }
 
     @Test
-    fun `debugInformation - Names when the primary credential was proven`() = runTest {
+    fun `debugInformation - Names the account to prove and when its primary credential was proven`() = runTest {
+        val userId = UUID.randomUUID()
         val provenDate = LocalDateTime.now()
         coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns
             InteractiveFlowSessionReauthentication(
                 sessionId = UUID.randomUUID(),
+                userId = userId,
                 primaryCredentialProvenDate = provenDate
             )
 
         assertEquals(
-            listOf(PurposeDebugInformation.Date("primary_credential_proven_at", provenDate)),
+            listOf(
+                PurposeDebugInformation.Text("user_id", userId.toString()),
+                PurposeDebugInformation.Date("primary_credential_proven_at", provenDate)
+            ),
             handler.debugInformation(session)
         )
     }
@@ -126,7 +131,10 @@ class ReauthenticationInteractiveFlowPurposeHandlerTest {
         coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns null
 
         assertEquals(
-            listOf(PurposeDebugInformation.Date("primary_credential_proven_at", null)),
+            listOf(
+                PurposeDebugInformation.Text("user_id", null),
+                PurposeDebugInformation.Date("primary_credential_proven_at", null)
+            ),
             handler.debugInformation(session)
         )
     }
@@ -138,7 +146,7 @@ class ReauthenticationInteractiveFlowPurposeHandlerTest {
 
         val information = handler.debugInformation(failed)
 
-        assertEquals(listOf("primary_credential_proven_at"), information.map { it.code })
+        assertEquals(listOf("user_id", "primary_credential_proven_at"), information.map { it.code })
         assertTrue(information.all { it.value == null })
     }
 

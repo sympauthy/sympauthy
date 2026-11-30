@@ -42,6 +42,15 @@ data class SignInFlowResource(
     @get:JsonProperty("reset_password_redirect_url")
     val resetPasswordRedirectUrl: String? = null,
     @get:Schema(
+        name = "link_provider",
+        description = "The provider the session will link to the account once the end-user has signed in to it. " +
+            "Present while the end-user is re-authenticating ahead of a provider link: a link a client asked " +
+            "for, or one this server asks for because the provider the end-user signed in with asserted the " +
+            "identifier of an existing account. Absent otherwise, and when `redirect_url` is present."
+    )
+    @get:JsonProperty("link_provider")
+    val linkProvider: LinkProviderReferenceResource? = null,
+    @get:Schema(
         description = STEP_CLIENT_DESCRIPTION + " Absent too when `redirect_url` is present."
     )
     @get:JsonProperty("client")

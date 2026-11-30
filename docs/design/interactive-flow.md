@@ -26,10 +26,26 @@ challenging for a second factor is a follow-up. Those are illustrations of the c
 set — the roles are what a new purpose has to be classified into, and the classification decides
 where in the order it goes and whether it may complete the session.
 
+**A purpose has a role in a session, not once and for all.** Linking a provider initiates the
+session of a link a client started, and is a gate in front of an authorization whose provider
+sign-in asserted the identifier of an existing account. One purpose doing one thing whichever way it
+was entered is what keeps two copies of it from drifting.
+
 A session's purposes are **ordered**: the gates in front of the purpose they guard, and each
 follow-up right after the purpose that needs it. The list **grows** while the session runs: a
-follow-up is inserted once its purpose knows it is needed, and a gate a person asks for — resetting
-a forgotten password from the sign-in step — in front of the purpose it guards.
+follow-up is inserted once its purpose knows it is needed, and a gate in front of the purpose it
+guards once something asks for it — the person resetting a forgotten password from the sign-in step,
+or a provider sign-in that [collided with an existing
+account](design-faq.md#is-a-provider-sign-in-asserting-an-existing-accounts-identifier-merged-into-it)
+gaining a re-authentication and a provider link.
+
+**A gate proving an account names it on its own record, and sets it on the session only once it is
+proven.** A gate put in front of a sign-in runs while nobody is signed in, and the purpose behind it
+reads a session with an account as one somebody signed in to. Until the proof, the session has no
+account, so a gate skipped or reordered strands the person on the sign-in it stood in front of rather
+than letting the flow run on an account nobody proved. [The design
+FAQ](design-faq.md#when-is-the-account-a-re-authentication-proves-set-on-the-session) holds the
+moments that lost.
 
 ## The session
 

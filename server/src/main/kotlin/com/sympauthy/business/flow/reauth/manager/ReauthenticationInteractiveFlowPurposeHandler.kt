@@ -17,13 +17,13 @@ import jakarta.inject.Singleton
 
 /**
  * [InteractiveFlowPurposeHandler] for the [InteractiveFlowPurpose.REAUTHENTICATION] gate: it makes the end-user
- * prove they control the account they are **already** identified as ([OnGoingInteractiveFlowSession.userId] is
- * fixed before this purpose runs), before a sensitive step proceeds.
+ * prove they control the account its re-authentication record names, before a sensitive step proceeds.
  *
  * It reuses the sign-in step ([InteractiveFlowStep.SignIn]) — the sign-in password/provider paths detect the
- * active purpose and switch to **confirm, never establish** semantics, then record the proof on the session's
- * re-authentication record. This handler reads that record to decide whether the sign-in step is
- * still needed, and once the flow completes, to move the person's last authentication to the moment it holds.
+ * active purpose and switch to **prove, never establish another** semantics, then record the proof on the
+ * session's re-authentication record, which signs the account in where the session has no user yet. This
+ * handler reads that record to decide whether the sign-in step is still needed, and once the flow completes, to
+ * move the person's last authentication to the moment it holds.
  *
  * When the account is MFA-enrolled, a fresh [InteractiveFlowPurpose.MFA_CHALLENGE] is inserted as a follow-up
  * (like [com.sympauthy.business.flow.auth.manager.OAuth2AuthorizeInteractiveFlowPurposeHandler] does) so
@@ -46,12 +46,13 @@ class ReauthenticationInteractiveFlowPurposeHandler(
     }
 
     /**
-     * How far the gate has got: the moment the account's primary credential was proven, and nothing else. The
+     * Which account the gate asks the end-user to prove, and the moment its primary credential was proven. The
      * second factor this gate inserts is a purpose of its own and describes itself.
      */
     override suspend fun debugInformation(session: InteractiveFlowSession): List<PurposeDebugInformation> {
         val reauthentication = reauthenticationManager.fetchReauthenticationOrNull(session)
         return listOf(
+            PurposeDebugInformation.Text("user_id", reauthentication?.userId?.toString()),
             PurposeDebugInformation.Date(
                 "primary_credential_proven_at",
                 reauthentication?.primaryCredentialProvenDate

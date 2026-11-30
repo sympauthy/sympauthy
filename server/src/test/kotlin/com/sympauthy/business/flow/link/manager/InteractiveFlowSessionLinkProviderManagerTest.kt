@@ -1,5 +1,7 @@
 package com.sympauthy.business.flow.link.manager
 
+import com.sympauthy.business.exception.BusinessException
+import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.flow.confirm.manager.InteractiveFlowSessionConfirmManager
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.mapper.InteractiveFlowSessionLinkProviderMapper
@@ -9,6 +11,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowHandBack
 import com.sympauthy.business.flow.model.InteractiveFlowPurpose
 import com.sympauthy.business.flow.model.InteractiveFlowRedirectType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.reauth.manager.InteractiveFlowSessionReauthenticationManager
 import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.business.user.model.User
 import com.sympauthy.business.user.model.UserStatus
@@ -19,8 +22,10 @@ import io.mockk.impl.annotations.MockK
 import io.mockk.junit5.MockKExtension
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
 import java.net.URI
 import java.time.LocalDateTime
@@ -34,6 +39,9 @@ class InteractiveFlowSessionLinkProviderManagerTest {
 
     @MockK
     lateinit var confirmManager: InteractiveFlowSessionConfirmManager
+
+    @MockK
+    lateinit var reauthenticationManager: InteractiveFlowSessionReauthenticationManager
 
     @MockK
     lateinit var linkProviderRepository: InteractiveFlowSessionLinkProviderRepository
@@ -75,6 +83,7 @@ class InteractiveFlowSessionLinkProviderManagerTest {
         coEvery {
             confirmManager.setConfirm(withUser, ConfirmActionType.LINK_PROVIDER, initiatingClientId)
         } returns mockk()
+        coEvery { reauthenticationManager.saveReauthentication(withUser, match { it.id == userId }) } returns mockk()
         coEvery { linkProviderRepository.findBySessionId(sessionId) } returns null
         coEvery { linkProviderRepository.save(any()) } returns mockk()
         every { linkProviderMapper.toInteractiveFlowSessionLinkProvider(any()) } returns mockk()
@@ -101,10 +110,12 @@ class InteractiveFlowSessionLinkProviderManagerTest {
 
             assertSame(withUser, result)
             coVerify { confirmManager.setConfirm(withUser, ConfirmActionType.LINK_PROVIDER, "client-id") }
+            coVerify { reauthenticationManager.saveReauthentication(withUser, match { it.id == userId }) }
             coVerify {
                 linkProviderRepository.save(withArg {
                     assertEquals(sessionId, it.sessionId)
                     assertEquals("target-provider", it.providerId)
+                    assertNull(it.subject, "a link a client starts links whichever identity comes back")
                 })
             }
         }
@@ -128,6 +139,68 @@ class InteractiveFlowSessionLinkProviderManagerTest {
         )
 
         coVerify { confirmManager.setConfirm(any(), ConfirmActionType.LINK_PROVIDER, null) }
+    }
+
+    @Test
+    fun `insertLinkProviderGates - Puts the re-authentication then the link in front of the authorization`() =
+        runTest {
+            val userId = UUID.randomUUID()
+            val sessionId = UUID.randomUUID()
+            val user = userOf(userId)
+            val session = mockk<OnGoingInteractiveFlowSession> {
+                every { initiatingPurpose } returns InteractiveFlowPurpose.OAUTH2_AUTHORIZE
+            }
+            val reauthenticating = mockk<OnGoingInteractiveFlowSession>()
+            val gated = mockk<OnGoingInteractiveFlowSession> { every { id } returns sessionId }
+            coJustRun { userManager.checkPromoted(userId) }
+            coEvery {
+                sessionManager.insertPurposeBefore(
+                    session,
+                    InteractiveFlowPurpose.REAUTHENTICATION,
+                    InteractiveFlowPurpose.OAUTH2_AUTHORIZE
+                )
+            } returns reauthenticating
+            coEvery {
+                sessionManager.insertPurposeBefore(
+                    reauthenticating,
+                    InteractiveFlowPurpose.LINK_PROVIDER,
+                    InteractiveFlowPurpose.OAUTH2_AUTHORIZE
+                )
+            } returns gated
+            coEvery { reauthenticationManager.saveReauthentication(gated, user) } returns mockk()
+            coEvery { linkProviderRepository.findBySessionId(sessionId) } returns null
+            coEvery { linkProviderRepository.save(any()) } returns mockk()
+            every { linkProviderMapper.toInteractiveFlowSessionLinkProvider(any()) } returns mockk()
+
+            assertSame(gated, manager.insertLinkProviderGates(session, user, "target-provider", "subject"))
+
+            coVerifyOrder {
+                userManager.checkPromoted(userId)
+                sessionManager.insertPurposeBefore(session, any(), any())
+            }
+            coVerify(exactly = 0) { sessionManager.setAuthenticatedUserId(any(), any(), any()) }
+            coVerify {
+                linkProviderRepository.save(withArg {
+                    assertEquals(sessionId, it.sessionId)
+                    assertEquals("target-provider", it.providerId)
+                    assertEquals("subject", it.subject)
+                })
+            }
+        }
+
+    @Test
+    fun `insertLinkProviderGates - Writes nothing for an account a session is still signing up`() = runTest {
+        val userId = UUID.randomUUID()
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        coEvery { userManager.checkPromoted(userId) } throws businessExceptionOf("user.not_promoted")
+
+        assertThrows<BusinessException> {
+            manager.insertLinkProviderGates(session, userOf(userId), "target-provider", "subject")
+        }
+
+        coVerify(exactly = 0) { sessionManager.insertPurposeBefore(any(), any(), any()) }
+        coVerify(exactly = 0) { reauthenticationManager.saveReauthentication(any(), any()) }
+        coVerify(exactly = 0) { linkProviderRepository.save(any()) }
     }
 
     private fun userOf(userId: UUID) =

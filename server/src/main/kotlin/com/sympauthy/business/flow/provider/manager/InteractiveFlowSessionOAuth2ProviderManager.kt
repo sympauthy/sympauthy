@@ -111,18 +111,7 @@ open class InteractiveFlowSessionOAuth2ProviderManager(
         redirectUri: URI
     ): URI {
         val provider = providerConfigManager.findByIdAndCheckEnabled(providerId)
-        // Once the session user is fixed, a provider round-trip may only re-confirm ownership with a provider
-        // already linked to that user — never establish a new identity (sign-in, which establishes, always
-        // runs with userId == null). The one exception is the LINK_PROVIDER purpose, which authorizes a
-        // not-yet-linked provider: there we instead require the provider to be exactly the link intent, so a
-        // stolen link-session state cannot authorize an arbitrary provider.
-        if (session.userId != null) {
-            if (engine.currentPurposeOrNull(session) == InteractiveFlowPurpose.LINK_PROVIDER) {
-                requireProviderIsLinkTarget(session, providerId)
-            } else {
-                requireProviderLinkedToSessionUser(session, providerId)
-            }
-        }
+        checkProviderMayAuthorize(session, providerId)
         val state = sessionManager.encodeState(session)
         return when (val auth = provider.auth) {
             is ProviderOpenIdConnectConfig -> {
@@ -155,8 +144,10 @@ open class InteractiveFlowSessionOAuth2ProviderManager(
      * This method will perform the following actions:
      * - retrieve the access token from the [Provider] to check if the user is authenticated.
      * - retrieve end-user claims from the [Provider] and store them in this authorization server database.
-     * - sign in the user if it already exists, according to the user-merging strategy.
-     * - otherwise, sign up the user with the claims retrieved from the [Provider].
+     * - sign in the user if the provider identity is already linked to an account.
+     * - otherwise, sign up the user with the claims retrieved from the [Provider] — or, where those claims identify
+     *   an existing account and `auth.user-merging-enabled` is set, put the gates in front of the authorization
+     *   that make the end-user prove that account before the identity is linked to it.
      *
      * [redirectUri] is the one given to [authorizeWithProvider] when this flow was started: RFC 6749 section
      * 4.1.3 requires the token request to repeat it, and a provider rejects the exchange when it differs.
@@ -183,9 +174,9 @@ open class InteractiveFlowSessionOAuth2ProviderManager(
 
     /**
      * What the public [signInOrSignUpUsingProvider] does, handing [declareKind] the kind of attempt the branch it
-     * takes is: a sign-up from the moment it creates an account, a sign-in where that resolves to an existing one,
-     * and none where it links a provider or reaches a step where signing in no longer applies. A re-authentication
-     * stays a sign-in, since it proves a credential.
+     * takes is: a sign-up from the moment it creates an account, a sign-in where its identity collides with an
+     * existing account the end-user must now prove, and none where it links a provider or reaches a step where
+     * signing in no longer applies. A re-authentication stays a sign-in, since it proves a credential.
      */
     private suspend fun signInOrSignUpUsingProvider(
         session: OnGoingInteractiveFlowSession,
@@ -236,21 +227,21 @@ open class InteractiveFlowSessionOAuth2ProviderManager(
             subject = rawUserInfo.subject
         )
 
-        // Never switch an already-fixed session user via a provider round-trip:
-        // - user already fixed under a re-authentication gate -> CONFIRM the resolved account is that user.
+        // Never establish an account a provider round-trip was not asked to:
+        // - under a re-authentication gate -> PROVE the resolved account is the one the gate names, which signs it
+        //   in where the session has no user yet.
         // - user already fixed under a provider-link gate -> LINK the resolved provider to the fixed user.
         // - user already fixed but a later purpose is now active -> provider sign-in no longer applies; return
         //   the session unchanged so the flow redirects to its current step, without switching identity.
-        // Sign-in/up, which establishes identity below, only runs while userId == null.
+        // Sign-in/up, which establishes identity below, only runs while userId == null and no gate names one.
+        if (engine.isCurrentPurpose(session, InteractiveFlowPurpose.REAUTHENTICATION)) {
+            return proveReauthenticatedProviderUser(session, existingUserInfo, rawUserInfo, observedRequest)
+        }
         if (session.userId != null) {
+            declareKind(null)
             return when (engine.currentPurposeOrNull(session)) {
-                InteractiveFlowPurpose.REAUTHENTICATION ->
-                    confirmReauthenticatedProviderUser(session, existingUserInfo, rawUserInfo, observedRequest)
-                InteractiveFlowPurpose.LINK_PROVIDER -> {
-                    declareKind(null)
-                    linkProviderToSessionUser(session, provider, rawUserInfo)
-                }
-                else -> session.also { declareKind(null) }
+                InteractiveFlowPurpose.LINK_PROVIDER -> linkProviderToSessionUser(session, provider, rawUserInfo)
+                else -> session
             }
         }
 
@@ -258,11 +249,17 @@ open class InteractiveFlowSessionOAuth2ProviderManager(
             declareKind(SIGN_UP)
             val establishment = customSpanTracer.establishAccount(provider.id) { span ->
                 establisher.establishNewProviderUser(session, provider, rawUserInfo)
-                    .also { span.setKind(if (it.signedUp) SIGN_UP else SIGN_IN) }
+                    .also { span.setKind(if (it is ProviderUserEstablishment.Established) SIGN_UP else SIGN_IN) }
             }
-            // Resolved to an account that already held the asserted identity, rather than creating one.
-            if (!establishment.signedUp) declareKind(SIGN_IN)
-            establishment.userId to establishment.signedUp
+            when (establishment) {
+                is ProviderUserEstablishment.Established -> establishment.userId to true
+                // The identity collided with an existing account, which the end-user must now prove before
+                // anybody is signed in: nothing more is established here.
+                is ProviderUserEstablishment.Gated -> {
+                    declareKind(SIGN_IN)
+                    return establishment.session
+                }
+            }
         } else {
             providerClaimsManager.refreshUserInfo(existingUserInfo, rawUserInfo)
             existingUserInfo.userId to false
@@ -279,15 +276,33 @@ open class InteractiveFlowSessionOAuth2ProviderManager(
     }
 
     /**
-     * Reject with a recoverable error unless the [providerId] is a provider already linked to the session's
-     * fixed [OnGoingInteractiveFlowSession.userId]. Guards the authorize redirect during re-authentication so
-     * only the account's own providers can be used to prove ownership.
+     * Reject with a recoverable error unless [session] may send the end-user to authorize with [providerId].
+     *
+     * A provider round-trip establishes an account only on a session with no user and no re-authentication gate
+     * pending: a plain sign-in, where any provider goes. Everywhere else it may only prove an account already
+     * named, with a provider already linked to it — the one a re-authentication gate names, or the session's
+     * fixed user. The one exception is the LINK_PROVIDER purpose, which authorizes a not-yet-linked provider:
+     * there the provider must be exactly the link intent, so a stolen link-session state cannot authorize an
+     * arbitrary provider.
      */
-    private suspend fun requireProviderLinkedToSessionUser(
-        session: OnGoingInteractiveFlowSession,
-        providerId: String
-    ) {
-        val userId = session.userId
+    private suspend fun checkProviderMayAuthorize(session: OnGoingInteractiveFlowSession, providerId: String) {
+        if (session.userId == null && InteractiveFlowPurpose.REAUTHENTICATION !in session.purposes) return
+        when (engine.currentPurposeOrNull(session)) {
+            InteractiveFlowPurpose.LINK_PROVIDER -> requireProviderIsLinkTarget(session, providerId)
+            InteractiveFlowPurpose.REAUTHENTICATION -> requireProviderLinkedTo(
+                reauthenticationManager.fetchReauthenticationOrNull(session)?.userId,
+                providerId
+            )
+            else -> requireProviderLinkedTo(session.userId, providerId)
+        }
+    }
+
+    /**
+     * Reject with a recoverable error unless the [providerId] is a provider already linked to the account
+     * [userId], so only the account's own providers can be used to prove ownership of it. No account at all is
+     * refused the same way.
+     */
+    private suspend fun requireProviderLinkedTo(userId: UUID?, providerId: String) {
         if (userId == null ||
             providerClaimsManager.findByUserIdAndProviderIdOrNull(userId, providerId) == null
         ) {
@@ -299,29 +314,28 @@ open class InteractiveFlowSessionOAuth2ProviderManager(
     }
 
     /**
-     * Re-authentication path: the provider account just proven must be already linked to the session's fixed
-     * [OnGoingInteractiveFlowSession.userId] — **confirm, never establish**. On a match, refresh the stored
-     * claims and record the primary credential as proven **without** touching the session's user id. If the
-     * subject is unknown or linked to a different user, reject with a recoverable error (retry on the sign-in
-     * step); the session user is never switched.
+     * Re-authentication path: the provider account just proven must be already linked to the account the
+     * re-authentication gate of [session] names — **prove, never establish another**. On a match, refresh the
+     * stored claims and record the proof, which signs that account in where the session has no user yet. If the
+     * subject is unknown or linked to a different account, reject with a recoverable
+     * `flow.reauthentication.provider_not_linked` (retry on the sign-in step); no account is established.
      */
-    private suspend fun confirmReauthenticatedProviderUser(
+    private suspend fun proveReauthenticatedProviderUser(
         session: OnGoingInteractiveFlowSession,
         existingUserInfo: ProviderUserInfo?,
         rawUserInfo: RawProviderClaims,
         observedRequest: ObservedRequest
     ): InteractiveFlowSession {
-        if (existingUserInfo == null || existingUserInfo.userId != session.userId) {
+        val reauthentication = reauthenticationManager.fetchReauthenticationOrNull(session)
+        if (reauthentication == null || existingUserInfo?.userId != reauthentication.userId) {
             throw recoverableBusinessExceptionOf(
                 detailsId = "flow.reauthentication.provider_not_linked",
                 descriptionId = "description.flow.reauthentication.provider_not_linked"
             )
         }
-        // After the check above: until then the round-trip proves an account, not this session's.
-        userSecurityContextManager.markProven(session.id, observedRequest)
         providerClaimsManager.refreshUserInfo(existingUserInfo, rawUserInfo)
-        reauthenticationManager.markPrimaryCredentialProven(session)
-        return session
+        // After the check above: until then the round-trip proves an account, not the one this gate names.
+        return reauthenticationManager.markAccountProven(session, reauthentication, null, observedRequest)
     }
 
     /**
@@ -347,6 +361,11 @@ open class InteractiveFlowSessionOAuth2ProviderManager(
      * [OnGoingInteractiveFlowSession.userId]. The session user is never switched — linking only ever attaches
      * a provider to the already-identified account.
      *
+     * Where the link intent names the subject to link — the identity the end-user signed in with before an
+     * existing account was found to hold its identifiers — an identity with another subject is refused with the
+     * recoverable `flow.link_provider.wrong_subject`, and nothing is linked: the end-user approved attaching the
+     * identity they signed in with, and may go through the provider again with it.
+     *
      * Conflicts hard-fail (unrecoverable, so the flow fails and nothing is linked):
      * - the provider subject is already linked to **another** account (an identity cannot belong to two users);
      * - an identifier value the provider asserts is already owned by **another** account, under any of the
@@ -365,6 +384,14 @@ open class InteractiveFlowSessionOAuth2ProviderManager(
     ): InteractiveFlowSession {
         val userId = session.userId
             ?: throw businessExceptionOf("flow.link_provider.missing_user")
+        val targetSubject = linkProviderManager.fetchLinkProviderOrNull(session)?.subject
+        if (targetSubject != null && targetSubject != rawUserInfo.subject) {
+            throw recoverableBusinessExceptionOf(
+                detailsId = "flow.link_provider.wrong_subject",
+                descriptionId = "description.flow.link_provider.wrong_subject",
+                "providerId" to provider.id
+            )
+        }
 
         linkSubjectToUser(provider, userId, rawUserInfo)
         return session
@@ -375,9 +402,9 @@ open class InteractiveFlowSessionOAuth2ProviderManager(
      * identity it names.
      *
      * The subject read at the top of the callback says what was committed then, and this is a writer of
-     * exactly that — as are the promotion of a provisional account and the establisher merging a provider
-     * into an existing one. So the read is taken again here, under the key all of them name: without it two
-     * of these each find the subject free and both link it, and `provider_user_info` keys on
+     * exactly that — as is the promotion of a provisional account, and the sign-up of one. So the read is
+     * taken again here, under the key all of them name: without it two of these each find the subject free
+     * and both link it, and `provider_user_info` keys on
      * `(provider_id, user_id)` and stops neither. See [LockKey.ProviderSubject].
      *
      * The identifier values the provider asserts are named in the same call, because the conflict below
@@ -428,9 +455,9 @@ open class InteractiveFlowSessionOAuth2ProviderManager(
                 )
             }
 
-            // A permanent link, never a provisional one: the account was checked promoted before this session
-            // was created (InteractiveFlowSessionLinkProviderManager.startLinkProviderSession), and promotion
-            // is one-way, so its session id is null and reading it back would only re-answer that.
+            // A permanent link, never a provisional one: the account was checked promoted when the link was put
+            // on the session (InteractiveFlowSessionLinkProviderManager), and promotion is one-way, so its
+            // session id is null and reading it back would only re-answer that.
             providerClaimsManager.saveUserInfo(provider, userId, sessionId = null, rawUserInfo)
             logger.debug { "Linked provider ${provider.id} (subject ${rawUserInfo.subject}) to user $userId." }
         }

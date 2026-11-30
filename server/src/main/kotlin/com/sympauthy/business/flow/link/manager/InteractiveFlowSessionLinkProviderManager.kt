@@ -12,6 +12,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowRedirectType
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowSessionLinkProvider
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.reauth.manager.InteractiveFlowSessionReauthenticationManager
 import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.business.user.model.User
 import com.sympauthy.data.model.InteractiveFlowSessionLinkProviderEntity
@@ -26,6 +27,8 @@ import java.net.URI
  * - fetch / store the link intent (the target provider) attached to a session.
  * - start a standalone [InteractiveFlowPurpose.LINK_PROVIDER] session for an already-identified user
  *   (client- or admin-initiated provider linking).
+ * - put a provider link in front of the authorization of a session whose provider sign-in collided with an
+ *   existing account.
  *
  * The fetch / store methods are deliberately thin (repository + mapper only) so the purpose handler can inject
  * this manager without introducing a dependency cycle through the flow engine.
@@ -34,6 +37,7 @@ import java.net.URI
 open class InteractiveFlowSessionLinkProviderManager(
     @Inject private val sessionManager: InteractiveFlowSessionManager,
     @Inject private val confirmManager: InteractiveFlowSessionConfirmManager,
+    @Inject private val reauthenticationManager: InteractiveFlowSessionReauthenticationManager,
     @Inject private val linkProviderRepository: InteractiveFlowSessionLinkProviderRepository,
     @Inject private val linkProviderMapper: InteractiveFlowSessionLinkProviderMapper,
     @Inject private val userManager: UserManager,
@@ -49,15 +53,18 @@ open class InteractiveFlowSessionLinkProviderManager(
     }
 
     /**
-     * Store (upsert) the target [providerId] to link on the [session]'s link-provider record.
+     * Store (upsert) the target [providerId] to link on the [session]'s link-provider record, restricted to the
+     * identity [subject] at it where [subject] is not null.
      */
     suspend fun setLinkProvider(
         session: OnGoingInteractiveFlowSession,
-        providerId: String
+        providerId: String,
+        subject: String?
     ): InteractiveFlowSessionLinkProvider {
         val entity = InteractiveFlowSessionLinkProviderEntity(
             sessionId = session.id,
-            providerId = providerId
+            providerId = providerId,
+            subject = subject
         )
         if (linkProviderRepository.findBySessionId(session.id) != null) {
             linkProviderRepository.update(entity)
@@ -100,9 +107,9 @@ open class InteractiveFlowSessionLinkProviderManager(
      * The [returnUri] must have been validated against the named client's return URIs by the caller before
      * reaching here.
      *
-     * The session, its binding to [user], its confirm record and the provider it links are written
-     * together, so a failure saving either record leaves no session behind for [user] — one no state was
-     * ever handed out for, which the admin surface would list until it expired.
+     * The session, its binding to [user], its confirm record, the account its re-authentication proves and the
+     * provider it links are written together, so a failure saving any record leaves no session behind for
+     * [user] — one no state was ever handed out for, which the admin surface would list until it expired.
      */
     @Transactional
     open suspend fun startLinkProviderSession(
@@ -134,7 +141,47 @@ open class InteractiveFlowSessionLinkProviderManager(
             action = ConfirmActionType.LINK_PROVIDER,
             clientId = initiatingClientId
         )
-        setLinkProvider(sessionWithUser, providerId)
+        reauthenticationManager.saveReauthentication(sessionWithUser, user)
+        setLinkProvider(sessionWithUser, providerId, subject = null)
         return sessionWithUser
+    }
+
+    /**
+     * Put, in front of the initiating purpose of [session], the gates that link the identity [subject] at
+     * [providerId] to the committed account [user] — an [InteractiveFlowPurpose.REAUTHENTICATION] proving [user],
+     * then the [InteractiveFlowPurpose.LINK_PROVIDER] itself — and return the session as it now stands.
+     *
+     * The session's user is left unset: proving [user] is what sets it. A gate skipped or reordered therefore
+     * strands the end-user on the initiating purpose's sign-in rather than letting it run on an account nobody
+     * proved. The link is bound to [subject], since the end-user approved attaching the identity they signed in
+     * with and no other.
+     *
+     * [user] must be an account this server has finished creating, which is checked before anything is written,
+     * since the link is written as a committed one.
+     *
+     * Both gates and both records are written together, so a failure leaves the session as it was rather than
+     * gated on a re-authentication naming no account, or linking a provider no gate proved the account for.
+     */
+    @Transactional
+    open suspend fun insertLinkProviderGates(
+        session: OnGoingInteractiveFlowSession,
+        user: User,
+        providerId: String,
+        subject: String
+    ): OnGoingInteractiveFlowSession {
+        userManager.checkPromoted(user.id)
+        val reauthenticating = sessionManager.insertPurposeBefore(
+            session = session,
+            purpose = InteractiveFlowPurpose.REAUTHENTICATION,
+            beforePurpose = session.initiatingPurpose
+        )
+        val gated = sessionManager.insertPurposeBefore(
+            session = reauthenticating,
+            purpose = InteractiveFlowPurpose.LINK_PROVIDER,
+            beforePurpose = session.initiatingPurpose
+        )
+        reauthenticationManager.saveReauthentication(gated, user)
+        setLinkProvider(gated, providerId, subject)
+        return gated
     }
 }

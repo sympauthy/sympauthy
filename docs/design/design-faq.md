@@ -2913,6 +2913,102 @@ code to the client, and OAuth2 defines no second answer that would not contradic
 
 ---
 
+## Attaching a provider at sign-in
+
+### Is a provider sign-in asserting an existing account's identifier merged into it?
+
+**Decision:** No. With `auth.user-merging-enabled`, the session gains `REAUTHENTICATION` and then
+`LINK_PROVIDER` in front of the authorization: the person signs in to the existing account with one
+of its own credentials, and the provider is linked to it only then. Without it, the sign-in is
+refused with `user.create_with_provider.existing_user`, as before.
+
+**Options considered:**
+
+- **A silent merge**, linking the provider to the account the asserted identifier values resolve
+  to — what the setting did before.
+- **A purpose of its own** for the attach, entered with no account fixed on the session and settling
+  one before it links.
+- **The purposes a client-initiated link already runs**, put in front of the authorization.
+- **A second account for a person who declines.**
+
+**Rationale:**
+
+A silent merge proves nothing about who signed in. A provider that does not verify the addresses it
+asserts, or an attacker registering one under somebody else's address, gets that person's account,
+which is why Keycloak, Zitadel and Ory Kratos all make the person sign in to the account before
+linking.
+
+A purpose of its own would be a second purpose linking a provider, and two paths to keep in step.
+What set this case apart is that no account is fixed when the collision is found, and fixing one is
+exactly what a re-authentication proves: once it has, `LINK_PROVIDER` runs on a fixed account as it
+always has.
+
+A second account could hold none of the identifier values the provider asserted, since one value
+belongs to one account. A person who declines leaves the flow.
+
+### When is the account a re-authentication proves set on the session?
+
+**Decision:** When it is proven. The gate names the account on its own record, and until a
+credential proves it the session has no account at all.
+
+**Options considered:**
+
+- **When the collision is found**, so the gate confirms a session's account as it does for a link a
+  client started.
+- **When it is proven.**
+- **At completion, in the gate's terminal effect.**
+
+**Rationale:**
+
+An account set when the collision is found is one the authorization reads as signed in before
+anybody proved it, so a gate skipped, reordered or refactored away lets the flow run on to claims, a
+second factor and an authorization code on it — the takeover the attach exists to close. Held back,
+the same mistake strands the person on the authorization's sign-in step. Completion is too late:
+terminal effects wait for every purpose to resolve, and the authorization never resolves without an
+account. The password reset's code sets its account at the same moment, for the same reason.
+
+### Is the identity a sign-in found the collision with linked from what it asserted then?
+
+**Decision:** No. `LINK_PROVIDER` sends the person through the provider a second time and links the
+identity that comes back, through the callback that links every provider. The link is bound to the
+identity the collision was found with, and another identity at the same provider is refused with
+`flow.link_provider.wrong_subject`.
+
+**Options considered:**
+
+- **Linking from the claims kept since the first round trip**, saving the second.
+- **Linking whichever identity the second round trip returns**, as a link a client started does.
+- **Linking only the identity the collision was found with.**
+
+**Rationale:**
+
+Linking from the kept claims is a second way to write a link, beside the callback's, with a lock and
+conflict checks of its own and the provider's claims held on the session meanwhile. The second round
+trip is usually invisible, since the person has just signed in there, so one redirect is the cheaper
+cost.
+
+The person approved attaching the identity they signed in with. Another one coming back is a
+surprise to them, and unbinds the proof from the identity it was for.
+
+### Does the attach ask the person to confirm it before they sign in?
+
+**Decision:** No. The sign-in step says, in `link_provider`, which provider it will link, and signing
+in is the approval; leaving through `cancel_url` is the decline.
+
+**Options considered:**
+
+- **A `CONFIRM` gate in front of the re-authentication**, as a link a client started has.
+- **The sign-in step naming the provider it will link.**
+
+**Rationale:**
+
+A `CONFIRM` gate approves an action a client or an administrator started on the person's behalf, and
+records which; nobody started this one, and the person is already on a page that can say what it
+does. A confirmation page would be one more step every custom interface has to draw, ahead of a
+sign-in that asks the same question.
+
+---
+
 ## What a session's purposes say
 
 ### Is a purpose's debug entry named by a label, a typed field, or a code?

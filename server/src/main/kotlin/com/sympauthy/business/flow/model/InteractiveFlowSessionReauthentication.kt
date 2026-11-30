@@ -4,20 +4,26 @@ import java.time.LocalDateTime
 import java.util.*
 
 /**
- * The progress of an [InteractiveFlowPurpose.REAUTHENTICATION] gate: how far the end-user has gone in proving
- * they control the already-fixed [InteractiveFlowSession.userId], attached to an [InteractiveFlowSession].
+ * The progress of an [InteractiveFlowPurpose.REAUTHENTICATION] gate: which account the end-user must prove they
+ * control, and how far they have gone in proving it, attached to an [InteractiveFlowSession].
  *
  * Keyed by [sessionId] and fetched via
  * [com.sympauthy.business.flow.reauth.manager.InteractiveFlowSessionReauthenticationManager], never carried on
- * the session itself. Deliberately its own record rather than the shared [InteractiveFlowSession.userId] (which
- * is already set) or [OnGoingInteractiveFlowSession.mfaPassed] (the MFA second factor runs as a separate
- * appended [InteractiveFlowPurpose.MFA_CHALLENGE]).
+ * the session itself. The account is named here rather than read from [InteractiveFlowSession.userId], because
+ * a gate put in front of a sign-in runs while the session has no user yet, and must not have one until the
+ * account is proven. The MFA second factor runs as a separate appended [InteractiveFlowPurpose.MFA_CHALLENGE].
  */
 data class InteractiveFlowSessionReauthentication(
     /**
      * Identifier of the [InteractiveFlowSession] this re-authentication progress is attached to.
      */
     val sessionId: UUID,
+
+    /**
+     * Identifier of the account the end-user must prove they control. Set when the gate is put on the session and
+     * never changed: a credential proving any other account is refused.
+     */
+    val userId: UUID,
 
     /**
      * When the end-user proved the account's primary credential (a password or an already-linked provider), or

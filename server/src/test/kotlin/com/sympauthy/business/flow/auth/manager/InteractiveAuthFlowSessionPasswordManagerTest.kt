@@ -10,6 +10,7 @@ import com.sympauthy.business.flow.manager.InteractiveFlowEngine
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.model.InteractiveFlowPurpose
 import com.sympauthy.business.flow.model.InteractiveFlowSessionOAuth2
+import com.sympauthy.business.flow.model.InteractiveFlowSessionReauthentication
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.flow.reauth.manager.InteractiveFlowSessionReauthenticationManager
@@ -126,6 +127,24 @@ class InteractiveAuthFlowSessionPasswordManagerTest {
         sessionId = null
     )
 
+    /** No re-authentication gate drives [session]. */
+    private fun notReauthenticating(session: OnGoingInteractiveFlowSession) {
+        coEvery { engine.isCurrentPurpose(session, InteractiveFlowPurpose.REAUTHENTICATION) } returns false
+    }
+
+    /**
+     * Put a re-authentication gate naming [accountId] in front of [session], and return its record.
+     */
+    private fun reauthenticating(
+        session: OnGoingInteractiveFlowSession,
+        accountId: UUID
+    ): InteractiveFlowSessionReauthentication {
+        val reauthentication = InteractiveFlowSessionReauthentication(sessionId = sessionId, userId = accountId)
+        coEvery { engine.isCurrentPurpose(session, InteractiveFlowPurpose.REAUTHENTICATION) } returns true
+        coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns reauthentication
+        return reauthentication
+    }
+
     /**
      * Stub the shared prelude of a successful credential check: sign-in enabled, the login resolves to [user]
      * and the password matches. The two reads are final, stubbed on the spy via mockk inline.
@@ -156,19 +175,41 @@ class InteractiveAuthFlowSessionPasswordManagerTest {
     }
 
     @Test
-    fun `signInWithPassword - Re-authentication confirms the fixed user without establishing identity`() = runTest {
+    fun `signInWithPassword - Re-authentication proves the account the gate names`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
-        every { session.userId } returns userId
-        every { session.id } returns sessionId
+        val observedRequest = observedRequestOf()
         stubSuccessfulCredential()
-        coEvery { engine.currentPurposeOrNull(session) } returns InteractiveFlowPurpose.REAUTHENTICATION
-        coEvery { reauthenticationManager.markPrimaryCredentialProven(session) } returns mockk()
+        val reauthentication = reauthenticating(session, userId)
+        coEvery {
+            reauthenticationManager.markAccountProven(session, reauthentication, passwordId, observedRequest)
+        } returns session
 
-        val result = manager.signInWithPassword(session, login, password, observedRequestOf())
+        val result = manager.signInWithPassword(session, login, password, observedRequest)
 
         assertSame(session, result)
-        coVerify { reauthenticationManager.markPrimaryCredentialProven(session) }
+        coVerify { reauthenticationManager.markAccountProven(session, reauthentication, passwordId, observedRequest) }
         coVerify(exactly = 0) { sessionManager.setAuthenticatedUserId(any(), any(), any()) }
+    }
+
+    @Test
+    @Suppress("MaxLineLength")
+    fun `signInWithPassword - Re-authentication in front of a sign-in answers the session the proof signed in`() = runTest {
+        // A gate put in front of an authorization runs while nobody is signed in: the proof, and nothing
+        // here, is what signs the named account in.
+        val session = mockk<OnGoingInteractiveFlowSession> { every { this@mockk.userId } returns null }
+        val signedIn = mockk<OnGoingInteractiveFlowSession>()
+        val observedRequest = observedRequestOf()
+        stubSuccessfulCredential()
+        val reauthentication = reauthenticating(session, userId)
+        coEvery {
+            reauthenticationManager.markAccountProven(session, reauthentication, passwordId, observedRequest)
+        } returns signedIn
+
+        val result = manager.signInWithPassword(session, login, password, observedRequest)
+
+        assertSame(signedIn, result)
+        coVerify(exactly = 0) { sessionManager.setAuthenticatedUserId(any(), any(), any()) }
+        coVerify(exactly = 0) { oauth2Manager.setAuthenticationDate(any(), any()) }
     }
 
     @Test
@@ -177,7 +218,7 @@ class InteractiveAuthFlowSessionPasswordManagerTest {
             every { this@mockk.userId } returns UUID.randomUUID() // a different, already-fixed user
         }
         stubSuccessfulCredential()
-        coEvery { engine.currentPurposeOrNull(session) } returns InteractiveFlowPurpose.REAUTHENTICATION
+        reauthenticating(session, UUID.randomUUID())
 
         val exception = assertThrows<BusinessException> {
             manager.signInWithPassword(session, login, password, observedRequestOf())
@@ -185,8 +226,25 @@ class InteractiveAuthFlowSessionPasswordManagerTest {
 
         assertEquals("flow.reauthentication.wrong_account", exception.detailsId)
         assertTrue(exception.recoverable)
-        coVerify(exactly = 0) { reauthenticationManager.markPrimaryCredentialProven(any()) }
+        coVerify(exactly = 0) { reauthenticationManager.markAccountProven(any(), any(), any(), any()) }
         coVerify(exactly = 0) { sessionManager.setAuthenticatedUserId(any(), any(), any()) }
+    }
+
+    @Test
+    @Suppress("MaxLineLength")
+    fun `signInWithPassword - Re-authentication in front of a sign-in rejects another account and establishes none`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession> { every { this@mockk.userId } returns null }
+        stubSuccessfulCredential()
+        reauthenticating(session, UUID.randomUUID())
+
+        val exception = assertThrows<BusinessException> {
+            manager.signInWithPassword(session, login, password, observedRequestOf())
+        }
+
+        // Not the plain sign-in it would be without the gate: the credential's own account is not signed in.
+        assertEquals("flow.reauthentication.wrong_account", exception.detailsId)
+        coVerify(exactly = 0) { sessionManager.setAuthenticatedUserId(any(), any(), any()) }
+        coVerify(exactly = 0) { userSecurityContextManager.markProven(any(), any()) }
     }
 
     @Test
@@ -198,13 +256,13 @@ class InteractiveAuthFlowSessionPasswordManagerTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
         every { session.userId } returns UUID.randomUUID() // already fixed
         stubSuccessfulCredential()
-        coEvery { engine.currentPurposeOrNull(session) } returns InteractiveFlowPurpose.MFA_CHALLENGE
+        notReauthenticating(session)
 
         val result = manager.signInWithPassword(session, login, password, observedRequestOf())
 
         assertSame(session, result)
         coVerify(exactly = 0) { sessionManager.setAuthenticatedUserId(any(), any(), any()) }
-        coVerify(exactly = 0) { reauthenticationManager.markPrimaryCredentialProven(any()) }
+        coVerify(exactly = 0) { reauthenticationManager.markAccountProven(any(), any(), any(), any()) }
         assertTrue(
             metrics.pointsOrEmpty(AUTHENTICATION_ATTEMPTS).isEmpty(), "a step that no longer signs in is no attempt"
         )
@@ -250,6 +308,7 @@ class InteractiveAuthFlowSessionPasswordManagerTest {
         }
         val updated = mockk<OnGoingInteractiveFlowSession>()
         stubSuccessfulCredential()
+        notReauthenticating(session)
         coEvery { oauth2Manager.setAuthenticationDate(updated, passwordId) } returns Unit
         coEvery { sessionManager.setAuthenticatedUserId(session, userId, any()) } returns updated
 
@@ -258,8 +317,8 @@ class InteractiveAuthFlowSessionPasswordManagerTest {
         assertSame(updated, result)
         coVerify { sessionManager.setAuthenticatedUserId(session, userId, any()) }
         coVerify { oauth2Manager.setAuthenticationDate(updated, passwordId) }
-        coVerify(exactly = 0) { reauthenticationManager.markPrimaryCredentialProven(any()) }
-        // The user is not yet known on a normal sign-in, so the engine is never walked to detect the purpose.
+        coVerify(exactly = 0) { reauthenticationManager.markAccountProven(any(), any(), any(), any()) }
+        // A session carrying no gate is never walked to detect the purpose.
         coVerify(exactly = 0) { engine.currentPurposeOrNull(any()) }
     }
 
@@ -276,7 +335,7 @@ class InteractiveAuthFlowSessionPasswordManagerTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
         every { session.userId } returns UUID.randomUUID()
         stubSuccessfulCredential()
-        coEvery { engine.currentPurposeOrNull(session) } returns InteractiveFlowPurpose.MFA_CHALLENGE
+        notReauthenticating(session)
 
         manager.signInWithPassword(session, login, password, observedRequestOf())
 
@@ -303,7 +362,7 @@ class InteractiveAuthFlowSessionPasswordManagerTest {
             every { this@mockk.userId } returns UUID.randomUUID()
         }
         stubSuccessfulCredential()
-        coEvery { engine.currentPurposeOrNull(session) } returns InteractiveFlowPurpose.REAUTHENTICATION
+        reauthenticating(session, UUID.randomUUID())
 
         assertThrows<BusinessException> {
             manager.signInWithPassword(session, login, password, observedRequestOf())
@@ -515,6 +574,7 @@ class InteractiveAuthFlowSessionPasswordManagerTest {
         }
         val updated = mockk<OnGoingInteractiveFlowSession>()
         stubSuccessfulCredential()
+        notReauthenticating(session)
         coEvery { oauth2Manager.setAuthenticationDate(updated, passwordId) } returns Unit
         coEvery { sessionManager.setAuthenticatedUserId(session, userId, any()) } returns updated
 
@@ -524,19 +584,21 @@ class InteractiveAuthFlowSessionPasswordManagerTest {
     }
 
     @Test
-    fun `signInWithPassword - Records where re-authentication confirmed this session's user`() = runTest {
+    fun `signInWithPassword - Hands the place to the proof where re-authentication matched`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
-        every { session.userId } returns userId
-        every { session.id } returns sessionId
+        val observedRequest = observedRequestOf()
         stubSuccessfulCredential()
-        coEvery { engine.currentPurposeOrNull(session) } returns InteractiveFlowPurpose.REAUTHENTICATION
-        coEvery { reauthenticationManager.markPrimaryCredentialProven(session) } returns mockk()
+        val reauthentication = reauthenticating(session, userId)
+        coEvery {
+            reauthenticationManager.markAccountProven(session, reauthentication, passwordId, observedRequest)
+        } returns session
 
-        manager.signInWithPassword(session, login, password, observedRequestOf())
+        manager.signInWithPassword(session, login, password, observedRequest)
 
-        coVerify { userSecurityContextManager.markProven(sessionId, any()) }
-        // A re-authentication gate runs on a session serving a purpose that issues no token, so there is
-        // no authorization to stamp and reaching for its record would fail.
+        // The proof records the place and, where it signs the account in, the authentication date; this
+        // records neither itself, so neither is written twice.
+        coVerify { reauthenticationManager.markAccountProven(session, reauthentication, passwordId, observedRequest) }
+        coVerify(exactly = 0) { userSecurityContextManager.markProven(any(), any()) }
         coVerify(exactly = 0) { oauth2Manager.setAuthenticationDate(any(), any()) }
     }
 }

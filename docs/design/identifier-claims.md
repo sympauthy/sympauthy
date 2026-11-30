@@ -134,7 +134,7 @@ lock hashes a string and never sees one.
 
 **A row the hash selected is a candidate, and the caller re-checks the folded value.** Eight bytes
 are a birthday search away from a deliberate collision, and one that went unchecked would resolve a
-provider sign-in to a stranger's account and merge the two.
+provider sign-in to a stranger's account and ask the person to prove it.
 
 **The re-check recovers the fold from what the row publishes** — `ClaimValueMapper` reads the value
 column back and folds it — rather than storing the fold a second time. `UserManager` is where the
@@ -156,8 +156,8 @@ sign-in read: one value somebody typed, folded once per claim, and a row of any 
 
 **Which account holds *every* one of these values is `findByIdentifierClaims`.** Matching all of
 them is the point, because the answer has to be one account rather than a choice between several,
-and it is what a provider sign-up merges on — where a wrong answer attaches a stranger's
-third-party identity to somebody's account.
+and it is what finds the account a provider sign-in collides with — the one the person is then asked
+to prove before the provider is linked to it.
 
 **Whether *any* account holds *any* of these values under *any* claim of the set is
 `findTakenIdentifierOrNull`.** It is [the rule above](#one-value-one-account), and an account
