@@ -48,8 +48,7 @@ enum class InteractiveFlowPurpose {
      * MFA-enrolled, a fresh [MFA_CHALLENGE] is inserted right after it so re-authentication is at least as strong
      * as the account's own login.
      *
-     * Prepended in front of a sensitive purpose by whatever adds it: a client- or admin-initiated provider link,
-     * or a provider sign-in whose identity collided with an existing account, in front of [OAUTH2_AUTHORIZE].
+     * Prepended in front of the sensitive purpose it guards, on a session that may or may not have a user yet.
      */
     REAUTHENTICATION,
 
@@ -62,11 +61,9 @@ enum class InteractiveFlowPurpose {
      * by another account).
      *
      * Always gated by a [REAUTHENTICATION] step: linking a provider mints a durable login credential, so the
-     * browser must prove it genuinely owns the account before the link commits. It plays two roles:
-     * - initiating, for a link a client or an administrator started, driven behind a [CONFIRM] gate.
-     * - a gate in front of [OAUTH2_AUTHORIZE], put there with its [REAUTHENTICATION] when a provider sign-in
-     *   asserts the identifier claims of an existing account and `auth.user-merging-enabled` is set. The link is
-     *   then bound to the identity the end-user signed in with.
+     * browser must prove it genuinely owns the account before the link commits. It may initiate a session, driven
+     * behind a [CONFIRM] gate, or stand as a gate in front of another purpose. Where its record binds a subject,
+     * only that identity is linked.
      */
     LINK_PROVIDER,
 

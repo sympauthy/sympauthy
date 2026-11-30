@@ -18,6 +18,9 @@ class ProvidersConfigValidator {
      * [requiredIdentifierClaims] — the identifier claims, where `auth.user-merging-enabled` is set, since an
      * existing account is found by them, and empty otherwise — an OAuth2 provider by a path in its user info,
      * and an OpenID Connect one by requesting the scope OpenID Connect Core §5.4 returns the claim under.
+     *
+     * A claim no scope of OpenID Connect Core §5.4 returns is not checked on an OpenID Connect provider: which
+     * scope of that provider yields it, if any, is the provider's own to say.
      */
     fun validate(
         ctx: ConfigParsingContext,
@@ -103,14 +106,15 @@ class ProvidersConfigValidator {
 
         if (auth is ProviderOpenIdConnectInputConfig) {
             requiredIdentifierClaims
-                .filter { claimId -> getScopeOrNull(claimId)?.scope !in auth.scopes }
-                .forEach { claimId ->
+                .mapNotNull { claimId -> getScopeOrNull(claimId)?.let { claimId to it.scope } }
+                .filter { (_, scope) -> scope !in auth.scopes }
+                .forEach { (claimId, scope) ->
                     subCtx.addError(
                         configExceptionOf(
                             "$keyPrefix.oidc.scopes",
                             "config.provider.oidc.missing_identifier_claim_scope",
                             "claim" to claimId,
-                            "scope" to (getScopeOrNull(claimId)?.scope ?: "")
+                            "scope" to scope
                         )
                     )
                 }

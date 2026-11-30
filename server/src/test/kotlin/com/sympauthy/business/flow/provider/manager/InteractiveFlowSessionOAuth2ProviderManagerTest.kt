@@ -496,6 +496,33 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
         }
 
     @Test
+    @Suppress("MaxLineLength")
+    fun `signInOrSignUpUsingProvider - Establishes nothing while a re-authentication not yet current names the account`() =
+        runTest {
+            val provider = createProvider()
+            val session = mockk<OnGoingInteractiveFlowSession> {
+                every { userId } returns null
+                every { purposes } returns listOf(
+                    InteractiveFlowPurpose.PASSWORD_RESET,
+                    InteractiveFlowPurpose.REAUTHENTICATION,
+                    InteractiveFlowPurpose.LINK_PROVIDER,
+                    InteractiveFlowPurpose.OAUTH2_AUTHORIZE
+                )
+            }
+            stubProviderCallbackChain(session, provider, "sub-123", null)
+            notReauthenticating(session)
+
+            val result = manager.signInOrSignUpUsingProvider(
+                session, provider.id, redirectUri, authorizeCode = "code",
+                observedRequest = observedRequestOf()
+            )
+
+            assertSame(session, result)
+            coVerify(exactly = 0) { establisher.establishNewProviderUser(any(), any(), any()) }
+            coVerify(exactly = 0) { sessionManager.setAuthenticatedUserId(any(), any(), any()) }
+        }
+
+    @Test
     fun `authorizeWithProvider - Rejects a provider that is not the link target under LINK_PROVIDER`() = runTest {
         val userId = UUID.randomUUID()
         val provider = createProvider()
@@ -569,7 +596,10 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
     @Test
     fun `signInOrSignUpUsingProvider - Counts a callback that created the account as a sign-up`() = runTest {
         val provider = createProvider()
-        val session = mockk<OnGoingInteractiveFlowSession> { every { userId } returns null }
+        val session = mockk<OnGoingInteractiveFlowSession> {
+            every { userId } returns null
+            every { purposes } returns listOf(InteractiveFlowPurpose.OAUTH2_AUTHORIZE)
+        }
         val rawUserInfo = stubProviderCallbackChain(session, provider, "sub-123", existingUserInfo = null)
         notReauthenticating(session)
         val createdId = UUID.randomUUID()
@@ -602,7 +632,10 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
     fun `signInOrSignUpUsingProvider - Signs nobody in where the identity collided with an existing account`() =
         runTest {
             val provider = createProvider()
-            val session = mockk<OnGoingInteractiveFlowSession> { every { userId } returns null }
+            val session = mockk<OnGoingInteractiveFlowSession> {
+                every { userId } returns null
+                every { purposes } returns listOf(InteractiveFlowPurpose.OAUTH2_AUTHORIZE)
+            }
             val gated = mockk<OnGoingInteractiveFlowSession>()
             val rawUserInfo = stubProviderCallbackChain(session, provider, "sub-123", existingUserInfo = null)
             notReauthenticating(session)

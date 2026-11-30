@@ -307,6 +307,49 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
+    fun `prependPurposes - Puts the purposes first in the given order, in one write, and bumps the version`() =
+        runTest {
+            val session = ongoingSession(
+                purposes = listOf(InteractiveFlowPurpose.PASSWORD_RESET, InteractiveFlowPurpose.OAUTH2_AUTHORIZE)
+            )
+            val expected = listOf(
+                InteractiveFlowPurpose.REAUTHENTICATION,
+                InteractiveFlowPurpose.LINK_PROVIDER,
+                InteractiveFlowPurpose.PASSWORD_RESET,
+                InteractiveFlowPurpose.OAUTH2_AUTHORIZE,
+            )
+            coEvery {
+                sessionRepository.updatePurposes(
+                    session.id,
+                    match { it.contentEquals(expected.map(InteractiveFlowPurpose::name).toTypedArray()) },
+                    STARTING_VERSION
+                )
+            } returns 1
+
+            val result = interactiveFlowSessionManager.prependPurposes(
+                session,
+                listOf(InteractiveFlowPurpose.REAUTHENTICATION, InteractiveFlowPurpose.LINK_PROVIDER)
+            )
+
+            assertEquals(expected, result.purposes)
+            assertEquals(STARTING_VERSION + 1, result.version)
+            coVerify(exactly = 1) { sessionRepository.updatePurposes(any(), any(), any()) }
+        }
+
+    @Test
+    fun `prependPurposes - Fails with a concurrent modification when the version is stale`() = runTest {
+        val session = ongoingSession(purposes = listOf(InteractiveFlowPurpose.OAUTH2_AUTHORIZE))
+        coEvery {
+            sessionRepository.updatePurposes(session.id, any(), STARTING_VERSION)
+        } returns 0
+
+        val exception = assertThrows<BusinessException> {
+            interactiveFlowSessionManager.prependPurposes(session, listOf(InteractiveFlowPurpose.REAUTHENTICATION))
+        }
+        assertEquals(concurrentModificationDetailsId, exception.detailsId)
+    }
+
+    @Test
     fun `markPurposeAsCompleted - Records the purpose, bumps the version and stays ongoing`() = runTest {
         val session = ongoingSession(
             purposes = listOf(InteractiveFlowPurpose.CONFIRM, InteractiveFlowPurpose.MFA_ENROLLMENT),

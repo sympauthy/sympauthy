@@ -14,6 +14,7 @@ import com.sympauthy.business.flow.manager.recordAttemptOfDeclaredKind
 import com.sympauthy.business.flow.model.InteractiveFlowPurpose
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.acceptsAnyUser
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.flow.reauth.manager.InteractiveFlowSessionReauthenticationManager
 import com.sympauthy.business.invitation.manager.InvitationManager
@@ -138,9 +139,9 @@ open class InteractiveAuthFlowSessionPasswordManager(
             // Bind the authenticated user to the session — but NEVER establish an account a gate did not name:
             // - under a re-authentication gate -> PROVE the account it names. It signs that account in where the
             //   session has no user yet (a gate in front of a sign-in), and confirms it where the user is fixed.
-            // - no user yet -> normal sign-in ESTABLISHES identity.
-            // - user already fixed but a later purpose is now active (e.g. an MFA challenge appended after the
-            //   primary credential was proven, or a CONFIRM gate still pending) -> sign-in no longer applies;
+            // - the session may take any account -> normal sign-in ESTABLISHES identity.
+            // - otherwise, e.g. a user already fixed while a later purpose is active (an MFA challenge appended
+            //   after the primary credential was proven, or a CONFIRM gate still pending) -> sign-in no longer applies;
             //   return the session unchanged so the flow redirects to its current step, without switching identity.
             // The gate is asked first because it applies with or without a user, and asking it walks the
             // purposes only on a session carrying one.
@@ -148,7 +149,7 @@ open class InteractiveAuthFlowSessionPasswordManager(
                 engine.isCurrentPurpose(session, InteractiveFlowPurpose.REAUTHENTICATION) ->
                     proveReauthenticatedUser(session, user, passwordId, observedRequest)
 
-                session.userId == null -> {
+                session.acceptsAnyUser -> {
                     // Stamped before the flow advances, because completing it is what folds the observation
                     // into the person's record — one stamped afterwards would arrive a completion too late.
                     userSecurityContextManager.markProven(session.id, observedRequest)
@@ -212,11 +213,12 @@ open class InteractiveAuthFlowSessionPasswordManager(
         password: String?,
         observedRequest: ObservedRequest
     ): InteractiveFlowSession {
-        // Signing up ESTABLISHES identity, so it only runs while the session has none. A second post — a back
-        // button, a retry, a duplicated request — would otherwise create a second account and switch the
-        // session to it, orphaning the first with its password and identifier claims. The provider path
-        // guards the same way in signInOrSignUpUsingProvider.
-        if (session.userId != null) return session
+        // Signing up ESTABLISHES identity, so it only runs while the session may still take any account. A second
+        // post — a back button, a retry, a duplicated request — would otherwise create a second account and switch
+        // the session to it, orphaning the first with its password and identifier claims; and under a
+        // re-authentication it would sign the session in as somebody other than the account it names. The provider
+        // path guards the same way in signInOrSignUpUsingProvider.
+        if (!session.acceptsAnyUser) return session
         return authenticationMetrics.recordAttempt(PASSWORD, null, SIGN_UP, Throwable::toOutcome) {
             if (!signUpEnabled) {
                 throw internalBusinessExceptionOf("flow.password.sign_up.disabled")

@@ -75,8 +75,10 @@ open class InteractiveAuthFlowSessionProviderEstablisher(
         rawUserInfo: RawProviderClaims
     ): ProviderUserEstablishment {
         val authConfig = uncheckedAuthConfig.orThrow()
-        val identifierClaims = resolveIdentifierClaims(authConfig, provider, rawUserInfo)
-        if (authConfig.userMergingEnabled) {
+        // Where no existing account can be matched, the sign-up rules answer first, before anything the identity
+        // asserts is read.
+        val matchedIdentifierClaims = if (authConfig.userMergingEnabled) {
+            val identifierClaims = resolveIdentifierClaims(authConfig, provider, rawUserInfo)
             val existingUser = userManager.findByIdentifierClaims(
                 identifierClaims.mapValues { (_, pair) -> pair.second }
             )
@@ -90,9 +92,13 @@ open class InteractiveAuthFlowSessionProviderEstablisher(
                     )
                 )
             }
+            identifierClaims
+        } else {
+            null
         }
         val oauth2 = oauth2Manager.fetchOAuth2(session)
         interactiveAuthFlowSessionManager.checkSignUpAllowed(oauth2, recoverable = false)
+        val identifierClaims = matchedIdentifierClaims ?: resolveIdentifierClaims(authConfig, provider, rawUserInfo)
         val user = createUserWithProviderUserInfo(session.id, identifierClaims, provider, rawUserInfo)
         oauth2.invitationId?.let {
             invitationManager.applyInvitationClaims(invitationManager.findById(it), user)

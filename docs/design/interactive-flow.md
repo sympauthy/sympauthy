@@ -47,6 +47,12 @@ than letting the flow run on an account nobody proved. [The design
 FAQ](design-faq.md#when-is-the-account-a-re-authentication-proves-set-on-the-session) holds the
 moments that lost.
 
+**While such a gate names an account, nothing else gives the session one.** A sign-in, a sign-up and
+a password reset each set an account on a session that has none, so each is refused there for as long
+as the gate stands, and proving the named account refuses a session already holding another. The
+gate is put in front of every purpose the session carries, a gate the person asked for included, so
+that it is the purpose driving the session from the moment it is added.
+
 ## The session
 
 `InteractiveFlowSession` is the primitive, and it is sealed: its subtypes are the states a flow can

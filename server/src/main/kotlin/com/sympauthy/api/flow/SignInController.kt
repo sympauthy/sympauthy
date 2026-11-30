@@ -32,6 +32,7 @@ import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowPurpose
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.acceptsAnyUser
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.flow.reauth.manager.InteractiveFlowSessionReauthenticationManager
 import com.sympauthy.business.password.manager.PasswordManager
@@ -127,7 +128,7 @@ class SignInController(
      * end-user prove the account the gate names, whether or not the session has a user yet. The predicate mirrors
      * that purpose's handler.
      *
-     * Otherwise it applies while no user is associated to the [session] yet, unless the flow is an invitation flow
+     * Otherwise it applies while the [session] may still take any account, unless the flow is an invitation flow
      * with a sign-up page (in which case the end-user must be redirected to sign-up). The predicate mirrors
      * [OAuth2AuthorizeInteractiveFlowPurposeHandler] so a not-applicable step never redirects to itself.
      */
@@ -136,7 +137,7 @@ class SignInController(
         flow: InteractiveFlow
     ): Boolean {
         if (engine.isCurrentPurpose(session, InteractiveFlowPurpose.REAUTHENTICATION)) return true
-        if (session.userId != null) return false
+        if (!session.acceptsAnyUser) return false
         val invitationId = oauth2Manager.fetchOAuth2(session).invitationId
         return invitationId == null || flow.signUpUri == null
     }

@@ -6,6 +6,7 @@ import com.sympauthy.business.claim.manager.CollectedClaimManager
 import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.claim.model.OpenIdConnectClaimId
 import com.sympauthy.business.exception.BusinessException
+import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.flow.link.manager.InteractiveFlowSessionLinkProviderManager
 import com.sympauthy.business.flow.model.InteractiveFlowSessionOAuth2
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
@@ -262,6 +263,26 @@ class InteractiveAuthFlowSessionProviderEstablisherTest {
     }
 
     @Test
+    fun `establishNewProviderUser - Refuse a sign-up before reading the identity when merging disabled`() = runTest {
+        val provider = createProvider()
+        val providerUserInfo = RawProviderClaims(subject = "sub-123", email = null)
+        val oauth2 = mockk<InteractiveFlowSessionOAuth2>()
+
+        every { uncheckedAuthConfig.userMergingEnabled } returns false
+        coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
+        coEvery {
+            interactiveAuthFlowSessionManager.checkSignUpAllowed(oauth2, recoverable = false)
+        } throws businessExceptionOf("flow.sign_up.not_allowed")
+
+        val exception = assertThrows<BusinessException> {
+            establisher.establishNewProviderUser(session, provider, providerUserInfo)
+        }
+
+        assertEquals("flow.sign_up.not_allowed", exception.detailsId)
+        verify(exactly = 0) { claimManager.findByIdOrNull(any()) }
+    }
+
+    @Test
     fun `establishNewProviderUser - Throw when merging disabled and user already exists`() = runTest {
         val provider = createProvider()
         val providerUserInfo = RawProviderClaims(subject = "sub-123", email = "existing@example.com")
@@ -286,6 +307,7 @@ class InteractiveAuthFlowSessionProviderEstablisherTest {
     @Test
     fun `establishNewProviderUser - Throw when identifier claim not provided by provider`() = runTest {
         val provider = createProvider()
+        every { uncheckedAuthConfig.userMergingEnabled } returns true
         val providerUserInfo = RawProviderClaims(subject = "sub-123", email = null)
 
         identifiedByEmail(mockk())
@@ -301,6 +323,7 @@ class InteractiveAuthFlowSessionProviderEstablisherTest {
     @Test
     fun `establishNewProviderUser - Throw when an asserted value cleans away to nothing`() = runTest {
         val provider = createProvider()
+        every { uncheckedAuthConfig.userMergingEnabled } returns true
         val providerUserInfo = RawProviderClaims(subject = "sub-123", email = "   ")
         val emailClaim = mockk<EnabledClaim>()
 
@@ -319,6 +342,7 @@ class InteractiveAuthFlowSessionProviderEstablisherTest {
     @Test
     fun `establishNewProviderUser - Throw when identifier claim not configured`() = runTest {
         val provider = createProvider()
+        every { uncheckedAuthConfig.userMergingEnabled } returns true
         val providerUserInfo = RawProviderClaims(subject = "sub-123", email = "user@example.com")
 
         every { uncheckedAuthConfig.identifierClaims } returns listOf(OpenIdConnectClaimId.EMAIL)

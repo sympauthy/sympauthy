@@ -90,6 +90,20 @@ class ProvidersConfigValidatorTest {
     }
 
     @Test
+    fun `validate - Accept an OpenID Connect provider for an identifier claim no standard scope returns`() {
+        val ctx = ConfigParsingContext()
+
+        val providers = validator.validate(
+            ctx,
+            listOf(oidcProvider("openid")),
+            requiredIdentifierClaims = listOf("employee_number")
+        )
+
+        assertEquals(1, providers.size)
+        assertTrue(ctx.errors.isEmpty())
+    }
+
+    @Test
     fun `validate - Require nothing of a provider where no identifier claim is required`() {
         val ctx = ConfigParsingContext()
 

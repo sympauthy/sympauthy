@@ -1,5 +1,6 @@
 package com.sympauthy.business.flow.reauth.manager
 
+import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.mapper.InteractiveFlowSessionReauthenticationMapper
 import com.sympauthy.business.flow.model.InteractiveFlowSessionReauthentication
@@ -21,9 +22,11 @@ import io.mockk.just
 import io.mockk.mockk
 import io.mockk.runs
 import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
 import java.util.*
 
@@ -114,6 +117,20 @@ class InteractiveFlowSessionReauthenticationManagerTest {
                 match<InteractiveFlowSessionReauthenticationEntity> { it.primaryCredentialProvenDate != null }
             )
         }
+    }
+
+    @Test
+    fun `markAccountProven - Refuses a session signed in as another account, recording nothing`() = runTest {
+        val observedRequest = observedRequestOf()
+        every { session.userId } returns UUID.randomUUID()
+        coEvery { userSecurityContextManager.markProven(sessionId, observedRequest) } just runs
+
+        val exception = assertThrows<BusinessException> {
+            manager.markAccountProven(session, reauthentication, null, observedRequest)
+        }
+
+        assertEquals("flow.reauthentication.session_user_mismatch", exception.detailsId)
+        coVerify(exactly = 0) { reauthenticationRepository.update(any()) }
     }
 
     @Test

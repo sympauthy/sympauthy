@@ -114,6 +114,7 @@ class SignInControllerTest {
     fun `getSignInConfiguration - Publishes no password rule, since none holds at sign-in`() = runTest {
         coEvery { engine.isCurrentPurpose(session, InteractiveFlowPurpose.REAUTHENTICATION) } returns false
         every { session.userId } returns null
+        every { session.purposes } returns listOf(InteractiveFlowPurpose.OAUTH2_AUTHORIZE)
         coEvery { oauth2Manager.fetchOAuth2(session) } returns
             mockk<InteractiveFlowSessionOAuth2> { every { invitationId } returns null }
         every { passwordFlowManager.signInEnabled } returns true

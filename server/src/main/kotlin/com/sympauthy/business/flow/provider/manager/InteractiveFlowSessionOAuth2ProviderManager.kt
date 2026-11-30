@@ -12,6 +12,7 @@ import com.sympauthy.business.flow.manager.recordAttemptOfDeclaredKind
 import com.sympauthy.business.flow.model.InteractiveFlowPurpose
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.acceptsAnyUser
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.flow.reauth.manager.InteractiveFlowSessionReauthenticationManager
 import com.sympauthy.business.provider.config.model.ProviderAuthConfig
@@ -231,18 +232,17 @@ open class InteractiveFlowSessionOAuth2ProviderManager(
         // - under a re-authentication gate -> PROVE the resolved account is the one the gate names, which signs it
         //   in where the session has no user yet.
         // - user already fixed under a provider-link gate -> LINK the resolved provider to the fixed user.
-        // - user already fixed but a later purpose is now active -> provider sign-in no longer applies; return
+        // - otherwise, where the session may not take any account -> provider sign-in no longer applies; return
         //   the session unchanged so the flow redirects to its current step, without switching identity.
-        // Sign-in/up, which establishes identity below, only runs while userId == null and no gate names one.
+        // Sign-in/up, which establishes identity below, only runs while the session may take any account.
         if (engine.isCurrentPurpose(session, InteractiveFlowPurpose.REAUTHENTICATION)) {
             return proveReauthenticatedProviderUser(session, existingUserInfo, rawUserInfo, observedRequest)
         }
-        if (session.userId != null) {
+        if (!session.acceptsAnyUser) {
             declareKind(null)
-            return when (engine.currentPurposeOrNull(session)) {
-                InteractiveFlowPurpose.LINK_PROVIDER -> linkProviderToSessionUser(session, provider, rawUserInfo)
-                else -> session
-            }
+            val linking = session.userId != null &&
+                engine.currentPurposeOrNull(session) == InteractiveFlowPurpose.LINK_PROVIDER
+            return if (linking) linkProviderToSessionUser(session, provider, rawUserInfo) else session
         }
 
         val (userId, signedUp) = if (existingUserInfo == null) {
@@ -268,9 +268,8 @@ open class InteractiveFlowSessionOAuth2ProviderManager(
         // Stamped before the flow advances: completing it is what folds the observation into the person's
         // record. The provider round-trip landed in their own browser, so this is their address.
         userSecurityContextManager.markProven(updatedSession.id, observedRequest)
-        // The callback resolving to the account is the moment the credential was proven, and this branch
-        // is the one an authorization reaches — the two above it confirm or link against a fixed user and
-        // belong to purposes that issue no token.
+        // The callback resolving to the account is the moment the credential was proven. A re-authentication
+        // proving its account stamps the date where it signs the session in, and a link proves no account.
         oauth2Manager.setAuthenticationDate(updatedSession, passwordId = null)
         return updatedSession
     }
@@ -286,7 +285,7 @@ open class InteractiveFlowSessionOAuth2ProviderManager(
      * arbitrary provider.
      */
     private suspend fun checkProviderMayAuthorize(session: OnGoingInteractiveFlowSession, providerId: String) {
-        if (session.userId == null && InteractiveFlowPurpose.REAUTHENTICATION !in session.purposes) return
+        if (session.acceptsAnyUser) return
         when (engine.currentPurposeOrNull(session)) {
             InteractiveFlowPurpose.LINK_PROVIDER -> requireProviderIsLinkTarget(session, providerId)
             InteractiveFlowPurpose.REAUTHENTICATION -> requireProviderLinkedTo(

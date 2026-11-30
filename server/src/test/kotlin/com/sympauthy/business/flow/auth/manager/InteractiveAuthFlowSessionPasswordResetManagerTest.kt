@@ -425,6 +425,22 @@ class InteractiveAuthFlowSessionPasswordResetManagerTest {
     }
 
     @Test
+    fun `requestCode - Starts no reset while a re-authentication names the account`() = runTest {
+        noProviderIsEnabled()
+        every { session.userId } returns null
+        every { session.purposes } returns listOf(
+            InteractiveFlowPurpose.REAUTHENTICATION,
+            InteractiveFlowPurpose.LINK_PROVIDER,
+            InteractiveFlowPurpose.OAUTH2_AUTHORIZE
+        )
+
+        assertSame(session, manager.requestCode(session, flow, login))
+
+        coVerify(exactly = 0) { sessionManager.insertPurposeBefore(any(), any(), any()) }
+        coVerify(exactly = 0) { passwordResetManager.savePasswordReset(any(), any(), any(), any()) }
+    }
+
+    @Test
     fun `validateCode - Signs in the account the code proves, at the moment it proved it`() = runTest {
         val authenticated = mockk<OnGoingInteractiveFlowSession>()
         val passwordReset = reset()

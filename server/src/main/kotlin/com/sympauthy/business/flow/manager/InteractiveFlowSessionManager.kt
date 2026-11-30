@@ -256,6 +256,27 @@ open class InteractiveFlowSessionManager(
     }
 
     /**
+     * Put [purposes], in the order given, at the head of the ordered purpose list of the [session], persist it in one
+     * write, and return the updated session.
+     *
+     * The case for it is gates that must run before anything the session already carries, a gate the end-user
+     * asked for included, so that the first of them is the purpose driving the session.
+     */
+    suspend fun prependPurposes(
+        session: OnGoingInteractiveFlowSession,
+        purposes: List<InteractiveFlowPurpose>
+    ): OnGoingInteractiveFlowSession {
+        val prepended = purposes + session.purposes
+        val updated = sessionRepository.updatePurposes(
+            id = session.id,
+            purposes = prepended.map(InteractiveFlowPurpose::name).toTypedArray(),
+            expectedVersion = session.version
+        )
+        if (updated == 0) throw interactiveFlowSessionConcurrentModificationExceptionOf(session)
+        return session.copy(purposes = prepended, version = session.version + 1)
+    }
+
+    /**
      * Set and save the error if it is non-recoverable to prevent further usage of the [session].
      * Do nothing if the [error] is recoverable.
      *

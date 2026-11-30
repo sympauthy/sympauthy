@@ -25,6 +25,7 @@ import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.claim.manager.ClaimManager
 import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionPasswordResetManager
+import com.sympauthy.business.flow.model.acceptsAnyUser
 import com.sympauthy.business.flow.reset.manager.InteractiveFlowSessionPasswordResetManager
 import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.password.model.NormalizedPassword
@@ -90,8 +91,8 @@ class ResetPasswordController(
             observedRequest = observedRequest,
             run = { session, flow ->
                 passwordResetFlowManager.checkOffered(flow)
-                // Mirrors the sign-in step: asking for a code applies while nobody is signed in.
-                if (session.userId == null) {
+                // Asking for a code applies while the session may still take any account.
+                if (session.acceptsAnyUser) {
                     ResetPasswordFlowResource(
                         identifierClaims = collectableClaimResourceMapper.toResources(
                             claimManager.listIdentifierClaims(), locale
@@ -168,7 +169,7 @@ class ResetPasswordController(
                 passwordResetFlowManager.checkOffered(flow)
                 // Mirrors PasswordResetInteractiveFlowPurposeHandler: the code is entered until it proves the user.
                 passwordResetManager.fetchPasswordResetOrNull(session)
-                    ?.takeIf { it.codeProvenDate == null && session.userId == null }
+                    ?.takeIf { it.codeProvenDate == null && session.acceptsAnyUser }
                     ?.let {
                         ResetPasswordValidationFlowResource(
                             login = it.login,

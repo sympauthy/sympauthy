@@ -142,29 +142,18 @@ class InteractiveFlowSessionLinkProviderManagerTest {
     }
 
     @Test
-    fun `insertLinkProviderGates - Puts the re-authentication then the link in front of the authorization`() =
+    fun `insertLinkProviderGates - Puts the re-authentication then the link in front of every purpose`() =
         runTest {
             val userId = UUID.randomUUID()
             val sessionId = UUID.randomUUID()
             val user = userOf(userId)
-            val session = mockk<OnGoingInteractiveFlowSession> {
-                every { initiatingPurpose } returns InteractiveFlowPurpose.OAUTH2_AUTHORIZE
-            }
-            val reauthenticating = mockk<OnGoingInteractiveFlowSession>()
+            val session = mockk<OnGoingInteractiveFlowSession>()
             val gated = mockk<OnGoingInteractiveFlowSession> { every { id } returns sessionId }
             coJustRun { userManager.checkPromoted(userId) }
             coEvery {
-                sessionManager.insertPurposeBefore(
+                sessionManager.prependPurposes(
                     session,
-                    InteractiveFlowPurpose.REAUTHENTICATION,
-                    InteractiveFlowPurpose.OAUTH2_AUTHORIZE
-                )
-            } returns reauthenticating
-            coEvery {
-                sessionManager.insertPurposeBefore(
-                    reauthenticating,
-                    InteractiveFlowPurpose.LINK_PROVIDER,
-                    InteractiveFlowPurpose.OAUTH2_AUTHORIZE
+                    listOf(InteractiveFlowPurpose.REAUTHENTICATION, InteractiveFlowPurpose.LINK_PROVIDER)
                 )
             } returns gated
             coEvery { reauthenticationManager.saveReauthentication(gated, user) } returns mockk()
@@ -176,7 +165,7 @@ class InteractiveFlowSessionLinkProviderManagerTest {
 
             coVerifyOrder {
                 userManager.checkPromoted(userId)
-                sessionManager.insertPurposeBefore(session, any(), any())
+                sessionManager.prependPurposes(session, any())
             }
             coVerify(exactly = 0) { sessionManager.setAuthenticatedUserId(any(), any(), any()) }
             coVerify {
@@ -198,7 +187,7 @@ class InteractiveFlowSessionLinkProviderManagerTest {
             manager.insertLinkProviderGates(session, userOf(userId), "target-provider", "subject")
         }
 
-        coVerify(exactly = 0) { sessionManager.insertPurposeBefore(any(), any(), any()) }
+        coVerify(exactly = 0) { sessionManager.prependPurposes(any(), any()) }
         coVerify(exactly = 0) { reauthenticationManager.saveReauthentication(any(), any()) }
         coVerify(exactly = 0) { linkProviderRepository.save(any()) }
     }

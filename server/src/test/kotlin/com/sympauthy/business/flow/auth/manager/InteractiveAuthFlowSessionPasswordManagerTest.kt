@@ -279,9 +279,29 @@ class InteractiveAuthFlowSessionPasswordManagerTest {
     }
 
     @Test
+    fun `signUpWithClaimsAndPassword - Creates nothing while a re-authentication names the account`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession> {
+            every { userId } returns null
+            every { purposes } returns listOf(
+                InteractiveFlowPurpose.REAUTHENTICATION,
+                InteractiveFlowPurpose.LINK_PROVIDER,
+                InteractiveFlowPurpose.OAUTH2_AUTHORIZE
+            )
+        }
+
+        val result = manager.signUpWithClaimsAndPassword(session, emptyList(), password, observedRequestOf())
+
+        assertSame(session, result)
+        coVerify(exactly = 0) { userManager.createUser(any()) }
+    }
+
+    @Test
     fun `signUpWithClaimsAndPassword - Refuses while password sign-up is disabled, before creating the account`() =
         runTest {
-            val session = mockk<OnGoingInteractiveFlowSession> { every { userId } returns null }
+            val session = mockk<OnGoingInteractiveFlowSession> {
+                every { userId } returns null
+                every { purposes } returns listOf(InteractiveFlowPurpose.OAUTH2_AUTHORIZE)
+            }
             every { manager.signUpEnabled } returns false
 
             val exception = assertThrows<BusinessException> {
@@ -304,6 +324,7 @@ class InteractiveAuthFlowSessionPasswordManagerTest {
     fun `signInWithPassword - Normal sign-in establishes identity and skips the re-authentication branch`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { this@mockk.userId } returns null
+            every { purposes } returns listOf(InteractiveFlowPurpose.OAUTH2_AUTHORIZE)
             every { id } returns sessionId
         }
         val updated = mockk<OnGoingInteractiveFlowSession>()
@@ -570,6 +591,7 @@ class InteractiveAuthFlowSessionPasswordManagerTest {
     fun `signInWithPassword - Records where a normal sign-in established identity`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { this@mockk.userId } returns null
+            every { purposes } returns listOf(InteractiveFlowPurpose.OAUTH2_AUTHORIZE)
             every { id } returns sessionId
         }
         val updated = mockk<OnGoingInteractiveFlowSession>()

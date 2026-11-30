@@ -147,9 +147,13 @@ open class InteractiveFlowSessionLinkProviderManager(
     }
 
     /**
-     * Put, in front of the initiating purpose of [session], the gates that link the identity [subject] at
+     * Put, in front of every purpose [session] carries, the gates that link the identity [subject] at
      * [providerId] to the committed account [user] — an [InteractiveFlowPurpose.REAUTHENTICATION] proving [user],
      * then the [InteractiveFlowPurpose.LINK_PROVIDER] itself — and return the session as it now stands.
+     *
+     * In front of every purpose, rather than of the initiating one, so that the re-authentication drives the
+     * session even where another gate already stands there, such as a password reset the end-user started and
+     * left.
      *
      * The session's user is left unset: proving [user] is what sets it. A gate skipped or reordered therefore
      * strands the end-user on the initiating purpose's sign-in rather than letting it run on an account nobody
@@ -170,15 +174,9 @@ open class InteractiveFlowSessionLinkProviderManager(
         subject: String
     ): OnGoingInteractiveFlowSession {
         userManager.checkPromoted(user.id)
-        val reauthenticating = sessionManager.insertPurposeBefore(
+        val gated = sessionManager.prependPurposes(
             session = session,
-            purpose = InteractiveFlowPurpose.REAUTHENTICATION,
-            beforePurpose = session.initiatingPurpose
-        )
-        val gated = sessionManager.insertPurposeBefore(
-            session = reauthenticating,
-            purpose = InteractiveFlowPurpose.LINK_PROVIDER,
-            beforePurpose = session.initiatingPurpose
+            purposes = listOf(InteractiveFlowPurpose.REAUTHENTICATION, InteractiveFlowPurpose.LINK_PROVIDER)
         )
         reauthenticationManager.saveReauthentication(gated, user)
         setLinkProvider(gated, providerId, subject)

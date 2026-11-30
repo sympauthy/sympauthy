@@ -11,6 +11,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowPurpose
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowSessionPasswordReset
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.acceptsAnyUser
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.flow.reset.manager.InteractiveFlowSessionPasswordResetManager
 import com.sympauthy.business.password.manager.PasswordManager
@@ -131,7 +132,7 @@ open class InteractiveAuthFlowSessionPasswordResetManager(
         login: String?,
         enabledProviders: List<EnabledProvider>
     ): InteractiveFlowSession {
-        if (session.userId != null) return session
+        if (!session.acceptsAnyUser) return session
         if (login.isNullOrBlank()) {
             throw recoverableBusinessExceptionOf(
                 detailsId = "flow.password.reset.missing_login",
@@ -199,7 +200,7 @@ open class InteractiveAuthFlowSessionPasswordResetManager(
         if (
             passwordReset == null ||
             passwordReset.codeProvenDate != null ||
-            session.userId != null ||
+            !session.acceptsAnyUser ||
             !canResend(session, passwordReset)
         ) {
             return ResendResult(resent = false, passwordReset = passwordReset)
@@ -255,7 +256,7 @@ open class InteractiveAuthFlowSessionPasswordResetManager(
     ) { declareKind ->
         checkOffered(flow)
         val passwordReset = passwordResetManager.fetchPasswordResetOrNull(session)
-        if (passwordReset == null || session.userId != null) {
+        if (passwordReset == null || !session.acceptsAnyUser) {
             declareKind(null)
             return@recordAttemptOfDeclaredKind session
         }

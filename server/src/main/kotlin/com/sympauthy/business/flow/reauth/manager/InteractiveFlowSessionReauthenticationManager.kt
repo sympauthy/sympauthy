@@ -1,5 +1,6 @@
 package com.sympauthy.business.flow.reauth.manager
 
+import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.mapper.InteractiveFlowSessionReauthenticationMapper
 import com.sympauthy.business.flow.model.InteractiveFlowSession
@@ -92,6 +93,11 @@ open class InteractiveFlowSessionReauthenticationManager(
      *
      * The two are written all or none: a session signed in with the proof unrecorded would hold the gate on its
      * sign-in step while the purposes after it read the session as signed in.
+     *
+     * Throws the internal `flow.reauthentication.session_user_mismatch` where [session] already holds an account
+     * other than the one [reauthentication] names: nothing gives a session another account while a
+     * re-authentication names one, so such a session was signed in by a path that broke that rule, and proving
+     * the named account must not carry it on.
      */
     @Transactional
     internal open suspend fun markPrimaryCredentialProven(
@@ -99,6 +105,9 @@ open class InteractiveFlowSessionReauthenticationManager(
         reauthentication: InteractiveFlowSessionReauthentication,
         passwordId: UUID?
     ): OnGoingInteractiveFlowSession {
+        if (session.userId != null && session.userId != reauthentication.userId) {
+            throw internalBusinessExceptionOf("flow.reauthentication.session_user_mismatch")
+        }
         val authenticated = if (session.userId == null) {
             sessionManager.setAuthenticatedUserId(session, reauthentication.userId)
                 .also { oauth2Manager.setAuthenticationDate(it, passwordId) }

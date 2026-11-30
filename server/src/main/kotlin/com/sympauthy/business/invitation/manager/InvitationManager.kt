@@ -272,12 +272,11 @@ class InvitationManager(
     }
 
     /**
-     * Apply the pre-assigned claims of the [invitation] bound to the authorize attempt to [user].
+     * Apply the pre-assigned claims of the [invitation] bound to the authorize attempt to [user], identifier claims
+     * included.
      *
-     * **An identifier claim is applied only to an account the flow created.** [user] is a committed account
-     * whenever the flow resolved one instead — a provider merge landing on an account that already exists —
-     * and the invitation then applies every other claim it carries, and still works: what it cannot do is
-     * change who an existing account is. `docs/design/security.md` is where that rule lives.
+     * [user] must be an account the flow is creating: an invitation cannot change who an existing account is, so
+     * a flow resolving one applies none of its claims. `docs/design/security.md` is where that rule lives.
      *
      * Applying the claims and consuming the invitation are deliberately apart: the claims this writes are as
      * provisional as the account they land on, and [consumeInvitation] spends the invitation only when the
@@ -292,18 +291,10 @@ class InvitationManager(
         val claims = invitation.claims
         if (claims.isNullOrEmpty()) return
 
-        val refusedClaims = if (user.sessionId == null) claimManager.listIdentifierClaims().toSet() else emptySet()
         val claimUpdates = claims.mapNotNull { (claimId, value) ->
             val claim = claimManager.findByIdOrNull(claimId)
                 ?.takeIf { it.belongsToAudience(invitation.audienceId) }
                 ?: return@mapNotNull null
-            if (claim in refusedClaims) {
-                logger.debug {
-                    "Invitation ${invitation.id} pre-assigns the identifier claim ${claim.id}, and the flow " +
-                        "resolved an existing account rather than creating one. The claim is left alone."
-                }
-                return@mapNotNull null
-            }
             // An invitation holds its claims as text, so the value has lost the type it was cleaned to
             // when the invitation was written. Reading it back under the claim recovers that — a `number`
             // claim's `42` is the Long again — and a row written from the text would hold a spelling no
