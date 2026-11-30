@@ -2,7 +2,6 @@ package com.sympauthy.api.flow
 
 import com.sympauthy.api.FLOW_SURFACE
 import com.sympauthy.api.filter.ObservedRequestFilter.Companion.OBSERVED_REQUEST
-import com.sympauthy.api.flow.mapper.ClientReferenceResourceMapper
 import com.sympauthy.api.flow.resource.SimpleFlowResource
 import com.sympauthy.api.flow.resource.TotpEnrollDataFlowResource
 import com.sympauthy.api.flow.resource.TotpEnrollInputResource
@@ -35,7 +34,6 @@ import jakarta.inject.Inject
 @Controller("$FLOW_SURFACE/mfa/totp/enroll")
 class TotpEnrollmentController(
     @Inject private val enrollmentManager: InteractiveFlowSessionTotpEnrollmentManager,
-    @Inject private val clientMapper: ClientReferenceResourceMapper,
     @Inject private val stepUriMapper: InteractiveFlowStepUriMapper,
     @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil
 ) {
@@ -70,7 +68,6 @@ class TotpEnrollmentController(
                 TotpEnrollDataFlowResource(
                     uri = data.uri,
                     secret = data.secret,
-                    client = clientMapper.toResourceOrNull(session),
                     cancelUrl = stepUriMapper.getCancelUriOrNull(session, authentication.stateOrNull)?.toString()
                 )
             }

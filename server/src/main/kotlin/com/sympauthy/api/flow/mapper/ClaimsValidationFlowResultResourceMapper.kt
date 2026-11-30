@@ -1,7 +1,6 @@
 package com.sympauthy.api.flow.mapper
 
 import com.sympauthy.api.flow.resource.ClaimsValidationFlowResource
-import com.sympauthy.api.flow.resource.ClientReferenceResource
 import com.sympauthy.api.flow.resource.ResendClaimsValidationCodeResultResource
 import com.sympauthy.api.flow.resource.ValidationCodeResource
 import com.sympauthy.business.validationcode.model.ValidationCode
@@ -15,13 +14,11 @@ class ClaimsValidationFlowResultResourceMapper {
 
     fun toFlowResource(
         validationCode: ValidationCode,
-        client: ClientReferenceResource?,
         cancelUrl: String?
     ): ClaimsValidationFlowResource {
         return ClaimsValidationFlowResource(
             media = validationCode.media.wireName,
             code = toResource(validationCode),
-            client = client,
             cancelUrl = cancelUrl,
             redirectUrl = null,
         )

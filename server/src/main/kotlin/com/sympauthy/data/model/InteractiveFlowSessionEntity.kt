@@ -45,6 +45,12 @@ class InteractiveFlowSessionEntity(
     val redirectType: String? = null,
     val returnState: String? = null,
 
+    /**
+     * The well-formed tags of the `ui_locales` the request starting the session carried, as it wrote them and
+     * in its order. Empty where it carried none.
+     */
+    val uiLocales: Array<String> = emptyArray(),
+
     val completedPurposes: Array<String> = emptyArray(),
     val completeDate: LocalDateTime? = null,
 

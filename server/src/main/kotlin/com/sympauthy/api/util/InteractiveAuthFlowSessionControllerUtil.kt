@@ -412,6 +412,21 @@ class InteractiveAuthFlowSessionControllerUtil(
     }
 
     /**
+     * Return the session associated to the [state], whatever it has become, or null where the [state] resolves
+     * to none. Unlike the other entry points, nothing is advanced, failed or refused: the caller only reads what
+     * the session was started with. Where the request came from is recorded as anywhere else.
+     */
+    suspend fun fetchSessionOrNull(
+        state: String?,
+        observedRequest: ObservedRequest
+    ): InteractiveFlowSession? {
+        return when (val verifyResult = verifyStateAndObserveRequest(state, observedRequest)) {
+            is SuccessVerifyEncodedStateResult -> verifyResult.session
+            is FailedVerifyEncodedStateResult -> null
+        }
+    }
+
+    /**
      * Resolve the session associated to the [state], end it as cancelled where it is still running, and return
      * the [URI] the end-user leaving it is sent to — where [InteractiveFlowStepUriMapper.getLeaveUriOrNull] sends
      * them from where the session now stands.

@@ -2,7 +2,6 @@ package com.sympauthy.api.flow.mapper
 
 import com.sympauthy.api.flow.resource.ClaimValueResource
 import com.sympauthy.api.flow.resource.ClaimsFlowResource
-import com.sympauthy.api.flow.resource.ClientReferenceResource
 import com.sympauthy.business.claim.model.CollectedClaim
 import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.provider.model.ProviderUserInfo
@@ -23,7 +22,6 @@ class ClaimsResourceMapper(
         collectableClaims: List<EnabledClaim>,
         collectedClaims: List<CollectedClaim>,
         providerUserInfoList: List<ProviderUserInfo>,
-        client: ClientReferenceResource?,
         cancelUrl: String?,
         locale: Locale
     ): ClaimsFlowResource {
@@ -33,7 +31,6 @@ class ClaimsResourceMapper(
             claims = collectableClaims.map { claim ->
                 toResource(claim, collectedByClaimId[claim.id], sortedProviderUserInfoList, locale)
             },
-            client = client,
             cancelUrl = cancelUrl
         )
     }

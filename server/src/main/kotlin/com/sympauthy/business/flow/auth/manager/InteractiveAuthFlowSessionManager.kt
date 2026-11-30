@@ -27,6 +27,8 @@ import io.micronaut.http.HttpStatus.BAD_REQUEST
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+import java.util.IllformedLocaleException
+import java.util.Locale
 
 /**
  * Manager providing utility methods supporting the lifecycle of interactive auth flows described in the
@@ -93,7 +95,8 @@ class InteractiveAuthFlowSessionManager(
      * Every parameter is checked, and the first refusal, in the order `docs/design/oauth2-authorization.md`
      * gives, is recorded on a session created already failed rather than thrown, with the OAuth2 error
      * answering it. The invitation, checked pending and of the client's audience, and the claims the `claims`
-     * parameter names, as claim ids, are stored on the session's OAuth2 record.
+     * parameter names, as claim ids, are stored on the session's OAuth2 record. The languages `ui_locales` names
+     * are kept on the session itself, a failed one included, since they frame its error page too.
      *
      * The parameters of [authorizationRequest] are expected to be non-validated as this method will perform the
      * validation and assign default values if necessary.
@@ -215,6 +218,7 @@ class InteractiveAuthFlowSessionManager(
             codeChallenge = codeChallenge,
             codeChallengeMethod = codeChallengeMethod,
             invitationId = invitation?.id,
+            uiLocales = parseUiLocales(authorizationRequest.uiLocales),
             error = refusal?.first,
             requestError = refusal?.second
         )
@@ -308,6 +312,37 @@ class InteractiveAuthFlowSessionManager(
     }
 
     /**
+     * Return the languages [uncheckedUiLocales] names for the pages, OpenID Connect Core §3.1.2.1: each
+     * space-separated tag that is well-formed by RFC 5646 §2.1, as the client wrote it and in its order, a
+     * repeated one each time. Empty where it names none.
+     *
+     * **A malformed tag is dropped rather than refused**, `*` included, unlike every other parameter of the
+     * request: a language is a preference, and refusing one would stop the end-user from signing in over the
+     * wording of the pages. Whether a tag names a registered language, or one the pages translate, is not
+     * checked here.
+     */
+    internal fun parseUiLocales(uncheckedUiLocales: String?): List<String> {
+        if (uncheckedUiLocales.isNullOrBlank()) return emptyList()
+        return uncheckedUiLocales.split(' ')
+            .filter(::isWellFormedLanguageTag)
+    }
+
+    /**
+     * Return true if [tag] is well-formed by RFC 5646 §2.1, in any case and in ASCII only, as
+     * [Locale.Builder.setLanguageTag] checks it. That method takes an empty [tag] as a reset rather than refusing
+     * it, so an empty one is refused first.
+     */
+    private fun isWellFormedLanguageTag(tag: String): Boolean {
+        if (tag.isEmpty()) return false
+        return try {
+            Locale.Builder().setLanguageTag(tag)
+            true
+        } catch (_: IllformedLocaleException) {
+            false
+        }
+    }
+
+    /**
      * Return true if sign-up is allowed for the audience of the client that initiated the [session].
      *
      * Sign-up is allowed when the audience enables open registration, or when it enables invitation-based
@@ -369,4 +404,3 @@ class InteractiveAuthFlowSessionManager(
         )
     }
 }
-

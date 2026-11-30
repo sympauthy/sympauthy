@@ -29,7 +29,7 @@ class ClaimsValidationFlowResultResourceMapperTest {
 
     @Test
     fun `toFlowResource - Publishes the media and the reasons by the names they are published under`() {
-        val resource = mapper.toFlowResource(validationCode, client = null, cancelUrl = null)
+        val resource = mapper.toFlowResource(validationCode, cancelUrl = null)
 
         assertEquals("sms", resource.media)
         assertEquals("sms", resource.code?.media)

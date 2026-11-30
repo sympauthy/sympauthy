@@ -238,6 +238,51 @@ class InteractiveAuthFlowSessionManagerTest {
     }
 
     @Test
+    fun `parseUiLocales - Keep every well-formed tag as written, in order, a repeated one each time`() {
+        assertEquals(listOf("fr-CA", "fr", "en"), manager.parseUiLocales("fr-CA fr en"))
+        assertEquals(listOf("FR-ca", "fr", "FR"), manager.parseUiLocales("FR-ca fr FR"))
+    }
+
+    @Test
+    fun `parseUiLocales - Keep the tags RFC 5646 calls well-formed whether or not they are registered`() {
+        val tags = listOf(
+            "zh-Hant-TW", "sr-Latn-RS", "es-419", "de-CH-1901", "sl-rozaj-biske", "zh-yue-HK",
+            "en-US-u-ca-gregory", "en-a-bbb-x-a-ccc", "x-whatever", "qaa-Qaaa-QM-x-southern",
+            "i-klingon", "en-GB-oed", "art-lojban", "xyzzy"
+        )
+
+        assertEquals(tags, manager.parseUiLocales(tags.joinToString(" ")))
+    }
+
+    @Test
+    fun `parseUiLocales - Drop a malformed tag and the range star, keeping the rest in order`() {
+        assertEquals(listOf("fr", "en"), manager.parseUiLocales("fr @@ * en"))
+        assertEquals(
+            emptyList<String>(),
+            manager.parseUiLocales("e en_US fr- -fr toolongtag en-x en-a de-19x i-unknown")
+        )
+    }
+
+    @Test
+    fun `parseUiLocales - Drop a tag holding a letter outside ASCII`() {
+        assertEquals(listOf("en"), manager.parseUiLocales("ſv Ko İt en-Ka en"))
+    }
+
+    @Test
+    fun `parseUiLocales - Read a tag of thousands of subtags without failing`() {
+        val longTag = "en-x" + "-a".repeat(5000)
+
+        assertEquals(listOf(longTag, "fr"), manager.parseUiLocales("$longTag $longTag-! fr"))
+    }
+
+    @Test
+    fun `parseUiLocales - Name no language where the value holds no well-formed tag`() {
+        assertEquals(emptyList<String>(), manager.parseUiLocales("@@"))
+        assertEquals(emptyList<String>(), manager.parseUiLocales(""))
+        assertEquals(emptyList<String>(), manager.parseUiLocales(null))
+    }
+
+    @Test
     fun `getDefaultInteractiveFlow - Returns template flow when default template has a InteractiveFlow`() =
         runTest {
             val templateFlow = mockk<InteractiveFlow>()
@@ -401,6 +446,7 @@ class InteractiveAuthFlowSessionManagerTest {
                 invitationToken = null,
                 maxAge = null,
                 claims = null,
+                uiLocales = null,
                 requestObject = null,
                 requestObjectUri = null
             )
@@ -443,12 +489,57 @@ class InteractiveAuthFlowSessionManagerTest {
                 invitationToken = null,
                 maxAge = null,
                 claims = null,
+                uiLocales = null,
                 requestObject = null,
                 requestObjectUri = null
             )
         )
 
         assertEquals("client.invalid_client_id", errorSlot.captured?.detailsId)
+    }
+
+    @Test
+    fun `startAuthorizationWith - Keeps the well-formed ui_locales on a session it fails`() = runTest {
+        setupDefaultFlow()
+        coEvery { clientManager.parseRequestedClient("unknown") } throws
+            businessExceptionOf(detailsId = "client.invalid_client_id")
+        val uiLocalesSlot = slot<List<String>>()
+        coEvery {
+            oauth2Manager.startOAuth2Session(
+                client = null,
+                clientState = any(),
+                clientNonce = any(),
+                flow = any(),
+                scopes = any(),
+                redirectUri = any(),
+                codeChallenge = any(),
+                codeChallengeMethod = any(),
+                invitationId = any(),
+                uiLocales = capture(uiLocalesSlot),
+                error = isNull(inverse = true),
+                requestError = any()
+            )
+        } returns mockk()
+
+        manager.startAuthorizationWith(
+            UncheckedAuthorizationRequest(
+                clientId = "unknown",
+                redirectUri = null,
+                scopes = null,
+                state = null,
+                nonce = null,
+                codeChallenge = null,
+                codeChallengeMethod = null,
+                invitationToken = null,
+                maxAge = null,
+                claims = null,
+                uiLocales = "fr @@ en",
+                requestObject = null,
+                requestObjectUri = null
+            )
+        )
+
+        assertEquals(listOf("fr", "en"), uiLocalesSlot.captured)
     }
 
     @Test
@@ -488,6 +579,7 @@ class InteractiveAuthFlowSessionManagerTest {
                 invitationToken = null,
                 maxAge = null,
                 claims = null,
+                uiLocales = null,
                 requestObject = null,
                 requestObjectUri = null
             )
@@ -543,6 +635,7 @@ class InteractiveAuthFlowSessionManagerTest {
                 invitationToken = null,
                 maxAge = null,
                 claims = null,
+                uiLocales = null,
                 requestObject = null,
                 requestObjectUri = null
             )
@@ -595,6 +688,7 @@ class InteractiveAuthFlowSessionManagerTest {
                     invitationToken = null,
                     maxAge = null,
                     claims = null,
+                    uiLocales = null,
                     requestObject = null,
                     requestObjectUri = null
                 )
@@ -638,6 +732,7 @@ class InteractiveAuthFlowSessionManagerTest {
                 invitationToken = null,
                 maxAge = null,
                 claims = null,
+                uiLocales = null,
                 requestObject = null,
                 requestObjectUri = null
             )
@@ -687,6 +782,7 @@ class InteractiveAuthFlowSessionManagerTest {
                 invitationToken = null,
                 maxAge = null,
                 claims = null,
+                uiLocales = null,
                 requestObject = null,
                 requestObjectUri = null
             )
@@ -738,6 +834,7 @@ class InteractiveAuthFlowSessionManagerTest {
                     invitationToken = null,
                     maxAge = null,
                     claims = null,
+                    uiLocales = null,
                     requestObject = null,
                     requestObjectUri = "https://client.example.com/request.jwt"
                 )
@@ -781,6 +878,7 @@ class InteractiveAuthFlowSessionManagerTest {
                 invitationToken = null,
                 maxAge = null,
                 claims = null,
+                uiLocales = null,
                 requestObject = null,
                 requestObjectUri = null
             )
@@ -830,6 +928,7 @@ class InteractiveAuthFlowSessionManagerTest {
                 invitationToken = null,
                 maxAge = null,
                 claims = null,
+                uiLocales = null,
                 requestObject = null,
                 requestObjectUri = null
             )
@@ -876,6 +975,7 @@ class InteractiveAuthFlowSessionManagerTest {
                 invitationToken = null,
                 maxAge = null,
                 claims = null,
+                uiLocales = null,
                 requestObject = null,
                 requestObjectUri = null
             )
@@ -920,6 +1020,7 @@ class InteractiveAuthFlowSessionManagerTest {
                 invitationToken = null,
                 maxAge = null,
                 claims = null,
+                uiLocales = null,
                 requestObject = null,
                 requestObjectUri = null
             )
@@ -974,6 +1075,7 @@ class InteractiveAuthFlowSessionManagerTest {
                 invitationToken = null,
                 maxAge = null,
                 claims = null,
+                uiLocales = null,
                 requestObject = null,
                 requestObjectUri = null
             )
@@ -1020,6 +1122,7 @@ class InteractiveAuthFlowSessionManagerTest {
                 invitationToken = null,
                 maxAge = null,
                 claims = null,
+                uiLocales = null,
                 requestObject = null,
                 requestObjectUri = null
             )
@@ -1069,6 +1172,7 @@ class InteractiveAuthFlowSessionManagerTest {
                 invitationToken = null,
                 maxAge = null,
                 claims = claims,
+                uiLocales = null,
                 requestObject = null,
                 requestObjectUri = null
             )
@@ -1118,6 +1222,7 @@ class InteractiveAuthFlowSessionManagerTest {
                 invitationToken = null,
                 maxAge = null,
                 claims = "not-json",
+                uiLocales = null,
                 requestObject = null,
                 requestObjectUri = null
             )
@@ -1163,6 +1268,7 @@ class InteractiveAuthFlowSessionManagerTest {
                 invitationToken = null,
                 maxAge = null,
                 claims = null,
+                uiLocales = null,
                 requestObject = null,
                 requestObjectUri = null
             )

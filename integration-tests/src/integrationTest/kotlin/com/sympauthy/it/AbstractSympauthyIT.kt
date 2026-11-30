@@ -522,9 +522,14 @@ abstract class AbstractSympauthyIT {
 
     /**
      * A valid authorization request URL for the mock frontend's public client, carrying the challenge of
-     * a fresh PKCE pair nobody holds. It echoes [CLIENT_STATE] back on the redirect it ends at.
+     * a fresh PKCE pair nobody holds. It echoes [CLIENT_STATE] back on the redirect it ends at. Each of
+     * [params] is added to the request, or replaces the parameter of that name.
      */
-    protected fun authorizeUrl(sympauthy: SympauthyContainer, registry: InteractiveFlowRegistry): String {
+    protected fun authorizeUrl(
+        sympauthy: SympauthyContainer,
+        registry: InteractiveFlowRegistry,
+        params: Map<String, String> = emptyMap(),
+    ): String {
         val params = linkedMapOf(
             "response_type" to "code",
             "client_id" to registry.clientId(),
@@ -533,7 +538,7 @@ abstract class AbstractSympauthyIT {
             "state" to CLIENT_STATE,
             "code_challenge" to generatePkce().challenge,
             "code_challenge_method" to "S256",
-        )
+        ) + params
         val query = params.entries.joinToString("&") { (key, value) -> "${encode(key)}=${encode(value)}" }
         return "${discovery(sympauthy).authorizationEndpoint}?$query"
     }

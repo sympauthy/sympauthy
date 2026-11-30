@@ -543,6 +543,42 @@ class InteractiveAuthFlowSessionControllerUtilTest {
             mapRedirectUriToResource = { fail("Redirected to $it") }
         )
 
+    @Test
+    fun `fetchSessionOrNull - Answers a running session after recording the request, without advancing it`() =
+        runTest {
+            val sessionId = UUID.randomUUID()
+            val session = ongoingInFlow(sessionId)
+            coEvery { sessionManager.verifyEncodedInternalState("encoded-state") } returns
+                SuccessVerifyEncodedStateResult(session)
+
+            assertSame(session, util.fetchSessionOrNull("encoded-state", observed))
+            coVerify { userSecurityContextManager.observe(sessionId, observed) }
+            coVerify(exactly = 0) { engine.advance(any()) }
+        }
+
+    @Test
+    fun `fetchSessionOrNull - Answers a session that has failed as it is`() = runTest {
+        val session = failedSession()
+        coEvery { sessionManager.verifyEncodedInternalState("encoded-state") } returns
+            SuccessVerifyEncodedStateResult(session)
+
+        assertSame(session, util.fetchSessionOrNull("encoded-state", observed))
+        coVerify(exactly = 0) { engine.advance(any()) }
+        coVerify(exactly = 0) { sessionManager.markAsFailedIfNotRecoverable(any(), any()) }
+    }
+
+    @Test
+    fun `fetchSessionOrNull - Answers null where the state verifies to no session`() = runTest {
+        coEvery { sessionManager.verifyEncodedInternalState("encoded-state") } returns
+            FailedVerifyEncodedStateResult(
+                detailsId = "auth.interactive_flow_session.validate.missing_session",
+                descriptionId = "description.oauth2.expired"
+            )
+
+        assertNull(util.fetchSessionOrNull("encoded-state", observed))
+        coVerify(exactly = 0) { userSecurityContextManager.observe(any(), any()) }
+    }
+
     private fun failedSession(
         errorDetailsId: String = "auth.interactive_flow_session.validate.expired",
         errorDescriptionId: String? = "description.oauth2.expired",
@@ -552,6 +588,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
         purposes = listOf(InteractiveFlowPurpose.OAUTH2_AUTHORIZE),
         initiatingPurpose = InteractiveFlowPurpose.OAUTH2_AUTHORIZE,
         initiatingClientId = null,
+        uiLocales = emptyList(),
         flowId = "flow-id",
         expirationDate = LocalDateTime.of(2026, 8, 31, 10, 0),
         startedBy = null,
