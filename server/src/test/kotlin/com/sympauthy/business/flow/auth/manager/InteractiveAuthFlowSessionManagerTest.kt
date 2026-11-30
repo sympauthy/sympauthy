@@ -264,6 +264,18 @@ class InteractiveAuthFlowSessionManagerTest {
     }
 
     @Test
+    fun `parseUiLocales - Drop a tag holding a letter outside ASCII`() {
+        assertEquals(listOf("en"), manager.parseUiLocales("ſv Ko İt en-Ka en"))
+    }
+
+    @Test
+    fun `parseUiLocales - Read a tag of thousands of subtags without failing`() {
+        val longTag = "en-x" + "-a".repeat(5000)
+
+        assertEquals(listOf(longTag, "fr"), manager.parseUiLocales("$longTag $longTag-! fr"))
+    }
+
+    @Test
     fun `parseUiLocales - Name no language where the value holds no well-formed tag`() {
         assertEquals(emptyList<String>(), manager.parseUiLocales("@@"))
         assertEquals(emptyList<String>(), manager.parseUiLocales(""))

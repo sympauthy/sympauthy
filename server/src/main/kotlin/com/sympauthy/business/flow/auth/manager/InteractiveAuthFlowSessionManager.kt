@@ -27,6 +27,8 @@ import io.micronaut.http.HttpStatus.BAD_REQUEST
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+import java.util.IllformedLocaleException
+import java.util.Locale
 
 /**
  * Manager providing utility methods supporting the lifecycle of interactive auth flows described in the
@@ -322,7 +324,22 @@ class InteractiveAuthFlowSessionManager(
     internal fun parseUiLocales(uncheckedUiLocales: String?): List<String> {
         if (uncheckedUiLocales.isNullOrBlank()) return emptyList()
         return uncheckedUiLocales.split(' ')
-            .filter { WELL_FORMED_LANGUAGE_TAG.matches(it) }
+            .filter(::isWellFormedLanguageTag)
+    }
+
+    /**
+     * Return true if [tag] is well-formed by RFC 5646 §2.1, in any case and in ASCII only, as
+     * [Locale.Builder.setLanguageTag] checks it. That method takes an empty [tag] as a reset rather than refusing
+     * it, so an empty one is refused first.
+     */
+    private fun isWellFormedLanguageTag(tag: String): Boolean {
+        if (tag.isEmpty()) return false
+        return try {
+            Locale.Builder().setLanguageTag(tag)
+            true
+        } catch (_: IllformedLocaleException) {
+            false
+        }
     }
 
     /**
@@ -385,27 +402,5 @@ class InteractiveAuthFlowSessionManager(
             descriptionId = "description.flow.sign_up.invitation_required",
             recommendedStatus = BAD_REQUEST
         )
-    }
-
-    companion object {
-        /**
-         * The `Language-Tag` of RFC 5646 §2.1, matched without regard to case: a `langtag`, a `privateuse` tag, or
-         * one of the grandfathered tags. The regular grandfathered tags are listed although `langtag` matches
-         * them all, so the expression reads as the grammar it transcribes.
-         */
-        private val WELL_FORMED_LANGUAGE_TAG = run {
-            val alphanum = "[a-z0-9]"
-            val language = "(?:[a-z]{2,3}(?:-[a-z]{3}){0,3}|[a-z]{4}|[a-z]{5,8})"
-            val script = "[a-z]{4}"
-            val region = "(?:[a-z]{2}|[0-9]{3})"
-            val variant = "(?:$alphanum{5,8}|[0-9]$alphanum{3})"
-            val extension = "[0-9a-wyz](?:-$alphanum{2,8})+"
-            val privateUse = "x(?:-$alphanum{1,8})+"
-            val langTag = "$language(?:-$script)?(?:-$region)?(?:-$variant)*(?:-$extension)*(?:-$privateUse)?"
-            val irregular = "en-gb-oed|i-ami|i-bnn|i-default|i-enochian|i-hak|i-klingon|i-lux|i-mingo|i-navajo|" +
-                "i-pwn|i-tao|i-tay|i-tsu|sgn-be-fr|sgn-be-nl|sgn-ch-de"
-            val regular = "art-lojban|cel-gaulish|no-bok|no-nyn|zh-guoyu|zh-hakka|zh-min|zh-min-nan|zh-xiang"
-            Regex("$langTag|$privateUse|$irregular|$regular", RegexOption.IGNORE_CASE)
-        }
     }
 }

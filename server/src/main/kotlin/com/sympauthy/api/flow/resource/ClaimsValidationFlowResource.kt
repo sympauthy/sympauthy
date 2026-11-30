@@ -30,7 +30,6 @@ data class ClaimsValidationFlowResource(
     @get:JsonProperty("code")
     val code: ValidationCodeResource? = null,
 
-
     @get:Schema(
         name = "cancel_url",
         description = STEP_CANCEL_URL_DESCRIPTION + " Absent too when `redirect_url` is present."

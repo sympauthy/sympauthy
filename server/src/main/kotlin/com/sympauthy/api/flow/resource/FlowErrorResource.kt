@@ -32,7 +32,6 @@ class FlowErrorResource(
     )
     val details: String? = null,
 
-
     @get:Schema(
         name = "cancel_url",
         description = STEP_CANCEL_URL_DESCRIPTION + " Absent too when the `state` resolves to no " +

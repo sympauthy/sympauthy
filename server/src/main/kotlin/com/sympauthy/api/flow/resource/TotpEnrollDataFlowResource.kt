@@ -25,7 +25,6 @@ data class TotpEnrollDataFlowResource(
     @get:JsonProperty("secret")
     val secret: String,
 
-
     @get:Schema(name = "cancel_url", description = STEP_CANCEL_URL_DESCRIPTION)
     @get:JsonProperty("cancel_url")
     val cancelUrl: String? = null

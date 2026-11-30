@@ -18,7 +18,6 @@ data class ClaimsFlowResource(
     )
     val claims: List<ClaimValueResource>? = null,
 
-
     @get:Schema(
         name = "cancel_url",
         description = STEP_CANCEL_URL_DESCRIPTION + " Absent too when `redirect_url` is present."
