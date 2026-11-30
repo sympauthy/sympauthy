@@ -2,7 +2,6 @@ package com.sympauthy.api.flow
 
 import com.sympauthy.api.FLOW_SURFACE
 import com.sympauthy.api.filter.ObservedRequestFilter.Companion.OBSERVED_REQUEST
-import com.sympauthy.api.flow.mapper.ClientReferenceResourceMapper
 import com.sympauthy.api.flow.resource.ConfirmFlowResource
 import com.sympauthy.api.flow.resource.SimpleFlowResource
 import com.sympauthy.api.flow.util.FLOW_FAILURE_DESCRIPTION
@@ -38,7 +37,6 @@ import jakarta.inject.Inject
 @Secured(HAS_STATE)
 class ConfirmController(
     @Inject private val confirmManager: InteractiveFlowSessionConfirmManager,
-    @Inject private val clientMapper: ClientReferenceResourceMapper,
     @Inject private val stepUriMapper: InteractiveFlowStepUriMapper,
     @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil
 ) {
@@ -79,7 +77,6 @@ class ConfirmController(
                     ConfirmFlowResource(
                         action = confirm.action.wireName,
                         requiresReauthentication = requiresReauthentication,
-                        client = clientMapper.toResourceOrNull(confirm.clientId),
                         cancelUrl = stepUriMapper.getCancelUriOrNull(session, authentication.stateOrNull)?.toString()
                     )
                 } else {

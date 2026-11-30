@@ -2,7 +2,6 @@ package com.sympauthy.api.flow
 
 import com.sympauthy.api.FLOW_SURFACE
 import com.sympauthy.api.filter.ObservedRequestFilter.Companion.OBSERVED_REQUEST
-import com.sympauthy.api.flow.mapper.ClientReferenceResourceMapper
 import com.sympauthy.api.flow.mapper.CollectableClaimResourceMapper
 import com.sympauthy.api.flow.mapper.PasswordRuleResourceMapper
 import com.sympauthy.api.flow.resource.PasswordResource
@@ -56,7 +55,6 @@ class SignUpController(
     @Inject private val collectedClaimUpdateMapper: CollectedClaimUpdateMapper,
     @Inject private val collectableClaimResourceMapper: CollectableClaimResourceMapper,
     @Inject private val passwordRuleMapper: PasswordRuleResourceMapper,
-    @Inject private val clientMapper: ClientReferenceResourceMapper,
     @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil
 ) {
 
@@ -132,7 +130,6 @@ class SignUpController(
         return SignUpFlowResource(
             password = password,
             signInRedirectUrl = signInRedirectUrl,
-            client = clientMapper.toResourceOrNull(session),
             cancelUrl = stepUriMapper.getCancelUriOrNull(session, state)?.toString()
         )
     }

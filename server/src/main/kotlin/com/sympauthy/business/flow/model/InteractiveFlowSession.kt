@@ -47,6 +47,16 @@ sealed class InteractiveFlowSession(
     val initiatingClientId: String?,
 
     /**
+     * The languages the end-user prefers the pages of the session to be shown in, most preferred first: the
+     * well-formed BCP47 tags of the `ui_locales` the request starting it carried, each as the client wrote it.
+     * Empty where that request carried none, or was not one that carries them.
+     *
+     * Set once when the session is created and never updated. The pages choose among them and the server picks
+     * nothing from them itself; see `docs/design/interactive-flow.md`.
+     */
+    val uiLocales: List<String>,
+
+    /**
      * The identifier of the interactive flow the user is going through.
      * null for non-interactive flows.
      */
@@ -77,6 +87,7 @@ class OnGoingInteractiveFlowSession(
     purposes: List<InteractiveFlowPurpose>,
     initiatingPurpose: InteractiveFlowPurpose,
     initiatingClientId: String?,
+    uiLocales: List<String>,
     flowId: String?,
     expirationDate: LocalDateTime,
     startedBy: SpanReference?,
@@ -128,6 +139,7 @@ class OnGoingInteractiveFlowSession(
     purposes = purposes,
     initiatingPurpose = initiatingPurpose,
     initiatingClientId = initiatingClientId,
+    uiLocales = uiLocales,
     flowId = flowId,
     expirationDate = expirationDate,
     startedBy = startedBy
@@ -149,6 +161,7 @@ class OnGoingInteractiveFlowSession(
         purposes = purposes ?: this.purposes,
         initiatingPurpose = this.initiatingPurpose,
         initiatingClientId = this.initiatingClientId,
+        uiLocales = this.uiLocales,
         flowId = this.flowId,
         expirationDate = this.expirationDate,
         startedBy = this.startedBy,
@@ -173,6 +186,7 @@ class CompletedInteractiveFlowSession(
     purposes: List<InteractiveFlowPurpose>,
     initiatingPurpose: InteractiveFlowPurpose,
     initiatingClientId: String?,
+    uiLocales: List<String>,
     flowId: String?,
     expirationDate: LocalDateTime,
     startedBy: SpanReference?,
@@ -214,6 +228,7 @@ class CompletedInteractiveFlowSession(
     purposes = purposes,
     initiatingPurpose = initiatingPurpose,
     initiatingClientId = initiatingClientId,
+    uiLocales = uiLocales,
     flowId = flowId,
     expirationDate = expirationDate,
     startedBy = startedBy
@@ -227,6 +242,7 @@ class FailedInteractiveFlowSession(
     purposes: List<InteractiveFlowPurpose>,
     initiatingPurpose: InteractiveFlowPurpose,
     initiatingClientId: String?,
+    uiLocales: List<String>,
     flowId: String?,
     expirationDate: LocalDateTime,
     startedBy: SpanReference?,
@@ -267,6 +283,7 @@ class FailedInteractiveFlowSession(
     purposes = purposes,
     initiatingPurpose = initiatingPurpose,
     initiatingClientId = initiatingClientId,
+    uiLocales = uiLocales,
     flowId = flowId,
     expirationDate = expirationDate,
     startedBy = startedBy
@@ -344,6 +361,7 @@ class CancelledInteractiveFlowSession(
     purposes: List<InteractiveFlowPurpose>,
     initiatingPurpose: InteractiveFlowPurpose,
     initiatingClientId: String?,
+    uiLocales: List<String>,
     flowId: String?,
     expirationDate: LocalDateTime,
     startedBy: SpanReference?,
@@ -364,6 +382,7 @@ class CancelledInteractiveFlowSession(
     purposes = purposes,
     initiatingPurpose = initiatingPurpose,
     initiatingClientId = initiatingClientId,
+    uiLocales = uiLocales,
     flowId = flowId,
     expirationDate = expirationDate,
     startedBy = startedBy

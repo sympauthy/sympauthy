@@ -175,6 +175,7 @@ class AuthorizeControllerTest {
                     invitationToken = null,
                     maxAge = null,
                     claims = null,
+                    uiLocales = null,
                     requestObject = null,
                     requestObjectUri = null
                 )
@@ -222,6 +223,7 @@ class AuthorizeControllerTest {
                     invitationToken = null,
                     maxAge = null,
                     claims = null,
+                    uiLocales = null,
                     requestObject = null,
                     requestObjectUri = null
                 )
@@ -258,6 +260,7 @@ class AuthorizeControllerTest {
                     invitationToken = null,
                     maxAge = null,
                     claims = null,
+                    uiLocales = null,
                     requestObject = null,
                     requestObjectUri = null
                 )
@@ -284,6 +287,7 @@ class AuthorizeControllerTest {
                     invitationToken = null,
                     maxAge = null,
                     claims = null,
+                    uiLocales = null,
                     requestObject = "eyJhbGciOiJub25lIn0.e30.",
                     requestObjectUri = "https://client.example.com/request.jwt"
                 )
@@ -322,6 +326,7 @@ class AuthorizeControllerTest {
                     invitationToken = null,
                     maxAge = null,
                     claims = null,
+                    uiLocales = null,
                     requestObject = "eyJhbGciOiJub25lIn0.e30.",
                     requestObjectUri = "https://client.example.com/request.jwt"
                 )
@@ -348,6 +353,7 @@ class AuthorizeControllerTest {
                     invitationToken = null,
                     maxAge = null,
                     claims = null,
+                    uiLocales = null,
                     requestObject = null,
                     requestObjectUri = null
                 )
@@ -384,6 +390,7 @@ class AuthorizeControllerTest {
                     invitationToken = null,
                     maxAge = null,
                     claims = null,
+                    uiLocales = null,
                     requestObject = null,
                     requestObjectUri = null
                 )

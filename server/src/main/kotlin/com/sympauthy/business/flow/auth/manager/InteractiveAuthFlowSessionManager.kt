@@ -93,7 +93,8 @@ class InteractiveAuthFlowSessionManager(
      * Every parameter is checked, and the first refusal, in the order `docs/design/oauth2-authorization.md`
      * gives, is recorded on a session created already failed rather than thrown, with the OAuth2 error
      * answering it. The invitation, checked pending and of the client's audience, and the claims the `claims`
-     * parameter names, as claim ids, are stored on the session's OAuth2 record.
+     * parameter names, as claim ids, are stored on the session's OAuth2 record. The languages `ui_locales` names
+     * are kept on the session itself, a failed one included, since they frame its error page too.
      *
      * The parameters of [authorizationRequest] are expected to be non-validated as this method will perform the
      * validation and assign default values if necessary.
@@ -215,6 +216,7 @@ class InteractiveAuthFlowSessionManager(
             codeChallenge = codeChallenge,
             codeChallengeMethod = codeChallengeMethod,
             invitationId = invitation?.id,
+            uiLocales = parseUiLocales(authorizationRequest.uiLocales),
             error = refusal?.first,
             requestError = refusal?.second
         )
@@ -308,6 +310,22 @@ class InteractiveAuthFlowSessionManager(
     }
 
     /**
+     * Return the languages [uncheckedUiLocales] names for the pages, OpenID Connect Core §3.1.2.1: each
+     * space-separated tag that is well-formed by RFC 5646 §2.1, as the client wrote it and in its order, a
+     * repeated one each time. Empty where it names none.
+     *
+     * **A malformed tag is dropped rather than refused**, `*` included, unlike every other parameter of the
+     * request: a language is a preference, and refusing one would stop the end-user from signing in over the
+     * wording of the pages. Whether a tag names a registered language, or one the pages translate, is not
+     * checked here.
+     */
+    internal fun parseUiLocales(uncheckedUiLocales: String?): List<String> {
+        if (uncheckedUiLocales.isNullOrBlank()) return emptyList()
+        return uncheckedUiLocales.split(' ')
+            .filter { WELL_FORMED_LANGUAGE_TAG.matches(it) }
+    }
+
+    /**
      * Return true if sign-up is allowed for the audience of the client that initiated the [session].
      *
      * Sign-up is allowed when the audience enables open registration, or when it enables invitation-based
@@ -368,5 +386,26 @@ class InteractiveAuthFlowSessionManager(
             recommendedStatus = BAD_REQUEST
         )
     }
-}
 
+    companion object {
+        /**
+         * The `Language-Tag` of RFC 5646 §2.1, matched without regard to case: a `langtag`, a `privateuse` tag, or
+         * one of the grandfathered tags. The regular grandfathered tags are listed although `langtag` matches
+         * them all, so the expression reads as the grammar it transcribes.
+         */
+        private val WELL_FORMED_LANGUAGE_TAG = run {
+            val alphanum = "[a-z0-9]"
+            val language = "(?:[a-z]{2,3}(?:-[a-z]{3}){0,3}|[a-z]{4}|[a-z]{5,8})"
+            val script = "[a-z]{4}"
+            val region = "(?:[a-z]{2}|[0-9]{3})"
+            val variant = "(?:$alphanum{5,8}|[0-9]$alphanum{3})"
+            val extension = "[0-9a-wyz](?:-$alphanum{2,8})+"
+            val privateUse = "x(?:-$alphanum{1,8})+"
+            val langTag = "$language(?:-$script)?(?:-$region)?(?:-$variant)*(?:-$extension)*(?:-$privateUse)?"
+            val irregular = "en-gb-oed|i-ami|i-bnn|i-default|i-enochian|i-hak|i-klingon|i-lux|i-mingo|i-navajo|" +
+                "i-pwn|i-tao|i-tay|i-tsu|sgn-be-fr|sgn-be-nl|sgn-ch-de"
+            val regular = "art-lojban|cel-gaulish|no-bok|no-nyn|zh-guoyu|zh-hakka|zh-min|zh-min-nan|zh-xiang"
+            Regex("$langTag|$privateUse|$irregular|$regular", RegexOption.IGNORE_CASE)
+        }
+    }
+}

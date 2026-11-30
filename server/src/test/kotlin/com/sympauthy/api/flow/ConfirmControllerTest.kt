@@ -1,7 +1,5 @@
 package com.sympauthy.api.flow
 
-import com.sympauthy.api.flow.mapper.ClientReferenceResourceMapper
-import com.sympauthy.api.flow.resource.ClientReferenceResource
 import com.sympauthy.api.flow.resource.ConfirmFlowResource
 import com.sympauthy.api.flow.resource.SimpleFlowResource
 import com.sympauthy.api.mapper.InteractiveFlowStepUriMapper
@@ -37,16 +35,13 @@ class ConfirmControllerTest {
     lateinit var confirmManager: InteractiveFlowSessionConfirmManager
 
     @MockK
-    lateinit var clientMapper: ClientReferenceResourceMapper
-
-    @MockK
     lateinit var stepUriMapper: InteractiveFlowStepUriMapper
 
     @MockK
     lateinit var interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil
 
     private val controller by lazy {
-        ConfirmController(confirmManager, clientMapper, stepUriMapper, interactiveAuthFlowSessionControllerUtil)
+        ConfirmController(confirmManager, stepUriMapper, interactiveAuthFlowSessionControllerUtil)
     }
 
     private val session = mockk<OnGoingInteractiveFlowSession>()
@@ -58,11 +53,8 @@ class ConfirmControllerTest {
             val confirm = mockk<InteractiveFlowSessionConfirm> {
                 every { confirmed } returns false
                 every { action } returns ConfirmActionType.ENROLL_MFA
-                every { clientId } returns "client-x"
             }
-            val client = ClientReferenceResource(id = "client-x", displayName = "Billing portal")
             val cancelUri = URI.create("https://auth.example.com/api/v1/flow/cancel?state=encoded-state")
-            coEvery { clientMapper.toResourceOrNull("client-x") } returns client
             coEvery { stepUriMapper.getCancelUriOrNull(session, "encoded-state") } returns cancelUri
             every { session.purposes } returns
                 listOf(InteractiveFlowPurpose.CONFIRM, InteractiveFlowPurpose.MFA_ENROLLMENT)
@@ -81,7 +73,6 @@ class ConfirmControllerTest {
             val result = controller.getConfirmation(StateAuthentication("encoded-state"), observedRequestOf())
 
             assertEquals("enroll_mfa", result.action)
-            assertEquals(client, result.client)
             assertEquals(cancelUri.toString(), result.cancelUrl)
             assertFalse(result.requiresReauthentication)
             assertNull(result.redirectUrl)
@@ -92,9 +83,7 @@ class ConfirmControllerTest {
         val confirm = mockk<InteractiveFlowSessionConfirm> {
             every { confirmed } returns false
             every { action } returns ConfirmActionType.LINK_PROVIDER
-            every { clientId } returns null
         }
-        coEvery { clientMapper.toResourceOrNull(null) } returns null
         coEvery { stepUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
         every { session.purposes } returns listOf(
             InteractiveFlowPurpose.CONFIRM,
@@ -117,7 +106,6 @@ class ConfirmControllerTest {
         val result = controller.getConfirmation(StateAuthentication("encoded-state"), observedRequestOf())
 
         assertEquals("link_provider", result.action)
-        assertNull(result.client)
         assertTrue(result.requiresReauthentication)
     }
 

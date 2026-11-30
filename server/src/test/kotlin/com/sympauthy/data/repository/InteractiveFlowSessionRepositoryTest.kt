@@ -25,20 +25,25 @@ class InteractiveFlowSessionRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `save - Round-trips the purpose arrays and the error values`(database: Database) = withFixture(database) {
-        val sessions = repository<InteractiveFlowSessionRepository>()
-        val session = newSession(purposes = arrayOf("OAUTH2_AUTHORIZE", "MFA_CHALLENGE"))
+    fun `save - Round-trips the purpose arrays, the ui_locales and the error values`(database: Database) =
+        withFixture(database) {
+            val sessions = repository<InteractiveFlowSessionRepository>()
+            val session = newSession(
+                purposes = arrayOf("OAUTH2_AUTHORIZE", "MFA_CHALLENGE"),
+                uiLocales = arrayOf("fr-CA", "fr", "en")
+            )
 
-        val stored = sessions.findById(session.id!!)
+            val stored = sessions.findById(session.id!!)
 
-        assertNotNull(stored)
-        assertArrayEquals(arrayOf("OAUTH2_AUTHORIZE", "MFA_CHALLENGE"), stored!!.purposes)
-        assertArrayEquals(emptyArray<String>(), stored.completedPurposes)
-        assertEquals("OAUTH2_AUTHORIZE", stored.initiatingPurpose)
-        assertEquals(BASE_DATE, stored.sessionDate)
-        assertEquals(0L, stored.version)
-        assertNull(stored.errorValues)
-    }
+            assertNotNull(stored)
+            assertArrayEquals(arrayOf("OAUTH2_AUTHORIZE", "MFA_CHALLENGE"), stored!!.purposes)
+            assertArrayEquals(emptyArray<String>(), stored.completedPurposes)
+            assertArrayEquals(arrayOf("fr-CA", "fr", "en"), stored.uiLocales)
+            assertEquals("OAUTH2_AUTHORIZE", stored.initiatingPurpose)
+            assertEquals(BASE_DATE, stored.sessionDate)
+            assertEquals(0L, stored.version)
+            assertNull(stored.errorValues)
+        }
 
     /**
      * `CURRENT_TIMESTAMP` is the database's clock, not the JVM's, so the two sessions are dated a year

@@ -2,7 +2,6 @@ package com.sympauthy.api.flow
 
 import com.sympauthy.api.FLOW_SURFACE
 import com.sympauthy.api.filter.ObservedRequestFilter.Companion.OBSERVED_REQUEST
-import com.sympauthy.api.flow.mapper.ClientReferenceResourceMapper
 import com.sympauthy.api.flow.resource.SimpleFlowResource
 import com.sympauthy.api.flow.resource.TotpChallengeFlowResource
 import com.sympauthy.api.flow.resource.TotpChallengeInputResource
@@ -35,7 +34,6 @@ import jakarta.inject.Inject
 @Controller("$FLOW_SURFACE/mfa/totp")
 class TotpChallengeController(
     @Inject private val challengeManager: InteractiveFlowSessionTotpChallengeManager,
-    @Inject private val clientMapper: ClientReferenceResourceMapper,
     @Inject private val stepUriMapper: InteractiveFlowStepUriMapper,
     @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil
 ) {
@@ -45,7 +43,7 @@ class TotpChallengeController(
         responses = [
             ApiResponse(
                 responseCode = "200",
-                description = "The client the interactive flow session was started for, and the URL leaving it.",
+                description = "The URL leaving the interactive flow session.",
                 useReturnTypeSchema = true
             ),
             ApiResponse(
@@ -66,7 +64,6 @@ class TotpChallengeController(
             observedRequest = observedRequest,
             run = { session, _, _ ->
                 TotpChallengeFlowResource(
-                    client = clientMapper.toResourceOrNull(session),
                     cancelUrl = stepUriMapper.getCancelUriOrNull(session, authentication.stateOrNull)?.toString()
                 )
             }

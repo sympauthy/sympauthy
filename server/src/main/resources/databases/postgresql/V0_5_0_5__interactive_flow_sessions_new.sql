@@ -18,6 +18,8 @@ CREATE TABLE interactive_flow_sessions
     redirect_type        text,
     return_state         text,
 
+    ui_locales           text[]    NOT NULL DEFAULT '{}',
+
     completed_purposes   text[]    NOT NULL DEFAULT '{}',
     complete_date        timestamp,
 

@@ -158,6 +158,18 @@ open class AuthorizeController(
                 )
             ),
             Parameter(
+                name = "ui_locales",
+                `in` = QUERY,
+                description = "Languages the end-user prefers the flow to be shown in, as BCP47 language tags " +
+                    "separated by spaces, the most preferred first, OpenID Connect Core 1.0 §3.1.2.1. This server " +
+                    "hands the well-formed tags to the UI unchanged and in order, and the UI shows the flow in the " +
+                    "first one it translates. A tag that is not well-formed is ignored, and never fails the " +
+                    "authorization request. When absent, the UI is handed no language.",
+                schema = Schema(
+                    type = "string"
+                )
+            ),
+            Parameter(
                 name = "request",
                 `in` = QUERY,
                 description = "Request object carrying the authorization request as a JWT, OpenID Connect Core 1.0 " +
@@ -224,6 +236,8 @@ open class AuthorizeController(
         uncheckedMaxAge: String?,
         @QueryValue("claims")
         uncheckedClaims: String?,
+        @QueryValue("ui_locales")
+        uncheckedUiLocales: String? = null,
         @QueryValue("request")
         uncheckedRequest: String? = null,
         @QueryValue("request_uri")
@@ -246,6 +260,7 @@ open class AuthorizeController(
                     invitationToken = uncheckedInvitationToken,
                     maxAge = uncheckedMaxAge,
                     claims = uncheckedClaims,
+                    uiLocales = uncheckedUiLocales,
                     requestObject = uncheckedRequest,
                     requestObjectUri = uncheckedRequestUri
                 )

@@ -3,7 +3,6 @@ package com.sympauthy.api.flow
 import com.sympauthy.api.FLOW_SURFACE
 import com.sympauthy.api.filter.ObservedRequestFilter.Companion.OBSERVED_REQUEST
 import com.sympauthy.api.flow.mapper.ClaimsResourceMapper
-import com.sympauthy.api.flow.mapper.ClientReferenceResourceMapper
 import com.sympauthy.api.flow.resource.ClaimInputResource
 import com.sympauthy.api.flow.resource.ClaimsFlowResource
 import com.sympauthy.api.flow.resource.SimpleFlowResource
@@ -45,7 +44,6 @@ class ClaimsController(
     @Inject private val oauth2Manager: InteractiveFlowSessionOAuth2Manager,
     @Inject private val providerClaimsManager: ProviderClaimsManager,
     @Inject private val claimsMapper: ClaimsResourceMapper,
-    @Inject private val clientMapper: ClientReferenceResourceMapper,
     @Inject private val stepUriMapper: InteractiveFlowStepUriMapper,
     @Inject private val collectedClaimUpdateMapper: CollectedClaimUpdateMapper,
     @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil,
@@ -90,7 +88,6 @@ class ClaimsController(
                         collectableClaims = collectableClaims,
                         collectedClaims = collectedClaims,
                         providerUserInfoList = providerUserInfoList,
-                        client = clientMapper.toResourceOrNull(session),
                         cancelUrl = stepUriMapper.getCancelUriOrNull(session, authentication.stateOrNull)?.toString(),
                         locale = locale
                     )

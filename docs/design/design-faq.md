@@ -1130,9 +1130,9 @@ identifier. Every administration response naming a client carries `{"id", "displ
 of the identifier: `client` on a grant and an interactive flow session, `prompted_by_client` on a
 consent. A filter and a sort take those names too, replacing `client_id` and
 `prompted_by_client_id`, and still match and order by identifier. The client's own resource keeps
-`client_id` and adds `display_name` beside it. Every step of the flow answering a `GET`, the error
-page included, carries `client` when a client started the session, and on the confirmation step it
-replaces `initiating_client_id`.
+`client_id` and adds `display_name` beside it. The flow names it once per session, in the context
+`GET /api/v1/flow/context` answers, when a client started the session, and no step carries it —
+the confirmation step's `initiating_client_id` included.
 
 **Options considered:**
 
@@ -1141,6 +1141,7 @@ replaces `initiating_client_id`.
 - **A display name a client template carries too.**
 - **A `client_name` field beside `client_id`**, rather than an embedded object.
 - **The client on the confirmation step alone**, or on sign-in and sign-up as well.
+- **The client on every step answering a `GET`**, the error page included.
 - **A blank display name read as absent.**
 
 **Rationale:**
@@ -1164,9 +1165,12 @@ matches](#what-does-the-free-text-of-the-grant-collection-match) it: a configure
 from one configuration to the next.
 
 The claims step, where a client asks for a phone number, is where a person most needs to know who is
-asking, so every step names the client, in the answer the page already fetches. A session no client
-started, such as an enrollment an administrator asked for, carries none on any step. Once every step
-carries the client, `initiating_client_id` beside it would be a second name for the same thing.
+asking, so every page has to be able to name the client, and the error page as much as any. The
+context a page loads before drawing any step, beside [the languages a client
+names](#who-chooses-the-language-a-flow-is-shown-in), is where it reads it: a copy on every step as
+well would be two places to keep in step. A session no client started, such as an enrollment an
+administrator asked for, names none. Once the context
+carries the client, `initiating_client_id` would be a second name for the same thing.
 
 A blank name is refused with `config.empty`, as a blank value is everywhere in the configuration.
 Read as absent, a typo would start the server and show the person an identifier instead of the
@@ -2880,6 +2884,60 @@ as a file.
 **No, by an `ETag`.** Browsers do not use `Content-Digest` to decide what to download again. The
 paths never change either, so a long `max-age` would keep showing the old logo for days: every
 answer carries `no-cache`, and a browser pays a `304` to learn nothing changed.
+
+---
+
+## The languages of a flow
+
+### Who chooses the language a flow is shown in?
+
+**Decision:** The pages. The authorize endpoint keeps the well-formed tags of `ui_locales` on the
+session, as the client wrote them and in its order, dropping a malformed one and `*` without
+refusing the request. `GET /api/v1/flow/context` hands them to the pages with the client, for any
+session the state resolves to. The pages draw in the first one they translate, ahead of the
+browser's languages, and send it as `Accept-Language` on every call, which is the locale the server
+renders its own text in. The discovery document publishes no `ui_locales_supported`.
+
+**Options considered:**
+
+- **The server resolving a locale for the session**, ahead of `Accept-Language`, for its own text.
+- **`ui_locales` on every step's `GET`**, beside `client`.
+- **`ui_locales` as a query parameter on every page's address.**
+- **A malformed `ui_locales` refused with `invalid_request`**, as every other unreadable parameter
+  of the authorization request is.
+- **The languages on the authorization's own record**, rather than on the session.
+- **The context named `/api/v1/flow/configuration`.**
+- **A `ui.locales` key a deployment writes**, published as `ui_locales_supported`.
+- **The server's bundle languages** published as `ui_locales_supported`.
+
+**Rationale:**
+
+The pages know which languages they translate, and the server's bundles may hold a different set,
+so a locale the server resolved for itself and the one the pages chose could put a page and the
+server's text on it in two languages. One choice, made where the translations are known and said on
+every call, keeps them in one. The administration panel already chooses its language among those it
+translates and says it the same way.
+
+What frames every page is loaded once, before drawing any of it, rather than learned from whichever
+step a page reaches first; a step's response describes the step and carries no request data. A query
+parameter would have to be added back on every redirect, the return from a provider included.
+
+A language is a preference. Refusing one would stop a person from signing in over the wording of the
+pages, OpenID Connect Core asks for no error when none of the languages is supported, and Keycloak
+and Auth0 pass over a language they do not hold. Whether a tag names a language anybody translates
+is the pages' to decide, so the server checks only that it is well-formed, and hands the client's
+spelling over untouched.
+
+The languages belong to the session the request starts, as its client and its hand-back do: a
+refused request still sends the person to an error page that is the first page they see, and a
+failed session reads no attached record.
+
+`/api/v1/flow/configuration` was split into each step's own configuration on purpose, and the
+context holds none of it; the old name would read as that endpoint returning. A `ui.locales` key
+would publish a list the server cannot check against the pages a deployment runs, and the bundle
+languages are not the languages those pages translate, so the optional member stays absent.
+
+---
 
 ## Leaving a flow
 

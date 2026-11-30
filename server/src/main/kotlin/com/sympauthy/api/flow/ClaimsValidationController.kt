@@ -4,7 +4,6 @@ import com.sympauthy.api.FLOW_SURFACE
 import com.sympauthy.api.exception.recoverableHttpExceptionOf
 import com.sympauthy.api.filter.ObservedRequestFilter.Companion.OBSERVED_REQUEST
 import com.sympauthy.api.flow.mapper.ClaimsValidationFlowResultResourceMapper
-import com.sympauthy.api.flow.mapper.ClientReferenceResourceMapper
 import com.sympauthy.api.flow.resource.ClaimValidationInputResource
 import com.sympauthy.api.flow.resource.ClaimsValidationFlowResource
 import com.sympauthy.api.flow.resource.ResendClaimsValidationCodeResultResource
@@ -47,7 +46,6 @@ class ClaimsValidationController(
     @Inject private val claimValidationManager: InteractiveAuthFlowSessionClaimValidationManager,
     @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil,
     @Inject private val resourceMapper: ClaimsValidationFlowResultResourceMapper,
-    @Inject private val clientMapper: ClientReferenceResourceMapper,
     @Inject private val stepUriMapper: InteractiveFlowStepUriMapper
 ) {
 
@@ -94,7 +92,6 @@ class ClaimsValidationController(
                 )?.let {
                     resourceMapper.toFlowResource(
                         validationCode = it,
-                        client = clientMapper.toResourceOrNull(session),
                         cancelUrl = stepUriMapper.getCancelUriOrNull(session, authentication.stateOrNull)?.toString()
                     )
                 }

@@ -1,6 +1,5 @@
 package com.sympauthy.api.flow
 
-import com.sympauthy.api.flow.mapper.ClientReferenceResourceMapper
 import com.sympauthy.api.flow.mapper.CollectableClaimResourceMapper
 import com.sympauthy.api.flow.mapper.PasswordRuleResourceMapper
 import com.sympauthy.api.flow.resource.PasswordRuleResource
@@ -50,9 +49,6 @@ class ResetPasswordControllerTest {
     lateinit var collectableClaimResourceMapper: CollectableClaimResourceMapper
 
     @MockK
-    lateinit var clientMapper: ClientReferenceResourceMapper
-
-    @MockK
     lateinit var stepUriMapper: InteractiveFlowStepUriMapper
 
     @MockK
@@ -61,7 +57,7 @@ class ResetPasswordControllerTest {
     private val controller by lazy {
         ResetPasswordController(
             claimManager, passwordResetFlowManager, passwordResetManager, passwordManager,
-            collectableClaimResourceMapper, clientMapper, PasswordRuleResourceMapper(), stepUriMapper,
+            collectableClaimResourceMapper, PasswordRuleResourceMapper(), stepUriMapper,
             interactiveAuthFlowSessionControllerUtil
         )
     }
@@ -99,7 +95,6 @@ class ResetPasswordControllerTest {
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset(LocalDateTime.now())
         every { passwordManager.getPasswordRules() } returns
             listOf(PasswordRule.MinLength(15), PasswordRule.MaxLength(128))
-        coEvery { clientMapper.toResourceOrNull(session) } returns null
         coEvery { stepUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
 
         val result = controller.getChoiceConfiguration(StateAuthentication("encoded-state"), observedRequestOf())

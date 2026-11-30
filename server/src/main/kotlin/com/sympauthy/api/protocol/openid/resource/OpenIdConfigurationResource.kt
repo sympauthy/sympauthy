@@ -226,7 +226,8 @@ data class OpenIdConfigurationResource(
     @get:JsonProperty("claims_locales_supported")
     val claimsLocalesSupported: List<String>? = null,
     @get:Schema(
-        description = "Languages the UI may be displayed in. Always absent: this server reads no `ui_locales`."
+        description = "Languages the UI may be displayed in. Always absent: this server hands the `ui_locales` of " +
+            "an authorization request to the UI, which shows the flow in the first one it translates."
     )
     @get:JsonProperty("ui_locales_supported")
     val uiLocalesSupported: List<String>? = null,

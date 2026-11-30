@@ -1,6 +1,5 @@
 package com.sympauthy.api.flow
 
-import com.sympauthy.api.flow.mapper.ClientReferenceResourceMapper
 import com.sympauthy.api.flow.mapper.CollectableClaimResourceMapper
 import com.sympauthy.api.flow.resource.SignInFlowResource
 import com.sympauthy.api.mapper.InteractiveFlowStepUriMapper
@@ -74,9 +73,6 @@ class SignInControllerTest {
     lateinit var collectableClaimResourceMapper: CollectableClaimResourceMapper
 
     @MockK
-    lateinit var clientMapper: ClientReferenceResourceMapper
-
-    @MockK
     lateinit var interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil
 
     @MockK
@@ -86,7 +82,7 @@ class SignInControllerTest {
         SignInController(
             claimManager, passwordFlowManager, passwordResetManager, passwordManager, providerManager,
             providerClaimsManager, engine, interactiveAuthFlowSessionManager, oauth2Manager, sessionManager,
-            stepUriMapper, collectableClaimResourceMapper, clientMapper, interactiveAuthFlowSessionControllerUtil,
+            stepUriMapper, collectableClaimResourceMapper, interactiveAuthFlowSessionControllerUtil,
             uncheckedUrlsConfig
         )
     }
@@ -106,7 +102,6 @@ class SignInControllerTest {
         coEvery { providerManager.listEnabledProviders() } returns emptyList()
         coEvery { interactiveAuthFlowSessionManager.isSignUpAllowed(session) } returns false
         every { passwordResetManager.isOffered(flow) } returns false
-        coEvery { clientMapper.toResourceOrNull(session) } returns null
         coEvery { stepUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
         coEvery {
             interactiveAuthFlowSessionControllerUtil
