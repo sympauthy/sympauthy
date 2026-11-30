@@ -6,6 +6,7 @@ import com.nimbusds.jose.JWSHeader
 import com.nimbusds.jose.jwk.JWKSet
 import com.nimbusds.jwt.JWTClaimsSet
 import com.nimbusds.jwt.SignedJWT
+import com.sympauthy.business.claim.model.OpenIdConnectClaimId
 import com.sympauthy.business.jwt.exception.InvalidJwtException
 import com.sympauthy.business.jwt.model.DecodedJwt
 import com.sympauthy.business.jwt.model.JwtSigningConfig
@@ -65,12 +66,16 @@ class JwtManager(
      * [InvalidJwtException] carrying the code that says which: `jwt.malformed`, `jwt.invalid_signature` or
      * `jwt.expired`.
      *
+     * [acceptExpired] skips the last check. A caller passes true only for a token presented to name what it was
+     * issued for, which grants nothing, and never for one that authenticates its bearer.
+     *
      * Every other failure this call can raise — the signing key named [name] not loading above all — is the
      * server's and travels out as itself.
      */
     suspend fun decodeAndVerify(
         name: String,
-        token: String
+        token: String,
+        acceptExpired: Boolean = false
     ): DecodedJwt {
         val signedJwt = try {
             SignedJWT.parse(token)
@@ -96,14 +101,17 @@ class JwtManager(
         }
 
         val claimsSet = signedJwt.jwtClaimsSet
-        if (claimsSet.expirationTime != null && claimsSet.expirationTime.before(Date())) {
+        if (!acceptExpired && claimsSet.expirationTime != null && claimsSet.expirationTime.before(Date())) {
             throw InvalidJwtException(detailsId = "jwt.expired")
         }
 
         return DecodedJwt(
             id = claimsSet.jwtid,
             subject = claimsSet.subject,
-            keyId = signedJwt.header.keyID
+            keyId = signedJwt.header.keyID,
+            issuer = claimsSet.issuer,
+            audience = claimsSet.audience.orEmpty(),
+            sessionId = claimsSet.getClaim(OpenIdConnectClaimId.SID) as? String
         )
     }
 

@@ -38,6 +38,7 @@ class AdminClientResourceMapper {
             allowedRedirectUris = client.allowedRedirectUris,
             returnUri = client.returnUri,
             allowedReturnUris = client.allowedReturnUris,
+            allowedPostLogoutRedirectUris = client.allowedPostLogoutRedirectUris,
             authorizationWebhook = toWebhookResource(client.authorizationWebhook),
         )
     }

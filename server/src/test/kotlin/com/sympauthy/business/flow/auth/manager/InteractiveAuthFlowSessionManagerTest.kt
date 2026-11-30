@@ -250,6 +250,7 @@ class InteractiveAuthFlowSessionManagerTest {
                 allowedRedirectUris = null,
                 returnUri = null,
                 allowedReturnUris = null,
+                allowedPostLogoutRedirectUris = null,
                 allowedScopes = null,
                 defaultScopes = null,
                 authorizationWebhook = null
@@ -295,6 +296,7 @@ class InteractiveAuthFlowSessionManagerTest {
                 allowedRedirectUris = null,
                 returnUri = null,
                 allowedReturnUris = null,
+                allowedPostLogoutRedirectUris = null,
                 allowedScopes = null,
                 defaultScopes = null,
                 authorizationWebhook = null
@@ -324,6 +326,7 @@ class InteractiveAuthFlowSessionManagerTest {
                 allowedRedirectUris = null,
                 returnUri = null,
                 allowedReturnUris = null,
+                allowedPostLogoutRedirectUris = null,
                 allowedScopes = null,
                 defaultScopes = null,
                 authorizationWebhook = null

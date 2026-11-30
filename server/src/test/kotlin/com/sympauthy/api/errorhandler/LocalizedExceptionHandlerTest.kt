@@ -17,6 +17,7 @@ import com.sympauthy.api.mapper.OAuth2ErrorResourceMapper
 import com.sympauthy.api.protocol.oauth2.IntrospectionController.Companion.OAUTH2_INTROSPECTION_ENDPOINT
 import com.sympauthy.api.protocol.oauth2.RevokeController.Companion.OAUTH2_REVOKE_ENDPOINT
 import com.sympauthy.api.protocol.oauth2.TokenController.Companion.OAUTH2_TOKEN_ENDPOINT
+import com.sympauthy.api.protocol.openid.OpenIdLogoutController.Companion.OPENID_LOGOUT_ENDPOINT
 import com.sympauthy.api.resource.error.ErrorResource
 import com.sympauthy.api.resource.error.OAuth2ErrorResource
 import com.sympauthy.business.exception.BusinessException
@@ -281,6 +282,25 @@ class LocalizedExceptionHandlerTest {
         assertEquals("content_type.unsupported", oAuth2Exception.captured.detailsId)
         assertEquals("description.content_type.unsupported", oAuth2Exception.captured.descriptionId)
         assertEquals(mapOf("contentType" to "application/json"), oAuth2Exception.captured.values)
+    }
+
+    @Test
+    fun `handle - Answer a body too large on the logout endpoint with invalid_request in the RFC 6749 body`() {
+        stubStatus(HttpStatus.REQUEST_ENTITY_TOO_LARGE)
+        val oAuth2Exception = slot<OAuth2Exception>()
+        val oAuth2Resource = OAuth2ErrorResource(errorCode = "invalid_request")
+        every { oAuth2ErrorResourceMapper.toResource(capture(oAuth2Exception), any()) } returns oAuth2Resource
+
+        val response = handler.handle(
+            request(OPENID_LOGOUT_ENDPOINT),
+            recoverableHttpExceptionOf(
+                HttpStatus.REQUEST_ENTITY_TOO_LARGE, "body.too_large", "description.body.too_large"
+            )
+        )
+
+        assertEquals(HttpStatus.REQUEST_ENTITY_TOO_LARGE, response.status)
+        assertSame(oAuth2Resource, response.body())
+        assertEquals(INVALID_REQUEST, oAuth2Exception.captured.errorCode)
     }
 
     @Test

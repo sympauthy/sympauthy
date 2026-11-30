@@ -2,6 +2,7 @@ package com.sympauthy.business.client.manager
 
 import com.sympauthy.business.client.model.Client
 import com.sympauthy.business.exception.BusinessException
+import io.micronaut.http.HttpStatus
 import io.mockk.every
 import io.mockk.junit5.MockKExtension
 import io.mockk.mockk
@@ -39,7 +40,7 @@ class ClientRedirectUriManagerTest {
 
     @Test
     fun `parseRequestedRedirectUri - Throws when redirect_uri is not a valid URI`() {
-        val client = mockk<Client>()
+        val client = mockk<Client> { every { allowedRedirectUris } returns emptyList() }
         val exception = assertThrows<BusinessException> {
             manager.parseRequestedRedirectUri(client, "://not-valid")
         }
@@ -205,6 +206,88 @@ class ClientRedirectUriManagerTest {
         }
         assertEquals("client.return_uri.not_allowed", exception.detailsId)
         assertTrue(exception.recoverable)
+    }
+
+    @Test
+    fun `parseRequestedPostLogoutRedirectUri - Accepts an allowed post-logout redirect URI`() {
+        val client = postLogoutClient()
+
+        assertEquals(
+            URI("https://example.com/signed-out"),
+            manager.parseRequestedPostLogoutRedirectUri(client, "https://example.com/signed-out")
+        )
+    }
+
+    @Test
+    fun `parseRequestedPostLogoutRedirectUri - Refuses with missing when the request names none`() {
+        val client = postLogoutClient()
+        val exception = assertThrows<BusinessException> {
+            manager.parseRequestedPostLogoutRedirectUri(client, " ")
+        }
+        assertEquals("client.post_logout_redirect_uri.missing", exception.detailsId)
+    }
+
+    @Test
+    fun `parseRequestedPostLogoutRedirectUri - Refuses with invalid a URI that cannot be read`() {
+        val client = postLogoutClient()
+        val exception = assertThrows<BusinessException> {
+            manager.parseRequestedPostLogoutRedirectUri(client, "://not-valid")
+        }
+        assertEquals("client.post_logout_redirect_uri.invalid", exception.detailsId)
+    }
+
+    @Test
+    fun `parseRequestedPostLogoutRedirectUri - Refuses a URI declared only as a redirect URI`() {
+        val client = postLogoutClient(allowedRedirectUris = listOf("https://example.com/callback"))
+        val exception = assertThrows<BusinessException> {
+            manager.parseRequestedPostLogoutRedirectUri(client, "https://example.com/callback")
+        }
+        assertEquals("client.post_logout_redirect_uri.not_allowed", exception.detailsId)
+    }
+
+    @Test
+    fun `parseRequestedRedirectUri - Refuses an unparsable URI with its value, its message and its cause`() {
+        val client = mockk<Client> { every { allowedRedirectUris } returns emptyList() }
+        val exception = assertThrows<BusinessException> {
+            manager.parseRequestedRedirectUri(client, "://not-valid")
+        }
+        assertEquals("description.client.redirect_uri.invalid", exception.descriptionId)
+        assertNull(exception.recommendedStatus)
+        assertEquals("://not-valid", exception.values["redirect_uri"])
+        assertTrue(exception.values.containsKey("message"))
+        assertTrue(exception.cause is java.net.URISyntaxException)
+    }
+
+    @Test
+    fun `parseRequestedReturnUri - Refuses an undeclared URI as a recoverable 400 naming it`() {
+        val exception = assertThrows<BusinessException> {
+            manager.parseRequestedReturnUri(returnClient(), "https://elsewhere.example.com")
+        }
+        assertEquals("description.client.return_uri.not_allowed", exception.descriptionId)
+        assertEquals(HttpStatus.BAD_REQUEST, exception.recommendedStatus)
+        assertEquals(mapOf("return_uri" to "https://elsewhere.example.com"), exception.values)
+    }
+
+    @Test
+    fun `parseRequestedPostLogoutRedirectUri - Refuses an undeclared URI as a non-recoverable 400 naming it`() {
+        val exception = assertThrows<BusinessException> {
+            manager.parseRequestedPostLogoutRedirectUri(postLogoutClient(), "https://elsewhere.example.com")
+        }
+        assertFalse(exception.recoverable)
+        assertNull(exception.descriptionId)
+        assertEquals(HttpStatus.BAD_REQUEST, exception.recommendedStatus)
+        assertEquals(
+            mapOf("post_logout_redirect_uri" to "https://elsewhere.example.com", "clientId" to "app"),
+            exception.values
+        )
+    }
+
+    private fun postLogoutClient(
+        allowedRedirectUris: List<String> = emptyList()
+    ) = mockk<Client> {
+        every { id } returns "app"
+        every { allowedPostLogoutRedirectUris } returns listOf("https://example.com/signed-out")
+        every { this@mockk.allowedRedirectUris } returns allowedRedirectUris
     }
 
     private fun returnClient(

@@ -51,6 +51,7 @@ data class ClientTemplate(
     val allowedRedirectUris: List<String>?,
     val returnUri: String?,
     val allowedReturnUris: List<String>?,
+    val allowedPostLogoutRedirectUris: List<String>?,
     val allowedScopes: Set<EnabledScope>?,
     val defaultScopes: List<EnabledScope>?,
     val authorizationWebhook: AuthorizationWebhook?

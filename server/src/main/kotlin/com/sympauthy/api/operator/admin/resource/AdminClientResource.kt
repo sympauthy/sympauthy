@@ -75,6 +75,12 @@ data class AdminClientResource(
     @get:JsonProperty("allowed_return_uris")
     val allowedReturnUris: List<String>,
     @get:Schema(
+        description = "URLs a logout request may name as its `post_logout_redirect_uri`. A client configured " +
+                "with none cannot sign an end-user out through the logout endpoint."
+    )
+    @get:JsonProperty("allowed_post_logout_redirect_uris")
+    val allowedPostLogoutRedirectUris: List<String>,
+    @get:Schema(
         description = "Webhook this server calls to decide which scopes to grant the client. Absent when none " +
                 "is configured."
     )

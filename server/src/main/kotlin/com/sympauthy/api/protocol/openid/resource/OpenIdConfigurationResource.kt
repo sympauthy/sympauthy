@@ -66,6 +66,15 @@ data class OpenIdConfigurationResource(
     )
     @get:JsonProperty("introspection_endpoint_auth_methods_supported")
     val introspectionEndpointAuthMethodsSupported: List<String>? = null,
+    @get:Schema(description = "URL of the logout endpoint, OpenID Connect RP-Initiated Logout 1.0 §2.1.")
+    @get:JsonProperty("end_session_endpoint")
+    val endSessionEndpoint: String? = null,
+    @get:Schema(
+        description = "Whether this server supports OpenID Connect Front-Channel Logout 1.0. Always false: it " +
+            "keeps no session in the browser of the end-user for a logout to end."
+    )
+    @get:JsonProperty("frontchannel_logout_supported")
+    val frontchannelLogoutSupported: Boolean,
     @get:Schema(
         description = "Scopes the configuration publishes in discovery (`scopes.<id>.published-in`). A scope " +
             "left out of this list is still served."
