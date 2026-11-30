@@ -1,0 +1,55 @@
+package com.sympauthy.business.password.model
+
+import com.sympauthy.business.password.model.NormalizedPassword.Companion.MAX_COMBINING_MARKS_IN_A_ROW
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+
+class NormalizedPasswordTest {
+
+    @Test
+    fun `of - Compose a letter typed with a combining accent`() {
+        assertEquals(COMPOSED, normalizedPasswordOf(DECOMPOSED).value)
+        assertEquals(COMPOSED, normalizedPasswordOf(COMPOSED).value)
+    }
+
+    @Test
+    fun `of - Keep a character only alike another`() {
+        assertEquals("Ｃrème", normalizedPasswordOf("Ｃrème").value)
+    }
+
+    @Test
+    fun `of - Refuse a password holding an unassigned code point`() {
+        assertEquals(
+            PasswordNormalization.Refused.UNASSIGNED_CODE_POINT,
+            NormalizedPassword.of("crème$unassignedCodePoint")
+        )
+    }
+
+    @Test
+    fun `of - Accept as many combining marks in a row as the limit, however many runs`() {
+        val run = "a" + "̖́".repeat(MAX_COMBINING_MARKS_IN_A_ROW / 2)
+
+        assertEquals(PasswordNormalization.Normalized::class, NormalizedPassword.of(run.repeat(3))::class)
+    }
+
+    @Test
+    fun `of - Refuse one combining mark in a row more than the limit`() {
+        assertEquals(
+            PasswordNormalization.Refused.TOO_MANY_COMBINING_MARKS,
+            NormalizedPassword.of("a" + "́".repeat(MAX_COMBINING_MARKS_IN_A_ROW + 1))
+        )
+    }
+
+    @Test
+    fun `of - Refuse an unassigned code point ahead of too many combining marks`() {
+        assertEquals(
+            PasswordNormalization.Refused.UNASSIGNED_CODE_POINT,
+            NormalizedPassword.of("a" + "́".repeat(MAX_COMBINING_MARKS_IN_A_ROW + 1) + unassignedCodePoint)
+        )
+    }
+
+    private companion object {
+        const val COMPOSED = "crème brûlée"
+        const val DECOMPOSED = "crème brûlée"
+    }
+}

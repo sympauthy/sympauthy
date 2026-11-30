@@ -5,7 +5,8 @@ import io.micronaut.serde.annotation.Serdeable
 import io.swagger.v3.oas.annotations.media.Schema
 
 @Schema(
-    description = "One rule a password the end-user chooses is held to. A length is counted in Unicode code points."
+    description = "One rule a password the end-user chooses is held to. A length is counted in Unicode code " +
+        "points, once the password is in Unicode Normalization Form C (NFC)."
 )
 @Serdeable
 data class PasswordRuleResource(

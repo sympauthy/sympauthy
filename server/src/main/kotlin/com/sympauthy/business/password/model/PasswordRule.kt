@@ -27,7 +27,7 @@ sealed class PasswordRule {
     abstract val value: Any
 
     /**
-     * A password holds at least [value] Unicode code points.
+     * A password holds at least [value] Unicode code points, counted in Normalization Form C.
      */
     data class MinLength(override val value: Int) : PasswordRule() {
         override val type get() = INTEGER
@@ -35,7 +35,7 @@ sealed class PasswordRule {
     }
 
     /**
-     * A password holds at most [value] Unicode code points.
+     * A password holds at most [value] Unicode code points, counted in Normalization Form C.
      */
     data class MaxLength(override val value: Int) : PasswordRule() {
         override val type get() = INTEGER

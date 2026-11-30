@@ -1,5 +1,6 @@
 package com.sympauthy.business.password.manager
 
+import com.sympauthy.business.password.model.normalizedPasswordOf
 import com.sympauthy.config.model.EnabledAdvancedConfig
 import com.sympauthy.config.model.HashConfig
 import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics
@@ -45,7 +46,7 @@ class PasswordHashGeneratorTest {
         )
 
         val hash = generator.hash(
-            "password",
+            normalizedPasswordOf("password"),
             "test".toByteArray(Charsets.UTF_16),
             PasswordHashGenerator.VERIFY
         )

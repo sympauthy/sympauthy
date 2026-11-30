@@ -1,5 +1,6 @@
 package com.sympauthy.business.password.manager
 
+import com.sympauthy.business.password.model.NormalizedPassword
 import com.sympauthy.config.model.AdvancedConfig
 import com.sympauthy.config.model.orThrow
 import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics
@@ -34,13 +35,13 @@ class PasswordHashGenerator(
      * The span covers the wait for a thread reserved for hashing as well as the hash, which the metric times
      * alone: the wait is what grows while passwords are being guessed.
      */
-    suspend fun hash(password: String, salt: ByteArray, operation: String): ByteArray =
+    suspend fun hash(password: NormalizedPassword, salt: ByteArray, operation: String): ByteArray =
         customSpanTracer.hashPassword(operation) {
             withContext(coroutineDispatcher) {
                 authenticationMetrics.measureHash(operation) {
                     val config = uncheckedAdvancedConfig.orThrow().hashConfig
                     SCrypt.generate(
-                        password.toByteArray(Charsets.UTF_16),
+                        password.value.toByteArray(Charsets.UTF_16),
                         salt,
                         config.costParameter,
                         config.blockSize,

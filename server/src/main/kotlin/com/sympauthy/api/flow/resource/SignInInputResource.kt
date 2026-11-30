@@ -14,7 +14,8 @@ data class SignInInputResource(
     )
     val login: String?,
     @get:Schema(
-        description = "Password of the end-user. When absent, the sign-in is refused with " +
+        description = "Password of the end-user, compared in Unicode Normalization Form C (NFC), so two " +
+            "spellings of one text are one password. When absent, the sign-in is refused with " +
             "`flow.password.sign_in.invalid`."
     )
     val password: String?
