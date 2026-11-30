@@ -27,6 +27,7 @@ import com.sympauthy.business.claim.manager.ClaimManager
 import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionPasswordResetManager
 import com.sympauthy.business.flow.reset.manager.InteractiveFlowSessionPasswordResetManager
 import com.sympauthy.business.password.manager.PasswordManager
+import com.sympauthy.business.password.model.NormalizedPassword
 import com.sympauthy.business.securitycontext.model.ObservedRequest
 import com.sympauthy.platform.util.orDefault
 import com.sympauthy.security.SecurityRule.HAS_STATE
@@ -316,6 +317,8 @@ class ResetPasswordController(
                     "\n- `flow.password.reset.missing_password`: `password` is absent or blank.\n" +
                     "- `flow.password.unassigned_code_point`: `password` holds a character the Unicode version " +
                     "of this server does not assign.\n" +
+                    "- `flow.password.too_many_combining_marks`: `password` holds more than " +
+                    "${NormalizedPassword.MAX_COMBINING_MARKS_IN_A_ROW} combining marks in a row.\n" +
                     "- `flow.password.too_short`: `password` is shorter than its `min_length` rule.\n" +
                     "- `flow.password.too_long`: `password` is longer than its `max_length` rule.\n" +
                     BODY_BAD_REQUEST_DESCRIPTION

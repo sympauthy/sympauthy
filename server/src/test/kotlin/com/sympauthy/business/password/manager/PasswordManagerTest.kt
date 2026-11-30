@@ -2,7 +2,10 @@ package com.sympauthy.business.password.manager
 
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.password.model.HashedPassword
+import com.sympauthy.business.password.model.NormalizedPassword
 import com.sympauthy.business.password.model.PasswordRule
+import com.sympauthy.business.password.model.normalizedPasswordOf
+import com.sympauthy.business.password.model.unassignedCodePoint
 import com.sympauthy.business.user.model.User
 import com.sympauthy.business.user.model.UserStatus
 import com.sympauthy.config.model.ByPasswordConfig
@@ -80,14 +83,16 @@ class PasswordManagerTest {
     fun `validatePassword - Accept a password as long as the minimum`() {
         givenPasswordRules(PasswordRule.MinLength(15))
 
-        assertDoesNotThrow { manager.validatePassword("a".repeat(15)) }
+        assertDoesNotThrow { manager.validatePassword(normalizedPasswordOf("a".repeat(15))) }
     }
 
     @Test
     fun `validatePassword - Refuse a password shorter than the minimum, naming it`() {
         givenPasswordRules(PasswordRule.MinLength(15))
 
-        val exception = assertThrows<BusinessException> { manager.validatePassword("a".repeat(14)) }
+        val exception = assertThrows<BusinessException> {
+            manager.validatePassword(normalizedPasswordOf("a".repeat(14)))
+        }
 
         assertEquals("flow.password.too_short", exception.detailsId)
         assertTrue(exception.recoverable)
@@ -98,15 +103,17 @@ class PasswordManagerTest {
     fun `validatePassword - Accept a password of any length where no maximum is set`() {
         givenPasswordRules(PasswordRule.MinLength(15))
 
-        assertDoesNotThrow { manager.validatePassword("a".repeat(10_000)) }
+        assertDoesNotThrow { manager.validatePassword(normalizedPasswordOf("a".repeat(10_000))) }
     }
 
     @Test
     fun `validatePassword - Refuse a password longer than the maximum, naming it`() {
         givenPasswordRules(PasswordRule.MinLength(15), PasswordRule.MaxLength(128))
 
-        assertDoesNotThrow { manager.validatePassword("a".repeat(128)) }
-        val exception = assertThrows<BusinessException> { manager.validatePassword("a".repeat(129)) }
+        assertDoesNotThrow { manager.validatePassword(normalizedPasswordOf("a".repeat(128))) }
+        val exception = assertThrows<BusinessException> {
+            manager.validatePassword(normalizedPasswordOf("a".repeat(129)))
+        }
 
         assertEquals("flow.password.too_long", exception.detailsId)
         assertTrue(exception.recoverable)
@@ -118,25 +125,11 @@ class PasswordManagerTest {
         givenPasswordRules(PasswordRule.MinLength(4))
         val grinning = String(Character.toChars(0x1F600))
 
-        assertDoesNotThrow { manager.validatePassword(grinning.repeat(4)) }
-        val exception = assertThrows<BusinessException> { manager.validatePassword(grinning.repeat(3)) }
+        assertDoesNotThrow { manager.validatePassword(normalizedPasswordOf(grinning.repeat(4))) }
+        val exception = assertThrows<BusinessException> {
+            manager.validatePassword(normalizedPasswordOf(grinning.repeat(3)))
+        }
         assertEquals("flow.password.too_short", exception.detailsId)
-    }
-
-    @Test
-    fun `normalizePasswordOrNull - Compose a letter typed with a combining accent`() {
-        assertEquals(COMPOSED, manager.normalizePasswordOrNull(DECOMPOSED))
-        assertEquals(COMPOSED, manager.normalizePasswordOrNull(COMPOSED))
-    }
-
-    @Test
-    fun `normalizePasswordOrNull - Keep a character only alike another`() {
-        assertEquals("\uFF23r\u00E8me", manager.normalizePasswordOrNull("\uFF23r\u00E8me"))
-    }
-
-    @Test
-    fun `normalizePasswordOrNull - Answer null for a password holding an unassigned code point`() {
-        assertNull(manager.normalizePasswordOrNull("cr\u00E8me\u0378"))
     }
 
     private suspend fun hashPassword(password: String?) =
@@ -174,7 +167,7 @@ class PasswordManagerTest {
     fun `hashPassword - Refuse an unassigned code point before the rules and before drawing a salt`() =
         runTest {
             val exception = assertThrows<BusinessException> {
-                hashPassword("a\u0378")
+                hashPassword("a$unassignedCodePoint")
             }
 
             assertEquals("flow.password.unassigned_code_point", exception.detailsId)
@@ -183,6 +176,23 @@ class PasswordManagerTest {
             verify(exactly = 0) { uncheckedAuthConfig.byPassword }
             verify(exactly = 0) { randomGenerator.generate(any()) }
         }
+
+    @Test
+    fun `hashPassword - Refuse too many combining marks in a row before the rules, naming the limit`() = runTest {
+        val exception = assertThrows<BusinessException> {
+            hashPassword("a" + "\u0301".repeat(NormalizedPassword.MAX_COMBINING_MARKS_IN_A_ROW + 1))
+        }
+
+        assertEquals("flow.password.too_many_combining_marks", exception.detailsId)
+        assertEquals("description.flow.password.too_many_combining_marks", exception.descriptionId)
+        assertTrue(exception.recoverable)
+        assertEquals(
+            mapOf("maxCombiningMarks" to "${NormalizedPassword.MAX_COMBINING_MARKS_IN_A_ROW}"),
+            exception.values
+        )
+        verify(exactly = 0) { uncheckedAuthConfig.byPassword }
+        verify(exactly = 0) { randomGenerator.generate(any()) }
+    }
 
     @Test
     fun `hashPassword - Hold the rules to the length of the normal form`() = runTest {
@@ -202,7 +212,9 @@ class PasswordManagerTest {
         val hash = byteArrayOf(2)
         every { uncheckedAdvancedConfig.hashConfig } returns mockk { every { saltLengthInBytes } returns 1 }
         every { randomGenerator.generate(1) } returns salt
-        coEvery { hashGenerator.hash("\u00E9".repeat(15), salt, PasswordHashGenerator.CREATE) } returns hash
+        coEvery {
+            hashGenerator.hash(normalizedPasswordOf("\u00E9".repeat(15)), salt, PasswordHashGenerator.CREATE)
+        } returns hash
 
         val hashed = hashPassword("e\u0301".repeat(15))
 
@@ -217,7 +229,7 @@ class PasswordManagerTest {
         val hash = byteArrayOf(2)
         every { uncheckedAdvancedConfig.hashConfig } returns mockk { every { saltLengthInBytes } returns 1 }
         every { randomGenerator.generate(1) } returns salt
-        coEvery { hashGenerator.hash(password, salt, PasswordHashGenerator.CREATE) } returns hash
+        coEvery { hashGenerator.hash(normalizedPasswordOf(password), salt, PasswordHashGenerator.CREATE) } returns hash
 
         val hashed = hashPassword(password)
 
@@ -236,10 +248,10 @@ class PasswordManagerTest {
         }
 
         coEvery {
-            hashGenerator.hash(password, testSalt, PasswordHashGenerator.VERIFY)
+            hashGenerator.hash(normalizedPasswordOf(password), testSalt, PasswordHashGenerator.VERIFY)
         } returns testHashedPassword.copyOf()
 
-        assertTrue(manager.isPasswordMatching(entity, password))
+        assertTrue(manager.isPasswordMatching(entity, normalizedPasswordOf(password)))
     }
 
     @Test
@@ -251,9 +263,11 @@ class PasswordManagerTest {
             every { hashedPassword } returns byteArrayOf(2)
         }
 
-        coEvery { hashGenerator.hash(password, testSalt, PasswordHashGenerator.VERIFY) } returns byteArrayOf(3)
+        coEvery {
+            hashGenerator.hash(normalizedPasswordOf(password), testSalt, PasswordHashGenerator.VERIFY)
+        } returns byteArrayOf(3)
 
-        assertFalse(manager.isPasswordMatching(entity, password))
+        assertFalse(manager.isPasswordMatching(entity, normalizedPasswordOf(password)))
     }
 
     private val user = User(id = UUID.randomUUID(), status = UserStatus.ENABLED, creationDate = now(), sessionId = null)
@@ -272,7 +286,9 @@ class PasswordManagerTest {
         val other = stored(UUID.randomUUID(), hash = 1)
         val matching = stored(UUID.randomUUID(), hash = 2)
         coEvery { passwordRepository.findByUserId(user.id) } returns listOf(other, matching)
-        coEvery { hashGenerator.hash("typed", any(), PasswordHashGenerator.VERIFY) } returns byteArrayOf(2)
+        coEvery {
+            hashGenerator.hash(normalizedPasswordOf("typed"), any(), PasswordHashGenerator.VERIFY)
+        } returns byteArrayOf(2)
 
         assertEquals(matching.id, manager.findMatchingPasswordIdOrNull(user, "typed"))
     }
@@ -281,7 +297,9 @@ class PasswordManagerTest {
     fun `findMatchingPasswordIdOrNull - Compare the normal form of the password typed`() = runTest {
         val matching = stored(UUID.randomUUID(), hash = 2)
         coEvery { passwordRepository.findByUserId(user.id) } returns listOf(matching)
-        coEvery { hashGenerator.hash(COMPOSED, any(), PasswordHashGenerator.VERIFY) } returns byteArrayOf(2)
+        coEvery {
+            hashGenerator.hash(normalizedPasswordOf(COMPOSED), any(), PasswordHashGenerator.VERIFY)
+        } returns byteArrayOf(2)
 
         assertEquals(matching.id, manager.findMatchingPasswordIdOrNull(user, DECOMPOSED))
     }
@@ -289,7 +307,7 @@ class PasswordManagerTest {
     @Test
     fun `findMatchingPasswordIdOrNull - Return null for an unassigned code point, whatever is stored`() =
         runTest {
-            assertNull(manager.findMatchingPasswordIdOrNull(user, "typed\u0378"))
+            assertNull(manager.findMatchingPasswordIdOrNull(user, "typed$unassignedCodePoint"))
             coVerify(exactly = 0) { passwordRepository.findByUserId(any()) }
             coVerify(exactly = 0) { hashGenerator.hash(any(), any(), any()) }
         }

@@ -26,6 +26,7 @@ import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.password.manager.PasswordManager
+import com.sympauthy.business.password.model.NormalizedPassword
 import com.sympauthy.business.securitycontext.model.ObservedRequest
 import com.sympauthy.platform.util.orDefault
 import com.sympauthy.security.SecurityRule.HAS_STATE
@@ -158,6 +159,8 @@ class SignUpController(
                     "- `flow.password.sign_up.missing_password`: `password` is absent or blank.\n" +
                     "- `flow.password.unassigned_code_point`: `password` holds a character the Unicode version " +
                     "of this server does not assign.\n" +
+                    "- `flow.password.too_many_combining_marks`: `password` holds more than " +
+                    "${NormalizedPassword.MAX_COMBINING_MARKS_IN_A_ROW} combining marks in a row.\n" +
                     "- `flow.password.too_short`: `password` is shorter than its `min_length` rule.\n" +
                     "- `flow.password.too_long`: `password` is longer than its `max_length` rule.\n" +
                     "- `flow.password.sign_up.existing`: another user already holds one of the identifier claim " +

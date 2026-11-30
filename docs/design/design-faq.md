@@ -1921,8 +1921,9 @@ a difference no probe reading the status code can see: a degraded readiness stil
 ### Is a password normalised before it is hashed, and to which form?
 
 **Decision:** Always, to NFC, through UAX #15's process for stabilized strings: a password holding
-an unassigned code point is refused where it is chosen and matches nothing at sign-in. The length
-rules read the normal form, and a password already stored is not rewritten.
+an unassigned code point, or more than 30 combining marks in a row, is refused where it is chosen
+and matches nothing at sign-in. The length rules read the normal form, and a password already
+stored is not rewritten.
 
 **Options considered:**
 
@@ -1930,6 +1931,7 @@ rules read the normal form, and a password already stored is not rewritten.
 - **NFKC**, compatibility composition.
 - **Plain NFC, accepting an unassigned code point.**
 - **NFC through the process for stabilized strings.**
+- **A ceiling on the length of the password as typed**, rather than on its runs of combining marks.
 - **The length rules held to the password as typed.**
 - **A password matching nothing verified a second time, in the form it was received.**
 - **A configuration key turning normalisation off.**
@@ -1940,11 +1942,16 @@ Hashed as received, a password typed composed on one device and decomposed on an
 passwords, and the person is refused as for a typo; NIST SP 800-63B (rev. 4, §3.1.1.2) asks for
 NFC. NFKC would also merge characters that are only alike, which a person may have chosen as
 distinct. Plain NFC would let a later Unicode version, assigning a code point as a combining mark,
-change the normal form of a password already stored and lock its owner out at an upgrade. The
-stored password is the normalised one, so it is the one the rules are about. A second verification
-doubles the hashing of every wrong guess while nothing limits attempts, and no release holds a
-password hashed in another form: normalisation shipped before the first one. Nothing imports
-password hashes from another system, so no deployment has a reason to opt out.
+change the normal form of a password already stored and lock its owner out at an upgrade. NFC
+reorders a run of combining marks in time growing with the square of its length; a ceiling on the
+whole password would bound that only by being a maximum every deployment has, where [the
+maximum](passwords.md#what-a-chosen-password-is-held-to) is off unless one sets it, and sign-in
+holds a password to no rule at all. Thirty marks in a row is UAX #15's own limit for a stream-safe
+text, refuses nothing a person types, and bounds the cost at every step. The stored password is
+the normalised one, so it is the one the rules are about. A second verification doubles the hashing
+of every wrong guess while nothing limits attempts, and no release holds a password hashed in
+another form: normalisation shipped before the first one. Nothing imports password hashes from
+another system, so no deployment has a reason to opt out.
 
 ### What is a chosen password held to?
 

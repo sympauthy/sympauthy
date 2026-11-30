@@ -3,9 +3,9 @@
 A password is one credential an account may hold, and the only one the person chooses themselves
 rather than being issued. This document covers the form a password is compared in, what a chosen
 password is held to, where that is checked and where it is not, and how a person who forgot theirs
-resets it from the sign-in step. How a password checked at sign-in becomes an authentication, and what the tokens it leads to
-carry, is [security](security.md); the steps a person goes through are [the interactive
-flow](interactive-flow.md).
+resets it from the sign-in step. How a password checked at sign-in becomes an authentication, and
+what the tokens it leads to carry, is [security](security.md); the steps a person goes through are
+[the interactive flow](interactive-flow.md).
 
 ## Two spellings of one text are one password
 
@@ -32,17 +32,25 @@ passwords.
 **A password holding a code point the server's Unicode version leaves unassigned is refused where
 it is chosen**, with `flow.password.unassigned_code_point` at sign-up and at the reset's choice step
 alike, and the person stays on the step. The normalisation NIST names is UAX #15's [process for
-stabilized strings](https://www.unicode.org/reports/tr15/#Normalization_Process_for_Stabilized_Strings),
-which aborts on such a code point: a later Unicode version can assign it as a combining mark
-that NFC reorders or composes with its neighbour, and a password stored today would stop matching
-its own hash once the server runs on that version. The version is the one the server's runtime
-carries, so a character newer than it — a recent emoji, most likely — is refused until the server
-runs on a version assigning it.
+stabilized
+strings](https://www.unicode.org/reports/tr15/#Normalization_Process_for_Stabilized_Strings),
+which aborts on such a code point: a later Unicode version can assign it as a combining mark that
+NFC reorders or composes with its neighbour, and a password stored today would stop matching its own
+hash once the server runs on that version. The version is the one the server's runtime carries, so
+a character newer than it — a recent emoji, most likely — is refused until the server runs on a
+version assigning it.
 
-**At sign-in, a password holding an unassigned code point matches nothing, whatever the account
-stores**, and is refused with `flow.password.sign_in.invalid`, as [every other miss
-is](telemetry.md#what-an-authorization-server-counts): the process aborts before there is anything
-to hash.
+**A password holding more than 30 combining marks in a row is refused where it is chosen**, with
+`flow.password.too_many_combining_marks` at both steps. NFC reorders a run of marks at a cost that
+grows with the square of its length, so without a limit one request would hold a thread for as long
+as its sender chose. Thirty is the limit UAX #15 sets on [a stream-safe
+text](https://www.unicode.org/reports/tr15/#Stream_Safe_Text_Format), and no writing system stacks
+that many on one letter.
+
+**At sign-in, a password refused for either reason matches nothing, whatever the account stores**,
+and is answered `flow.password.sign_in.invalid`, as [every other miss
+is](telemetry.md#what-an-authorization-server-counts): the normalisation stops before there is
+anything to hash.
 
 ## What a chosen password is held to
 
@@ -75,23 +83,23 @@ step](#a-forgotten-password) check them; signing in does not. A password already
 signing in after a deployment tightens its rules, since refusing it there would lock out a person
 who did nothing.
 
-**A blank password is refused at both steps, before anything else is asked of it.** A password absent,
-empty or of nothing but whitespace is `flow.password.sign_up.missing_password` at sign-up and
-`flow.password.reset.missing_password` at the reset. Sign-in refuses a blank password before looking
-up an account, so one accepted at sign-up would make an account whose password can never sign it in.
-Refusing whitespace alone departs from NIST, which says a verifier should accept the space
-character, for that reason. A blank password is blank in either form, so the check reads the one
-typed.
+**A blank password is refused at both steps, before anything else is asked of it.** A password
+absent, empty or of nothing but whitespace is `flow.password.sign_up.missing_password` at sign-up
+and `flow.password.reset.missing_password` at the reset. Sign-in refuses a blank password before
+looking up an account, so one accepted at sign-up would make an account whose password can never
+sign it in. Refusing whitespace alone departs from NIST, which says a verifier should accept the
+space character, for that reason. A blank password is blank in either form, so the check reads the
+one typed.
 
-**An unassigned code point is refused after a blank password and before the length rules**, at both
-steps.
+**The password's own checks run in one order at both steps**: a blank password, an unassigned code
+point, too many combining marks in a row, and the length rules.
 
 **A sign-up breaking several refusals is answered with the first of them**, in this order: an
 identifier value its claim refuses, a sign-up the audience does not allow, a missing identifier
-claim, a blank password, a password holding an unassigned code point, a password the length rules
-refuse, and a taken identifier. The password's checks come before the identifier is looked up, so a
-refused password says nothing of which accounts exist. A post repeated on a session that has already signed up creates nothing, and is answered
-before any of them but the first, which is asked as the request is read.
+claim, the password's own checks, and a taken identifier. The password's checks come before the
+identifier is looked up, so a refused password says nothing of which accounts exist. A post
+repeated on a session that has already signed up creates nothing, and is answered before any of
+them but the first, which is asked as the request is read.
 
 **A password the rules refuse is answered under the code of the rule it broke, and the person stays
 on the step.** `flow.password.too_short` and `flow.password.too_long` are the same at sign-up and at
@@ -99,8 +107,8 @@ the reset, and recoverable, as [the exception
 standard](../standards/exception-code-standard.md#the-question-that-tells-the-business-failures-apart)
 has it for something the caller can send differently. Both steps publish the rules in force as
 `password_rules`, [as codes a page words](interactive-flow.md#writing-a-step-endpoint), so a page
-can check a password before it is sent, putting it into NFC first; the sign-in step publishes none, since a page holding a
-sign-in password to them would refuse one the server still accepts.
+can check a password before it is sent, putting it into NFC first; the sign-in step publishes none,
+since a page holding a sign-in password to them would refuse one the server still accepts.
 
 ## A forgotten password
 
@@ -167,9 +175,10 @@ completing at once leave one password rather than both.
 
 **`PasswordManager.hashPassword` is how a chosen password reaches storage, and `PasswordRule` is
 what the rules are.** It refuses a blank password under the code of the step choosing it, puts the
-rest into NFC, refusing one holding an unassigned code point, holds that form to the rules and
-hashes it, so no step stores a password it did not check. `findMatchingPasswordIdOrNull` compares
-the same form at sign-in, and `normalizePasswordOrNull` is the one place either is computed. Sign-up
+rest into NFC, holds that form to the rules and hashes it, so no step stores a password it did not
+check. `findMatchingPasswordIdOrNull` compares the same form at sign-in. `NormalizedPassword` is
+that form, and the rules, the comparison and the hash take nothing else, so a password that skipped
+normalisation reaches none of them. Sign-up
 hashes before it looks the identifier up, so a taken identifier takes as long to answer as a free
 one. The configuration builds the list of rules once, in the order a password is checked against it.
 
