@@ -17,7 +17,6 @@ import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.time.LocalDateTime
 import java.time.LocalDateTime.now
-import kotlin.math.pow
 
 /**
  * Component in charge of the generation of validation code that will be sent to the end-user.
@@ -36,9 +35,6 @@ class ValidationCodeGenerator(
 
     internal val validationCodeLength: Int
         get() = advancedConfig.orThrow().validationCode.length
-
-    internal val validationCodeBound: Int
-        get() = 10.0.pow(validationCodeLength - 1).toInt()
 
     /**
      * Draw a code the [session] does not hold yet, store it for the [user] to receive through [media] at
@@ -88,12 +84,14 @@ class ValidationCodeGenerator(
         )
     }
 
+    /**
+     * Draw a code of [validationCodeLength] digits, each drawn on its own so a code is one of 10^length whatever the
+     * length, which no bound on a single draw could hold past the range of an [Int].
+     */
     internal fun generateCode(): String {
-        val code = randomGenerator.generateInt(
-            origin = 0,
-            bound = validationCodeBound
-        )
-        return code.toString().padStart(validationCodeLength, '0')
+        return (1..validationCodeLength).joinToString(separator = "") {
+            randomGenerator.generateInt(origin = 0, bound = 10).toString()
+        }
     }
 
     /**
