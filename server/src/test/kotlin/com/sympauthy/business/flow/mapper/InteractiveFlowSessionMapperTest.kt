@@ -300,6 +300,19 @@ class InteractiveFlowSessionMapperTest {
     }
 
     @Test
+    fun `toInteractiveFlowSession - carries the ui_locales in their order, a failed session included`() {
+        val uiLocales = arrayOf("fr-CA", "fr", "en")
+
+        val onGoing = mapper.toInteractiveFlowSession(entity(uiLocales = uiLocales))
+        val failed = mapper.toInteractiveFlowSession(
+            entity(uiLocales = uiLocales, errorDate = LocalDateTime.now(), errorDetailsId = "authorize.scope.invalid")
+        )
+
+        assertEquals(listOf("fr-CA", "fr", "en"), onGoing.uiLocales)
+        assertEquals(listOf("fr-CA", "fr", "en"), failed.uiLocales)
+    }
+
+    @Test
     fun `toStatus - Reads failed from the error date`() {
         val entity = entity(errorDate = LocalDateTime.now().minusMinutes(1), errorDetailsId = "some.error")
 
@@ -420,6 +433,7 @@ class InteractiveFlowSessionMapperTest {
         redirectUri: String? = null,
         redirectType: String? = null,
         returnState: String? = null,
+        uiLocales: Array<String> = emptyArray(),
         completeDate: LocalDateTime? = null,
         cancelDate: LocalDateTime? = null,
         errorDate: LocalDateTime? = null,
@@ -441,6 +455,7 @@ class InteractiveFlowSessionMapperTest {
             redirectUri = redirectUri,
             redirectType = redirectType,
             returnState = returnState,
+            uiLocales = uiLocales,
             completeDate = completeDate,
             cancelDate = cancelDate,
             errorDate = errorDate,

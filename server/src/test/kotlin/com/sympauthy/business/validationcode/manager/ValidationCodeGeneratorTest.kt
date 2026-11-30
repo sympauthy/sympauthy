@@ -48,12 +48,6 @@ class ValidationCodeGeneratorTest {
     lateinit var generator: ValidationCodeGenerator
 
     @Test
-    fun `validationCodeBound - Generate upper bound according to code length`() {
-        every { generator.validationCodeLength } returns 6
-        assertEquals(100_000, generator.validationCodeBound)
-    }
-
-    @Test
     fun `generateValidationCode - Draws another code where the session already holds the one drawn`() = runTest {
         val sessionId = UUID.randomUUID()
         val session = mockk<InteractiveFlowSession> { every { id } returns sessionId }
@@ -113,11 +107,11 @@ class ValidationCodeGeneratorTest {
     }
 
     @Test
-    fun `generateCode - Generate X digits validation code`() {
+    fun `generateCode - Draws each of the X digits from 0 to 9`() {
         every { generator.validationCodeLength } returns 6
-        every { randomGenerator.generateInt(any(), any()) } returns 345
+        every { randomGenerator.generateInt(0, 10) } returnsMany DRAWN_DIGITS
         val code = generator.generateCode()
-        assertEquals("000345", code)
+        assertEquals(DRAWN_CODE, code)
     }
 
     @Test
@@ -126,7 +120,7 @@ class ValidationCodeGeneratorTest {
         // Without the JDK's locale data, fa-IR formats in ASCII digits and this test would prove nothing.
         assumeTrue(String.format(persian, "%d", 0) != "0")
         every { generator.validationCodeLength } returns 6
-        every { randomGenerator.generateInt(any(), any()) } returns 345
+        every { randomGenerator.generateInt(0, 10) } returnsMany DRAWN_DIGITS
         val defaultLocale = Locale.getDefault()
         val displayLocale = Locale.getDefault(Locale.Category.DISPLAY)
         val formatLocale = Locale.getDefault(Locale.Category.FORMAT)
@@ -138,6 +132,11 @@ class ValidationCodeGeneratorTest {
             Locale.setDefault(Locale.Category.DISPLAY, displayLocale)
             Locale.setDefault(Locale.Category.FORMAT, formatLocale)
         }
-        assertEquals("000345", code)
+        assertEquals(DRAWN_CODE, code)
+    }
+
+    companion object {
+        private val DRAWN_DIGITS = listOf(9, 0, 0, 3, 4, 5)
+        private const val DRAWN_CODE = "900345"
     }
 }

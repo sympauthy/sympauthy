@@ -88,6 +88,7 @@ class InteractiveFlowSessionManagerTest {
         purposes = purposes,
         initiatingPurpose = initiatingPurpose,
         initiatingClientId = null,
+        uiLocales = emptyList(),
         flowId = "flow-id",
         expirationDate = LocalDateTime.now().plusHours(1),
         startedBy = null,

@@ -87,13 +87,6 @@ const val STEP_REDIRECT_URL_DESCRIPTION = "URL to send the browser to instead of
     "returns the end-user to."
 
 /**
- * The `client` a step's response names the client by. A step that may carry a `redirect_url` instead appends
- * that it is absent then too.
- */
-const val STEP_CLIENT_DESCRIPTION = "Client the interactive flow session was started for, for the page to " +
-    "name. Absent when an administrator started it, or when nothing named a client."
-
-/**
  * The `cancel_url` a step's response offers the end-user to leave the flow by. A step that may carry a
  * `redirect_url` instead appends that it is absent then too.
  */

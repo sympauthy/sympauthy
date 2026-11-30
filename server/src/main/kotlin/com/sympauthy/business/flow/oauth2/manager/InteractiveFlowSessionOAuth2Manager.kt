@@ -72,6 +72,7 @@ open class InteractiveFlowSessionOAuth2Manager(
         codeChallenge: String? = null,
         codeChallengeMethod: CodeChallengeMethod? = null,
         invitationId: UUID? = null,
+        uiLocales: List<String> = emptyList(),
         error: BusinessException? = null,
         requestError: OAuth2ErrorCode? = null
     ): InteractiveFlowSession {
@@ -81,6 +82,7 @@ open class InteractiveFlowSessionOAuth2Manager(
             purposes = listOf(InteractiveFlowPurpose.OAUTH2_AUTHORIZE),
             initiatingPurpose = InteractiveFlowPurpose.OAUTH2_AUTHORIZE,
             initiatingClientId = client?.id,
+            uiLocales = uiLocales,
             flow = flow,
             handBack = redirectUri?.let { InteractiveFlowHandBack(it, InteractiveFlowRedirectType.AUTHORIZATION_CODE) },
             error = error,

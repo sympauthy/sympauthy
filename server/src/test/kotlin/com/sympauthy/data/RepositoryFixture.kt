@@ -91,7 +91,8 @@ class RepositoryFixture(val database: Database) {
         purposes: Array<String> = arrayOf("OAUTH2_AUTHORIZE"),
         expirationDate: LocalDateTime = LocalDateTime.now().plusHours(1),
         userId: UUID? = null,
-        initiatingClientId: String? = null
+        initiatingClientId: String? = null,
+        uiLocales: Array<String> = emptyArray()
     ): InteractiveFlowSessionEntity {
         val sessions = database.bean<InteractiveFlowSessionRepository>()
         return sessions.save(
@@ -102,7 +103,8 @@ class RepositoryFixture(val database: Database) {
                 flowId = "flow",
                 expirationDate = expirationDate,
                 userId = userId,
-                initiatingClientId = initiatingClientId
+                initiatingClientId = initiatingClientId,
+                uiLocales = uiLocales
             )
         ).also { session -> deleteOnEnd { sessions.deleteById(session.id!!) } }
     }

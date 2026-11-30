@@ -57,9 +57,10 @@ that it is the purpose driving the session from the moment it is added.
 
 `InteractiveFlowSession` is the primitive, and it is sealed: its subtypes are the states a flow can
 be in, `OnGoing` and the terminal ones beside it. **It carries only flow-generic state** — what the
-engine needs to sequence purposes over it and to hand the person back where they came from, such as
-the ordered purpose list and [where it hands them back](#how-a-session-hands-the-person-back). The
-type is the authority on which fields those are.
+engine needs to sequence purposes over it and to hand the person back where they came from, and what
+frames every page the person is shown, such as the ordered purpose list, [where it hands them
+back](#how-a-session-hands-the-person-back) and [the languages the pages are shown
+in](#what-frames-every-page). The type is the authority on which fields those are.
 
 **Which purpose and which client started it are stored rather than derived**, and set once. Gates
 are put in front and follow-ups inserted at runtime, so no positional rule over the purpose list
@@ -67,6 +68,13 @@ stays correct as the chain grows; and the client sits on the attached record of 
 initiated the session, so no rule reaching for it there stays correct as purposes gain initiators.
 The client is written in the same transaction as the record it duplicates and never written again,
 which is what keeps the two from disagreeing.
+
+**The languages a client named for the pages are kept on the session too**, set once and never
+written again. They frame every page of the session, its error page among them, and a request
+refused before the person saw anything still sends them to that error page — which reads no attached
+record, so the languages cannot live on the record of the purpose whose request named them. Only an
+authorization request names them today, as [its
+`ui_locales`](oauth2-authorization.md#what-a-request-becomes).
 
 **A session has the time `auth.interactive-flow.expiration` allows, from when it starts, whatever
 purpose started it.** That bounds the whole of what a person goes through — signing in, the claims
@@ -157,6 +165,31 @@ person is still on the page. The URL never appears in a mail, and the state it c
 in every URL a flow response holds. Leaving is not a step, so a step still exposes at most two
 operations. [The design FAQ](design-faq.md#how-does-a-person-leave-a-flow) holds the shapes that
 lost.
+
+## What frames every page
+
+**What frames every page is read once, from the session's context, rather than off a step.**
+`GET /api/v1/flow/context` answers the client the session was started for and the languages it was
+started with, whatever the session has become — running, ended, expired or failed — since the error
+page needs both as much as any step does. A `state` resolving to no session is answered with an
+empty context rather than refused, so the error page draws for it as well. The context is not a
+step: it never answers a redirect, and holds no step's configuration, which stays split per step.
+
+**No step carries the client.** A page loads the context before drawing any step and names the
+client from it, so a session no client started — an enrolment an administrator asked for — names
+none on any page. A copy of the client on every step would be a second place to keep in step with
+the first; [the design FAQ](design-faq.md#how-is-a-client-named-to-a-person-and-to-an-operator)
+holds the shapes that lost.
+
+**The pages choose the language, and say it on every call.** A page is drawn in the first of the
+session's languages it translates, ahead of the browser's own, and sends that language as
+`Accept-Language` on every call to the flow API. The server picks nothing from the session's
+languages itself and renders its own text in [the locale of the
+request](../standards/i18n-standard.md#locale): only the pages know which languages they translate,
+and one choice, made by them and said on every call, is what keeps a page and the server's text on
+it in one language. A deployment running its own pages honours the languages by doing the same, and
+pages saying no `Accept-Language` of their own are answered in the browser's. [The design
+FAQ](design-faq.md#who-chooses-the-language-a-flow-is-shown-in) holds the shapes that lost.
 
 ## The engine
 
@@ -376,6 +409,8 @@ configuration fields are absent, and the client tests for the redirect first.
 **A step's response resource describes the UI and nothing else.** No sequencing, no prerequisites,
 no purpose, no OAuth2 request data. What the pages are allowed to know is what they have to render,
 because everything else is a decision the server has already made and the client must not re-make.
+[The session's context](#what-frames-every-page) is not a step, and carries the languages an
+authorization request named because choosing among them is the pages' to do.
 
 **A rule a page words is published as a code, and the page writes the sentence.** The
 `password_rules` a step choosing a password carries are each a code, the type of its value and the
@@ -387,19 +422,12 @@ the debug entries', and `PasswordRule` is the authority on both. [A claim's name
 server](../standards/i18n-standard.md#a-bundle-per-audience) because the claim is the deployment's;
 a rule is the server's own, and its code is what a page is written against.
 
-**Every step answering a `GET` names the client the session was started for**, the error page
-included, in a `client` holding its identifier and the display name the configuration gives it. A
-page can then say who is asking on any step it draws. It is absent on a session no client started,
-such as an enrollment an administrator asked for, on an error page whose `state` resolves to no
-session, and beside a redirect, like every other field.
-
 **Every step answering a `GET` carries a `cancel_url`, the error page included**, so a person can
 [leave the flow](#leaving-goes-through-this-server) from whichever page they are on. It is
 absent where there is nowhere to send them: the `state` resolves to no session, the session has
 [nowhere to hand them back](#how-a-session-hands-the-person-back), or it is an authorization that
 has already completed, whose code went to the client and to which OAuth2 defines no second answer.
-It is absent beside a redirect too, like every other field. [The design
-FAQ](design-faq.md#how-is-a-client-named-to-a-person-and-to-an-operator) holds the shapes that lost.
+It is absent beside a redirect too, like every other field.
 
 **Every URL in a flow response carries the state.** They are built through the step URI mapper,
 never assembled by hand, because a link that loses the state is a page that cannot continue the flow
@@ -432,6 +460,12 @@ way.
 flow it starts, and one page branches on `sympauthy_flow`. A deployment needing a separate page per
 flow is open: a map of flows on the client, keyed by purpose and reusing the same keys, can be added
 without changing any key the client declares today.
+
+**It does not let a flow other than an authorization name its languages.** Enrolling a second factor
+and linking a provider start with none, and their pages draw in the browser's language. A start
+request carrying `ui_locales` can be added to them without changing the session, which already keeps
+the languages whatever purpose started it. Handing the languages on to a provider the person signs
+in through is open too.
 
 **It does not record who left, or from which step.** A session's outcome and the flow metric say a
 person left; a trail of each departure belongs to an audit log nothing writes yet.

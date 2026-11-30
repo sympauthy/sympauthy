@@ -72,6 +72,9 @@ open class InteractiveFlowSessionManager(
      * client" the silent answer for every purpose after this one. It is set here and never updated — see
      * [InteractiveFlowSession.initiatingClientId].
      *
+     * [uiLocales] are the languages the start request named for the pages, already reduced to the well-formed
+     * tags among them, and empty where it named none.
+     *
      * This method is not transactional on its own so it can participate in the caller's transaction (e.g.
      * to persist an attached record atomically with the session).
      *
@@ -82,6 +85,7 @@ open class InteractiveFlowSessionManager(
         purposes: List<InteractiveFlowPurpose>,
         initiatingPurpose: InteractiveFlowPurpose,
         initiatingClientId: String?,
+        uiLocales: List<String> = emptyList(),
         flow: AuthorizationFlow? = null,
         handBack: InteractiveFlowHandBack? = null,
         error: BusinessException? = null
@@ -99,6 +103,8 @@ open class InteractiveFlowSessionManager(
             redirectUri = handBack?.uri?.toString(),
             redirectType = handBack?.type?.name,
             returnState = handBack?.returnState,
+
+            uiLocales = uiLocales.toTypedArray(),
 
             errorDate = error?.let { now },
             errorDetailsId = error?.detailsId,
@@ -315,6 +321,7 @@ open class InteractiveFlowSessionManager(
             purposes = session.purposes,
             initiatingPurpose = session.initiatingPurpose,
             initiatingClientId = session.initiatingClientId,
+            uiLocales = session.uiLocales,
             flowId = session.flowId,
             errorDate = errorDate,
             errorDetailsId = error.detailsId,
@@ -352,6 +359,7 @@ open class InteractiveFlowSessionManager(
             purposes = session.purposes,
             initiatingPurpose = session.initiatingPurpose,
             initiatingClientId = session.initiatingClientId,
+            uiLocales = session.uiLocales,
             flowId = session.flowId,
             expirationDate = session.expirationDate,
             startedBy = session.startedBy,
@@ -441,6 +449,7 @@ open class InteractiveFlowSessionManager(
             purposes = session.purposes,
             initiatingPurpose = session.initiatingPurpose,
             initiatingClientId = session.initiatingClientId,
+            uiLocales = session.uiLocales,
             flowId = session.flowId,
             expirationDate = session.expirationDate,
             startedBy = session.startedBy,

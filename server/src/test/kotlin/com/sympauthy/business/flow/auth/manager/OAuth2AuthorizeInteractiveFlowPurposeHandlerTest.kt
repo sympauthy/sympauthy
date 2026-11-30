@@ -802,6 +802,7 @@ class OAuth2AuthorizeInteractiveFlowPurposeHandlerTest {
             purposes = listOf(InteractiveFlowPurpose.OAUTH2_AUTHORIZE),
             initiatingPurpose = InteractiveFlowPurpose.OAUTH2_AUTHORIZE,
             initiatingClientId = null,
+            uiLocales = emptyList(),
             flowId = "flow-id",
             expirationDate = LocalDateTime.now().plusHours(1),
             startedBy = null,

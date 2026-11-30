@@ -19,6 +19,14 @@ person is sent to the error page, which reads the refusal off that session like 
 and an operator finds it among the sessions with the rest. The OAuth2 record is written for it too,
 holding whatever was known, so the session carries the error that explains it.
 
+**`ui_locales` is read and never refused.** The well-formed tags of OpenID Connect's `ui_locales`
+are kept on [the session](interactive-flow.md#the-session), as the client wrote them and in its
+order, for [the pages to choose a language from](interactive-flow.md#what-frames-every-page). A
+malformed tag is dropped and the request goes on, unlike every other parameter here: a language is
+a preference, and refusing one would stop a person from signing in over the wording of the pages.
+Whether a tag names a language the pages translate is theirs to decide, and the discovery document
+publishes no `ui_locales_supported`, since the server cannot know which those are.
+
 **A request object is refused, never read.** OpenID Connect Core §6 lets a client move any parameter
 of its request into a JWT, sent in `request` or behind `request_uri`, and requires a server that
 reads neither to refuse it. Serving what was left in the query would answer a request the client did

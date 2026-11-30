@@ -2,7 +2,6 @@ package com.sympauthy.api.flow
 
 import com.sympauthy.api.FLOW_SURFACE
 import com.sympauthy.api.filter.ObservedRequestFilter.Companion.OBSERVED_REQUEST
-import com.sympauthy.api.flow.mapper.ClientReferenceResourceMapper
 import com.sympauthy.api.flow.resource.MfaFlowResource
 import com.sympauthy.api.flow.resource.MfaMethodResource
 import com.sympauthy.api.flow.util.FLOW_QUERY_STATE_UNAUTHORIZED_DESCRIPTION
@@ -31,7 +30,6 @@ import jakarta.inject.Inject
 class MfaChallengeController(
     @Inject private val mfaChallengeManager: InteractiveFlowSessionMfaChallengeManager,
     @Inject private val stepUriMapper: InteractiveFlowStepUriMapper,
-    @Inject private val clientMapper: ClientReferenceResourceMapper,
     @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil
 ) {
 
@@ -73,7 +71,6 @@ class MfaChallengeController(
                                 redirectUrl = stepUriMapper.toRedirectUri(session, flow, it.step).toString()
                             )
                         },
-                        client = clientMapper.toResourceOrNull(session),
                         cancelUrl = stepUriMapper.getCancelUriOrNull(session, authentication.stateOrNull)?.toString()
                     )
                 }

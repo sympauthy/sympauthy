@@ -2,7 +2,6 @@ package com.sympauthy.api.flow.resource
 
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.sympauthy.api.flow.util.STEP_CANCEL_URL_DESCRIPTION
-import com.sympauthy.api.flow.util.STEP_CLIENT_DESCRIPTION
 import com.sympauthy.api.flow.util.STEP_URL_STATE_DESCRIPTION
 import io.micronaut.serde.annotation.Serdeable
 import io.swagger.v3.oas.annotations.media.Schema
@@ -23,11 +22,6 @@ data class MfaFlowResource(
         description = "MFA methods the end-user can choose between. Absent when `redirect_url` is present."
     )
     val methods: List<MfaMethodResource>? = null,
-    @get:Schema(
-        description = STEP_CLIENT_DESCRIPTION + " Absent too when `redirect_url` is present."
-    )
-    @get:JsonProperty("client")
-    val client: ClientReferenceResource? = null,
     @get:Schema(
         name = "cancel_url",
         description = STEP_CANCEL_URL_DESCRIPTION + " Absent too when `redirect_url` is present."

@@ -4,7 +4,6 @@ import com.sympauthy.api.FLOW_SURFACE
 import com.sympauthy.api.filter.ObservedRequestFilter.Companion.OBSERVED_REQUEST
 import com.sympauthy.api.flow.ProvidersController.Companion.FLOW_PROVIDER_AUTHORIZE_ENDPOINT
 import com.sympauthy.api.flow.ProvidersController.Companion.FLOW_PROVIDER_ENDPOINTS
-import com.sympauthy.api.flow.mapper.ClientReferenceResourceMapper
 import com.sympauthy.api.flow.mapper.CollectableClaimResourceMapper
 import com.sympauthy.api.flow.resource.LinkProviderReferenceResource
 import com.sympauthy.api.flow.resource.PasswordResource
@@ -78,7 +77,6 @@ class SignInController(
     @Inject private val userManager: UserManager,
     @Inject private val stepUriMapper: InteractiveFlowStepUriMapper,
     @Inject private val collectableClaimResourceMapper: CollectableClaimResourceMapper,
-    @Inject private val clientMapper: ClientReferenceResourceMapper,
     @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil,
     @Inject private val uncheckedUrlsConfig: UrlsConfig
 ) {
@@ -207,7 +205,6 @@ class SignInController(
             linkProvider = reauthUser?.let { getLinkProviderOrNull(session, enabledProviders) },
             signUpRedirectUrl = signUpRedirectUrl,
             resetPasswordRedirectUrl = resetPasswordRedirectUrl,
-            client = clientMapper.toResourceOrNull(session),
             cancelUrl = stepUriMapper.getCancelUriOrNull(session, state)?.toString()
         )
     }

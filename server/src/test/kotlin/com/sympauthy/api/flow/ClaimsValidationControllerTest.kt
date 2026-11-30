@@ -2,7 +2,6 @@ package com.sympauthy.api.flow
 
 import com.sympauthy.api.exception.LocalizedHttpException
 import com.sympauthy.api.flow.mapper.ClaimsValidationFlowResultResourceMapper
-import com.sympauthy.api.flow.mapper.ClientReferenceResourceMapper
 import com.sympauthy.api.flow.resource.ClaimValidationInputResource
 import com.sympauthy.api.flow.resource.ClaimsValidationFlowResource
 import com.sympauthy.api.flow.resource.ResendClaimsValidationCodeResultResource
@@ -47,9 +46,6 @@ class ClaimsValidationControllerTest {
     lateinit var resourceMapper: ClaimsValidationFlowResultResourceMapper
 
     @MockK
-    lateinit var clientMapper: ClientReferenceResourceMapper
-
-    @MockK
     lateinit var stepUriMapper: InteractiveFlowStepUriMapper
 
     private val controller by lazy {
@@ -57,7 +53,6 @@ class ClaimsValidationControllerTest {
             claimValidationManager,
             interactiveAuthFlowSessionControllerUtil,
             resourceMapper,
-            clientMapper,
             stepUriMapper
         )
     }

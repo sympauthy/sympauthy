@@ -1,6 +1,5 @@
 package com.sympauthy.api.flow
 
-import com.sympauthy.api.flow.mapper.ClientReferenceResourceMapper
 import com.sympauthy.api.flow.mapper.CollectableClaimResourceMapper
 import com.sympauthy.api.flow.mapper.PasswordRuleResourceMapper
 import com.sympauthy.api.flow.resource.PasswordRuleResource
@@ -62,16 +61,13 @@ class SignUpControllerTest {
     lateinit var collectableClaimResourceMapper: CollectableClaimResourceMapper
 
     @MockK
-    lateinit var clientMapper: ClientReferenceResourceMapper
-
-    @MockK
     lateinit var interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil
 
     private val controller by lazy {
         SignUpController(
             claimManager, passwordFlowManager, passwordManager, interactiveAuthFlowSessionManager, oauth2Manager,
             stepUriMapper, collectedClaimUpdateMapper, collectableClaimResourceMapper, PasswordRuleResourceMapper(),
-            clientMapper, interactiveAuthFlowSessionControllerUtil
+            interactiveAuthFlowSessionControllerUtil
         )
     }
 
@@ -92,7 +88,6 @@ class SignUpControllerTest {
             mockk<InteractiveFlowSessionOAuth2> { every { invitationId } returns null }
         coEvery { stepUriMapper.getSignInRedirectUri(session, flow) } returns
             URI.create("https://flow.example.com/sign-in?state=encoded-state")
-        coEvery { clientMapper.toResourceOrNull(session) } returns null
         coEvery { stepUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
         coEvery {
             interactiveAuthFlowSessionControllerUtil

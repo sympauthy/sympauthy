@@ -2,7 +2,6 @@ package com.sympauthy.api.flow
 
 import com.sympauthy.api.FLOW_SURFACE
 import com.sympauthy.api.filter.ObservedRequestFilter.Companion.OBSERVED_REQUEST
-import com.sympauthy.api.flow.mapper.ClientReferenceResourceMapper
 import com.sympauthy.api.flow.mapper.CollectableClaimResourceMapper
 import com.sympauthy.api.flow.mapper.PasswordRuleResourceMapper
 import com.sympauthy.api.flow.resource.ResendResetPasswordCodeResultResource
@@ -57,7 +56,6 @@ class ResetPasswordController(
     @Inject private val passwordResetManager: InteractiveFlowSessionPasswordResetManager,
     @Inject private val passwordManager: PasswordManager,
     @Inject private val collectableClaimResourceMapper: CollectableClaimResourceMapper,
-    @Inject private val clientMapper: ClientReferenceResourceMapper,
     @Inject private val passwordRuleMapper: PasswordRuleResourceMapper,
     @Inject private val stepUriMapper: InteractiveFlowStepUriMapper,
     @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil
@@ -97,7 +95,6 @@ class ResetPasswordController(
                         identifierClaims = collectableClaimResourceMapper.toResources(
                             claimManager.listIdentifierClaims(), locale
                         ),
-                        client = clientMapper.toResourceOrNull(session),
                         cancelUrl = stepUriMapper.getCancelUriOrNull(session, state)?.toString()
                     )
                 } else null
@@ -174,7 +171,6 @@ class ResetPasswordController(
                         ResetPasswordValidationFlowResource(
                             login = it.login,
                             resendDate = passwordResetFlowManager.getResendDate(it),
-                            client = clientMapper.toResourceOrNull(session),
                             cancelUrl = stepUriMapper.getCancelUriOrNull(session, state)?.toString()
                         )
                     }
@@ -292,7 +288,6 @@ class ResetPasswordController(
                         ResetPasswordChoiceFlowResource(
                             login = it.login,
                             passwordRules = passwordRuleMapper.toResources(passwordManager.getPasswordRules()),
-                            client = clientMapper.toResourceOrNull(session),
                             cancelUrl = stepUriMapper.getCancelUriOrNull(session, state)?.toString()
                         )
                     }

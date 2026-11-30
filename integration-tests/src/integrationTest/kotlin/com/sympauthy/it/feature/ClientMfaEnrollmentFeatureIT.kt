@@ -49,11 +49,14 @@ class ClientMfaEnrollmentFeatureIT : AbstractSympauthyIT() {
         withEnrollmentContainer(database) { sympauthy, registry ->
             val returnUri = mfaEnrollmentReturnUri(registry)
             val enrollment = startEnrollment(sympauthy, registry)
+            val context = withApiClient(sympauthy, state = enrollment.state) { ctx ->
+                ctx.getBean(FlowApi::class.java).getContext().block()
+            }
+            assertEquals(clientId, context?.client?.id, "the context should name the client that started it")
 
             val flow = registry.newFlow()
                 .withConfirmHandler { resource ->
                     assertEquals("enroll_mfa", resource.action(), "confirm should describe the action")
-                    assertEquals(clientId, resource.client()?.id(), "confirm should name the client that started it")
                     ConfirmDecision.CONFIRM
                 }
                 .withTotpEnrollmentHandler { data -> Totp.code(data.secret()) }

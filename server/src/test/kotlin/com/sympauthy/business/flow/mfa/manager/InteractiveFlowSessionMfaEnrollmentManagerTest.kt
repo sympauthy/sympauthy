@@ -143,7 +143,7 @@ class InteractiveFlowSessionMfaEnrollmentManagerTest {
             },
         )
 
-        coVerify(exactly = 0) { sessionManager.newSession(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { sessionManager.newSession(any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Test

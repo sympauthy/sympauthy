@@ -23,6 +23,10 @@ data class UncheckedAuthorizationRequest(
      */
     val claims: String?,
     /**
+     * The `ui_locales` parameter, OpenID Connect Core §3.1.2.1: language tags separated by spaces.
+     */
+    val uiLocales: String?,
+    /**
      * The request object the `request` parameter carries, OpenID Connect Core §6.1.
      */
     val requestObject: String?,
