@@ -88,6 +88,7 @@ class ValidationCodeRepositoryTest {
         assertEquals(userId, stored!!.userId)
         assertEquals("EMAIL", stored.media)
         assertArrayEquals(arrayOf("EMAIL_CLAIM", "RESET_PASSWORD"), stored.reasons)
+        assertEquals("person@example.test", stored.recipient)
         assertEquals(BASE_DATE, stored.creationDate)
         assertEquals(BASE_DATE.plusMinutes(1), stored.resendDate)
         assertEquals(BASE_DATE.plusMinutes(10), stored.expirationDate)
@@ -177,6 +178,7 @@ class ValidationCodeRepositoryTest {
             userId = userId,
             media = "EMAIL",
             reasons = arrayOf("EMAIL_CLAIM", "RESET_PASSWORD"),
+            recipient = "person@example.test",
             sessionId = sessionId,
             creationDate = BASE_DATE,
             resendDate = resendDate,
@@ -198,6 +200,7 @@ class ValidationCodeRepositoryTest {
                 userId = userId,
                 media = media,
                 reasons = reasons,
+                recipient = "person@example.test",
                 sessionId = sessionId,
                 creationDate = BASE_DATE,
                 resendDate = null,

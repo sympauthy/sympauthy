@@ -14,6 +14,7 @@ class ValidationCodeEntity(
     val userId: UUID,
     val media: String,
     val reasons: Array<String>,
+    val recipient: String,
     val sessionId: UUID,
 
     val creationDate: LocalDateTime,

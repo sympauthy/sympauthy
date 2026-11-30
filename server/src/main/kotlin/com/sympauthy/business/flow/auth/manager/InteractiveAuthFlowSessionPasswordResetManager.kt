@@ -377,6 +377,7 @@ open class InteractiveAuthFlowSessionPasswordResetManager(
             user = user,
             session = session,
             media = ValidationCodeMedia.EMAIL,
+            recipient = address,
             reasons = listOf(ValidationCodeReason.RESET_PASSWORD)
         )
         return ResetMail.Code(address, code, user.id)

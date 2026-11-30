@@ -139,12 +139,29 @@ class CollectedClaimRepositoryTest {
         val id = saveClaim(userId, "email", aliceEmail, verified = null)
         val verifiedAt = BASE_DATE.plusDays(1)
 
-        claims.updateClaimsToVerified(userId, "email", verifiedAt)
+        val verified = claims.updateClaimsToVerified(userId, "email", encoded(aliceEmail)!!, verifiedAt)
 
+        assertEquals(1, verified)
         val stored = claims.findById(id)
         assertEquals(true, stored?.verified)
         assertEquals(verifiedAt, stored?.verificationDate)
     }
+
+    @ParameterizedTest
+    @EnumSource(Database::class)
+    fun `updateClaimsToVerified - Leaves a claim holding another value alone`(database: Database) =
+        withFixture(database) {
+            val claims = repository<CollectedClaimRepository>()
+            val userId = newUser()
+            val id = saveClaim(userId, "email", aliceEmail, verified = null)
+
+            val verified = claims.updateClaimsToVerified(userId, "email", encoded(bobEmail)!!, BASE_DATE.plusDays(1))
+
+            assertEquals(0, verified)
+            val stored = claims.findById(id)!!
+            assertNull(stored.verified)
+            assertNull(stored.verificationDate)
+        }
 
     /**
      * The `CASE WHEN verified IS TRUE` is the whole point of the statement: a second verification must
@@ -159,8 +176,8 @@ class CollectedClaimRepositoryTest {
             val id = saveClaim(userId, "email", aliceEmail, verified = null)
             val firstVerification = BASE_DATE.plusDays(1)
 
-            claims.updateClaimsToVerified(userId, "email", firstVerification)
-            claims.updateClaimsToVerified(userId, "email", BASE_DATE.plusDays(5))
+            claims.updateClaimsToVerified(userId, "email", encoded(aliceEmail)!!, firstVerification)
+            claims.updateClaimsToVerified(userId, "email", encoded(aliceEmail)!!, BASE_DATE.plusDays(5))
 
             val stored = claims.findById(id)
             assertEquals(true, stored?.verified)
@@ -176,7 +193,7 @@ class CollectedClaimRepositoryTest {
             saveClaim(userId, "email", aliceEmail, verified = null)
             val untouched = saveClaim(userId, "name", aliceName, verified = null)
 
-            claims.updateClaimsToVerified(userId, "email", BASE_DATE.plusDays(1))
+            claims.updateClaimsToVerified(userId, "email", encoded(aliceEmail)!!, BASE_DATE.plusDays(1))
 
             val stored = claims.findById(untouched)!!
             assertNull(stored.verified)

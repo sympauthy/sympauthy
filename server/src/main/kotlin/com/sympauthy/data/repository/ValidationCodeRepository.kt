@@ -31,6 +31,7 @@ interface ValidationCodeRepository : CoroutineCrudRepository<ValidationCodeEntit
         userId: UUID,
         media: String,
         reasons: Array<String>,
+        recipient: String,
         sessionId: UUID,
         creationDate: LocalDateTime,
         resendDate: LocalDateTime?,

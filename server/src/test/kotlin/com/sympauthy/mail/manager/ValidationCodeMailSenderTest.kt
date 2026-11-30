@@ -1,6 +1,5 @@
 package com.sympauthy.mail.manager
 
-import com.sympauthy.business.claim.model.CollectedClaim
 import com.sympauthy.business.validationcode.model.ValidationCode
 import com.sympauthy.business.validationcode.model.ValidationCodeMedia.EMAIL
 import com.sympauthy.business.validationcode.model.ValidationCodeReason.EMAIL_CLAIM
@@ -19,21 +18,18 @@ class ValidationCodeMailSenderTest {
 
     private val sender = ValidationCodeMailSender(mailQueue, mockk())
 
-    private val claim = mockk<CollectedClaim> {
-        every { this@mockk.claim.id } returns EMAIL.claim
-        every { value } returns "person@example.com"
-    }
-
     @Test
-    fun `sendValidationCode - Sends the claim validation mail for an email claim`() = runTest {
+    fun `sendValidationCode - Sends the claim validation mail to the code's recipient`() = runTest {
         val code = mockk<ValidationCode> {
             every { this@mockk.code } returns "123456"
+            every { media } returns EMAIL
+            every { recipient } returns "person@example.com"
             every { reasons } returns listOf(EMAIL_CLAIM)
             every { expirationDate } returns LocalDateTime.now().plusMinutes(5)
         }
         coEvery { mailQueue.send(any(), any(), any(), any(), any()) } returns Unit
 
-        sender.sendValidationCode(mockk(), claim, code)
+        sender.sendValidationCode(mockk(), code)
 
         coVerify {
             mailQueue.send(

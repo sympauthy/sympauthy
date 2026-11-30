@@ -24,6 +24,7 @@ class ValidationCodeMapper {
             userId = entity.userId,
             media = toValidationCodeMedia(entity.media),
             reasons = entity.reasons.map(::toValidationCodeReason),
+            recipient = entity.recipient,
             sessionId = entity.sessionId,
             creationDate = entity.creationDate,
             resendDate = entity.resendDate,

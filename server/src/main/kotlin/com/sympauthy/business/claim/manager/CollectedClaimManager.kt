@@ -358,19 +358,27 @@ open class CollectedClaimManager(
     }
 
     /**
-     * Mark the [claims] collected from the [user] validated.
+     * Mark the [claims] collected from the [user] verified where each still holds [value], and return whether one
+     * did.
+     *
+     * [value] is the one a code reached. A claim written since holds a value nothing proved, and is left
+     * unverified, as `docs/design/claims.md` has a verification be the value's.
      */
-    suspend fun validateClaims(
+    suspend fun markClaimsVerified(
         user: User,
-        claims: List<EnabledClaim>
-    ) {
+        claims: List<EnabledClaim>,
+        value: String
+    ): Boolean {
         val verificationDate = LocalDateTime.now()
-        claims.map(Claim::id).forEach {
+        // !! because a value that is not null never writes as null.
+        val storedValue = claimValueMapper.toEntity(value)!!
+        return claims.map(Claim::id).sumOf {
             collectedClaimRepository.updateClaimsToVerified(
                 userId = user.id,
                 claim = it,
+                value = storedValue,
                 verificationDate = verificationDate
             )
-        }
+        } > 0
     }
 }

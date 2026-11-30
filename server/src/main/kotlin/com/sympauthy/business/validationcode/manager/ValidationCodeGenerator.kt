@@ -41,8 +41,8 @@ class ValidationCodeGenerator(
         get() = 10.0.pow(validationCodeLength - 1).toInt()
 
     /**
-     * Draw a code the [session] does not hold yet, store it for the [user] to receive through [media] for the
-     * [reasons], and return it.
+     * Draw a code the [session] does not hold yet, store it for the [user] to receive through [media] at
+     * [recipient] for the [reasons], and return it.
      *
      * A draw the session already holds is answered with another, up to [MAX_ATTEMPTS] of them, and stores nothing,
      * so a caller may hold a transaction open around this. Once every draw was held, it throws
@@ -52,6 +52,7 @@ class ValidationCodeGenerator(
         user: User,
         session: InteractiveFlowSession,
         media: ValidationCodeMedia,
+        recipient: String,
         reasons: List<ValidationCodeReason>
     ): ValidationCode {
         val creationDate = now()
@@ -68,6 +69,7 @@ class ValidationCodeGenerator(
                 userId = user.id,
                 media = media.name,
                 reasons = reasons.map(ValidationCodeReason::name).toTypedArray(),
+                recipient = recipient,
                 sessionId = session.id,
                 creationDate = creationDate,
                 resendDate = resendDate,

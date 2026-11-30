@@ -1,6 +1,5 @@
 package com.sympauthy.business.validationcode.manager
 
-import com.sympauthy.business.claim.model.CollectedClaim
 import com.sympauthy.business.user.model.User
 import com.sympauthy.business.validationcode.model.ValidationCode
 import com.sympauthy.business.validationcode.model.ValidationCodeMedia
@@ -26,14 +25,13 @@ interface ValidationCodeMediaSender {
     val enabled: Boolean
 
     /**
-     * Send the [validationCode] to the [user].
+     * Send the [validationCode] to the [user], at its [ValidationCode.recipient].
      *
      * Depending on the implementation, this method may queue the sending and return immediately. A message queued
      * is written in the transaction the caller runs in, and leaves only once it has committed.
      */
     suspend fun sendValidationCode(
         user: User,
-        collectedClaim: CollectedClaim,
         validationCode: ValidationCode
     )
 }

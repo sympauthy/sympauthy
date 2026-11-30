@@ -31,9 +31,9 @@ interface H2ValidationCodeRepository : ValidationCodeRepository {
         ) AS drawn
         ON held.session_id = drawn.session_id AND held.code = drawn.code
         WHEN NOT MATCHED THEN INSERT
-            (code, user_id, media, reasons, session_id, creation_date, resend_date, expiration_date)
-            VALUES (drawn.code, :userId, :media, :reasons, drawn.session_id, :creationDate, :resendDate,
-                    :expirationDate)
+            (code, user_id, media, reasons, recipient, session_id, creation_date, resend_date, expiration_date)
+            VALUES (drawn.code, :userId, :media, :reasons, :recipient, drawn.session_id, :creationDate,
+                    :resendDate, :expirationDate)
         """,
         readOnly = false
     )
@@ -42,6 +42,7 @@ interface H2ValidationCodeRepository : ValidationCodeRepository {
         userId: UUID,
         media: String,
         @TypeDef(type = DataType.STRING_ARRAY) reasons: Array<String>,
+        recipient: String,
         sessionId: UUID,
         creationDate: LocalDateTime,
         resendDate: LocalDateTime?,

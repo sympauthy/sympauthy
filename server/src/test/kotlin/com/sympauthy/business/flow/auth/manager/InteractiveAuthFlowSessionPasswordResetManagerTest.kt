@@ -175,6 +175,7 @@ class InteractiveAuthFlowSessionPasswordResetManagerTest {
             userId = userId,
             media = ValidationCodeMedia.EMAIL,
             reasons = listOf(ValidationCodeReason.RESET_PASSWORD),
+            recipient = address,
             sessionId = sessionId,
             creationDate = LocalDateTime.now(),
             resendDate = null,
@@ -239,7 +240,7 @@ class InteractiveAuthFlowSessionPasswordResetManagerTest {
         val sent = code("482913")
         coEvery {
             validationCodeGenerator.generateValidationCode(
-                user, gated, ValidationCodeMedia.EMAIL, listOf(ValidationCodeReason.RESET_PASSWORD)
+                user, gated, ValidationCodeMedia.EMAIL, address, listOf(ValidationCodeReason.RESET_PASSWORD)
             )
         } returns sent
         expectGateAndRecord(sentTo = userId)
@@ -248,7 +249,7 @@ class InteractiveAuthFlowSessionPasswordResetManagerTest {
 
         coVerifyOrder {
             validationCodeGenerator.generateValidationCode(
-                user, gated, ValidationCodeMedia.EMAIL, listOf(ValidationCodeReason.RESET_PASSWORD)
+                user, gated, ValidationCodeMedia.EMAIL, address, listOf(ValidationCodeReason.RESET_PASSWORD)
             )
             passwordResetManager.savePasswordReset(gated, login, userId, any())
             messageSender.sendCode(address, sent)
@@ -261,7 +262,9 @@ class InteractiveAuthFlowSessionPasswordResetManagerTest {
         loginResolvesTo(user)
         coEvery { collectedClaimManager.findVerifiedEmailOrNull(userId) } returns address
         coEvery { passwordManager.hasPassword(user, includesExpired = true) } returns true
-        coEvery { validationCodeGenerator.generateValidationCode(any(), any(), any(), any()) } returns code("482913")
+        coEvery {
+            validationCodeGenerator.generateValidationCode(any(), any(), any(), any(), any())
+        } returns code("482913")
         coEvery {
             sessionManager.insertPurposeBefore(
                 session, InteractiveFlowPurpose.PASSWORD_RESET, InteractiveFlowPurpose.OAUTH2_AUTHORIZE
@@ -318,7 +321,7 @@ class InteractiveAuthFlowSessionPasswordResetManagerTest {
         manager.requestCode(session, flow, login)
 
         coVerify { messageSender.sendNoPassword(address, listOf("Google")) }
-        coVerify(exactly = 0) { validationCodeGenerator.generateValidationCode(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { validationCodeGenerator.generateValidationCode(any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -371,7 +374,7 @@ class InteractiveAuthFlowSessionPasswordResetManagerTest {
             assertSame(gated, manager.requestCode(session, flow, login))
 
             coVerify(exactly = 0) { passwordResetManager.savePasswordReset(any(), any(), any(), any()) }
-            coVerify(exactly = 0) { validationCodeGenerator.generateValidationCode(any(), any(), any(), any()) }
+            coVerify(exactly = 0) { validationCodeGenerator.generateValidationCode(any(), any(), any(), any(), any()) }
             coVerify(exactly = 0) { messageSender.sendCode(any(), any()) }
         }
 

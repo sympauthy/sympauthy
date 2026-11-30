@@ -10,7 +10,6 @@ import com.sympauthy.business.validationcode.model.ValidationCode
 import com.sympauthy.business.validationcode.model.ValidationCodeMedia
 import com.sympauthy.business.validationcode.model.ValidationCodeReason
 import com.sympauthy.data.repository.ValidationCodeRepository
-import com.sympauthy.exception.localizedExceptionOf
 import io.micronaut.transaction.annotation.Transactional
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
@@ -69,16 +68,17 @@ open class ValidationCodeManager(
     }
 
     /**
-     * Return the latest [ValidationCode] generated during the [session], sent using the provided [media] for one of
-     * the provided [reasons].
+     * Return the latest [ValidationCode] generated during the [session], sent using the provided [media] to the
+     * [recipient], or to any value where it is null, for one of the provided [reasons].
      *
      * A session sends codes through one media for more than one purpose, and to more than one account: a reset
      * sends its own to whichever account it was asked for. A code sent for another reason says nothing of whether
-     * one was sent for these.
+     * one was sent for these, and a code sent to another value says nothing of whether one reached this one.
      */
     internal suspend fun findLatestCodeSentByMediaDuringSession(
         session: InteractiveFlowSession,
         media: ValidationCodeMedia,
+        recipient: String?,
         reasons: List<ValidationCodeReason>,
         includesExpired: Boolean = false
     ): ValidationCode? {
@@ -86,8 +86,21 @@ open class ValidationCodeManager(
             session = session,
             media = media,
             includesExpired = includesExpired
-        ).filter { code -> code.reasons.any(reasons::contains) }
+        ).filter { code -> (recipient == null || code.recipient == recipient) && code.reasons.any(reasons::contains) }
             .maxByOrNull(ValidationCode::creationDate)
+    }
+
+    /**
+     * Return the value of [collectedClaims] a code sent through [media] goes to, or null where its claim holds none.
+     */
+    fun getRecipientOrNull(
+        media: ValidationCodeMedia,
+        collectedClaims: List<CollectedClaim>
+    ): String? {
+        return collectedClaims.firstOrNull { it.claim.id == media.claim }
+            ?.value
+            ?.toString()
+            ?.takeIf(String::isNotBlank)
     }
 
     /**
@@ -132,16 +145,15 @@ open class ValidationCodeManager(
             validationCodeGenerator.generateValidationCode(
                 user = user,
                 media = media,
+                recipient = senderByMediaMap[media]!!.recipient, // !! because it should never happen.
                 reasons = reasons,
                 session = session
             )
         }
 
         codes.forEach {
-            val sender = senderByMediaMap[it.media]!! // !! because it should never happen.
-            sender.sender.sendValidationCode(
+            senderByMediaMap[it.media]!!.sender.sendValidationCode(
                 user = user,
-                collectedClaim = sender.collectedClaim,
                 validationCode = it
             )
         }
@@ -184,25 +196,21 @@ open class ValidationCodeManager(
             )
         }
 
+        val sender = getSenderByMediaMap(
+            medias = setOf(validationCode.media),
+            collectedClaims = collectedClaims
+        ).getValue(validationCode.media)
+
+        // To the value the claim holds now, which a value written since the code was sent makes another one.
         val newValidationCode = validationCodeGenerator.generateValidationCode(
             user = user,
             media = validationCode.media,
+            recipient = sender.recipient,
             reasons = validationCode.reasons,
             session = session
         )
-
-        val senderByMediaMap = getSenderByMediaMap(
-            medias = setOf(validationCode.media),
-            collectedClaims = collectedClaims
-        )
-
-        val sender = senderByMediaMap[newValidationCode.media] ?: throw localizedExceptionOf(
-            "validationcode.missing_sender",
-            "media" to newValidationCode.media.name
-        )
         sender.sender.sendValidationCode(
             user = user,
-            collectedClaim = sender.collectedClaim,
             validationCode = newValidationCode
         )
         return RefreshResult(
@@ -219,17 +227,23 @@ open class ValidationCodeManager(
         return validationCode.expired || validationCode.resendDate?.isBefore(LocalDateTime.now()) == true
     }
 
+    /**
+     * Return, for each of the [medias], the sender enabled for it and the value of [collectedClaims] it sends to.
+     *
+     * Throws `validationcode.missing_sender` where no sender is enabled for a media, and
+     * `validationcode.missing_claim` where the claim a media sends to holds no value.
+     */
     internal fun getSenderByMediaMap(
         medias: Set<ValidationCodeMedia>,
         collectedClaims: List<CollectedClaim>
-    ): Map<ValidationCodeMedia, SenderClaimTuple> {
+    ): Map<ValidationCodeMedia, SenderRecipientTuple> {
         return medias.associateWith { media ->
             val sender = senders.firstOrNull { it.media == media && it.enabled }
                 ?: throw businessExceptionOf(
                     detailsId = "validationcode.missing_sender",
                     values = arrayOf("media" to media.name)
                 )
-            val claim = collectedClaims.firstOrNull { it.claim.id == media.claim }
+            val recipient = getRecipientOrNull(media, collectedClaims)
                 ?: throw businessExceptionOf(
                     detailsId = "validationcode.missing_claim",
                     values = arrayOf(
@@ -237,10 +251,10 @@ open class ValidationCodeManager(
                         "claim" to media.claim
                     )
                 )
-            SenderClaimTuple(
+            SenderRecipientTuple(
                 media = media,
                 sender = sender,
-                collectedClaim = claim
+                recipient = recipient
             )
         }
     }
@@ -253,10 +267,10 @@ open class ValidationCodeManager(
             .let { validationCodeRepository.deleteByIds(it) }
     }
 
-    internal data class SenderClaimTuple(
+    internal data class SenderRecipientTuple(
         val media: ValidationCodeMedia,
         val sender: ValidationCodeMediaSender,
-        val collectedClaim: CollectedClaim
+        val recipient: String
     )
 
     data class RefreshResult(

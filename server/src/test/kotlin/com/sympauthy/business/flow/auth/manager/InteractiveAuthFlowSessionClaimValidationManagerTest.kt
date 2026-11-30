@@ -20,6 +20,7 @@ import com.sympauthy.business.validationcode.model.ValidationCodeReason.EMAIL_CL
 import com.sympauthy.business.validationcode.model.ValidationCodeReason.PHONE_NUMBER_CLAIM
 import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK
@@ -164,166 +165,119 @@ class InteractiveAuthFlowSessionClaimValidationManagerTest {
     }
 
     @Test
-    fun `getOrSendValidationCodes - Send code to media`() = runTest {
-        val userId = UUID.randomUUID()
-        val user = mockk<User> {
-            every { id } returns userId
-        }
-        val consentedScopes = listOf("openid", "profile")
+    fun `getOrSendValidationCode - Send code to media`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
-        val oauth2 = mockk<InteractiveFlowSessionOAuth2> {
-            every { this@mockk.consentedScopes } returns consentedScopes
-        }
-        val media = EMAIL
+        val user = user()
         val collectedClaims = listOf(mockk<CollectedClaim>())
         val reasons = listOf(EMAIL_CLAIM)
         val validationCode = mockk<ValidationCode>()
 
-        coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
-        coEvery { oauth2Manager.getClient(oauth2) } returns client
-        coEvery {
-            consentAwareCollectedClaimManager.findByUserIdAndCollectedInFlow(
-                userId, client, consentedScopes
-            )
-        } returns collectedClaims
-        every {
-            manager.getReasonsToSendValidationCode(audience, collectedClaims)
-        } returns reasons
-        coEvery {
-            validationCodeManager.findLatestCodeSentByMediaDuringSession(
-                session = session,
-                media = media,
-                reasons = listOf(EMAIL_CLAIM, PHONE_NUMBER_CLAIM),
-                includesExpired = true,
-            )
-        } returns null
+        stubCollectedClaims(session, user.id, collectedClaims)
+        every { manager.getReasonsToSendValidationCode(audience, collectedClaims) } returns reasons
+        stubLatestCodes(session, collectedClaims, sentToValue = null, sentToAny = null)
         coEvery {
             validationCodeManager.queueRequiredValidationCodes(
                 user = user,
                 session = session,
-                collectedClaims = any(),
+                collectedClaims = collectedClaims,
                 reasons = reasons,
             )
         } returns listOf(validationCode)
 
-        val result = manager.getOrSendValidationCode(
-            session = session,
-            user = user,
-            media = media,
-        )
+        val result = manager.getOrSendValidationCode(session = session, user = user, media = EMAIL)
 
         assertSame(validationCode, result)
     }
 
     @Test
-    fun `getOrSendValidationCodes - Return existing code`() = runTest {
-        val userId = UUID.randomUUID()
-        val user = mockk<User> {
-            every { id } returns userId
-        }
-        val consentedScopes = listOf("openid", "profile")
+    fun `getOrSendValidationCode - Return the code sent to the value the claim holds`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
-        val oauth2 = mockk<InteractiveFlowSessionOAuth2> {
-            every { this@mockk.consentedScopes } returns consentedScopes
-        }
-        val media = EMAIL
+        val user = user()
         val collectedClaims = listOf(mockk<CollectedClaim>())
-        val existingValidationCode = mockk<ValidationCode> {
-        }
+        val existingValidationCode = mockk<ValidationCode>()
 
-        coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
-        coEvery { oauth2Manager.getClient(oauth2) } returns client
-        coEvery {
-            consentAwareCollectedClaimManager.findByUserIdAndCollectedInFlow(
-                userId, client, consentedScopes
-            )
-        } returns collectedClaims
-        every {
-            manager.getReasonsToSendValidationCode(audience, collectedClaims)
-        } returns listOf(EMAIL_CLAIM)
-        coEvery {
-            validationCodeManager.findLatestCodeSentByMediaDuringSession(
-                session = session,
-                media = media,
-                reasons = listOf(EMAIL_CLAIM, PHONE_NUMBER_CLAIM),
-                includesExpired = true,
-            )
-        } returns existingValidationCode
+        stubCollectedClaims(session, user.id, collectedClaims)
+        every { manager.getReasonsToSendValidationCode(audience, collectedClaims) } returns listOf(EMAIL_CLAIM)
+        stubLatestCodes(session, collectedClaims, sentToValue = existingValidationCode, sentToAny = mockk())
 
-        val result = manager.getOrSendValidationCode(
-            session = session,
-            user = user,
-            media = media,
-        )
+        val result = manager.getOrSendValidationCode(session = session, user = user, media = EMAIL)
 
-        assertEquals(existingValidationCode, result)
+        assertSame(existingValidationCode, result)
+        coVerify(exactly = 0) { validationCodeManager.queueRequiredValidationCodes(any(), any(), any(), any()) }
     }
 
     @Test
-    fun `getOrSendValidationCodes - Return null if no reason to send code to media`() = runTest {
-        val userId = UUID.randomUUID()
-        val user = mockk<User> {
-            every { id } returns userId
-        }
-        val consentedScopes = listOf("openid", "profile")
+    fun `getOrSendValidationCode - Return the code sent to another value until it can be refreshed`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
-        val oauth2 = mockk<InteractiveFlowSessionOAuth2> {
-            every { this@mockk.consentedScopes } returns consentedScopes
-        }
-        val media = EMAIL
-        val collectedClaims = listOf(mockk<CollectedClaim> {
-        })
-        val reasons = listOf(PHONE_NUMBER_CLAIM)
+        val user = user()
+        val collectedClaims = listOf(mockk<CollectedClaim>())
+        val earlierCode = mockk<ValidationCode>()
 
-        coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
-        coEvery { oauth2Manager.getClient(oauth2) } returns client
+        stubCollectedClaims(session, user.id, collectedClaims)
+        every { manager.getReasonsToSendValidationCode(audience, collectedClaims) } returns listOf(EMAIL_CLAIM)
+        stubLatestCodes(session, collectedClaims, sentToValue = null, sentToAny = earlierCode)
+        every { validationCodeManager.canBeRefreshed(earlierCode) } returns false
+
+        val result = manager.getOrSendValidationCode(session = session, user = user, media = EMAIL)
+
+        assertSame(earlierCode, result)
+        coVerify(exactly = 0) { validationCodeManager.queueRequiredValidationCodes(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `getOrSendValidationCode - Send a code to a value written since a code that can be refreshed`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        val user = user()
+        val collectedClaims = listOf(mockk<CollectedClaim>())
+        val reasons = listOf(EMAIL_CLAIM)
+        val earlierCode = mockk<ValidationCode>()
+        val validationCode = mockk<ValidationCode>()
+
+        stubCollectedClaims(session, user.id, collectedClaims)
+        every { manager.getReasonsToSendValidationCode(audience, collectedClaims) } returns reasons
+        stubLatestCodes(session, collectedClaims, sentToValue = null, sentToAny = earlierCode)
+        every { validationCodeManager.canBeRefreshed(earlierCode) } returns true
         coEvery {
-            consentAwareCollectedClaimManager.findByUserIdAndCollectedInFlow(
-                userId, client, consentedScopes
+            validationCodeManager.queueRequiredValidationCodes(
+                user = user,
+                session = session,
+                collectedClaims = collectedClaims,
+                reasons = reasons,
             )
-        } returns collectedClaims
+        } returns listOf(validationCode)
+
+        val result = manager.getOrSendValidationCode(session = session, user = user, media = EMAIL)
+
+        assertSame(validationCode, result)
+    }
+
+    @Test
+    fun `getOrSendValidationCode - Return null if no reason to send code to media`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        val user = user()
+        val collectedClaims = listOf(mockk<CollectedClaim>())
+
+        stubCollectedClaims(session, user.id, collectedClaims)
         every {
             manager.getReasonsToSendValidationCode(audience, collectedClaims)
-        } returns reasons
+        } returns listOf(PHONE_NUMBER_CLAIM)
 
-        val result = manager.getOrSendValidationCode(
-            session = session,
-            user = user,
-            media = media,
-        )
+        val result = manager.getOrSendValidationCode(session = session, user = user, media = EMAIL)
 
         assertNull(result)
     }
 
     @Test
-    fun `resendValidationCodes - Send new validation code if previous is expired`() = runTest {
+    fun `resendValidationCode - Send new validation code if previous is expired`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
-        val userId = UUID.randomUUID()
-        val user = mockk<User> {
-            every { id } returns userId
-        }
-        val media = EMAIL
+        val user = user()
         val expiredCode = mockk<ValidationCode>()
         val refreshedCode = mockk<ValidationCode>()
-        val collectedClaims = emptyList<CollectedClaim>()
+        val collectedClaims = listOf(mockk<CollectedClaim>())
 
-        coEvery {
-            validationCodeManager.findLatestCodeSentByMediaDuringSession(
-                session = session,
-                media = media,
-                reasons = listOf(EMAIL_CLAIM, PHONE_NUMBER_CLAIM),
-                includesExpired = true,
-            )
-        } returns expiredCode
+        stubLatestCodeSentToAny(session, expiredCode)
         every { validationCodeManager.canBeRefreshed(expiredCode) } returns true
-        val oauth2 = mockk<InteractiveFlowSessionOAuth2> {
-            every { consentedScopes } returns emptyList()
-        }
-        coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
-        coEvery { oauth2Manager.getClient(oauth2) } returns client
-        coEvery {
-            consentAwareCollectedClaimManager.findByUserIdAndCollectedInFlow(userId, client, emptyList())
-        } returns collectedClaims
+        stubCollectedClaims(session, user.id, collectedClaims)
         every { manager.getReasonsToSendValidationCode(audience, collectedClaims) } returns listOf(EMAIL_CLAIM)
         coEvery {
             validationCodeManager.refreshAndQueueValidationCode(
@@ -337,66 +291,57 @@ class InteractiveAuthFlowSessionClaimValidationManagerTest {
             validationCode = refreshedCode,
         )
 
-        val result = manager.resendValidationCode(
-            session = session,
-            user = user,
-            media = media,
-        )
+        val result = manager.resendValidationCode(session = session, user = user, media = EMAIL)
 
         assertTrue(result.resent)
         assertSame(refreshedCode, result.validationCode)
     }
 
     @Test
-    fun `resendValidationCodes - Do nothing if no code previously sent`() = runTest {
+    fun `resendValidationCode - Do nothing if no code previously sent`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
-        val user = mockk<User>()
-        val media = EMAIL
 
-        coEvery {
-            validationCodeManager.findLatestCodeSentByMediaDuringSession(
-                session = session,
-                media = media,
-                reasons = listOf(EMAIL_CLAIM, PHONE_NUMBER_CLAIM),
-                includesExpired = true,
-            )
-        } returns null
+        stubLatestCodeSentToAny(session, null)
 
-        val result = manager.resendValidationCode(
-            session = session,
-            user = user,
-            media = media,
-        )
+        val result = manager.resendValidationCode(session = session, user = mockk(), media = EMAIL)
 
         assertEquals(false, result.resent)
         assertNull(result.validationCode)
+        coVerify(exactly = 0) { oauth2Manager.fetchOAuth2(any()) }
     }
 
     @Test
-    fun `resendValidationCodes - Do nothing if previous code is not refreshable`() = runTest {
+    fun `resendValidationCode - Do nothing if previous code is not refreshable`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
-        val user = mockk<User>()
-        val media = EMAIL
         val existingCode = mockk<ValidationCode>()
 
-        coEvery {
-            validationCodeManager.findLatestCodeSentByMediaDuringSession(
-                session = session,
-                media = media,
-                reasons = listOf(EMAIL_CLAIM, PHONE_NUMBER_CLAIM),
-                includesExpired = true,
-            )
-        } returns existingCode
+        stubLatestCodeSentToAny(session, existingCode)
         every { validationCodeManager.canBeRefreshed(existingCode) } returns false
 
-        val result = manager.resendValidationCode(
-            session = session,
-            user = user,
-            media = media,
-        )
+        val result = manager.resendValidationCode(session = session, user = mockk(), media = EMAIL)
 
         assertEquals(false, result.resent)
         assertSame(existingCode, result.validationCode)
+        coVerify(exactly = 0) { oauth2Manager.fetchOAuth2(any()) }
+    }
+
+    @Test
+    fun `resendValidationCode - Do nothing if no claim is left to validate through the media`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        val user = user()
+        val existingCode = mockk<ValidationCode>()
+        val collectedClaims = emptyList<CollectedClaim>()
+
+        stubLatestCodeSentToAny(session, existingCode)
+        every { validationCodeManager.canBeRefreshed(existingCode) } returns true
+        stubCollectedClaims(session, user.id, collectedClaims)
+        every { manager.getReasonsToSendValidationCode(audience, collectedClaims) } returns emptyList()
+
+        val result = manager.resendValidationCode(session = session, user = user, media = EMAIL)
+
+        assertEquals(false, result.resent)
+        assertSame(existingCode, result.validationCode)
+        coVerify(exactly = 0) { validationCodeManager.refreshAndQueueValidationCode(any(), any(), any(), any()) }
     }
 
     @Test
@@ -409,6 +354,7 @@ class InteractiveAuthFlowSessionClaimValidationManagerTest {
         val validValidationCode = mockk<ValidationCode> {
             every { code } returns validCode
             every { reasons } returns listOf(reason)
+            every { recipient } returns "ada@example.com"
             every { expired } returns false
         }
         val emailClaim = mockk<EnabledClaim>()
@@ -418,8 +364,12 @@ class InteractiveAuthFlowSessionClaimValidationManagerTest {
         } returns listOf(validValidationCode)
         every { manager.getClaimValidatedBy(reason) } returns emailClaim
         coEvery {
-            collectedClaimManager.validateClaims(user = user, claims = listOf(emailClaim))
-        } returns Unit
+            collectedClaimManager.markClaimsVerified(
+                user = user,
+                claims = listOf(emailClaim),
+                value = "ada@example.com"
+            )
+        } returns true
 
         manager.validateClaimsByCode(
             session = session,
@@ -427,6 +377,51 @@ class InteractiveAuthFlowSessionClaimValidationManagerTest {
             media = media,
             code = validCode,
         )
+
+        coVerify {
+            collectedClaimManager.markClaimsVerified(
+                user = user,
+                claims = listOf(emailClaim),
+                value = "ada@example.com"
+            )
+        }
+    }
+
+    @Test
+    fun `validateClaimsByCode - Invalid if the claim no longer holds the value the code was sent to`() = runTest {
+        val user = mockk<User>()
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        val media = EMAIL
+        val reason = EMAIL_CLAIM
+        val validCode = "123456"
+        val validValidationCode = mockk<ValidationCode> {
+            every { code } returns validCode
+            every { reasons } returns listOf(reason)
+            every { recipient } returns "ada@example.com"
+            every { expired } returns false
+        }
+        val emailClaim = mockk<EnabledClaim>()
+
+        coEvery {
+            manager.findCodesSentDuringSession(session = session, media = media)
+        } returns listOf(validValidationCode)
+        every { manager.getClaimValidatedBy(reason) } returns emailClaim
+        coEvery {
+            collectedClaimManager.markClaimsVerified(
+                user = user,
+                claims = listOf(emailClaim),
+                value = "ada@example.com"
+            )
+        } returns false
+
+        coAssertThrowsBusinessException("flow.claim_validation.invalid_code") {
+            manager.validateClaimsByCode(
+                session = session,
+                user = user,
+                media = media,
+                code = validCode,
+            )
+        }
     }
 
     @Test
@@ -473,6 +468,63 @@ class InteractiveAuthFlowSessionClaimValidationManagerTest {
                 code = validCode,
             )
         }
+    }
+
+    private fun user(): User {
+        val userId = UUID.randomUUID()
+        return mockk { every { id } returns userId }
+    }
+
+    /**
+     * Stub the latest email code the [session] sent to the value [collectedClaims] hold, and, where there is none,
+     * the latest it sent to any value.
+     */
+    private fun stubLatestCodes(
+        session: OnGoingInteractiveFlowSession,
+        collectedClaims: List<CollectedClaim>,
+        sentToValue: ValidationCode?,
+        sentToAny: ValidationCode?
+    ) {
+        every { validationCodeManager.getRecipientOrNull(EMAIL, collectedClaims) } returns "ada@example.com"
+        coEvery {
+            validationCodeManager.findLatestCodeSentByMediaDuringSession(
+                session = session,
+                media = EMAIL,
+                recipient = "ada@example.com",
+                reasons = listOf(EMAIL_CLAIM, PHONE_NUMBER_CLAIM),
+                includesExpired = true,
+            )
+        } returns sentToValue
+        if (sentToValue == null) {
+            stubLatestCodeSentToAny(session, sentToAny)
+        }
+    }
+
+    private fun stubLatestCodeSentToAny(session: OnGoingInteractiveFlowSession, code: ValidationCode?) {
+        coEvery {
+            validationCodeManager.findLatestCodeSentByMediaDuringSession(
+                session = session,
+                media = EMAIL,
+                recipient = null,
+                reasons = listOf(EMAIL_CLAIM, PHONE_NUMBER_CLAIM),
+                includesExpired = true,
+            )
+        } returns code
+    }
+
+    private fun stubCollectedClaims(
+        session: OnGoingInteractiveFlowSession,
+        userId: UUID,
+        collectedClaims: List<CollectedClaim>
+    ) {
+        val oauth2 = mockk<InteractiveFlowSessionOAuth2> {
+            every { consentedScopes } returns emptyList()
+        }
+        coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
+        coEvery { oauth2Manager.getClient(oauth2) } returns client
+        coEvery {
+            consentAwareCollectedClaimManager.findByUserIdAndCollectedInFlow(userId, client, emptyList())
+        } returns collectedClaims
     }
 
     private val audience = Audience(id = AUDIENCE, tokenAudience = AUDIENCE)
