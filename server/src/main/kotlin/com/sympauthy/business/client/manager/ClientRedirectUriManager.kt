@@ -39,27 +39,28 @@ class ClientRedirectUriManager {
                 descriptionId = "description.client.redirect_uri.missing"
             )
         }
-        val redirectURI = try {
-            URI(uncheckedRedirectUri)
-        } catch (e: URISyntaxException) {
-            throw BusinessException(
-                recoverable = false,
-                detailsId = "client.redirect_uri.invalid",
-                descriptionId = "description.client.redirect_uri.invalid",
-                values = mapOf("redirect_uri" to uncheckedRedirectUri, "message" to (e.message ?: "")),
-                throwable = e
-            )
-        }
-
-        if (!matchesAllowedRedirectUri(uncheckedRedirectUri, client.allowedRedirectUris)) {
-            throw BusinessException(
-                recoverable = false,
-                detailsId = "client.redirect_uri.not_allowed",
-                descriptionId = "description.client.redirect_uri.not_allowed",
-                values = mapOf("redirect_uri" to uncheckedRedirectUri)
-            )
-        }
-        return redirectURI
+        return parseAllowedUri(
+            uncheckedUri = uncheckedRedirectUri,
+            allowedUris = client.allowedRedirectUris,
+            valueName = "redirect_uri",
+            invalid = { values, e ->
+                BusinessException(
+                    recoverable = false,
+                    detailsId = "client.redirect_uri.invalid",
+                    descriptionId = "description.client.redirect_uri.invalid",
+                    values = values,
+                    throwable = e
+                )
+            },
+            notAllowed = { values ->
+                BusinessException(
+                    recoverable = false,
+                    detailsId = "client.redirect_uri.not_allowed",
+                    descriptionId = "description.client.redirect_uri.not_allowed",
+                    values = values
+                )
+            }
+        )
     }
 
     /**
@@ -83,35 +84,38 @@ class ClientRedirectUriManager {
                 "description.client.return_uri.missing",
                 "clientId" to client.id
             )
-        val parsedReturnUri = try {
-            URI(returnUri)
-        } catch (e: URISyntaxException) {
-            throw BusinessException(
-                recoverable = true,
-                detailsId = "client.return_uri.invalid",
-                descriptionId = "description.client.return_uri.invalid",
-                recommendedStatus = BAD_REQUEST,
-                values = mapOf("return_uri" to returnUri, "message" to (e.message ?: "")),
-                throwable = e
-            )
-        }
-
-        val allowedReturnUris = listOfNotNull(client.returnUri) + client.allowedReturnUris
-        if (!matchesAllowedRedirectUri(returnUri, allowedReturnUris)) {
-            throw recoverableBusinessExceptionOf(
-                "client.return_uri.not_allowed",
-                "description.client.return_uri.not_allowed",
-                "return_uri" to returnUri
-            )
-        }
-        return parsedReturnUri
+        return parseAllowedUri(
+            uncheckedUri = returnUri,
+            allowedUris = listOfNotNull(client.returnUri) + client.allowedReturnUris,
+            valueName = "return_uri",
+            invalid = { values, e ->
+                BusinessException(
+                    recoverable = true,
+                    detailsId = "client.return_uri.invalid",
+                    descriptionId = "description.client.return_uri.invalid",
+                    recommendedStatus = BAD_REQUEST,
+                    values = values,
+                    throwable = e
+                )
+            },
+            notAllowed = { values ->
+                BusinessException(
+                    recoverable = true,
+                    detailsId = "client.return_uri.not_allowed",
+                    descriptionId = "description.client.return_uri.not_allowed",
+                    recommendedStatus = BAD_REQUEST,
+                    values = values
+                )
+            }
+        )
     }
 
     /**
      * Parses [uncheckedPostLogoutRedirectUri] and checks it against [Client.allowedPostLogoutRedirectUris],
      * compared as a redirect URI is, returning the validated [URI].
      *
-     * Throws a [BusinessException], since the URL is the request's own to correct:
+     * Throws a [BusinessException] that is not recoverable, since the logout answers it to the client as a
+     * protocol error and sends the end-user nowhere:
      * - `client.post_logout_redirect_uri.missing` where the request names none. OpenID Connect RP-Initiated
      *   Logout 1.0 §2 makes it optional, and this server requires it: see `docs/design/grants.md`.
      * - `client.post_logout_redirect_uri.invalid` where the URL cannot be parsed.
@@ -124,24 +128,54 @@ class ClientRedirectUriManager {
         if (uncheckedPostLogoutRedirectUri.isNullOrBlank()) {
             throw businessExceptionOf("client.post_logout_redirect_uri.missing")
         }
-        val postLogoutRedirectUri = try {
-            URI(uncheckedPostLogoutRedirectUri)
+        return parseAllowedUri(
+            uncheckedUri = uncheckedPostLogoutRedirectUri,
+            allowedUris = client.allowedPostLogoutRedirectUris,
+            valueName = "post_logout_redirect_uri",
+            invalid = { values, e ->
+                BusinessException(
+                    recoverable = false,
+                    detailsId = "client.post_logout_redirect_uri.invalid",
+                    recommendedStatus = BAD_REQUEST,
+                    values = values,
+                    throwable = e
+                )
+            },
+            notAllowed = { values ->
+                BusinessException(
+                    recoverable = false,
+                    detailsId = "client.post_logout_redirect_uri.not_allowed",
+                    recommendedStatus = BAD_REQUEST,
+                    values = values + ("clientId" to client.id)
+                )
+            }
+        )
+    }
+
+    /**
+     * Parses [uncheckedUri] and checks it against [allowedUris], compared as a redirect URI is, returning the
+     * parsed [URI].
+     *
+     * Throws what [invalid] builds where [uncheckedUri] cannot be parsed, given the URL under [valueName] and the
+     * parser's `message` beside it, and what [notAllowed] builds where no URL of [allowedUris] matches it, given
+     * the URL under [valueName].
+     */
+    private fun parseAllowedUri(
+        uncheckedUri: String,
+        allowedUris: List<String>,
+        valueName: String,
+        invalid: (values: Map<String, String>, throwable: URISyntaxException) -> BusinessException,
+        notAllowed: (values: Map<String, String>) -> BusinessException
+    ): URI {
+        val uri = try {
+            URI(uncheckedUri)
         } catch (e: URISyntaxException) {
-            throw businessExceptionOf(
-                "client.post_logout_redirect_uri.invalid",
-                "post_logout_redirect_uri" to uncheckedPostLogoutRedirectUri,
-                "message" to (e.message ?: ""),
-                throwable = e
-            )
+            throw invalid(mapOf(valueName to uncheckedUri, "message" to (e.message ?: "")), e)
         }
-        if (!matchesAllowedRedirectUri(uncheckedPostLogoutRedirectUri, client.allowedPostLogoutRedirectUris)) {
-            throw businessExceptionOf(
-                "client.post_logout_redirect_uri.not_allowed",
-                "post_logout_redirect_uri" to uncheckedPostLogoutRedirectUri,
-                "clientId" to client.id
-            )
+        if (!matchesAllowedRedirectUri(uncheckedUri, allowedUris)) {
+            throw notAllowed(mapOf(valueName to uncheckedUri))
         }
-        return postLogoutRedirectUri
+        return uri
     }
 
     /**

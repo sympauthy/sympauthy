@@ -27,6 +27,8 @@ data class ParsedClient(
     val returnUri: String?,
     val allowedReturnUris: List<String>?,
     val allowedPostLogoutRedirectUris: List<String>?,
+    /** Whether [allowedPostLogoutRedirectUris] was explicitly set on the client (vs inherited from template). */
+    val hasExplicitPostLogoutRedirectUris: Boolean,
     val allowedScopes: List<String>?,
     val defaultScopes: List<String>?,
     val authorizationWebhook: ParsedAuthorizationWebhook?
@@ -131,6 +133,7 @@ class ClientsConfigParser(
             returnUri = returnUri,
             allowedReturnUris = allowedReturnUris,
             allowedPostLogoutRedirectUris = allowedPostLogoutRedirectUris,
+            hasExplicitPostLogoutRedirectUris = properties.allowedPostLogoutRedirectUris != null,
             allowedScopes = properties.allowedScopes,
             defaultScopes = properties.defaultScopes,
             authorizationWebhook = authorizationWebhook

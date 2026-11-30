@@ -150,8 +150,8 @@ lost.
 **An id token names the grant it was issued under as `sid`.** That is how a logout finds the grant,
 whatever the age of the id token: the token's own row is [collected minutes after it
 expires](#what-is-collected), and the grant outlives it for as long as its refresh token does. An id
-token issued before `sid` was claimed names no grant, and is refused as a hint; the next refresh
-issues one that does. [The design
+token issued before `sid` was claimed names no grant, and is refused as a hint; the next id token
+issued, at a refresh or at the person's next sign-in, carries it. [The design
 FAQ](design-faq.md#how-does-an-id-token-name-its-grant-to-a-logout) holds the lookup that lost.
 
 **The id token is required, and it is the only proof asked for.** Without one nothing says which
@@ -168,15 +168,18 @@ its `post_logout_redirect_uri`, and the client the id token was issued to must l
 `allowed-post-logout-redirect-uris`, compared as [a redirect URI
 is](security.md#the-protocol-surfaces). The specification makes it optional and has the provider
 show a page of its own when it is absent; this server's pages are a separate application a flow
-drives, and a logout has no flow, so every logout ends on a page of the client's.
-[The design FAQ](design-faq.md#is-post_logout_redirect_uri-required) holds the pages that lost.
+drives, and a logout has no flow, so every logout ends on a page of the client's. A client not
+allowed the authorization code grant is never issued an id token, so a list it writes is refused at
+startup rather than kept for a logout that cannot come. [The design
+FAQ](design-faq.md#is-post_logout_redirect_uri-required) holds the pages that lost.
 
 **A refused logout is answered, never redirected, and revokes nothing.** A missing or foreign id
 token, a client the configuration no longer declares, a `client_id` other than the one the id token
-names and a URL the client does not list are each a `400` with `invalid_request`, since a redirect
-to a URL this server could not check is the open redirect the list exists to prevent. A grant that
-is no longer live, or already collected, leaves nothing to revoke, and the person is sent to the
-client's page all the same.
+names, a URL the client does not list and a `state` longer than the 512 characters a `return_state`
+is held to are each a `400` with `invalid_request`. A redirect to a URL this server could not check
+is the open redirect the list exists to prevent, and one too long for the client's server to accept
+would strand the person once the grant is gone. A grant that is no longer live, or already
+collected, leaves nothing to revoke, and the person is sent to the client's page all the same.
 
 ## How long a grant lives
 

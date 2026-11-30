@@ -61,7 +61,7 @@ class LogoutManagerTest {
         coEvery { grantManager.findByIdOrNull(grantId) } returns grant
         coJustRun { grantManager.revokeGrant(grant, GrantRevokedBy.LOGOUT, null) }
 
-        val redirectUri = manager.revokeGrantByIdTokenHint(HINT, CLIENT_ID, REDIRECT_URI)
+        val redirectUri = manager.revokeGrantByIdTokenHint(HINT, CLIENT_ID, REDIRECT_URI, null)
 
         assertEquals(URI(REDIRECT_URI), redirectUri)
         coVerify { grantManager.revokeGrant(grant, GrantRevokedBy.LOGOUT, null) }
@@ -73,14 +73,38 @@ class LogoutManagerTest {
         stubClient(declaringRedirectUri())
         coEvery { grantManager.findByIdOrNull(grantId) } returns null
 
-        assertEquals(URI(REDIRECT_URI), manager.revokeGrantByIdTokenHint(HINT, null, REDIRECT_URI))
+        assertEquals(URI(REDIRECT_URI), manager.revokeGrantByIdTokenHint(HINT, null, REDIRECT_URI, null))
         coVerify(exactly = 0) { grantManager.revokeGrant(any(), any(), any()) }
+    }
+
+    @Test
+    fun `revokeGrantByIdTokenHint - Answer the redirect URI carrying the state`() = runTest {
+        stubHint()
+        stubClient(declaringRedirectUri())
+        coEvery { grantManager.findByIdOrNull(grantId) } returns null
+
+        val redirectUri = manager.revokeGrantByIdTokenHint(HINT, null, REDIRECT_URI, "abc")
+
+        assertEquals(URI("$REDIRECT_URI&state=abc"), redirectUri)
+    }
+
+    @Test
+    fun `revokeGrantByIdTokenHint - Refuse a state too long to carry, revoking nothing`() = runTest {
+        stubHint()
+        stubClient(declaringRedirectUri())
+
+        assertRefused("client.return_state.too_long") {
+            manager.revokeGrantByIdTokenHint(
+                HINT, null, REDIRECT_URI, "a".repeat(ClientRedirectUriManager.RETURN_STATE_MAX_LENGTH + 1)
+            )
+        }
+        coVerify(exactly = 0) { grantManager.findByIdOrNull(any()) }
     }
 
     @Test
     fun `revokeGrantByIdTokenHint - Refuse a request without a hint`() = runTest {
         assertRefused("logout.id_token_hint.missing") {
-            manager.revokeGrantByIdTokenHint(" ", CLIENT_ID, REDIRECT_URI)
+            manager.revokeGrantByIdTokenHint(" ", CLIENT_ID, REDIRECT_URI, null)
         }
     }
 
@@ -90,7 +114,7 @@ class LogoutManagerTest {
             jwtManager.decodeAndVerify(PUBLIC_KEY, HINT, acceptExpired = true)
         } throws InvalidJwtException("jwt.invalid_signature")
 
-        assertRefused("jwt.invalid_signature") { manager.revokeGrantByIdTokenHint(HINT, null, REDIRECT_URI) }
+        assertRefused("jwt.invalid_signature") { manager.revokeGrantByIdTokenHint(HINT, null, REDIRECT_URI, null) }
     }
 
     @Test
@@ -98,7 +122,7 @@ class LogoutManagerTest {
         stubHint(issuer = "https://elsewhere.example.com")
 
         assertRefused("logout.id_token_hint.invalid_issuer") {
-            manager.revokeGrantByIdTokenHint(HINT, null, REDIRECT_URI)
+            manager.revokeGrantByIdTokenHint(HINT, null, REDIRECT_URI, null)
         }
     }
 
@@ -107,7 +131,7 @@ class LogoutManagerTest {
         stubHint(audience = listOf(CLIENT_ID, "other"))
 
         assertRefused("logout.id_token_hint.invalid_audience") {
-            manager.revokeGrantByIdTokenHint(HINT, null, REDIRECT_URI)
+            manager.revokeGrantByIdTokenHint(HINT, null, REDIRECT_URI, null)
         }
     }
 
@@ -116,7 +140,7 @@ class LogoutManagerTest {
         stubHint()
 
         assertRefused("logout.client_id.mismatch") {
-            manager.revokeGrantByIdTokenHint(HINT, "other", REDIRECT_URI)
+            manager.revokeGrantByIdTokenHint(HINT, "other", REDIRECT_URI, null)
         }
     }
 
@@ -126,7 +150,7 @@ class LogoutManagerTest {
         coEvery { clientManager.findClientByIdOrNull(CLIENT_ID) } returns null
 
         assertRefused("logout.id_token_hint.unknown_client") {
-            manager.revokeGrantByIdTokenHint(HINT, null, REDIRECT_URI)
+            manager.revokeGrantByIdTokenHint(HINT, null, REDIRECT_URI, null)
         }
     }
 
@@ -136,7 +160,7 @@ class LogoutManagerTest {
         stubClient(mockk())
 
         assertRefused("logout.id_token_hint.missing_sid") {
-            manager.revokeGrantByIdTokenHint(HINT, null, REDIRECT_URI)
+            manager.revokeGrantByIdTokenHint(HINT, null, REDIRECT_URI, null)
         }
     }
 
@@ -147,7 +171,7 @@ class LogoutManagerTest {
             stubClient(declaringRedirectUri().also { every { it.id } returns CLIENT_ID })
 
             assertRefused("client.post_logout_redirect_uri.not_allowed") {
-                manager.revokeGrantByIdTokenHint(HINT, null, "https://elsewhere.example.com")
+                manager.revokeGrantByIdTokenHint(HINT, null, "https://elsewhere.example.com", null)
             }
             coVerify(exactly = 0) { grantManager.findByIdOrNull(any()) }
         }
@@ -158,7 +182,7 @@ class LogoutManagerTest {
         stubClient(mockk())
 
         assertRefused("client.post_logout_redirect_uri.missing") {
-            manager.revokeGrantByIdTokenHint(HINT, null, null)
+            manager.revokeGrantByIdTokenHint(HINT, null, null, null)
         }
     }
 
@@ -196,6 +220,7 @@ class LogoutManagerTest {
         private const val ISSUER = "https://auth.example.com"
         private const val CLIENT_ID = "app"
         private const val HINT = "encoded-id-token"
-        private const val REDIRECT_URI = "https://app.example.com/signed-out"
+        /** Carries a query of its own, which the state is added to rather than replacing. */
+        private const val REDIRECT_URI = "https://app.example.com/signed-out?from=app"
     }
 }

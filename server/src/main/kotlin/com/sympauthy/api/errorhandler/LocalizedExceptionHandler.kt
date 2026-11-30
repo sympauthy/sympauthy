@@ -8,6 +8,7 @@ import com.sympauthy.api.mapper.OAuth2ErrorResourceMapper
 import com.sympauthy.api.protocol.oauth2.IntrospectionController.Companion.OAUTH2_INTROSPECTION_ENDPOINT
 import com.sympauthy.api.protocol.oauth2.RevokeController.Companion.OAUTH2_REVOKE_ENDPOINT
 import com.sympauthy.api.protocol.oauth2.TokenController.Companion.OAUTH2_TOKEN_ENDPOINT
+import com.sympauthy.api.protocol.openid.OpenIdLogoutController.Companion.OPENID_LOGOUT_ENDPOINT
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.INVALID_CLIENT
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.INVALID_REQUEST
@@ -127,8 +128,9 @@ class LocalizedExceptionHandler(
     }
 
     /**
-     * Whether [request] is addressed to the token, the introspection or the revocation endpoint, whose
-     * errors RFC 6749 §5.2, RFC 7662 §2.3 and RFC 7009 §2.2.1 answer in the body RFC 6749 defines.
+     * Whether [request] is addressed to the token, the introspection, the revocation or the logout endpoint,
+     * whose errors RFC 6749 §5.2, RFC 7662 §2.3 and RFC 7009 §2.2.1 answer in the body RFC 6749 defines, and
+     * the logout endpoint's own refusals do too.
      *
      * It reads the path rather than the route the request reached, because a request the framework refuses
      * a method, a media type or a body reached none. The router answers a path with a trailing slash as the
@@ -157,7 +159,8 @@ class LocalizedExceptionHandler(
         val OAUTH2_ERROR_ENDPOINTS = setOf(
             OAUTH2_TOKEN_ENDPOINT,
             OAUTH2_INTROSPECTION_ENDPOINT,
-            OAUTH2_REVOKE_ENDPOINT
+            OAUTH2_REVOKE_ENDPOINT,
+            OPENID_LOGOUT_ENDPOINT
         )
     }
 }

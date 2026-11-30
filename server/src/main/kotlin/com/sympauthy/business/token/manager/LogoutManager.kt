@@ -12,6 +12,7 @@ import com.sympauthy.business.jwt.manager.JwtManager.Companion.PUBLIC_KEY
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.INVALID_REQUEST
 import com.sympauthy.config.model.AuthConfig
 import com.sympauthy.config.model.orThrow
+import io.micronaut.http.uri.UriBuilder
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.net.URI
@@ -32,8 +33,9 @@ class LogoutManager(
 ) {
 
     /**
-     * Revoke the grant [uncheckedIdTokenHint] was issued under, and return [uncheckedPostLogoutRedirectUri], the
-     * URL the person is sent to, once it is checked against the client the hint was issued to.
+     * Revoke the grant [uncheckedIdTokenHint] was issued under, and return the URL the person is sent to:
+     * [uncheckedPostLogoutRedirectUri], once it is checked against the client the hint was issued to, carrying
+     * [uncheckedState] as `state` where one is sent.
      *
      * Every check is made before the grant is revoked, so a request refused revokes nothing. A grant no longer
      * live, or already collected, leaves nothing to revoke, and the person is sent back all the same.
@@ -48,11 +50,14 @@ class LogoutManager(
      * - `logout.id_token_hint.unknown_client` where the configuration no longer declares that client.
      * - `logout.id_token_hint.missing_sid` where it names no grant.
      * - one of the refusals of [ClientRedirectUriManager.parseRequestedPostLogoutRedirectUri].
+     * - `client.return_state.too_long` where [uncheckedState] is longer than
+     *   [ClientRedirectUriManager.RETURN_STATE_MAX_LENGTH] characters, for the reason a `return_state` is.
      */
     suspend fun revokeGrantByIdTokenHint(
         uncheckedIdTokenHint: String?,
         uncheckedClientId: String?,
-        uncheckedPostLogoutRedirectUri: String?
+        uncheckedPostLogoutRedirectUri: String?,
+        uncheckedState: String?
     ): URI {
         val idTokenHint = uncheckedIdTokenHint?.takeIf { it.isNotBlank() }
             ?: throw oauth2ExceptionOf(INVALID_REQUEST, "logout.id_token_hint.missing")
@@ -78,16 +83,24 @@ class LogoutManager(
         val postLogoutRedirectUri = withRefusalAs(INVALID_REQUEST) {
             clientRedirectUriManager.parseRequestedPostLogoutRedirectUri(client, uncheckedPostLogoutRedirectUri)
         }
+        val state = withRefusalAs(INVALID_REQUEST) {
+            clientRedirectUriManager.parseRequestedReturnState(uncheckedState)
+        }
 
         grantManager.findByIdOrNull(grantId)?.let {
             grantManager.revokeGrant(it, GrantRevokedBy.LOGOUT, revokedById = null)
         }
-        return postLogoutRedirectUri
+        return state?.let { UriBuilder.of(postLogoutRedirectUri).queryParam(STATE_PARAM, it).build() }
+            ?: postLogoutRedirectUri
     }
 
     private fun parseUuidOrNull(value: String): UUID? = try {
         UUID.fromString(value)
     } catch (_: IllegalArgumentException) {
         null
+    }
+
+    private companion object {
+        const val STATE_PARAM = "state"
     }
 }

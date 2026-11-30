@@ -551,7 +551,7 @@ What `sid` costs is a grant's identifier on the wire, which [the
 grants](grants.md#what-this-document-does-not-settle) had kept off it. It names a session the client
 already holds, and lets it do nothing the id token does not, so the deferral ends for the identifier
 alone. An id token issued before the claim names no grant and is refused as a hint, until the next
-refresh issues one that does.
+id token issued, at a refresh or at the person's next sign-in, carries it.
 
 ---
 

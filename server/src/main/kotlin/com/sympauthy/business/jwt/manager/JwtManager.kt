@@ -66,8 +66,8 @@ class JwtManager(
      * [InvalidJwtException] carrying the code that says which: `jwt.malformed`, `jwt.invalid_signature` or
      * `jwt.expired`.
      *
-     * [acceptExpired] skips the last check, for a token presented to name what it was issued for rather than to
-     * authenticate anything, such as the `id_token_hint` of a logout.
+     * [acceptExpired] skips the last check. A caller passes true only for a token presented to name what it was
+     * issued for, which grants nothing, and never for one that authenticates its bearer.
      *
      * Every other failure this call can raise — the signing key named [name] not loading above all — is the
      * server's and travels out as itself.

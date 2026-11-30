@@ -101,6 +101,21 @@ class ClientsConfigValidator(
             emptyList()
         }
 
+        // A client is issued an id token only by an authorization, so one allowed none is never logged out.
+        val allowedPostLogoutRedirectUris = if (allowedGrantTypes?.contains(GrantType.AUTHORIZATION_CODE) != false) {
+            parsed.allowedPostLogoutRedirectUris.orEmpty()
+        } else {
+            if (parsed.hasExplicitPostLogoutRedirectUris) {
+                subCtx.addError(
+                    configExceptionOf(
+                        "$configKeyPrefix.allowed-post-logout-redirect-uris",
+                        "config.client.allowed_post_logout_redirect_uris.unnecessary"
+                    )
+                )
+            }
+            emptyList()
+        }
+
         // Validate scopes.
         val errorsBeforeScopes = subCtx.errors.size
         val allowedScopes = when {
@@ -146,7 +161,7 @@ class ClientsConfigValidator(
             allowedRedirectUris = allowedRedirectUris!!,
             returnUri = parsed.returnUri,
             allowedReturnUris = parsed.allowedReturnUris.orEmpty(),
-            allowedPostLogoutRedirectUris = parsed.allowedPostLogoutRedirectUris.orEmpty(),
+            allowedPostLogoutRedirectUris = allowedPostLogoutRedirectUris,
             allowedScopes = allowedScopes,
             defaultScopes = defaultScopes,
             authorizationWebhook = authorizationWebhook

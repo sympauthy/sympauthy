@@ -11,7 +11,6 @@ import io.micronaut.http.annotation.Get
 import io.micronaut.http.annotation.Part
 import io.micronaut.http.annotation.Post
 import io.micronaut.http.annotation.QueryValue
-import io.micronaut.http.uri.UriBuilder
 import io.micronaut.security.annotation.Secured
 import io.micronaut.security.rules.SecurityRule.IS_ANONYMOUS
 import io.swagger.v3.oas.annotations.ExternalDocumentation
@@ -97,14 +96,12 @@ class OpenIdLogoutController(
         postLogoutRedirectUri: String?,
         state: String?
     ): HttpResponse<*> {
-        val validatedRedirectUri = logoutManager.revokeGrantByIdTokenHint(
+        val redirectUri = logoutManager.revokeGrantByIdTokenHint(
             uncheckedIdTokenHint = idTokenHint,
             uncheckedClientId = clientId,
-            uncheckedPostLogoutRedirectUri = postLogoutRedirectUri
+            uncheckedPostLogoutRedirectUri = postLogoutRedirectUri,
+            uncheckedState = state
         )
-        val redirectUri = UriBuilder.of(validatedRedirectUri).apply {
-            state?.takeIf { it.isNotBlank() }?.let { queryParam(STATE_PARAM, it) }
-        }.build()
         return HttpResponse.seeOther<Any>(redirectUri)
     }
 
@@ -139,8 +136,8 @@ class OpenIdLogoutController(
             "the logout request fails."
 
         private const val STATE_DESCRIPTION = "Opaque value this server returns unchanged as `state` when it " +
-            "sends the browser to `post_logout_redirect_uri`, RP-Initiated Logout 1.0 §2. When absent, the " +
-            "browser is sent without one."
+            "sends the browser to `post_logout_redirect_uri`, RP-Initiated Logout 1.0 §2. A value longer than " +
+            "512 characters fails the logout request. When absent, the browser is sent without one."
 
         private const val LOGOUT_HINT_DESCRIPTION = "Hint about the end-user signing out, RP-Initiated Logout 1.0 " +
             "§2. This server reads none: `id_token_hint` names what is signed out."
@@ -156,6 +153,7 @@ class OpenIdLogoutController(
             "is not an id token this server issued, or was issued to a client the configuration no longer " +
             "declares or before this server named the authorization in its id tokens; `client_id` is not the " +
             "client `id_token_hint` was issued to; or `post_logout_redirect_uri` is missing, malformed or not " +
-            "configured for that client. Nothing is revoked, and the browser is not redirected."
+            "configured for that client; or `state` is longer than 512 characters. Nothing is revoked, and the " +
+            "browser is not redirected."
     }
 }
