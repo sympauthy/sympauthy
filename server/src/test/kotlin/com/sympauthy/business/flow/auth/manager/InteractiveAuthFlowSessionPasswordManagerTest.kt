@@ -15,6 +15,7 @@ import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.flow.reauth.manager.InteractiveFlowSessionReauthenticationManager
 import com.sympauthy.business.invitation.manager.InvitationManager
+import com.sympauthy.business.invitation.model.LockedClaim
 import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.password.model.HashedPassword
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
@@ -398,6 +399,9 @@ class InteractiveAuthFlowSessionPasswordManagerTest {
         val offered = mapOf("email" to "\"a@example.com\"", "phone_number" to "\"+33612345678\"")
         every { collectedClaimManager.getIdentifierFoldedValuesIn(updates) } returns offered
         coEvery {
+            userManager.findTakenIdentifierOrNull(null, listOf("email", "phone_number"), emptyMap())
+        } returns null
+        coEvery {
             userManager.findTakenIdentifierOrNull(null, listOf("email", "phone_number"), offered)
         } returns TakenIdentifier(claimId = "email", userId = ownerId)
 
@@ -501,6 +505,7 @@ class InteractiveAuthFlowSessionPasswordManagerTest {
             coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
             coEvery { interactiveAuthFlowSessionManager.checkSignUpAllowed(oauth2, true) } returns Unit
             every { claimManager.listIdentifierClaims() } returns listOf(email)
+            coEvery { interactiveAuthFlowSessionManager.listLockedClaims(session, listOf(email)) } returns emptyList()
 
             val exception = assertThrows<BusinessException> {
                 manager.createAccountWithClaimsAndPassword(
@@ -523,6 +528,7 @@ class InteractiveAuthFlowSessionPasswordManagerTest {
             coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
             coEvery { interactiveAuthFlowSessionManager.checkSignUpAllowed(oauth2, true) } returns Unit
             every { claimManager.listIdentifierClaims() } returns listOf(email)
+            coEvery { interactiveAuthFlowSessionManager.listLockedClaims(session, listOf(email)) } returns emptyList()
             coEvery {
                 passwordManager.hashPassword(
                     null,
@@ -561,8 +567,10 @@ class InteractiveAuthFlowSessionPasswordManagerTest {
         coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
         coEvery { interactiveAuthFlowSessionManager.checkSignUpAllowed(oauth2, true) } returns Unit
         every { claimManager.listIdentifierClaims() } returns listOf(email)
+        coEvery { interactiveAuthFlowSessionManager.listLockedClaims(session, listOf(email)) } returns emptyList()
         coEvery { passwordManager.hashPassword(password, any(), any()) } returns hashed
         every { collectedClaimManager.getIdentifierFoldedValuesIn(updates) } returns offered
+        coEvery { userManager.findTakenIdentifierOrNull(null, listOf("email"), emptyMap()) } returns null
         coEvery { userManager.findTakenIdentifierOrNull(null, listOf("email"), offered) } returns null
         coEvery { userManager.createUser(session.id) } returns user
         coEvery { collectedClaimManager.update(user, updates) } returns emptyList()
@@ -578,6 +586,88 @@ class InteractiveAuthFlowSessionPasswordManagerTest {
             userManager.findTakenIdentifierOrNull(null, listOf("email"), offered)
             passwordManager.createPassword(user, hashed)
         }
+    }
+
+    @Test
+    fun `createAccountWithClaimsAndPassword - Writes the locked value rather than the one submitted`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        val signedUp = mockk<OnGoingInteractiveFlowSession>()
+        val email = claimOf("email")
+        val locked = LockedClaim(claim = email, value = "jane@enterprise.com")
+        val lockedUpdates = listOf(CollectedClaimUpdate(email, Optional.of<Any>("jane@enterprise.com")))
+        val offered = mapOf("email" to "jane@enterprise.com")
+        val oauth2 = mockk<InteractiveFlowSessionOAuth2> { every { invitationId } returns null }
+        val hashed = HashedPassword(salt = byteArrayOf(1), hash = byteArrayOf(2))
+        every { session.id } returns sessionId
+        coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
+        coEvery { interactiveAuthFlowSessionManager.checkSignUpAllowed(oauth2, true) } returns Unit
+        every { claimManager.listIdentifierClaims() } returns listOf(email)
+        coEvery { interactiveAuthFlowSessionManager.listLockedClaims(session, listOf(email)) } returns listOf(locked)
+        coEvery { passwordManager.hashPassword(password, any(), any()) } returns hashed
+        every { collectedClaimManager.getIdentifierFoldedValuesIn(lockedUpdates) } returns offered
+        coEvery { userManager.findTakenIdentifierOrNull(null, listOf("email"), offered) } returns null
+        coEvery { userManager.findTakenIdentifierOrNull(null, listOf("email"), emptyMap()) } returns null
+        coEvery { userManager.createUser(sessionId) } returns user
+        coEvery { collectedClaimManager.update(user, lockedUpdates) } returns emptyList()
+        coEvery { passwordManager.createPassword(user, hashed) } returns passwordId
+        coEvery { sessionManager.setAuthenticatedUserId(session, user.id, signedUp = true) } returns signedUp
+
+        // The person left the locked claim out: the invitation carries its value.
+        manager.createAccountWithClaimsAndPassword(session, emptyList(), password)
+
+        coVerify { collectedClaimManager.update(user, lockedUpdates) }
+    }
+
+    @Test
+    fun `checkForConflictingUsers - Fails the session when another account holds a locked value`() = runTest {
+        val email = claimOf("email")
+        val updates = listOf(
+            CollectedClaimUpdate(email, Optional.of<Any>("jane@enterprise.com")),
+            claimUpdate("phone_number", "+33612345678")
+        )
+        val offered = mapOf("email" to "jane@enterprise.com", "phone_number" to "+33612345678")
+        val locked = LockedClaim(claim = email, value = "jane@enterprise.com")
+        every { collectedClaimManager.getIdentifierFoldedValuesIn(updates) } returns offered
+        coEvery {
+            userManager.findTakenIdentifierOrNull(
+                null, listOf("email", "phone_number"), mapOf("email" to "jane@enterprise.com")
+            )
+        } returns TakenIdentifier(claimId = "email", userId = ownerId)
+
+        val exception = assertThrows<BusinessException> { manager.checkForConflictingUsers(updates, listOf(locked)) }
+
+        assertEquals("flow.sign_up.locked_claim_taken", exception.detailsId)
+        assertFalse(exception.recoverable)
+        assertEquals("email", exception.values["claim"])
+        // A typed value also taken is not what the person is told about: correcting it gets them nowhere.
+        coVerify(exactly = 0) { userManager.findTakenIdentifierOrNull(null, any(), offered) }
+    }
+
+    @Test
+    fun `checkForConflictingUsers - Keeps the person on the step when only a typed value is taken`() = runTest {
+        val email = claimOf("email")
+        val updates = listOf(
+            CollectedClaimUpdate(email, Optional.of<Any>("jane@enterprise.com")),
+            claimUpdate("phone_number", "+33612345678")
+        )
+        val offered = mapOf("email" to "jane@enterprise.com", "phone_number" to "+33612345678")
+        val locked = LockedClaim(claim = email, value = "jane@enterprise.com")
+        every { collectedClaimManager.getIdentifierFoldedValuesIn(updates) } returns offered
+        coEvery {
+            userManager.findTakenIdentifierOrNull(
+                null, listOf("email", "phone_number"), mapOf("email" to "jane@enterprise.com")
+            )
+        } returns null
+        coEvery {
+            userManager.findTakenIdentifierOrNull(
+                null, listOf("email", "phone_number"), mapOf("phone_number" to "+33612345678")
+            )
+        } returns TakenIdentifier(claimId = "phone_number", userId = ownerId)
+
+        val exception = assertThrows<BusinessException> { manager.checkForConflictingUsers(updates, listOf(locked)) }
+
+        assertEquals("flow.password.sign_up.existing", exception.detailsId)
+        assertTrue(exception.recoverable)
     }
 
     private fun claimUpdate(claimId: String, value: String) = CollectedClaimUpdate(

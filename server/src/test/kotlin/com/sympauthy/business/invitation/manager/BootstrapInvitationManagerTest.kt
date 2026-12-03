@@ -39,6 +39,7 @@ class BootstrapInvitationManagerTest {
         audience = Audience(id = "default", tokenAudience = "https://default.example.com"),
         urlTemplate = null,
         claims = null,
+        lockedClaims = emptyList(),
         note = null
     )
 
@@ -58,6 +59,7 @@ class BootstrapInvitationManagerTest {
         audienceId = "default",
         tokenPrefix = "abcd1234",
         claims = null,
+        lockedClaims = emptyList(),
         note = null,
         status = status,
         createdBy = createdBy,
@@ -71,7 +73,7 @@ class BootstrapInvitationManagerTest {
 
     private fun expectNoInvitationCreated() {
         coVerify(exactly = 0) {
-            invitationManager.createInvitation(any(), any(), any(), any(), any(), any(), any())
+            invitationManager.createInvitation(any(), any(), any(), any(), any(), any(), any(), any())
             invitationManager.revokeInvitation(any())
         }
     }
@@ -82,7 +84,7 @@ class BootstrapInvitationManagerTest {
         coEvery { consentManager.findActiveConsentsByAudience("default") } returns emptyList()
         coEvery { invitationManager.findByAudienceId("default") } returns emptyList()
         coEvery {
-            invitationManager.createInvitation(any(), any(), any(), any(), any(), any(), any())
+            invitationManager.createInvitation(any(), any(), any(), any(), any(), any(), any(), any())
         } returns (mockk<Invitation>() to "rawToken")
 
         manager(EnabledBootstrapInvitationsConfig(listOf(bootstrapInvitation))).onApplicationEvent(mockk())
@@ -91,6 +93,7 @@ class BootstrapInvitationManagerTest {
             invitationManager.createInvitation(
                 audience = bootstrapInvitation.audience,
                 claims = null,
+                lockedClaims = emptyList(),
                 note = "Bootstrap invitation 'first-admin'",
                 expiresAt = null,
                 createdBy = InvitationCreatedBy.BOOTSTRAP,
@@ -148,14 +151,14 @@ class BootstrapInvitationManagerTest {
         coEvery { invitationManager.findByAudienceId("default") } returns listOf(previous, consumed, fromAdmin)
         coEvery { invitationManager.revokeInvitation(previous) } returns mockk()
         coEvery {
-            invitationManager.createInvitation(any(), any(), any(), any(), any(), any(), any())
+            invitationManager.createInvitation(any(), any(), any(), any(), any(), any(), any(), any())
         } returns (mockk<Invitation>() to "rawToken")
 
         manager(EnabledBootstrapInvitationsConfig(listOf(bootstrapInvitation))).onApplicationEvent(mockk())
 
         coVerifyOrder {
             invitationManager.revokeInvitation(previous)
-            invitationManager.createInvitation(any(), any(), any(), any(), any(), any(), any())
+            invitationManager.createInvitation(any(), any(), any(), any(), any(), any(), any(), any())
         }
         coVerify(exactly = 0) {
             invitationManager.revokeInvitation(consumed)

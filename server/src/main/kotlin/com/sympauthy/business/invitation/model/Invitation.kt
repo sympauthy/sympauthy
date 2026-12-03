@@ -9,6 +9,12 @@ data class Invitation(
     val audienceId: String,
     val tokenPrefix: String,
     val claims: Map<String, String>?,
+    /**
+     * Identifiers of the claims of [claims] whose value the person redeeming the invitation is shown and cannot
+     * sign up with another of. Empty where the invitation locks none. A lock says which value the account
+     * holds and proves nothing about who controls it; `docs/design/claims.md` holds the rule.
+     */
+    val lockedClaims: List<String>,
     val note: String?,
     val status: InvitationStatus,
     val createdBy: InvitationCreatedBy,

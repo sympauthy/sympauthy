@@ -4,6 +4,7 @@ import com.sympauthy.api.flow.resource.ClaimValueResource
 import com.sympauthy.api.flow.resource.ClaimsFlowResource
 import com.sympauthy.business.claim.model.CollectedClaim
 import com.sympauthy.business.claim.model.EnabledClaim
+import com.sympauthy.business.invitation.model.LockedClaim
 import com.sympauthy.business.provider.model.ProviderUserInfo
 import com.sympauthy.platform.server.DisplayMessages
 import com.sympauthy.platform.util.wireName
@@ -23,13 +24,21 @@ class ClaimsResourceMapper(
         collectedClaims: List<CollectedClaim>,
         providerUserInfoList: List<ProviderUserInfo>,
         cancelUrl: String?,
-        locale: Locale
+        locale: Locale,
+        lockedClaims: List<LockedClaim> = emptyList()
     ): ClaimsFlowResource {
         val collectedByClaimId = collectedClaims.associateBy { it.claim.id }
+        val lockedClaimIds = lockedClaims.map { it.claim.id }.toSet()
         val sortedProviderUserInfoList = providerUserInfoList.sortedByDescending { it.changeDate }
         return ClaimsFlowResource(
             claims = collectableClaims.map { claim ->
-                toResource(claim, collectedByClaimId[claim.id], sortedProviderUserInfoList, locale)
+                toResource(
+                    claim = claim,
+                    collectedClaim = collectedByClaimId[claim.id],
+                    sortedProviderUserInfoList = sortedProviderUserInfoList,
+                    locked = claim.id in lockedClaimIds,
+                    locale = locale
+                )
             },
             cancelUrl = cancelUrl
         )
@@ -45,10 +54,15 @@ class ClaimsResourceMapper(
         claim: EnabledClaim,
         collectedClaim: CollectedClaim?,
         sortedProviderUserInfoList: List<ProviderUserInfo>,
+        locked: Boolean,
         locale: Locale
     ): ClaimValueResource {
-        val suggestedValue = sortedProviderUserInfoList
-            .firstNotNullOfOrNull { it.userInfo.getClaimValueOrNull(claim) }
+        // A locked claim holds the invitation's value, so a provider's is no default the end-user could take.
+        val suggestedValue = if (locked) {
+            null
+        } else {
+            sortedProviderUserInfoList.firstNotNullOfOrNull { it.userInfo.getClaimValueOrNull(claim) }
+        }
         return ClaimValueResource(
             id = claim.id,
             required = claim.required,
@@ -57,7 +71,8 @@ class ClaimsResourceMapper(
             group = claim.group?.wireName,
             collected = collectedClaim != null,
             value = collectedClaim?.value,
-            suggestedValue = suggestedValue
+            suggestedValue = suggestedValue,
+            locked = locked
         )
     }
 }

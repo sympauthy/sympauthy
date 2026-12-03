@@ -6,6 +6,7 @@ import com.sympauthy.business.claim.manager.CollectedClaimManager
 import com.sympauthy.business.claim.model.Claim
 import com.sympauthy.business.claim.model.CollectedClaimUpdate
 import com.sympauthy.business.claim.model.EnabledClaim
+import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
@@ -18,6 +19,7 @@ import com.sympauthy.business.flow.model.acceptsAnyUser
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.flow.reauth.manager.InteractiveFlowSessionReauthenticationManager
 import com.sympauthy.business.invitation.manager.InvitationManager
+import com.sympauthy.business.invitation.model.LockedClaim
 import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.securitycontext.manager.UserSecurityContextManager
 import com.sympauthy.business.securitycontext.model.ObservedRequest
@@ -194,7 +196,8 @@ open class InteractiveAuthFlowSessionPasswordManager(
      * Create a new user with the provided claims([unfilteredUpdates]) and [password].
      *
      * Only identifier claims are saved on the created account. Any other claim present in [unfilteredUpdates] is
-     * discarded.
+     * discarded, and so is the update of an identifier claim the session's invitation locks: the account holds the
+     * invitation's value for it, as [InteractiveAuthFlowSessionManager.listLockedClaims] answers it.
      *
      * Throws the internal `flow.password.sign_up.disabled` while [signUpEnabled] is false, whatever the audience
      * allows: the step offers no password form then, and an account created anyway would hold a credential
@@ -202,7 +205,8 @@ open class InteractiveAuthFlowSessionPasswordManager(
      *
      * Throws the recoverable `flow.password.sign_up.missing_password` where [password] is absent or blank, and
      * whatever [PasswordManager.hashPassword] refuses it with otherwise. The refusals are answered in the order
-     * `docs/design/passwords.md` gives them.
+     * `docs/design/passwords.md` gives them. A value another account holds is refused as
+     * [checkForConflictingUsers] says.
      *
      * Recorded as a sign-up attempt, except a post that finds the session already signed up, which creates
      * nothing.
@@ -258,8 +262,12 @@ open class InteractiveAuthFlowSessionPasswordManager(
         val oauth2 = oauth2Manager.fetchOAuth2(session)
         interactiveAuthFlowSessionManager.checkSignUpAllowed(oauth2, recoverable = true)
 
-        val claimUpdateMap = claimManager.listIdentifierClaims().associateWith { claim ->
-            unfilteredUpdates.firstOrNull { it.claim == claim }
+        val identifierClaims = claimManager.listIdentifierClaims()
+        val lockedClaims = interactiveAuthFlowSessionManager.listLockedClaims(session, identifierClaims)
+        val claimUpdateMap = identifierClaims.associateWith { claim ->
+            lockedClaims.firstOrNull { it.claim.id == claim.id }
+                ?.let { CollectedClaimUpdate(claim = claim, value = Optional.of(it.value)) }
+                ?: unfilteredUpdates.firstOrNull { it.claim == claim }
         }
         val claimUpdates = claimUpdateMap.values.filterNotNull()
 
@@ -271,7 +279,7 @@ open class InteractiveAuthFlowSessionPasswordManager(
             missingDetailsId = "flow.password.sign_up.missing_password",
             missingDescriptionId = "description.flow.password.sign_up.missing_password"
         )
-        checkForConflictingUsers(claimUpdates)
+        checkForConflictingUsers(claimUpdates, lockedClaims)
 
         val user = userManager.createUser(sessionId = session.id)
         collectedClaimManager.update(
@@ -316,6 +324,11 @@ open class InteractiveAuthFlowSessionPasswordManager(
      * Throws a recoverable business exception with detailsId ```flow.password.sign_up.existing```
      * if any of the [claims] conflict with another user login.
      *
+     * Where the value in conflict is one of [lockedClaims], it throws the non-recoverable
+     * `flow.sign_up.locked_claim_taken` instead, and does so whatever else is in conflict: nothing the person can
+     * change on the step gets them past a value the invitation locks, so keeping them there would leave them
+     * correcting a value that is not the one in the way.
+     *
      * [UserManager.findTakenIdentifierOrNull] is the rule, including why a value has to be free
      * across every identifier claim rather than within the one offering it. The account being signed up
      * does not exist yet, so nothing is exempt and the caller is named as none.
@@ -324,10 +337,26 @@ open class InteractiveAuthFlowSessionPasswordManager(
      * which updates carry an identifier value and how it is folded — the spelling the rows compare on and
      * the key locks under.
      */
-    internal suspend fun checkForConflictingUsers(claims: List<CollectedClaimUpdate>) {
+    internal suspend fun checkForConflictingUsers(
+        claims: List<CollectedClaimUpdate>,
+        lockedClaims: List<LockedClaim> = emptyList()
+    ) {
         val claimIds = claims.map { it.claim.id }
         val valuesByClaimId = collectedClaimManager.getIdentifierFoldedValuesIn(claims)
-        val taken = userManager.findTakenIdentifierOrNull(null, claimIds, valuesByClaimId) ?: return
+        val lockedClaimIds = lockedClaims.map { it.claim.id }.toSet()
+        val lockedTaken = userManager.findTakenIdentifierOrNull(
+            null, claimIds, valuesByClaimId.filterKeys { it in lockedClaimIds }
+        )
+        if (lockedTaken != null) {
+            throw businessExceptionOf(
+                detailsId = "flow.sign_up.locked_claim_taken",
+                descriptionId = "description.flow.sign_up.locked_claim_taken",
+                "claim" to lockedTaken.claimId,
+                "userId" to "${lockedTaken.userId}"
+            )
+        }
+        // The locked values were just asked of every identifier claim, so only the typed ones are left to ask.
+        val taken = userManager.findTakenIdentifierOrNull(null, claimIds, valuesByClaimId - lockedClaimIds) ?: return
         throw recoverableBusinessExceptionOf(
             detailsId = "flow.password.sign_up.existing",
             descriptionId = "description.flow.password.sign_up.existing",

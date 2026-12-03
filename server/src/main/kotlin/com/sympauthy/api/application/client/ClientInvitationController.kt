@@ -91,6 +91,8 @@ class ClientInvitationController(
                     "- `invitation.claim_of_another_audience`: `claims` names a claim restricted to another " +
                     "audience.\n" +
                     "- `invitation.claim_not_writable`: `claims` names a claim this client may not write.\n" +
+                    "- `invitation.locked_claim_not_assigned`: `locked_claims` names a claim absent from " +
+                    "`claims`, or present there with a blank value.\n" +
                     CLAIM_VALUE_BAD_REQUEST_DESCRIPTION + "\n" +
                     BODY_BAD_REQUEST_DESCRIPTION
             ),
@@ -116,6 +118,7 @@ class ClientInvitationController(
         val (invitation, rawToken) = invitationManager.createInvitation(
             audience = client.audience,
             claims = input.claims,
+            lockedClaims = input.lockedClaims,
             note = input.note,
             expiresAt = expiresAt,
             createdBy = InvitationCreatedBy.CLIENT,

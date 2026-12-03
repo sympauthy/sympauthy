@@ -89,6 +89,7 @@ class BootstrapInvitationManager(
         val (_, rawToken) = invitationManager.createInvitation(
             audience = audience,
             claims = bootstrapInvitation.claims,
+            lockedClaims = bootstrapInvitation.lockedClaims,
             note = bootstrapInvitation.note ?: "Bootstrap invitation '${bootstrapInvitation.id}'",
             expiresAt = null,
             createdBy = InvitationCreatedBy.BOOTSTRAP,

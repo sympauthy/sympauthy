@@ -19,6 +19,10 @@ class InvitationEntity(
     val tokenPrefix: String,
     @MappedProperty(type = DataType.JSON)
     val claims: Map<String, String>? = null,
+    /**
+     * Identifiers of the claims of [claims] the invitation locks. Empty where it locks none.
+     */
+    val lockedClaims: Array<String> = emptyArray(),
     val note: String? = null,
     val status: String,
     val createdBy: String,

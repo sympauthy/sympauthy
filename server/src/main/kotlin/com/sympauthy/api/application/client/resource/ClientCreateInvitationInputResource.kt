@@ -24,4 +24,12 @@ data class ClientCreateInvitationInputResource(
     val claims: Map<String, String>?,
     @get:Schema(description = "Note to leave on the invitation. When absent, it carries none.", nullable = true)
     val note: String?,
+    @get:Schema(
+        description = "Identifiers of the claims of `claims` to lock: the end-user redeeming the invitation is " +
+            "shown the value of each and cannot sign up with another. Each must be in `claims` with a value " +
+            "that is not blank. When absent, the invitation locks none.",
+        nullable = true
+    )
+    @get:JsonProperty("locked_claims")
+    val lockedClaims: List<String>? = null,
 )

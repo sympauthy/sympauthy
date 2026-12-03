@@ -5,6 +5,9 @@ import com.sympauthy.business.authorization.manager.RequestedClaimsManager
 import com.sympauthy.business.authorization.model.CodeChallengeMethod
 import com.sympauthy.business.authorization.model.RequestedClaims
 import com.sympauthy.business.authorization.model.UncheckedAuthorizationRequest
+import com.sympauthy.business.claim.manager.CollectedClaimManager
+import com.sympauthy.business.claim.model.CollectedClaim
+import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.client.manager.ClientManager
 import com.sympauthy.business.client.manager.ClientRedirectUriManager
 import com.sympauthy.business.client.model.Client
@@ -14,8 +17,11 @@ import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowSessionOAuth2
 import com.sympauthy.business.flow.model.NonInteractiveAuthorizationFlow
+import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.invitation.manager.InvitationManager
+import com.sympauthy.business.invitation.model.Invitation
+import com.sympauthy.business.invitation.model.LockedClaim
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode
 import com.sympauthy.business.scope.manager.ScopeManager
 import com.sympauthy.business.scope.model.EnabledScope
@@ -55,6 +61,9 @@ class InteractiveAuthFlowSessionManagerTest {
 
     @MockK
     lateinit var invitationManager: InvitationManager
+
+    @MockK
+    lateinit var collectedClaimManager: CollectedClaimManager
 
     @MockK
     lateinit var scopeManager: ScopeManager
@@ -303,7 +312,8 @@ class InteractiveAuthFlowSessionManagerTest {
             val templatesConfig = EnabledClientTemplatesConfig(mapOf("default" to template))
             val realManager = InteractiveAuthFlowSessionManager(
                 authorizationFlowManager, oauth2Manager, requestedClaimsManager, clientManager,
-                invitationManager, scopeManager, clientRedirectUriManager, flowOf(templatesConfig)
+                invitationManager, collectedClaimManager, scopeManager, clientRedirectUriManager,
+                flowOf(templatesConfig)
             )
 
             val result = realManager.getDefaultInteractiveFlow()
@@ -318,7 +328,8 @@ class InteractiveAuthFlowSessionManagerTest {
         val templatesConfig = EnabledClientTemplatesConfig(emptyMap())
         val realManager = InteractiveAuthFlowSessionManager(
             authorizationFlowManager, oauth2Manager, requestedClaimsManager, clientManager,
-            invitationManager, scopeManager, clientRedirectUriManager, flowOf(templatesConfig)
+            invitationManager, collectedClaimManager, scopeManager, clientRedirectUriManager,
+            flowOf(templatesConfig)
         )
 
         val result = realManager.getDefaultInteractiveFlow()
@@ -349,7 +360,8 @@ class InteractiveAuthFlowSessionManagerTest {
             val templatesConfig = EnabledClientTemplatesConfig(mapOf("default" to template))
             val realManager = InteractiveAuthFlowSessionManager(
                 authorizationFlowManager, oauth2Manager, requestedClaimsManager, clientManager,
-                invitationManager, scopeManager, clientRedirectUriManager, flowOf(templatesConfig)
+                invitationManager, collectedClaimManager, scopeManager, clientRedirectUriManager,
+                flowOf(templatesConfig)
             )
 
             val result = realManager.getDefaultInteractiveFlow()
@@ -379,7 +391,8 @@ class InteractiveAuthFlowSessionManagerTest {
             val templatesConfig = EnabledClientTemplatesConfig(mapOf("default" to template))
             val realManager = InteractiveAuthFlowSessionManager(
                 authorizationFlowManager, oauth2Manager, requestedClaimsManager, clientManager,
-                invitationManager, scopeManager, clientRedirectUriManager, flowOf(templatesConfig)
+                invitationManager, collectedClaimManager, scopeManager, clientRedirectUriManager,
+                flowOf(templatesConfig)
             )
 
             val result = realManager.getDefaultInteractiveFlow()
@@ -1378,4 +1391,94 @@ class InteractiveAuthFlowSessionManagerTest {
         consentedScopes = consentedScopes,
         invitationId = invitationId
     )
+
+    private fun claimOf(claimId: String) = mockk<EnabledClaim> { every { id } returns claimId }
+
+    /** An authorization started with an invitation locking [lockedEmail]. */
+    private fun invitedLockingEmail(session: OnGoingInteractiveFlowSession, lockedEmail: LockedClaim) {
+        val invitationId = UUID.randomUUID()
+        val invitation = mockk<Invitation>()
+        coEvery { oauth2Manager.fetchOAuth2(session) } returns
+            mockk<InteractiveFlowSessionOAuth2> { every { this@mockk.invitationId } returns invitationId }
+        coEvery { invitationManager.findById(invitationId) } returns invitation
+        every { invitationManager.getLockedClaims(invitation) } returns listOf(lockedEmail)
+    }
+
+    /** A session holding the account [userId], or none; whether it signed that account up is read only then. */
+    private fun session(userId: UUID?, signedUp: Boolean = false) = mockk<OnGoingInteractiveFlowSession> {
+        every { this@mockk.userId } returns userId
+        if (userId != null) every { this@mockk.signedUp } returns signedUp
+    }
+
+    @Test
+    fun `listLockedClaims - Locks the claims of the invitation while no account is on the session`() = runTest {
+        val session = session(userId = null)
+        val email = claimOf("email")
+        val lockedEmail = LockedClaim(claim = email, value = "jane@enterprise.com")
+        invitedLockingEmail(session, lockedEmail)
+
+        assertEquals(listOf(lockedEmail), manager.listLockedClaims(session, listOf(email)))
+    }
+
+    @Test
+    fun `listLockedClaims - Answers only the claims it is asked about`() = runTest {
+        val session = session(userId = null)
+        val email = claimOf("email")
+        val lockedEmail = LockedClaim(claim = email, value = "jane@enterprise.com")
+        invitedLockingEmail(session, lockedEmail)
+        val givenName = claimOf("given_name")
+
+        assertEquals(emptyList<LockedClaim>(), manager.listLockedClaims(session, listOf(givenName)))
+    }
+
+    @Test
+    fun `listLockedClaims - Locks a claim the account this session signed up holds the value of`() = runTest {
+        val userId = UUID.randomUUID()
+        val session = session(userId = userId, signedUp = true)
+        val email = claimOf("email")
+        val lockedEmail = LockedClaim(claim = email, value = "jane@enterprise.com")
+        invitedLockingEmail(session, lockedEmail)
+        val held = mockk<CollectedClaim> {
+            every { claim } returns email
+            every { value } returns "Jane@Enterprise.com"
+        }
+        coEvery { collectedClaimManager.findByUserIdAndClaims(userId, listOf(email)) } returns listOf(held)
+        every { collectedClaimManager.areOneValue(email, "Jane@Enterprise.com", "jane@enterprise.com") } returns true
+
+        assertEquals(listOf(lockedEmail), manager.listLockedClaims(session, listOf(email)))
+    }
+
+    @Test
+    fun `listLockedClaims - Unlocks a claim the account this session signed up holds another value of`() = runTest {
+        val userId = UUID.randomUUID()
+        val session = session(userId = userId, signedUp = true)
+        val email = claimOf("email")
+        val lockedEmail = LockedClaim(claim = email, value = "jane@enterprise.com")
+        invitedLockingEmail(session, lockedEmail)
+        val held = mockk<CollectedClaim> {
+            every { claim } returns email
+            every { value } returns "jane.doe@gmail.com"
+        }
+        coEvery { collectedClaimManager.findByUserIdAndClaims(userId, listOf(email)) } returns listOf(held)
+        every { collectedClaimManager.areOneValue(email, "jane.doe@gmail.com", "jane@enterprise.com") } returns false
+
+        assertEquals(emptyList<LockedClaim>(), manager.listLockedClaims(session, listOf(email)))
+    }
+
+    @Test
+    fun `listLockedClaims - Locks nothing on a session that signed in to an existing account`() = runTest {
+        val session = session(userId = UUID.randomUUID(), signedUp = false)
+
+        assertEquals(emptyList<LockedClaim>(), manager.listLockedClaims(session, listOf(mockk())))
+        coVerify(exactly = 0) { oauth2Manager.fetchOAuth2(any()) }
+    }
+
+    @Test
+    fun `listLockedClaims - Locks nothing on a session started without an invitation`() = runTest {
+        val session = session(userId = null)
+        coEvery { oauth2Manager.fetchOAuth2(session) } returns
+            mockk<InteractiveFlowSessionOAuth2> { every { invitationId } returns null }
+
+        assertEquals(emptyList<LockedClaim>(), manager.listLockedClaims(session, listOf(mockk())))
+    }
 }

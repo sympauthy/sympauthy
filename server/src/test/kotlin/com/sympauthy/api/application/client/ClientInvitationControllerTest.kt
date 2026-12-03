@@ -73,6 +73,7 @@ class ClientInvitationControllerTest {
         audienceId = "default",
         tokenPrefix = "abcdefgh",
         claims = null,
+        lockedClaims = emptyList(),
         note = null,
         status = InvitationStatus.PENDING,
         createdBy = InvitationCreatedBy.CLIENT,
@@ -89,6 +90,7 @@ class ClientInvitationControllerTest {
         token = "raw-token",
         status = "pending",
         claims = null,
+        lockedClaims = null,
         note = null,
         createdAt = createdAt,
         expiresAt = createdAt.plusDays(7)
@@ -99,6 +101,7 @@ class ClientInvitationControllerTest {
         tokenPrefix = "abcdefgh",
         status = "pending",
         claims = null,
+        lockedClaims = null,
         note = null,
         createdAt = createdAt,
         expiresAt = createdAt.plusDays(7),
@@ -140,6 +143,7 @@ class ClientInvitationControllerTest {
             invitationManager.createInvitation(
                 audience = clientAudience,
                 claims = claims,
+                lockedClaims = null,
                 note = "welcome",
                 expiresAt = null,
                 createdBy = InvitationCreatedBy.CLIENT,

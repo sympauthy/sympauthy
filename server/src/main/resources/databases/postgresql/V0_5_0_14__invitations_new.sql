@@ -7,6 +7,7 @@ CREATE TABLE invitations
     salt                bytea     NOT NULL,
     token_prefix        text      NOT NULL,
     claims              json,
+    locked_claims       text[]    NOT NULL DEFAULT '{}',
     note                text,
     status              text      NOT NULL,
     created_by          text      NOT NULL,

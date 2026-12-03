@@ -18,6 +18,7 @@ import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.claim.manager.ConsentAwareClaimManager
 import com.sympauthy.business.claim.manager.ConsentAwareCollectedClaimManager
+import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionManager
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import com.sympauthy.business.securitycontext.model.ObservedRequest
@@ -42,6 +43,7 @@ class ClaimsController(
     @Inject private val consentAwareClaimManager: ConsentAwareClaimManager,
     @Inject private val consentAwareCollectedClaimManager: ConsentAwareCollectedClaimManager,
     @Inject private val oauth2Manager: InteractiveFlowSessionOAuth2Manager,
+    @Inject private val interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager,
     @Inject private val providerClaimsManager: ProviderClaimsManager,
     @Inject private val claimsMapper: ClaimsResourceMapper,
     @Inject private val stepUriMapper: InteractiveFlowStepUriMapper,
@@ -89,7 +91,8 @@ class ClaimsController(
                         collectedClaims = collectedClaims,
                         providerUserInfoList = providerUserInfoList,
                         cancelUrl = stepUriMapper.getCancelUriOrNull(session, authentication.stateOrNull)?.toString(),
-                        locale = locale
+                        locale = locale,
+                        lockedClaims = interactiveAuthFlowSessionManager.listLockedClaims(session, collectableClaims)
                     )
                 }
             },
@@ -112,7 +115,8 @@ class ClaimsController(
                 responseCode = "400",
                 description = FLOW_STATE_BAD_REQUEST_DESCRIPTION +
                     "\n- `flow.claims.invalid`: one or more values are refused, and `properties` holds the " +
-                    "failure of each by claim identifier.\n" +
+                    "failure of each by claim identifier: `flow.claims.locked` where it is another value than the " +
+                    "one a claim the step answers `locked` holds.\n" +
                     BODY_BAD_REQUEST_DESCRIPTION
             ),
             ApiResponse(responseCode = "401", description = FLOW_HEADER_STATE_UNAUTHORIZED_DESCRIPTION),
@@ -131,10 +135,13 @@ class ClaimsController(
             observedRequest = observedRequest,
             update = { session, _, user ->
                 val oauth2 = oauth2Manager.fetchOAuth2(session)
+                val lockedClaims = interactiveAuthFlowSessionManager.listLockedClaims(
+                    session, consentAwareClaimManager.listClaimsCollectedInFlowBySession(session)
+                )
                 consentAwareCollectedClaimManager.updateInFlow(
                     user = user,
                     client = oauth2Manager.getClient(oauth2),
-                    updates = collectedClaimUpdateMapper.toUpdates(inputResource.claims),
+                    updates = collectedClaimUpdateMapper.toUpdates(inputResource.claims, lockedClaims),
                     consentedScopes = oauth2.consentedScopes ?: emptyList()
                 )
                 session

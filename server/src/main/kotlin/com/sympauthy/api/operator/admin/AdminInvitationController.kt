@@ -74,6 +74,8 @@ class AdminInvitationController(
                         "not enabled.\n" +
                         "- `invitation.claim_of_another_audience`: `claims` names a claim restricted to another " +
                         "audience.\n" +
+                        "- `invitation.locked_claim_not_assigned`: `locked_claims` names a claim absent from " +
+                        "`claims`, or present there with a blank value.\n" +
                         CLAIM_VALUE_BAD_REQUEST_DESCRIPTION + "\n" +
                         BODY_BAD_REQUEST_DESCRIPTION
             ),
@@ -100,6 +102,7 @@ class AdminInvitationController(
         val (invitation, rawToken) = invitationManager.createInvitation(
             audience = audience,
             claims = input.claims,
+            lockedClaims = input.lockedClaims,
             note = input.note,
             expiresAt = expiresAt,
             createdBy = InvitationCreatedBy.ADMIN,

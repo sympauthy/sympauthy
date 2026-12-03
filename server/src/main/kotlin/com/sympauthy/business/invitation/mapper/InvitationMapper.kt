@@ -40,6 +40,7 @@ class InvitationMapper {
             audienceId = entity.audienceId,
             tokenPrefix = entity.tokenPrefix,
             claims = entity.claims,
+            lockedClaims = entity.lockedClaims.toList(),
             note = entity.note,
             status = status,
             createdBy = createdBy,

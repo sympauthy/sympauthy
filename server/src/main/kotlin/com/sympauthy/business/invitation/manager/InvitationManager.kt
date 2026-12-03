@@ -6,12 +6,14 @@ import com.sympauthy.business.claim.manager.ClaimValueValidator
 import com.sympauthy.business.claim.manager.CollectedClaimManager
 import com.sympauthy.business.claim.model.ClaimAclTokenDoors
 import com.sympauthy.business.claim.model.CollectedClaimUpdate
+import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.invitation.mapper.InvitationMapper
 import com.sympauthy.business.invitation.model.Invitation
 import com.sympauthy.business.invitation.model.InvitationCreatedBy
 import com.sympauthy.business.invitation.model.InvitationStatus
+import com.sympauthy.business.invitation.model.LockedClaim
 import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.business.user.model.User
 import com.sympauthy.config.model.AdvancedConfig
@@ -60,12 +62,14 @@ class InvitationManager(
      * pass null, which means no ACL check at all rather than a client holding no scope.
      *
      * [audience] is the audience the invitation is for, and the pre-assigned [claims] are held to it whoever
-     * is creating it — see [validateAndCleanClaims]. [expiresAt] is resolved by [resolveExpiresAt], which
-     * refuses one that is not in the future.
+     * is creating it — see [validateAndCleanClaims]. [lockedClaims] names those of [claims] the invitation
+     * locks, and is checked by [validateLockedClaims] once [claims] are. [expiresAt] is resolved by
+     * [resolveExpiresAt], which refuses one that is not in the future.
      */
     suspend fun createInvitation(
         audience: Audience,
         claims: Map<String, String>?,
+        lockedClaims: List<String>?,
         note: String?,
         expiresAt: LocalDateTime?,
         createdBy: InvitationCreatedBy,
@@ -73,6 +77,7 @@ class InvitationManager(
         doors: ClaimAclTokenDoors? = null
     ): Pair<Invitation, String> {
         val validatedClaims = validateAndCleanClaims(claims, audience.id, doors)
+        val validatedLockedClaims = validateLockedClaims(lockedClaims, validatedClaims)
 
         val config = invitationConfig
         // Truncated to what the column stores, so the invitation this answers is the one a later read answers.
@@ -94,6 +99,7 @@ class InvitationManager(
             salt = salt,
             tokenPrefix = tokenPrefix,
             claims = validatedClaims,
+            lockedClaims = validatedLockedClaims.toTypedArray(),
             note = note,
             status = InvitationStatus.PENDING.name,
             createdBy = createdBy.name,
@@ -152,6 +158,29 @@ class InvitationManager(
             val cleaned = claimValueValidator.validateAndCleanValueForClaim(claim, value)
             cleaned.orElse(null)?.toString() ?: value
         }
+    }
+
+    /**
+     * The [lockedClaims] without repetition, each checked to be a claim [claims] pre-assigns a value to.
+     *
+     * Throws a recoverable `invitation.locked_claim_not_assigned` where one names a claim absent from [claims],
+     * or present there with a blank value: a lock holds the person to the value the invitation carries, and
+     * there is none to hold them to. [claims] are the ones [validateAndCleanClaims] answered, so a claim the
+     * creator may not pre-assign is refused there before it can be locked here.
+     */
+    internal fun validateLockedClaims(
+        lockedClaims: List<String>?,
+        claims: Map<String, String>?
+    ): List<String> {
+        if (lockedClaims.isNullOrEmpty()) return emptyList()
+        lockedClaims.firstOrNull { claims?.get(it).isNullOrBlank() }?.let {
+            throw recoverableBusinessExceptionOf(
+                detailsId = "invitation.locked_claim_not_assigned",
+                descriptionId = "description.invitation.locked_claim_not_assigned",
+                "claim" to it
+            )
+        }
+        return lockedClaims.distinct()
     }
 
     /**
@@ -282,26 +311,11 @@ class InvitationManager(
      * provisional as the account they land on, and [consumeInvitation] spends the invitation only when the
      * session completes, for the reason `docs/design/provisional-user.md` gives.
      *
-     * A claim the invitation's own audience does not have is dropped rather than written. Two things reach
-     * here past [validateAndCleanClaims]: an invitation minted before that check existed, and a restriction
-     * the configuration gained after the token was issued. Neither leaves anybody to refuse — the creator is
-     * long gone, and the invitee is mid-sign-up answering for a value they never chose.
+     * The claims written are the ones [getClaimValues] answers.
      */
     suspend fun applyInvitationClaims(invitation: Invitation, user: User) {
-        val claims = invitation.claims
-        if (claims.isNullOrEmpty()) return
-
-        val claimUpdates = claims.mapNotNull { (claimId, value) ->
-            val claim = claimManager.findByIdOrNull(claimId)
-                ?.takeIf { it.belongsToAudience(invitation.audienceId) }
-                ?: return@mapNotNull null
-            // An invitation holds its claims as text, so the value has lost the type it was cleaned to
-            // when the invitation was written. Reading it back under the claim recovers that — a `number`
-            // claim's `42` is the Long again — and a row written from the text would hold a spelling no
-            // read of that claim could match. A value its claim no longer accepts, because the
-            // configuration moved under the invitation, is left alone rather than written wrong.
-            val cleaned = claimValueValidator.cleanValueForClaimOrNull(claim, value)
-            if (cleaned == null) {
+        val claimUpdates = getClaimValues(invitation, invitation.claims?.keys.orEmpty()).mapNotNull { (claim, value) ->
+            if (value == null) {
                 logger.debug {
                     "Invitation ${invitation.id} carries a value for ${claim.id} that the claim no longer " +
                         "accepts. It is left alone."
@@ -310,12 +324,50 @@ class InvitationManager(
             }
             CollectedClaimUpdate(
                 claim = claim,
-                value = Optional.of(cleaned)
+                value = Optional.of(value)
             )
         }
         if (claimUpdates.isNotEmpty()) {
             collectedClaimManager.update(user = user, updates = claimUpdates)
         }
+    }
+
+    /**
+     * The claims the [invitation] locks, each with the value [applyInvitationClaims] writes for it.
+     *
+     * A lock reaches only a value the account receives: a claim whose value [applyInvitationClaims] leaves
+     * alone is answered unlocked, and collected as though the invitation did not lock it.
+     */
+    fun getLockedClaims(invitation: Invitation): List<LockedClaim> {
+        return getClaimValues(invitation, invitation.lockedClaims).mapNotNull { (claim, value) ->
+            value?.let { LockedClaim(claim = claim, value = it) }
+        }
+    }
+
+    /**
+     * The value the [invitation] pre-assigns to each of [claimIds] it carries one for, cleaned as the claim
+     * holds it, or null where the claim no longer accepts it.
+     *
+     * An invitation holds its claims as text, so the value has lost the type it was cleaned to when the
+     * invitation was written. Reading it back under the claim recovers that — a `number` claim's `42` is the
+     * Long again — and a row written from the text would hold a spelling no read of that claim could match.
+     * A value its claim no longer accepts, because the configuration moved under the invitation, is answered
+     * null rather than written wrong.
+     *
+     * A claim the invitation's own audience does not have is dropped rather than answered. Two things reach
+     * here past [validateAndCleanClaims]: an invitation minted before that check existed, and a restriction
+     * the configuration gained after the token was issued. Neither leaves anybody to refuse — the creator is
+     * long gone, and the invitee is mid-sign-up answering for a value they never chose.
+     */
+    private fun getClaimValues(invitation: Invitation, claimIds: Collection<String>): Map<EnabledClaim, Any?> {
+        val claims = invitation.claims ?: return emptyMap()
+        return claimIds.mapNotNull { claimId ->
+            val value = claims[claimId] ?: return@mapNotNull null
+            val claim = claimManager.findByIdOrNull(claimId)
+                ?.takeIf { it.belongsToAudience(invitation.audienceId) }
+                ?: return@mapNotNull null
+            claim to claimValueValidator.cleanValueForClaimOrNull(claim, value)
+        }.toMap()
     }
 
     /**

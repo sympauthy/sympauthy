@@ -32,6 +32,14 @@ data class AdminInvitationResource(
     @get:JsonInclude(JsonInclude.Include.NON_NULL)
     val claims: Map<String, String>?,
     @get:Schema(
+        description = "Identifiers of the claims of `claims` the invitation locks: the end-user redeeming it is " +
+                "shown the value of each and cannot sign up with another. Absent when it locks none.",
+        nullable = true
+    )
+    @get:JsonProperty("locked_claims")
+    @get:JsonInclude(JsonInclude.Include.NON_NULL)
+    val lockedClaims: List<String>?,
+    @get:Schema(
         description = "Note left on the invitation for whoever manages it, never shown to the end-user. " +
                 "Absent when it was created without one.",
         nullable = true

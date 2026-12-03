@@ -243,6 +243,15 @@ open class CollectedClaimManager(
     }
 
     /**
+     * Whether [value] and [otherValue] are one value under [claim]: both fold to the same value under it, as
+     * [getFoldedValueOf] folds them. A value [claim] could hold none of is one value with nothing.
+     */
+    fun areOneValue(claim: EnabledClaim, value: Any, otherValue: Any): Boolean {
+        val folded = getFoldedValueOf(claim, value) ?: return false
+        return folded == getFoldedValueOf(claim, otherValue)
+    }
+
+    /**
      * [value] cleaned as the identifier claim identified by [claimId] stores it, or null where that claim is not an
      * identifier claim, or could hold no such value.
      */

@@ -31,5 +31,9 @@ data class BootstrapInvitation(
      * Keys are canonical claim IDs resolved against the claim configuration.
      */
     val claims: Map<String, String>?,
+    /**
+     * Canonical IDs of the [claims] the invitation locks. Empty where it locks none.
+     */
+    val lockedClaims: List<String>,
     val note: String?
 )

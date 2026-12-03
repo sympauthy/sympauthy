@@ -75,8 +75,13 @@ data class ClaimValueResource(
     @get:Schema(
         description = "Value a provider linked to the user asserts for this claim, to offer the end-user as a " +
             "default they may change. The most recently refreshed provider asserting one wins. Absent when no " +
-            "provider linked to the user asserts one."
+            "provider linked to the user asserts one, and when the claim is `locked`."
     )
     @get:JsonProperty("suggested_value")
-    val suggestedValue: Any? = null
+    val suggestedValue: Any? = null,
+    @get:Schema(
+        description = "Whether the invitation the flow was started with locks this claim: the end-user is shown " +
+            "`value` filled in and cannot change it, and a value submitted for it that is another one is refused."
+    )
+    val locked: Boolean = false
 )

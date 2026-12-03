@@ -3,6 +3,7 @@ package com.sympauthy.business.flow.auth.manager
 import com.sympauthy.business.claim.manager.ClaimManager
 import com.sympauthy.business.claim.manager.ClaimValueValidator
 import com.sympauthy.business.claim.manager.CollectedClaimManager
+import com.sympauthy.business.claim.model.CollectedClaimUpdate
 import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.claim.model.OpenIdConnectClaimId
 import com.sympauthy.business.exception.BusinessException
@@ -13,6 +14,7 @@ import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.flow.provider.manager.ProviderUserEstablishment
 import com.sympauthy.business.invitation.manager.InvitationManager
+import com.sympauthy.business.invitation.model.LockedClaim
 import com.sympauthy.business.provider.config.model.ProviderOAuth2Config
 import com.sympauthy.business.provider.config.model.ProviderUserInfoConfig
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
@@ -139,6 +141,12 @@ class InteractiveAuthFlowSessionProviderEstablisherTest {
         every { claimManager.findByIdOrNull(OpenIdConnectClaimId.EMAIL) } returns emailClaim
     }
 
+    /** The session's invitation locking no identifier claim, as a session started without one does. */
+    private fun noLockedClaim() {
+        every { claimManager.listIdentifierClaims() } returns emptyList()
+        coEvery { interactiveAuthFlowSessionManager.listLockedClaims(session, emptyList()) } returns emptyList()
+    }
+
     /** An authorization that carries no invitation and allows signing up. */
     private fun signUpAllowed() {
         val oauth2 = mockk<InteractiveFlowSessionOAuth2> {
@@ -161,6 +169,7 @@ class InteractiveAuthFlowSessionProviderEstablisherTest {
     @Suppress("MaxLineLength")
     fun `establishNewProviderUser - Gate the session on proving the account when merging enabled and identifier claims match`() =
         runTest {
+            noLockedClaim()
             val provider = createProvider()
             val providerUserInfo = RawProviderClaims(subject = "sub-123", email = "user@example.com")
             val existingUser = createUser()
@@ -185,6 +194,7 @@ class InteractiveAuthFlowSessionProviderEstablisherTest {
 
     @Test
     fun `establishNewProviderUser - Match on every identifier claim the provider asserts`() = runTest {
+        noLockedClaim()
         val provider = createProvider()
         val providerUserInfo = RawProviderClaims(
             subject = "sub-123",
@@ -216,6 +226,7 @@ class InteractiveAuthFlowSessionProviderEstablisherTest {
 
     @Test
     fun `establishNewProviderUser - Create new user when merging enabled but no existing user`() = runTest {
+        noLockedClaim()
         val provider = createProvider()
         val providerUserInfo = RawProviderClaims(subject = "sub-123", email = "new@example.com")
         val newUser = createUser(sessionId = sessionId)
@@ -244,6 +255,7 @@ class InteractiveAuthFlowSessionProviderEstablisherTest {
 
     @Test
     fun `establishNewProviderUser - Create new user without resolving when merging disabled`() = runTest {
+        noLockedClaim()
         val provider = createProvider()
         val providerUserInfo = RawProviderClaims(subject = "sub-123", email = "new@example.com")
         val newUser = createUser(sessionId = sessionId)
@@ -264,6 +276,7 @@ class InteractiveAuthFlowSessionProviderEstablisherTest {
 
     @Test
     fun `establishNewProviderUser - Refuse a sign-up before reading the identity when merging disabled`() = runTest {
+        noLockedClaim()
         val provider = createProvider()
         val providerUserInfo = RawProviderClaims(subject = "sub-123", email = null)
         val oauth2 = mockk<InteractiveFlowSessionOAuth2>()
@@ -284,6 +297,7 @@ class InteractiveAuthFlowSessionProviderEstablisherTest {
 
     @Test
     fun `establishNewProviderUser - Throw when merging disabled and user already exists`() = runTest {
+        noLockedClaim()
         val provider = createProvider()
         val providerUserInfo = RawProviderClaims(subject = "sub-123", email = "existing@example.com")
 
@@ -304,8 +318,84 @@ class InteractiveAuthFlowSessionProviderEstablisherTest {
         coVerify(exactly = 0) { userManager.createUser(any()) }
     }
 
+    /** The session's invitation locking [emailClaim], the one identifier claim, at `jane@enterprise.com`. */
+    private fun lockedEmail(emailClaim: EnabledClaim) {
+        every { claimManager.listIdentifierClaims() } returns listOf(emailClaim)
+        coEvery { interactiveAuthFlowSessionManager.listLockedClaims(session, listOf(emailClaim)) } returns
+            listOf(LockedClaim(claim = emailClaim, value = "jane@enterprise.com"))
+    }
+
+    @Test
+    fun `establishNewProviderUser - Create the account holding the locked value over the one asserted`() = runTest {
+        val provider = createProvider()
+        val providerUserInfo = RawProviderClaims(subject = "sub-123", email = "jane.doe@gmail.com")
+        val newUser = createUser(sessionId = sessionId)
+        val emailClaim = mockk<EnabledClaim> { every { id } returns OpenIdConnectClaimId.EMAIL }
+
+        lockedEmail(emailClaim)
+        every { uncheckedAuthConfig.userMergingEnabled } returns false
+        identifiedByEmail(emailClaim)
+        every { claimValueValidator.cleanValueForClaimOrNull(emailClaim, "jane.doe@gmail.com") } returns
+            "jane.doe@gmail.com"
+        identifierValues(mapOf("email" to "jane@enterprise.com"))
+        signUpAllowed()
+        createsUser(newUser, provider, providerUserInfo)
+
+        establisher.establishNewProviderUser(session, provider, providerUserInfo)
+
+        coVerify {
+            collectedClaimManager.update(
+                newUser,
+                listOf(CollectedClaimUpdate(emailClaim, Optional.of<Any>("jane@enterprise.com")))
+            )
+        }
+    }
+
+    @Test
+    fun `establishNewProviderUser - Create the account holding the locked value the provider asserts none of`() =
+        runTest {
+            val provider = createProvider()
+            val providerUserInfo = RawProviderClaims(subject = "sub-123", email = null)
+            val newUser = createUser(sessionId = sessionId)
+            val emailClaim = mockk<EnabledClaim> { every { id } returns OpenIdConnectClaimId.EMAIL }
+
+            lockedEmail(emailClaim)
+            every { uncheckedAuthConfig.userMergingEnabled } returns false
+            identifiedByEmail(emailClaim)
+            identifierValues(mapOf("email" to "jane@enterprise.com"))
+            signUpAllowed()
+            createsUser(newUser, provider, providerUserInfo)
+
+            val result = establisher.establishNewProviderUser(session, provider, providerUserInfo)
+
+            assertEquals(ProviderUserEstablishment.Established(newUser.id), result)
+        }
+
+    @Test
+    fun `establishNewProviderUser - Look an account up by what the provider asserts, never the locked value`() =
+        runTest {
+            val provider = createProvider()
+            val providerUserInfo = RawProviderClaims(subject = "sub-123", email = null)
+            val newUser = createUser(sessionId = sessionId)
+            val emailClaim = mockk<EnabledClaim> { every { id } returns OpenIdConnectClaimId.EMAIL }
+
+            lockedEmail(emailClaim)
+            every { uncheckedAuthConfig.userMergingEnabled } returns true
+            identifiedByEmail(emailClaim)
+            identifierValues(mapOf("email" to "jane@enterprise.com"))
+            signUpAllowed()
+            createsUser(newUser, provider, providerUserInfo)
+            // The provider asserted nothing for the one identifier claim, so the look-up is given nothing.
+            coEvery { userManager.findByIdentifierClaims(emptyMap()) } returns null
+
+            val result = establisher.establishNewProviderUser(session, provider, providerUserInfo)
+
+            assertEquals(ProviderUserEstablishment.Established(newUser.id), result)
+        }
+
     @Test
     fun `establishNewProviderUser - Throw when identifier claim not provided by provider`() = runTest {
+        noLockedClaim()
         val provider = createProvider()
         every { uncheckedAuthConfig.userMergingEnabled } returns true
         val providerUserInfo = RawProviderClaims(subject = "sub-123", email = null)
@@ -322,6 +412,7 @@ class InteractiveAuthFlowSessionProviderEstablisherTest {
 
     @Test
     fun `establishNewProviderUser - Throw when an asserted value cleans away to nothing`() = runTest {
+        noLockedClaim()
         val provider = createProvider()
         every { uncheckedAuthConfig.userMergingEnabled } returns true
         val providerUserInfo = RawProviderClaims(subject = "sub-123", email = "   ")
@@ -341,6 +432,7 @@ class InteractiveAuthFlowSessionProviderEstablisherTest {
 
     @Test
     fun `establishNewProviderUser - Throw when identifier claim not configured`() = runTest {
+        noLockedClaim()
         val provider = createProvider()
         every { uncheckedAuthConfig.userMergingEnabled } returns true
         val providerUserInfo = RawProviderClaims(subject = "sub-123", email = "user@example.com")
@@ -358,6 +450,7 @@ class InteractiveAuthFlowSessionProviderEstablisherTest {
 
     @Test
     fun `establishNewProviderUser - Resolve and write the value the claim cleans the asserted one to`() = runTest {
+        noLockedClaim()
         val provider = createProvider()
         val providerUserInfo = RawProviderClaims(subject = "sub-123", email = " New@Example.COM ")
         val newUser = createUser(sessionId = sessionId)

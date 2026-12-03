@@ -118,9 +118,12 @@ class SignUpController(
         state: String?
     ): SignUpFlowResource {
         val password = if (passwordFlowManager.signUpEnabled) {
+            val identifierClaims = claimManager.listIdentifierClaims()
             PasswordResource(
                 identifierClaims = collectableClaimResourceMapper.toResources(
-                    claimManager.listIdentifierClaims(), locale
+                    claims = identifierClaims,
+                    locale = locale,
+                    lockedClaims = interactiveAuthFlowSessionManager.listLockedClaims(session, identifierClaims)
                 ),
                 passwordRules = passwordRuleMapper.toResources(passwordManager.getPasswordRules())
             )
@@ -137,8 +140,11 @@ class SignUpController(
 
     @Operation(
         description = "Create a user with the password and the identifier claims the end-user entered, and " +
-            "sign the end-user in as that user. Any other claim in the request is not saved. Once the " +
-            "end-user is signed in, a repeated sign-up creates nothing. " + FLOW_FAILURE_DESCRIPTION,
+            "sign the end-user in as that user. Any other claim in the request is not saved. An identifier " +
+            "claim the step answers `locked` may be left out, or sent as its `value` in any case, and the user " +
+            "holds its `value`; another value is refused. Where another user already holds that `value`, the " +
+            "interactive flow session fails with `flow.sign_up.locked_claim_taken`. Once the end-user is signed " +
+            "in, a repeated sign-up creates nothing. " + FLOW_FAILURE_DESCRIPTION,
         responses = [
             ApiResponse(
                 responseCode = "200",
@@ -149,7 +155,8 @@ class SignUpController(
                 responseCode = "400",
                 description = FLOW_STATE_BAD_REQUEST_DESCRIPTION +
                     "\n- `flow.claims.invalid`: one or more claim values are refused, and `properties` holds the " +
-                    "failure of each by claim identifier.\n" +
+                    "failure of each by claim identifier: `flow.claims.locked` where it is another value than the " +
+                    "one an identifier claim is locked to.\n" +
                     "- `flow.sign_up.disabled`: the client's audience allows neither signing up nor invitations.\n" +
                     "- `flow.sign_up.invitation_required`: the client's audience allows signing up only with an " +
                     "invitation, and the flow was started without one.\n" +
@@ -180,7 +187,17 @@ class SignUpController(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
             update = { session, _ ->
-                val updates = collectedClaimUpdateMapper.toUpdates(inputResource.claims)
+                // A session that can no longer take an account is answered by the sign-up's own no-op, so a
+                // repeated post is not refused over a lock that only holds the account it already created.
+                val lockedClaims = if (session.acceptsAnyUser) {
+                    interactiveAuthFlowSessionManager.listLockedClaims(session, claimManager.listIdentifierClaims())
+                } else {
+                    emptyList()
+                }
+                val updates = collectedClaimUpdateMapper.toUpdates(
+                    values = inputResource.claims,
+                    lockedClaims = lockedClaims
+                )
                 passwordFlowManager.signUpWithClaimsAndPassword(
                     session = session,
                     unfilteredUpdates = updates,

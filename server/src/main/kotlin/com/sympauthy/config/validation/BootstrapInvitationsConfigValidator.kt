@@ -50,6 +50,7 @@ class BootstrapInvitationsConfigValidator {
         }
 
         val resolvedClaims = resolveClaimKeys(subCtx, configKeyPrefix, properties.claims, enabledClaims, audienceId)
+        val lockedClaims = resolveLockedClaims(subCtx, configKeyPrefix, properties.lockedClaims, resolvedClaims)
 
         ctx.merge(subCtx)
         if (subCtx.hasErrors || audience == null) return null
@@ -59,6 +60,7 @@ class BootstrapInvitationsConfigValidator {
             audience = audience,
             urlTemplate = properties.urlTemplate,
             claims = resolvedClaims,
+            lockedClaims = lockedClaims,
             note = properties.note
         )
     }
@@ -114,6 +116,41 @@ class BootstrapInvitationsConfigValidator {
             }
         }
         return resolved.ifEmpty { null }
+    }
+
+    /**
+     * Resolve each entry of [configLockedClaims] to the canonical ID of the claim of [resolvedClaims] it names,
+     * matched the way [resolveClaimKeys] matches a key of `claims` to a claim, and refuse one naming a claim
+     * the invitation does not pre-assign a value to: absent from [resolvedClaims], or present with a blank
+     * value there.
+     *
+     * A claim of `claims` [resolveClaimKeys] refused is absent from [resolvedClaims], so locking it is reported
+     * beside its own error rather than instead of it.
+     */
+    private fun resolveLockedClaims(
+        ctx: ConfigParsingContext,
+        configKeyPrefix: String,
+        configLockedClaims: List<String>?,
+        resolvedClaims: Map<String, String>?
+    ): List<String> {
+        if (configLockedClaims.isNullOrEmpty()) return emptyList()
+        return configLockedClaims.mapIndexedNotNull { index, configKey ->
+            val normalizedConfigKey = normalize(configKey)
+            val matchingClaimId = resolvedClaims
+                ?.filterValues { it.isNotBlank() }
+                ?.keys
+                ?.firstOrNull { normalize(it) == normalizedConfigKey }
+            if (matchingClaimId == null) {
+                ctx.addError(
+                    configExceptionOf(
+                        "$configKeyPrefix.locked-claims[$index]",
+                        "config.bootstrap_invitation.locked_claim_not_assigned",
+                        "claim" to configKey
+                    )
+                )
+            }
+            matchingClaimId
+        }.distinct()
     }
 
     private fun normalize(key: String): String = key.replace('_', '-').lowercase()
