@@ -385,11 +385,12 @@ class InteractiveAuthFlowSessionProviderEstablisherTest {
             identifierValues(mapOf("email" to "jane@enterprise.com"))
             signUpAllowed()
             createsUser(newUser, provider, providerUserInfo)
+            // The provider asserted nothing for the one identifier claim, so the look-up is given nothing.
+            coEvery { userManager.findByIdentifierClaims(emptyMap()) } returns null
 
-            establisher.establishNewProviderUser(session, provider, providerUserInfo)
+            val result = establisher.establishNewProviderUser(session, provider, providerUserInfo)
 
-            // The provider asserted nothing for the one identifier claim, so there is nothing to look up by.
-            coVerify(exactly = 0) { userManager.findByIdentifierClaims(any()) }
+            assertEquals(ProviderUserEstablishment.Established(newUser.id), result)
         }
 
     @Test

@@ -141,9 +141,10 @@ class SignUpController(
     @Operation(
         description = "Create a user with the password and the identifier claims the end-user entered, and " +
             "sign the end-user in as that user. Any other claim in the request is not saved. An identifier " +
-            "claim the step answers `locked` may be left out, and the user holds its `value` whatever is " +
-            "submitted for it. Once the end-user is signed in, a repeated sign-up creates nothing. " +
-            FLOW_FAILURE_DESCRIPTION,
+            "claim the step answers `locked` may be left out, or sent as its `value` in any case, and the user " +
+            "holds its `value`; another value is refused. Where another user already holds that `value`, the " +
+            "interactive flow session fails with `flow.sign_up.locked_claim_taken`. Once the end-user is signed " +
+            "in, a repeated sign-up creates nothing. " + FLOW_FAILURE_DESCRIPTION,
         responses = [
             ApiResponse(
                 responseCode = "200",
@@ -169,8 +170,6 @@ class SignUpController(
                     "- `flow.password.too_long`: `password` is longer than its `max_length` rule.\n" +
                     "- `flow.password.sign_up.existing`: another user already holds one of the identifier claim " +
                     "values.\n" +
-                    "- `flow.sign_up.locked_claim_taken`: another user already holds the value an identifier claim " +
-                    "is locked to. The flow fails.\n" +
                     BODY_BAD_REQUEST_DESCRIPTION
             ),
             ApiResponse(responseCode = "401", description = FLOW_HEADER_STATE_UNAUTHORIZED_DESCRIPTION),
@@ -188,11 +187,16 @@ class SignUpController(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
             update = { session, _ ->
+                // A session that can no longer take an account is answered by the sign-up's own no-op, so a
+                // repeated post is not refused over a lock that only holds the account it already created.
+                val lockedClaims = if (session.acceptsAnyUser) {
+                    interactiveAuthFlowSessionManager.listLockedClaims(session, claimManager.listIdentifierClaims())
+                } else {
+                    emptyList()
+                }
                 val updates = collectedClaimUpdateMapper.toUpdates(
                     values = inputResource.claims,
-                    lockedClaims = interactiveAuthFlowSessionManager.listLockedClaims(
-                        session, claimManager.listIdentifierClaims()
-                    )
+                    lockedClaims = lockedClaims
                 )
                 passwordFlowManager.signUpWithClaimsAndPassword(
                     session = session,

@@ -75,7 +75,7 @@ data class ClaimValueResource(
     @get:Schema(
         description = "Value a provider linked to the user asserts for this claim, to offer the end-user as a " +
             "default they may change. The most recently refreshed provider asserting one wins. Absent when no " +
-            "provider linked to the user asserts one."
+            "provider linked to the user asserts one, and when the claim is `locked`."
     )
     @get:JsonProperty("suggested_value")
     val suggestedValue: Any? = null,

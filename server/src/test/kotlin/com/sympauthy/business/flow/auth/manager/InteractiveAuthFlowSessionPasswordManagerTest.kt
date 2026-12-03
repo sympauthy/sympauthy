@@ -399,6 +399,9 @@ class InteractiveAuthFlowSessionPasswordManagerTest {
         val offered = mapOf("email" to "\"a@example.com\"", "phone_number" to "\"+33612345678\"")
         every { collectedClaimManager.getIdentifierFoldedValuesIn(updates) } returns offered
         coEvery {
+            userManager.findTakenIdentifierOrNull(null, listOf("email", "phone_number"), emptyMap())
+        } returns null
+        coEvery {
             userManager.findTakenIdentifierOrNull(null, listOf("email", "phone_number"), offered)
         } returns TakenIdentifier(claimId = "email", userId = ownerId)
 
@@ -567,6 +570,7 @@ class InteractiveAuthFlowSessionPasswordManagerTest {
         coEvery { interactiveAuthFlowSessionManager.listLockedClaims(session, listOf(email)) } returns emptyList()
         coEvery { passwordManager.hashPassword(password, any(), any()) } returns hashed
         every { collectedClaimManager.getIdentifierFoldedValuesIn(updates) } returns offered
+        coEvery { userManager.findTakenIdentifierOrNull(null, listOf("email"), emptyMap()) } returns null
         coEvery { userManager.findTakenIdentifierOrNull(null, listOf("email"), offered) } returns null
         coEvery { userManager.createUser(session.id) } returns user
         coEvery { collectedClaimManager.update(user, updates) } returns emptyList()
@@ -602,6 +606,7 @@ class InteractiveAuthFlowSessionPasswordManagerTest {
         coEvery { passwordManager.hashPassword(password, any(), any()) } returns hashed
         every { collectedClaimManager.getIdentifierFoldedValuesIn(lockedUpdates) } returns offered
         coEvery { userManager.findTakenIdentifierOrNull(null, listOf("email"), offered) } returns null
+        coEvery { userManager.findTakenIdentifierOrNull(null, listOf("email"), emptyMap()) } returns null
         coEvery { userManager.createUser(sessionId) } returns user
         coEvery { collectedClaimManager.update(user, lockedUpdates) } returns emptyList()
         coEvery { passwordManager.createPassword(user, hashed) } returns passwordId
@@ -654,7 +659,9 @@ class InteractiveAuthFlowSessionPasswordManagerTest {
             )
         } returns null
         coEvery {
-            userManager.findTakenIdentifierOrNull(null, listOf("email", "phone_number"), offered)
+            userManager.findTakenIdentifierOrNull(
+                null, listOf("email", "phone_number"), mapOf("phone_number" to "+33612345678")
+            )
         } returns TakenIdentifier(claimId = "phone_number", userId = ownerId)
 
         val exception = assertThrows<BusinessException> { manager.checkForConflictingUsers(updates, listOf(locked)) }

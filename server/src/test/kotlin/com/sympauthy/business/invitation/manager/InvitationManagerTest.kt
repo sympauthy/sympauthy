@@ -554,14 +554,8 @@ class InvitationManagerTest {
             every { id } returns "email"
             every { belongsToAudience(AUDIENCE) } returns true
         }
-        val givenName = mockk<EnabledClaim> {
-            every { id } returns "given_name"
-            every { belongsToAudience(AUDIENCE) } returns true
-        }
         every { claimManager.findByIdOrNull("email") } returns email
-        every { claimManager.findByIdOrNull("given_name") } returns givenName
         cleansStoredTextOf(email)
-        cleansStoredTextOf(givenName)
 
         val lockedClaims = manager.getLockedClaims(invitation)
 

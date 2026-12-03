@@ -314,7 +314,14 @@ class InvitationManager(
      * The claims written are the ones [getClaimValues] answers.
      */
     suspend fun applyInvitationClaims(invitation: Invitation, user: User) {
-        val claimUpdates = getClaimValues(invitation).map { (claim, value) ->
+        val claimUpdates = getClaimValues(invitation, invitation.claims?.keys.orEmpty()).mapNotNull { (claim, value) ->
+            if (value == null) {
+                logger.debug {
+                    "Invitation ${invitation.id} carries a value for ${claim.id} that the claim no longer " +
+                        "accepts. It is left alone."
+                }
+                return@mapNotNull null
+            }
             CollectedClaimUpdate(
                 claim = claim,
                 value = Optional.of(value)
@@ -332,42 +339,34 @@ class InvitationManager(
      * alone is answered unlocked, and collected as though the invitation did not lock it.
      */
     fun getLockedClaims(invitation: Invitation): List<LockedClaim> {
-        if (invitation.lockedClaims.isEmpty()) return emptyList()
-        return getClaimValues(invitation)
-            .filterKeys { it.id in invitation.lockedClaims }
-            .map { (claim, value) -> LockedClaim(claim = claim, value = value) }
+        return getClaimValues(invitation, invitation.lockedClaims).mapNotNull { (claim, value) ->
+            value?.let { LockedClaim(claim = claim, value = it) }
+        }
     }
 
     /**
-     * The value the [invitation] pre-assigns to each claim, cleaned as the claim holds it, for the claims it
-     * still reaches.
+     * The value the [invitation] pre-assigns to each of [claimIds] it carries one for, cleaned as the claim
+     * holds it, or null where the claim no longer accepts it.
+     *
+     * An invitation holds its claims as text, so the value has lost the type it was cleaned to when the
+     * invitation was written. Reading it back under the claim recovers that — a `number` claim's `42` is the
+     * Long again — and a row written from the text would hold a spelling no read of that claim could match.
+     * A value its claim no longer accepts, because the configuration moved under the invitation, is answered
+     * null rather than written wrong.
      *
      * A claim the invitation's own audience does not have is dropped rather than answered. Two things reach
      * here past [validateAndCleanClaims]: an invitation minted before that check existed, and a restriction
      * the configuration gained after the token was issued. Neither leaves anybody to refuse — the creator is
      * long gone, and the invitee is mid-sign-up answering for a value they never chose.
      */
-    private fun getClaimValues(invitation: Invitation): Map<EnabledClaim, Any> {
-        val claims = invitation.claims
-        if (claims.isNullOrEmpty()) return emptyMap()
-        return claims.mapNotNull { (claimId, value) ->
+    private fun getClaimValues(invitation: Invitation, claimIds: Collection<String>): Map<EnabledClaim, Any?> {
+        val claims = invitation.claims ?: return emptyMap()
+        return claimIds.mapNotNull { claimId ->
+            val value = claims[claimId] ?: return@mapNotNull null
             val claim = claimManager.findByIdOrNull(claimId)
                 ?.takeIf { it.belongsToAudience(invitation.audienceId) }
                 ?: return@mapNotNull null
-            // An invitation holds its claims as text, so the value has lost the type it was cleaned to
-            // when the invitation was written. Reading it back under the claim recovers that — a `number`
-            // claim's `42` is the Long again — and a row written from the text would hold a spelling no
-            // read of that claim could match. A value its claim no longer accepts, because the
-            // configuration moved under the invitation, is left alone rather than written wrong.
-            val cleaned = claimValueValidator.cleanValueForClaimOrNull(claim, value)
-            if (cleaned == null) {
-                logger.debug {
-                    "Invitation ${invitation.id} carries a value for ${claim.id} that the claim no longer " +
-                        "accepts. It is left alone."
-                }
-                return@mapNotNull null
-            }
-            claim to cleaned
+            claim to claimValueValidator.cleanValueForClaimOrNull(claim, value)
         }.toMap()
     }
 

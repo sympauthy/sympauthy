@@ -1,0 +1,114 @@
+package com.sympauthy.api.flow.mapper
+
+import com.sympauthy.business.claim.model.ClaimAcl
+import com.sympauthy.business.claim.model.ClaimAclExpression
+import com.sympauthy.business.claim.model.ClaimDataType
+import com.sympauthy.business.claim.model.ClaimPublicationPlace
+import com.sympauthy.business.claim.model.CollectedClaim
+import com.sympauthy.business.claim.model.PersonalClaim
+import com.sympauthy.business.invitation.model.LockedClaim
+import com.sympauthy.business.provider.model.ProviderUserInfo
+import com.sympauthy.business.provider.model.RawProviderClaims
+import io.micronaut.context.MessageSource
+import io.mockk.every
+import io.mockk.impl.annotations.InjectMockKs
+import io.mockk.impl.annotations.MockK
+import io.mockk.junit5.MockKExtension
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import java.time.LocalDateTime
+import java.util.*
+
+@ExtendWith(MockKExtension::class)
+class ClaimsResourceMapperTest {
+
+    @MockK
+    lateinit var displayMessageSource: MessageSource
+
+    @InjectMockKs
+    lateinit var mapper: ClaimsResourceMapper
+
+    private val userId = UUID.randomUUID()
+    private val now = LocalDateTime.of(2026, 12, 3, 12, 0)
+
+    private val givenName = PersonalClaim(
+        id = "given_name",
+        verifiedId = null,
+        dataType = ClaimDataType.STRING,
+        group = null,
+        required = false,
+        allowedValues = null,
+        audienceId = null,
+        publishedIn = ClaimPublicationPlace.entries.toSet(),
+        publishedInWhenRequested = emptySet(),
+        acl = ClaimAcl(
+            collectedInFlow = ClaimAclExpression("true"),
+            readableByPerson = ClaimAclExpression("true"),
+            writableByPerson = null,
+            readableByClient = ClaimAclExpression("true"),
+            writableByClient = null
+        )
+    )
+
+    private val held = CollectedClaim(
+        userId = userId,
+        claim = givenName,
+        value = "Jane",
+        verified = null,
+        collectionDate = now,
+        verificationDate = null
+    )
+
+    private val provider = ProviderUserInfo(
+        providerId = "google",
+        userId = userId,
+        linkDate = now,
+        fetchDate = now,
+        changeDate = now,
+        sessionId = null,
+        userInfo = RawProviderClaims(subject = "sub-123", givenName = "J.")
+    )
+
+    @BeforeEach
+    fun nameEachClaimByItsIdentifier() {
+        every { displayMessageSource.getMessage(any<String>(), any<String>(), any<Locale>()) } answers {
+            secondArg()
+        }
+    }
+
+    @Test
+    fun `toResource - Offer what a provider asserts beside a claim that is not locked`() {
+        val resource = mapper.toResource(
+            collectableClaims = listOf(givenName),
+            collectedClaims = listOf(held),
+            providerUserInfoList = listOf(provider),
+            cancelUrl = null,
+            locale = Locale.ENGLISH
+        ).claims!!.single()
+
+        assertFalse(resource.locked)
+        assertEquals("Jane", resource.value)
+        assertEquals("J.", resource.suggestedValue)
+    }
+
+    @Test
+    fun `toResource - Offer nothing beside a claim the invitation locks`() {
+        val resource = mapper.toResource(
+            collectableClaims = listOf(givenName),
+            collectedClaims = listOf(held),
+            providerUserInfoList = listOf(provider),
+            cancelUrl = null,
+            locale = Locale.ENGLISH,
+            lockedClaims = listOf(LockedClaim(claim = givenName, value = "Jane"))
+        ).claims!!.single()
+
+        assertTrue(resource.locked)
+        assertEquals("Jane", resource.value)
+        assertNull(resource.suggestedValue)
+    }
+}

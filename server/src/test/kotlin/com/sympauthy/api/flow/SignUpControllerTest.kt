@@ -4,6 +4,8 @@ import com.sympauthy.api.flow.mapper.CollectableClaimResourceMapper
 import com.sympauthy.api.flow.mapper.PasswordRuleResourceMapper
 import com.sympauthy.api.flow.resource.PasswordRuleResource
 import com.sympauthy.api.flow.resource.SignUpFlowResource
+import com.sympauthy.api.flow.resource.SignUpInputResource
+import com.sympauthy.api.flow.resource.SimpleFlowResource
 import com.sympauthy.api.mapper.CollectedClaimUpdateMapper
 import com.sympauthy.api.mapper.InteractiveFlowStepUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
@@ -12,6 +14,7 @@ import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionManage
 import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionPasswordManager
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowPurpose
+import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowSessionOAuth2
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
@@ -21,6 +24,7 @@ import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
 import com.sympauthy.security.StateAuthentication
 import io.micronaut.http.HttpRequest
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.impl.annotations.MockK
 import io.mockk.junit5.MockKExtension
@@ -133,5 +137,31 @@ class SignUpControllerTest {
             )
 
             assertNull(result.password)
+        }
+    @Test
+    fun `signUp - Asks no lock of a session already signed up, and leaves a repeated post to the sign-up`() =
+        runTest {
+            val signedUp = mockk<OnGoingInteractiveFlowSession> { every { userId } returns UUID.randomUUID() }
+            val observedRequest = observedRequestOf()
+            val input = SignUpInputResource(password = "s3cret").apply {
+                claims = mapOf("email" to "other@example.com")
+            }
+            every { collectedClaimUpdateMapper.toUpdates(input.claims, emptyList()) } returns emptyList()
+            coEvery {
+                passwordFlowManager.signUpWithClaimsAndPassword(signedUp, emptyList(), "s3cret", observedRequest)
+            } returns signedUp
+            coEvery {
+                interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionThenUpdateAndRedirect<SimpleFlowResource>(
+                    eq("encoded-state"), observedRequest, any(), any()
+                )
+            } coAnswers {
+                val update = arg<suspend (OnGoingInteractiveFlowSession, InteractiveFlow) -> InteractiveFlowSession>(2)
+                update(signedUp, flow)
+                SimpleFlowResource("https://client.example.com/callback")
+            }
+
+            controller.signUp(StateAuthentication("encoded-state"), observedRequest, input)
+
+            coVerify(exactly = 0) { interactiveAuthFlowSessionManager.listLockedClaims(any(), any()) }
         }
 }

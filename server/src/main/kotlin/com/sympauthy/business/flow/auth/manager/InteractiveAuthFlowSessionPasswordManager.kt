@@ -344,10 +344,9 @@ open class InteractiveAuthFlowSessionPasswordManager(
         val claimIds = claims.map { it.claim.id }
         val valuesByClaimId = collectedClaimManager.getIdentifierFoldedValuesIn(claims)
         val lockedClaimIds = lockedClaims.map { it.claim.id }.toSet()
-        val lockedValuesByClaimId = valuesByClaimId.filterKeys { it in lockedClaimIds }
-        val lockedTaken = lockedValuesByClaimId.takeIf { it.isNotEmpty() }?.let {
-            userManager.findTakenIdentifierOrNull(null, claimIds, it)
-        }
+        val lockedTaken = userManager.findTakenIdentifierOrNull(
+            null, claimIds, valuesByClaimId.filterKeys { it in lockedClaimIds }
+        )
         if (lockedTaken != null) {
             throw businessExceptionOf(
                 detailsId = "flow.sign_up.locked_claim_taken",
@@ -356,7 +355,8 @@ open class InteractiveAuthFlowSessionPasswordManager(
                 "userId" to "${lockedTaken.userId}"
             )
         }
-        val taken = userManager.findTakenIdentifierOrNull(null, claimIds, valuesByClaimId) ?: return
+        // The locked values were just asked of every identifier claim, so only the typed ones are left to ask.
+        val taken = userManager.findTakenIdentifierOrNull(null, claimIds, valuesByClaimId - lockedClaimIds) ?: return
         throw recoverableBusinessExceptionOf(
             detailsId = "flow.password.sign_up.existing",
             descriptionId = "description.flow.password.sign_up.existing",

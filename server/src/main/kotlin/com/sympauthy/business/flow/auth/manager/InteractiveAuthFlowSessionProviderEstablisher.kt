@@ -89,9 +89,9 @@ open class InteractiveAuthFlowSessionProviderEstablisher(
         // asserts is read.
         val matchedIdentifierClaims = if (authConfig.userMergingEnabled) {
             val identifierClaims = resolveIdentifierClaims(authConfig, provider, rawUserInfo, lockedClaimIds)
-            val existingUser = identifierClaims.takeIf { it.isNotEmpty() }?.let {
-                userManager.findByIdentifierClaims(it.mapValues { (_, pair) -> pair.second })
-            }
+            val existingUser = userManager.findByIdentifierClaims(
+                identifierClaims.mapValues { (_, pair) -> pair.second }
+            )
             if (existingUser != null) {
                 return ProviderUserEstablishment.Gated(
                     linkProviderManager.insertLinkProviderGates(

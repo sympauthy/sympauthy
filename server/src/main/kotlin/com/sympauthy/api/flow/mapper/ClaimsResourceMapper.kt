@@ -57,8 +57,12 @@ class ClaimsResourceMapper(
         locked: Boolean,
         locale: Locale
     ): ClaimValueResource {
-        val suggestedValue = sortedProviderUserInfoList
-            .firstNotNullOfOrNull { it.userInfo.getClaimValueOrNull(claim) }
+        // A locked claim holds the invitation's value, so a provider's is no default the end-user could take.
+        val suggestedValue = if (locked) {
+            null
+        } else {
+            sortedProviderUserInfoList.firstNotNullOfOrNull { it.userInfo.getClaimValueOrNull(claim) }
+        }
         return ClaimValueResource(
             id = claim.id,
             required = claim.required,
