@@ -3,14 +3,18 @@ package com.sympauthy.api.mapper
 import com.sympauthy.api.exception.LocalizedHttpException
 import com.sympauthy.business.claim.manager.ClaimManager
 import com.sympauthy.business.claim.manager.ClaimValueValidator
+import com.sympauthy.business.claim.manager.CollectedClaimManager
+import com.sympauthy.business.claim.model.CollectedClaimUpdate
 import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
+import com.sympauthy.business.invitation.model.LockedClaim
 import io.micronaut.http.HttpStatus.BAD_REQUEST
 import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK
 import io.mockk.junit5.MockKExtension
 import io.mockk.mockk
+import io.mockk.verify
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -26,6 +30,9 @@ class CollectedClaimUpdateMapperTest {
 
     @MockK
     lateinit var claimValueValidator: ClaimValueValidator
+
+    @MockK
+    lateinit var collectedClaimManager: CollectedClaimManager
 
     @InjectMockKs
     lateinit var mapper: CollectedClaimUpdateMapper
@@ -119,5 +126,63 @@ class CollectedClaimUpdateMapperTest {
         assertEquals("flow.claims.invalid", exception.detailsId)
         assertEquals("description.flow.claims.invalid", exception.descriptionId)
         assertTrue(exception.recoverable)
+    }
+    @Test
+    fun `toUpdates - Refuse another value for a locked claim beside the values its own claims refuse`() {
+        val email = accept("email", "other@example.com", "other@example.com")
+        every { email.id } returns "email"
+        refuse("birthdate", "31/02/2026", "user.claim_value_validator.invalid_date")
+        val locked = LockedClaim(claim = email, value = "jane@enterprise.com")
+        every { collectedClaimManager.areOneValue(email, "other@example.com", "jane@enterprise.com") } returns false
+
+        val exception = assertThrows<LocalizedHttpException> {
+            mapper.toUpdates(linkedMapOf("email" to "other@example.com", "birthdate" to "31/02/2026"), listOf(locked))
+        }
+
+        assertEquals("flow.claims.invalid", exception.detailsId)
+        assertEquals(
+            mapOf("email" to "flow.claims.locked", "birthdate" to "user.claim_value_validator.invalid_date"),
+            exception.propertyErrors.mapValues { it.value.detailsId }
+        )
+        assertTrue(exception.propertyErrors.getValue("email").recoverable)
+    }
+
+    @Test
+    fun `toUpdates - Accept the locked value however it is spelled, and answer no update for it`() {
+        val email = accept("email", "Jane@Enterprise.com", "Jane@Enterprise.com")
+        val name = accept("name", "Jane", "Jane")
+        val locked = LockedClaim(claim = email, value = "jane@enterprise.com")
+        every { collectedClaimManager.areOneValue(email, "Jane@Enterprise.com", "jane@enterprise.com") } returns true
+
+        val updates = mapper.toUpdates(
+            linkedMapOf("email" to "Jane@Enterprise.com", "name" to "Jane"),
+            listOf(locked)
+        )
+
+        assertEquals(listOf(name), updates.map { it.claim })
+    }
+
+    @Test
+    fun `toUpdates - Accept no value for a locked claim, and answer no update for it`() {
+        val email = clear("email", "")
+        val locked = LockedClaim(claim = email, value = "jane@enterprise.com")
+
+        val updates = mapper.toUpdates(linkedMapOf("email" to ""), listOf(locked))
+
+        assertEquals(emptyList<CollectedClaimUpdate>(), updates)
+        verify(exactly = 0) { collectedClaimManager.areOneValue(any(), any(), any()) }
+    }
+
+    @Test
+    fun `toUpdates - Answer a value its locked claim refuses with the claim's own code`() {
+        val email = refuse("email", "not-an-email", "user.claim_value_validator.invalid_email")
+        val locked = LockedClaim(claim = email, value = "jane@enterprise.com")
+
+        val exception = assertThrows<LocalizedHttpException> {
+            mapper.toUpdates(mapOf("email" to "not-an-email"), listOf(locked))
+        }
+
+        assertEquals("user.claim_value_validator.invalid_email", exception.propertyErrors.getValue("email").detailsId)
+        verify(exactly = 0) { collectedClaimManager.areOneValue(any(), any(), any()) }
     }
 }

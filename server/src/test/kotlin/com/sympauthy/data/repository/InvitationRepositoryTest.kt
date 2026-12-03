@@ -65,6 +65,31 @@ class InvitationRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
+    fun `save - Round-trips the locked claims`(database: Database) = withFixture(database) {
+        val invitations = repository<InvitationRepository>()
+        val id = saveInvitation(
+            claims = mapOf("email" to "ada@example.org", "given_name" to "Ada"),
+            lockedClaims = arrayOf("email", "given_name")
+        )
+
+        val stored = invitations.findById(id)
+
+        assertArrayEquals(arrayOf("email", "given_name"), stored!!.lockedClaims)
+    }
+
+    @ParameterizedTest
+    @EnumSource(Database::class)
+    fun `save - Round-trips an invitation locking no claim`(database: Database) = withFixture(database) {
+        val invitations = repository<InvitationRepository>()
+        val id = saveInvitation(claims = mapOf("email" to "ada@example.org"))
+
+        val stored = invitations.findById(id)
+
+        assertArrayEquals(emptyArray<String>(), stored!!.lockedClaims)
+    }
+
+    @ParameterizedTest
+    @EnumSource(Database::class)
     fun `findByTokenLookupHash - Finds the invitation by its hash`(database: Database) = withFixture(database) {
         val invitations = repository<InvitationRepository>()
         val id = saveInvitation()
@@ -188,7 +213,8 @@ class InvitationRepositoryTest {
         tokenLookupHash: ByteArray = this@InvitationRepositoryTest.lookupHash,
         audienceId: String = this@InvitationRepositoryTest.audienceId,
         createdById: String = this@InvitationRepositoryTest.createdById,
-        claims: Map<String, String>? = null
+        claims: Map<String, String>? = null,
+        lockedClaims: Array<String> = emptyArray()
     ): UUID {
         val invitations = repository<InvitationRepository>()
         return invitations.save(
@@ -199,6 +225,7 @@ class InvitationRepositoryTest {
                 salt = byteArrayOf(40, 50),
                 tokenPrefix = "inv_test",
                 claims = claims,
+                lockedClaims = lockedClaims,
                 status = PENDING.name,
                 createdBy = "administrator",
                 createdById = createdById,

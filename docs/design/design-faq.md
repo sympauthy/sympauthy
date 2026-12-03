@@ -1322,6 +1322,40 @@ sign-up applying it could not read back, and an operator would have had no way t
 A warning would have kept the capability, and with it the silent success this entry is about — a
 caller told its invitation was created, holding a token that will not do what the request said.
 
+### What does an invitation's lock hold a sign-up to?
+
+**Decision:** A locked claim is shown to the person filled in and not editable. A step submitting
+another value for it is refused under `flow.claims.locked`, a provider asserting another value is
+not, and the lock verifies nothing. Whoever creates the invitation chooses which claims it locks.
+
+**Options considered:**
+
+- **Every identifier an invitation pre-assigns locked, with no choice** — no new field to carry.
+- **Ignoring a different submitted value** — the account holds the invitation's value either way.
+- **Refusing a provider sign-up asserting another value** — the provider held to the invited
+  address too.
+- **A lock marking the value verified** — an invitation skipping the validation code.
+
+**Rationale:**
+
+A lock is something an invitation's creator may want, not something every invitation must do: a
+name the inviter happened to know is one the person may want to correct, and the values an
+invitation leaves unlocked are the ones that can later become editable suggestions. So it is chosen
+per claim rather than implied by the claim being an identifier.
+
+Ignoring a different value would leave the account right and the page wrong. A page letting a locked
+value be edited misled the person, and silently replacing what they typed is the very thing a lock
+exists to stop; refusing it surfaces the page's mistake where ignoring it would hide it.
+
+A provider's assertion is not the person's choice, and refusing it would turn away somebody who
+signs in with a provider account under another address than the one they were invited at. The
+account still holds the invited value, and where the claim is validated the code goes to it, so the
+person still has to control it.
+
+Marking the value verified would have the server assert it verified an address it never wrote to.
+The creator choosing a value proves nothing about who controls it; what proves that is
+[the claim's validation](claims.md#a-value-and-what-is-known-about-it).
+
 ### What form does a claim's value take once it leaves this server?
 
 **Decision:** The type the deployment declared. `ClaimDataType.typeClass` is the type a validated

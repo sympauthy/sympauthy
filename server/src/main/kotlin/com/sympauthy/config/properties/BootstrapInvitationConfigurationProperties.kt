@@ -17,7 +17,9 @@ import io.micronaut.context.annotation.Parameter
  *     audience: admin
  *     url-template: "https://admin.example.com/register?invitation_token={token}"
  *     claims:
+ *       email: admin@example.com
  *       role: admin
+ *     locked-claims: [ email ]
  *     note: Initial admin invitation
  * ```
  */
@@ -28,6 +30,7 @@ class BootstrapInvitationConfigurationProperties(
     var audience: String? = null
     var urlTemplate: String? = null
     var claims: Map<String, String>? = null
+    var lockedClaims: List<String>? = null
     var note: String? = null
 
     companion object {

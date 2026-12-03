@@ -30,5 +30,15 @@ data class CollectableClaimResource(
         description = "Group of related claims this claim belongs to. Absent when it belongs to none.",
         allowableValues = ["identity", "address"]
     )
-    val group: String?
+    val group: String?,
+    @get:Schema(
+        description = "Whether the invitation the flow was started with locks this claim: the end-user is shown " +
+            "`value` filled in and cannot change it. Only the sign-up step answers a claim locked."
+    )
+    val locked: Boolean = false,
+    @get:Schema(
+        description = "Value the invitation locks this claim to, which the user will hold. Absent unless " +
+            "`locked` is true."
+    )
+    val value: Any? = null
 )

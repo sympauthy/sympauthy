@@ -92,6 +92,7 @@ class AdminInvitationControllerTest {
         audienceId = "default",
         tokenPrefix = "abcdefgh",
         claims = null,
+        lockedClaims = emptyList(),
         note = null,
         status = InvitationStatus.PENDING,
         createdBy = InvitationCreatedBy.ADMIN,
@@ -109,6 +110,7 @@ class AdminInvitationControllerTest {
         tokenPrefix = "abcdefgh",
         status = "pending",
         claims = null,
+        lockedClaims = null,
         note = null,
         createdBy = "admin",
         createdAt = createdAt,
@@ -128,6 +130,7 @@ class AdminInvitationControllerTest {
             audienceId = "default",
             status = "pending",
             claims = null,
+            lockedClaims = null,
             note = "welcome",
             createdAt = createdAt,
             expiresAt = LocalDateTime.of(2026, 12, 1, 0, 0)
@@ -139,6 +142,7 @@ class AdminInvitationControllerTest {
             invitationManager.createInvitation(
                 audience = audience,
                 claims = claims,
+                lockedClaims = null,
                 note = "welcome",
                 expiresAt = LocalDateTime.of(2026, 12, 1, 0, 0),
                 createdBy = InvitationCreatedBy.ADMIN,
@@ -153,6 +157,7 @@ class AdminInvitationControllerTest {
                 audienceId = "default",
                 expiresAt = "2026-12-01T00:00:00",
                 claims = claims,
+                lockedClaims = null,
                 note = "welcome"
             )
         )
@@ -168,6 +173,7 @@ class AdminInvitationControllerTest {
                     audienceId = "default",
                     expiresAt = "2026-12-01T00:00:00Z",
                     claims = null,
+                    lockedClaims = null,
                     note = null
                 )
             )
@@ -187,6 +193,7 @@ class AdminInvitationControllerTest {
                         audienceId = "no-such-audience",
                         expiresAt = null,
                         claims = null,
+                        lockedClaims = null,
                         note = null
                     )
                 )

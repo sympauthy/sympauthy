@@ -73,6 +73,15 @@ validates a value is handed one claim and one value and is told nothing of which
 deployment identifies by; what promotes the account answers after it is written, at the end of a
 flow where the person has no step left to correct.
 
+**An identifier claim an invitation [locks](claims.md#a-value-an-invitation-locks) is the exception,
+because the invitation carries its value.** The sign-up does not need it from the person: one left
+out, blank or null is accepted, one submitted as another value is refused on the step, and the
+account holds the invitation's value either way. Whether that value is free is asked of it rather
+than of a typed one about to be replaced. Where another account already holds it, nothing the person
+can change on the page gets them past it, so the session fails rather than keeping them on the step —
+and it fails the same way when a typed value is taken beside it, since correcting that one would not
+get them through.
+
 ## What a provider asserts
 
 **A provider link checks whatever subset of the set the provider asserts.** Linking writes no
@@ -84,6 +93,16 @@ address and a number configured, against a provider that carries an address and 
 **Creating an account from a provider requires every one of them.** Those values are written onto
 the account being created, so a partial assertion would leave a partial account behind, which is a
 different thing from a partial check.
+
+**An identifier claim an invitation [locks](claims.md#a-value-an-invitation-locks) is filled by the
+invitation instead, whatever the provider asserts for it.** Another value, one the claim refuses and
+none at all each leave the account holding the invitation's value, so no partial account is left
+behind. What a provider asserts is not a choice the person made on a page, so it is not refused as a
+typed value is: a person signing in with an account under another address than the one they were
+invited at is let through, and where the claim is validated the code goes to the invited address.
+Whether the value is free is asked of the invitation's value, and the look-up for an account to link
+is given only what the provider asserted, since the invitation's value says nothing about the
+identity the provider vouches for.
 
 ## How a value resolves to an account
 

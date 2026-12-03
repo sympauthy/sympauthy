@@ -321,6 +321,50 @@ name whatever the ACL opens, rather than dropping it, and the manager behind eac
 same way the interactive flow already does. Why no surface changes one afterwards is
 [security's](security.md#what-this-document-does-not-settle).
 
+## A value an invitation locks
+
+**Whoever creates an invitation may lock a value it pre-assigns, claim by claim, and the person
+redeeming it signs up under that value knowing it.** An invitation's values are written onto the
+account its sign-up creates, so an address the person was invited at ends on the account whatever
+they typed. A lock makes that visible: the flow draws the claim filled in and not editable, and a
+step submitting another value for it is refused. It is chosen per claim because an invitation
+carries values of two natures — an address the person must not change, and a name the inviter
+happened to know that the person may want to correct. A claim pre-assigned without a lock is
+written as before, and [the design FAQ](design-faq.md#what-does-an-invitations-lock-hold-a-sign-up-to)
+holds what else a lock could have done.
+
+**A locked claim is one the invitation pre-assigns a value to, and nothing else.** Locking a claim
+absent from the invitation's values, or present with a blank one, is refused where the invitation
+is created — by the API answering the request, or at startup for one the configuration declares. A
+client therefore locks only what it may already pre-assign, which never includes an identifier
+claim.
+
+**A lock reaches only the account the session signs up, and only a value that account receives.**
+That is the one account an invitation's values are written to, so a session that signs in to an
+existing one draws and accepts its claims as it would without the invitation. A value the claim no
+longer accepts, or a claim the invitation's audience no longer has, is not written, and its lock is
+not held either: the claim is collected as though nothing locked it.
+
+**The flow is told what to draw, not that an invitation exists.** Each claim a step lists says
+whether it is locked, and the sign-up step adds the value to show; a claim is locked while no
+account is on the session, and once the account is the one this session signed up and holds the
+locked value. A submitted value is held to the lock under [the fold that makes two values
+one](identifier-claims.md#when-two-values-are-one-value), for every claim and not only an
+identifier, so nobody is refused over the case of a value they cannot change. A value one with the
+locked one, or none at all, is accepted, and the account holds the value as the invitation spells
+it. A value its own claim refuses is answered with that claim's refusal before the lock is asked,
+and every refusal of one submission is answered together.
+
+**A lock proves nothing about who controls the value.** The invitation's creator chose it, and
+[a verification is the value's](#a-value-and-what-is-known-about-it), proven by a code sent to it.
+Where the deployment validates the claim, the flow asks for that code exactly as it would for a
+typed value, so the guarantee that only the holder of an address completes its sign-up is the
+claim's validation and not the lock.
+
+**`InteractiveAuthFlowSessionManager.listLockedClaims` is what decides which claims a step draws
+locked**, from what `InvitationManager.getLockedClaims` answers for the session's invitation; the
+sign-up's own substitution and the refusal of a submitted value both start from it.
+
 ## Configuration
 
 **A claim is declared under `claims.<id>`, and the id is the name its value travels under.** It is

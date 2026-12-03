@@ -45,19 +45,23 @@ class BootstrapInvitationsConfigValidatorTest {
         )
     )
 
-    private fun properties(audience: String?, claims: Map<String, String>?) =
+    private fun properties(audience: String?, claims: Map<String, String>?, lockedClaims: List<String>?) =
         BootstrapInvitationConfigurationProperties("first-admin").apply {
             this.audience = audience
             this.claims = claims
+            this.lockedClaims = lockedClaims
         }
 
     private fun validate(
         audience: String?,
         claims: Map<String, String>?,
-        enabledClaims: List<EnabledClaim>
+        enabledClaims: List<EnabledClaim>,
+        lockedClaims: List<String>? = null
     ): Pair<ConfigParsingContext, List<BootstrapInvitation>> {
         val ctx = ConfigParsingContext()
-        val result = validator.validate(ctx, listOf(properties(audience, claims)), audiencesById, enabledClaims)
+        val result = validator.validate(
+            ctx, listOf(properties(audience, claims, lockedClaims)), audiencesById, enabledClaims
+        )
         return ctx to result
     }
 
@@ -161,5 +165,61 @@ class BootstrapInvitationsConfigValidatorTest {
 
         assertFalse(ctx.hasErrors)
         assertNull(result.single().claims)
+    }
+    @Test
+    fun `validate - Resolve a locked claim to the claim it names`() {
+        val (ctx, result) = validate(
+            audience = "default",
+            claims = mapOf("is-sympauthy-admin" to "true", "given-name" to "Jane"),
+            enabledClaims = listOf(claim("is_sympauthy_admin"), claim("given_name")),
+            lockedClaims = listOf("is_sympauthy_admin")
+        )
+
+        assertFalse(ctx.hasErrors)
+        assertEquals(listOf("is_sympauthy_admin"), result.single().lockedClaims)
+    }
+
+    @Test
+    fun `validate - Lock nothing when locked-claims is absent`() {
+        val (ctx, result) = validate(
+            audience = "default",
+            claims = mapOf("given_name" to "Jane"),
+            enabledClaims = listOf(claim("given_name"))
+        )
+
+        assertFalse(ctx.hasErrors)
+        assertEquals(emptyList<String>(), result.single().lockedClaims)
+    }
+
+    @Test
+    fun `validate - Refuse a locked claim the invitation does not pre-assign`() {
+        val (ctx, result) = validate(
+            audience = "default",
+            claims = mapOf("given_name" to "Jane"),
+            enabledClaims = listOf(claim("given_name"), claim("phone_number")),
+            lockedClaims = listOf("phone_number")
+        )
+
+        assertEquals(
+            listOf("config.bootstrap_invitation.locked_claim_not_assigned"),
+            ctx.errors.map { it.messageId }
+        )
+        assertEquals(listOf("invitations.first-admin.locked-claims[0]"), ctx.errors.map { it.key })
+        assertTrue(result.isEmpty())
+    }
+
+    @Test
+    fun `validate - Refuse a locked claim pre-assigned a blank value`() {
+        val (ctx, _) = validate(
+            audience = "default",
+            claims = mapOf("given_name" to " "),
+            enabledClaims = listOf(claim("given_name")),
+            lockedClaims = listOf("given_name")
+        )
+
+        assertEquals(
+            listOf("config.bootstrap_invitation.locked_claim_not_assigned"),
+            ctx.errors.map { it.messageId }
+        )
     }
 }

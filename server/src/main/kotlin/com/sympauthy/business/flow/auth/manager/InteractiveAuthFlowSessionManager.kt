@@ -5,6 +5,8 @@ import com.sympauthy.business.authorization.manager.RequestedClaimsManager
 import com.sympauthy.business.authorization.model.CodeChallengeMethod
 import com.sympauthy.business.authorization.model.RequestedClaims
 import com.sympauthy.business.authorization.model.UncheckedAuthorizationRequest
+import com.sympauthy.business.claim.manager.CollectedClaimManager
+import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.client.manager.ClientManager
 import com.sympauthy.business.client.manager.ClientRedirectUriManager
 import com.sympauthy.business.client.model.Client
@@ -17,6 +19,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowSessionOAuth2
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.invitation.manager.InvitationManager
+import com.sympauthy.business.invitation.model.LockedClaim
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode
 import com.sympauthy.business.scope.manager.ScopeManager
 import com.sympauthy.business.scope.model.EnabledScope
@@ -47,6 +50,7 @@ class InteractiveAuthFlowSessionManager(
     @Inject private val requestedClaimsManager: RequestedClaimsManager,
     @Inject private val clientManager: ClientManager,
     @Inject private val invitationManager: InvitationManager,
+    @Inject private val collectedClaimManager: CollectedClaimManager,
     @Inject private val scopeManager: ScopeManager,
     @Inject private val clientRedirectUriManager: ClientRedirectUriManager,
     @Inject private val uncheckedClientTemplatesConfig: Flow<ClientTemplatesConfig>
@@ -339,6 +343,34 @@ class InteractiveAuthFlowSessionManager(
             true
         } catch (_: IllformedLocaleException) {
             false
+        }
+    }
+
+    /**
+     * The claims among [claims] the invitation bound to the [session] locks, each with the value the account it
+     * brings receives for it, as [InvitationManager.getLockedClaims] answers them.
+     *
+     * A lock reaches only the account the session signs up, the one the invitation's values are written to. A
+     * claim is therefore locked while no account is on the [session] yet, and once the account is the one this
+     * session signed up and holds the locked value. The answer is empty on any other session, and on one no
+     * invitation is bound to.
+     */
+    suspend fun listLockedClaims(
+        session: OnGoingInteractiveFlowSession,
+        claims: List<EnabledClaim>
+    ): List<LockedClaim> {
+        val userId = session.userId
+        if (userId != null && !session.signedUp) return emptyList()
+        val invitationId = oauth2Manager.fetchOAuth2(session).invitationId ?: return emptyList()
+        val claimIds = claims.map { it.id }.toSet()
+        val lockedClaims = invitationManager.getLockedClaims(invitationManager.findById(invitationId))
+            .filter { it.claim.id in claimIds }
+        if (userId == null || lockedClaims.isEmpty()) return lockedClaims
+        val heldValues = collectedClaimManager.findByUserIdAndClaims(userId, lockedClaims.map { it.claim })
+            .associate { it.claim.id to it.value }
+        return lockedClaims.filter { lockedClaim ->
+            val heldValue = heldValues[lockedClaim.claim.id] ?: return@filter false
+            collectedClaimManager.areOneValue(lockedClaim.claim, heldValue, lockedClaim.value)
         }
     }
 

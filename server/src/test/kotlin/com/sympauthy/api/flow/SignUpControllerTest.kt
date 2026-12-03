@@ -105,7 +105,8 @@ class SignUpControllerTest {
     fun `getSignUpConfiguration - Publishes the password rules beside the identifier claims`() = runTest {
         givenTheSignUpStep(passwordEnabled = true)
         every { claimManager.listIdentifierClaims() } returns emptyList()
-        every { collectableClaimResourceMapper.toResources(emptyList(), any()) } returns emptyList()
+        coEvery { interactiveAuthFlowSessionManager.listLockedClaims(session, emptyList()) } returns emptyList()
+        every { collectableClaimResourceMapper.toResources(emptyList(), any(), emptyList()) } returns emptyList()
         every { passwordManager.getPasswordRules() } returns
             listOf(PasswordRule.MinLength(15), PasswordRule.MaxLength(128))
 

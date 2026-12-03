@@ -68,6 +68,11 @@ open class InteractiveAuthFlowSessionProviderEstablisher(
      *
      * Signing in to an existing account is not a sign-up, so the sign-up rules are checked only where an account
      * is about to be created.
+     *
+     * An identifier claim the session's invitation locks is created holding the invitation's value, as
+     * [InteractiveAuthFlowSessionManager.listLockedClaims] answers it, whatever the provider asserts for it —
+     * another value, one the claim refuses, or none. The look-up for an existing account is given only what the
+     * provider asserted, never the invitation's value.
      */
     override suspend fun establishNewProviderUser(
         session: OnGoingInteractiveFlowSession,
@@ -75,13 +80,18 @@ open class InteractiveAuthFlowSessionProviderEstablisher(
         rawUserInfo: RawProviderClaims
     ): ProviderUserEstablishment {
         val authConfig = uncheckedAuthConfig.orThrow()
+        val lockedClaims = interactiveAuthFlowSessionManager.listLockedClaims(
+            session = session,
+            claims = claimManager.listIdentifierClaims()
+        )
+        val lockedClaimIds = lockedClaims.map { it.claim.id }.toSet()
         // Where no existing account can be matched, the sign-up rules answer first, before anything the identity
         // asserts is read.
         val matchedIdentifierClaims = if (authConfig.userMergingEnabled) {
-            val identifierClaims = resolveIdentifierClaims(authConfig, provider, rawUserInfo)
-            val existingUser = userManager.findByIdentifierClaims(
-                identifierClaims.mapValues { (_, pair) -> pair.second }
-            )
+            val identifierClaims = resolveIdentifierClaims(authConfig, provider, rawUserInfo, lockedClaimIds)
+            val existingUser = identifierClaims.takeIf { it.isNotEmpty() }?.let {
+                userManager.findByIdentifierClaims(it.mapValues { (_, pair) -> pair.second })
+            }
             if (existingUser != null) {
                 return ProviderUserEstablishment.Gated(
                     linkProviderManager.insertLinkProviderGates(
@@ -98,7 +108,11 @@ open class InteractiveAuthFlowSessionProviderEstablisher(
         }
         val oauth2 = oauth2Manager.fetchOAuth2(session)
         interactiveAuthFlowSessionManager.checkSignUpAllowed(oauth2, recoverable = false)
-        val identifierClaims = matchedIdentifierClaims ?: resolveIdentifierClaims(authConfig, provider, rawUserInfo)
+        val assertedIdentifierClaims = matchedIdentifierClaims
+            ?: resolveIdentifierClaims(authConfig, provider, rawUserInfo, lockedClaimIds)
+        val identifierClaims = assertedIdentifierClaims + lockedClaims.associate {
+            it.claim.id to (it.claim to it.value)
+        }
         val user = createUserWithProviderUserInfo(session.id, identifierClaims, provider, rawUserInfo)
         oauth2.invitationId?.let {
             invitationManager.applyInvitationClaims(invitationManager.findById(it), user)
@@ -220,27 +234,37 @@ open class InteractiveAuthFlowSessionProviderEstablisher(
      * Throws `user.create_with_provider.missing_identifier_claim_config` where a configured identifier
      * claim names no claim this deployment declares, and `user.create_with_provider.missing_identifier_claim`
      * where the provider asserts nothing for one — which a value cleaning away to nothing at all is.
+     *
+     * A claim of [lockedClaimIds] is none of that: the invitation fills it, so a value the provider asserts
+     * for it that the claim refuses, or none at all, leaves it out of the answer rather than refusing the
+     * sign-up.
      */
     private suspend fun resolveIdentifierClaims(
         authConfig: EnabledAuthConfig,
         provider: EnabledProvider,
-        providerUserInfo: RawProviderClaims
+        providerUserInfo: RawProviderClaims,
+        lockedClaimIds: Set<String>
     ): Map<String, Pair<EnabledClaim, Any>> {
-        return authConfig.identifierClaims.associateWith { claimId ->
+        return authConfig.identifierClaims.mapNotNull { claimId ->
             val claim = claimManager.findByIdOrNull(claimId)
                 ?: throw businessExceptionOf(
                     "user.create_with_provider.missing_identifier_claim_config",
                     "claim" to claimId
                 )
-            val value = providerUserInfo.getClaimValueOrNull(claimId)
-                ?.let { claimValueValidator.validateAndCleanValueForClaim(claim, it).getOrNull() }
-                ?: throw businessExceptionOf(
-                    "user.create_with_provider.missing_identifier_claim",
-                    "providerId" to provider.id,
-                    "claim" to claimId
-                )
-            claim to value
-        }
+            val assertedValue = providerUserInfo.getClaimValueOrNull(claimId)
+            val value = if (claimId in lockedClaimIds) {
+                assertedValue?.let { claimValueValidator.cleanValueForClaimOrNull(claim, it) }
+                    ?: return@mapNotNull null
+            } else {
+                assertedValue?.let { claimValueValidator.validateAndCleanValueForClaim(claim, it).getOrNull() }
+                    ?: throw businessExceptionOf(
+                        "user.create_with_provider.missing_identifier_claim",
+                        "providerId" to provider.id,
+                        "claim" to claimId
+                    )
+            }
+            claimId to (claim to value)
+        }.toMap()
     }
 
 }

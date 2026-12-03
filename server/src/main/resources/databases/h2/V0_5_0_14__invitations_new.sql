@@ -7,6 +7,7 @@ CREATE TABLE invitations
     salt                binary varying NOT NULL,
     token_prefix        text      NOT NULL,
     claims              json,
+    locked_claims       text array NOT NULL DEFAULT ARRAY[],
     note                text,
     status              text      NOT NULL,
     created_by          text      NOT NULL,

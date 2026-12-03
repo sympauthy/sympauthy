@@ -10,6 +10,7 @@ import com.sympauthy.business.invitation.mapper.InvitationMapper
 import com.sympauthy.business.invitation.model.Invitation
 import com.sympauthy.business.invitation.model.InvitationCreatedBy
 import com.sympauthy.business.invitation.model.InvitationStatus
+import com.sympauthy.business.invitation.model.LockedClaim
 import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.business.user.model.User
 import com.sympauthy.business.user.model.UserStatus
@@ -117,13 +118,15 @@ class InvitationManagerTest {
         id: UUID = UUID.randomUUID(),
         audienceId: String = "default",
         status: InvitationStatus = InvitationStatus.PENDING,
-        claims: Map<String, String>? = null
+        claims: Map<String, String>? = null,
+        lockedClaims: List<String> = emptyList()
     ): Invitation {
         return Invitation(
             id = id,
             audienceId = audienceId,
             tokenPrefix = "abcd1234",
             claims = claims,
+            lockedClaims = lockedClaims,
             note = null,
             status = status,
             createdBy = InvitationCreatedBy.ADMIN,
@@ -496,6 +499,101 @@ class InvitationManagerTest {
         manager.applyInvitationClaims(invitation, user)
 
         coVerify { collectedClaimManager.update(user, match { it.size == 1 && it[0].claim == knownClaim }) }
+    }
+
+    @Test
+    fun `validateLockedClaims - Answers none when the invitation locks nothing`() {
+        assertEquals(emptyList<String>(), manager.validateLockedClaims(null, mapOf("email" to "a@example.com")))
+    }
+
+    @Test
+    fun `validateLockedClaims - Answers each locked claim once`() {
+        val claims = mapOf("email" to "a@example.com", "given_name" to "Jane")
+
+        val locked = manager.validateLockedClaims(listOf("email", "given_name", "email"), claims)
+
+        assertEquals(listOf("email", "given_name"), locked)
+    }
+
+    @Test
+    fun `validateLockedClaims - Refuses a claim the invitation does not pre-assign`() {
+        val exception = assertThrows<BusinessException> {
+            manager.validateLockedClaims(listOf("given_name"), mapOf("department" to "sales"))
+        }
+
+        assertEquals("invitation.locked_claim_not_assigned", exception.detailsId)
+        assertTrue(exception.recoverable)
+        assertEquals("given_name", exception.values["claim"])
+    }
+
+    @Test
+    fun `validateLockedClaims - Refuses a claim pre-assigned a blank value`() {
+        val exception = assertThrows<BusinessException> {
+            manager.validateLockedClaims(listOf("given_name"), mapOf("given_name" to " "))
+        }
+
+        assertEquals("invitation.locked_claim_not_assigned", exception.detailsId)
+    }
+
+    @Test
+    fun `validateLockedClaims - Refuses a lock when the invitation pre-assigns nothing`() {
+        val exception = assertThrows<BusinessException> {
+            manager.validateLockedClaims(listOf("email"), null)
+        }
+
+        assertEquals("invitation.locked_claim_not_assigned", exception.detailsId)
+    }
+
+    @Test
+    fun `getLockedClaims - Answers the locked claims with the value the account receives`() {
+        val invitation = createInvitation(
+            claims = mapOf("email" to "jane@enterprise.com", "given_name" to "Jane"),
+            lockedClaims = listOf("email")
+        )
+        val email = mockk<EnabledClaim> {
+            every { id } returns "email"
+            every { belongsToAudience(AUDIENCE) } returns true
+        }
+        val givenName = mockk<EnabledClaim> {
+            every { id } returns "given_name"
+            every { belongsToAudience(AUDIENCE) } returns true
+        }
+        every { claimManager.findByIdOrNull("email") } returns email
+        every { claimManager.findByIdOrNull("given_name") } returns givenName
+        cleansStoredTextOf(email)
+        cleansStoredTextOf(givenName)
+
+        val lockedClaims = manager.getLockedClaims(invitation)
+
+        assertEquals(listOf(LockedClaim(claim = email, value = "jane@enterprise.com")), lockedClaims)
+    }
+
+    @Test
+    fun `getLockedClaims - Ignores the lock of a value the claim no longer accepts`() {
+        val invitation = createInvitation(claims = mapOf("email" to "jane"), lockedClaims = listOf("email"))
+        val email = mockk<EnabledClaim> {
+            every { belongsToAudience(AUDIENCE) } returns true
+        }
+        every { claimManager.findByIdOrNull("email") } returns email
+        every { claimValueValidator.cleanValueForClaimOrNull(email, "jane") } returns null
+
+        assertEquals(emptyList<LockedClaim>(), manager.getLockedClaims(invitation))
+    }
+
+    @Test
+    fun `getLockedClaims - Ignores the lock of a claim the audience lost`() {
+        val invitation = createInvitation(claims = mapOf("custom_tier" to "gold"), lockedClaims = listOf("custom_tier"))
+        every { claimManager.findByIdOrNull("custom_tier") } returns createStoredClaim(audienceId = OTHER_AUDIENCE)
+
+        assertEquals(emptyList<LockedClaim>(), manager.getLockedClaims(invitation))
+    }
+
+    @Test
+    fun `getLockedClaims - Reads no claim when the invitation locks none`() {
+        val invitation = createInvitation(claims = mapOf("email" to "jane@enterprise.com"))
+
+        assertEquals(emptyList<LockedClaim>(), manager.getLockedClaims(invitation))
+        verify(exactly = 0) { claimManager.findByIdOrNull(any()) }
     }
 
     @Test

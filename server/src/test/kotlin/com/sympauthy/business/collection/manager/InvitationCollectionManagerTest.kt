@@ -46,6 +46,7 @@ class InvitationCollectionManagerTest {
         audienceId = audienceId,
         tokenPrefix = "abcdefgh",
         claims = null,
+        lockedClaims = emptyList(),
         note = null,
         status = status,
         createdBy = InvitationCreatedBy.ADMIN,
