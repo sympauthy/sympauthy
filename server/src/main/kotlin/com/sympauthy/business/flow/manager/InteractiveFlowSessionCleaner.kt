@@ -9,6 +9,7 @@ import com.sympauthy.data.repository.InteractiveFlowSessionProviderRepository
 import com.sympauthy.data.repository.InteractiveFlowSessionReauthenticationRepository
 import com.sympauthy.data.repository.InteractiveFlowSessionRepository
 import com.sympauthy.data.repository.InteractiveFlowSessionSecurityContextRepository
+import com.sympauthy.data.repository.TotpEnrollmentRepository
 import com.sympauthy.data.repository.ValidationCodeRepository
 import com.sympauthy.platform.lock.LeasedJob.CLEAN_EXPIRED_INTERACTIVE_FLOW_SESSIONS
 import com.sympauthy.platform.monitoring.telemetry.manager.FlowMetrics
@@ -41,6 +42,7 @@ open class InteractiveFlowSessionCleaner(
     @Inject private val linkProviderRepository: InteractiveFlowSessionLinkProviderRepository,
     @Inject private val securityContextRepository: InteractiveFlowSessionSecurityContextRepository,
     @Inject private val validationCodeRepository: ValidationCodeRepository,
+    @Inject private val totpEnrollmentRepository: TotpEnrollmentRepository,
     @Inject private val flowMetrics: FlowMetrics,
     @Inject private val jobMetrics: JobMetrics
 ) {
@@ -80,6 +82,10 @@ open class InteractiveFlowSessionCleaner(
         val deferredLinkProviderCount = async {
             linkProviderRepository.deleteBySessionIdIn(expiredSessionIds)
         }
+        // Only the enrollments never confirmed are still attached to a session: confirming one released it.
+        val deferredTotpEnrollmentCount = async {
+            totpEnrollmentRepository.deleteByEnrollingSessionIdIn(expiredSessionIds)
+        }
         // Only the places of flows that never completed are still here, several per session where a session
         // was driven from several: a completed flow folded the one a credential was proven at into the
         // person's record and consumed every row in the same transaction.
@@ -95,6 +101,7 @@ open class InteractiveFlowSessionCleaner(
         deferredPasswordResetCount.await()
         deferredLinkProviderCount.await()
         deferredSecurityContextCount.await()
+        deferredTotpEnrollmentCount.await()
 
         val sessionsCount = sessionRepository.deleteByIds(expiredSessionIds)
         expiredSessions.forEach(::recordIfUnfinished)

@@ -39,8 +39,10 @@ class TotpEnrollmentController(
 ) {
 
     @Operation(
-        description = "Start enrolling a TOTP MFA method: generate a new secret for the user, to load into an " +
-            "authenticator. An enrollment started earlier and not yet confirmed is replaced.",
+        description = "Retrieve the secret of the TOTP MFA method the end-user is enrolling, to load into an " +
+            "authenticator. A new secret is generated when the interactive flow session has no enrollment " +
+            "waiting for confirmation; otherwise every call answers the same secret until the enrollment is " +
+            "confirmed.",
         responses = [
             ApiResponse(
                 responseCode = "200",
@@ -64,7 +66,7 @@ class TotpEnrollmentController(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
             run = { session, _, user ->
-                val data = enrollmentManager.getEnrollmentData(user)
+                val data = enrollmentManager.getEnrollmentData(session, user)
                 TotpEnrollDataFlowResource(
                     uri = data.uri,
                     secret = data.secret,
@@ -86,8 +88,9 @@ class TotpEnrollmentController(
             ApiResponse(
                 responseCode = "400",
                 description = FLOW_STATE_BAD_REQUEST_DESCRIPTION +
-                    "\n- `flow.mfa.totp.enroll.no_pending_enrollment`: the user has no TOTP enrollment waiting " +
-                    "for confirmation: none was started, or it is already confirmed.\n" +
+                    "\n- `flow.mfa.totp.enroll.no_pending_enrollment`: no TOTP enrollment is waiting for " +
+                    "confirmation in this interactive flow session: none was started in it, or one is already " +
+                    "confirmed.\n" +
                     "- `flow.mfa.totp.enroll.invalid_code`: `code` is absent, or does not match the secret of the " +
                     "enrollment.\n" +
                     BODY_BAD_REQUEST_DESCRIPTION

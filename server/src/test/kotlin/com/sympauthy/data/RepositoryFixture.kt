@@ -249,6 +249,7 @@ class RepositoryFixture(val database: Database) {
                 secret = byteArrayOf(3),
                 creationDate = BASE_DATE,
                 confirmedDate = null,
+                enrollingSessionId = null,
                 sessionId = sessionId
             )
         )

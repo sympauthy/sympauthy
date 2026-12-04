@@ -14,6 +14,11 @@ class TotpEnrollmentEntity(
     val secret: ByteArray,
     val creationDate: LocalDateTime,
     val confirmedDate: LocalDateTime?,
+    /**
+     * Identifier of the interactive flow session the enrollment is waiting to be confirmed in, cleared when it is
+     * confirmed. Unrelated to [sessionId], which says whether the account it belongs to exists yet.
+     */
+    val enrollingSessionId: UUID?,
     override val sessionId: UUID?
 ) : SessionScoped {
     @Id

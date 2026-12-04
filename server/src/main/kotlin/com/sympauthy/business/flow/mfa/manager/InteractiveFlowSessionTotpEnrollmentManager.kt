@@ -35,13 +35,15 @@ class InteractiveFlowSessionTotpEnrollmentManager(
     )
 
     /**
-     * Initiates a new TOTP enrollment for the [user] and returns the data needed to display the enrollment screen:
-     * an otpauth:// URI for QR code generation and the raw base32 secret for manual entry.
+     * Returns the data needed to display the enrollment screen for the TOTP enrollment of the [user] waiting to be
+     * confirmed in the [session]: an otpauth:// URI for QR code generation and the raw base32 secret for manual
+     * entry.
      *
-     * Any existing unconfirmed enrollment for the user is replaced.
+     * An enrollment is initiated when the session has none waiting for confirmation; otherwise the same one is
+     * returned on every call, until it is confirmed.
      */
-    suspend fun getEnrollmentData(user: User): EnrollmentData {
-        val enrollment = totpManager.initiateEnrollment(user)
+    suspend fun getEnrollmentData(session: OnGoingInteractiveFlowSession, user: User): EnrollmentData {
+        val enrollment = totpManager.getOrInitiatePendingEnrollment(user, session)
         val issuer = getIssuer()
         val account = getAccount(user)
         return EnrollmentData(
@@ -58,7 +60,7 @@ class InteractiveFlowSessionTotpEnrollmentManager(
      * already proves the end-user controls the authenticator app, so a separate challenge is not needed.
      *
      * Throws a recoverable [com.sympauthy.business.exception.BusinessException] if:
-     * - no pending enrollment exists (the user has not initiated enrollment).
+     * - no enrollment is waiting for confirmation in the [session].
      * - the [code] is missing or invalid.
      */
     suspend fun confirmEnrollment(
@@ -67,7 +69,7 @@ class InteractiveFlowSessionTotpEnrollmentManager(
         code: String?
     ): OnGoingInteractiveFlowSession =
         authenticationMetrics.recordAttempt(TOTP, null, ENROLLMENT, Throwable::toOutcome) {
-            val pendingEnrollment = totpManager.findPendingEnrollmentOrNull(user.id)
+            val pendingEnrollment = totpManager.findPendingEnrollmentOrNull(user, session)
                 ?: throw recoverableBusinessExceptionOf(
                     detailsId = "flow.mfa.totp.enroll.no_pending_enrollment",
                     descriptionId = "description.flow.mfa.totp.enroll.no_pending_enrollment"
