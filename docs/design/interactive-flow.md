@@ -82,6 +82,13 @@ collected, a second factor — and nothing the session hands out: an authorizati
 lifetime of its own](oauth2-authorization.md#how-long-a-code-is-exchangeable), so a session
 expiring, or collected, takes no code out of service.
 
+**A second factor being enrolled belongs to the session enrolling it.** The secret the enrollment
+step shows is kept until that session confirms it or is collected, so the page loading the step
+again — a reload, a second tab — shows the key already in the authenticator rather than a new one,
+and another session of the same account neither reads that secret nor replaces it. Confirming it
+makes it the account's, and drops the secret any other session was showing. [The design
+FAQ](design-faq.md#whose-is-a-totp-secret-waiting-to-be-confirmed) holds the shapes that lost.
+
 **Concern-specific state is not on the session.** Each purpose that needs to remember something has
 its **own record, keyed by the session id**, in its own table, fetched on demand through its own
 manager — the OAuth2 request context is one such record, what a confirm was for is another.

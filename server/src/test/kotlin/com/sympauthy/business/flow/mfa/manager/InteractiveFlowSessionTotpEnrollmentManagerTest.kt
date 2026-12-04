@@ -57,6 +57,7 @@ class InteractiveFlowSessionTotpEnrollmentManagerTest {
 
     private val userId = UUID.randomUUID()
     private val user = mockk<User> { every { id } returns userId }
+    private val session = mockk<OnGoingInteractiveFlowSession>()
 
     @Test
     fun `getAccount - uses the first configured identifier claim regardless of collected order`() = runTest {
@@ -117,7 +118,7 @@ class InteractiveFlowSessionTotpEnrollmentManagerTest {
     fun `getEnrollmentData - derives the issuer host, builds the otpauth uri and returns the base32 secret`() =
         runTest {
             val enrollment = enrollment()
-            coEvery { totpManager.findOrInitiatePendingEnrollment(user) } returns enrollment
+            coEvery { totpManager.getOrInitiatePendingEnrollment(user, session) } returns enrollment
             every { uncheckedAuthConfig.issuer } returns "https://auth.example.com"
             coEvery { collectedClaimManager.findIdentifierByUserId(userId) } returns
                     listOf(collectedClaim("email", "alice@example.com"))
@@ -128,7 +129,7 @@ class InteractiveFlowSessionTotpEnrollmentManagerTest {
             } returns "otpauth://totp/stub"
             every { totpManager.encodeSecretToBase32(enrollment.secret) } returns "BASE32SECRET"
 
-            val data = manager.getEnrollmentData(user)
+            val data = manager.getEnrollmentData(session, user)
 
             assertEquals("auth.example.com", issuerSlot.captured)
             assertEquals(enrollment, data.enrollment)
@@ -138,10 +139,9 @@ class InteractiveFlowSessionTotpEnrollmentManagerTest {
 
     @Test
     fun `confirmEnrollment - marks the MFA step as passed when the pending enrollment is confirmed`() = runTest {
-        val session = mockk<OnGoingInteractiveFlowSession>()
         val updatedSession = mockk<OnGoingInteractiveFlowSession>()
         val pending = enrollment()
-        coEvery { totpManager.findPendingEnrollmentOrNull(userId) } returns pending
+        coEvery { totpManager.findPendingEnrollmentOrNull(user, session) } returns pending
         coEvery { totpManager.confirmEnrollment(pending, "123456") } returns
                 pending.copy(confirmedDate = LocalDateTime.now())
         coEvery { sessionManager.setMfaPassed(session) } returns updatedSession
@@ -153,8 +153,7 @@ class InteractiveFlowSessionTotpEnrollmentManagerTest {
 
     @Test
     fun `confirmEnrollment - throws when there is no pending enrollment`() = runTest {
-        val session = mockk<OnGoingInteractiveFlowSession>()
-        coEvery { totpManager.findPendingEnrollmentOrNull(userId) } returns null
+        coEvery { totpManager.findPendingEnrollmentOrNull(user, session) } returns null
 
         val exception = assertThrows<BusinessException> {
             manager.confirmEnrollment(session, user, "123456")
@@ -165,9 +164,8 @@ class InteractiveFlowSessionTotpEnrollmentManagerTest {
 
     @Test
     fun `confirmEnrollment - throws when the submitted code is invalid`() = runTest {
-        val session = mockk<OnGoingInteractiveFlowSession>()
         val pending = enrollment()
-        coEvery { totpManager.findPendingEnrollmentOrNull(userId) } returns pending
+        coEvery { totpManager.findPendingEnrollmentOrNull(user, session) } returns pending
         coEvery { totpManager.confirmEnrollment(pending, "000000") } returns null
 
         val exception = assertThrows<BusinessException> {
@@ -179,8 +177,7 @@ class InteractiveFlowSessionTotpEnrollmentManagerTest {
 
     @Test
     fun `confirmEnrollment - throws when no code is submitted`() = runTest {
-        val session = mockk<OnGoingInteractiveFlowSession>()
-        coEvery { totpManager.findPendingEnrollmentOrNull(userId) } returns enrollment()
+        coEvery { totpManager.findPendingEnrollmentOrNull(user, session) } returns enrollment()
 
         val exception = assertThrows<BusinessException> {
             manager.confirmEnrollment(session, user, null)
@@ -192,8 +189,7 @@ class InteractiveFlowSessionTotpEnrollmentManagerTest {
 
     @Test
     fun `confirmEnrollment - throws when the submitted code is blank`() = runTest {
-        val session = mockk<OnGoingInteractiveFlowSession>()
-        coEvery { totpManager.findPendingEnrollmentOrNull(userId) } returns enrollment()
+        coEvery { totpManager.findPendingEnrollmentOrNull(user, session) } returns enrollment()
 
         val exception = assertThrows<BusinessException> {
             manager.confirmEnrollment(session, user, " ")
@@ -212,7 +208,7 @@ class InteractiveFlowSessionTotpEnrollmentManagerTest {
         collected: List<CollectedClaim>
     ): String {
         val enrollment = enrollment()
-        coEvery { totpManager.findOrInitiatePendingEnrollment(user) } returns enrollment
+        coEvery { totpManager.getOrInitiatePendingEnrollment(user, session) } returns enrollment
         every { uncheckedAuthConfig.issuer } returns "https://auth.example.com"
         coEvery { collectedClaimManager.findIdentifierByUserId(userId) } returns collected
         every { claimManager.listIdentifierClaims() } returns identifierClaims
@@ -220,7 +216,7 @@ class InteractiveFlowSessionTotpEnrollmentManagerTest {
         every { totpManager.buildOtpauthUri(any(), capture(accountSlot), any()) } returns "otpauth://totp/stub"
         every { totpManager.encodeSecretToBase32(any()) } returns "BASE32SECRET"
 
-        manager.getEnrollmentData(user)
+        manager.getEnrollmentData(session, user)
 
         return accountSlot.captured
     }

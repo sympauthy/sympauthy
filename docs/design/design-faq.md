@@ -84,6 +84,33 @@ Audiences group clients for the purposes of consent, but they do not create sepa
 accounts. Per-audience MFA policy is the version of this that could be reconsidered later;
 per-client is not.
 
+### Whose is a TOTP secret waiting to be confirmed?
+
+**Decision:** The interactive flow session's that initiated it. The enrollment step answers the
+secret its session is already enrolling, and initiates one only when the session has none;
+confirming one deletes what any other session of the account was enrolling.
+
+**Options considered:**
+
+- **A new secret on every load of the step**, replacing the one waiting.
+- **The account's** — one secret waiting per account, answered to every session.
+- **The session's** — what was chosen.
+- **Initiated on entering the step**, with the step's `GET` a pure read.
+
+**Rationale:**
+
+A new secret on every load throws away the key the person already added to their authenticator
+whenever the page loads again, a reload or a second tab, and every code it shows is then refused
+with nothing saying why. Holding one per account keeps the key across those loads, but answers it
+to any session of the account: a session a client started to enroll the person reads the secret
+another sign-in is about to confirm, and a secret shown once and abandoned is shown again however
+long after. Holding it per session keeps the key for as long as the page showing it can, and no
+longer, since a session is collected when it expires.
+
+Initiating the secret on entering the step only moves the write: the step is reached through
+another `GET`, or by its URL directly, so the step's own `GET` would still have to initiate one it
+does not find. The claims validation step sends its code on its `GET` the same way.
+
 ---
 
 ## Tokens

@@ -1,5 +1,6 @@
 package com.sympauthy.business.mfa.manager
 
+import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.mfa.manager.TotpManager.Companion.CLOCK_SKEW_STEPS
 import com.sympauthy.business.mfa.mapper.TotpEnrollmentMapper
 import com.sympauthy.business.mfa.model.MfaMethodType
@@ -7,6 +8,8 @@ import com.sympauthy.business.mfa.model.TotpEnrollment
 import com.sympauthy.business.user.model.User
 import com.sympauthy.data.model.TotpEnrollmentEntity
 import com.sympauthy.data.repository.TotpEnrollmentRepository
+import com.sympauthy.platform.lock.LockKey
+import com.sympauthy.platform.lock.LockManager
 import com.sympauthy.platform.random.RandomGenerator
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
@@ -22,7 +25,8 @@ import javax.crypto.spec.SecretKeySpec
 class TotpManager(
     @Inject private val randomGenerator: RandomGenerator,
     @Inject private val totpEnrollmentRepository: TotpEnrollmentRepository,
-    @Inject private val totpEnrollmentMapper: TotpEnrollmentMapper
+    @Inject private val totpEnrollmentMapper: TotpEnrollmentMapper,
+    @Inject private val lockManager: LockManager
 ) {
 
     companion object {
@@ -51,37 +55,47 @@ class TotpManager(
     }
 
     /**
-     * Returns the unconfirmed TOTP enrollment of the given [user], initiating one with a new secret when the user
-     * has none.
+     * Returns the TOTP enrollment of the given [user] waiting to be confirmed in the interactive flow [session],
+     * initiating one with a new secret when the session has none.
      *
      * An enrollment waiting for confirmation is returned as it is rather than replaced: its secret may already be
-     * loaded into an authenticator, and a new one would make every code that authenticator shows fail.
+     * loaded into an authenticator, and a new one would make every code that authenticator shows fail. It is read
+     * and initiated under the account's [LockKey.User], so two requests of one session arriving together initiate
+     * one enrollment rather than one each.
      */
-    suspend fun findOrInitiatePendingEnrollment(user: User): TotpEnrollment {
-        return findPendingEnrollmentOrNull(user.id) ?: initiateEnrollment(user)
-    }
+    suspend fun getOrInitiatePendingEnrollment(user: User, session: OnGoingInteractiveFlowSession): TotpEnrollment =
+        lockManager.withLock(listOf(LockKey.User(user.id))) {
+            findPendingEnrollmentOrNull(user, session) ?: initiateEnrollment(user, session)
+        }
 
-    private suspend fun initiateEnrollment(user: User): TotpEnrollment {
+    private suspend fun initiateEnrollment(user: User, session: OnGoingInteractiveFlowSession): TotpEnrollment {
         val entity = TotpEnrollmentEntity(
             userId = user.id,
             secret = randomGenerator.generate(SECRET_LENGTH_IN_BYTES),
             creationDate = LocalDateTime.now(),
             confirmedDate = null,
+            enrollingSessionId = session.id,
             sessionId = user.sessionId
         )
         return totpEnrollmentMapper.toTotpEnrollment(totpEnrollmentRepository.save(entity))
     }
 
     /**
-     * Confirms the [enrollment] by validating the [code] entered by the user.
+     * Confirms the [enrollment] by validating the [code] entered by the user, and deletes every other enrollment
+     * the user has waiting for confirmation, in whichever interactive flow session.
      * Returns the updated [TotpEnrollment] on success, or null if the code is invalid.
+     *
+     * The enrollment is confirmed and the others deleted under the account's [LockKey.User], so an enrollment
+     * another session initiates is either deleted here or initiated after the account holds a confirmed one.
      */
     suspend fun confirmEnrollment(enrollment: TotpEnrollment, code: String): TotpEnrollment? {
         if (!isCodeValid(enrollment.secret, code)) return null
-        val confirmedDate = LocalDateTime.now()
-        totpEnrollmentRepository.updateConfirmedDate(enrollment.id, confirmedDate)
-        return totpEnrollmentRepository.findById(enrollment.id)
-            ?.let(totpEnrollmentMapper::toTotpEnrollment)
+        return lockManager.withLock(listOf(LockKey.User(enrollment.userId))) {
+            totpEnrollmentRepository.confirm(enrollment.id, LocalDateTime.now())
+            totpEnrollmentRepository.deleteByUserIdAndConfirmedDateIsNull(enrollment.userId)
+            totpEnrollmentRepository.findById(enrollment.id)
+                ?.let(totpEnrollmentMapper::toTotpEnrollment)
+        }
     }
 
     /**
@@ -93,10 +107,11 @@ class TotpManager(
     }
 
     /**
-     * Returns the pending (unconfirmed) TOTP enrollment for the given [userId], or null if none exists.
+     * Returns the TOTP enrollment of the given [user] waiting to be confirmed in the interactive flow [session], or
+     * null if the session has none.
      */
-    suspend fun findPendingEnrollmentOrNull(userId: UUID): TotpEnrollment? {
-        return totpEnrollmentRepository.findByUserIdAndConfirmedDateIsNull(userId)
+    suspend fun findPendingEnrollmentOrNull(user: User, session: OnGoingInteractiveFlowSession): TotpEnrollment? {
+        return totpEnrollmentRepository.findByUserIdAndEnrollingSessionId(user.id, session.id)
             .firstOrNull()
             ?.let(totpEnrollmentMapper::toTotpEnrollment)
     }

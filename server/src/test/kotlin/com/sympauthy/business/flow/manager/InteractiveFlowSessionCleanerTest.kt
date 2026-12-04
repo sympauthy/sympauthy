@@ -9,6 +9,7 @@ import com.sympauthy.data.repository.InteractiveFlowSessionProviderRepository
 import com.sympauthy.data.repository.InteractiveFlowSessionReauthenticationRepository
 import com.sympauthy.data.repository.InteractiveFlowSessionRepository
 import com.sympauthy.data.repository.InteractiveFlowSessionSecurityContextRepository
+import com.sympauthy.data.repository.TotpEnrollmentRepository
 import com.sympauthy.data.repository.ValidationCodeRepository
 import com.sympauthy.platform.monitoring.telemetry.manager.FlowMetrics
 import com.sympauthy.platform.monitoring.telemetry.manager.JobMetrics
@@ -56,6 +57,9 @@ class InteractiveFlowSessionCleanerTest {
 
     @MockK
     lateinit var validationCodeRepository: ValidationCodeRepository
+
+    @MockK
+    lateinit var totpEnrollmentRepository: TotpEnrollmentRepository
 
     @SpyK
     var flowMetrics = FlowMetrics(OpenTelemetry.noop())
@@ -139,6 +143,7 @@ class InteractiveFlowSessionCleanerTest {
         { passwordResetRepository.deleteBySessionIdIn(listOf(expiredSessionId)) },
         { linkProviderRepository.deleteBySessionIdIn(listOf(expiredSessionId)) },
         { securityContextRepository.deleteBySessionIdIn(listOf(expiredSessionId)) },
+        { totpEnrollmentRepository.deleteByEnrollingSessionIdIn(listOf(expiredSessionId)) },
     )
 
     private fun expiredSessions(
@@ -163,6 +168,7 @@ class InteractiveFlowSessionCleanerTest {
         coEvery { passwordResetRepository.deleteBySessionIdIn(idList) } returns 0
         coEvery { linkProviderRepository.deleteBySessionIdIn(idList) } returns 0
         coEvery { securityContextRepository.deleteBySessionIdIn(idList) } returns 0
+        coEvery { totpEnrollmentRepository.deleteByEnrollingSessionIdIn(idList) } returns 0
         coEvery { sessionRepository.deleteByIds(idList) } returns ids.size
     }
 }

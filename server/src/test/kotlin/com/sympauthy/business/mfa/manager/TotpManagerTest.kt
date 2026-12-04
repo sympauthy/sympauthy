@@ -1,19 +1,28 @@
 package com.sympauthy.business.mfa.manager
 
+import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.mfa.mapper.TotpEnrollmentMapper
 import com.sympauthy.business.mfa.model.TotpEnrollment
 import com.sympauthy.business.user.model.User
 import com.sympauthy.data.model.TotpEnrollmentEntity
+import com.sympauthy.data.repository.ObjectLockRepository
 import com.sympauthy.data.repository.TotpEnrollmentRepository
+import com.sympauthy.platform.lock.HeldStripes
+import com.sympauthy.platform.lock.LockKey
+import com.sympauthy.platform.lock.LockManager
+import com.sympauthy.platform.monitoring.telemetry.manager.LockMetrics
 import com.sympauthy.platform.random.RandomGenerator
 import io.mockk.*
 import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK
+import io.mockk.impl.annotations.SpyK
 import io.mockk.junit5.MockKExtension
+import io.opentelemetry.api.OpenTelemetry
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import java.time.LocalDateTime
 import java.util.*
 
 @Suppress("unused")
@@ -29,8 +38,18 @@ class TotpManagerTest {
     @MockK
     lateinit var totpEnrollmentMapper: TotpEnrollmentMapper
 
+    private val objectLockRepository = mockk<ObjectLockRepository>(relaxed = true)
+
+    @SpyK
+    var lockManager = LockManager(objectLockRepository, HeldStripes(), LockMetrics(OpenTelemetry.noop()))
+
     @InjectMockKs
     lateinit var manager: TotpManager
+
+    private val userId = UUID.randomUUID()
+    private val sessionId = UUID.randomUUID()
+    private val user = mockk<User> { every { id } returns userId }
+    private val session = mockk<OnGoingInteractiveFlowSession> { every { id } returns sessionId }
 
     companion object {
         /** RFC 4226 Appendix D test secret: "12345678901234567890" as ASCII bytes. */
@@ -113,45 +132,54 @@ class TotpManagerTest {
     }
 
     @Test
-    fun `findOrInitiatePendingEnrollment - Returns the pending enrollment rather than replacing it`() = runTest {
-        val userId = UUID.randomUUID()
-        val user = mockk<User> { every { id } returns userId }
-        val pendingEntity = mockk<TotpEnrollmentEntity>()
-        val enrollment = mockk<TotpEnrollment>()
+    fun `getOrInitiatePendingEnrollment - Returns the pending enrollment of the session rather than replacing it`() =
+        runTest {
+            val pendingEntity = mockk<TotpEnrollmentEntity>()
+            val enrollment = mockk<TotpEnrollment>()
 
-        coEvery { totpEnrollmentRepository.findByUserIdAndConfirmedDateIsNull(userId) } returns listOf(pendingEntity)
-        every { totpEnrollmentMapper.toTotpEnrollment(pendingEntity) } returns enrollment
+            coEvery {
+                totpEnrollmentRepository.findByUserIdAndEnrollingSessionId(userId, sessionId)
+            } returns listOf(pendingEntity)
+            every { totpEnrollmentMapper.toTotpEnrollment(pendingEntity) } returns enrollment
 
-        val result = manager.findOrInitiatePendingEnrollment(user)
+            val result = manager.getOrInitiatePendingEnrollment(user, session)
 
-        assertSame(enrollment, result)
-        coVerify(exactly = 0) { totpEnrollmentRepository.delete(any()) }
-        coVerify(exactly = 0) { totpEnrollmentRepository.save(any()) }
-    }
+            assertSame(enrollment, result)
+            coVerifyOrder {
+                objectLockRepository.lock(LockKey.User(userId).stripe)
+                totpEnrollmentRepository.findByUserIdAndEnrollingSessionId(userId, sessionId)
+            }
+            coVerify(exactly = 0) { totpEnrollmentRepository.save(any()) }
+        }
 
     @Test
-    fun `findOrInitiatePendingEnrollment - Initiates an enrollment when none is pending`() = runTest {
-        val userId = UUID.randomUUID()
-        val user = mockk<User> {
-            every { id } returns userId
-            every { sessionId } returns null
+    fun `getOrInitiatePendingEnrollment - Initiates an enrollment for the session when it has none pending`() =
+        runTest {
+            val newSecret = ByteArray(TotpManager.SECRET_LENGTH_IN_BYTES)
+            val savedEntity = mockk<TotpEnrollmentEntity>()
+            val enrollment = mockk<TotpEnrollment>()
+
+            every { user.sessionId } returns null
+            coEvery {
+                totpEnrollmentRepository.findByUserIdAndEnrollingSessionId(userId, sessionId)
+            } returns emptyList()
+            every { randomGenerator.generate(TotpManager.SECRET_LENGTH_IN_BYTES) } returns newSecret
+            val entitySlot = slot<TotpEnrollmentEntity>()
+            coEvery { totpEnrollmentRepository.save(capture(entitySlot)) } returns savedEntity
+            every { totpEnrollmentMapper.toTotpEnrollment(savedEntity) } returns enrollment
+
+            val result = manager.getOrInitiatePendingEnrollment(user, session)
+
+            assertSame(enrollment, result)
+            assertSame(newSecret, entitySlot.captured.secret)
+            assertEquals(sessionId, entitySlot.captured.enrollingSessionId)
+            assertNull(entitySlot.captured.confirmedDate)
+            coVerifyOrder {
+                objectLockRepository.lock(LockKey.User(userId).stripe)
+                totpEnrollmentRepository.findByUserIdAndEnrollingSessionId(userId, sessionId)
+                totpEnrollmentRepository.save(any())
+            }
         }
-        val newSecret = ByteArray(TotpManager.SECRET_LENGTH_IN_BYTES)
-        val savedEntity = mockk<TotpEnrollmentEntity>()
-        val enrollment = mockk<TotpEnrollment>()
-
-        coEvery { totpEnrollmentRepository.findByUserIdAndConfirmedDateIsNull(userId) } returns emptyList()
-        every { randomGenerator.generate(TotpManager.SECRET_LENGTH_IN_BYTES) } returns newSecret
-        val entitySlot = slot<TotpEnrollmentEntity>()
-        coEvery { totpEnrollmentRepository.save(capture(entitySlot)) } returns savedEntity
-        every { totpEnrollmentMapper.toTotpEnrollment(savedEntity) } returns enrollment
-
-        val result = manager.findOrInitiatePendingEnrollment(user)
-
-        assertSame(enrollment, result)
-        assertSame(newSecret, entitySlot.captured.secret)
-        assertNull(entitySlot.captured.confirmedDate)
-    }
 
     @Test
     fun `confirmEnrollment - Returns null and does not update for invalid code`() = runTest {
@@ -162,29 +190,38 @@ class TotpManagerTest {
         val result = manager.confirmEnrollment(enrollment, invalidCode)
 
         assertNull(result)
-        coVerify(exactly = 0) { totpEnrollmentRepository.updateConfirmedDate(any(), any()) }
+        coVerify(exactly = 0) { totpEnrollmentRepository.confirm(any(), any()) }
+        coVerify(exactly = 0) { totpEnrollmentRepository.deleteByUserIdAndConfirmedDateIsNull(any()) }
     }
 
     @Test
-    fun `confirmEnrollment - Updates confirmedDate and returns enrollment for valid code`() = runTest {
+    fun `confirmEnrollment - Confirms the enrollment, then deletes the other pending ones, for valid code`() = runTest {
         val enrollmentId = UUID.randomUUID()
         val currentStep = System.currentTimeMillis() / 1000 / TotpManager.TIME_STEP_SECONDS
         val validCode = manager.generateCode(RFC_SECRET, currentStep)
-        val enrollment = mockk<TotpEnrollment> {
-            every { id } returns enrollmentId
-            every { secret } returns RFC_SECRET
-        }
+        val enrollment = TotpEnrollment(
+            id = enrollmentId,
+            userId = userId,
+            secret = RFC_SECRET,
+            creationDate = LocalDateTime.now(),
+            confirmedDate = null
+        )
         val updatedEntity = mockk<TotpEnrollmentEntity>()
         val updatedEnrollment = mockk<TotpEnrollment>()
 
-        coJustRun { totpEnrollmentRepository.updateConfirmedDate(enrollmentId, any()) }
+        coJustRun { totpEnrollmentRepository.confirm(enrollmentId, any()) }
+        coEvery { totpEnrollmentRepository.deleteByUserIdAndConfirmedDateIsNull(userId) } returns 1
         coEvery { totpEnrollmentRepository.findById(enrollmentId) } returns updatedEntity
         every { totpEnrollmentMapper.toTotpEnrollment(updatedEntity) } returns updatedEnrollment
 
         val result = manager.confirmEnrollment(enrollment, validCode)
 
-        coVerify { totpEnrollmentRepository.updateConfirmedDate(enrollmentId, any()) }
         assertSame(updatedEnrollment, result)
+        coVerifyOrder {
+            objectLockRepository.lock(LockKey.User(userId).stripe)
+            totpEnrollmentRepository.confirm(enrollmentId, any())
+            totpEnrollmentRepository.deleteByUserIdAndConfirmedDateIsNull(userId)
+        }
     }
 
     @Test

@@ -87,31 +87,68 @@ class TotpEnrollmentRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findByUserIdAndConfirmedDateIsNull - Keeps the pending enrollment`(database: Database) =
+    fun `findByUserIdAndEnrollingSessionId - Keeps the enrollment pending in that session`(database: Database) =
         withFixture(database) {
             val enrollments = repository<TotpEnrollmentRepository>()
             val userId = newUser()
-            val pending = saveEnrollment(userId)
+            val session = newSession()
+            val pending = saveEnrollment(userId, enrollingSessionId = session.id)
+            saveEnrollment(userId, enrollingSessionId = newSession().id)
             saveEnrollment(userId, confirmedDate = BASE_DATE.plusMinutes(1))
 
-            val found = enrollments.findByUserIdAndConfirmedDateIsNull(userId)
+            val found = enrollments.findByUserIdAndEnrollingSessionId(userId, session.id!!)
 
             assertEquals(listOf(pending), found.map { it.id!! })
         }
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updateConfirmedDate - Confirms the enrollment`(database: Database) = withFixture(database) {
+    fun `confirm - Confirms the enrollment and releases it from its session`(database: Database) =
+        withFixture(database) {
+            val enrollments = repository<TotpEnrollmentRepository>()
+            val userId = newUser()
+            val id = saveEnrollment(userId, enrollingSessionId = newSession().id)
+            val confirmedAt = BASE_DATE.plusMinutes(1)
+
+            enrollments.confirm(id, confirmedAt)
+
+            val stored = enrollments.findById(id)
+            assertEquals(confirmedAt, stored?.confirmedDate)
+            assertNull(stored?.enrollingSessionId)
+        }
+
+    @ParameterizedTest
+    @EnumSource(Database::class)
+    fun `deleteByUserIdAndConfirmedDateIsNull - Deletes the pending enrollments of the user only`(
+        database: Database
+    ) = withFixture(database) {
         val enrollments = repository<TotpEnrollmentRepository>()
         val userId = newUser()
-        val id = saveEnrollment(userId)
-        val confirmedAt = BASE_DATE.plusMinutes(1)
+        val otherUserId = newUser()
+        saveEnrollment(userId, enrollingSessionId = newSession().id)
+        val confirmed = saveEnrollment(userId, confirmedDate = BASE_DATE.plusMinutes(1))
+        val otherPending = saveEnrollment(otherUserId, enrollingSessionId = newSession().id)
 
-        enrollments.updateConfirmedDate(id, confirmedAt)
+        assertEquals(1, enrollments.deleteByUserIdAndConfirmedDateIsNull(userId))
 
-        assertEquals(confirmedAt, enrollments.findById(id)?.confirmedDate)
-        assertEquals(listOf(id), enrollments.findByUserIdAndConfirmedDateIsNotNull(userId).map { it.id!! })
+        assertEquals(listOf(confirmed), enrollments.findByUserId(userId).map { it.id!! })
+        assertNotNull(enrollments.findById(otherPending))
     }
+
+    @ParameterizedTest
+    @EnumSource(Database::class)
+    fun `deleteByEnrollingSessionIdIn - Deletes the enrollments pending in those sessions`(database: Database) =
+        withFixture(database) {
+            val enrollments = repository<TotpEnrollmentRepository>()
+            val userId = newUser()
+            val session = newSession()
+            saveEnrollment(userId, enrollingSessionId = session.id)
+            val otherPending = saveEnrollment(userId, enrollingSessionId = newSession().id)
+
+            assertEquals(1, enrollments.deleteByEnrollingSessionIdIn(listOf(session.id!!)))
+
+            assertEquals(listOf(otherPending), enrollments.findByUserId(userId).map { it.id!! })
+        }
 
     @ParameterizedTest
     @EnumSource(Database::class)
@@ -153,6 +190,7 @@ class TotpEnrollmentRepositoryTest {
     private suspend fun RepositoryFixture.saveEnrollment(
         userId: UUID,
         confirmedDate: LocalDateTime? = null,
+        enrollingSessionId: UUID? = null,
         sessionId: UUID? = null
     ): UUID {
         val enrollments = repository<TotpEnrollmentRepository>()
@@ -162,6 +200,7 @@ class TotpEnrollmentRepositoryTest {
                 secret = secret,
                 creationDate = BASE_DATE,
                 confirmedDate = confirmedDate,
+                enrollingSessionId = enrollingSessionId,
                 sessionId = sessionId
             )
         ).id!!.also { id -> deleteOnEnd { enrollments.deleteById(id) } }

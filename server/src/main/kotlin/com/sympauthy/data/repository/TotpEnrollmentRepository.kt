@@ -1,7 +1,6 @@
 package com.sympauthy.data.repository
 
 import com.sympauthy.data.model.TotpEnrollmentEntity
-import io.micronaut.data.annotation.Id
 import io.micronaut.data.annotation.Query
 import io.micronaut.data.repository.kotlin.CoroutineCrudRepository
 import java.time.LocalDateTime
@@ -13,13 +12,24 @@ interface TotpEnrollmentRepository : CoroutineCrudRepository<TotpEnrollmentEntit
 
     suspend fun findByUserIdAndConfirmedDateIsNotNull(userId: UUID): List<TotpEnrollmentEntity>
 
-    suspend fun findByUserIdAndConfirmedDateIsNull(userId: UUID): List<TotpEnrollmentEntity>
+    suspend fun findByUserIdAndEnrollingSessionId(userId: UUID, enrollingSessionId: UUID): List<TotpEnrollmentEntity>
 
     suspend fun existsByUserIdAndConfirmedDateIsNotNull(userId: UUID): Boolean
 
     suspend fun findByIdAndSessionIdIsNull(id: UUID): TotpEnrollmentEntity?
 
-    suspend fun updateConfirmedDate(@Id id: UUID, confirmedDate: LocalDateTime)
+    /**
+     * Confirm the enrollment [id] at [confirmedDate], releasing it from the interactive flow session it was
+     * waiting in.
+     */
+    @Query(
+        "UPDATE totp_enrollments SET confirmed_date = :confirmedDate, enrolling_session_id = NULL WHERE id = :id"
+    )
+    suspend fun confirm(id: UUID, confirmedDate: LocalDateTime)
+
+    suspend fun deleteByUserIdAndConfirmedDateIsNull(userId: UUID): Int
+
+    suspend fun deleteByEnrollingSessionIdIn(enrollingSessionIds: List<UUID>): Int
 
     /**
      * Promote every enrollment the account [userId] owns and the interactive flow session
