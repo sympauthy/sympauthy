@@ -1,6 +1,7 @@
 package com.sympauthy.api.flow.resource
 
 import com.sympauthy.api.resource.allowableValuesOf
+import com.sympauthy.api.resource.assertEveryStandardClaimGroupDescribed
 import com.sympauthy.business.claim.model.ClaimDataType
 import com.sympauthy.business.flow.model.ConfirmActionType
 import com.sympauthy.business.mfa.model.MfaMethodType
@@ -21,6 +22,11 @@ class FlowAllowableValuesTest {
         val types = ClaimDataType.entries.filter { it.canBeCollectedInFlow }.map { it.wireName }
         assertPublished(types, CollectableClaimResource::class, "type")
         assertPublished(types, ClaimValueResource::class, "type")
+    }
+
+    @Test
+    fun `Every standard claim group is named where a claim's group is`() {
+        assertEveryStandardClaimGroupDescribed(CollectableClaimResource::class, ClaimValueResource::class)
     }
 
     @Test

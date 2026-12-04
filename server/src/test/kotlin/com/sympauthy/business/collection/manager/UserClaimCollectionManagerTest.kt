@@ -11,6 +11,7 @@ import com.sympauthy.business.claim.model.ClaimGroup
 import com.sympauthy.business.claim.model.ClaimKind
 import com.sympauthy.business.claim.model.ClaimPublicationPlace
 import com.sympauthy.business.claim.model.CollectedClaim
+import com.sympauthy.business.claim.model.DeclaredClaimGroup
 import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.claim.model.GeneratedClaim
 import com.sympauthy.business.claim.model.OpenIdConnectClaimId
@@ -225,6 +226,16 @@ class UserClaimCollectionManagerTest {
         val result = listUserClaims("group" to "address")
 
         assertEquals(listOf(addressLineClaim), result.items.map { it.claim })
+    }
+
+    @Test
+    fun `listUserClaims - Keep the claims of a group the configuration declares`() = runTest {
+        val employeeIdClaim = claim("employee_id", group = DeclaredClaimGroup("employment"))
+        enabledClaims(nameClaim, employeeIdClaim)
+
+        val result = listUserClaims("group" to "employment")
+
+        assertEquals(listOf(employeeIdClaim), result.items.map { it.claim })
     }
 
     @Test

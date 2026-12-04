@@ -45,7 +45,7 @@ class CollectableClaimResourceMapper(
      * The name [group] is shown under, in [locale], where the deployment declared it, and null for a
      * standard group, which the flow names itself.
      */
-    private fun toGroupName(group: ClaimGroup?, locale: Locale): String? = (group as? DeclaredClaimGroup)?.let {
-        displayMessageSource.getMessage("claim-groups.${it.id}.name", it.id, locale)
+    fun toGroupName(group: ClaimGroup?, locale: Locale): String? = (group as? DeclaredClaimGroup)?.let {
+        displayMessageSource.getMessage("${it.key}.name", it.id, locale)
     }
 }

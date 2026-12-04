@@ -218,6 +218,31 @@ class CollectionFieldsBuilder<T> {
     )
 
     /**
+     * Declare the field [name] over the [values] this deployment configured, which [read] answers for a
+     * row as one of their identifiers, or as several where a row holds more than one.
+     *
+     * [key] is what the field's own name is displayed under; each value carries its own.
+     */
+    fun enumeration(
+        name: String,
+        values: List<CollectionFieldValue>,
+        key: String = "fields.$name",
+        nullable: Boolean = false,
+        sortable: Boolean = false,
+        searchable: Boolean = false,
+        read: (T) -> Any?
+    ) = field(
+        name = name,
+        type = CollectionFieldType.ENUM,
+        key = key,
+        values = values,
+        nullable = nullable,
+        sortable = sortable,
+        searchable = searchable,
+        read = read
+    )
+
+    /**
      * The order this collection reads in where the caller named none, spelled the way `sort` is.
      *
      * A collection whose own order is the unique key it ends on declares none: there is nothing to name

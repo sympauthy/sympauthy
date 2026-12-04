@@ -66,13 +66,13 @@ data class ClaimValueResource(
     val type: String,
     @get:Schema(
         description = "Group of related claims this claim belongs to: one of the standard groups `identity`, " +
-            "`about`, `contact`, `links`, `address` and `locale`, or a group the deployment declares, named by " +
+            "`about`, `contact`, `links`, `address` and `locale`, or a group the configuration declares, named by " +
             "`group_name`. Absent when it belongs to none."
     )
     val group: String?,
     @get:Schema(
         name = "group_name",
-        description = "Name of the group the deployment declares this claim in, to show the end-user, in the " +
+        description = "Name of the group the configuration declares this claim in, to show the end-user, in the " +
             "language the request asks for, or the group's identifier when no name is defined for it. Absent " +
             "when the claim belongs to a standard group or to none."
     )

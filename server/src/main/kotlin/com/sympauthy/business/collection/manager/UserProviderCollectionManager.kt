@@ -3,7 +3,6 @@ package com.sympauthy.business.collection.manager
 import com.sympauthy.business.collection.model.CollectionCapabilities
 import com.sympauthy.business.collection.model.CollectionCriteria
 import com.sympauthy.business.collection.model.CollectionFieldType.DATE_TIME
-import com.sympauthy.business.collection.model.CollectionFieldType.ENUM
 import com.sympauthy.business.collection.model.CollectionFieldValue
 import com.sympauthy.business.collection.model.CollectionFields
 import com.sympauthy.business.collection.model.Page
@@ -57,10 +56,8 @@ class UserProviderCollectionManager(
     private suspend fun fields(): CollectionFields<ProviderUserInfo> = collectionFields(
         uniqueKey = compareBy(ProviderUserInfo::providerId)
     ) {
-        field(
+        enumeration(
             name = "provider_id",
-            type = ENUM,
-            key = "fields.provider_id",
             values = configuredProviders(),
             searchable = true,
             read = ProviderUserInfo::providerId

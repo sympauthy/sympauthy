@@ -1,6 +1,7 @@
 package com.sympauthy.api.operator.admin.resource
 
 import com.sympauthy.api.resource.allowableValuesOf
+import com.sympauthy.api.resource.assertEveryStandardClaimGroupDescribed
 import com.sympauthy.business.claim.model.ClaimDataType
 import com.sympauthy.business.claim.model.ClaimKind
 import com.sympauthy.business.claim.model.ClaimOrigin
@@ -120,6 +121,11 @@ class AdminAllowableValuesTest {
     fun `Every field type and operator is published on a filter of the capabilities`() {
         assertPublished(CollectionFieldType.entries, AdminCollectionFilterResource::class, "type")
         assertPublished(CollectionOperator.entries, AdminCollectionFilterResource::class, "operators")
+    }
+
+    @Test
+    fun `Every standard claim group is named where a claim's group is`() {
+        assertEveryStandardClaimGroupDescribed(AdminClaimResource::class, AdminUserClaimResource::class)
     }
 
     private fun assertPublished(entries: EnumEntries<*>, resource: KClass<*>, property: String) {

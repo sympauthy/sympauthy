@@ -232,6 +232,19 @@ class CollectionFieldsTest {
     }
 
     @Test
+    fun `enumeration - Offer the values it is given as an enum, under the key its name defaults to`() = runTest {
+        val values = fieldValues("fields.tag", listOf("red", "blue"))
+        val field = collectionFields<Row>(uniqueKey = compareBy(Row::id)) {
+            enumeration("tag", values, nullable = true, read = Row::tags)
+        }.capabilities.fieldOrNull("tag")!!
+
+        assertEquals(CollectionFieldType.ENUM, field.type)
+        assertEquals("fields.tag", field.key)
+        assertEquals(values, field.values)
+        assertTrue(CollectionOperator.IS_NULL in field.operators)
+    }
+
+    @Test
     fun `collectionFields - Publish the collection's own order the way sort is spelled`() = runTest {
         assertEquals(listOf("-weight"), fields().capabilities.defaultSort.map(CollectionSortKey::spelling))
     }

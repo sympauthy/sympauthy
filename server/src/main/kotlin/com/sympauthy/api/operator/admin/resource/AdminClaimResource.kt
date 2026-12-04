@@ -57,7 +57,7 @@ data class AdminClaimResource(
     val allowedValues: List<Any>?,
     @get:Schema(
         description = "Group the claim is shown in when a flow collects it: one of the standard groups " +
-            "`identity`, `about`, `contact`, `links`, `address` and `locale`, or a group the deployment declares. " +
+            "`identity`, `about`, `contact`, `links`, `address` and `locale`, or a group the configuration declares. " +
             "Null when it belongs to none.",
         nullable = true
     )

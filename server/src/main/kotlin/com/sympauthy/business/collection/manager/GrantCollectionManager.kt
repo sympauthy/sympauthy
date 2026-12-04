@@ -12,7 +12,6 @@ import com.sympauthy.business.client.model.GrantType
 import com.sympauthy.business.collection.model.CollectionCapabilities
 import com.sympauthy.business.collection.model.CollectionCriteria
 import com.sympauthy.business.collection.model.CollectionFieldType.DATE_TIME
-import com.sympauthy.business.collection.model.CollectionFieldType.ENUM
 import com.sympauthy.business.collection.model.CollectionFieldType.STRING
 import com.sympauthy.business.collection.model.CollectionFieldValue
 import com.sympauthy.business.collection.model.CollectionFields
@@ -118,31 +117,27 @@ class GrantCollectionManager(
     ) {
         field("id", UUID_FIELD, key = "fields.grant_id") { it.grant.grant.id }
         field("user", UUID_FIELD, key = "fields.user_id", nullable = true) { it.grant.grant.userId }
-        field(
+        enumeration(
             name = "client",
-            type = ENUM,
             key = CLIENT_FIELD_KEY,
             values = clientManager.getClientFieldValues(grantManager.listClientIds()),
             searchable = true
         ) { it.grant.grant.clientId }
-        field(
+        enumeration(
             name = "audience_id",
-            type = ENUM,
             values = fieldValues(
                 "fields.audience_id",
                 (audienceManager.listAudiences().map(Audience::id) + grantManager.listAudienceIds()).distinct()
             ),
             searchable = true
         ) { it.grant.grant.audienceId }
-        field(
+        enumeration(
             name = "grant_type",
-            type = ENUM,
             values = GRANT_TYPES.map { CollectionFieldValue(it.wireName, "fields.grant_type.${it.wireName}") }
         ) { it.grant.grant.grantType.wireName }
         enumeration<GrantStatus>("status", key = "fields.grant_status") { it.grant.status }
-        field(
+        enumeration(
             name = "scope",
-            type = ENUM,
             values = fieldValues("fields.scope", scopeManager.listEnabledScopes().map(EnabledScope::scope))
         ) { it.grant.grant.allScopes }
         field("created_at", DATE_TIME, sortable = true) { it.grant.grant.creationDate }

@@ -16,6 +16,8 @@ import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.claim.model.GeneratedClaim
 import com.sympauthy.business.claim.model.OpenIdConnectClaimId
 import com.sympauthy.business.claim.model.PersonalClaim
+import com.sympauthy.business.claim.model.StandardClaimGroup
+import com.sympauthy.business.collection.model.CollectionFieldValue
 import com.sympauthy.business.collection.model.PageParams
 import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs
@@ -184,6 +186,19 @@ class ClaimCollectionManagerTest {
         val result = claimCollectionManager.listClaims(criteriaOf("group" to "employment"), firstPage)
 
         assertEquals(listOf(employmentClaim), result.items)
+    }
+
+    @Test
+    fun `capabilities - Name a standard group under the field's key, and a declared one under its own`() = runTest {
+        knownClaims(customClaim, employmentClaim)
+
+        val values = claimCollectionManager.capabilities().fields.single { it.name == "group" }.values!!
+
+        assertEquals(
+            StandardClaimGroup.entries.map { CollectionFieldValue(it.id, "fields.claim_group.${it.id}") } +
+                CollectionFieldValue("employment", "claim-groups.employment"),
+            values
+        )
     }
 
     @Test

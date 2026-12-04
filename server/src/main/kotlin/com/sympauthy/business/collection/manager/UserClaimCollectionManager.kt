@@ -3,26 +3,24 @@ package com.sympauthy.business.collection.manager
 import com.sympauthy.business.claim.manager.ClaimManager
 import com.sympauthy.business.claim.manager.CollectedClaimManager
 import com.sympauthy.business.claim.manager.GeneratedClaimsManager
+import com.sympauthy.business.claim.model.CLAIM_GROUP_FIELD_KEY
 import com.sympauthy.business.claim.model.Claim
 import com.sympauthy.business.claim.model.ClaimDataType
-import com.sympauthy.business.claim.model.ClaimGroup
 import com.sympauthy.business.claim.model.ClaimKind
 import com.sympauthy.business.claim.model.ClaimOrigin
 import com.sympauthy.business.claim.model.CollectedClaim
 import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.claim.model.GeneratedOpenIdConnectClaim
-import com.sympauthy.business.claim.model.claimGroupsOf
+import com.sympauthy.business.claim.model.claimGroupFieldValues
 import com.sympauthy.business.collection.model.CollectionCapabilities
 import com.sympauthy.business.collection.model.CollectionCriteria
 import com.sympauthy.business.collection.model.CollectionFieldType.BOOLEAN
-import com.sympauthy.business.collection.model.CollectionFieldType.ENUM
 import com.sympauthy.business.collection.model.CollectionFieldType.STRING
 import com.sympauthy.business.collection.model.CollectionFieldValue
 import com.sympauthy.business.collection.model.CollectionFields
 import com.sympauthy.business.collection.model.Page
 import com.sympauthy.business.collection.model.PageParams
 import com.sympauthy.business.collection.model.collectionFields
-import com.sympauthy.business.collection.model.fieldValues
 import com.sympauthy.business.user.model.User
 import com.sympauthy.config.model.AuthConfig
 import com.sympauthy.config.model.orThrow
@@ -114,10 +112,8 @@ class UserClaimCollectionManager(
     private suspend fun fieldsOf(claims: List<EnabledClaim>): CollectionFields<UserClaim> = collectionFields(
         uniqueKey = compareBy { it.claim.id }
     ) {
-        field(
+        enumeration(
             name = "claim_id",
-            type = ENUM,
-            key = "fields.claim_id",
             values = claims.map { CollectionFieldValue(it.id, "claims.${it.id}") },
             searchable = true
         ) { it.claim.id }
@@ -129,11 +125,10 @@ class UserClaimCollectionManager(
         enumeration<ClaimDataType>("data_type", key = "fields.claim_data_type", sortable = true) {
             it.claim.dataType
         }
-        field(
+        enumeration(
             name = "group",
-            type = ENUM,
-            key = "fields.claim_group",
-            values = fieldValues("fields.claim_group", claimGroupsOf(claims).map(ClaimGroup::id)),
+            values = claimGroupFieldValues(claims),
+            key = CLAIM_GROUP_FIELD_KEY,
             nullable = true,
             sortable = true
         ) { it.claim.group?.id }

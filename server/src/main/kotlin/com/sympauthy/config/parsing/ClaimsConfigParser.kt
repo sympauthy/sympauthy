@@ -16,7 +16,6 @@ import com.sympauthy.config.model.ClaimTemplate
 import com.sympauthy.config.properties.ClaimConfigurationProperties
 import com.sympauthy.config.properties.ClaimConfigurationProperties.Companion.CLAIMS_KEY
 import com.sympauthy.config.properties.ClaimTemplateConfigurationProperties.Companion.TEMPLATES_CLAIMS_KEY
-import com.sympauthy.platform.util.configName
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 
@@ -46,15 +45,29 @@ internal fun parsePublishedIn(
     ?.toSet()
 
 /**
- * The group [value] names: the [StandardClaimGroup] spelled that way, else the [DeclaredClaimGroup] it
+ * The group [value] names: the [StandardClaimGroup] whose identifier it is, else the [DeclaredClaimGroup] it
  * declares. [key] is the property it was written under, a claim's or a template's.
  *
- * Throws `config.claim.group.blank` where [value] is blank, which names no group a claim could be shown in.
+ * Throws `config.claim.group.blank` where [value] is blank, which names no group a claim could be shown in,
+ * and `config.claim.group.invalid` where it is not spelled as [GROUP_ID] spells a group.
  */
 internal fun parseGroup(key: String, value: String): ClaimGroup {
-    if (value.isBlank()) throw configExceptionOf(key, "config.claim.group.blank")
-    return StandardClaimGroup.entries.firstOrNull { it.configName == value } ?: DeclaredClaimGroup(value)
+    val standardGroups = "standardGroups" to StandardClaimGroup.entries.joinToString(", ") { it.id }
+    if (value.isBlank()) throw configExceptionOf(key, "config.claim.group.blank", standardGroups)
+    if (!GROUP_ID.matches(value)) {
+        throw configExceptionOf(key, "config.claim.group.invalid", "group" to value, standardGroups)
+    }
+    return StandardClaimGroup.entries.firstOrNull { it.id == value } ?: DeclaredClaimGroup(value)
 }
+
+/**
+ * How a group is spelled: lowercase words of letters and digits joined by an underscore, as the standard claims are.
+ *
+ * A capital would make two groups differ only by case, which the collections a group is filtered on do
+ * not tell apart, and a comma would split it in an `in` filter. It is also the identifier
+ * `claim-groups.<id>.name` is read under.
+ */
+private val GROUP_ID = Regex("[a-z0-9]+(_[a-z0-9]+)*")
 
 data class ParsedClaim(
     val id: String,

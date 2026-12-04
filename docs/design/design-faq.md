@@ -2001,10 +2001,10 @@ only adds noise under a field already labelled with it.
 
 ### Is a claim group declared before a claim names it?
 
-**Decision:** No. A claim's `group` names one of the standard groups or any other non-blank value,
-and a value naming no standard group declares a group every claim naming it is in. Its name is read
-from the display messages under `claim-groups.<id>.name`, and only a standard group is the server's
-to know.
+**Decision:** No. A claim's `group` names one of the standard groups or any other identifier
+spelled as they are, and a value naming no standard group declares a group every claim naming it is
+in. Its name is read from the display messages under `claim-groups.<id>.name`, and only a standard
+group is the server's to know.
 
 **Options considered:**
 

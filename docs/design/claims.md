@@ -416,13 +416,19 @@ names a type.
 
 **A group organizes the claims a person is shown, and only `address` changes what a client
 receives.** A claim names one of the standard groups, which the flow draws and names itself, or any
-other value, which declares a group of the deployment's own that every claim naming it is in, named
-from the display messages. The claims of `address` are [assembled into the one object OpenID Connect
-defines](#where-a-claim-is-published); no other group is a shape on the wire, so moving a claim
-between groups changes the page and never what a client receives. `StandardClaimGroup` is the
+other identifier, which declares a group of the deployment's own that every claim naming it is in,
+named from the display messages. The claims of `address` are [assembled into the one object OpenID
+Connect defines](#where-a-claim-is-published); no other group is a shape on the wire, so moving a
+claim between groups changes the page and never what a client receives. `StandardClaimGroup` is the
 authoritative list, and [the design
 FAQ](design-faq.md#is-a-claim-group-declared-before-a-claim-names-it) holds why a declared group
 needs no section of its own.
+
+**A group is spelled in lowercase letters and digits, its words joined by an underscore**, as the
+standard groups are, and any other spelling is refused at startup. A capital would let `Address`
+declare a group of its own beside `address` and quietly stop assembling the object, and two groups
+differing only by case are one value to a collection, which matches a value ignoring case; a comma
+would split the group in an `in` filter.
 
 **A declaration that cannot mean anything is refused at startup, naming the claim and the key that
 cannot mean it.** A server whose configuration is wrong refuses to report itself ready, so the

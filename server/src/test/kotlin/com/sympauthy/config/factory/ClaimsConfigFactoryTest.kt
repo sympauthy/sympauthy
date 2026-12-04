@@ -339,6 +339,35 @@ class ClaimsConfigFactoryTest {
     }
 
     @Test
+    fun `provideClaims - Refuse a group not spelled as one, naming the value`() {
+        val properties = listOf(
+            claimProperties(id = "employee_id", type = "string", group = "Address")
+        )
+
+        val result = factory.provideClaims(properties)
+
+        assertInstanceOf(DisabledClaimsConfig::class.java, result)
+        val errors = (result as DisabledClaimsConfig).configurationErrors!!
+            .filterIsInstance<ConfigurationException>()
+        assertEquals(listOf("config.claim.group.invalid"), errors.map { it.messageId })
+        assertEquals(listOf("claims.employee_id.group"), errors.map { it.key })
+        assertEquals(listOf("Address"), errors.map { it.values["group"] })
+    }
+
+    @Test
+    fun `provideClaims - Declare a group of several words joined by an underscore`() {
+        val properties = listOf(
+            claimProperties(id = "employee_id", type = "string", group = "employment_details")
+        )
+
+        val result = factory.provideClaims(properties)
+
+        assertInstanceOf(EnabledClaimsConfig::class.java, result)
+        val claim = (result as EnabledClaimsConfig).claims.first { it.id == "employee_id" }
+        assertEquals(DeclaredClaimGroup("employment_details"), claim.group)
+    }
+
+    @Test
     fun `provideClaims - verifiedId set from config`() {
         val properties = listOf(
             claimProperties(id = "email", type = "email", template = PERSONAL, verifiedId = "email_verified")

@@ -15,7 +15,6 @@ import com.sympauthy.business.provider.model.ProviderUserInfo
 import com.sympauthy.business.provider.model.RawProviderClaims
 import io.micronaut.context.MessageSource
 import io.mockk.every
-import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK
 import io.mockk.junit5.MockKExtension
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -34,8 +33,9 @@ class ClaimsResourceMapperTest {
     @MockK
     lateinit var displayMessageSource: MessageSource
 
-    @InjectMockKs
-    lateinit var mapper: ClaimsResourceMapper
+    private val mapper by lazy {
+        ClaimsResourceMapper(displayMessageSource, CollectableClaimResourceMapper(displayMessageSource))
+    }
 
     private val userId = UUID.randomUUID()
     private val now = LocalDateTime.of(2026, 12, 3, 12, 0)

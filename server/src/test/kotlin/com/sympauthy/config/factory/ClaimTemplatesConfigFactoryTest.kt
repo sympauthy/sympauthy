@@ -217,6 +217,20 @@ class ClaimTemplatesConfigFactoryTest {
     }
 
     @Test
+    fun `provideClaimTemplates - Returns disabled config for a group not spelled as one`() {
+        setUp()
+        val templates = listOf(templateProperties(id = "bad", group = "employment,details"))
+
+        val result = factory.provideClaimTemplates(templates)
+
+        assertInstanceOf(DisabledClaimTemplatesConfig::class.java, result)
+        val errors = (result as DisabledClaimTemplatesConfig).configurationErrors!!
+            .filterIsInstance<ConfigurationException>()
+        assertEquals(listOf("config.claim.group.invalid"), errors.map { it.messageId })
+        assertEquals(listOf("templates.claims.bad.group"), errors.map { it.key })
+    }
+
+    @Test
     fun `provideClaimTemplates - Parses the kind it offers as a default`() {
         setUp()
         val templates = listOf(templateProperties(id = "crm", kind = "application"))
@@ -252,7 +266,7 @@ class ClaimTemplatesConfigFactoryTest {
     }
 
     @Test
-    fun `provideClaimTemplates - Parses any other group as one the deployment declares`() {
+    fun `provideClaimTemplates - Parses any other group as one the configuration declares`() {
         setUp()
         val templates = listOf(templateProperties(id = "employee", group = "employment"))
 
