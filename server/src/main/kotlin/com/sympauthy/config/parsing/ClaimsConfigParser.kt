@@ -6,6 +6,7 @@ import com.sympauthy.business.claim.model.ClaimGroup
 import com.sympauthy.business.claim.model.ClaimKind
 import com.sympauthy.business.claim.model.ClaimPublicationPlace
 import com.sympauthy.business.claim.model.GeneratedOpenIdConnectClaim
+import com.sympauthy.business.claim.model.Language
 import com.sympauthy.config.ConfigParser
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.exception.configExceptionOf
@@ -241,6 +242,9 @@ class ClaimsConfigParser(
      * names whichever of the two they are written under. A template's entries are converted under
      * the type of the claim naming it, so the same template can convert for one type and fail for
      * another.
+     *
+     * An entry of a [LOCALE] claim is held in its canonical case, which is the case a value submitted
+     * for the claim is cleaned to before it is compared against them.
      */
     internal fun parseAllowedValues(
         ctx: ConfigParsingContext,
@@ -256,12 +260,27 @@ class ClaimsConfigParser(
                     NUMBER -> parser.getLong(value, itemKey) { it }
                     DATE, EMAIL, PHONE_NUMBER, STRING, TIMEZONE ->
                         parser.getString(value, itemKey) { it }
+                    LOCALE -> parseAllowedLocale(value, itemKey)
                     // Not converted, because a JSON claim may hold no allowed values at all and the validator
                     // refuses the key; converting first would report the entry instead of the key.
                     JSON -> value
                 }
             }
         }
+    }
+
+    /**
+     * The BCP 47 language tag [value] spells, in its canonical case, or throws
+     * `config.claim.allowed_values.invalid_locale` against [key] where it spells none: a language nobody
+     * could pick, offered by the list the flow draws from the claim.
+     */
+    private fun parseAllowedLocale(value: Any, key: String): String {
+        val text = value.toString()
+        return Language.parseOrNull(text)?.tag ?: throw configExceptionOf(
+            key,
+            "config.claim.allowed_values.invalid_locale",
+            "value" to text
+        )
     }
 
     /**

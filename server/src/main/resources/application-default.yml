@@ -223,7 +223,7 @@ claims:
   locale:
     template: personal
     enabled: "false"
-    type: string
+    type: locale
     acl:
       collected-in-flow: SCOPE_IS_CONSENTED("profile")
       readable-by-person: SCOPE_IS_CONSENTED("profile")

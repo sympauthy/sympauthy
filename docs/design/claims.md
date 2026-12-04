@@ -493,6 +493,14 @@ FAQ's](design-faq.md#should-a-configuration-that-makes-a-large-token-be-refused)
 No expression reads inside one — `CLAIM` answers a document as no value — and no collection offers
 a field over one or searches it.
 
+**A `locale` claim holds a language, and the flow offers the ones a person may pick.** Its value is
+a BCP 47 language tag, held in the case the standard spells it, so `en-us` is stored as `en-US` and
+an `allowed-values` entry is compared in that case too. The flow lists the claim's `allowed-values`,
+or else every language ISO 639-1 gives a two-letter code to, without a region, each named in its own
+language so a person finds theirs without reading the page's. [The design
+FAQ](design-faq.md#which-languages-does-the-flow-offer-for-a-locale-claim) holds the lists that
+lost.
+
 **A claim may name a companion saying its value was verified, and the companion travels only beside
 a value.** `email_verified` beside `email` is the specification's own case, and a deployment's claim
 declares one the same way. The flow proves a value by sending a code to it, and a place claiming the

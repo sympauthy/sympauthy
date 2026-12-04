@@ -26,8 +26,9 @@ enum class ClaimDataType(
      * A type qualifies when a value of it is something one person is known by and types to sign in. A
      * [NUMBER] is one: an employee number identifies a person. The rest name a property somebody shares
      * with everybody else who has it — a [BOOLEAN] identifier would cap a deployment at two accounts, a
-     * [DATE] one at a single account per day, and a [TIMEZONE] one at a single account per zone, which is
-     * not an identity but a collision waiting for the second person. See `docs/design/identifier-claims.md`.
+     * [DATE] one at a single account per day, and a [TIMEZONE] or a [LOCALE] one at a single account per zone
+     * or per language, which is not an identity but a collision waiting for the second person. See
+     * `docs/design/identifier-claims.md`.
      */
     val canIdentify: Boolean = false,
     /**
@@ -84,6 +85,10 @@ enum class ClaimDataType(
         canHaveMaxSize = true,
         defaultMaxSize = 8 * 1024
     ),
+    /**
+     * A BCP 47 language tag, held in its canonical case. See [Language].
+     */
+    LOCALE(String::class),
     NUMBER(Long::class, canIdentify = true),
     PHONE_NUMBER(String::class, canIdentify = true),
     STRING(String::class, canIdentify = true),

@@ -23,7 +23,7 @@ data class CollectableClaimResource(
     val name: String,
     @get:Schema(
         description = "Data type of the claim's value.",
-        allowableValues = ["boolean", "date", "email", "number", "phone_number", "string", "timezone"]
+        allowableValues = ["boolean", "date", "email", "locale", "number", "phone_number", "string", "timezone"]
     )
     val type: String,
     @get:Schema(

@@ -29,8 +29,8 @@ signed in with their number is the person who signed in with their address.
 could not see an identifier claim would lose its sign-in rather than be told it had.
 
 **A type that cannot identify a person may not be named in it.** `ClaimDataType.canIdentify` is the
-criterion and its KDoc is the authority: a `boolean`, a `date` or a `timezone` names a property a
-whole population shares, and `AuthConfigValidator` refuses one at startup.
+criterion and its KDoc is the authority: a `boolean`, a `date`, a `timezone` or a `locale` names a
+property a whole population shares, and `AuthConfigValidator` refuses one at startup.
 
 ## One value, one account
 

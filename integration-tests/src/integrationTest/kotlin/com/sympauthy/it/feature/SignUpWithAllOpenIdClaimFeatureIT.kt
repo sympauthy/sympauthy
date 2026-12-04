@@ -105,8 +105,9 @@ class SignUpWithAllOpenIdClaimFeatureIT : AbstractSympauthyIT() {
         /**
          * The value signed up for each standard OpenID claim, by claim id. Each value is valid for its
          * claim's data type (see `ClaimValueValidator`): dates as `yyyy-MM-dd`, phone numbers as `+`
-         * followed by digits, `zoneinfo` an IANA zone id, `email` an `x@y` address, the rest plain strings.
-         * The keys also drive [passwordAndAllClaimsConfig] — enabling exactly the claims asserted here.
+         * followed by digits, `zoneinfo` an IANA zone id, `locale` a BCP 47 language tag, `email` an `x@y`
+         * address, the rest plain strings. The keys also drive [passwordAndAllClaimsConfig] — enabling exactly
+         * the claims asserted here.
          */
         val EXPECTED: Map<String, String> = linkedMapOf(
             "name" to "Ada Lovelace",
