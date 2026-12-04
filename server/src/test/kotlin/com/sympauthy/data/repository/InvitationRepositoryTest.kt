@@ -168,17 +168,20 @@ class InvitationRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `revokeIfPending - Revokes the invitation`(database: Database) = withFixture(database) {
-        val invitations = repository<InvitationRepository>()
-        val id = saveInvitation()
-        val revokedAt = BASE_DATE.plusDays(1)
+    fun `revokeIfPending - Revokes the invitation, recording who revoked it`(database: Database) =
+        withFixture(database) {
+            val invitations = repository<InvitationRepository>()
+            val id = saveInvitation()
+            val revokedAt = BASE_DATE.plusDays(1)
 
-        assertEquals(1, invitations.revokeIfPending(id, revokedAt))
+            assertEquals(1, invitations.revokeIfPending(id, revokedAt, "CLIENT", "invitation-repository-test-client"))
 
-        val stored = invitations.findById(id)
-        assertEquals(REVOKED.name, stored?.status)
-        assertEquals(revokedAt, stored?.revokedAt)
-    }
+            val stored = invitations.findById(id)
+            assertEquals(REVOKED.name, stored?.status)
+            assertEquals(revokedAt, stored?.revokedAt)
+            assertEquals("CLIENT", stored?.revokedBy)
+            assertEquals("invitation-repository-test-client", stored?.revokedById)
+        }
 
     @ParameterizedTest
     @EnumSource(Database::class)
@@ -189,11 +192,12 @@ class InvitationRepositoryTest {
             val id = saveInvitation()
             invitations.consumeIfPending(id, userId, BASE_DATE.plusDays(1))
 
-            assertEquals(0, invitations.revokeIfPending(id, BASE_DATE.plusDays(2)))
+            assertEquals(0, invitations.revokeIfPending(id, BASE_DATE.plusDays(2), "CLIENT", "client"))
 
             val stored = invitations.findById(id)
             assertEquals(CONSUMED.name, stored?.status)
             assertNull(stored?.revokedAt)
+            assertNull(stored?.revokedBy)
         }
 
     @ParameterizedTest
@@ -202,11 +206,12 @@ class InvitationRepositoryTest {
         val invitations = repository<InvitationRepository>()
         val id = saveInvitation()
 
-        assertEquals(0, invitations.revokeIfPending(id, BASE_DATE.plusDays(8)))
+        assertEquals(0, invitations.revokeIfPending(id, BASE_DATE.plusDays(8), "CLIENT", "client"))
 
         val stored = invitations.findById(id)
         assertEquals(PENDING.name, stored?.status)
         assertNull(stored?.revokedAt)
+        assertNull(stored?.revokedBy)
     }
 
     private suspend fun RepositoryFixture.saveInvitation(

@@ -7,8 +7,8 @@ import com.sympauthy.api.operator.admin.mapper.AdminInvitationResourceMapper
 import com.sympauthy.api.operator.admin.resource.AdminCollectionCapabilitiesResource
 import com.sympauthy.api.operator.admin.resource.AdminCreateInvitationInputResource
 import com.sympauthy.api.operator.admin.resource.AdminCreatedInvitationResource
+import com.sympauthy.api.operator.admin.resource.AdminInvitationDetailResource
 import com.sympauthy.api.operator.admin.resource.AdminInvitationListResource
-import com.sympauthy.api.operator.admin.resource.AdminInvitationResource
 import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.CLAIM_VALUE_BAD_REQUEST_DESCRIPTION
@@ -30,14 +30,17 @@ import com.sympauthy.business.audience.manager.AudienceManager
 import com.sympauthy.business.collection.manager.InvitationCollectionManager
 import com.sympauthy.business.invitation.manager.InvitationManager
 import com.sympauthy.business.invitation.model.InvitationCreatedBy
+import com.sympauthy.business.invitation.model.InvitationRevokedBy
 import com.sympauthy.business.scope.model.AdminScopeId
 import com.sympauthy.platform.util.orDefault
 import com.sympauthy.security.SecurityRule.ADMIN_INVITATIONS_READ
 import com.sympauthy.security.SecurityRule.ADMIN_INVITATIONS_WRITE
+import com.sympauthy.security.userId
 import io.micronaut.http.HttpRequest
 import io.micronaut.http.HttpStatus
 import io.micronaut.http.annotation.*
 import io.micronaut.security.annotation.Secured
+import io.micronaut.security.authentication.Authentication
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.enums.Explode
@@ -92,7 +95,8 @@ class AdminInvitationController(
     @Secured(ADMIN_INVITATIONS_WRITE)
     @SecurityRequirement(name = "admin", scopes = [AdminScopeId.INVITATIONS_WRITE])
     suspend fun createInvitation(
-        @Body input: AdminCreateInvitationInputResource
+        @Body input: AdminCreateInvitationInputResource,
+        authentication: Authentication
     ): AdminCreatedInvitationResource {
         val expiresAt = parseInvitationExpiresAt(input.expiresAt)
         val audience = audienceManager.findAudienceByIdOrNull(input.audienceId) ?: throw recoverableHttpExceptionOf(
@@ -106,6 +110,7 @@ class AdminInvitationController(
             note = input.note,
             expiresAt = expiresAt,
             createdBy = InvitationCreatedBy.ADMIN,
+            createdById = authentication.userId.toString(),
         )
         return invitationMapper.toCreatedResource(invitation, rawToken)
     }
@@ -157,7 +162,7 @@ class AdminInvitationController(
         val criteria = collectionCriteriaOf(request, invitationCollectionManager.capabilities(), sort, q)
         val invitations = invitationCollectionManager.listInvitations(criteria, pageParams)
         return AdminInvitationListResource(
-            invitations = invitations.items.map(invitationMapper::toResource),
+            invitations = invitations.items.map(invitationMapper::toSummaryResource),
             page = invitations.page,
             size = invitations.size,
             total = invitations.total
@@ -185,7 +190,7 @@ class AdminInvitationController(
         capabilitiesMapper.toResource(invitationCollectionManager.capabilities(), request.locale.orDefault())
 
     @Operation(
-        description = "Retrieve an invitation.",
+        description = "Retrieve an invitation, with the users who created it, consumed it and revoked it.",
         tags = ["admin"],
         responses = [
             ApiResponse(responseCode = "200", description = "The invitation."),
@@ -206,13 +211,14 @@ class AdminInvitationController(
     @SecurityRequirement(name = "admin", scopes = [AdminScopeId.INVITATIONS_READ])
     suspend fun getInvitation(
         @PathVariable @Parameter(description = "Identifier of the invitation.") invitationId: UUID
-    ): AdminInvitationResource {
-        val invitation = invitationManager.findByIdOrNull(invitationId).orNotFound()
-        return invitationMapper.toResource(invitation)
+    ): AdminInvitationDetailResource {
+        val invitation = invitationCollectionManager.findInvitationOrNull(invitationId).orNotFound()
+        return invitationMapper.toDetailResource(invitation)
     }
 
     @Operation(
-        description = "Revoke a pending invitation. Its token can no longer be used.",
+        description = "Revoke a pending invitation. Its token can no longer be used, and it is recorded as " +
+                "revoked by the user the access token was issued for.",
         tags = ["admin"],
         responses = [
             ApiResponse(responseCode = "200", description = "The invitation, now `revoked`."),
@@ -236,9 +242,13 @@ class AdminInvitationController(
     @Secured(ADMIN_INVITATIONS_WRITE)
     @SecurityRequirement(name = "admin", scopes = [AdminScopeId.INVITATIONS_WRITE])
     suspend fun revokeInvitation(
-        @PathVariable @Parameter(description = "Identifier of the invitation to revoke.") invitationId: UUID
-    ): AdminInvitationResource {
+        @PathVariable @Parameter(description = "Identifier of the invitation to revoke.") invitationId: UUID,
+        authentication: Authentication
+    ): AdminInvitationDetailResource {
         val invitation = invitationManager.findByIdOrNull(invitationId).orNotFound()
-        return invitationMapper.toResource(invitationManager.revokeInvitation(invitation))
+        val revoked = invitationManager.revokeInvitation(
+            invitation, InvitationRevokedBy.ADMIN, authentication.userId.toString()
+        )
+        return invitationMapper.toDetailResource(invitationCollectionManager.fetchDetail(revoked))
     }
 }

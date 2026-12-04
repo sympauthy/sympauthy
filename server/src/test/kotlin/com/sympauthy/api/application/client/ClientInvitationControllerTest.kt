@@ -19,6 +19,7 @@ import com.sympauthy.business.collection.model.PageParams
 import com.sympauthy.business.invitation.manager.InvitationManager
 import com.sympauthy.business.invitation.model.Invitation
 import com.sympauthy.business.invitation.model.InvitationCreatedBy
+import com.sympauthy.business.invitation.model.InvitationRevokedBy
 import com.sympauthy.business.invitation.model.InvitationStatus
 import com.sympauthy.business.scope.model.ClientScope
 import com.sympauthy.business.token.model.AuthenticationToken
@@ -82,7 +83,9 @@ class ClientInvitationControllerTest {
         createdAt = createdAt,
         expiresAt = createdAt.plusDays(7),
         consumedAt = null,
-        revokedAt = null
+        revokedAt = null,
+        revokedBy = null,
+        revokedById = null
     )
 
     private fun createdResource(invitationId: UUID) = ClientCreatedInvitationResource(
@@ -173,6 +176,22 @@ class ClientInvitationControllerTest {
         }
 
         assertEquals("invitation.expires_at.malformed", exception.detailsId)
+    }
+
+    @Test
+    fun `revokeInvitation - Revoke the invitation as the authenticated client`() = runTest {
+        val pending = invitation(id(1), createdAt)
+        val revoked = pending.copy(status = InvitationStatus.REVOKED)
+        val resource = mockResource(pending.id)
+        val authentication = clientAuthentication(
+            mockk(), "invitations:write", token = mockk { every { grant.clientId } returns "client" }
+        )
+
+        coEvery { invitationManager.findByIdOrNull(pending.id) } returns pending
+        coEvery { invitationManager.revokeInvitation(pending, InvitationRevokedBy.CLIENT, "client") } returns revoked
+        every { invitationMapper.toResource(revoked) } returns resource
+
+        assertSame(resource, controller.revokeInvitation(authentication, pending.id))
     }
 
     @Test

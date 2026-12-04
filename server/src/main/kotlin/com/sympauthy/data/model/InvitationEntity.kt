@@ -26,12 +26,14 @@ class InvitationEntity(
     val note: String? = null,
     val status: String,
     val createdBy: String,
-    val createdById: String? = null,
+    val createdById: String,
     val consumedByUserId: UUID? = null,
     val createdAt: LocalDateTime,
     val expiresAt: LocalDateTime,
     val consumedAt: LocalDateTime? = null,
     val revokedAt: LocalDateTime? = null,
+    val revokedBy: String? = null,
+    val revokedById: String? = null,
 ) {
     @Id
     @GeneratedValue

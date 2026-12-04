@@ -4,6 +4,7 @@ import com.sympauthy.business.audience.model.Audience
 import com.sympauthy.business.consent.manager.ConsentManager
 import com.sympauthy.business.invitation.model.Invitation
 import com.sympauthy.business.invitation.model.InvitationCreatedBy
+import com.sympauthy.business.invitation.model.InvitationRevokedBy
 import com.sympauthy.business.invitation.model.InvitationStatus
 import com.sympauthy.config.ConfigReadiness
 import com.sympauthy.config.model.BootstrapInvitation
@@ -63,18 +64,20 @@ class BootstrapInvitationManagerTest {
         note = null,
         status = status,
         createdBy = createdBy,
-        createdById = null,
+        createdById = "creator",
         consumedByUserId = null,
         createdAt = LocalDateTime.now(),
         expiresAt = LocalDateTime.now().plusDays(7),
         consumedAt = null,
         revokedAt = null,
+        revokedBy = null,
+        revokedById = null,
     )
 
     private fun expectNoInvitationCreated() {
         coVerify(exactly = 0) {
             invitationManager.createInvitation(any(), any(), any(), any(), any(), any(), any(), any())
-            invitationManager.revokeInvitation(any())
+            invitationManager.revokeInvitation(any(), any(), any())
         }
     }
 
@@ -142,14 +145,16 @@ class BootstrapInvitationManagerTest {
     }
 
     @Test
-    fun `onApplicationEvent - Revokes the previous bootstrap invitation before creating the new one`() {
+    fun `onApplicationEvent - Revokes the previous bootstrap invitation as the new one before creating it`() {
         val previous = invitation(createdBy = InvitationCreatedBy.BOOTSTRAP)
         val consumed = invitation(createdBy = InvitationCreatedBy.BOOTSTRAP, status = InvitationStatus.CONSUMED)
         val fromAdmin = invitation(createdBy = InvitationCreatedBy.ADMIN)
         coEvery { configReadiness.getConfigurationErrors() } returns emptyList()
         coEvery { consentManager.findActiveConsentsByAudience("default") } returns emptyList()
         coEvery { invitationManager.findByAudienceId("default") } returns listOf(previous, consumed, fromAdmin)
-        coEvery { invitationManager.revokeInvitation(previous) } returns mockk()
+        coEvery {
+            invitationManager.revokeInvitation(previous, InvitationRevokedBy.BOOTSTRAP, "first-admin")
+        } returns mockk()
         coEvery {
             invitationManager.createInvitation(any(), any(), any(), any(), any(), any(), any(), any())
         } returns (mockk<Invitation>() to "rawToken")
@@ -157,12 +162,12 @@ class BootstrapInvitationManagerTest {
         manager(EnabledBootstrapInvitationsConfig(listOf(bootstrapInvitation))).onApplicationEvent(mockk())
 
         coVerifyOrder {
-            invitationManager.revokeInvitation(previous)
+            invitationManager.revokeInvitation(previous, any(), any())
             invitationManager.createInvitation(any(), any(), any(), any(), any(), any(), any(), any())
         }
         coVerify(exactly = 0) {
-            invitationManager.revokeInvitation(consumed)
-            invitationManager.revokeInvitation(fromAdmin)
+            invitationManager.revokeInvitation(consumed, any(), any())
+            invitationManager.revokeInvitation(fromAdmin, any(), any())
         }
     }
 }

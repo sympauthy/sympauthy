@@ -2,24 +2,30 @@ package com.sympauthy.business.collection.manager
 
 import com.sympauthy.business.audience.manager.AudienceManager
 import com.sympauthy.business.audience.model.Audience
+import com.sympauthy.business.claim.manager.CollectedClaimManager
+import com.sympauthy.business.client.manager.ClientManager
 import com.sympauthy.business.client.model.Client
+import com.sympauthy.business.client.model.ClientReference
 import com.sympauthy.business.collection.model.CollectionCapabilities
 import com.sympauthy.business.collection.model.CollectionCriteria
 import com.sympauthy.business.collection.model.CollectionFieldType.DATE_TIME
 import com.sympauthy.business.collection.model.CollectionFieldType.STRING
-import com.sympauthy.business.collection.model.CollectionFieldType.UUID
 import com.sympauthy.business.collection.model.CollectionFields
 import com.sympauthy.business.collection.model.CollectionFieldsBuilder
 import com.sympauthy.business.collection.model.Page
 import com.sympauthy.business.collection.model.PageParams
 import com.sympauthy.business.collection.model.collectionFields
 import com.sympauthy.business.collection.model.fieldValues
+import com.sympauthy.business.collection.model.map
 import com.sympauthy.business.invitation.manager.InvitationManager
 import com.sympauthy.business.invitation.model.Invitation
 import com.sympauthy.business.invitation.model.InvitationCreatedBy
 import com.sympauthy.business.invitation.model.InvitationStatus
+import com.sympauthy.business.user.model.UserWithIdentifierClaims
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
+import java.util.*
+import com.sympauthy.business.collection.model.CollectionFieldType.UUID as UUID_FIELD
 
 /**
  * Manager responsible for filtering the invitations this authorization server issued.
@@ -32,11 +38,17 @@ import jakarta.inject.Singleton
  * **The two collections are two field sets over one concept.** An administrator sees who created an
  * invitation and which audience it is for; a client sees its own invitations, all of them created by
  * it and all of them for its own audience, so neither field says anything there.
+ *
+ * **A row of the administration collection names the client that created it, and the detail everyone the
+ * invitation names.** The accounts are read for the one invitation an administrator opens, never for every
+ * row of a page.
  */
 @Singleton
 class InvitationCollectionManager(
     @Inject private val invitationManager: InvitationManager,
-    @Inject private val audienceManager: AudienceManager
+    @Inject private val audienceManager: AudienceManager,
+    @Inject private val clientManager: ClientManager,
+    @Inject private val collectedClaimManager: CollectedClaimManager
 ) {
 
     /**
@@ -53,12 +65,47 @@ class InvitationCollectionManager(
     suspend fun clientCapabilities(): CollectionCapabilities = clientFields().capabilities
 
     /**
-     * Read the page [pageParams] names of every [Invitation] [criteria] keep.
+     * Read the page [pageParams] names of every [Invitation] [criteria] keep, each with the client that created it
+     * where a client did.
      */
     suspend fun listInvitations(
         criteria: CollectionCriteria,
         pageParams: PageParams
-    ): Page<Invitation> = adminFields().page(invitationManager.findAll(), criteria, pageParams)
+    ): Page<InvitationSummary> {
+        val page = adminFields().page(invitationManager.findAll(), criteria, pageParams)
+        val clients = clientManager.getClientReferences(page.items.mapNotNull(Invitation::createdByClientId))
+        return page.map { InvitationSummary(it, it.createdByClientId?.let(clients::getValue)) }
+    }
+
+    /**
+     * Read the invitation [id] with everyone it names, or null where no invitation holds that identifier.
+     */
+    suspend fun findInvitationOrNull(id: UUID): InvitationDetail? =
+        invitationManager.findByIdOrNull(id)?.let { fetchDetail(it) }
+
+    /**
+     * Read the accounts and the clients the [invitation] names, and answer it with them.
+     *
+     * An account [invitation] names that is no longer there is answered absent, its identifier still on
+     * [invitation], and so is one a flow is still signing up, for the reason
+     * [CollectedClaimManager.listUsersWithIdentifierClaims] leaves one out.
+     */
+    suspend fun fetchDetail(invitation: Invitation): InvitationDetail {
+        val users = collectedClaimManager.listUsersWithIdentifierClaims(
+            listOfNotNull(invitation.createdByUserId, invitation.revokedByUserId, invitation.consumedByUserId)
+        )
+        val clients = clientManager.getClientReferences(
+            listOfNotNull(invitation.createdByClientId, invitation.revokedByClientId)
+        )
+        return InvitationDetail(
+            invitation = invitation,
+            createdByUser = invitation.createdByUserId?.let(users::get),
+            createdByClient = invitation.createdByClientId?.let(clients::getValue),
+            revokedByUser = invitation.revokedByUserId?.let(users::get),
+            revokedByClient = invitation.revokedByClientId?.let(clients::getValue),
+            user = invitation.consumedByUserId?.let(users::get)
+        )
+    }
 
     /**
      * Read the page [pageParams] names of the invitations [client] created that [criteria] keep.
@@ -88,7 +135,7 @@ class InvitationCollectionManager(
             sortable = true,
             read = Invitation::createdBy
         )
-        field("created_by_id", STRING, key = "fields.client_id", nullable = true, read = Invitation::createdById)
+        field("created_by_id", STRING, key = "fields.client_id", read = Invitation::createdById)
         defaultSort("created_at")
     }
 
@@ -104,7 +151,7 @@ class InvitationCollectionManager(
      * caller's own identity nor its audience already answers.
      */
     private fun CollectionFieldsBuilder<Invitation>.common() {
-        field("id", UUID, key = "fields.invitation_id", read = Invitation::id)
+        field("id", UUID_FIELD, key = "fields.invitation_id", read = Invitation::id)
         field("token_prefix", STRING, searchable = true, read = Invitation::tokenPrefix)
         enumeration<InvitationStatus>(
             name = "status",
@@ -117,6 +164,39 @@ class InvitationCollectionManager(
         field("expires_at", DATE_TIME, sortable = true, read = Invitation::expiresAt)
         field("consumed_at", DATE_TIME, nullable = true, sortable = true, read = Invitation::consumedAt)
         field("revoked_at", DATE_TIME, nullable = true, sortable = true, read = Invitation::revokedAt)
-        field("consumed_by_user_id", UUID, key = "fields.user_id", nullable = true, read = Invitation::consumedByUserId)
+        field(
+            "consumed_by_user_id",
+            UUID_FIELD,
+            key = "fields.user_id",
+            nullable = true,
+            read = Invitation::consumedByUserId
+        )
     }
+
+    /**
+     * One invitation of the administration collection, with the client that created it.
+     *
+     * [createdByClient] is absent unless a client created [invitation].
+     */
+    data class InvitationSummary(
+        val invitation: Invitation,
+        val createdByClient: ClientReference?
+    )
+
+    /**
+     * One invitation, with the accounts and the clients it names.
+     *
+     * [createdByUser] and [revokedByUser] are the administrators who created and revoked [invitation], and
+     * [createdByClient] and [revokedByClient] the clients that did; each is absent where another kind acted.
+     * [user] is the account that signed up with it, absent unless it is consumed. An account is absent too
+     * where it is no longer there.
+     */
+    data class InvitationDetail(
+        val invitation: Invitation,
+        val createdByUser: UserWithIdentifierClaims?,
+        val createdByClient: ClientReference?,
+        val revokedByUser: UserWithIdentifierClaims?,
+        val revokedByClient: ClientReference?,
+        val user: UserWithIdentifierClaims?
+    )
 }

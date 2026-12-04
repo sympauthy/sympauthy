@@ -27,6 +27,7 @@ import com.sympauthy.business.claim.manager.ClaimAclManager
 import com.sympauthy.business.collection.manager.InvitationCollectionManager
 import com.sympauthy.business.invitation.manager.InvitationManager
 import com.sympauthy.business.invitation.model.InvitationCreatedBy
+import com.sympauthy.business.invitation.model.InvitationRevokedBy
 import com.sympauthy.business.scope.model.BuiltInClientScopeId
 import com.sympauthy.security.SecurityRule.CLIENT_INVITATIONS_READ
 import com.sympauthy.security.SecurityRule.CLIENT_INVITATIONS_WRITE
@@ -269,6 +270,7 @@ class ClientInvitationController(
         val invitation = invitationManager.findByIdOrNull(invitationId)
             ?.takeIf { it.createdById == clientAuth.clientId }
             .orNotFound()
-        return invitationMapper.toResource(invitationManager.revokeInvitation(invitation))
+        val revoked = invitationManager.revokeInvitation(invitation, InvitationRevokedBy.CLIENT, clientAuth.clientId)
+        return invitationMapper.toResource(revoked)
     }
 }

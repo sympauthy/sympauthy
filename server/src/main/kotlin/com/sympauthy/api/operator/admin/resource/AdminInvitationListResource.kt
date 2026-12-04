@@ -10,7 +10,7 @@ import io.swagger.v3.oas.annotations.media.Schema
 @Serdeable
 data class AdminInvitationListResource(
     @get:Schema(description = "The invitations on this page.")
-    val invitations: List<AdminInvitationResource>,
+    val invitations: List<AdminInvitationSummaryResource>,
     @get:Schema(description = PAGE_PROPERTY_DESCRIPTION)
     val page: Int,
     @get:Schema(description = SIZE_PROPERTY_DESCRIPTION)

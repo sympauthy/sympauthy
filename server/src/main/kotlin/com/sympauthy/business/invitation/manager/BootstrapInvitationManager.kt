@@ -2,6 +2,7 @@ package com.sympauthy.business.invitation.manager
 
 import com.sympauthy.business.consent.manager.ConsentManager
 import com.sympauthy.business.invitation.model.InvitationCreatedBy
+import com.sympauthy.business.invitation.model.InvitationRevokedBy
 import com.sympauthy.business.invitation.model.InvitationStatus
 import com.sympauthy.config.ConfigReadiness
 import com.sympauthy.config.model.BootstrapInvitation
@@ -83,8 +84,7 @@ class BootstrapInvitationManager(
             return
         }
 
-        // Revoke previous bootstrap invitations for this audience
-        revokePreviousBootstrapInvitations(audience.id)
+        revokePreviousBootstrapInvitations(bootstrapInvitation)
 
         val (_, rawToken) = invitationManager.createInvitation(
             audience = audience,
@@ -118,11 +118,15 @@ class BootstrapInvitationManager(
         }
     }
 
-    private suspend fun revokePreviousBootstrapInvitations(audienceId: String) {
-        val existingInvitations = invitationManager.findByAudienceId(audienceId)
+    /**
+     * Revoke the pending bootstrap invitations of the audience of [bootstrapInvitation], each recorded as revoked
+     * by [bootstrapInvitation], which is being created in their place.
+     */
+    private suspend fun revokePreviousBootstrapInvitations(bootstrapInvitation: BootstrapInvitation) {
+        val existingInvitations = invitationManager.findByAudienceId(bootstrapInvitation.audience.id)
             .filter { it.createdBy == InvitationCreatedBy.BOOTSTRAP && it.status == InvitationStatus.PENDING }
         for (invitation in existingInvitations) {
-            invitationManager.revokeInvitation(invitation)
+            invitationManager.revokeInvitation(invitation, InvitationRevokedBy.BOOTSTRAP, bootstrapInvitation.id)
         }
     }
 }

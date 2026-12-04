@@ -4,15 +4,18 @@ import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.invitation.model.Invitation
 import com.sympauthy.business.invitation.model.InvitationCreatedBy
+import com.sympauthy.business.invitation.model.InvitationRevokedBy
 import com.sympauthy.business.invitation.model.InvitationStatus
 import com.sympauthy.data.model.InvitationEntity
 import jakarta.inject.Singleton
 import java.time.LocalDateTime
+import java.util.*
 
 /**
  * Handle the mapping from the [InvitationEntity] to the [Invitation] business model.
  *
- * If the row holds a status or a creator the model's enums do not name, or no identifier, an internal
+ * If the row holds a status, a creator or a revoker the model's enums do not name, no identifier, a revoker
+ * without its identifier, or an administrator under an identifier that is not a user's, an internal
  * [BusinessException] "mapper.invitation.invalid_property" is thrown.
  */
 @Singleton
@@ -35,6 +38,24 @@ class InvitationMapper {
         } catch (_: IllegalArgumentException) {
             throw invalidBusinessException("createdBy")
         }
+        if (createdBy == InvitationCreatedBy.ADMIN && !isUserId(entity.createdById)) {
+            throw invalidBusinessException("createdById")
+        }
+        val revokedBy = entity.revokedBy?.let {
+            try {
+                InvitationRevokedBy.valueOf(it)
+            } catch (_: IllegalArgumentException) {
+                throw invalidBusinessException("revokedBy")
+            }
+        }
+        val revokedById = when {
+            revokedBy == null -> null
+            entity.revokedById == null -> throw invalidBusinessException("revokedById")
+            revokedBy == InvitationRevokedBy.ADMIN && !isUserId(entity.revokedById) ->
+                throw invalidBusinessException("revokedById")
+
+            else -> entity.revokedById
+        }
         return Invitation(
             id = entity.id ?: throw invalidBusinessException("id"),
             audienceId = entity.audienceId,
@@ -50,7 +71,16 @@ class InvitationMapper {
             expiresAt = entity.expiresAt,
             consumedAt = entity.consumedAt,
             revokedAt = entity.revokedAt,
+            revokedBy = revokedBy,
+            revokedById = revokedById,
         )
+    }
+
+    private fun isUserId(id: String): Boolean = try {
+        UUID.fromString(id)
+        true
+    } catch (_: IllegalArgumentException) {
+        false
     }
 
     private fun invalidBusinessException(invalidProperty: String): BusinessException {
