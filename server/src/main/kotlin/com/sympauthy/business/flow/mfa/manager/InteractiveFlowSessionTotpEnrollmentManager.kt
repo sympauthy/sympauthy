@@ -35,13 +35,14 @@ class InteractiveFlowSessionTotpEnrollmentManager(
     )
 
     /**
-     * Initiates a new TOTP enrollment for the [user] and returns the data needed to display the enrollment screen:
+     * Returns the data needed to display the enrollment screen for the unconfirmed TOTP enrollment of the [user]:
      * an otpauth:// URI for QR code generation and the raw base32 secret for manual entry.
      *
-     * Any existing unconfirmed enrollment for the user is replaced.
+     * An enrollment is initiated when the user has none waiting for confirmation; otherwise the same one is
+     * returned on every call, until it is confirmed.
      */
     suspend fun getEnrollmentData(user: User): EnrollmentData {
-        val enrollment = totpManager.initiateEnrollment(user)
+        val enrollment = totpManager.findOrInitiatePendingEnrollment(user)
         val issuer = getIssuer()
         val account = getAccount(user)
         return EnrollmentData(

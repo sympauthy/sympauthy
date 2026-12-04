@@ -51,14 +51,17 @@ class TotpManager(
     }
 
     /**
-     * Initiates a new TOTP enrollment for the given [user].
-     * Any existing unconfirmed enrollment for the user is deleted first to avoid stale secrets.
-     * Returns the persisted unconfirmed [TotpEnrollment].
+     * Returns the unconfirmed TOTP enrollment of the given [user], initiating one with a new secret when the user
+     * has none.
+     *
+     * An enrollment waiting for confirmation is returned as it is rather than replaced: its secret may already be
+     * loaded into an authenticator, and a new one would make every code that authenticator shows fail.
      */
-    suspend fun initiateEnrollment(user: User): TotpEnrollment {
-        totpEnrollmentRepository.findByUserIdAndConfirmedDateIsNull(user.id)
-            .forEach { totpEnrollmentRepository.delete(it) }
+    suspend fun findOrInitiatePendingEnrollment(user: User): TotpEnrollment {
+        return findPendingEnrollmentOrNull(user.id) ?: initiateEnrollment(user)
+    }
 
+    private suspend fun initiateEnrollment(user: User): TotpEnrollment {
         val entity = TotpEnrollmentEntity(
             userId = user.id,
             secret = randomGenerator.generate(SECRET_LENGTH_IN_BYTES),

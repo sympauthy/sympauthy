@@ -117,7 +117,7 @@ class InteractiveFlowSessionTotpEnrollmentManagerTest {
     fun `getEnrollmentData - derives the issuer host, builds the otpauth uri and returns the base32 secret`() =
         runTest {
             val enrollment = enrollment()
-            coEvery { totpManager.initiateEnrollment(user) } returns enrollment
+            coEvery { totpManager.findOrInitiatePendingEnrollment(user) } returns enrollment
             every { uncheckedAuthConfig.issuer } returns "https://auth.example.com"
             coEvery { collectedClaimManager.findIdentifierByUserId(userId) } returns
                     listOf(collectedClaim("email", "alice@example.com"))
@@ -212,7 +212,7 @@ class InteractiveFlowSessionTotpEnrollmentManagerTest {
         collected: List<CollectedClaim>
     ): String {
         val enrollment = enrollment()
-        coEvery { totpManager.initiateEnrollment(user) } returns enrollment
+        coEvery { totpManager.findOrInitiatePendingEnrollment(user) } returns enrollment
         every { uncheckedAuthConfig.issuer } returns "https://auth.example.com"
         coEvery { collectedClaimManager.findIdentifierByUserId(userId) } returns collected
         every { claimManager.listIdentifierClaims() } returns identifierClaims

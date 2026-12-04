@@ -39,8 +39,9 @@ class TotpEnrollmentController(
 ) {
 
     @Operation(
-        description = "Start enrolling a TOTP MFA method: generate a new secret for the user, to load into an " +
-            "authenticator. An enrollment started earlier and not yet confirmed is replaced.",
+        description = "Retrieve the secret of the TOTP MFA method the user is enrolling, to load into an " +
+            "authenticator. A new secret is generated when the user has no enrollment waiting for confirmation; " +
+            "otherwise every call answers the same secret until the enrollment is confirmed.",
         responses = [
             ApiResponse(
                 responseCode = "200",

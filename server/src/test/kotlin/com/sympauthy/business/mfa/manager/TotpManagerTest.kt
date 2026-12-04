@@ -113,31 +113,24 @@ class TotpManagerTest {
     }
 
     @Test
-    fun `initiateEnrollment - Deletes pending enrollments before creating a new one`() = runTest {
+    fun `findOrInitiatePendingEnrollment - Returns the pending enrollment rather than replacing it`() = runTest {
         val userId = UUID.randomUUID()
-        val user = mockk<User> {
-            every { id } returns userId
-            every { sessionId } returns null
-        }
+        val user = mockk<User> { every { id } returns userId }
         val pendingEntity = mockk<TotpEnrollmentEntity>()
-        val newSecret = ByteArray(TotpManager.SECRET_LENGTH_IN_BYTES)
-        val savedEntity = mockk<TotpEnrollmentEntity>()
         val enrollment = mockk<TotpEnrollment>()
 
         coEvery { totpEnrollmentRepository.findByUserIdAndConfirmedDateIsNull(userId) } returns listOf(pendingEntity)
-        coEvery { totpEnrollmentRepository.delete(pendingEntity) } returns 1
-        every { randomGenerator.generate(TotpManager.SECRET_LENGTH_IN_BYTES) } returns newSecret
-        coEvery { totpEnrollmentRepository.save(any()) } returns savedEntity
-        every { totpEnrollmentMapper.toTotpEnrollment(savedEntity) } returns enrollment
+        every { totpEnrollmentMapper.toTotpEnrollment(pendingEntity) } returns enrollment
 
-        val result = manager.initiateEnrollment(user)
+        val result = manager.findOrInitiatePendingEnrollment(user)
 
-        coVerify { totpEnrollmentRepository.delete(pendingEntity) }
         assertSame(enrollment, result)
+        coVerify(exactly = 0) { totpEnrollmentRepository.delete(any()) }
+        coVerify(exactly = 0) { totpEnrollmentRepository.save(any()) }
     }
 
     @Test
-    fun `initiateEnrollment - Works when there are no pending enrollments`() = runTest {
+    fun `findOrInitiatePendingEnrollment - Initiates an enrollment when none is pending`() = runTest {
         val userId = UUID.randomUUID()
         val user = mockk<User> {
             every { id } returns userId
@@ -149,13 +142,15 @@ class TotpManagerTest {
 
         coEvery { totpEnrollmentRepository.findByUserIdAndConfirmedDateIsNull(userId) } returns emptyList()
         every { randomGenerator.generate(TotpManager.SECRET_LENGTH_IN_BYTES) } returns newSecret
-        coEvery { totpEnrollmentRepository.save(any()) } returns savedEntity
+        val entitySlot = slot<TotpEnrollmentEntity>()
+        coEvery { totpEnrollmentRepository.save(capture(entitySlot)) } returns savedEntity
         every { totpEnrollmentMapper.toTotpEnrollment(savedEntity) } returns enrollment
 
-        val result = manager.initiateEnrollment(user)
+        val result = manager.findOrInitiatePendingEnrollment(user)
 
-        coVerify(exactly = 0) { totpEnrollmentRepository.delete(any()) }
         assertSame(enrollment, result)
+        assertSame(newSecret, entitySlot.captured.secret)
+        assertNull(entitySlot.captured.confirmedDate)
     }
 
     @Test
