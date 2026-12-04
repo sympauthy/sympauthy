@@ -412,15 +412,23 @@ because everything else is a decision the server has already made and the client
 [The session's context](#what-frames-every-page) is not a step, and carries the languages an
 authorization request named because choosing among them is the pages' to do.
 
-**A rule a page words is published as a code, and the page writes the sentence.** The
-`password_rules` a step choosing a password carries are each a code, the type of its value and the
-value the deployment configured, as [a purpose's debug entry
+**A rule a value typed is checked against is published as a code, and the page writes the
+sentence.** The `password_rules` a step choosing a password carries are each a code, the type of its
+value and the value the deployment configured, as [a purpose's debug entry
 is](#a-handler-describes-its-own-purpose): a page keys its wording on the code in the person's
 language, and draws by its type a rule whose code it does not know yet, so a rule added later is one
 more entry rather than a field every page must learn. Their types are a set of their own, apart from
 the debug entries', and `PasswordRule` is the authority on both. [A claim's name is localised by the
 server](../standards/i18n-standard.md#a-bundle-per-audience) because the claim is the deployment's;
 a rule is the server's own, and its code is what a page is written against.
+
+**The shape of an input a page draws is a field of its own.** A page cannot draw an input whose
+shape it does not know, so a code it could fall back on by type gains it nothing there. Both steps a
+validation code is typed on publish `code_length`, the length `advanced.validation-code.length`
+configures rather than that of a code the session holds, so the reset's code step is the same
+whatever login was typed and the claims validation step answers alike. [The design
+FAQ](design-faq.md#how-does-a-page-learn-how-many-digits-a-validation-code-has) holds the shapes
+that lost.
 
 **Every step answering a `GET` carries a `cancel_url`, the error page included**, so a person can
 [leave the flow](#leaving-goes-through-this-server) from whichever page they are on. It is

@@ -29,6 +29,7 @@ import com.sympauthy.business.flow.reset.manager.InteractiveFlowSessionPasswordR
 import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.password.model.NormalizedPassword
 import com.sympauthy.business.securitycontext.model.ObservedRequest
+import com.sympauthy.business.validationcode.manager.ValidationCodeManager
 import com.sympauthy.platform.util.orDefault
 import com.sympauthy.security.SecurityRule.HAS_STATE
 import com.sympauthy.security.stateOrNull
@@ -55,6 +56,7 @@ class ResetPasswordController(
     @Inject private val passwordResetFlowManager: InteractiveAuthFlowSessionPasswordResetManager,
     @Inject private val passwordResetManager: InteractiveFlowSessionPasswordResetManager,
     @Inject private val passwordManager: PasswordManager,
+    @Inject private val validationCodeManager: ValidationCodeManager,
     @Inject private val collectableClaimResourceMapper: CollectableClaimResourceMapper,
     @Inject private val passwordRuleMapper: PasswordRuleResourceMapper,
     @Inject private val stepUriMapper: InteractiveFlowStepUriMapper,
@@ -171,6 +173,7 @@ class ResetPasswordController(
                         ResetPasswordValidationFlowResource(
                             login = it.login,
                             resendDate = passwordResetFlowManager.getResendDate(it),
+                            codeLength = validationCodeManager.codeLength,
                             cancelUrl = stepUriMapper.getCancelUriOrNull(session, state)?.toString()
                         )
                     }

@@ -14,11 +14,13 @@ class ClaimsValidationFlowResultResourceMapper {
 
     fun toFlowResource(
         validationCode: ValidationCode,
+        codeLength: Int,
         cancelUrl: String?
     ): ClaimsValidationFlowResource {
         return ClaimsValidationFlowResource(
             media = validationCode.media.wireName,
             code = toResource(validationCode),
+            codeLength = codeLength,
             cancelUrl = cancelUrl,
             redirectUrl = null,
         )
@@ -31,6 +33,7 @@ class ClaimsValidationFlowResultResourceMapper {
         return ClaimsValidationFlowResource(
             media = media.wireName,
             code = null,
+            codeLength = null,
             redirectUrl = redirectUri.toString(),
         )
     }

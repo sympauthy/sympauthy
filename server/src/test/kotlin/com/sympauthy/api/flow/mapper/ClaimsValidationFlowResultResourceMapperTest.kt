@@ -5,6 +5,7 @@ import com.sympauthy.business.validationcode.model.ValidationCodeMedia
 import com.sympauthy.business.validationcode.model.ValidationCodeReason
 import io.micronaut.serde.ObjectMapper
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import java.net.URI
 import java.time.LocalDateTime
@@ -29,7 +30,7 @@ class ClaimsValidationFlowResultResourceMapperTest {
 
     @Test
     fun `toFlowResource - Publishes the media and the reasons by the names they are published under`() {
-        val resource = mapper.toFlowResource(validationCode, cancelUrl = null)
+        val resource = mapper.toFlowResource(validationCode, codeLength = 6, cancelUrl = null)
 
         assertEquals("sms", resource.media)
         assertEquals("sms", resource.code?.media)
@@ -37,10 +38,18 @@ class ClaimsValidationFlowResultResourceMapperTest {
     }
 
     @Test
+    fun `toFlowResource - Publishes the code length beside the code`() {
+        val resource = mapper.toFlowResource(validationCode, codeLength = 8, cancelUrl = null)
+
+        assertEquals(8, resource.codeLength)
+    }
+
+    @Test
     fun `toFlowResource - Publishes the media of a redirect by the name it is published under`() {
         val resource = mapper.toFlowResource(ValidationCodeMedia.EMAIL, URI.create("https://example.com/next"))
 
         assertEquals("email", resource.media)
+        assertNull(resource.codeLength)
     }
 
     @Test
