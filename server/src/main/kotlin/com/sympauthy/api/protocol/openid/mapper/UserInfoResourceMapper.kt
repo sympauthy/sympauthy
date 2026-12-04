@@ -4,10 +4,10 @@ import com.sympauthy.api.protocol.openid.resource.AddressResource
 import com.sympauthy.api.protocol.openid.resource.UserInfoResource
 import com.sympauthy.business.authorization.model.RequestedClaims
 import com.sympauthy.business.claim.manager.GeneratedClaimsManager
-import com.sympauthy.business.claim.model.ClaimGroup
 import com.sympauthy.business.claim.model.ClaimPublicationPlace
 import com.sympauthy.business.claim.model.CollectedClaim
 import com.sympauthy.business.claim.model.OpenIdConnectClaimId
+import com.sympauthy.business.claim.model.StandardClaimGroup
 import jakarta.inject.Singleton
 import java.time.LocalDate
 import java.util.*
@@ -42,7 +42,7 @@ class UserInfoResourceMapper(
             it.claim.isPublishedIn(ClaimPublicationPlace.USERINFO, requestedClaims)
         }
         val claimById = publishedClaims.associateBy { it.claim.id }
-        val addressClaims = publishedClaims.filter { it.claim.group == ClaimGroup.ADDRESS }
+        val addressClaims = publishedClaims.filter { it.claim.group == StandardClaimGroup.ADDRESS }
 
         return UserInfoResource(
             sub = generatedClaimsManager.computeSubject(userId),

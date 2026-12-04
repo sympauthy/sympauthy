@@ -1,8 +1,8 @@
 package com.sympauthy.api.operator.admin.resource
 
 import com.sympauthy.api.resource.allowableValuesOf
+import com.sympauthy.api.resource.assertEveryStandardClaimGroupDescribed
 import com.sympauthy.business.claim.model.ClaimDataType
-import com.sympauthy.business.claim.model.ClaimGroup
 import com.sympauthy.business.claim.model.ClaimKind
 import com.sympauthy.business.claim.model.ClaimOrigin
 import com.sympauthy.business.claim.model.ClaimPublicationPlace
@@ -49,12 +49,6 @@ class AdminAllowableValuesTest {
     fun `Every claim kind is published where a claim's kind is`() {
         assertPublished(ClaimKind.entries, AdminClaimResource::class, "kind")
         assertPublished(ClaimKind.entries, AdminUserClaimResource::class, "kind")
-    }
-
-    @Test
-    fun `Every claim group is published where a claim's group is`() {
-        assertPublished(ClaimGroup.entries, AdminClaimResource::class, "group")
-        assertPublished(ClaimGroup.entries, AdminUserClaimResource::class, "group")
     }
 
     @Test
@@ -127,6 +121,11 @@ class AdminAllowableValuesTest {
     fun `Every field type and operator is published on a filter of the capabilities`() {
         assertPublished(CollectionFieldType.entries, AdminCollectionFilterResource::class, "type")
         assertPublished(CollectionOperator.entries, AdminCollectionFilterResource::class, "operators")
+    }
+
+    @Test
+    fun `Every standard claim group is named where a claim's group is`() {
+        assertEveryStandardClaimGroupDescribed(AdminClaimResource::class, AdminUserClaimResource::class)
     }
 
     private fun assertPublished(entries: EnumEntries<*>, resource: KClass<*>, property: String) {

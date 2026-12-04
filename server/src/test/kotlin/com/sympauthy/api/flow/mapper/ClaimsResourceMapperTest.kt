@@ -3,16 +3,18 @@ package com.sympauthy.api.flow.mapper
 import com.sympauthy.business.claim.model.ClaimAcl
 import com.sympauthy.business.claim.model.ClaimAclExpression
 import com.sympauthy.business.claim.model.ClaimDataType
+import com.sympauthy.business.claim.model.ClaimGroup
 import com.sympauthy.business.claim.model.ClaimPublicationPlace
 import com.sympauthy.business.claim.model.CollectedClaim
+import com.sympauthy.business.claim.model.DeclaredClaimGroup
 import com.sympauthy.business.claim.model.PersonalClaim
+import com.sympauthy.business.claim.model.StandardClaimGroup
 import com.sympauthy.business.invitation.model.LockedClaim
 import com.sympauthy.business.invitation.model.ProposedClaim
 import com.sympauthy.business.provider.model.ProviderUserInfo
 import com.sympauthy.business.provider.model.RawProviderClaims
 import io.micronaut.context.MessageSource
 import io.mockk.every
-import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK
 import io.mockk.junit5.MockKExtension
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -31,8 +33,9 @@ class ClaimsResourceMapperTest {
     @MockK
     lateinit var displayMessageSource: MessageSource
 
-    @InjectMockKs
-    lateinit var mapper: ClaimsResourceMapper
+    private val mapper by lazy {
+        ClaimsResourceMapper(displayMessageSource, CollectableClaimResourceMapper(displayMessageSource))
+    }
 
     private val userId = UUID.randomUUID()
     private val now = LocalDateTime.of(2026, 12, 3, 12, 0)
@@ -132,6 +135,27 @@ class ClaimsResourceMapperTest {
     }
 
     @Test
+    fun `toResource - Name a group the deployment declares`() {
+        val employeeId = givenName.copyIn(DeclaredClaimGroup("employment"))
+        every {
+            displayMessageSource.getMessage("claim-groups.employment.name", "employment", Locale.ENGLISH)
+        } returns "Employment"
+
+        val resource = toResource(employeeId)
+
+        assertEquals("employment", resource.group)
+        assertEquals("Employment", resource.groupName)
+    }
+
+    @Test
+    fun `toResource - Name no standard group, which the flow names itself`() {
+        val resource = toResource(givenName.copyIn(StandardClaimGroup.IDENTITY))
+
+        assertEquals("identity", resource.group)
+        assertNull(resource.groupName)
+    }
+
+    @Test
     fun `toResource - Offer what a provider asserts beside a claim that is not locked`() {
         val resource = mapper.toResource(
             collectableClaims = listOf(givenName),
@@ -191,4 +215,25 @@ class ClaimsResourceMapperTest {
 
         assertEquals("J.", resource.suggestedValue)
     }
+
+    private fun toResource(claim: PersonalClaim) = mapper.toResource(
+        collectableClaims = listOf(claim),
+        collectedClaims = emptyList(),
+        providerUserInfoList = emptyList(),
+        cancelUrl = null,
+        locale = Locale.ENGLISH
+    ).claims!!.single()
+
+    private fun PersonalClaim.copyIn(group: ClaimGroup) = PersonalClaim(
+        id = id,
+        verifiedId = verifiedId,
+        dataType = dataType,
+        group = group,
+        required = required,
+        allowedValues = allowedValues,
+        audienceId = audienceId,
+        publishedIn = publishedIn,
+        publishedInWhenRequested = publishedInWhenRequested,
+        acl = acl
+    )
 }

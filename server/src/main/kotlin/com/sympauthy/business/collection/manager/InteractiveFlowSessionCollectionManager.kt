@@ -8,7 +8,6 @@ import com.sympauthy.business.collection.model.CollectionCapabilities
 import com.sympauthy.business.collection.model.CollectionCriteria
 import com.sympauthy.business.collection.model.CollectionFieldType.BOOLEAN
 import com.sympauthy.business.collection.model.CollectionFieldType.DATE_TIME
-import com.sympauthy.business.collection.model.CollectionFieldType.ENUM
 import com.sympauthy.business.collection.model.CollectionFieldType.NUMBER
 import com.sympauthy.business.collection.model.CollectionFieldType.STRING
 import com.sympauthy.business.collection.model.CollectionFieldType.TIMEZONE
@@ -275,9 +274,8 @@ class InteractiveFlowSessionCollectionManager(
             sortable = true,
             read = InteractiveFlowSessionRow::initiatingPurpose
         )
-        field(
+        enumeration(
             name = "client",
-            type = ENUM,
             key = CLIENT_FIELD_KEY,
             values = clientManager.getClientFieldValues(sessionRepository.findDistinctInitiatingClientIds()),
             nullable = true,

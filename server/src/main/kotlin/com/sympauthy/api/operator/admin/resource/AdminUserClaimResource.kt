@@ -50,8 +50,9 @@ data class AdminUserClaimResource(
     )
     val identifier: Boolean,
     @get:Schema(
-        description = "Group the claim is shown in when a flow collects it. Null when it belongs to none.",
-        allowableValues = ["identity", "address"],
+        description = "Group the claim is shown in when a flow collects it: one of the standard groups " +
+            "`identity`, `about`, `contact`, `links`, `address` and `locale`, or a group the configuration declares. " +
+            "Null when it belongs to none.",
         nullable = true
     )
     @get:JsonInclude(JsonInclude.Include.ALWAYS)

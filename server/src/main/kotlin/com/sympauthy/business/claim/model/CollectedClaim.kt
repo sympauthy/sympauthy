@@ -35,7 +35,7 @@ data class CollectedClaim(
 /**
  * The members these claims are published as, each under the name it travels by: the claims holding a
  * value, a `<claim>_verified` companion beside each that declares one, and the claims of
- * [ClaimGroup.ADDRESS] assembled into the single `address` object OpenID Connect Core §5.1.1 defines.
+ * [StandardClaimGroup.ADDRESS] assembled into the single `address` object OpenID Connect Core §5.1.1 defines.
  *
  * Which claims reach a place is settled before this is asked — the ACL permitted them and
  * [EnabledClaim.isPublishedIn] placed them — so what is left here is the wire form alone, written once because a
@@ -55,7 +55,7 @@ data class CollectedClaim(
  */
 fun List<CollectedClaim>.publishedMembers(reserved: Set<String>): Map<String, Any> {
     val members = mutableMapOf<String, Any>()
-    val (addressClaims, otherClaims) = partition { it.claim.group == ClaimGroup.ADDRESS }
+    val (addressClaims, otherClaims) = partition { it.claim.group == StandardClaimGroup.ADDRESS }
     otherClaims.forEach { collectedClaim ->
         val encoded = collectedClaim.encodedValue ?: return@forEach
         members[collectedClaim.claim.id] = encoded

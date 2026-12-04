@@ -28,7 +28,7 @@ class AdminClaimResourceMapper(
             required = claim.required,
             identifier = claim.id in identifierClaimIds,
             allowedValues = claim.allowedValues,
-            group = claim.group?.wireName,
+            group = claim.group?.id,
             // Listed in the enum's own order rather than the file's, so the answer is the same however a
             // deployment happened to write the places.
             publishedIn = ClaimPublicationPlace.entries.filter(claim::isPublishedIn).map { it.wireName },

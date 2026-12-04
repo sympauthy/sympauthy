@@ -5,8 +5,10 @@ import com.sympauthy.business.claim.model.ClaimDataType.*
 import com.sympauthy.business.claim.model.ClaimGroup
 import com.sympauthy.business.claim.model.ClaimKind
 import com.sympauthy.business.claim.model.ClaimPublicationPlace
+import com.sympauthy.business.claim.model.DeclaredClaimGroup
 import com.sympauthy.business.claim.model.GeneratedOpenIdConnectClaim
 import com.sympauthy.business.claim.model.Language
+import com.sympauthy.business.claim.model.StandardClaimGroup
 import com.sympauthy.config.ConfigParser
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.exception.configExceptionOf
@@ -41,6 +43,31 @@ internal fun parsePublishedIn(
         ctx.parse { parser.convertToEnum<ClaimPublicationPlace>("$key[$index]", value) }
     }
     ?.toSet()
+
+/**
+ * The group [value] names: the [StandardClaimGroup] whose identifier it is, else the [DeclaredClaimGroup] it
+ * declares. [key] is the property it was written under, a claim's or a template's.
+ *
+ * Throws `config.claim.group.blank` where [value] is blank, which names no group a claim could be shown in,
+ * and `config.claim.group.invalid` where it is not spelled as [GROUP_ID] spells a group.
+ */
+internal fun parseGroup(key: String, value: String): ClaimGroup {
+    val standardGroups = "standardGroups" to StandardClaimGroup.entries.joinToString(", ") { it.id }
+    if (value.isBlank()) throw configExceptionOf(key, "config.claim.group.blank", standardGroups)
+    if (!GROUP_ID.matches(value)) {
+        throw configExceptionOf(key, "config.claim.group.invalid", "group" to value, standardGroups)
+    }
+    return StandardClaimGroup.entries.firstOrNull { it.id == value } ?: DeclaredClaimGroup(value)
+}
+
+/**
+ * How a group is spelled: lowercase words of letters and digits joined by an underscore, as the standard claims are.
+ *
+ * A capital would make two groups differ only by case, which the collections a group is filtered on do
+ * not tell apart, and a comma would split it in an `in` filter. It is also the identifier
+ * `claim-groups.<id>.name` is read under.
+ */
+private val GROUP_ID = Regex("[a-z0-9]+(_[a-z0-9]+)*")
 
 data class ParsedClaim(
     val id: String,
@@ -147,9 +174,7 @@ class ClaimsConfigParser(
         val kind = resolveKind(ctx, properties, template, configKeyPrefix, claimId)
 
         val group = ctx.parse {
-            properties.group?.let {
-                parser.convertToEnum<ClaimGroup>("$configKeyPrefix.group", it)
-            }
+            properties.group?.let { parseGroup("$configKeyPrefix.group", it) }
         } ?: template?.group
 
         val audienceId = properties.audience ?: template?.audienceId

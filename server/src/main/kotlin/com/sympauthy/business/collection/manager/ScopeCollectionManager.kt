@@ -6,7 +6,6 @@ import com.sympauthy.business.claim.model.Claim
 import com.sympauthy.business.collection.model.CollectionCapabilities
 import com.sympauthy.business.collection.model.CollectionCriteria
 import com.sympauthy.business.collection.model.CollectionFieldType.BOOLEAN
-import com.sympauthy.business.collection.model.CollectionFieldType.ENUM
 import com.sympauthy.business.collection.model.CollectionFieldType.STRING
 import com.sympauthy.business.collection.model.CollectionFields
 import com.sympauthy.business.collection.model.Page
@@ -66,10 +65,8 @@ class ScopeCollectionManager(
         field("scope", STRING, searchable = true, read = Scope::scope)
         enumeration<ScopeType>("type", key = "fields.scope_type", sortable = true, read = Scope::type)
         field("enabled", BOOLEAN, sortable = true) { it.isEnabled }
-        field(
+        enumeration(
             name = "audience_id",
-            type = ENUM,
-            key = "fields.audience_id",
             values = fieldValues("fields.audience_id", audienceManager.listAudiences().map(Audience::id)),
             nullable = true,
             sortable = true,

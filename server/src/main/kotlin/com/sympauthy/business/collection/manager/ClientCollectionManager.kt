@@ -7,7 +7,6 @@ import com.sympauthy.business.client.model.Client
 import com.sympauthy.business.collection.model.CollectionCapabilities
 import com.sympauthy.business.collection.model.CollectionCriteria
 import com.sympauthy.business.collection.model.CollectionFieldType.BOOLEAN
-import com.sympauthy.business.collection.model.CollectionFieldType.ENUM
 import com.sympauthy.business.collection.model.CollectionFieldType.STRING
 import com.sympauthy.business.collection.model.CollectionFields
 import com.sympauthy.business.collection.model.Page
@@ -50,10 +49,8 @@ class ClientCollectionManager(
         uniqueKey = compareBy(Client::id)
     ) {
         field("id", STRING, key = "fields.client_id", searchable = true, read = Client::id)
-        field(
+        enumeration(
             name = "audience_id",
-            type = ENUM,
-            key = "fields.audience_id",
             values = fieldValues("fields.audience_id", audienceManager.listAudiences().map(Audience::id)),
             sortable = true
         ) { it.audience.id }

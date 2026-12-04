@@ -17,7 +17,8 @@ import java.util.*
 
 @Singleton
 class ClaimsResourceMapper(
-    @Inject @param:DisplayMessages private val displayMessageSource: MessageSource
+    @Inject @param:DisplayMessages private val displayMessageSource: MessageSource,
+    @Inject private val collectableClaimMapper: CollectableClaimResourceMapper
 ) {
 
     fun toResource(
@@ -78,7 +79,8 @@ class ClaimsResourceMapper(
                 .filter { it.isNotBlank() }
                 .orElse(null),
             type = claim.dataType.wireName,
-            group = claim.group?.wireName,
+            group = claim.group?.id,
+            groupName = collectableClaimMapper.toGroupName(claim.group, locale),
             collected = collectedClaim != null,
             value = collectedClaim?.value,
             suggestedValue = suggestedValue,

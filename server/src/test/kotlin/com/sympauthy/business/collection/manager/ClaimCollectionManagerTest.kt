@@ -7,13 +7,17 @@ import com.sympauthy.business.claim.model.ApplicationClaim
 import com.sympauthy.business.claim.model.Claim
 import com.sympauthy.business.claim.model.ClaimAcl
 import com.sympauthy.business.claim.model.ClaimDataType
+import com.sympauthy.business.claim.model.ClaimGroup
 import com.sympauthy.business.claim.model.ClaimKind
 import com.sympauthy.business.claim.model.ClaimPublicationPlace
+import com.sympauthy.business.claim.model.DeclaredClaimGroup
 import com.sympauthy.business.claim.model.DisabledClaim
 import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.claim.model.GeneratedClaim
 import com.sympauthy.business.claim.model.OpenIdConnectClaimId
 import com.sympauthy.business.claim.model.PersonalClaim
+import com.sympauthy.business.claim.model.StandardClaimGroup
+import com.sympauthy.business.collection.model.CollectionFieldValue
 import com.sympauthy.business.collection.model.PageParams
 import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs
@@ -48,14 +52,15 @@ class ClaimCollectionManagerTest {
         id: String,
         enabled: Boolean = true,
         required: Boolean = false,
-        kind: ClaimKind? = ClaimKind.PERSONAL
+        kind: ClaimKind? = ClaimKind.PERSONAL,
+        group: ClaimGroup? = null
     ): Claim = when {
         !enabled -> DisabledClaim(
             id = id,
             verifiedId = null,
             dataType = ClaimDataType.STRING,
             kind = kind ?: ClaimKind.PERSONAL,
-            group = null,
+            group = group,
             required = required,
             allowedValues = null,
             acl = acl
@@ -64,7 +69,7 @@ class ClaimCollectionManagerTest {
             id = id,
             verifiedId = null,
             dataType = ClaimDataType.STRING,
-            group = null,
+            group = group,
             publishedIn = ClaimPublicationPlace.entries.toSet(),
             acl = acl
         )
@@ -72,7 +77,7 @@ class ClaimCollectionManagerTest {
             id = id,
             verifiedId = null,
             dataType = ClaimDataType.STRING,
-            group = null,
+            group = group,
             required = required,
             allowedValues = null,
             publishedIn = ClaimPublicationPlace.entries.toSet(),
@@ -83,7 +88,7 @@ class ClaimCollectionManagerTest {
             id = id,
             verifiedId = null,
             dataType = ClaimDataType.STRING,
-            group = null,
+            group = group,
             required = required,
             allowedValues = null,
             publishedIn = ClaimPublicationPlace.entries.toSet(),
@@ -98,6 +103,7 @@ class ClaimCollectionManagerTest {
     private val openIdClaim = claim(OpenIdConnectClaimId.EMAIL)
     private val applicationClaim = claim("loyalty_tier", kind = ClaimKind.APPLICATION)
     private val generatedClaim = claim(OpenIdConnectClaimId.SUB, kind = null)
+    private val employmentClaim = claim("employee_id", group = DeclaredClaimGroup("employment"))
 
     private val firstPage = PageParams(page = 0, size = 20)
 
@@ -171,6 +177,28 @@ class ClaimCollectionManagerTest {
         val result = claimCollectionManager.listClaims(criteriaOf("kind.is_null" to "true"), firstPage)
 
         assertEquals(listOf(generatedClaim), result.items)
+    }
+
+    @Test
+    fun `listClaims - Keep the claims of a group the deployment declares`() = runTest {
+        knownClaims(customClaim, employmentClaim)
+
+        val result = claimCollectionManager.listClaims(criteriaOf("group" to "employment"), firstPage)
+
+        assertEquals(listOf(employmentClaim), result.items)
+    }
+
+    @Test
+    fun `capabilities - Name a standard group under the field's key, and a declared one under its own`() = runTest {
+        knownClaims(customClaim, employmentClaim)
+
+        val values = claimCollectionManager.capabilities().fields.single { it.name == "group" }.values!!
+
+        assertEquals(
+            StandardClaimGroup.entries.map { CollectionFieldValue(it.id, "fields.claim_group.${it.id}") } +
+                CollectionFieldValue("employment", "claim-groups.employment"),
+            values
+        )
     }
 
     @Test

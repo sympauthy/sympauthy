@@ -8,7 +8,6 @@ import com.sympauthy.business.client.model.ClientReference
 import com.sympauthy.business.collection.model.CollectionCapabilities
 import com.sympauthy.business.collection.model.CollectionCriteria
 import com.sympauthy.business.collection.model.CollectionFieldType.DATE_TIME
-import com.sympauthy.business.collection.model.CollectionFieldType.ENUM
 import com.sympauthy.business.collection.model.CollectionFieldType.STRING
 import com.sympauthy.business.collection.model.CollectionFieldType.UUID
 import com.sympauthy.business.collection.model.CollectionFields
@@ -68,17 +67,14 @@ class ConsentCollectionManager(
         uniqueKey = compareBy(Consent::id)
     ) {
         field("id", UUID, key = "fields.consent_id", read = Consent::id)
-        field(
+        enumeration(
             name = "audience_id",
-            type = ENUM,
-            key = "fields.audience_id",
             values = fieldValues("fields.audience_id", audienceManager.listAudiences().map(Audience::id)),
             sortable = true,
             read = Consent::audienceId
         )
-        field(
+        enumeration(
             name = "prompted_by_client",
-            type = ENUM,
             key = CLIENT_FIELD_KEY,
             values = clientManager.getClientFieldValues(consentManager.listPromptedByClientIds()),
             sortable = true,

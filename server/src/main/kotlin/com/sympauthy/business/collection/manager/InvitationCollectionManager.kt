@@ -6,7 +6,6 @@ import com.sympauthy.business.client.model.Client
 import com.sympauthy.business.collection.model.CollectionCapabilities
 import com.sympauthy.business.collection.model.CollectionCriteria
 import com.sympauthy.business.collection.model.CollectionFieldType.DATE_TIME
-import com.sympauthy.business.collection.model.CollectionFieldType.ENUM
 import com.sympauthy.business.collection.model.CollectionFieldType.STRING
 import com.sympauthy.business.collection.model.CollectionFieldType.UUID
 import com.sympauthy.business.collection.model.CollectionFields
@@ -77,10 +76,8 @@ class InvitationCollectionManager(
         uniqueKey = compareBy(Invitation::id)
     ) {
         common()
-        field(
+        enumeration(
             name = "audience_id",
-            type = ENUM,
-            key = "fields.audience_id",
             values = fieldValues("fields.audience_id", audienceManager.listAudiences().map(Audience::id)),
             sortable = true,
             read = Invitation::audienceId

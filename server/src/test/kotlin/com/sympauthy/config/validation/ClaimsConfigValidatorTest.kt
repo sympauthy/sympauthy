@@ -6,6 +6,7 @@ import com.sympauthy.business.claim.model.ClaimDataType
 import com.sympauthy.business.claim.model.ClaimGroup
 import com.sympauthy.business.claim.model.ClaimKind
 import com.sympauthy.business.claim.model.ClaimPublicationPlace
+import com.sympauthy.business.claim.model.StandardClaimGroup
 import com.sympauthy.business.scope.model.Scope
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.parsing.ParsedClaim
@@ -464,7 +465,7 @@ class ClaimsConfigValidatorTest {
 
     @Test
     fun `validate - Refuse a JSON claim placed in a group`() = assertRefused(
-        parsedJsonClaim(group = ClaimGroup.IDENTITY), "claims.preferences.group", "config.claim.type.group"
+        parsedJsonClaim(group = StandardClaimGroup.IDENTITY), "claims.preferences.group", "config.claim.type.group"
     )
 
     @Test

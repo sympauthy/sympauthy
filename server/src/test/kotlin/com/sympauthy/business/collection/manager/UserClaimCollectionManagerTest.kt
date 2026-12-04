@@ -11,10 +11,12 @@ import com.sympauthy.business.claim.model.ClaimGroup
 import com.sympauthy.business.claim.model.ClaimKind
 import com.sympauthy.business.claim.model.ClaimPublicationPlace
 import com.sympauthy.business.claim.model.CollectedClaim
+import com.sympauthy.business.claim.model.DeclaredClaimGroup
 import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.claim.model.GeneratedClaim
 import com.sympauthy.business.claim.model.OpenIdConnectClaimId
 import com.sympauthy.business.claim.model.PersonalClaim
+import com.sympauthy.business.claim.model.StandardClaimGroup
 import com.sympauthy.business.collection.manager.UserClaimCollectionManager.CollectedUserClaim
 import com.sympauthy.business.collection.manager.UserClaimCollectionManager.GeneratedUserClaim
 import com.sympauthy.business.collection.model.PageParams
@@ -101,7 +103,7 @@ class UserClaimCollectionManagerTest {
     private val nameClaim = claim(OpenIdConnectClaimId.NAME)
     private val customClaim = claim("custom_field")
     private val loyaltyTierClaim = claim("loyalty_tier", kind = ClaimKind.APPLICATION)
-    private val addressLineClaim = claim("address_line", group = ClaimGroup.ADDRESS)
+    private val addressLineClaim = claim("address_line", group = StandardClaimGroup.ADDRESS)
     private val subClaim = claim(OpenIdConnectClaimId.SUB, generated = true, kind = null)
 
     private fun collected(claim: EnabledClaim, value: Any? = "value", verificationDate: LocalDateTime? = null) =
@@ -224,6 +226,16 @@ class UserClaimCollectionManagerTest {
         val result = listUserClaims("group" to "address")
 
         assertEquals(listOf(addressLineClaim), result.items.map { it.claim })
+    }
+
+    @Test
+    fun `listUserClaims - Keep the claims of a group the configuration declares`() = runTest {
+        val employeeIdClaim = claim("employee_id", group = DeclaredClaimGroup("employment"))
+        enabledClaims(nameClaim, employeeIdClaim)
+
+        val result = listUserClaims("group" to "employment")
+
+        assertEquals(listOf(employeeIdClaim), result.items.map { it.claim })
     }
 
     @Test
