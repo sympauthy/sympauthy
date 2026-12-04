@@ -11,6 +11,7 @@ import com.sympauthy.business.claim.model.ClaimOrigin
 import com.sympauthy.business.claim.model.CollectedClaim
 import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.claim.model.GeneratedOpenIdConnectClaim
+import com.sympauthy.business.claim.model.claimGroupsOf
 import com.sympauthy.business.collection.model.CollectionCapabilities
 import com.sympauthy.business.collection.model.CollectionCriteria
 import com.sympauthy.business.collection.model.CollectionFieldType.BOOLEAN
@@ -21,6 +22,7 @@ import com.sympauthy.business.collection.model.CollectionFields
 import com.sympauthy.business.collection.model.Page
 import com.sympauthy.business.collection.model.PageParams
 import com.sympauthy.business.collection.model.collectionFields
+import com.sympauthy.business.collection.model.fieldValues
 import com.sympauthy.business.user.model.User
 import com.sympauthy.config.model.AuthConfig
 import com.sympauthy.config.model.orThrow
@@ -127,9 +129,14 @@ class UserClaimCollectionManager(
         enumeration<ClaimDataType>("data_type", key = "fields.claim_data_type", sortable = true) {
             it.claim.dataType
         }
-        enumeration<ClaimGroup>("group", key = "fields.claim_group", nullable = true, sortable = true) {
-            it.claim.group
-        }
+        field(
+            name = "group",
+            type = ENUM,
+            key = "fields.claim_group",
+            values = fieldValues("fields.claim_group", claimGroupsOf(claims).map(ClaimGroup::id)),
+            nullable = true,
+            sortable = true
+        ) { it.claim.group?.id }
         field("collected", BOOLEAN, sortable = true) { it.collectedClaim?.value != null }
         field("verified", BOOLEAN, sortable = true) { it.collectedClaim?.verificationDate != null }
         // Read where its claim's type is a field a collection offers, and as no value elsewhere: a document is

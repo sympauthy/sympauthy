@@ -14,6 +14,7 @@ import com.sympauthy.business.claim.model.CollectedClaim
 import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.claim.model.OpenIdConnectClaimId
 import com.sympauthy.business.claim.model.PersonalClaim
+import com.sympauthy.business.claim.model.StandardClaimGroup
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs
@@ -246,7 +247,7 @@ class UserInfoResourceMapperTest {
     )
 
     private fun addressClaim(id: String, dataType: ClaimDataType) =
-        claim(id, dataType, ClaimGroup.ADDRESS)
+        claim(id, dataType, StandardClaimGroup.ADDRESS)
 
     /** A claim of the deployment's own, published here. */
     private fun published(id: String, verifiedId: String? = null) =

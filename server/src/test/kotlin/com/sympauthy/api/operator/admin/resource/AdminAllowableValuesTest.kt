@@ -2,7 +2,6 @@ package com.sympauthy.api.operator.admin.resource
 
 import com.sympauthy.api.resource.allowableValuesOf
 import com.sympauthy.business.claim.model.ClaimDataType
-import com.sympauthy.business.claim.model.ClaimGroup
 import com.sympauthy.business.claim.model.ClaimKind
 import com.sympauthy.business.claim.model.ClaimOrigin
 import com.sympauthy.business.claim.model.ClaimPublicationPlace
@@ -49,12 +48,6 @@ class AdminAllowableValuesTest {
     fun `Every claim kind is published where a claim's kind is`() {
         assertPublished(ClaimKind.entries, AdminClaimResource::class, "kind")
         assertPublished(ClaimKind.entries, AdminUserClaimResource::class, "kind")
-    }
-
-    @Test
-    fun `Every claim group is published where a claim's group is`() {
-        assertPublished(ClaimGroup.entries, AdminClaimResource::class, "group")
-        assertPublished(ClaimGroup.entries, AdminUserClaimResource::class, "group")
     }
 
     @Test

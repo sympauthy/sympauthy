@@ -2,12 +2,13 @@ package com.sympauthy.config.factory
 
 import com.sympauthy.business.claim.model.ClaimAcl
 import com.sympauthy.business.claim.model.ClaimAclExpression
-import com.sympauthy.business.claim.model.ClaimGroup
 import com.sympauthy.business.claim.model.ClaimKind
 import com.sympauthy.business.claim.model.ClaimOrigin
+import com.sympauthy.business.claim.model.DeclaredClaimGroup
 import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.claim.model.GeneratedClaim
 import com.sympauthy.business.claim.model.GeneratedOpenIdConnectClaim
+import com.sympauthy.business.claim.model.StandardClaimGroup
 import com.sympauthy.business.claim.model.isEnabled
 import com.sympauthy.config.ConfigParser
 import com.sympauthy.config.WrittenConfigurationKeys
@@ -306,7 +307,35 @@ class ClaimsConfigFactoryTest {
         val claim = (result as EnabledClaimsConfig).claims
             .filterIsInstance<EnabledClaim>()
             .first { it.id == "department" }
-        assertEquals(ClaimGroup.IDENTITY, claim.group)
+        assertEquals(StandardClaimGroup.IDENTITY, claim.group)
+    }
+
+    @Test
+    fun `provideClaims - Group a claim under a group the deployment declares by naming it`() {
+        val properties = listOf(
+            claimProperties(id = "employee_id", type = "string", group = "employment")
+        )
+
+        val result = factory.provideClaims(properties)
+
+        assertInstanceOf(EnabledClaimsConfig::class.java, result)
+        val claim = (result as EnabledClaimsConfig).claims.first { it.id == "employee_id" }
+        assertEquals(DeclaredClaimGroup("employment"), claim.group)
+    }
+
+    @Test
+    fun `provideClaims - Refuse a blank group`() {
+        val properties = listOf(
+            claimProperties(id = "employee_id", type = "string", group = " ")
+        )
+
+        val result = factory.provideClaims(properties)
+
+        assertInstanceOf(DisabledClaimsConfig::class.java, result)
+        val errors = (result as DisabledClaimsConfig).configurationErrors!!
+            .filterIsInstance<ConfigurationException>()
+        assertEquals(listOf("config.claim.group.blank"), errors.map { it.messageId })
+        assertEquals(listOf("claims.employee_id.group"), errors.map { it.key })
     }
 
     @Test

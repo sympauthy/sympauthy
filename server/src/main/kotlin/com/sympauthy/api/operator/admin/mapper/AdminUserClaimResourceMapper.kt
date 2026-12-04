@@ -76,5 +76,5 @@ class AdminUserClaimResourceMapper {
 
     fun toKindString(kind: ClaimKind?): String? = kind?.wireName
 
-    fun toGroupString(group: ClaimGroup?): String? = group?.wireName
+    fun toGroupString(group: ClaimGroup?): String? = group?.id
 }

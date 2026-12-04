@@ -151,6 +151,7 @@ claims:
     template: personal
     enabled: "false"
     type: string
+    group: about
     acl:
       collected-in-flow: SCOPE_IS_CONSENTED("profile")
       readable-by-person: SCOPE_IS_CONSENTED("profile")
@@ -159,6 +160,7 @@ claims:
     template: personal
     enabled: "false"
     type: string
+    group: about
     acl:
       collected-in-flow: SCOPE_IS_CONSENTED("profile")
       readable-by-person: SCOPE_IS_CONSENTED("profile")
@@ -167,6 +169,7 @@ claims:
     template: personal
     enabled: "false"
     type: string
+    group: links
     acl:
       collected-in-flow: SCOPE_IS_CONSENTED("profile")
       readable-by-person: SCOPE_IS_CONSENTED("profile")
@@ -175,6 +178,7 @@ claims:
     template: personal
     enabled: "false"
     type: string
+    group: links
     acl:
       collected-in-flow: SCOPE_IS_CONSENTED("profile")
       readable-by-person: SCOPE_IS_CONSENTED("profile")
@@ -183,6 +187,7 @@ claims:
     template: personal
     enabled: "false"
     type: string
+    group: links
     acl:
       collected-in-flow: SCOPE_IS_CONSENTED("profile")
       readable-by-person: SCOPE_IS_CONSENTED("profile")
@@ -191,6 +196,7 @@ claims:
     template: personal
     enabled: "false"
     type: email
+    group: contact
     verified-id: email_verified
     acl:
       collected-in-flow: SCOPE_IS_CONSENTED("email")
@@ -200,6 +206,7 @@ claims:
     template: personal
     enabled: "false"
     type: string
+    group: about
     acl:
       collected-in-flow: SCOPE_IS_CONSENTED("profile")
       readable-by-person: SCOPE_IS_CONSENTED("profile")
@@ -208,6 +215,7 @@ claims:
     template: personal
     enabled: "false"
     type: date
+    group: about
     acl:
       collected-in-flow: SCOPE_IS_CONSENTED("profile")
       readable-by-person: SCOPE_IS_CONSENTED("profile")
@@ -216,6 +224,7 @@ claims:
     template: personal
     enabled: "false"
     type: timezone
+    group: locale
     acl:
       collected-in-flow: SCOPE_IS_CONSENTED("profile")
       readable-by-person: SCOPE_IS_CONSENTED("profile")
@@ -224,6 +233,7 @@ claims:
     template: personal
     enabled: "false"
     type: locale
+    group: locale
     acl:
       collected-in-flow: SCOPE_IS_CONSENTED("profile")
       readable-by-person: SCOPE_IS_CONSENTED("profile")
@@ -232,6 +242,7 @@ claims:
     template: personal
     enabled: "false"
     type: phone-number
+    group: contact
     verified-id: phone_number_verified
     acl:
       collected-in-flow: SCOPE_IS_CONSENTED("phone")

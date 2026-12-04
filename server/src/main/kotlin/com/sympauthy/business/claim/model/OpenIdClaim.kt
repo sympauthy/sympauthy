@@ -158,7 +158,7 @@ object OpenIdConnectClaimId {
 
     /**
      * The composite claim OpenID Connect Core §5.1.1 defines, whose members are the claims of
-     * [ClaimGroup.ADDRESS] rather than claims of their own, and [FORMATTED] the one member no claim
+     * [StandardClaimGroup.ADDRESS] rather than claims of their own, and [FORMATTED] the one member no claim
      * carries.
      *
      * **Both are deliberately absent from [ALL]**, which is the set a claim's [ClaimOrigin] is read

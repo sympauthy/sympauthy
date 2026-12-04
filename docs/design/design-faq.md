@@ -1999,6 +1999,34 @@ text would be defined in two places. The name falls back to the identifier becau
 a field needs a label to stand; a hint is optional on the page, and one repeating the identifier
 only adds noise under a field already labelled with it.
 
+### Is a claim group declared before a claim names it?
+
+**Decision:** No. A claim's `group` names one of the standard groups or any other non-blank value,
+and a value naming no standard group declares a group every claim naming it is in. Its name is read
+from the display messages under `claim-groups.<id>.name`, and only a standard group is the server's
+to know.
+
+**Options considered:**
+
+- **A section of its own, `claim-groups.<id>`, refusing a group nobody declared** — a misspelt
+  group caught at startup.
+- **The server naming the standard groups too** — one name per group on the wire, whichever it is.
+- **Any group assembling an object, as `address` does** — a deployment's group as a shape on the
+  wire.
+- **A group declared by naming it, named in the display messages** — what was chosen.
+
+**Rationale:**
+
+A group carries nothing to declare beyond its name, and a name belongs in the display messages, per
+language, as a claim's does. A section holding nothing else would exist only to catch a misspelling,
+and a misspelt group shows on the page as a heading of its own, where the deployment sees it before
+a person does.
+
+The flow draws the standard groups in an order and a wording of its own, so a name the server sent
+for one would be read by nothing. OpenID Connect defines one composite object, the address, and a
+deployment's group is a heading on a page: letting it assemble an object would have moving a claim
+between headings change what every client receives.
+
 ---
 
 ## Where a request came from

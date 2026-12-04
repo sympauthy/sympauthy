@@ -53,9 +53,7 @@ class ClaimTemplatesConfigParser(
         }
 
         val group = ctx.parse {
-            properties.group?.let {
-                parser.convertToEnum<ClaimGroup>("$configKeyPrefix.group", it)
-            }
+            properties.group?.let { parseGroup("$configKeyPrefix.group", it) }
         }
 
         val maxSize = ctx.parse {

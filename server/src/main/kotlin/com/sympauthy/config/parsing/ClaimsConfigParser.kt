@@ -5,8 +5,10 @@ import com.sympauthy.business.claim.model.ClaimDataType.*
 import com.sympauthy.business.claim.model.ClaimGroup
 import com.sympauthy.business.claim.model.ClaimKind
 import com.sympauthy.business.claim.model.ClaimPublicationPlace
+import com.sympauthy.business.claim.model.DeclaredClaimGroup
 import com.sympauthy.business.claim.model.GeneratedOpenIdConnectClaim
 import com.sympauthy.business.claim.model.Language
+import com.sympauthy.business.claim.model.StandardClaimGroup
 import com.sympauthy.config.ConfigParser
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.exception.configExceptionOf
@@ -14,6 +16,7 @@ import com.sympauthy.config.model.ClaimTemplate
 import com.sympauthy.config.properties.ClaimConfigurationProperties
 import com.sympauthy.config.properties.ClaimConfigurationProperties.Companion.CLAIMS_KEY
 import com.sympauthy.config.properties.ClaimTemplateConfigurationProperties.Companion.TEMPLATES_CLAIMS_KEY
+import com.sympauthy.platform.util.configName
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 
@@ -41,6 +44,17 @@ internal fun parsePublishedIn(
         ctx.parse { parser.convertToEnum<ClaimPublicationPlace>("$key[$index]", value) }
     }
     ?.toSet()
+
+/**
+ * The group [value] names: the [StandardClaimGroup] spelled that way, else the [DeclaredClaimGroup] it
+ * declares. [key] is the property it was written under, a claim's or a template's.
+ *
+ * Throws `config.claim.group.blank` where [value] is blank, which names no group a claim could be shown in.
+ */
+internal fun parseGroup(key: String, value: String): ClaimGroup {
+    if (value.isBlank()) throw configExceptionOf(key, "config.claim.group.blank")
+    return StandardClaimGroup.entries.firstOrNull { it.configName == value } ?: DeclaredClaimGroup(value)
+}
 
 data class ParsedClaim(
     val id: String,
@@ -147,9 +161,7 @@ class ClaimsConfigParser(
         val kind = resolveKind(ctx, properties, template, configKeyPrefix, claimId)
 
         val group = ctx.parse {
-            properties.group?.let {
-                parser.convertToEnum<ClaimGroup>("$configKeyPrefix.group", it)
-            }
+            properties.group?.let { parseGroup("$configKeyPrefix.group", it) }
         } ?: template?.group
 
         val audienceId = properties.audience ?: template?.audienceId

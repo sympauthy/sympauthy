@@ -8,6 +8,7 @@ import com.sympauthy.business.claim.model.ClaimDataType
 import com.sympauthy.business.claim.model.ClaimGroup
 import com.sympauthy.business.claim.model.ClaimKind
 import com.sympauthy.business.claim.model.ClaimOrigin
+import com.sympauthy.business.claim.model.claimGroupsOf
 import com.sympauthy.business.claim.model.isEnabled
 import com.sympauthy.business.collection.model.CollectionCapabilities
 import com.sympauthy.business.collection.model.CollectionCriteria
@@ -58,6 +59,7 @@ class ClaimCollectionManager(
         uniqueKey = compareBy(Claim::id)
     ) {
         val identifierClaimIds = claimManager.listIdentifierClaims().map(Claim::id).toSet()
+        val groupIds = claimGroupsOf(claimManager.listAllClaims()).map(ClaimGroup::id)
         field("id", STRING, key = "fields.claim_id", searchable = true, read = Claim::id)
         field("enabled", BOOLEAN, sortable = true) { it.isEnabled }
         field("identifier", BOOLEAN, sortable = true) { it.id in identifierClaimIds }
@@ -66,7 +68,14 @@ class ClaimCollectionManager(
         enumeration<ClaimOrigin>("origin", key = "fields.claim_origin", sortable = true) { it.origin }
         enumeration<ClaimKind>("kind", key = "fields.claim_kind", nullable = true, sortable = true) { it.kind }
         enumeration<ClaimDataType>("data_type", key = "fields.claim_data_type", sortable = true) { it.dataType }
-        enumeration<ClaimGroup>("group", key = "fields.claim_group", nullable = true, sortable = true) { it.group }
+        field(
+            name = "group",
+            type = ENUM,
+            key = "fields.claim_group",
+            values = fieldValues("fields.claim_group", groupIds),
+            nullable = true,
+            sortable = true
+        ) { it.group?.id }
         field(
             name = "audience_id",
             type = ENUM,

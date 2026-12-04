@@ -1,8 +1,9 @@
 package com.sympauthy.config.factory
 
-import com.sympauthy.business.claim.model.ClaimGroup
 import com.sympauthy.business.claim.model.ClaimKind
 import com.sympauthy.business.claim.model.ClaimPublicationPlace.ID_TOKEN
+import com.sympauthy.business.claim.model.DeclaredClaimGroup
+import com.sympauthy.business.claim.model.StandardClaimGroup
 import com.sympauthy.config.ConfigParser
 import com.sympauthy.config.exception.ConfigurationException
 import com.sympauthy.config.model.DisabledClaimTemplatesConfig
@@ -190,7 +191,7 @@ class ClaimTemplatesConfigFactoryTest {
     }
 
     @Test
-    fun `provideClaimTemplates - Parses group as enum`() {
+    fun `provideClaimTemplates - Parses a standard group`() {
         setUp()
         val templates = listOf(templateProperties(id = "with_group", group = "identity"))
 
@@ -198,7 +199,21 @@ class ClaimTemplatesConfigFactoryTest {
 
         assertInstanceOf(EnabledClaimTemplatesConfig::class.java, result)
         val template = (result as EnabledClaimTemplatesConfig).templates["with_group"]!!
-        assertEquals(ClaimGroup.IDENTITY, template.group)
+        assertEquals(StandardClaimGroup.IDENTITY, template.group)
+    }
+
+    @Test
+    fun `provideClaimTemplates - Returns disabled config for a blank group`() {
+        setUp()
+        val templates = listOf(templateProperties(id = "bad", group = ""))
+
+        val result = factory.provideClaimTemplates(templates)
+
+        assertInstanceOf(DisabledClaimTemplatesConfig::class.java, result)
+        val errors = (result as DisabledClaimTemplatesConfig).configurationErrors!!
+            .filterIsInstance<ConfigurationException>()
+        assertEquals(listOf("config.claim.group.blank"), errors.map { it.messageId })
+        assertEquals(listOf("templates.claims.bad.group"), errors.map { it.key })
     }
 
     @Test
@@ -237,13 +252,15 @@ class ClaimTemplatesConfigFactoryTest {
     }
 
     @Test
-    fun `provideClaimTemplates - Returns disabled config for invalid group`() {
+    fun `provideClaimTemplates - Parses any other group as one the deployment declares`() {
         setUp()
-        val templates = listOf(templateProperties(id = "bad", group = "nonexistent"))
+        val templates = listOf(templateProperties(id = "employee", group = "employment"))
 
         val result = factory.provideClaimTemplates(templates)
 
-        assertInstanceOf(DisabledClaimTemplatesConfig::class.java, result)
+        assertInstanceOf(EnabledClaimTemplatesConfig::class.java, result)
+        val template = (result as EnabledClaimTemplatesConfig).templates["employee"]!!
+        assertEquals(DeclaredClaimGroup("employment"), template.group)
     }
 
     @Test

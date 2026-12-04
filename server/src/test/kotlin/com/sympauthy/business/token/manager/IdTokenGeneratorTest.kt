@@ -25,6 +25,7 @@ import com.sympauthy.business.claim.model.ClaimPublicationPlace
 import com.sympauthy.business.claim.model.CollectedClaim
 import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.claim.model.PersonalClaim
+import com.sympauthy.business.claim.model.StandardClaimGroup
 import com.sympauthy.business.client.model.GrantType
 import com.sympauthy.business.grant.model.Grant
 import com.sympauthy.business.jwt.manager.JwtManager
@@ -322,10 +323,10 @@ class IdTokenGeneratorTest {
     @Test
     fun `generateIdToken - EnabledClaim every address component as a string whatever its type`() = runTest {
         val claimsSet = issue(
-            collected(claim("street_address", STRING, ClaimGroup.ADDRESS), "5 Rue Ada"),
-            collected(claim("locality", STRING, ClaimGroup.ADDRESS), "Brussels"),
-            collected(claim("postal_code", NUMBER, ClaimGroup.ADDRESS), 1000L),
-            collected(claim("country", STRING, ClaimGroup.ADDRESS), "Belgium")
+            collected(claim("street_address", STRING, StandardClaimGroup.ADDRESS), "5 Rue Ada"),
+            collected(claim("locality", STRING, StandardClaimGroup.ADDRESS), "Brussels"),
+            collected(claim("postal_code", NUMBER, StandardClaimGroup.ADDRESS), 1000L),
+            collected(claim("country", STRING, StandardClaimGroup.ADDRESS), "Belgium")
         )
 
         val address = claimsSet.getJSONObjectClaim("address")
@@ -335,7 +336,7 @@ class IdTokenGeneratorTest {
 
     @Test
     fun `generateIdToken - EnabledClaim no address where no component carries a value`() = runTest {
-        val claimsSet = issue(collected(claim("locality", STRING, ClaimGroup.ADDRESS), value = null))
+        val claimsSet = issue(collected(claim("locality", STRING, StandardClaimGroup.ADDRESS), value = null))
 
         assertFalse(claimsSet.claims.containsKey("address"))
     }

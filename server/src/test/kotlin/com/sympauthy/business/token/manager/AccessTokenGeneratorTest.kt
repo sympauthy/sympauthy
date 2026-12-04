@@ -13,6 +13,7 @@ import com.sympauthy.business.claim.model.ClaimPublicationPlace
 import com.sympauthy.business.claim.model.CollectedClaim
 import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.claim.model.PersonalClaim
+import com.sympauthy.business.claim.model.StandardClaimGroup
 import com.sympauthy.business.client.model.GrantType
 import com.sympauthy.business.grant.model.Grant
 import com.sympauthy.business.jwt.manager.JwtManager
@@ -99,8 +100,8 @@ class AccessTokenGeneratorTest {
     @Test
     fun `generateAccessToken - EnabledClaim the address object OpenID Connect defines`() = runTest {
         val claimsSet = issue(
-            collected(claim("locality", ClaimDataType.STRING, ClaimGroup.ADDRESS), "Brussels"),
-            collected(claim("country", ClaimDataType.STRING, ClaimGroup.ADDRESS), "Belgium")
+            collected(claim("locality", ClaimDataType.STRING, StandardClaimGroup.ADDRESS), "Brussels"),
+            collected(claim("country", ClaimDataType.STRING, StandardClaimGroup.ADDRESS), "Belgium")
         )
 
         val address = claimsSet.getJSONObjectClaim("address")

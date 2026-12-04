@@ -2,7 +2,9 @@ package com.sympauthy.api.flow.mapper
 
 import com.sympauthy.api.flow.resource.ClaimValueResource
 import com.sympauthy.api.flow.resource.ClaimsFlowResource
+import com.sympauthy.business.claim.model.ClaimGroup
 import com.sympauthy.business.claim.model.CollectedClaim
+import com.sympauthy.business.claim.model.DeclaredClaimGroup
 import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.invitation.model.LockedClaim
 import com.sympauthy.business.invitation.model.ProposedClaim
@@ -78,11 +80,20 @@ class ClaimsResourceMapper(
                 .filter { it.isNotBlank() }
                 .orElse(null),
             type = claim.dataType.wireName,
-            group = claim.group?.wireName,
+            group = claim.group?.id,
+            groupName = toGroupName(claim.group, locale),
             collected = collectedClaim != null,
             value = collectedClaim?.value,
             suggestedValue = suggestedValue,
             locked = locked
         )
+    }
+
+    /**
+     * The name [group] is shown under, in [locale], where the deployment declared it, and null for a
+     * standard group, which the flow names itself.
+     */
+    private fun toGroupName(group: ClaimGroup?, locale: Locale): String? = (group as? DeclaredClaimGroup)?.let {
+        displayMessageSource.getMessage("claim-groups.${it.id}.name", it.id, locale)
     }
 }
