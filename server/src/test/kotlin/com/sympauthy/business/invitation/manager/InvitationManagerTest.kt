@@ -8,7 +8,7 @@ import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.invitation.mapper.InvitationMapper
 import com.sympauthy.business.invitation.model.Invitation
-import com.sympauthy.business.invitation.model.InvitationCreatedBy
+import com.sympauthy.business.invitation.model.InvitationActor
 import com.sympauthy.business.invitation.model.InvitationStatus
 import com.sympauthy.business.invitation.model.LockedClaim
 import com.sympauthy.business.invitation.model.ProposedClaim
@@ -140,13 +140,13 @@ class InvitationManagerTest {
             lockedClaims = lockedClaims,
             note = null,
             status = status,
-            createdBy = InvitationCreatedBy.ADMIN,
-            createdById = null,
+            createdBy = InvitationActor.Admin(UUID.randomUUID()),
             consumedByUserId = null,
             createdAt = LocalDateTime.now(),
             expiresAt = LocalDateTime.now().plusDays(7),
             consumedAt = null,
             revokedAt = null,
+            revokedBy = null,
         )
     }
 
@@ -392,16 +392,27 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `revokeInvitation - Marks the invitation revoked`() = runTest {
+    fun `revokeInvitation - Marks the invitation revoked by whoever revokes it`() = runTest {
         val pending = createInvitation()
         val revoked = createInvitation(id = pending.id, status = InvitationStatus.REVOKED)
         val entity = mockk<InvitationEntity>()
 
-        coEvery { invitationRepository.revokeIfPending(pending.id, any()) } returns 1
+        coEvery { invitationRepository.revokeIfPending(pending.id, any(), "CLIENT", "client") } returns 1
         coEvery { invitationRepository.findById(pending.id) } returns entity
         every { invitationMapper.toInvitation(entity) } returns revoked
 
-        assertSame(revoked, manager.revokeInvitation(pending))
+        assertSame(revoked, manager.revokeInvitation(pending, InvitationActor.Client("client")))
+    }
+
+    @Test
+    fun `findByCreatedBy - Reads the invitations of the kind and the identifier the actor names`() = runTest {
+        val invitation = createInvitation()
+        val entity = mockk<InvitationEntity>()
+
+        coEvery { invitationRepository.findByCreatedByAndCreatedById("CLIENT", "client") } returns listOf(entity)
+        every { invitationMapper.toInvitation(entity) } returns invitation
+
+        assertEquals(listOf(invitation), manager.findByCreatedBy(InvitationActor.Client("client")))
     }
 
     @Test
@@ -410,12 +421,12 @@ class InvitationManagerTest {
         val consumed = createInvitation(id = pending.id, status = InvitationStatus.CONSUMED)
         val entity = mockk<InvitationEntity>()
 
-        coEvery { invitationRepository.revokeIfPending(pending.id, any()) } returns 0
+        coEvery { invitationRepository.revokeIfPending(pending.id, any(), any(), any()) } returns 0
         coEvery { invitationRepository.findById(pending.id) } returns entity
         every { invitationMapper.toInvitation(entity) } returns consumed
 
         val exception = assertThrows<BusinessException> {
-            manager.revokeInvitation(pending)
+            manager.revokeInvitation(pending, InvitationActor.Client("client"))
         }
 
         assertEquals("invitation.cannot_revoke", exception.detailsId)

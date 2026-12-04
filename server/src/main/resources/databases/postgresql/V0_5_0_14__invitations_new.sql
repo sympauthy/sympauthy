@@ -11,12 +11,14 @@ CREATE TABLE invitations
     note                text,
     status              text      NOT NULL,
     created_by          text      NOT NULL,
-    created_by_id       text,
+    created_by_id       text      NOT NULL,
     consumed_by_user_id uuid,
     created_at          timestamp NOT NULL,
     expires_at          timestamp NOT NULL,
     consumed_at         timestamp,
     revoked_at          timestamp,
+    revoked_by          text,
+    revoked_by_id       text,
 
     PRIMARY KEY (id),
     FOREIGN KEY (consumed_by_user_id) REFERENCES users (id)

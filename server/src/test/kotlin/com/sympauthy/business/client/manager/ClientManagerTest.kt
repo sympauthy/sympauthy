@@ -9,6 +9,7 @@ import com.sympauthy.config.model.EnabledClientsConfig
 import io.mockk.every
 import io.mockk.junit5.MockKExtension
 import io.mockk.mockk
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.*
@@ -93,6 +94,13 @@ class ClientManagerTest {
 
             assertEquals(ClientReference(id = "legacy", displayName = null), result)
         }
+
+    @Test
+    fun `getClientReferences - Read no configuration where it is asked for no client`() = runTest {
+        val clientManager = ClientManager(flow { error("the configuration should not be read") })
+
+        assertEquals(emptyMap<String, ClientReference>(), clientManager.getClientReferences(emptyList()))
+    }
 
     @Test
     fun `getClientReferences - Name each client, declared with a display name, without one or not at all`() =

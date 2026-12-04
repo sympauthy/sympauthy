@@ -5,7 +5,9 @@ import com.sympauthy.api.operator.admin.mapper.AdminCollectionCapabilitiesResour
 import com.sympauthy.api.operator.admin.mapper.AdminInvitationResourceMapper
 import com.sympauthy.api.operator.admin.resource.AdminCreateInvitationInputResource
 import com.sympauthy.api.operator.admin.resource.AdminCreatedInvitationResource
-import com.sympauthy.api.operator.admin.resource.AdminInvitationResource
+import com.sympauthy.api.operator.admin.resource.AdminInvitationActorResource
+import com.sympauthy.api.operator.admin.resource.AdminInvitationDetailResource
+import com.sympauthy.api.operator.admin.resource.AdminInvitationSummaryResource
 import com.sympauthy.api.util.DEFAULT_PAGE
 import com.sympauthy.api.util.TEST_DEFAULT_PAGE_SIZE
 import com.sympauthy.api.util.collectionRequest
@@ -13,6 +15,8 @@ import com.sympauthy.api.util.defaultPaginationUtil
 import com.sympauthy.business.audience.manager.AudienceManager
 import com.sympauthy.business.audience.model.Audience
 import com.sympauthy.business.collection.manager.InvitationCollectionManager
+import com.sympauthy.business.collection.manager.InvitationCollectionManager.InvitationDetail
+import com.sympauthy.business.collection.manager.InvitationCollectionManager.InvitationSummary
 import com.sympauthy.business.collection.model.CollectionCapabilities
 import com.sympauthy.business.collection.model.CollectionCriteria
 import com.sympauthy.business.collection.model.CollectionField
@@ -23,14 +27,17 @@ import com.sympauthy.business.collection.model.PageParams
 import com.sympauthy.business.collection.model.enumFieldValues
 import com.sympauthy.business.invitation.manager.InvitationManager
 import com.sympauthy.business.invitation.model.Invitation
-import com.sympauthy.business.invitation.model.InvitationCreatedBy
+import com.sympauthy.business.invitation.model.InvitationActor
 import com.sympauthy.business.invitation.model.InvitationStatus
+import com.sympauthy.business.token.model.AuthenticationToken
+import com.sympauthy.security.UserAuthentication
 import io.micronaut.http.HttpStatus
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK
 import io.mockk.junit5.MockKExtension
+import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.*
@@ -78,8 +85,16 @@ class AdminInvitationControllerTest {
 
     private val capabilities = CollectionCapabilities(listOf(statusField), emptyList())
 
+    private val adminId: UUID = UUID.fromString("00000000-0000-0000-0000-0000000000a1")
+
+    private fun authentication(): UserAuthentication = mockk {
+        every { authenticationToken } returns mockk<AuthenticationToken> {
+            every { grant } returns mockk { every { userId } returns adminId }
+        }
+    }
+
     private fun pageOf(vararg invitations: Invitation) = Page(
-        items = invitations.toList(),
+        items = invitations.map { InvitationSummary(it, null) },
         page = DEFAULT_PAGE,
         size = TEST_DEFAULT_PAGE_SIZE,
         total = invitations.size
@@ -95,16 +110,32 @@ class AdminInvitationControllerTest {
         lockedClaims = emptyList(),
         note = null,
         status = InvitationStatus.PENDING,
-        createdBy = InvitationCreatedBy.ADMIN,
-        createdById = null,
+        createdBy = InvitationActor.Admin(adminId),
         consumedByUserId = null,
         createdAt = createdAt,
         expiresAt = createdAt.plusDays(7),
         consumedAt = null,
-        revokedAt = null
+        revokedAt = null,
+        revokedBy = null
     )
 
-    private fun mockResource(invitationId: UUID) = AdminInvitationResource(
+    private fun detail(invitation: Invitation) = InvitationDetail(
+        invitation = invitation,
+        createdByUser = null,
+        createdByClient = null,
+        revokedByUser = null,
+        revokedByClient = null,
+        user = null
+    )
+
+    private val createdByResource = AdminInvitationActorResource(
+        kind = "admin",
+        id = adminId.toString(),
+        displayName = null,
+        user = null
+    )
+
+    private fun mockResource(invitationId: UUID) = AdminInvitationSummaryResource(
         invitationId = invitationId,
         audienceId = "default",
         tokenPrefix = "abcdefgh",
@@ -112,7 +143,7 @@ class AdminInvitationControllerTest {
         claims = null,
         lockedClaims = null,
         note = null,
-        createdBy = "admin",
+        createdBy = createdByResource,
         createdAt = createdAt,
         expiresAt = createdAt.plusDays(7),
         userId = null,
@@ -120,8 +151,25 @@ class AdminInvitationControllerTest {
         revokedAt = null
     )
 
+    private fun mockDetailResource(invitationId: UUID) = AdminInvitationDetailResource(
+        invitationId = invitationId,
+        audienceId = "default",
+        tokenPrefix = "abcdefgh",
+        status = "pending",
+        claims = null,
+        lockedClaims = null,
+        note = null,
+        createdBy = createdByResource,
+        createdAt = createdAt,
+        expiresAt = createdAt.plusDays(7),
+        user = null,
+        consumedAt = null,
+        revokedAt = null,
+        revokedBy = null
+    )
+
     @Test
-    fun `createInvitation - Create the invitation for the audience and the expiry the body names`() = runTest {
+    fun `createInvitation - Create the invitation the body names, as the administrator calling`() = runTest {
         val audience = Audience(id = "default", tokenAudience = "https://default.example.com")
         val invitation = invitation(id(1), createdAt)
         val resource = AdminCreatedInvitationResource(
@@ -145,8 +193,7 @@ class AdminInvitationControllerTest {
                 lockedClaims = null,
                 note = "welcome",
                 expiresAt = LocalDateTime.of(2026, 12, 1, 0, 0),
-                createdBy = InvitationCreatedBy.ADMIN,
-                createdById = null,
+                createdBy = InvitationActor.Admin(adminId),
                 doors = null
             )
         } returns (invitation to "raw-token")
@@ -159,7 +206,8 @@ class AdminInvitationControllerTest {
                 claims = claims,
                 lockedClaims = null,
                 note = "welcome"
-            )
+            ),
+            authentication()
         )
 
         assertSame(resource, result)
@@ -175,7 +223,8 @@ class AdminInvitationControllerTest {
                     claims = null,
                     lockedClaims = null,
                     note = null
-                )
+                ),
+                mockk<UserAuthentication>()
             )
         }
 
@@ -195,7 +244,8 @@ class AdminInvitationControllerTest {
                         claims = null,
                         lockedClaims = null,
                         note = null
-                    )
+                    ),
+                    mockk<UserAuthentication>()
                 )
             }
 
@@ -212,7 +262,7 @@ class AdminInvitationControllerTest {
         coEvery { invitationCollectionManager.capabilities() } returns capabilities
         coEvery { invitationCollectionManager.listInvitations(any(), defaultPage) } returns pageOf(first, second)
         listOf(first, second).forEach {
-            every { invitationMapper.toResource(it) } returns mockResource(it.id)
+            every { invitationMapper.toSummaryResource(InvitationSummary(it, null)) } returns mockResource(it.id)
         }
 
         val result = controller.listInvitations(collectionRequest(), null, null, null, null)
@@ -231,7 +281,7 @@ class AdminInvitationControllerTest {
             coEvery {
                 invitationCollectionManager.listInvitations(capture(criteria), PageParams(1, 2))
             } returns pageOf(revoked)
-            every { invitationMapper.toResource(revoked) } returns resource
+            every { invitationMapper.toSummaryResource(InvitationSummary(revoked, null)) } returns resource
 
             val result = controller.listInvitations(collectionRequest("status=revoked"), 1, 2, null, null)
 
@@ -266,16 +316,42 @@ class AdminInvitationControllerTest {
     }
 
     @Test
-    fun `revokeInvitation - Revoke the invitation the identifier names`() = runTest {
+    fun `getInvitation - Answer the invitation the identifier names, with everyone it names`() = runTest {
+        val detail = detail(invitation(id(1), createdAt))
+        val resource = mockDetailResource(id(1))
+
+        coEvery { invitationCollectionManager.findInvitationOrNull(id(1)) } returns detail
+        every { invitationMapper.toDetailResource(detail) } returns resource
+
+        assertSame(resource, controller.getInvitation(id(1)))
+    }
+
+    @Test
+    fun `getInvitation - Answer not_found for an identifier no invitation has`() = runTest {
+        coEvery { invitationCollectionManager.findInvitationOrNull(id(1)) } returns null
+
+        val exception = assertThrows<LocalizedHttpException> {
+            controller.getInvitation(id(1))
+        }
+
+        assertEquals(HttpStatus.NOT_FOUND, exception.status)
+        assertEquals("not_found", exception.detailsId)
+    }
+
+    @Test
+    fun `revokeInvitation - Revoke the invitation the identifier names, as the administrator calling`() = runTest {
         val pending = invitation(id(1), createdAt)
-        val revoked = pending.copy(status = InvitationStatus.REVOKED)
-        val resource = mockResource(revoked.id)
+        val revoked = pending.copy(status = InvitationStatus.REVOKED, revokedBy = InvitationActor.Admin(adminId))
+        val detail = detail(revoked)
+        val resource = mockDetailResource(revoked.id)
 
         coEvery { invitationManager.findByIdOrNull(pending.id) } returns pending
-        coEvery { invitationManager.revokeInvitation(pending) } returns revoked
-        every { invitationMapper.toResource(revoked) } returns resource
+        coEvery {
+            invitationCollectionManager.revokeInvitation(pending, InvitationActor.Admin(adminId))
+        } returns detail
+        every { invitationMapper.toDetailResource(detail) } returns resource
 
-        assertSame(resource, controller.revokeInvitation(pending.id))
+        assertSame(resource, controller.revokeInvitation(pending.id, authentication()))
     }
 
     @Test
@@ -284,7 +360,7 @@ class AdminInvitationControllerTest {
 
         // The revoke is left unstubbed on purpose: reaching the assertion is proof it was never asked.
         val exception = assertThrows<LocalizedHttpException> {
-            controller.revokeInvitation(id(1))
+            controller.revokeInvitation(id(1), mockk<UserAuthentication>())
         }
 
         assertEquals(HttpStatus.NOT_FOUND, exception.status)

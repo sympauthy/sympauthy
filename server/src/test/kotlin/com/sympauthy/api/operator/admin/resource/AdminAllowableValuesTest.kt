@@ -14,7 +14,7 @@ import com.sympauthy.business.consent.model.ConsentRevokedBy
 import com.sympauthy.business.consent.model.ConsentedBy
 import com.sympauthy.business.grant.model.GrantRevokedBy
 import com.sympauthy.business.grant.model.GrantStatus
-import com.sympauthy.business.invitation.model.InvitationCreatedBy
+import com.sympauthy.business.invitation.model.InvitationActorKind
 import com.sympauthy.business.invitation.model.InvitationStatus
 import com.sympauthy.business.mfa.model.MfaMethodType
 import com.sympauthy.business.scope.granting.model.GrantedBy
@@ -74,9 +74,14 @@ class AdminAllowableValuesTest {
     }
 
     @Test
-    fun `Every invitation status and creator is published on the invitation`() {
-        assertPublished(InvitationStatus.entries, AdminInvitationResource::class, "status")
-        assertPublished(InvitationCreatedBy.entries, AdminInvitationResource::class, "createdBy")
+    fun `Every invitation status is published on the invitation`() {
+        assertPublished(InvitationStatus.entries, AdminInvitationSummaryResource::class, "status")
+        assertPublished(InvitationStatus.entries, AdminInvitationDetailResource::class, "status")
+    }
+
+    @Test
+    fun `Every kind of creator and revoker of an invitation is published as what acted on it`() {
+        assertPublished(InvitationActorKind.entries, AdminInvitationActorResource::class, "kind")
     }
 
     @Test

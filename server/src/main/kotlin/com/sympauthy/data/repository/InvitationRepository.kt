@@ -12,7 +12,7 @@ interface InvitationRepository : CoroutineCrudRepository<InvitationEntity, UUID>
 
     suspend fun findByAudienceId(audienceId: String): List<InvitationEntity>
 
-    suspend fun findByCreatedById(createdById: String): List<InvitationEntity>
+    suspend fun findByCreatedByAndCreatedById(createdBy: String, createdById: String): List<InvitationEntity>
 
     /**
      * Consume the invitation [id] on behalf of [consumedByUserId] **iff it is still pending**, and answer 1
@@ -31,8 +31,8 @@ interface InvitationRepository : CoroutineCrudRepository<InvitationEntity, UUID>
     suspend fun consumeIfPending(id: UUID, consumedByUserId: UUID, consumedAt: LocalDateTime): Int
 
     /**
-     * Revoke the invitation [id] **iff it is still pending and had not expired at [revokedAt]**, and answer 1
-     * when it was and 0 when it was not.
+     * Revoke the invitation [id] on behalf of the [revokedBy] named [revokedById] **iff it is still pending and
+     * had not expired at [revokedAt]**, and answer 1 when it was and 0 when it was not.
      *
      * A compare-and-swap for the same reason as [consumeIfPending]: a sign-up may consume the invitation between
      * the read that found it pending and this write, and a plain write would revoke an invitation an account
@@ -42,9 +42,9 @@ interface InvitationRepository : CoroutineCrudRepository<InvitationEntity, UUID>
     @Query(
         """
         UPDATE invitations
-        SET status = 'REVOKED', revoked_at = :revokedAt
+        SET status = 'REVOKED', revoked_at = :revokedAt, revoked_by = :revokedBy, revoked_by_id = :revokedById
         WHERE id = :id AND status = 'PENDING' AND expires_at >= :revokedAt
         """
     )
-    suspend fun revokeIfPending(id: UUID, revokedAt: LocalDateTime): Int
+    suspend fun revokeIfPending(id: UUID, revokedAt: LocalDateTime, revokedBy: String, revokedById: String): Int
 }

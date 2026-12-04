@@ -17,13 +17,16 @@ data class Invitation(
     val lockedClaims: List<String>,
     val note: String?,
     val status: InvitationStatus,
-    val createdBy: InvitationCreatedBy,
-    val createdById: String?,
+    val createdBy: InvitationActor,
     val consumedByUserId: UUID?,
     val createdAt: LocalDateTime,
     val expiresAt: LocalDateTime,
     val consumedAt: LocalDateTime?,
     val revokedAt: LocalDateTime?,
+    /**
+     * Who revoked the invitation. Null unless it is revoked.
+     */
+    val revokedBy: InvitationActor?,
 ) : Expirable {
     override val expirationDate: LocalDateTime get() = expiresAt
 }

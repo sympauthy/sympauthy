@@ -18,11 +18,12 @@ import com.sympauthy.business.collection.model.Page
 import com.sympauthy.business.collection.model.PageParams
 import com.sympauthy.business.invitation.manager.InvitationManager
 import com.sympauthy.business.invitation.model.Invitation
-import com.sympauthy.business.invitation.model.InvitationCreatedBy
+import com.sympauthy.business.invitation.model.InvitationActor
 import com.sympauthy.business.invitation.model.InvitationStatus
 import com.sympauthy.business.scope.model.ClientScope
 import com.sympauthy.business.token.model.AuthenticationToken
 import com.sympauthy.security.ClientAuthentication
+import io.micronaut.http.HttpStatus
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs
@@ -76,13 +77,13 @@ class ClientInvitationControllerTest {
         lockedClaims = emptyList(),
         note = null,
         status = InvitationStatus.PENDING,
-        createdBy = InvitationCreatedBy.CLIENT,
-        createdById = "client",
+        createdBy = InvitationActor.Client("client"),
         consumedByUserId = null,
         createdAt = createdAt,
         expiresAt = createdAt.plusDays(7),
         consumedAt = null,
-        revokedAt = null
+        revokedAt = null,
+        revokedBy = null
     )
 
     private fun createdResource(invitationId: UUID) = ClientCreatedInvitationResource(
@@ -146,8 +147,7 @@ class ClientInvitationControllerTest {
                 lockedClaims = null,
                 note = "welcome",
                 expiresAt = null,
-                createdBy = InvitationCreatedBy.CLIENT,
-                createdById = "client",
+                createdBy = InvitationActor.Client("client"),
                 doors = doors,
             )
         } returns (invitation to "raw-token")
@@ -174,6 +174,40 @@ class ClientInvitationControllerTest {
 
         assertEquals("invitation.expires_at.malformed", exception.detailsId)
     }
+
+    @Test
+    fun `revokeInvitation - Revoke the invitation as the authenticated client`() = runTest {
+        val pending = invitation(id(1), createdAt)
+        val revoked = pending.copy(status = InvitationStatus.REVOKED)
+        val resource = mockResource(pending.id)
+        val authentication = clientAuthentication(
+            mockk(), "invitations:write", token = mockk { every { grant.clientId } returns "client" }
+        )
+
+        coEvery { invitationManager.findByIdOrNull(pending.id) } returns pending
+        coEvery { invitationManager.revokeInvitation(pending, InvitationActor.Client("client")) } returns revoked
+        every { invitationMapper.toResource(revoked) } returns resource
+
+        assertSame(resource, controller.revokeInvitation(authentication, pending.id))
+    }
+
+    @Test
+    fun `revokeInvitation - Answer not_found for a bootstrap invitation whose key is the client's identifier`() =
+        runTest {
+            val bootstrap = invitation(id(1), createdAt).copy(createdBy = InvitationActor.Bootstrap("client"))
+            val authentication = clientAuthentication(
+                mockk(), "invitations:write", token = mockk { every { grant.clientId } returns "client" }
+            )
+
+            coEvery { invitationManager.findByIdOrNull(bootstrap.id) } returns bootstrap
+
+            // The revoke is left unstubbed on purpose: reaching the assertion is proof it was never asked.
+            val exception = assertThrows<LocalizedHttpException> {
+                controller.revokeInvitation(authentication, bootstrap.id)
+            }
+
+            assertEquals(HttpStatus.NOT_FOUND, exception.status)
+        }
 
     @Test
     fun `listInvitations - Map every invitation the page holds, and publish the page it came in`() = runTest {

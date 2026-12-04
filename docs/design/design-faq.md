@@ -1006,6 +1006,73 @@ read.
 
 ---
 
+## Invitations on the administration surface
+
+### Where does an invitation keep who created it and who revoked it?
+
+**Decision:** On the invitation itself, as a kind and an identifier each: the administrator whose
+access token created or revoked it, the client that did through the client API, or the key the
+configuration declares a bootstrap invitation under. A bootstrap invitation the server revokes at
+startup records the key of the one created in its place.
+
+**Options considered:**
+
+- **On the invitation, for every kind of creator and revoker.**
+- **Only in an audit trail of invitation events.**
+- **Only an administrator**, as creator or as revoker.
+
+**Rationale:**
+
+A grant and a consent already keep who revoked them on their own row, and an administrator reads
+the invitation, not a trail of events. Until an audit trail exists,
+[security](security.md#what-this-document-does-not-settle) counts on the rows themselves to say who
+did what; once one does, it records each event as it happens, which a field on the row neither
+replaces nor is replaced by.
+
+A page showing who created an invitation needs an answer for every invitation, and one a client
+revoked would show nobody if only an administrator were recorded. The client and the bootstrap key
+were already recorded as creators, so a revoker is recorded the same way.
+
+---
+
+### How does an invitation name who created it, revoked it and signed up with it?
+
+**Decision:** `created_by` and `revoked_by` are objects carrying the `kind` and the `id`, a
+client's `display_name`, and an administrator embedded as `user`; the person who signed up is
+embedded as `user` in place of `user_id`. Each person is embedded as a grant embeds one, with the
+identifier claims they hold a value for, and under the invitation scopes alone: a read answers them
+under `admin:invitations:read`, and a revocation answers the same detail under
+`admin:invitations:write`. A list item carries `created_by` without `user`, keeps `user_id`, and
+carries no `revoked_by`.
+
+**Options considered:**
+
+- **Each person embedded, in an object naming the kind beside the identifier.**
+- **Bare identifiers**, as a grant's `revoked_by_user_id`.
+- **`created_by` kept a string, with the creator in fields beside it.**
+- **The revocation answering without the people**, so that only a read shows them.
+- **A list item carrying the detail whole**, each person embedded.
+- **`created_by` shaped one way in the list and another in the detail.**
+
+**Rationale:**
+
+This follows [how a grant names the person it was opened
+for](#how-does-a-grant-name-the-person-it-was-opened-for): an identifier cannot be read, and showing
+one cost a user read per person. Whoever may revoke an invitation is reading whose it is, as whoever
+reads grants is reading whose they are, so the write scope answers what the read scope does. No
+person who signed up is ever in that answer, since only a pending invitation is revoked.
+
+An identifier alone does not say which of the three kinds it names, so one object carries both. That
+departs from a grant and a consent, where `revoked_by` is a string and the revoking administrator a
+bare identifier beside it: the page shows the revoker's address, and neither of their fields
+changes for it.
+
+The list's page shows no person, and each would cost a user read, so a list item is a summary, as
+[a grant's is](#what-does-the-detail-of-a-grant-show). Its `created_by` drops only `user`, so one
+field name keeps one shape in both.
+
+---
+
 ## A person's last activity
 
 ### Is a person's last activity one date or two?

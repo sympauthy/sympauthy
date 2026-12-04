@@ -26,7 +26,7 @@ import com.sympauthy.api.util.parseInvitationExpiresAt
 import com.sympauthy.business.claim.manager.ClaimAclManager
 import com.sympauthy.business.collection.manager.InvitationCollectionManager
 import com.sympauthy.business.invitation.manager.InvitationManager
-import com.sympauthy.business.invitation.model.InvitationCreatedBy
+import com.sympauthy.business.invitation.model.InvitationActor
 import com.sympauthy.business.scope.model.BuiltInClientScopeId
 import com.sympauthy.security.SecurityRule.CLIENT_INVITATIONS_READ
 import com.sympauthy.security.SecurityRule.CLIENT_INVITATIONS_WRITE
@@ -121,8 +121,7 @@ class ClientInvitationController(
             lockedClaims = input.lockedClaims,
             note = input.note,
             expiresAt = expiresAt,
-            createdBy = InvitationCreatedBy.CLIENT,
-            createdById = client.id,
+            createdBy = InvitationActor.Client(client.id),
             doors = claimAclManager.getTokenDoors(clientAuth.claimAclContext(consentedScopes = emptyList())),
         )
         return invitationMapper.toCreatedResource(invitation, rawToken)
@@ -235,7 +234,7 @@ class ClientInvitationController(
     ): ClientInvitationResource {
         val clientAuth = authentication.clientAuthentication
         val invitation = invitationManager.findByIdOrNull(invitationId)
-            ?.takeIf { it.createdById == clientAuth.clientId }
+            ?.takeIf { it.createdBy == InvitationActor.Client(clientAuth.clientId) }
             .orNotFound()
         return invitationMapper.toResource(invitation)
     }
@@ -267,8 +266,9 @@ class ClientInvitationController(
     ): ClientInvitationResource {
         val clientAuth = authentication.clientAuthentication
         val invitation = invitationManager.findByIdOrNull(invitationId)
-            ?.takeIf { it.createdById == clientAuth.clientId }
+            ?.takeIf { it.createdBy == InvitationActor.Client(clientAuth.clientId) }
             .orNotFound()
-        return invitationMapper.toResource(invitationManager.revokeInvitation(invitation))
+        val revoked = invitationManager.revokeInvitation(invitation, InvitationActor.Client(clientAuth.clientId))
+        return invitationMapper.toResource(revoked)
     }
 }
