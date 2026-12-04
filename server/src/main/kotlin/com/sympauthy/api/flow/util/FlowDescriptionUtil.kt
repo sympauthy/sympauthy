@@ -106,6 +106,6 @@ const val STEP_URL_STATE_DESCRIPTION = "Every URL it holds that leads back into 
  * The `code_length` a step the end-user enters a validation code on carries. Each step appends that it is absent
  * beside `redirect_url`.
  */
-const val CODE_LENGTH_DESCRIPTION = "Number of digits of the code the end-user enters, as " +
+const val STEP_CODE_LENGTH_DESCRIPTION = "Number of digits of the code the end-user enters, as " +
     "`advanced.validation-code.length` configures it. A code sent before the configuration changed keeps the " +
     "length it was sent with."

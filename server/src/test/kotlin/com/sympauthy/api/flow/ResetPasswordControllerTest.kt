@@ -134,7 +134,7 @@ class ResetPasswordControllerTest {
         val passwordReset = reset(codeProvenDate = null)
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns passwordReset
         every { passwordResetFlowManager.getResendDate(passwordReset) } returns null
-        every { validationCodeManager.codeLength } returns 8
+        every { validationCodeManager.validationCodeLength } returns 8
         coEvery { stepUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
 
         val result = controller.getValidationConfiguration(StateAuthentication("encoded-state"), observedRequestOf())

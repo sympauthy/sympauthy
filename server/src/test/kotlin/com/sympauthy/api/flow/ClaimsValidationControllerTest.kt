@@ -91,7 +91,7 @@ class ClaimsValidationControllerTest {
     @Test
     fun `getValidationCodeToCollectForMedia - Publishes the configured code length beside the code`() = runTest {
         val validationCode = mockk<ValidationCode>()
-        val resource = ClaimsValidationFlowResource(media = "email", codeLength = 8)
+        val resource = ClaimsValidationFlowResource(media = "email")
         coEvery {
             interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithUserThenRunAndRedirect<
                 ClaimsValidationFlowResource, ClaimsValidationFlowResource
@@ -104,7 +104,7 @@ class ClaimsValidationControllerTest {
         coEvery {
             claimValidationManager.getOrSendValidationCode(session, user, ValidationCodeMedia.EMAIL)
         } returns validationCode
-        every { validationCodeManager.codeLength } returns 8
+        every { validationCodeManager.validationCodeLength } returns 8
         coEvery { stepUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
         every { resourceMapper.toFlowResource(validationCode, codeLength = 8, cancelUrl = null) } returns resource
 

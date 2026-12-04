@@ -423,10 +423,9 @@ server](../standards/i18n-standard.md#a-bundle-per-audience) because the claim i
 a rule is the server's own, and its code is what a page is written against.
 
 **The shape of an input a page draws is a field of its own.** A page cannot draw an input whose
-shape it does not know, so a code it could fall back on by type gains it nothing there. Both steps a
-validation code is typed on publish `code_length`, the length `advanced.validation-code.length`
-configures rather than that of a code the session holds, so the reset's code step is the same
-whatever login was typed and the claims validation step answers alike. [The design
+shape it does not know. Both steps a validation code is typed on publish `code_length`, the length
+`advanced.validation-code.length` configures, so the reset's code step is the same whatever login
+was typed and the claims validation step answers alike. [The design
 FAQ](design-faq.md#how-does-a-page-learn-how-many-digits-a-validation-code-has) holds the shapes
 that lost.
 

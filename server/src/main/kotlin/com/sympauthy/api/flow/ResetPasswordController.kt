@@ -173,7 +173,7 @@ class ResetPasswordController(
                         ResetPasswordValidationFlowResource(
                             login = it.login,
                             resendDate = passwordResetFlowManager.getResendDate(it),
-                            codeLength = validationCodeManager.codeLength,
+                            codeLength = validationCodeManager.validationCodeLength,
                             cancelUrl = stepUriMapper.getCancelUriOrNull(session, state)?.toString()
                         )
                     }

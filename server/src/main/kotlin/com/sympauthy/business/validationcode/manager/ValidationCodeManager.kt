@@ -26,7 +26,7 @@ open class ValidationCodeManager(
     /**
      * Number of digits a validation code is drawn with, as `advanced.validation-code.length` configures it.
      */
-    val codeLength: Int
+    val validationCodeLength: Int
         get() = validationCodeGenerator.validationCodeLength
 
     /**

@@ -94,7 +94,7 @@ class ClaimsValidationController(
                 )?.let {
                     resourceMapper.toFlowResource(
                         validationCode = it,
-                        codeLength = validationCodeManager.codeLength,
+                        codeLength = validationCodeManager.validationCodeLength,
                         cancelUrl = stepUriMapper.getCancelUriOrNull(session, authentication.stateOrNull)?.toString()
                     )
                 }
