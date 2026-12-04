@@ -3,7 +3,7 @@
 micronaut = "5.2.8"
 # Gradle plugins
 micronaut-plugin = "5.1.0"
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 ksp = "2.3.15"
 # Pinned third-party libraries
 kotlinx-coroutines = "1.11.0"
