@@ -81,6 +81,55 @@ class ClaimsResourceMapperTest {
         }
     }
 
+    @BeforeEach
+    fun defineNoHint() {
+        every { displayMessageSource.getMessage(any<String>(), any<Locale>()) } returns Optional.empty()
+    }
+
+    @Test
+    fun `toResource - Carry the hint defined for a claim`() {
+        every { displayMessageSource.getMessage("claims.given_name.hint", Locale.ENGLISH) } returns
+            Optional.of("As written on your passport.")
+
+        val resource = mapper.toResource(
+            collectableClaims = listOf(givenName),
+            collectedClaims = emptyList(),
+            providerUserInfoList = emptyList(),
+            cancelUrl = null,
+            locale = Locale.ENGLISH
+        ).claims!!.single()
+
+        assertEquals("As written on your passport.", resource.hint)
+    }
+
+    @Test
+    fun `toResource - Carry no hint for a claim whose hint is blank`() {
+        every { displayMessageSource.getMessage("claims.given_name.hint", Locale.ENGLISH) } returns Optional.of(" ")
+
+        val resource = mapper.toResource(
+            collectableClaims = listOf(givenName),
+            collectedClaims = emptyList(),
+            providerUserInfoList = emptyList(),
+            cancelUrl = null,
+            locale = Locale.ENGLISH
+        ).claims!!.single()
+
+        assertNull(resource.hint)
+    }
+
+    @Test
+    fun `toResource - Carry no hint for a claim with none defined`() {
+        val resource = mapper.toResource(
+            collectableClaims = listOf(givenName),
+            collectedClaims = emptyList(),
+            providerUserInfoList = emptyList(),
+            cancelUrl = null,
+            locale = Locale.ENGLISH
+        ).claims!!.single()
+
+        assertNull(resource.hint)
+    }
+
     @Test
     fun `toResource - Offer what a provider asserts beside a claim that is not locked`() {
         val resource = mapper.toResource(

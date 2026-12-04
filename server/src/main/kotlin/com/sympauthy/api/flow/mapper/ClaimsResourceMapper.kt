@@ -67,6 +67,9 @@ class ClaimsResourceMapper(
             id = claim.id,
             required = claim.required,
             name = displayMessageSource.getMessage("claims.${claim.id}.name", claim.id, locale),
+            hint = displayMessageSource.getMessage("claims.${claim.id}.hint", locale)
+                .filter { it.isNotBlank() }
+                .orElse(null),
             type = claim.dataType.wireName,
             group = claim.group?.wireName,
             collected = collectedClaim != null,
