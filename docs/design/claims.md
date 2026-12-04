@@ -791,6 +791,11 @@ given, and why no surface writes one afterwards is
 own, and [the identifier claims](identifier-claims.md#what-this-document-does-not-settle) leave it
 open too.
 
+**A deployment wording a claim's hint.** A hint is read from the display messages, which are
+compiled into the server, so the hints shown are the ones it ships for the standard claims and a
+claim a deployment declares carries none. Where a deployment would write one, and in which
+languages, is not decided here.
+
 ---
 
 ← [How the system works](index.md)

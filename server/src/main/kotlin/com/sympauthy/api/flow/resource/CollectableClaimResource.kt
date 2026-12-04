@@ -1,5 +1,7 @@
 package com.sympauthy.api.flow.resource
 
+import com.fasterxml.jackson.annotation.JsonProperty
+import com.sympauthy.api.flow.util.CLAIM_HINT_DESCRIPTION
 import io.micronaut.serde.annotation.Serdeable
 import io.swagger.v3.oas.annotations.media.Schema
 
@@ -22,9 +24,10 @@ data class CollectableClaimResource(
     )
     val name: String,
     @get:Schema(
-        description = "Text to show the end-user under the claim, saying what is asked for where its name " +
-            "cannot, in the language the request asks for. Absent when no hint is defined for the claim."
+        name = "hint",
+        description = CLAIM_HINT_DESCRIPTION
     )
+    @get:JsonProperty("hint")
     val hint: String?,
     @get:Schema(
         description = "Data type of the claim's value.",

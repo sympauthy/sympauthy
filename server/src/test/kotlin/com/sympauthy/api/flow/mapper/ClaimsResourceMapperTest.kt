@@ -79,6 +79,10 @@ class ClaimsResourceMapperTest {
         every { displayMessageSource.getMessage(any<String>(), any<String>(), any<Locale>()) } answers {
             secondArg()
         }
+    }
+
+    @BeforeEach
+    fun defineNoHint() {
         every { displayMessageSource.getMessage(any<String>(), any<Locale>()) } returns Optional.empty()
     }
 
@@ -96,6 +100,21 @@ class ClaimsResourceMapperTest {
         ).claims!!.single()
 
         assertEquals("As written on your passport.", resource.hint)
+    }
+
+    @Test
+    fun `toResource - Carry no hint for a claim whose hint is blank`() {
+        every { displayMessageSource.getMessage("claims.given_name.hint", Locale.ENGLISH) } returns Optional.of(" ")
+
+        val resource = mapper.toResource(
+            collectableClaims = listOf(givenName),
+            collectedClaims = emptyList(),
+            providerUserInfoList = emptyList(),
+            cancelUrl = null,
+            locale = Locale.ENGLISH
+        ).claims!!.single()
+
+        assertNull(resource.hint)
     }
 
     @Test

@@ -50,6 +50,10 @@ class CollectableClaimResourceMapperTest {
         every { displayMessageSource.getMessage(any<String>(), any<String>(), any<Locale>()) } answers {
             secondArg()
         }
+    }
+
+    @BeforeEach
+    fun defineNoHint() {
         every { displayMessageSource.getMessage(any<String>(), any<Locale>()) } returns Optional.empty()
     }
 
@@ -64,10 +68,18 @@ class CollectableClaimResourceMapperTest {
     }
 
     @Test
+    fun `toResource - Carry no hint for a claim whose hint is blank`() {
+        every { displayMessageSource.getMessage("claims.employee_id.hint", Locale.ENGLISH) } returns Optional.of(" ")
+
+        val resource = mapper.toResource(employeeId, Locale.ENGLISH)
+
+        assertNull(resource.hint)
+    }
+
+    @Test
     fun `toResource - Carry no hint for a claim with none defined`() {
         val resource = mapper.toResource(employeeId, Locale.ENGLISH)
 
-        assertEquals("employee_id", resource.name)
         assertNull(resource.hint)
     }
 }

@@ -1940,8 +1940,8 @@ with no hint defined is answered without one.
 **Rationale:**
 
 A claim's name is already defined in the display messages, one copy per language. A hint written in
-the configuration would be in one language only, shown under a name in the person's, and a
-deployment would define a claim's text in two places. The name falls back to the identifier because
+the configuration would be in one language only, shown under a name in the person's, and a claim's
+text would be defined in two places. The name falls back to the identifier because
 a field needs a label to stand; a hint is optional on the page, and one repeating the identifier
 only adds noise under a field already labelled with it.
 

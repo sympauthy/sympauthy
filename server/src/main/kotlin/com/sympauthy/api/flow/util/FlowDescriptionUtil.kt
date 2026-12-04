@@ -109,3 +109,9 @@ const val STEP_URL_STATE_DESCRIPTION = "Every URL it holds that leads back into 
 const val STEP_CODE_LENGTH_DESCRIPTION = "Number of digits of the code the end-user enters, as " +
     "`advanced.validation-code.length` configures it. A code sent before the configuration changed keeps the " +
     "length it was sent with."
+
+/**
+ * The `hint` a claim the flow asks the end-user for carries.
+ */
+const val CLAIM_HINT_DESCRIPTION = "Text to show the end-user under the claim, saying what is asked for where " +
+    "its name cannot, in the language the request asks for. Absent when no hint is defined for the claim."
