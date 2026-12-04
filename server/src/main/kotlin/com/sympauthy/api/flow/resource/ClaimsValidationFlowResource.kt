@@ -2,6 +2,7 @@ package com.sympauthy.api.flow.resource
 
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.sympauthy.api.flow.util.STEP_CANCEL_URL_DESCRIPTION
+import com.sympauthy.api.flow.util.STEP_CODE_LENGTH_DESCRIPTION
 import com.sympauthy.api.flow.util.STEP_REDIRECT_URL_DESCRIPTION
 import com.sympauthy.api.flow.util.STEP_URL_STATE_DESCRIPTION
 import io.micronaut.serde.annotation.Serdeable
@@ -29,6 +30,14 @@ data class ClaimsValidationFlowResource(
     )
     @get:JsonProperty("code")
     val code: ValidationCodeResource? = null,
+
+    @get:Schema(
+        name = "code_length",
+        description = STEP_CODE_LENGTH_DESCRIPTION + " Absent when `redirect_url` is present.",
+        example = "6"
+    )
+    @get:JsonProperty("code_length")
+    val codeLength: Int? = null,
 
     @get:Schema(
         name = "cancel_url",

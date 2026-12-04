@@ -15,12 +15,15 @@ import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
 import com.sympauthy.business.user.model.User
+import com.sympauthy.business.validationcode.manager.ValidationCodeManager
+import com.sympauthy.business.validationcode.model.ValidationCode
 import com.sympauthy.business.validationcode.model.ValidationCodeMedia
 import com.sympauthy.security.StateAuthentication
 import io.micronaut.http.HttpStatus.BAD_REQUEST
 import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.impl.annotations.MockK
 import io.mockk.junit5.MockKExtension
 import io.mockk.just
@@ -40,6 +43,9 @@ class ClaimsValidationControllerTest {
     lateinit var claimValidationManager: InteractiveAuthFlowSessionClaimValidationManager
 
     @MockK
+    lateinit var validationCodeManager: ValidationCodeManager
+
+    @MockK
     lateinit var interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil
 
     @MockK
@@ -51,6 +57,7 @@ class ClaimsValidationControllerTest {
     private val controller by lazy {
         ClaimsValidationController(
             claimValidationManager,
+            validationCodeManager,
             interactiveAuthFlowSessionControllerUtil,
             resourceMapper,
             stepUriMapper
@@ -80,6 +87,35 @@ class ClaimsValidationControllerTest {
                     )
             }
         }
+
+    @Test
+    fun `getValidationCodeToCollectForMedia - Publishes the configured code length beside the code`() = runTest {
+        val validationCode = mockk<ValidationCode>()
+        val resource = ClaimsValidationFlowResource(media = "email")
+        coEvery {
+            interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithUserThenRunAndRedirect<
+                ClaimsValidationFlowResource, ClaimsValidationFlowResource
+                >(eq("encoded-state"), any(), any(), any(), any())
+        } coAnswers {
+            val run = arg<suspend (OnGoingInteractiveFlowSession, InteractiveFlow, User) ->
+            ClaimsValidationFlowResource?>(2)
+            run(session, flow, user)!!
+        }
+        coEvery {
+            claimValidationManager.getOrSendValidationCode(session, user, ValidationCodeMedia.EMAIL)
+        } returns validationCode
+        every { validationCodeManager.validationCodeLength } returns 8
+        coEvery { stepUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
+        every { resourceMapper.toFlowResource(validationCode, codeLength = 8, cancelUrl = null) } returns resource
+
+        val result = controller.getValidationCodeToCollectForMedia(
+            StateAuthentication("encoded-state"),
+            observedRequestOf(),
+            "email"
+        )
+
+        assertEquals(resource, result)
+    }
 
     @Test
     fun `validate - Validates the code through the media named`() = runTest {

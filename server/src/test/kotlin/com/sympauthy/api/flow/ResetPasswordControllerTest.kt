@@ -14,6 +14,7 @@ import com.sympauthy.business.flow.reset.manager.InteractiveFlowSessionPasswordR
 import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.password.model.PasswordRule
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
+import com.sympauthy.business.validationcode.manager.ValidationCodeManager
 import com.sympauthy.security.StateAuthentication
 import io.mockk.coEvery
 import io.mockk.every
@@ -29,6 +30,7 @@ import java.net.URI
 import java.time.LocalDateTime
 import java.util.*
 import com.sympauthy.api.flow.resource.ResetPasswordChoiceFlowResource as Choice
+import com.sympauthy.api.flow.resource.ResetPasswordValidationFlowResource as Validation
 
 @ExtendWith(MockKExtension::class)
 class ResetPasswordControllerTest {
@@ -46,6 +48,9 @@ class ResetPasswordControllerTest {
     lateinit var passwordManager: PasswordManager
 
     @MockK
+    lateinit var validationCodeManager: ValidationCodeManager
+
+    @MockK
     lateinit var collectableClaimResourceMapper: CollectableClaimResourceMapper
 
     @MockK
@@ -56,7 +61,7 @@ class ResetPasswordControllerTest {
 
     private val controller by lazy {
         ResetPasswordController(
-            claimManager, passwordResetFlowManager, passwordResetManager, passwordManager,
+            claimManager, passwordResetFlowManager, passwordResetManager, passwordManager, validationCodeManager,
             collectableClaimResourceMapper, PasswordRuleResourceMapper(), stepUriMapper,
             interactiveAuthFlowSessionControllerUtil
         )
@@ -67,15 +72,15 @@ class ResetPasswordControllerTest {
     private val flow = mockk<InteractiveFlow>()
     private val redirectUri = URI.create("https://flow.example.com/reset/code?state=encoded-state")
 
-    private fun givenTheStepAnswered() {
+    private inline fun <reified R : Any> givenTheStepAnswered() {
         every { passwordResetFlowManager.checkOffered(flow) } returns Unit
         coEvery {
             interactiveAuthFlowSessionControllerUtil
-                .fetchOnGoingSessionThenRunAndRedirect<Choice, Choice>(eq("encoded-state"), any(), any(), any(), any())
+                .fetchOnGoingSessionThenRunAndRedirect<R, R>(eq("encoded-state"), any(), any(), any(), any())
         } coAnswers {
-            val run = arg<suspend (OnGoingInteractiveFlowSession, InteractiveFlow) -> Choice?>(2)
-            val mapRedirectUriToResource = arg<suspend (URI) -> Choice>(3)
-            val mapResultToResource = arg<suspend (Choice) -> Choice>(4)
+            val run = arg<suspend (OnGoingInteractiveFlowSession, InteractiveFlow) -> R?>(2)
+            val mapRedirectUriToResource = arg<suspend (URI) -> R>(3)
+            val mapResultToResource = arg<suspend (R) -> R>(4)
             run(session, flow)?.let { mapResultToResource(it) } ?: mapRedirectUriToResource(redirectUri)
         }
     }
@@ -90,7 +95,7 @@ class ResetPasswordControllerTest {
 
     @Test
     fun `getChoiceConfiguration - Publishes the password rules once a code proved the account`() = runTest {
-        givenTheStepAnswered()
+        givenTheStepAnswered<Choice>()
         every { session.userId } returns userId
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset(LocalDateTime.now())
         every { passwordManager.getPasswordRules() } returns
@@ -112,12 +117,43 @@ class ResetPasswordControllerTest {
     @Test
     fun `getChoiceConfiguration - Publishes no rule beside the redirect before a code proved the account`() =
         runTest {
-            givenTheStepAnswered()
+            givenTheStepAnswered<Choice>()
             coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset(codeProvenDate = null)
 
             val result = controller.getChoiceConfiguration(StateAuthentication("encoded-state"), observedRequestOf())
 
             assertEquals(redirectUri.toString(), result.redirectUrl)
             assertNull(result.passwordRules)
+        }
+
+    @Test
+    fun `getValidationConfiguration - Publishes the configured code length beside the login`() = runTest {
+        givenTheStepAnswered<Validation>()
+        every { session.userId } returns null
+        every { session.purposes } returns emptyList()
+        val passwordReset = reset(codeProvenDate = null)
+        coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns passwordReset
+        every { passwordResetFlowManager.getResendDate(passwordReset) } returns null
+        every { validationCodeManager.validationCodeLength } returns 8
+        coEvery { stepUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
+
+        val result = controller.getValidationConfiguration(StateAuthentication("encoded-state"), observedRequestOf())
+
+        assertEquals("ada@example.com", result.login)
+        assertEquals(8, result.codeLength)
+        assertNull(result.redirectUrl)
+    }
+
+    @Test
+    fun `getValidationConfiguration - Publishes no code length beside the redirect when no reset was asked for`() =
+        runTest {
+            givenTheStepAnswered<Validation>()
+            coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns null
+
+            val result =
+                controller.getValidationConfiguration(StateAuthentication("encoded-state"), observedRequestOf())
+
+            assertEquals(redirectUri.toString(), result.redirectUrl)
+            assertNull(result.codeLength)
         }
 }

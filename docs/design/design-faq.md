@@ -1898,6 +1898,34 @@ bounds it, and what makes a guess cheap is that attempts are [not
 limited](security.md#what-this-document-does-not-settle). A limit on those answers one code and
 several alike, and refuses nobody the code they are holding.
 
+### How does a page learn how many digits a validation code has?
+
+**Decision:** Both steps a validation code is typed on, the claims validation step and the reset's
+code step, publish `code_length` at the top level of the step, holding the length
+`advanced.validation-code.length` configures.
+
+**Options considered:**
+
+- **`length` on the claims validation step's `code`.**
+- **The length of the code the session holds.**
+- **A rule entry with a code, a type and a value**, as `password_rules` publishes.
+- **A field of the step, holding the configured length** — what was chosen.
+
+**Rationale:**
+
+The reset's code step has no code object, so a `length` on the claims validation step's `code` would
+have left it needing a field of its own or a new object anyway; one name in one place serves both.
+The reset's code step is the same whether or not a user holds the login and whether or not a code
+was sent, so it can publish nothing only a sent code would give, and the claims validation step
+publishing the same value keeps the two alike. A list of rules lets a page draw one whose code it
+does not know yet by its type, but a page cannot draw boxes for a length it does not know, and the
+length is the shape of the input rather than a rule a value is checked against.
+
+What the configured length costs is a restart with another length while a code is outstanding. The
+step publishes the new length at once while the code already sent has the old one, so the boxes do
+not fit it until the person asks for a new code; a page drawn before the restart keeps boxes that a
+code asked for after it does not fit, until the page reads the step again.
+
 ---
 
 ## Where a request came from

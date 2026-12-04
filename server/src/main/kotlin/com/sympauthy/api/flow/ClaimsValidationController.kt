@@ -21,6 +21,7 @@ import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionClaimValidationManager
 import com.sympauthy.business.securitycontext.model.ObservedRequest
+import com.sympauthy.business.validationcode.manager.ValidationCodeManager
 import com.sympauthy.business.validationcode.model.ValidationCodeMedia
 import com.sympauthy.platform.util.enumValueOfWireNameOrNull
 import com.sympauthy.platform.util.wireName
@@ -44,6 +45,7 @@ import jakarta.inject.Inject
 @Controller("$FLOW_SURFACE/claims/validation")
 class ClaimsValidationController(
     @Inject private val claimValidationManager: InteractiveAuthFlowSessionClaimValidationManager,
+    @Inject private val validationCodeManager: ValidationCodeManager,
     @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil,
     @Inject private val resourceMapper: ClaimsValidationFlowResultResourceMapper,
     @Inject private val stepUriMapper: InteractiveFlowStepUriMapper
@@ -92,6 +94,7 @@ class ClaimsValidationController(
                 )?.let {
                     resourceMapper.toFlowResource(
                         validationCode = it,
+                        codeLength = validationCodeManager.validationCodeLength,
                         cancelUrl = stepUriMapper.getCancelUriOrNull(session, authentication.stateOrNull)?.toString()
                     )
                 }

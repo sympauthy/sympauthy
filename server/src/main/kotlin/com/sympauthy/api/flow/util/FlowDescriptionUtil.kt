@@ -101,3 +101,11 @@ const val STEP_CANCEL_URL_DESCRIPTION = "URL leaving the flow, for the page to n
  */
 const val STEP_URL_STATE_DESCRIPTION = "Every URL it holds that leads back into the flow already carries " +
     "the `state` query parameter."
+
+/**
+ * The `code_length` a step the end-user enters a validation code on carries. Each step appends that it is absent
+ * beside `redirect_url`.
+ */
+const val STEP_CODE_LENGTH_DESCRIPTION = "Number of digits of the code the end-user enters, as " +
+    "`advanced.validation-code.length` configures it. A code sent before the configuration changed keeps the " +
+    "length it was sent with."
