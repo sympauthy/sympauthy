@@ -56,7 +56,7 @@ class InvitationProposedClaimFeatureIT : AbstractSympauthyIT() {
 
                 val collected = flowApi.collectClaims(mutableMapOf("given_name" to SUBMITTED)).block()?.redirectUrl
                 assertTrue(
-                    collected != null && !collected.startsWith(registry.frontendUrl()),
+                    collected?.startsWith(registry.redirectUri()) == true,
                     "the flow should complete once the name is answered, was: $collected",
                 )
             }
@@ -72,11 +72,16 @@ class InvitationProposedClaimFeatureIT : AbstractSympauthyIT() {
         }
     }
 
-    /** The state an authorization request redeeming the configured invitation is answered with. */
+    /**
+     * The state an authorization request redeeming the configured invitation and asking for [SCOPES] is
+     * answered with. Without `profile`, the person consents to no scope the name is collected on, and the
+     * invitation neither proposes nor writes it.
+     */
     private fun authorizeWithInvitation(sympauthy: SympauthyContainer, registry: InteractiveFlowRegistry): String {
         val token = sympauthy.getBootstrapInvitationToken(INVITATION_ID)
+        val params = mapOf("invitation_token" to token, "scope" to SCOPES.joinToString(" "))
         return withFlowClient(sympauthy) { flow ->
-            internalState(flow.get(authorizeUrl(sympauthy, registry, mapOf("invitation_token" to token))))
+            internalState(flow.get(authorizeUrl(sympauthy, registry, params)))
         }
     }
 
