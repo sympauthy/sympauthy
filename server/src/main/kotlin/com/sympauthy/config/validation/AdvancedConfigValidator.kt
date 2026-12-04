@@ -324,7 +324,7 @@ class AdvancedConfigValidator {
             }
         }
 
-        if (parsed.saltLength != null && (parsed.saltLength <= 0 && parsed.saltLength % 8 != 0)) {
+        if (parsed.saltLength != null && (parsed.saltLength <= 0 || parsed.saltLength % 8 != 0)) {
             subCtx.addError(
                 configExceptionOf("$configKeyPrefix.salt-length", "config.advanced.hash.invalid_salt_length")
             )

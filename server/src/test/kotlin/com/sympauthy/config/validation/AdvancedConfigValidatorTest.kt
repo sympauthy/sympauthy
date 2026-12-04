@@ -330,6 +330,46 @@ class AdvancedConfigValidatorTest {
         )
     }
 
+    @Test
+    fun `validate - Keep the salt length in bytes`() {
+        val ctx = ConfigParsingContext()
+
+        val config = validator.validate(ctx, parsedConfig(saltLength = 128, invitationSaltLength = 64))
+
+        assertNotNull(config)
+        assertEquals(16, config!!.hashConfig.saltLengthInBytes)
+        assertEquals(8, config.invitationConfig.hashConfig.saltLengthInBytes)
+    }
+
+    @Test
+    fun `validate - Refuse a salt length that is not greater than zero`() {
+        listOf(0, -8).forEach { saltLength ->
+            val ctx = ConfigParsingContext()
+
+            val config = validator.validate(ctx, parsedConfig(saltLength = saltLength))
+
+            assertNull(config, "salt length $saltLength")
+            assertEquals(
+                listOf("advanced.hash.salt-length" to "config.advanced.hash.invalid_salt_length"),
+                ctx.errors.map { it.key to it.messageId },
+                "salt length $saltLength"
+            )
+        }
+    }
+
+    @Test
+    fun `validate - Refuse a salt length that is not a whole number of bytes`() {
+        val ctx = ConfigParsingContext()
+
+        val config = validator.validate(ctx, parsedConfig(invitationSaltLength = 12))
+
+        assertNull(config)
+        assertEquals(
+            listOf("advanced.invitation.hash.salt-length" to "config.advanced.hash.invalid_salt_length"),
+            ctx.errors.map { it.key to it.messageId }
+        )
+    }
+
     private fun parsedConfig(
         pagination: ParsedPaginationConfig = ParsedPaginationConfig(20, 100),
         autoDetect: Boolean = false,
@@ -341,13 +381,15 @@ class AdvancedConfigValidatorTest {
         invitationDefaultExpiration: Duration = Duration.ofDays(7),
         invitationMaxExpiration: Duration = Duration.ofDays(30),
         validationCodeExpiration: Duration = Duration.ofMinutes(10),
-        queue: ParsedQueueConfig = shippedQueue
+        queue: ParsedQueueConfig = shippedQueue,
+        saltLength: Int = 256,
+        invitationSaltLength: Int = 256
     ): ParsedAdvancedConfig {
         val hash = ParsedHashConfig(
             costParameter = 16_384,
             blockSize = 8,
             parallelizationParameter = 1,
-            saltLength = 256,
+            saltLength = saltLength,
             keyLength = 32
         )
         return ParsedAdvancedConfig(
@@ -360,7 +402,7 @@ class AdvancedConfigValidatorTest {
                 tokenLength = 32,
                 defaultExpiration = invitationDefaultExpiration,
                 maxExpiration = invitationMaxExpiration,
-                hash = hash
+                hash = hash.copy(saltLength = invitationSaltLength)
             ),
             validationCode = ParsedValidationCodeConfig(
                 expiration = validationCodeExpiration,
