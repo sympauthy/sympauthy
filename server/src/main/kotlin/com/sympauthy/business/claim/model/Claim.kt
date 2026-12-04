@@ -153,6 +153,14 @@ sealed class EnabledClaim(
      */
     val collectedInFlow: Boolean get() = !generated && acl.collectedInFlow != null
 
+    /**
+     * Whether the flow collects this claim on a scope the person consents to: its [ClaimAcl.collectedInFlow]
+     * door opens on consent. Like [collectedInFlow], it says the door could, and never that it does for a given
+     * person.
+     */
+    val collectedInFlowOnConsent: Boolean
+        get() = collectedInFlow && acl.collectedInFlow?.consentedScopes?.isNotEmpty() == true
+
     override fun isPublishedIn(place: ClaimPublicationPlace): Boolean = place in publishedIn
 
     /**

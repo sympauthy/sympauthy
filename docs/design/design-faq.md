@@ -1356,6 +1356,36 @@ Marking the value verified would have the server assert it verified an address i
 The creator choosing a value proves nothing about who controls it; what proves that is
 [the claim's validation](claims.md#a-value-and-what-is-known-about-it).
 
+### What becomes of a value an invitation pre-assigns without locking it?
+
+**Decision:** Where the flow collects the claim on a scope the person consents to, the value is
+proposed on the claims step rather than written, and the account holds what the person submits
+there. Any other claim is written when the sign-up creates the account. Where a provider the person
+signed up with asserts a value too, the provider's is the one suggested.
+
+**Options considered:**
+
+- **Written when the account is created, and shown editable on the claims step** — what an unlocked
+  value did before.
+- **Every unlocked value proposed** — an application's claim and an identifier claim too.
+- **The invitation's value suggested over a provider's** — the inviter's word over an assertion.
+
+**Rationale:**
+
+A value written when the account is created is stored before the person sees it, on a scope they
+may not have consented to, and the claims step shows it only while a required claim is still
+missing — so an invitation filling every required claim had its values written unseen. The scope
+the claim is collected on is the person's to agree to, and a value for it is theirs to give, so
+the flow holds the step until they answer.
+
+An application's claim has no consent to ask and is never collected from the person, so there is
+nothing for them to confirm. An identifier claim is never listed on the claims step, and proposing
+one at sign-up is a decision of its own.
+
+A provider's value is one the person keeps up to date themselves; the invitation's is one the
+inviter happened to know when they wrote it. A lock is what makes the inviter's word win, and it is
+chosen per claim for exactly that.
+
 ### What form does a claim's value take once it leaves this server?
 
 **Decision:** The type the deployment declared. `ClaimDataType.typeClass` is the type a validated

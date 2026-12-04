@@ -5,6 +5,7 @@ import com.sympauthy.api.flow.resource.ClaimsFlowResource
 import com.sympauthy.business.claim.model.CollectedClaim
 import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.invitation.model.LockedClaim
+import com.sympauthy.business.invitation.model.ProposedClaim
 import com.sympauthy.business.provider.model.ProviderUserInfo
 import com.sympauthy.platform.server.DisplayMessages
 import com.sympauthy.platform.util.wireName
@@ -25,10 +26,12 @@ class ClaimsResourceMapper(
         providerUserInfoList: List<ProviderUserInfo>,
         cancelUrl: String?,
         locale: Locale,
-        lockedClaims: List<LockedClaim> = emptyList()
+        lockedClaims: List<LockedClaim> = emptyList(),
+        proposedClaims: List<ProposedClaim> = emptyList()
     ): ClaimsFlowResource {
         val collectedByClaimId = collectedClaims.associateBy { it.claim.id }
         val lockedClaimIds = lockedClaims.map { it.claim.id }.toSet()
+        val proposedValueByClaimId = proposedClaims.associate { it.claim.id to it.value }
         val sortedProviderUserInfoList = providerUserInfoList.sortedByDescending { it.changeDate }
         return ClaimsFlowResource(
             claims = collectableClaims.map { claim ->
@@ -37,6 +40,7 @@ class ClaimsResourceMapper(
                     collectedClaim = collectedByClaimId[claim.id],
                     sortedProviderUserInfoList = sortedProviderUserInfoList,
                     locked = claim.id in lockedClaimIds,
+                    proposedValue = proposedValueByClaimId[claim.id],
                     locale = locale
                 )
             },
@@ -55,13 +59,16 @@ class ClaimsResourceMapper(
         collectedClaim: CollectedClaim?,
         sortedProviderUserInfoList: List<ProviderUserInfo>,
         locked: Boolean,
+        proposedValue: Any?,
         locale: Locale
     ): ClaimValueResource {
         // A locked claim holds the invitation's value, so a provider's is no default the end-user could take.
+        // Otherwise a provider's value wins over the one the invitation proposes, as docs/design/claims.md has it.
         val suggestedValue = if (locked) {
             null
         } else {
             sortedProviderUserInfoList.firstNotNullOfOrNull { it.userInfo.getClaimValueOrNull(claim) }
+                ?: proposedValue
         }
         return ClaimValueResource(
             id = claim.id,

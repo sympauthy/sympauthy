@@ -8,10 +8,12 @@ import com.sympauthy.business.claim.model.CollectedClaimUpdate
 import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.invitation.model.LockedClaim
+import com.sympauthy.business.invitation.model.ProposedClaim
 import com.sympauthy.exception.LocalizedException
 import io.micronaut.http.HttpStatus.BAD_REQUEST
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
+import java.util.*
 
 @Singleton
 class CollectedClaimUpdateMapper(
@@ -36,10 +38,15 @@ class CollectedClaimUpdateMapper(
      * one value with the locked one, as [CollectedClaimManager.areOneValue] decides, fails under
      * `flow.claims.locked`. A value the lock accepts — that one value, or none — answers no update, since the
      * account holds the invitation's value for that claim rather than the one submitted.
+     *
+     * A claim of [proposedClaims] the [values] leave out answers an update holding no value: the end-user was
+     * shown the proposal and submitted nothing for it, which is the answer a blank value gives. [proposedClaims]
+     * holds only the proposals not answered yet, so a claim already answered and left out is left as it is.
      */
     fun toUpdates(
         values: Map<String, Any?>,
-        lockedClaims: List<LockedClaim> = emptyList()
+        lockedClaims: List<LockedClaim> = emptyList(),
+        proposedClaims: List<ProposedClaim> = emptyList()
     ): List<CollectedClaimUpdate> {
         val lockedClaimsByClaim = lockedClaims.associateBy { it.claim }
         val claimUpdates = ArrayList<CollectedClaimUpdate>(values.size)
@@ -73,6 +80,9 @@ class CollectedClaimUpdateMapper(
                 descriptionId = "description.flow.claims.invalid",
                 propertyErrors = exceptionByClaimMap.mapKeys { (claim, _) -> claim.id }
             )
+        }
+        proposedClaims.filter { it.claim.id !in values }.forEach {
+            claimUpdates.add(CollectedClaimUpdate(claim = it.claim, value = Optional.empty()))
         }
         return claimUpdates
     }

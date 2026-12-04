@@ -14,6 +14,7 @@ import com.sympauthy.business.invitation.model.Invitation
 import com.sympauthy.business.invitation.model.InvitationCreatedBy
 import com.sympauthy.business.invitation.model.InvitationStatus
 import com.sympauthy.business.invitation.model.LockedClaim
+import com.sympauthy.business.invitation.model.ProposedClaim
 import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.business.user.model.User
 import com.sympauthy.config.model.AdvancedConfig
@@ -311,21 +312,19 @@ class InvitationManager(
      * provisional as the account they land on, and [consumeInvitation] spends the invitation only when the
      * session completes, for the reason `docs/design/provisional-user.md` gives.
      *
-     * The claims written are the ones [getClaimValues] answers.
+     * The claims written are the ones [partitionClaimValues] does not propose: a proposed one is written by the
+     * claims step, from what the person submits there.
      */
     suspend fun applyInvitationClaims(invitation: Invitation, user: User) {
-        val claimUpdates = getClaimValues(invitation, invitation.claims?.keys.orEmpty()).mapNotNull { (claim, value) ->
-            if (value == null) {
-                logger.debug {
-                    "Invitation ${invitation.id} carries a value for ${claim.id} that the claim no longer " +
-                        "accepts. It is left alone."
-                }
-                return@mapNotNull null
+        val (writtenClaimValues, proposedClaimValues) = partitionClaimValues(invitation)
+        (writtenClaimValues + proposedClaimValues).filterValues { it == null }.keys.forEach { claim ->
+            logger.debug {
+                "Invitation ${invitation.id} carries a value for ${claim.id} that the claim no longer " +
+                    "accepts. It is left alone."
             }
-            CollectedClaimUpdate(
-                claim = claim,
-                value = Optional.of(value)
-            )
+        }
+        val claimUpdates = writtenClaimValues.mapNotNull { (claim, value) ->
+            value?.let { CollectedClaimUpdate(claim = claim, value = Optional.of(it)) }
         }
         if (claimUpdates.isNotEmpty()) {
             collectedClaimManager.update(user = user, updates = claimUpdates)
@@ -342,6 +341,48 @@ class InvitationManager(
         return getClaimValues(invitation, invitation.lockedClaims).mapNotNull { (claim, value) ->
             value?.let { LockedClaim(claim = claim, value = it) }
         }
+    }
+
+    /**
+     * The claims the [invitation] proposes rather than writes, each with the value the person is offered for it,
+     * as [isProposed] tells them apart.
+     *
+     * A proposal reaches only a value the account would have received: a claim whose value [applyInvitationClaims]
+     * would leave alone is not proposed either.
+     */
+    fun getProposedClaims(invitation: Invitation): List<ProposedClaim> {
+        return partitionClaimValues(invitation).second.mapNotNull { (claim, value) ->
+            value?.let { ProposedClaim(claim = claim, value = it) }
+        }
+    }
+
+    /**
+     * The values the [invitation] pre-assigns, as [getClaimValues] answers them, split in two: first the ones
+     * written onto the account, then the ones the invitation proposes instead, as [isProposed] tells them apart.
+     */
+    private fun partitionClaimValues(
+        invitation: Invitation
+    ): Pair<Map<EnabledClaim, Any?>, Map<EnabledClaim, Any?>> {
+        val identifierClaims = claimManager.listIdentifierClaims().toSet()
+        val (written, proposed) = getClaimValues(invitation, invitation.claims?.keys.orEmpty()).entries
+            .partition { !isProposed(invitation, it.key, identifierClaims) }
+        return written.associate { it.toPair() } to proposed.associate { it.toPair() }
+    }
+
+    /**
+     * Whether the [invitation] proposes its value for [claim] to the person rather than writing it onto the
+     * account: the flow collects [claim] on a scope the person consents to, the [invitation] does not lock it,
+     * and it is none of the [identifierClaims], which the claims step never lists.
+     *
+     * A value the person consents to give is theirs to confirm, so it is shown to them before it is written;
+     * `docs/design/claims.md` holds the rule.
+     */
+    private fun isProposed(
+        invitation: Invitation,
+        claim: EnabledClaim,
+        identifierClaims: Set<EnabledClaim>
+    ): Boolean {
+        return claim.collectedInFlowOnConsent && claim.id !in invitation.lockedClaims && claim !in identifierClaims
     }
 
     /**

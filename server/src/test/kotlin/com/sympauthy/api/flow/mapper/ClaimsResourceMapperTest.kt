@@ -7,6 +7,7 @@ import com.sympauthy.business.claim.model.ClaimPublicationPlace
 import com.sympauthy.business.claim.model.CollectedClaim
 import com.sympauthy.business.claim.model.PersonalClaim
 import com.sympauthy.business.invitation.model.LockedClaim
+import com.sympauthy.business.invitation.model.ProposedClaim
 import com.sympauthy.business.provider.model.ProviderUserInfo
 import com.sympauthy.business.provider.model.RawProviderClaims
 import io.micronaut.context.MessageSource
@@ -159,5 +160,35 @@ class ClaimsResourceMapperTest {
         assertTrue(resource.locked)
         assertEquals("Jane", resource.value)
         assertNull(resource.suggestedValue)
+    }
+
+    @Test
+    fun `toResource - Offer what the invitation proposes where no provider asserts a value`() {
+        val resource = mapper.toResource(
+            collectableClaims = listOf(givenName),
+            collectedClaims = emptyList(),
+            providerUserInfoList = emptyList(),
+            cancelUrl = null,
+            locale = Locale.ENGLISH,
+            proposedClaims = listOf(ProposedClaim(claim = givenName, value = "Jane"))
+        ).claims!!.single()
+
+        assertFalse(resource.collected)
+        assertNull(resource.value)
+        assertEquals("Jane", resource.suggestedValue)
+    }
+
+    @Test
+    fun `toResource - Offer what a provider asserts over what the invitation proposes`() {
+        val resource = mapper.toResource(
+            collectableClaims = listOf(givenName),
+            collectedClaims = emptyList(),
+            providerUserInfoList = listOf(provider),
+            cancelUrl = null,
+            locale = Locale.ENGLISH,
+            proposedClaims = listOf(ProposedClaim(claim = givenName, value = "Jane"))
+        ).claims!!.single()
+
+        assertEquals("J.", resource.suggestedValue)
     }
 }

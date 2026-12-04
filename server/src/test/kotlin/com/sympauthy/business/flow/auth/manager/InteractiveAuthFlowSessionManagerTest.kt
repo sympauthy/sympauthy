@@ -14,6 +14,7 @@ import com.sympauthy.business.client.model.Client
 import com.sympauthy.business.client.model.GrantType
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.businessExceptionOf
+import com.sympauthy.business.flow.auth.model.SessionInvitationClaims
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowSessionOAuth2
 import com.sympauthy.business.flow.model.NonInteractiveAuthorizationFlow
@@ -22,6 +23,7 @@ import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Ma
 import com.sympauthy.business.invitation.manager.InvitationManager
 import com.sympauthy.business.invitation.model.Invitation
 import com.sympauthy.business.invitation.model.LockedClaim
+import com.sympauthy.business.invitation.model.ProposedClaim
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode
 import com.sympauthy.business.scope.manager.ScopeManager
 import com.sympauthy.business.scope.model.EnabledScope
@@ -1394,14 +1396,33 @@ class InteractiveAuthFlowSessionManagerTest {
 
     private fun claimOf(claimId: String) = mockk<EnabledClaim> { every { id } returns claimId }
 
-    /** An authorization started with an invitation locking [lockedEmail]. */
-    private fun invitedLockingEmail(session: OnGoingInteractiveFlowSession, lockedEmail: LockedClaim) {
+    /**
+     * An authorization started with an invitation locking [lockedEmail]. Its [proposedClaims] are stubbed only
+     * when given, since only a session holding the account it signed up reads them.
+     */
+    private fun invitedLockingEmail(
+        session: OnGoingInteractiveFlowSession,
+        lockedEmail: LockedClaim,
+        proposedClaims: List<ProposedClaim>? = null
+    ) {
+        val oauth2 = invited(lockedClaims = listOf(lockedEmail), proposedClaims = proposedClaims)
+        coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
+    }
+
+    /**
+     * The OAuth2 record of an authorization started with an invitation locking [lockedClaims] and proposing
+     * [proposedClaims], stubbed only when given.
+     */
+    private fun invited(
+        lockedClaims: List<LockedClaim>,
+        proposedClaims: List<ProposedClaim>? = null
+    ): InteractiveFlowSessionOAuth2 {
         val invitationId = UUID.randomUUID()
         val invitation = mockk<Invitation>()
-        coEvery { oauth2Manager.fetchOAuth2(session) } returns
-            mockk<InteractiveFlowSessionOAuth2> { every { this@mockk.invitationId } returns invitationId }
         coEvery { invitationManager.findById(invitationId) } returns invitation
-        every { invitationManager.getLockedClaims(invitation) } returns listOf(lockedEmail)
+        every { invitationManager.getLockedClaims(invitation) } returns lockedClaims
+        proposedClaims?.let { every { invitationManager.getProposedClaims(invitation) } returns it }
+        return mockk { every { this@mockk.invitationId } returns invitationId }
     }
 
     /** A session holding the account [userId], or none; whether it signed that account up is read only then. */
@@ -1437,7 +1458,7 @@ class InteractiveAuthFlowSessionManagerTest {
         val session = session(userId = userId, signedUp = true)
         val email = claimOf("email")
         val lockedEmail = LockedClaim(claim = email, value = "jane@enterprise.com")
-        invitedLockingEmail(session, lockedEmail)
+        invitedLockingEmail(session, lockedEmail, proposedClaims = emptyList())
         val held = mockk<CollectedClaim> {
             every { claim } returns email
             every { value } returns "Jane@Enterprise.com"
@@ -1454,7 +1475,7 @@ class InteractiveAuthFlowSessionManagerTest {
         val session = session(userId = userId, signedUp = true)
         val email = claimOf("email")
         val lockedEmail = LockedClaim(claim = email, value = "jane@enterprise.com")
-        invitedLockingEmail(session, lockedEmail)
+        invitedLockingEmail(session, lockedEmail, proposedClaims = emptyList())
         val held = mockk<CollectedClaim> {
             every { claim } returns email
             every { value } returns "jane.doe@gmail.com"
@@ -1468,9 +1489,10 @@ class InteractiveAuthFlowSessionManagerTest {
     @Test
     fun `listLockedClaims - Locks nothing on a session that signed in to an existing account`() = runTest {
         val session = session(userId = UUID.randomUUID(), signedUp = false)
+        coEvery { oauth2Manager.fetchOAuth2(session) } returns mockk()
 
         assertEquals(emptyList<LockedClaim>(), manager.listLockedClaims(session, listOf(mockk())))
-        coVerify(exactly = 0) { oauth2Manager.fetchOAuth2(any()) }
+        coVerify(exactly = 0) { invitationManager.findById(any()) }
     }
 
     @Test
@@ -1480,5 +1502,77 @@ class InteractiveAuthFlowSessionManagerTest {
             mockk<InteractiveFlowSessionOAuth2> { every { invitationId } returns null }
 
         assertEquals(emptyList<LockedClaim>(), manager.listLockedClaims(session, listOf(mockk())))
+    }
+
+    @Test
+    fun `listInvitationClaims - Proposes the claims of the invitation to the account this session signed up`() =
+        runTest {
+            val userId = UUID.randomUUID()
+            val session = session(userId = userId, signedUp = true)
+            val givenName = claimOf("given_name")
+            val proposedGivenName = ProposedClaim(claim = givenName, value = "Jane")
+            val oauth2 = invited(lockedClaims = emptyList(), proposedClaims = listOf(proposedGivenName))
+            coEvery { collectedClaimManager.findByUserIdAndClaims(userId, listOf(givenName)) } returns emptyList()
+
+            val invitationClaims = manager.listInvitationClaims(session, oauth2, listOf(givenName))
+
+            assertEquals(SessionInvitationClaims(emptyList(), listOf(proposedGivenName)), invitationClaims)
+        }
+
+    @Test
+    fun `listInvitationClaims - Stops proposing a claim the account holds a row for, even without a value`() =
+        runTest {
+            val userId = UUID.randomUUID()
+            val session = session(userId = userId, signedUp = true)
+            val givenName = claimOf("given_name")
+            val oauth2 = invited(lockedClaims = emptyList(), proposedClaims = listOf(ProposedClaim(givenName, "Jane")))
+            val answered = mockk<CollectedClaim> { every { claim } returns givenName }
+            coEvery { collectedClaimManager.findByUserIdAndClaims(userId, listOf(givenName)) } returns listOf(answered)
+
+            val invitationClaims = manager.listInvitationClaims(session, oauth2, listOf(givenName))
+
+            assertEquals(SessionInvitationClaims.NONE, invitationClaims)
+        }
+
+    @Test
+    fun `listInvitationClaims - Answers only the claims it is asked about`() = runTest {
+        val session = session(userId = UUID.randomUUID(), signedUp = true)
+        val oauth2 = invited(
+            lockedClaims = emptyList(),
+            proposedClaims = listOf(ProposedClaim(claim = claimOf("given_name"), value = "Jane"))
+        )
+
+        val invitationClaims = manager.listInvitationClaims(session, oauth2, listOf(claimOf("family_name")))
+
+        assertEquals(SessionInvitationClaims.NONE, invitationClaims)
+        coVerify(exactly = 0) { collectedClaimManager.findByUserIdAndClaims(any(), any()) }
+    }
+
+    @Test
+    fun `listInvitationClaims - Proposes nothing while no account is on the session`() = runTest {
+        val session = session(userId = null)
+        val email = claimOf("email")
+        val lockedEmail = LockedClaim(claim = email, value = "jane@enterprise.com")
+        val oauth2 = invited(lockedClaims = listOf(lockedEmail))
+
+        val invitationClaims = manager.listInvitationClaims(session, oauth2, listOf(email))
+
+        assertEquals(SessionInvitationClaims(listOf(lockedEmail), emptyList()), invitationClaims)
+    }
+
+    @Test
+    fun `listInvitationClaims - Answers nothing on a session that signed in to an existing account`() = runTest {
+        val session = session(userId = UUID.randomUUID(), signedUp = false)
+
+        assertEquals(SessionInvitationClaims.NONE, manager.listInvitationClaims(session, mockk(), listOf(mockk())))
+        coVerify(exactly = 0) { invitationManager.findById(any()) }
+    }
+
+    @Test
+    fun `listInvitationClaims - Answers nothing on a session started without an invitation`() = runTest {
+        val session = session(userId = UUID.randomUUID(), signedUp = true)
+        val oauth2 = mockk<InteractiveFlowSessionOAuth2> { every { invitationId } returns null }
+
+        assertEquals(SessionInvitationClaims.NONE, manager.listInvitationClaims(session, oauth2, listOf(mockk())))
     }
 }
