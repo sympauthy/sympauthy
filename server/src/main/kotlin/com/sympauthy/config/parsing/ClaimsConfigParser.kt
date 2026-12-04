@@ -243,8 +243,8 @@ class ClaimsConfigParser(
      * the type of the claim naming it, so the same template can convert for one type and fail for
      * another.
      *
-     * An entry of a [LOCALE] claim is held in its canonical case, which is the case a value submitted
-     * for the claim is cleaned to before it is compared against them.
+     * An entry of a [LOCALE] claim is held as its canonical tag, which is what a value submitted for the
+     * claim is cleaned to before it is compared against them.
      */
     internal fun parseAllowedValues(
         ctx: ConfigParsingContext,
@@ -270,7 +270,7 @@ class ClaimsConfigParser(
     }
 
     /**
-     * The BCP 47 language tag [value] spells, in its canonical case, or throws
+     * The BCP 47 language tag [value] spells, in its canonical form, or throws
      * `config.claim.allowed_values.invalid_locale` against [key] where it spells none: a language nobody
      * could pick, offered by the list the flow draws from the claim.
      */

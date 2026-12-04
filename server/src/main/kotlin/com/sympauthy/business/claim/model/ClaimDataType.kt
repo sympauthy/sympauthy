@@ -86,7 +86,7 @@ enum class ClaimDataType(
         defaultMaxSize = 8 * 1024
     ),
     /**
-     * A BCP 47 language tag, held in its canonical case. See [Language].
+     * A BCP 47 language tag, held in its canonical form. See [Language].
      */
     LOCALE(String::class),
     NUMBER(Long::class, canIdentify = true),

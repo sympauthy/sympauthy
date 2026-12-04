@@ -519,6 +519,11 @@ class ClaimValueValidatorTest {
     }
 
     @Test
+    fun `validateAndCleanLocaleForClaim - Answers a code ISO 639 replaced as the code that replaced it`() {
+        assertEquals("he", validator.validateAndCleanLocaleForClaim("iw").get())
+    }
+
+    @Test
     fun `validateAndCleanLocaleForClaim - Throws on a value that is not a language tag`() {
         listOf("not a language", "en_US", "english", "x-private").forEach { value ->
             assertThrowsLocalizedException("user.claim_value_validator.invalid_locale") {

@@ -69,7 +69,7 @@ class LocaleControllerTest {
         }
         every { claim.dataType } returns ClaimDataType.LOCALE
         every { claimManager.findByIdOrNull("locale") } returns claim
-        every { localeProvider.listAvailableLocales(claim) } returns languages
+        coEvery { localeProvider.listAvailableLocales(claim) } returns languages
         every { localeResourceMapper.toResources(languages) } returns resources
 
         val result = controller.listLocales(StateAuthentication("encoded-state"), observed, "locale")

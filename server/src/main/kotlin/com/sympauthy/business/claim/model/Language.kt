@@ -1,6 +1,6 @@
 package com.sympauthy.business.claim.model
 
-import java.util.IllformedLocaleException
+import com.sympauthy.platform.util.parseLanguageTagOrNull
 import java.util.Locale
 
 /**
@@ -13,7 +13,8 @@ data class Language(
     val locale: Locale
 ) {
     /**
-     * The BCP 47 language tag naming this language, in its canonical case: `en-US`, never `en-us`.
+     * The BCP 47 language tag naming this language, in its canonical form. That is more than its case:
+     * `en-us` is `en-US`, and a code ISO 639 replaced is the code that replaced it, `iw` being `he`.
      */
     val tag: String get() = locale.toLanguageTag()
 
@@ -21,20 +22,14 @@ data class Language(
         /**
          * The [Language] [value] names, or null where it is not a BCP 47 language tag.
          *
-         * A tag is read as RFC 5646 §2.1 spells one, in any case, and its primary language subtag has to
-         * be the two or three letters of an ISO 639 code. The grammar also admits four letters, reserved,
-         * and five to eight, for a registration nobody has ever made, so a tag opening with one names no
-         * language: `english` is well-formed and names nothing. A tag holding only a private use subtag
-         * names none either.
+         * A tag is read as [parseLanguageTagOrNull] reads one, and its primary language subtag has to have
+         * the two or three letters of an ISO 639 code. The grammar also admits four letters, reserved, and five
+         * to eight, for a registration nobody has ever made, so a tag opening with one names no language:
+         * `english` is well-formed and names nothing. A tag holding only a private use subtag names none
+         * either. Whether a code of the right shape is registered is not checked, so `zz` is a language.
          */
         fun parseOrNull(value: String): Language? {
-            // Locale.Builder takes an empty tag as a reset rather than refusing it.
-            if (value.isEmpty()) return null
-            val locale = try {
-                Locale.Builder().setLanguageTag(value).build()
-            } catch (_: IllformedLocaleException) {
-                return null
-            }
+            val locale = parseLanguageTagOrNull(value) ?: return null
             if (locale.language.length !in 2..3) return null
             return Language(locale)
         }

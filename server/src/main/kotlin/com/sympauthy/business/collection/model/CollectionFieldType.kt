@@ -1,5 +1,6 @@
 package com.sympauthy.business.collection.model
 
+import com.sympauthy.business.claim.model.Language
 import com.sympauthy.business.collection.model.CollectionOperator.CONTAINS
 import com.sympauthy.business.collection.model.CollectionOperator.EQ
 import com.sympauthy.business.collection.model.CollectionOperator.GT
@@ -90,6 +91,10 @@ enum class CollectionFieldType(
             is String -> parseOrNull { LocalDateTime.parse(value) }
             else -> null
         }
+
+        // A locale claim holds its canonical tag, so a word is compared once it is canonical too. A word that is
+        // no tag is compared as written, since a value stored before the claim was a locale may still be one.
+        LOCALE -> value?.toString()?.let { Language.parseOrNull(it)?.tag ?: it }
 
         UUID -> when (value) {
             is java.util.UUID -> value

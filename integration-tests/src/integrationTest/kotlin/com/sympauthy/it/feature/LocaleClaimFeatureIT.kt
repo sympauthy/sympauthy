@@ -16,11 +16,12 @@ import org.junit.jupiter.params.provider.EnumSource
  * Feature scenario — **the flow lists the languages a person may pick for a claim of type `locale`, each
  * named in its own language.**
  *
- * The shipped `locale` claim is enabled, an authorization request is driven to the step it lands on, and
- * the languages of the claim are read with its state through `GET /api/v1/flow/claims/{claimId}/locales`.
+ * The `locale` claim is enabled and declared of type `locale`, an authorization request is driven to the
+ * step it lands on, and the languages of the claim are read with its state through
+ * `GET /api/v1/flow/claims/{claimId}/locales`.
  * Where the claim allows any value, every language ISO 639-1 gives a code to is answered without a region,
  * ordered by tag, `fr` named *français* and `ja` *日本語*; where it is restricted with `allowed-values`, the
- * entries are answered in their canonical case, `en-us` as `en-US`, and nothing else.
+ * entries are answered in their canonical form, `en-us` as `en-US`, and nothing else.
  *
  * A name in its own language is read off locale data the native image carries only for the locales it was
  * built with, so no unit test, run on the JVM, proves a running server has it.
@@ -56,10 +57,11 @@ class LocaleClaimFeatureIT : AbstractSympauthyIT() {
         }
     }
 
-    /** The shipped `locale` claim enabled, restricted to [allowedValues] where there are some. */
+    /** The `locale` claim enabled with type `locale`, restricted to [allowedValues] where there are some. */
     private fun localeClaimConfig(allowedValues: List<String>? = null): Map<String, Any> = mapOf(
         "claims" to mapOf(
-            "locale" to mapOf("enabled" to true) + (allowedValues?.let { mapOf("allowed-values" to it) } ?: emptyMap())
+            "locale" to mapOf("enabled" to true, "type" to "locale") +
+                (allowedValues?.let { mapOf("allowed-values" to it) } ?: emptyMap())
         ),
     )
 

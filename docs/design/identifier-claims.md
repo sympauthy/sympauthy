@@ -117,7 +117,8 @@ rewrites it so that a comparison can be written.
 
 **The folded value is the cleaned value as plain text, lowercased.** Cleaning is
 `ClaimValueValidator`'s: every string is trimmed, and beyond that it belongs to the claim's data
-type — a `number` read as a `Long`, a `boolean` read out of its text, while a `phone_number` is
+type — a `number` read as a `Long`, a `boolean` read out of its text, a `locale` rewritten as its
+canonical tag, while a `phone_number` is
 refused unless it is already in E.164 rather than rewritten into it — and
 `ClaimValueMapper.toFoldedValue` folds what comes back.
 

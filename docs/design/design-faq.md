@@ -1467,8 +1467,9 @@ entry](#should-a-configuration-that-makes-a-large-token-be-refused).
 ### Which languages does the flow offer for a `locale` claim?
 
 **Decision:** The claim's `allowed-values` where it has some, and otherwise every language ISO 639-1
-gives a two-letter code to, without a region, each named in its own language. A value is a BCP 47
-language tag, and the list hangs on the claim's type rather than on its identifier.
+gives a two-letter code to, without a region, each named in its own language where this server
+knows that name and in English otherwise. A value is a BCP 47 language tag, and the list hangs on
+the claim's type rather than on its identifier.
 
 **Options considered:**
 
