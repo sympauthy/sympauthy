@@ -418,7 +418,7 @@ class CollectedClaimManagerTest {
         val update = mockUpdateOfClaim(emailClaim, Optional.of(EMAIL))
 
         every { claimManager.listIdentifierClaims() } returns listOf(emailClaim)
-        every { collectedClaimUpdateMapper.toFoldedValue(update.value) } returns FOLDED_EMAIL
+        every { collectedClaimUpdateMapper.toFoldedValue(Optional.of(EMAIL)) } returns FOLDED_EMAIL
         coEvery {
             userManager.findTakenIdentifierOrNull(
                 user.id, listOf(EMAIL_CLAIM), mapOf(EMAIL_CLAIM to FOLDED_EMAIL)
@@ -444,7 +444,7 @@ class CollectedClaimManagerTest {
         val collectedClaim = mockk<CollectedClaim>()
 
         every { claimManager.listIdentifierClaims() } returns listOf(emailClaim)
-        every { collectedClaimUpdateMapper.toFoldedValue(update.value) } returns FOLDED_EMAIL
+        every { collectedClaimUpdateMapper.toFoldedValue(Optional.of(EMAIL)) } returns FOLDED_EMAIL
         coEvery {
             userManager.findTakenIdentifierOrNull(
                 user.id, listOf(EMAIL_CLAIM), mapOf(EMAIL_CLAIM to FOLDED_EMAIL)
@@ -469,7 +469,7 @@ class CollectedClaimManagerTest {
         val update = mockUpdateOfClaim(phoneClaim, Optional.of(EMAIL))
 
         every { claimManager.listIdentifierClaims() } returns listOf(mockEmailClaim(), phoneClaim)
-        every { collectedClaimUpdateMapper.toFoldedValue(update.value) } returns FOLDED_EMAIL
+        every { collectedClaimUpdateMapper.toFoldedValue(Optional.of(EMAIL)) } returns FOLDED_EMAIL
         coEvery {
             userManager.findTakenIdentifierOrNull(
                 user.id, listOf(EMAIL_CLAIM, PHONE_CLAIM), mapOf(PHONE_CLAIM to FOLDED_EMAIL)
