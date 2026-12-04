@@ -1,8 +1,8 @@
 package com.sympauthy.business.invitation.mapper
 
 import com.sympauthy.business.exception.BusinessException
-import com.sympauthy.business.invitation.model.InvitationCreatedBy
-import com.sympauthy.business.invitation.model.InvitationRevokedBy
+import com.sympauthy.business.invitation.model.InvitationActor
+import com.sympauthy.business.invitation.model.InvitationActorKind
 import com.sympauthy.business.invitation.model.InvitationStatus
 import com.sympauthy.data.model.InvitationEntity
 import io.micronaut.http.HttpStatus.INTERNAL_SERVER_ERROR
@@ -43,30 +43,30 @@ class InvitationMapperTest {
         assertEquals(mapOf("email" to "user@test.com"), invitation.claims)
         assertEquals("note", invitation.note)
         assertEquals(InvitationStatus.PENDING, invitation.status)
-        assertEquals(InvitationCreatedBy.ADMIN, invitation.createdBy)
-        assertEquals(createdByUserId.toString(), invitation.createdById)
+        assertEquals(InvitationActor.Admin(createdByUserId), invitation.createdBy)
         assertEquals(consumedByUserId, invitation.consumedByUserId)
         assertEquals(createdAt, invitation.createdAt)
         assertEquals(expiresAt, invitation.expiresAt)
         assertEquals(consumedAt, invitation.consumedAt)
         assertNull(invitation.revokedAt)
         assertNull(invitation.revokedBy)
-        assertNull(invitation.revokedById)
     }
 
     @Test
-    fun `toInvitation - maps who revoked the invitation`() {
+    fun `toInvitation - maps a client and a bootstrap invitation as what created and revoked it`() {
         val entity = entity(
             status = InvitationStatus.REVOKED,
+            rawCreatedBy = InvitationActorKind.CLIENT.name,
+            createdById = "billing-web",
             revokedAt = LocalDateTime.now().minusMinutes(2),
-            rawRevokedBy = InvitationRevokedBy.CLIENT.name,
-            revokedById = "client",
+            rawRevokedBy = InvitationActorKind.BOOTSTRAP.name,
+            revokedById = "first-admin",
         )
 
         val invitation = mapper.toInvitation(entity)
 
-        assertEquals(InvitationRevokedBy.CLIENT, invitation.revokedBy)
-        assertEquals("client", invitation.revokedById)
+        assertEquals(InvitationActor.Client("billing-web"), invitation.createdBy)
+        assertEquals(InvitationActor.Bootstrap("first-admin"), invitation.revokedBy)
     }
 
     @Test
@@ -87,6 +87,8 @@ class InvitationMapperTest {
             status = InvitationStatus.REVOKED,
             expiresAt = LocalDateTime.now().minusMinutes(1),
             revokedAt = LocalDateTime.now().minusMinutes(2),
+            rawRevokedBy = InvitationActorKind.CLIENT.name,
+            revokedById = "billing-web",
         )
 
         val invitation = mapper.toInvitation(entity)
@@ -96,78 +98,57 @@ class InvitationMapperTest {
 
     @Test
     fun `toInvitation - throws when entity has no id`() {
-        val entity = entity(id = null)
-
-        val exception = assertThrows<BusinessException> {
-            mapper.toInvitation(entity)
-        }
-        assertEquals("mapper.invitation.invalid_property", exception.detailsId)
-        assertEquals(INTERNAL_SERVER_ERROR, exception.recommendedStatus)
+        assertRefused(entity(id = null), "id")
     }
 
     @Test
     fun `toInvitation - throws when status is unknown`() {
-        val entity = entity(rawStatus = "UNKNOWN")
-
-        val exception = assertThrows<BusinessException> {
-            mapper.toInvitation(entity)
-        }
-        assertEquals("mapper.invitation.invalid_property", exception.detailsId)
-        assertEquals(INTERNAL_SERVER_ERROR, exception.recommendedStatus)
+        assertRefused(entity(rawStatus = "UNKNOWN"), "status")
     }
 
     @Test
     fun `toInvitation - throws when createdBy is unknown`() {
-        val entity = entity(rawCreatedBy = "UNKNOWN")
-
-        val exception = assertThrows<BusinessException> {
-            mapper.toInvitation(entity)
-        }
-        assertEquals("mapper.invitation.invalid_property", exception.detailsId)
-        assertEquals(INTERNAL_SERVER_ERROR, exception.recommendedStatus)
+        assertRefused(entity(rawCreatedBy = "UNKNOWN"), "createdBy")
     }
 
     @Test
     fun `toInvitation - throws when an administrator created it under an identifier that is no user's`() {
-        val entity = entity(createdBy = InvitationCreatedBy.ADMIN, createdById = "admin")
-
-        val exception = assertThrows<BusinessException> {
-            mapper.toInvitation(entity)
-        }
-        assertEquals("mapper.invitation.invalid_property", exception.detailsId)
-        assertEquals(INTERNAL_SERVER_ERROR, exception.recommendedStatus)
+        assertRefused(entity(rawCreatedBy = InvitationActorKind.ADMIN.name, createdById = "admin"), "createdById")
     }
 
     @Test
     fun `toInvitation - throws when revokedBy is unknown`() {
-        val entity = entity(rawRevokedBy = "UNKNOWN", revokedById = "client")
-
-        val exception = assertThrows<BusinessException> {
-            mapper.toInvitation(entity)
-        }
-        assertEquals("mapper.invitation.invalid_property", exception.detailsId)
-        assertEquals(INTERNAL_SERVER_ERROR, exception.recommendedStatus)
+        assertRefused(entity(rawRevokedBy = "UNKNOWN", revokedById = "client"), "revokedBy")
     }
 
     @Test
     fun `toInvitation - throws when a revoker has no identifier`() {
-        val entity = entity(rawRevokedBy = InvitationRevokedBy.CLIENT.name, revokedById = null)
-
-        val exception = assertThrows<BusinessException> {
-            mapper.toInvitation(entity)
-        }
-        assertEquals("mapper.invitation.invalid_property", exception.detailsId)
-        assertEquals(INTERNAL_SERVER_ERROR, exception.recommendedStatus)
+        assertRefused(entity(rawRevokedBy = InvitationActorKind.CLIENT.name, revokedById = null), "revokedById")
     }
 
     @Test
     fun `toInvitation - throws when an administrator revoked it under an identifier that is no user's`() {
-        val entity = entity(rawRevokedBy = InvitationRevokedBy.ADMIN.name, revokedById = "admin")
+        assertRefused(entity(rawRevokedBy = InvitationActorKind.ADMIN.name, revokedById = "admin"), "revokedById")
+    }
 
+    @Test
+    fun `toInvitation - throws when a revoker's identifier comes without the revoker`() {
+        assertRefused(entity(rawRevokedBy = null, revokedById = "client"), "revokedById")
+    }
+
+    @Test
+    fun `toInvitation - throws when a revoked invitation names no revoker`() {
+        val entity = entity(status = InvitationStatus.REVOKED, revokedAt = LocalDateTime.now().minusMinutes(2))
+
+        assertRefused(entity, "revokedBy")
+    }
+
+    private fun assertRefused(entity: InvitationEntity, property: String) {
         val exception = assertThrows<BusinessException> {
             mapper.toInvitation(entity)
         }
         assertEquals("mapper.invitation.invalid_property", exception.detailsId)
+        assertEquals(property, exception.values["property"])
         assertEquals(INTERNAL_SERVER_ERROR, exception.recommendedStatus)
     }
 
@@ -175,8 +156,7 @@ class InvitationMapperTest {
         id: UUID? = UUID.randomUUID(),
         status: InvitationStatus = InvitationStatus.PENDING,
         rawStatus: String = status.name,
-        createdBy: InvitationCreatedBy = InvitationCreatedBy.ADMIN,
-        rawCreatedBy: String = createdBy.name,
+        rawCreatedBy: String = InvitationActorKind.ADMIN.name,
         claims: Map<String, String>? = null,
         note: String? = null,
         createdById: String = UUID.randomUUID().toString(),

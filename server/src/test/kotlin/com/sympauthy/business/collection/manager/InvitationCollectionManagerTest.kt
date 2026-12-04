@@ -12,11 +12,12 @@ import com.sympauthy.business.collection.model.CollectionCriteria
 import com.sympauthy.business.collection.model.PageParams
 import com.sympauthy.business.invitation.manager.InvitationManager
 import com.sympauthy.business.invitation.model.Invitation
-import com.sympauthy.business.invitation.model.InvitationCreatedBy
-import com.sympauthy.business.invitation.model.InvitationRevokedBy
+import com.sympauthy.business.invitation.model.InvitationActor
 import com.sympauthy.business.invitation.model.InvitationStatus
 import com.sympauthy.business.user.model.UserWithIdentifierClaims
 import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK
@@ -27,6 +28,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
 import java.time.LocalDateTime
 import java.util.*
@@ -57,8 +59,7 @@ class InvitationCollectionManagerTest {
         id: UUID = UUID.randomUUID(),
         audienceId: String = "default",
         status: InvitationStatus = InvitationStatus.PENDING,
-        createdBy: InvitationCreatedBy = InvitationCreatedBy.ADMIN,
-        createdById: String = adminId.toString()
+        createdBy: InvitationActor = InvitationActor.Admin(adminId)
     ) = Invitation(
         id = id,
         audienceId = audienceId,
@@ -68,14 +69,12 @@ class InvitationCollectionManagerTest {
         note = null,
         status = status,
         createdBy = createdBy,
-        createdById = createdById,
         consumedByUserId = null,
         createdAt = createdAt,
         expiresAt = createdAt.plusDays(7),
         consumedAt = null,
         revokedAt = null,
-        revokedBy = null,
-        revokedById = null
+        revokedBy = null
     )
 
     private fun userWithIdentifierClaims() = UserWithIdentifierClaims(user = mockk(), identifierClaims = emptyList())
@@ -171,7 +170,7 @@ class InvitationCollectionManagerTest {
 
     @Test
     fun `listInvitations - Name the client that created an invitation, and no administrator`() = runTest {
-        val byClient = invitation(id = id(4), createdBy = InvitationCreatedBy.CLIENT, createdById = "billing-web")
+        val byClient = invitation(id = id(4), createdBy = InvitationActor.Client("billing-web"))
         knownInvitations(pending, byClient)
 
         val result = invitationCollectionManager.listInvitations(criteriaOf(), firstPage)
@@ -204,58 +203,96 @@ class InvitationCollectionManagerTest {
     }
 
     @Test
-    fun `fetchDetail - Name the administrators who created and revoked it`() = runTest {
+    fun `findInvitationOrNull - Name the administrators who created and revoked it`() = runTest {
         val revokerId = id(5)
-        val revokedByAdmin = invitation(status = InvitationStatus.REVOKED)
-            .copy(revokedBy = InvitationRevokedBy.ADMIN, revokedById = revokerId.toString())
+        val revokedByAdmin = invitation(id = id(1), status = InvitationStatus.REVOKED)
+            .copy(revokedBy = InvitationActor.Admin(revokerId))
         val creator = userWithIdentifierClaims()
         val revoker = userWithIdentifierClaims()
+        coEvery { invitationManager.findByIdOrNull(id(1)) } returns revokedByAdmin
         coEvery {
             collectedClaimManager.listUsersWithIdentifierClaims(listOf(adminId, revokerId))
         } returns mapOf(adminId to creator, revokerId to revoker)
         knownClientReferences()
 
-        val detail = invitationCollectionManager.fetchDetail(revokedByAdmin)
+        val detail = invitationCollectionManager.findInvitationOrNull(id(1))
 
-        assertSame(creator, detail.createdByUser)
-        assertSame(revoker, detail.revokedByUser)
-        assertNull(detail.createdByClient)
-        assertNull(detail.revokedByClient)
-        assertNull(detail.user)
+        assertSame(creator, detail?.createdByUser)
+        assertSame(revoker, detail?.revokedByUser)
+        assertNull(detail?.createdByClient)
+        assertNull(detail?.revokedByClient)
+        assertNull(detail?.user)
     }
 
     @Test
-    fun `fetchDetail - Name the clients that created and revoked it`() = runTest {
+    fun `findInvitationOrNull - Name the clients that created and revoked it`() = runTest {
         val byClient = invitation(
+            id = id(1),
             status = InvitationStatus.REVOKED,
-            createdBy = InvitationCreatedBy.CLIENT,
-            createdById = "billing-web"
-        ).copy(revokedBy = InvitationRevokedBy.CLIENT, revokedById = "billing-web")
+            createdBy = InvitationActor.Client("billing-web")
+        ).copy(revokedBy = InvitationActor.Client("billing-web"))
+        coEvery { invitationManager.findByIdOrNull(id(1)) } returns byClient
         coEvery { collectedClaimManager.listUsersWithIdentifierClaims(emptyList()) } returns emptyMap()
         knownClientReferences()
 
-        val detail = invitationCollectionManager.fetchDetail(byClient)
+        val detail = invitationCollectionManager.findInvitationOrNull(id(1))
 
-        assertEquals(ClientReference("billing-web", "Billing"), detail.createdByClient)
-        assertEquals(ClientReference("billing-web", "Billing"), detail.revokedByClient)
-        assertNull(detail.createdByUser)
-        assertNull(detail.revokedByUser)
+        assertEquals(ClientReference("billing-web", "Billing"), detail?.createdByClient)
+        assertEquals(ClientReference("billing-web", "Billing"), detail?.revokedByClient)
+        assertNull(detail?.createdByUser)
+        assertNull(detail?.revokedByUser)
     }
 
     @Test
-    fun `fetchDetail - Name the person who signed up with it, and leave out an account no longer there`() = runTest {
-        val consumerId = id(6)
-        val consumed = invitation(status = InvitationStatus.CONSUMED).copy(consumedByUserId = consumerId)
-        val consumer = userWithIdentifierClaims()
+    fun `findInvitationOrNull - Name the person who signed up with it, and leave out an account no longer there`() =
+        runTest {
+            val consumerId = id(6)
+            val consumed = invitation(id = id(1), status = InvitationStatus.CONSUMED)
+                .copy(consumedByUserId = consumerId)
+            val consumer = userWithIdentifierClaims()
+            coEvery { invitationManager.findByIdOrNull(id(1)) } returns consumed
+            coEvery {
+                collectedClaimManager.listUsersWithIdentifierClaims(listOf(adminId, consumerId))
+            } returns mapOf(consumerId to consumer)
+            knownClientReferences()
+
+            val detail = invitationCollectionManager.findInvitationOrNull(id(1))
+
+            assertSame(consumer, detail?.user)
+            assertNull(detail?.createdByUser)
+        }
+
+    @Test
+    fun `revokeInvitation - Read who the invitation names before revoking it, and answer it revoked`() = runTest {
+        val revokerId = id(5)
+        val revoker = InvitationActor.Admin(revokerId)
+        val revoked = pending.copy(status = InvitationStatus.REVOKED, revokedBy = revoker)
+        val revokerUser = userWithIdentifierClaims()
         coEvery {
-            collectedClaimManager.listUsersWithIdentifierClaims(listOf(adminId, consumerId))
-        } returns mapOf(consumerId to consumer)
+            collectedClaimManager.listUsersWithIdentifierClaims(listOf(adminId, revokerId))
+        } returns mapOf(revokerId to revokerUser)
         knownClientReferences()
+        coEvery { invitationManager.revokeInvitation(pending, revoker) } returns revoked
 
-        val detail = invitationCollectionManager.fetchDetail(consumed)
+        val detail = invitationCollectionManager.revokeInvitation(pending, revoker)
 
-        assertSame(consumer, detail.user)
-        assertNull(detail.createdByUser)
+        assertSame(revoked, detail.invitation)
+        assertSame(revokerUser, detail.revokedByUser)
+        coVerifyOrder {
+            collectedClaimManager.listUsersWithIdentifierClaims(any())
+            invitationManager.revokeInvitation(pending, revoker)
+        }
+    }
+
+    @Test
+    fun `revokeInvitation - Revoke nothing where reading who the invitation names fails`() = runTest {
+        coEvery { collectedClaimManager.listUsersWithIdentifierClaims(any()) } throws IllegalStateException("read")
+
+        assertThrows<IllegalStateException> {
+            invitationCollectionManager.revokeInvitation(pending, InvitationActor.Admin(id(5)))
+        }
+
+        coVerify(exactly = 0) { invitationManager.revokeInvitation(any(), any()) }
     }
 
     @Test
@@ -263,7 +300,9 @@ class InvitationCollectionManagerTest {
         val tied = invitation(id = id(1))
         val tiedLater = invitation(id = id(2))
         val earlier = invitation(id = id(3)).copy(createdAt = createdAt.minusDays(1))
-        coEvery { invitationManager.findByCreatedById("client") } returns listOf(tiedLater, tied, earlier)
+        coEvery {
+            invitationManager.findByCreatedBy(InvitationActor.Client("client"))
+        } returns listOf(tiedLater, tied, earlier)
 
         val result = invitationCollectionManager.listInvitationsCreatedBy(
             mockk<Client> { every { id } returns "client" },

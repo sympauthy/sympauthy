@@ -44,9 +44,10 @@ class ClientManager(
 
     /**
      * Return the [ClientReference] of each of [ids], keyed by identifier, reading the configuration once for
-     * all of them.
+     * all of them, and not at all where [ids] is empty.
      */
     suspend fun getClientReferences(ids: Collection<String>): Map<String, ClientReference> {
+        if (ids.isEmpty()) return emptyMap()
         val displayNames = listClients().associate { it.id to it.displayName }
         return ids.associateWith { ClientReference(id = it, displayName = displayNames[it]) }
     }

@@ -11,8 +11,7 @@ import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.invitation.mapper.InvitationMapper
 import com.sympauthy.business.invitation.model.Invitation
-import com.sympauthy.business.invitation.model.InvitationCreatedBy
-import com.sympauthy.business.invitation.model.InvitationRevokedBy
+import com.sympauthy.business.invitation.model.InvitationActor
 import com.sympauthy.business.invitation.model.InvitationStatus
 import com.sympauthy.business.invitation.model.LockedClaim
 import com.sympauthy.business.invitation.model.ProposedClaim
@@ -63,8 +62,6 @@ class InvitationManager(
      * the pre-assigned [claims] are checked against their client write door. The admin API and the bootstrap
      * pass null, which means no ACL check at all rather than a client holding no scope.
      *
-     * [createdById] names who is creating it within [createdBy], as [Invitation.createdById] reads it.
-     *
      * [audience] is the audience the invitation is for, and the pre-assigned [claims] are held to it whoever
      * is creating it — see [validateAndCleanClaims]. [lockedClaims] names those of [claims] the invitation
      * locks, and is checked by [validateLockedClaims] once [claims] are. [expiresAt] is resolved by
@@ -76,8 +73,7 @@ class InvitationManager(
         lockedClaims: List<String>?,
         note: String?,
         expiresAt: LocalDateTime?,
-        createdBy: InvitationCreatedBy,
-        createdById: String,
+        createdBy: InvitationActor,
         doors: ClaimAclTokenDoors? = null
     ): Pair<Invitation, String> {
         val validatedClaims = validateAndCleanClaims(claims, audience.id, doors)
@@ -106,8 +102,8 @@ class InvitationManager(
             lockedClaims = validatedLockedClaims.toTypedArray(),
             note = note,
             status = InvitationStatus.PENDING.name,
-            createdBy = createdBy.name,
-            createdById = createdById,
+            createdBy = createdBy.kind.name,
+            createdById = createdBy.id,
             createdAt = now,
             expiresAt = resolvedExpiresAt,
         )
@@ -236,8 +232,12 @@ class InvitationManager(
             .map(invitationMapper::toInvitation)
     }
 
-    suspend fun findByCreatedById(createdById: String): List<Invitation> {
-        return invitationRepository.findByCreatedById(createdById)
+    /**
+     * The invitations [createdBy] created, matched on its kind as well as its identifier: a client, an
+     * administrator and a bootstrap invitation may be named by the same string.
+     */
+    suspend fun findByCreatedBy(createdBy: InvitationActor): List<Invitation> {
+        return invitationRepository.findByCreatedByAndCreatedById(createdBy.kind.name, createdBy.id)
             .map(invitationMapper::toInvitation)
     }
 
@@ -443,23 +443,18 @@ class InvitationManager(
     }
 
     /**
-     * Revoke the [invitation] on behalf of the [revokedBy] named [revokedById], as [Invitation.revokedById] reads
-     * it, and return it.
+     * Revoke the [invitation] on behalf of [revokedBy] and return it.
      *
      * Throws a non-recoverable [BusinessException] `invitation.cannot_revoke` when the invitation is no longer
      * pending, expired included. The write checks that, not [invitation]: its caller read it earlier, and a
      * sign-up may have consumed it since.
      */
-    suspend fun revokeInvitation(
-        invitation: Invitation,
-        revokedBy: InvitationRevokedBy,
-        revokedById: String
-    ): Invitation {
+    suspend fun revokeInvitation(invitation: Invitation, revokedBy: InvitationActor): Invitation {
         val revoked = invitationRepository.revokeIfPending(
             id = invitation.id,
             revokedAt = LocalDateTime.now(),
-            revokedBy = revokedBy.name,
-            revokedById = revokedById
+            revokedBy = revokedBy.kind.name,
+            revokedById = revokedBy.id
         )
         val current = findById(invitation.id)
         if (revoked == 0) {

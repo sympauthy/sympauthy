@@ -1,8 +1,7 @@
 package com.sympauthy.business.invitation.manager
 
 import com.sympauthy.business.consent.manager.ConsentManager
-import com.sympauthy.business.invitation.model.InvitationCreatedBy
-import com.sympauthy.business.invitation.model.InvitationRevokedBy
+import com.sympauthy.business.invitation.model.InvitationActor
 import com.sympauthy.business.invitation.model.InvitationStatus
 import com.sympauthy.config.ConfigReadiness
 import com.sympauthy.config.model.BootstrapInvitation
@@ -29,9 +28,10 @@ import kotlinx.coroutines.runBlocking
  * - If no consents exist: creates the invitation and logs the raw token (or the URL from `url-template`).
  * - If consents exist: skips — someone already registered, the bootstrap invitation is no longer needed.
  *
- * On each startup where the invitation is (re)created, previous bootstrap invitations for the same
- * audience are revoked and a new token is generated. The operator must use the token from the latest
- * startup log.
+ * On each startup where an invitation is (re)created, a new token is generated and the previous invitation of
+ * its key is revoked, along with any pending bootstrap invitation of its audience under a key the configuration
+ * no longer declares for that audience. Bootstrap invitations declared for one audience under different keys
+ * each keep their own token. The operator must use the token from the latest startup log.
  */
 @Singleton
 class BootstrapInvitationManager(
@@ -65,15 +65,19 @@ class BootstrapInvitationManager(
                     }
                     return@launch
                 }
-                bootstrapInvitationsConfig.orThrow().invitations.forEach { invitation ->
-                    processBootstrapInvitation(invitation)
+                val invitations = bootstrapInvitationsConfig.orThrow().invitations
+                invitations.forEach { invitation ->
+                    processBootstrapInvitation(invitation, invitations)
                 }
             }
         }
     }
 
     @Suppress("MaxLineLength")
-    private suspend fun processBootstrapInvitation(bootstrapInvitation: BootstrapInvitation) {
+    private suspend fun processBootstrapInvitation(
+        bootstrapInvitation: BootstrapInvitation,
+        configuredInvitations: List<BootstrapInvitation>
+    ) {
         val audience = bootstrapInvitation.audience
         val existingConsents = consentManager.findActiveConsentsByAudience(audience.id)
         if (existingConsents.isNotEmpty()) {
@@ -84,7 +88,7 @@ class BootstrapInvitationManager(
             return
         }
 
-        revokePreviousBootstrapInvitations(bootstrapInvitation)
+        revokePreviousBootstrapInvitations(bootstrapInvitation, configuredInvitations)
 
         val (_, rawToken) = invitationManager.createInvitation(
             audience = audience,
@@ -92,8 +96,7 @@ class BootstrapInvitationManager(
             lockedClaims = bootstrapInvitation.lockedClaims,
             note = bootstrapInvitation.note ?: "Bootstrap invitation '${bootstrapInvitation.id}'",
             expiresAt = null,
-            createdBy = InvitationCreatedBy.BOOTSTRAP,
-            createdById = bootstrapInvitation.id
+            createdBy = InvitationActor.Bootstrap(bootstrapInvitation.id)
         )
 
         // The integration tests read the token back out of the container log, through the testcontainers
@@ -119,14 +122,30 @@ class BootstrapInvitationManager(
     }
 
     /**
-     * Revoke the pending bootstrap invitations of the audience of [bootstrapInvitation], each recorded as revoked
-     * by [bootstrapInvitation], which is being created in their place.
+     * Revoke the pending bootstrap invitations of the audience of [bootstrapInvitation] that it replaces, each
+     * recorded as revoked by [bootstrapInvitation]: the ones of its own key, and the ones of a key none of
+     * [configuredInvitations] declares for that audience any longer.
+     *
+     * One of another key still declared for the audience is left alone. That key replaces its own, and may have
+     * done so earlier in this same startup, its token already logged.
      */
-    private suspend fun revokePreviousBootstrapInvitations(bootstrapInvitation: BootstrapInvitation) {
-        val existingInvitations = invitationManager.findByAudienceId(bootstrapInvitation.audience.id)
-            .filter { it.createdBy == InvitationCreatedBy.BOOTSTRAP && it.status == InvitationStatus.PENDING }
-        for (invitation in existingInvitations) {
-            invitationManager.revokeInvitation(invitation, InvitationRevokedBy.BOOTSTRAP, bootstrapInvitation.id)
+    private suspend fun revokePreviousBootstrapInvitations(
+        bootstrapInvitation: BootstrapInvitation,
+        configuredInvitations: List<BootstrapInvitation>
+    ) {
+        val audienceId = bootstrapInvitation.audience.id
+        val otherKeys = configuredInvitations
+            .filter { it.audience.id == audienceId && it.id != bootstrapInvitation.id }
+            .map(BootstrapInvitation::id)
+            .toSet()
+        val replacedInvitations = invitationManager.findByAudienceId(audienceId).filter {
+            val createdBy = it.createdBy
+            it.status == InvitationStatus.PENDING &&
+                createdBy is InvitationActor.Bootstrap &&
+                createdBy.key !in otherKeys
+        }
+        for (invitation in replacedInvitations) {
+            invitationManager.revokeInvitation(invitation, InvitationActor.Bootstrap(bootstrapInvitation.id))
         }
     }
 }

@@ -19,8 +19,11 @@ import com.sympauthy.business.collection.model.fieldValues
 import com.sympauthy.business.collection.model.map
 import com.sympauthy.business.invitation.manager.InvitationManager
 import com.sympauthy.business.invitation.model.Invitation
-import com.sympauthy.business.invitation.model.InvitationCreatedBy
+import com.sympauthy.business.invitation.model.InvitationActor
+import com.sympauthy.business.invitation.model.InvitationActorKind
 import com.sympauthy.business.invitation.model.InvitationStatus
+import com.sympauthy.business.invitation.model.clientIdOrNull
+import com.sympauthy.business.invitation.model.userIdOrNull
 import com.sympauthy.business.user.model.UserWithIdentifierClaims
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
@@ -42,6 +45,9 @@ import com.sympauthy.business.collection.model.CollectionFieldType.UUID as UUID_
  * **A row of the administration collection names the client that created it, and the detail everyone the
  * invitation names.** The accounts are read for the one invitation an administrator opens, never for every
  * row of a page.
+ *
+ * **An administrator's revocation goes through here too**, though it is a write: what it answers is the detail
+ * this manager assembles, and the reads that assemble it have to run before the revocation is written.
  */
 @Singleton
 class InvitationCollectionManager(
@@ -73,38 +79,30 @@ class InvitationCollectionManager(
         pageParams: PageParams
     ): Page<InvitationSummary> {
         val page = adminFields().page(invitationManager.findAll(), criteria, pageParams)
-        val clients = clientManager.getClientReferences(page.items.mapNotNull(Invitation::createdByClientId))
-        return page.map { InvitationSummary(it, it.createdByClientId?.let(clients::getValue)) }
+        val clients = clientManager.getClientReferences(page.items.mapNotNull { it.createdBy.clientIdOrNull })
+        return page.map { InvitationSummary(it, it.createdBy.clientIdOrNull?.let(clients::getValue)) }
     }
 
     /**
      * Read the invitation [id] with everyone it names, or null where no invitation holds that identifier.
      */
-    suspend fun findInvitationOrNull(id: UUID): InvitationDetail? =
-        invitationManager.findByIdOrNull(id)?.let { fetchDetail(it) }
+    suspend fun findInvitationOrNull(id: UUID): InvitationDetail? {
+        val invitation = invitationManager.findByIdOrNull(id) ?: return null
+        return fetchNames(invitation.createdBy, invitation.revokedBy, invitation.consumedByUserId)
+            .detailOf(invitation)
+    }
 
     /**
-     * Read the accounts and the clients the [invitation] names, and answer it with them.
+     * Revoke the [invitation] on behalf of [revokedBy], as [InvitationManager.revokeInvitation] does, and answer it
+     * with everyone it names.
      *
-     * An account [invitation] names that is no longer there is answered absent, its identifier still on
-     * [invitation], and so is one a flow is still signing up, for the reason
-     * [CollectedClaimManager.listUsersWithIdentifierClaims] leaves one out.
+     * Who it names is read before the revocation is written, so a read failing refuses the call before anything
+     * is revoked rather than after. A pending invitation names nobody who signed up with it, so its creator and
+     * [revokedBy] are all there is to read.
      */
-    suspend fun fetchDetail(invitation: Invitation): InvitationDetail {
-        val users = collectedClaimManager.listUsersWithIdentifierClaims(
-            listOfNotNull(invitation.createdByUserId, invitation.revokedByUserId, invitation.consumedByUserId)
-        )
-        val clients = clientManager.getClientReferences(
-            listOfNotNull(invitation.createdByClientId, invitation.revokedByClientId)
-        )
-        return InvitationDetail(
-            invitation = invitation,
-            createdByUser = invitation.createdByUserId?.let(users::get),
-            createdByClient = invitation.createdByClientId?.let(clients::getValue),
-            revokedByUser = invitation.revokedByUserId?.let(users::get),
-            revokedByClient = invitation.revokedByClientId?.let(clients::getValue),
-            user = invitation.consumedByUserId?.let(users::get)
-        )
+    suspend fun revokeInvitation(invitation: Invitation, revokedBy: InvitationActor): InvitationDetail {
+        val names = fetchNames(invitation.createdBy, revokedBy, consumedByUserId = null)
+        return names.detailOf(invitationManager.revokeInvitation(invitation, revokedBy))
     }
 
     /**
@@ -117,7 +115,27 @@ class InvitationCollectionManager(
         criteria: CollectionCriteria,
         pageParams: PageParams
     ): Page<Invitation> = clientFields()
-        .page(invitationManager.findByCreatedById(client.id), criteria, pageParams)
+        .page(invitationManager.findByCreatedBy(InvitationActor.Client(client.id)), criteria, pageParams)
+
+    /**
+     * Read the accounts of the administrators among [createdBy] and [revokedBy] and of [consumedByUserId], and the
+     * clients among [createdBy] and [revokedBy].
+     *
+     * An account no longer there is left out, its identifier still on the invitation, and so is one a flow is
+     * still signing up, for the reason [CollectedClaimManager.listUsersWithIdentifierClaims] leaves one out.
+     */
+    private suspend fun fetchNames(
+        createdBy: InvitationActor,
+        revokedBy: InvitationActor?,
+        consumedByUserId: UUID?
+    ): InvitationNames {
+        val actors = listOfNotNull(createdBy, revokedBy)
+        val users = collectedClaimManager.listUsersWithIdentifierClaims(
+            actors.mapNotNull { it.userIdOrNull } + listOfNotNull(consumedByUserId)
+        )
+        val clients = clientManager.getClientReferences(actors.mapNotNull { it.clientIdOrNull })
+        return InvitationNames(users, clients)
+    }
 
     private suspend fun adminFields(): CollectionFields<Invitation> = collectionFields(
         uniqueKey = compareBy(Invitation::id)
@@ -129,13 +147,13 @@ class InvitationCollectionManager(
             sortable = true,
             read = Invitation::audienceId
         )
-        enumeration<InvitationCreatedBy>(
+        enumeration<InvitationActorKind>(
             name = "created_by",
             key = "fields.invitation_created_by",
             sortable = true,
-            read = Invitation::createdBy
+            read = { it.createdBy.kind }
         )
-        field("created_by_id", STRING, key = "fields.client_id", read = Invitation::createdById)
+        field("created_by_id", STRING, key = "fields.client_id", read = { it.createdBy.id })
         defaultSort("created_at")
     }
 
@@ -199,4 +217,21 @@ class InvitationCollectionManager(
         val revokedByClient: ClientReference?,
         val user: UserWithIdentifierClaims?
     )
+
+    /**
+     * The accounts and the clients read for an invitation, keyed by identifier, to answer its detail with.
+     */
+    private class InvitationNames(
+        private val users: Map<UUID, UserWithIdentifierClaims>,
+        private val clients: Map<String, ClientReference>
+    ) {
+        fun detailOf(invitation: Invitation) = InvitationDetail(
+            invitation = invitation,
+            createdByUser = invitation.createdBy.userIdOrNull?.let(users::get),
+            createdByClient = invitation.createdBy.clientIdOrNull?.let(clients::getValue),
+            revokedByUser = invitation.revokedBy?.userIdOrNull?.let(users::get),
+            revokedByClient = invitation.revokedBy?.clientIdOrNull?.let(clients::getValue),
+            user = invitation.consumedByUserId?.let(users::get)
+        )
+    }
 }

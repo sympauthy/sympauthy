@@ -29,8 +29,7 @@ import com.sympauthy.api.util.parseInvitationExpiresAt
 import com.sympauthy.business.audience.manager.AudienceManager
 import com.sympauthy.business.collection.manager.InvitationCollectionManager
 import com.sympauthy.business.invitation.manager.InvitationManager
-import com.sympauthy.business.invitation.model.InvitationCreatedBy
-import com.sympauthy.business.invitation.model.InvitationRevokedBy
+import com.sympauthy.business.invitation.model.InvitationActor
 import com.sympauthy.business.scope.model.AdminScopeId
 import com.sympauthy.platform.util.orDefault
 import com.sympauthy.security.SecurityRule.ADMIN_INVITATIONS_READ
@@ -109,8 +108,7 @@ class AdminInvitationController(
             lockedClaims = input.lockedClaims,
             note = input.note,
             expiresAt = expiresAt,
-            createdBy = InvitationCreatedBy.ADMIN,
-            createdById = authentication.userId.toString(),
+            createdBy = InvitationActor.Admin(authentication.userId),
         )
         return invitationMapper.toCreatedResource(invitation, rawToken)
     }
@@ -190,7 +188,7 @@ class AdminInvitationController(
         capabilitiesMapper.toResource(invitationCollectionManager.capabilities(), request.locale.orDefault())
 
     @Operation(
-        description = "Retrieve an invitation, with the users who created it, consumed it and revoked it.",
+        description = "Retrieve an invitation, with who created it, consumed it and revoked it.",
         tags = ["admin"],
         responses = [
             ApiResponse(responseCode = "200", description = "The invitation."),
@@ -246,9 +244,9 @@ class AdminInvitationController(
         authentication: Authentication
     ): AdminInvitationDetailResource {
         val invitation = invitationManager.findByIdOrNull(invitationId).orNotFound()
-        val revoked = invitationManager.revokeInvitation(
-            invitation, InvitationRevokedBy.ADMIN, authentication.userId.toString()
+        val revoked = invitationCollectionManager.revokeInvitation(
+            invitation, InvitationActor.Admin(authentication.userId)
         )
-        return invitationMapper.toDetailResource(invitationCollectionManager.fetchDetail(revoked))
+        return invitationMapper.toDetailResource(revoked)
     }
 }

@@ -23,8 +23,10 @@ data class AdminInvitationSummaryResource(
         description = INVITATION_STATUS_PROPERTY_DESCRIPTION,
         allowableValues = ["pending", "consumed", "revoked", "expired"]
     )
+    @get:JsonProperty("status")
     val status: String,
     @get:Schema(description = INVITATION_CLAIMS_PROPERTY_DESCRIPTION, nullable = true)
+    @get:JsonProperty("claims")
     @get:JsonInclude(JsonInclude.Include.NON_NULL)
     val claims: Map<String, String>?,
     @get:Schema(description = INVITATION_LOCKED_CLAIMS_PROPERTY_DESCRIPTION, nullable = true)
@@ -32,6 +34,7 @@ data class AdminInvitationSummaryResource(
     @get:JsonInclude(JsonInclude.Include.NON_NULL)
     val lockedClaims: List<String>?,
     @get:Schema(description = INVITATION_NOTE_PROPERTY_DESCRIPTION, nullable = true)
+    @get:JsonProperty("note")
     @get:JsonInclude(JsonInclude.Include.NON_NULL)
     val note: String?,
     @get:Schema(description = "Who created the invitation.")

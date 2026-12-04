@@ -27,8 +27,7 @@ import com.sympauthy.business.collection.model.PageParams
 import com.sympauthy.business.collection.model.enumFieldValues
 import com.sympauthy.business.invitation.manager.InvitationManager
 import com.sympauthy.business.invitation.model.Invitation
-import com.sympauthy.business.invitation.model.InvitationCreatedBy
-import com.sympauthy.business.invitation.model.InvitationRevokedBy
+import com.sympauthy.business.invitation.model.InvitationActor
 import com.sympauthy.business.invitation.model.InvitationStatus
 import com.sympauthy.business.token.model.AuthenticationToken
 import com.sympauthy.security.UserAuthentication
@@ -111,15 +110,13 @@ class AdminInvitationControllerTest {
         lockedClaims = emptyList(),
         note = null,
         status = InvitationStatus.PENDING,
-        createdBy = InvitationCreatedBy.ADMIN,
-        createdById = adminId.toString(),
+        createdBy = InvitationActor.Admin(adminId),
         consumedByUserId = null,
         createdAt = createdAt,
         expiresAt = createdAt.plusDays(7),
         consumedAt = null,
         revokedAt = null,
-        revokedBy = null,
-        revokedById = null
+        revokedBy = null
     )
 
     private fun detail(invitation: Invitation) = InvitationDetail(
@@ -196,8 +193,7 @@ class AdminInvitationControllerTest {
                 lockedClaims = null,
                 note = "welcome",
                 expiresAt = LocalDateTime.of(2026, 12, 1, 0, 0),
-                createdBy = InvitationCreatedBy.ADMIN,
-                createdById = adminId.toString(),
+                createdBy = InvitationActor.Admin(adminId),
                 doors = null
             )
         } returns (invitation to "raw-token")
@@ -345,19 +341,14 @@ class AdminInvitationControllerTest {
     @Test
     fun `revokeInvitation - Revoke the invitation the identifier names, as the administrator calling`() = runTest {
         val pending = invitation(id(1), createdAt)
-        val revoked = pending.copy(
-            status = InvitationStatus.REVOKED,
-            revokedBy = InvitationRevokedBy.ADMIN,
-            revokedById = adminId.toString()
-        )
+        val revoked = pending.copy(status = InvitationStatus.REVOKED, revokedBy = InvitationActor.Admin(adminId))
         val detail = detail(revoked)
         val resource = mockDetailResource(revoked.id)
 
         coEvery { invitationManager.findByIdOrNull(pending.id) } returns pending
         coEvery {
-            invitationManager.revokeInvitation(pending, InvitationRevokedBy.ADMIN, adminId.toString())
-        } returns revoked
-        coEvery { invitationCollectionManager.fetchDetail(revoked) } returns detail
+            invitationCollectionManager.revokeInvitation(pending, InvitationActor.Admin(adminId))
+        } returns detail
         every { invitationMapper.toDetailResource(detail) } returns resource
 
         assertSame(resource, controller.revokeInvitation(pending.id, authentication()))

@@ -12,7 +12,7 @@ interface InvitationRepository : CoroutineCrudRepository<InvitationEntity, UUID>
 
     suspend fun findByAudienceId(audienceId: String): List<InvitationEntity>
 
-    suspend fun findByCreatedById(createdById: String): List<InvitationEntity>
+    suspend fun findByCreatedByAndCreatedById(createdBy: String, createdById: String): List<InvitationEntity>
 
     /**
      * Consume the invitation [id] on behalf of [consumedByUserId] **iff it is still pending**, and answer 1
