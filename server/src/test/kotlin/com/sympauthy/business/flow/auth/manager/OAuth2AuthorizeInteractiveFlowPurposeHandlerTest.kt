@@ -4,8 +4,10 @@ import com.sympauthy.business.audience.model.Audience
 import com.sympauthy.business.authorization.manager.AuthorizationCodeManager
 import com.sympauthy.business.authorization.model.CodeChallengeMethod
 import com.sympauthy.business.claim.manager.CollectedClaimManager
+import com.sympauthy.business.claim.manager.ConsentAwareClaimManager
 import com.sympauthy.business.claim.manager.ConsentAwareCollectedClaimManager
 import com.sympauthy.business.claim.model.CollectedClaim
+import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.client.manager.ClientManager
 import com.sympauthy.business.client.model.Client
 import com.sympauthy.business.consent.manager.ConsentManager
@@ -26,6 +28,7 @@ import com.sympauthy.business.grant.manager.GrantManager
 import com.sympauthy.business.grant.model.Grant
 import com.sympauthy.business.invitation.manager.InvitationManager
 import com.sympauthy.business.invitation.model.Invitation
+import com.sympauthy.business.invitation.model.ProposedClaim
 import com.sympauthy.business.mfa.manager.TotpManager
 import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.scope.granting.manager.UserGrantScopesResult
@@ -72,7 +75,13 @@ class OAuth2AuthorizeInteractiveFlowPurposeHandlerTest {
     lateinit var collectedClaimManager: CollectedClaimManager
 
     @MockK
+    lateinit var consentAwareClaimManager: ConsentAwareClaimManager
+
+    @MockK
     lateinit var consentAwareCollectedClaimManager: ConsentAwareCollectedClaimManager
+
+    @MockK
+    lateinit var interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager
 
     @MockK
     lateinit var claimValidationManager: InteractiveAuthFlowSessionClaimValidationManager
@@ -164,6 +173,17 @@ class OAuth2AuthorizeInteractiveFlowPurposeHandlerTest {
         coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2Of()
         coEvery { handler.computeStatus(session, any()) } returns OAuth2AuthorizeInteractiveFlowStatus(
             missingRequiredClaims = true
+        )
+
+        assertEquals(InteractiveFlowStep.CollectClaims, handler.nextStepOrNull(session))
+    }
+
+    @Test
+    fun `nextStepOrNull - Awaited proposed claims return CollectClaims`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2Of()
+        coEvery { handler.computeStatus(session, any()) } returns OAuth2AuthorizeInteractiveFlowStatus(
+            awaitingProposedClaims = true
         )
 
         assertEquals(InteractiveFlowStep.CollectClaims, handler.nextStepOrNull(session))
@@ -566,6 +586,10 @@ class OAuth2AuthorizeInteractiveFlowPurposeHandlerTest {
             every {
                 claimValidationManager.getReasonsToSendValidationCode(testAudience, collectedInFlow)
             } returns emptyList()
+            every {
+                consentAwareClaimManager.listClaimsCollectedInFlowWithScopes(testClient, consentedScopes)
+            } returns emptyList()
+            coEvery { interactiveAuthFlowSessionManager.listProposedClaims(session, emptyList()) } returns emptyList()
 
             val status = handler.computeStatus(session, oauth2)
 
@@ -584,6 +608,36 @@ class OAuth2AuthorizeInteractiveFlowPurposeHandlerTest {
 
         assertTrue(handler.computeStatus(session, oauth2).missingMediaForClaimValidation.isNotEmpty())
     }
+
+    @Test
+    fun `computeStatus - Await a proposed claim the end-user has not answered`() = runTest {
+        val userId = UUID.randomUUID()
+        val session = onGoingSessionMock(userId)
+        val givenName = claimOf("given_name")
+        val oauth2 = stubClaims(
+            session, userId, allRequiredCollected = true,
+            collectableClaims = listOf(givenName),
+            proposedClaims = listOf(ProposedClaim(claim = givenName, value = "Jane"))
+        )
+
+        assertTrue(handler.computeStatus(session, oauth2).awaitingProposedClaims)
+    }
+
+    @Test
+    fun `computeStatus - Stop awaiting a proposed claim once the end-user answered it without a value`() =
+        runTest {
+            val userId = UUID.randomUUID()
+            val session = onGoingSessionMock(userId)
+            val givenName = claimOf("given_name")
+            val oauth2 = stubClaims(
+                session, userId, allRequiredCollected = true,
+                collectedClaims = listOf(mockk { every { claim } returns givenName; every { value } returns null }),
+                collectableClaims = listOf(givenName),
+                proposedClaims = listOf(ProposedClaim(claim = givenName, value = "Jane"))
+            )
+
+            assertFalse(handler.computeStatus(session, oauth2).awaitingProposedClaims)
+        }
 
 
     @Test
@@ -725,6 +779,10 @@ class OAuth2AuthorizeInteractiveFlowPurposeHandlerTest {
         return oauth2
     }
 
+    private fun claimOf(id: String) = mockk<EnabledClaim> {
+        every { this@mockk.id } returns id
+    }
+
     private fun onGoingSessionMock(userId: UUID) = mockk<OnGoingInteractiveFlowSession> {
         every { this@mockk.userId } returns userId
     }
@@ -733,7 +791,10 @@ class OAuth2AuthorizeInteractiveFlowPurposeHandlerTest {
         session: OnGoingInteractiveFlowSession,
         userId: UUID,
         allRequiredCollected: Boolean,
-        reasons: List<ValidationCodeReason> = emptyList()
+        reasons: List<ValidationCodeReason> = emptyList(),
+        collectedClaims: List<CollectedClaim> = emptyList(),
+        collectableClaims: List<EnabledClaim> = emptyList(),
+        proposedClaims: List<ProposedClaim> = emptyList()
     ): InteractiveFlowSessionOAuth2 {
         val consentedScopes = listOf("openid", "profile")
         val oauth2 = oauth2Of(consentedScopes = consentedScopes)
@@ -742,7 +803,13 @@ class OAuth2AuthorizeInteractiveFlowPurposeHandlerTest {
             consentAwareCollectedClaimManager.findByUserIdAndCollectedInFlow(
                 userId, testClient, consentedScopes
             )
-        } returns emptyList()
+        } returns collectedClaims
+        every {
+            consentAwareClaimManager.listClaimsCollectedInFlowWithScopes(testClient, consentedScopes)
+        } returns collectableClaims
+        coEvery {
+            interactiveAuthFlowSessionManager.listProposedClaims(session, collectableClaims)
+        } returns proposedClaims
         every {
             consentAwareCollectedClaimManager.areAllIdentifierAndRequiredClaimsCollectedInFlow(
                 any(), testClient, consentedScopes

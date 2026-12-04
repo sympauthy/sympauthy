@@ -22,6 +22,7 @@ import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Ma
 import com.sympauthy.business.invitation.manager.InvitationManager
 import com.sympauthy.business.invitation.model.Invitation
 import com.sympauthy.business.invitation.model.LockedClaim
+import com.sympauthy.business.invitation.model.ProposedClaim
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode
 import com.sympauthy.business.scope.manager.ScopeManager
 import com.sympauthy.business.scope.model.EnabledScope
@@ -1480,5 +1481,62 @@ class InteractiveAuthFlowSessionManagerTest {
             mockk<InteractiveFlowSessionOAuth2> { every { invitationId } returns null }
 
         assertEquals(emptyList<LockedClaim>(), manager.listLockedClaims(session, listOf(mockk())))
+    }
+
+    /** An authorization started with an invitation proposing [proposedGivenName]. */
+    private fun invitedProposing(session: OnGoingInteractiveFlowSession, proposedGivenName: ProposedClaim) {
+        val invitationId = UUID.randomUUID()
+        val invitation = mockk<Invitation>()
+        coEvery { oauth2Manager.fetchOAuth2(session) } returns
+            mockk<InteractiveFlowSessionOAuth2> { every { this@mockk.invitationId } returns invitationId }
+        coEvery { invitationManager.findById(invitationId) } returns invitation
+        every { invitationManager.getProposedClaims(invitation) } returns listOf(proposedGivenName)
+    }
+
+    @Test
+    fun `listProposedClaims - Proposes the claims of the invitation to the account this session signed up`() =
+        runTest {
+            val session = session(userId = UUID.randomUUID(), signedUp = true)
+            val givenName = claimOf("given_name")
+            val proposedGivenName = ProposedClaim(claim = givenName, value = "Jane")
+            invitedProposing(session, proposedGivenName)
+
+            assertEquals(listOf(proposedGivenName), manager.listProposedClaims(session, listOf(givenName)))
+        }
+
+    @Test
+    fun `listProposedClaims - Answers only the claims it is asked about`() = runTest {
+        val session = session(userId = UUID.randomUUID(), signedUp = true)
+        invitedProposing(session, ProposedClaim(claim = claimOf("given_name"), value = "Jane"))
+
+        assertEquals(
+            emptyList<ProposedClaim>(),
+            manager.listProposedClaims(session, listOf(claimOf("family_name")))
+        )
+    }
+
+    @Test
+    fun `listProposedClaims - Proposes nothing on a session that signed in to an existing account`() = runTest {
+        val session = session(userId = UUID.randomUUID(), signedUp = false)
+
+        assertEquals(emptyList<ProposedClaim>(), manager.listProposedClaims(session, listOf(mockk())))
+        coVerify(exactly = 0) { oauth2Manager.fetchOAuth2(any()) }
+    }
+
+    @Test
+    fun `listProposedClaims - Proposes nothing while no account is on the session`() = runTest {
+        val session = session(userId = null)
+
+        assertEquals(emptyList<ProposedClaim>(), manager.listProposedClaims(session, listOf(mockk())))
+        coVerify(exactly = 0) { oauth2Manager.fetchOAuth2(any()) }
+    }
+
+    @Test
+    fun `listProposedClaims - Proposes nothing on a session started without an invitation`() = runTest {
+        val session = session(userId = UUID.randomUUID(), signedUp = true)
+        coEvery { oauth2Manager.fetchOAuth2(session) } returns
+            mockk<InteractiveFlowSessionOAuth2> { every { invitationId } returns null }
+
+        assertEquals(emptyList<ProposedClaim>(), manager.listProposedClaims(session, listOf(mockk())))
     }
 }

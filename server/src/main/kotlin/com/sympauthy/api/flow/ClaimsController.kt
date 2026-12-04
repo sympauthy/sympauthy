@@ -53,9 +53,9 @@ class ClaimsController(
 
     @Operation(
         description = "Retrieve the claims step: the claims the flow collects from the end-user, each with the " +
-            "value the user holds and one a provider suggests. It leaves out identifier claims, and claims " +
-            "outside the scopes the end-user consented to. When there is no claim to collect, the response " +
-            "carries only `redirect_url`. " + FLOW_FAILURE_DESCRIPTION,
+            "value the user holds and one a provider or the invitation suggests. It leaves out identifier " +
+            "claims, and claims outside the scopes the end-user consented to. When there is no claim to " +
+            "collect, the response carries only `redirect_url`. " + FLOW_FAILURE_DESCRIPTION,
         responses = [
             ApiResponse(
                 responseCode = "200",
@@ -92,7 +92,12 @@ class ClaimsController(
                         providerUserInfoList = providerUserInfoList,
                         cancelUrl = stepUriMapper.getCancelUriOrNull(session, authentication.stateOrNull)?.toString(),
                         locale = locale,
-                        lockedClaims = interactiveAuthFlowSessionManager.listLockedClaims(session, collectableClaims)
+                        lockedClaims = interactiveAuthFlowSessionManager.listLockedClaims(
+                            session, collectableClaims
+                        ),
+                        proposedClaims = interactiveAuthFlowSessionManager.listProposedClaims(
+                            session, collectableClaims
+                        )
                     )
                 }
             },
@@ -104,7 +109,8 @@ class ClaimsController(
     @Operation(
         description = "Save the claim values the end-user entered on the claims step. A value for a claim the " +
             "step does not collect is not saved. A `null` or empty value records that the end-user was asked " +
-            "for the claim and gave none. " + FLOW_FAILURE_DESCRIPTION,
+            "for the claim and gave none, and so does leaving out a claim the invitation the flow was " +
+            "started with proposes a value for. " + FLOW_FAILURE_DESCRIPTION,
         responses = [
             ApiResponse(
                 responseCode = "200",
@@ -135,13 +141,19 @@ class ClaimsController(
             observedRequest = observedRequest,
             update = { session, _, user ->
                 val oauth2 = oauth2Manager.fetchOAuth2(session)
-                val lockedClaims = interactiveAuthFlowSessionManager.listLockedClaims(
-                    session, consentAwareClaimManager.listClaimsCollectedInFlowBySession(session)
-                )
+                val collectableClaims = consentAwareClaimManager.listClaimsCollectedInFlowBySession(session)
                 consentAwareCollectedClaimManager.updateInFlow(
                     user = user,
                     client = oauth2Manager.getClient(oauth2),
-                    updates = collectedClaimUpdateMapper.toUpdates(inputResource.claims, lockedClaims),
+                    updates = collectedClaimUpdateMapper.toUpdates(
+                        values = inputResource.claims,
+                        lockedClaims = interactiveAuthFlowSessionManager.listLockedClaims(
+                            session, collectableClaims
+                        ),
+                        proposedClaims = interactiveAuthFlowSessionManager.listProposedClaims(
+                            session, collectableClaims
+                        )
+                    ),
                     consentedScopes = oauth2.consentedScopes ?: emptyList()
                 )
                 session

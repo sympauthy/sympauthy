@@ -11,6 +11,7 @@ import com.sympauthy.business.invitation.model.Invitation
 import com.sympauthy.business.invitation.model.InvitationCreatedBy
 import com.sympauthy.business.invitation.model.InvitationStatus
 import com.sympauthy.business.invitation.model.LockedClaim
+import com.sympauthy.business.invitation.model.ProposedClaim
 import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.business.user.model.User
 import com.sympauthy.business.user.model.UserStatus
@@ -93,8 +94,18 @@ class InvitationManagerTest {
      * stored back under it — which is how a value recovers the type it was cleaned to when the invitation
      * was written.
      */
-    private fun createStoredClaim(audienceId: String? = null): EnabledClaim = mockk {
+    private fun createStoredClaim(
+        audienceId: String? = null,
+        id: String? = null,
+        collectedInFlowOnConsent: Boolean? = null
+    ): EnabledClaim = mockk {
         every { belongsToAudience(any()) } answers { audienceId == null || audienceId == firstArg() }
+        id?.let { every { this@mockk.id } returns it }
+        collectedInFlowOnConsent?.let { every { this@mockk.collectedInFlowOnConsent } returns it }
+    }
+
+    private fun noIdentifierClaims() {
+        every { claimManager.listIdentifierClaims() } returns emptyList()
     }
 
     /**
@@ -419,9 +430,10 @@ class InvitationManagerTest {
             id = invitationId,
             claims = mapOf("custom_role" to "admin")
         )
-        val claim = createStoredClaim()
+        val claim = createStoredClaim(collectedInFlowOnConsent = false)
         cleansStoredTextOf(claim)
         val user = provisionalUser()
+        noIdentifierClaims()
 
         every { claimManager.findByIdOrNull("custom_role") } returns claim
         coEvery { collectedClaimManager.update(user, any()) } returns emptyList()
@@ -436,6 +448,7 @@ class InvitationManagerTest {
     fun `applyInvitationClaims - Does nothing when the invitation carries no claim`() = runTest {
         val invitationId = UUID.randomUUID()
         val invitation = createInvitation(id = invitationId, claims = null)
+        noIdentifierClaims()
 
         manager.applyInvitationClaims(invitation, mockk())
 
@@ -450,10 +463,11 @@ class InvitationManagerTest {
             audienceId = AUDIENCE,
             claims = mapOf("custom_region" to "eu-west", "custom_tier" to "gold")
         )
-        val ownClaim = createStoredClaim(audienceId = AUDIENCE)
+        val ownClaim = createStoredClaim(audienceId = AUDIENCE, collectedInFlowOnConsent = false)
         cleansStoredTextOf(ownClaim)
         val otherAudienceClaim = createStoredClaim(audienceId = OTHER_AUDIENCE)
         val user = provisionalUser()
+        noIdentifierClaims()
 
         every { claimManager.findByIdOrNull("custom_region") } returns ownClaim
         every { claimManager.findByIdOrNull("custom_tier") } returns otherAudienceClaim
@@ -470,9 +484,10 @@ class InvitationManagerTest {
         // account a value no read of that claim could match.
         val invitationId = UUID.randomUUID()
         val invitation = createInvitation(id = invitationId, claims = mapOf("custom_role" to "admin"))
-        val claim = createStoredClaim()
+        val claim = createStoredClaim(collectedInFlowOnConsent = false)
         every { claimValueValidator.cleanValueForClaimOrNull(claim, "admin") } returns null
         val user = provisionalUser()
+        noIdentifierClaims()
 
         every { claimManager.findByIdOrNull("custom_role") } returns claim
 
@@ -488,9 +503,10 @@ class InvitationManagerTest {
             id = invitationId,
             claims = mapOf("known" to "value", "unknown" to "value")
         )
-        val knownClaim = createStoredClaim()
+        val knownClaim = createStoredClaim(collectedInFlowOnConsent = false)
         cleansStoredTextOf(knownClaim)
         val user = provisionalUser()
+        noIdentifierClaims()
 
         every { claimManager.findByIdOrNull("known") } returns knownClaim
         every { claimManager.findByIdOrNull("unknown") } returns null
@@ -499,6 +515,90 @@ class InvitationManagerTest {
         manager.applyInvitationClaims(invitation, user)
 
         coVerify { collectedClaimManager.update(user, match { it.size == 1 && it[0].claim == knownClaim }) }
+    }
+
+    @Test
+    fun `applyInvitationClaims - Leaves a consentable claim it does not lock to the claims step`() = runTest {
+        val invitation = createInvitation(claims = mapOf("given_name" to "Jane", "custom_role" to "admin"))
+        val givenName = createStoredClaim(id = "given_name", collectedInFlowOnConsent = true)
+        val customRole = createStoredClaim(collectedInFlowOnConsent = false)
+        cleansStoredTextOf(givenName)
+        cleansStoredTextOf(customRole)
+        val user = provisionalUser()
+        noIdentifierClaims()
+
+        every { claimManager.findByIdOrNull("given_name") } returns givenName
+        every { claimManager.findByIdOrNull("custom_role") } returns customRole
+        coEvery { collectedClaimManager.update(user, any()) } returns emptyList()
+
+        manager.applyInvitationClaims(invitation, user)
+
+        coVerify { collectedClaimManager.update(user, match { it.size == 1 && it[0].claim == customRole }) }
+    }
+
+    @Test
+    fun `applyInvitationClaims - Writes a consentable claim it locks`() = runTest {
+        val invitation = createInvitation(claims = mapOf("given_name" to "Jane"), lockedClaims = listOf("given_name"))
+        val givenName = createStoredClaim(id = "given_name", collectedInFlowOnConsent = true)
+        cleansStoredTextOf(givenName)
+        val user = provisionalUser()
+        noIdentifierClaims()
+
+        every { claimManager.findByIdOrNull("given_name") } returns givenName
+        coEvery { collectedClaimManager.update(user, any()) } returns emptyList()
+
+        manager.applyInvitationClaims(invitation, user)
+
+        coVerify { collectedClaimManager.update(user, match { it.size == 1 && it[0].claim == givenName }) }
+    }
+
+    @Test
+    fun `applyInvitationClaims - Writes a consentable identifier claim`() = runTest {
+        val invitation = createInvitation(claims = mapOf("email" to "jane@enterprise.com"))
+        val email = createStoredClaim(id = "email", collectedInFlowOnConsent = true)
+        cleansStoredTextOf(email)
+        val user = provisionalUser()
+
+        every { claimManager.listIdentifierClaims() } returns listOf(email)
+        every { claimManager.findByIdOrNull("email") } returns email
+        coEvery { collectedClaimManager.update(user, any()) } returns emptyList()
+
+        manager.applyInvitationClaims(invitation, user)
+
+        coVerify { collectedClaimManager.update(user, match { it.size == 1 && it[0].claim == email }) }
+    }
+
+    @Test
+    fun `getProposedClaims - Answers the consentable claims it does not lock, with their value`() {
+        val invitation = createInvitation(
+            claims = mapOf("email" to "jane@enterprise.com", "given_name" to "Jane", "family_name" to "Doe"),
+            lockedClaims = listOf("family_name")
+        )
+        val email = createStoredClaim(id = "email", collectedInFlowOnConsent = true)
+        val givenName = createStoredClaim(id = "given_name", collectedInFlowOnConsent = true)
+        val familyName = createStoredClaim(id = "family_name", collectedInFlowOnConsent = true)
+        listOf(email, givenName, familyName).forEach(::cleansStoredTextOf)
+
+        every { claimManager.listIdentifierClaims() } returns listOf(email)
+        every { claimManager.findByIdOrNull("email") } returns email
+        every { claimManager.findByIdOrNull("given_name") } returns givenName
+        every { claimManager.findByIdOrNull("family_name") } returns familyName
+
+        val proposedClaims = manager.getProposedClaims(invitation)
+
+        assertEquals(listOf(ProposedClaim(claim = givenName, value = "Jane")), proposedClaims)
+    }
+
+    @Test
+    fun `getProposedClaims - Proposes no value the claim no longer accepts`() {
+        val invitation = createInvitation(claims = mapOf("birthdate" to "yesterday"))
+        val birthdate = createStoredClaim()
+        noIdentifierClaims()
+
+        every { claimManager.findByIdOrNull("birthdate") } returns birthdate
+        every { claimValueValidator.cleanValueForClaimOrNull(birthdate, "yesterday") } returns null
+
+        assertEquals(emptyList<ProposedClaim>(), manager.getProposedClaims(invitation))
     }
 
     @Test

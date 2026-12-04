@@ -3,6 +3,7 @@ package com.sympauthy.business.flow.auth.manager
 import com.sympauthy.business.audience.model.Audience
 import com.sympauthy.business.authorization.manager.AuthorizationCodeManager
 import com.sympauthy.business.claim.manager.CollectedClaimManager
+import com.sympauthy.business.claim.manager.ConsentAwareClaimManager
 import com.sympauthy.business.claim.manager.ConsentAwareCollectedClaimManager
 import com.sympauthy.business.consent.manager.ConsentManager
 import com.sympauthy.business.exception.BusinessException
@@ -51,7 +52,9 @@ class OAuth2AuthorizeInteractiveFlowPurposeHandler(
     @Inject private val oauth2Manager: InteractiveFlowSessionOAuth2Manager,
     @Inject private val sessionManager: InteractiveFlowSessionManager,
     @Inject private val collectedClaimManager: CollectedClaimManager,
+    @Inject private val consentAwareClaimManager: ConsentAwareClaimManager,
     @Inject private val consentAwareCollectedClaimManager: ConsentAwareCollectedClaimManager,
+    @Inject private val interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager,
     @Inject private val claimValidationManager: InteractiveAuthFlowSessionClaimValidationManager,
     @Inject private val scopeGrantingManager: UserScopeGrantingManager,
     @Inject private val consentManager: ConsentManager,
@@ -82,7 +85,7 @@ class OAuth2AuthorizeInteractiveFlowPurposeHandler(
             status.missingUser ->
                 if (oauth2.invitationId != null) InteractiveFlowStep.SignUp else InteractiveFlowStep.SignIn
 
-            status.missingRequiredClaims -> InteractiveFlowStep.CollectClaims
+            status.missingRequiredClaims || status.awaitingProposedClaims -> InteractiveFlowStep.CollectClaims
 
             status.missingMediaForClaimValidation.isNotEmpty() ->
                 InteractiveFlowStep.ValidateClaims(status.missingMediaForClaimValidation.first())
@@ -188,6 +191,9 @@ class OAuth2AuthorizeInteractiveFlowPurposeHandler(
      * are read once, through [ConsentAwareCollectedClaimManager.findByUserIdAndCollectedInFlow], which
      * answers for both steps the flow collects at — so the required set and the validation reasons are drawn
      * from one list rather than each assembling its own.
+     *
+     * A claim the session's invitation proposes is awaited until the person answers it on the claims step, with
+     * a value or without one: the invitation no longer writes it, so a step skipped would drop it unseen.
      */
     internal suspend fun computeStatus(
         session: OnGoingInteractiveFlowSession,
@@ -213,10 +219,15 @@ class OAuth2AuthorizeInteractiveFlowPurposeHandler(
         )
             .map(ValidationCodeReason::media)
             .distinct()
+        val awaitingProposedClaims = interactiveAuthFlowSessionManager.listProposedClaims(
+            session = session,
+            claims = consentAwareClaimManager.listClaimsCollectedInFlowWithScopes(client, consentedScopes)
+        ).any { proposedClaim -> collectedClaims.none { it.claim.id == proposedClaim.claim.id } }
 
         return OAuth2AuthorizeInteractiveFlowStatus(
             missingUser = false,
             missingRequiredClaims = missingRequiredClaims,
+            awaitingProposedClaims = awaitingProposedClaims,
             missingMediaForClaimValidation = missingMediaForClaimValidation
         )
     }

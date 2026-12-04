@@ -20,6 +20,7 @@ import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.invitation.manager.InvitationManager
 import com.sympauthy.business.invitation.model.LockedClaim
+import com.sympauthy.business.invitation.model.ProposedClaim
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode
 import com.sympauthy.business.scope.manager.ScopeManager
 import com.sympauthy.business.scope.model.EnabledScope
@@ -372,6 +373,25 @@ class InteractiveAuthFlowSessionManager(
             val heldValue = heldValues[lockedClaim.claim.id] ?: return@filter false
             collectedClaimManager.areOneValue(lockedClaim.claim, heldValue, lockedClaim.value)
         }
+    }
+
+    /**
+     * The claims among [claims] the invitation bound to the [session] proposes to the person, each with the value
+     * they are offered for it, as [InvitationManager.getProposedClaims] answers them.
+     *
+     * A proposal takes the place of a value the invitation would have written, and an invitation writes only to
+     * the account the session signs up. The answer is therefore empty unless the account on the [session] is the
+     * one this session signed up, and on a session no invitation is bound to.
+     */
+    suspend fun listProposedClaims(
+        session: OnGoingInteractiveFlowSession,
+        claims: List<EnabledClaim>
+    ): List<ProposedClaim> {
+        if (session.userId == null || !session.signedUp) return emptyList()
+        val invitationId = oauth2Manager.fetchOAuth2(session).invitationId ?: return emptyList()
+        val claimIds = claims.map { it.id }.toSet()
+        return invitationManager.getProposedClaims(invitationManager.findById(invitationId))
+            .filter { it.claim.id in claimIds }
     }
 
     /**

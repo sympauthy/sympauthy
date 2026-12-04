@@ -19,6 +19,11 @@ data class OAuth2AuthorizeInteractiveFlowStatus(
      */
     val missingRequiredClaims: Boolean = false,
     /**
+     * True if the invitation of the flow proposes a value for a claim the end-user has not answered on the claims
+     * step yet.
+     */
+    val awaitingProposedClaims: Boolean = false,
+    /**
      * List of media we must send a validation code too according to the claims collected from the end-user.
      */
     val missingMediaForClaimValidation: List<ValidationCodeMedia> = emptyList(),

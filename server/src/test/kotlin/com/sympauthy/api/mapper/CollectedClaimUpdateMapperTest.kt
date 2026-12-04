@@ -8,6 +8,7 @@ import com.sympauthy.business.claim.model.CollectedClaimUpdate
 import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.invitation.model.LockedClaim
+import com.sympauthy.business.invitation.model.ProposedClaim
 import io.micronaut.http.HttpStatus.BAD_REQUEST
 import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs
@@ -184,5 +185,28 @@ class CollectedClaimUpdateMapperTest {
 
         assertEquals("user.claim_value_validator.invalid_email", exception.propertyErrors.getValue("email").detailsId)
         verify(exactly = 0) { collectedClaimManager.areOneValue(any(), any(), any()) }
+    }
+
+    @Test
+    fun `toUpdates - Answer a proposed claim the payload leaves out as an update carrying no value`() {
+        val name = accept("name", "Ada", "Ada")
+        val givenName = mockk<EnabledClaim> { every { id } returns "given_name" }
+        val proposed = ProposedClaim(claim = givenName, value = "Jane")
+
+        val updates = mapper.toUpdates(linkedMapOf("name" to "Ada"), proposedClaims = listOf(proposed))
+
+        assertEquals(listOf(name, givenName), updates.map { it.claim })
+        assertTrue(updates.last().value?.isEmpty == true, "the proposal is answered, not left awaiting")
+    }
+
+    @Test
+    fun `toUpdates - Take the value submitted for a proposed claim`() {
+        val givenName = accept("given_name", "Janet", "Janet")
+        every { givenName.id } returns "given_name"
+        val proposed = ProposedClaim(claim = givenName, value = "Jane")
+
+        val updates = mapper.toUpdates(linkedMapOf("given_name" to "Janet"), proposedClaims = listOf(proposed))
+
+        assertEquals(listOf("Janet"), updates.map { it.value?.get() })
     }
 }
