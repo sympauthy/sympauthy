@@ -6,6 +6,7 @@ import com.sympauthy.business.claim.model.ClaimDataType.BOOLEAN
 import com.sympauthy.business.claim.model.ClaimDataType.DATE
 import com.sympauthy.business.claim.model.ClaimDataType.EMAIL
 import com.sympauthy.business.claim.model.ClaimDataType.JSON
+import com.sympauthy.business.claim.model.ClaimDataType.LOCALE
 import com.sympauthy.business.claim.model.ClaimDataType.NUMBER
 import com.sympauthy.business.claim.model.ClaimDataType.PHONE_NUMBER
 import com.sympauthy.business.claim.model.ClaimDataType.STRING
@@ -508,6 +509,35 @@ class ClaimValueValidatorTest {
         assertThrowsLocalizedException("user.claim_value_validator.invalid_time_zone") {
             validator.validateTimeZoneForClaim("Not/A/Timezone")
         }
+    }
+
+    @Test
+    fun `validateAndCleanLocaleForClaim - Answers a language tag in its canonical case`() {
+        assertEquals("en-US", validator.validateAndCleanLocaleForClaim("en-us").get())
+        assertEquals("zh-Hant-TW", validator.validateAndCleanLocaleForClaim("ZH-hant-tw").get())
+        assertEquals("fr", validator.validateAndCleanLocaleForClaim("fr").get())
+    }
+
+    @Test
+    fun `validateAndCleanLocaleForClaim - Answers a code ISO 639 replaced as the code that replaced it`() {
+        assertEquals("he", validator.validateAndCleanLocaleForClaim("iw").get())
+    }
+
+    @Test
+    fun `validateAndCleanLocaleForClaim - Throws on a value that is not a language tag`() {
+        listOf("not a language", "en_US", "english", "x-private").forEach { value ->
+            assertThrowsLocalizedException("user.claim_value_validator.invalid_locale") {
+                validator.validateAndCleanLocaleForClaim(value)
+            }
+        }
+    }
+
+    @Test
+    fun `validateAndCleanValueForClaim - Matches an allowed language however its tag was cased`() {
+        // The configuration holds tags in their canonical case, so the submitted one matches once cleaned.
+        val claim = mockClaimOfType(LOCALE)
+        every { claim.allowedValues } returns listOf("en-US")
+        assertEquals("en-US", validator.validateAndCleanValueForClaim(claim, " en-us ").get())
     }
 
     @Test

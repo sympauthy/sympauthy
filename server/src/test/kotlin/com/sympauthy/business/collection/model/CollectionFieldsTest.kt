@@ -4,6 +4,7 @@ import com.sympauthy.api.util.criteriaOf
 import com.sympauthy.business.collection.model.CollectionFieldType.BOOLEAN
 import com.sympauthy.business.collection.model.CollectionFieldType.DATE
 import com.sympauthy.business.collection.model.CollectionFieldType.DATE_TIME
+import com.sympauthy.business.collection.model.CollectionFieldType.LOCALE
 import com.sympauthy.business.collection.model.CollectionFieldType.NUMBER
 import com.sympauthy.business.collection.model.CollectionFieldType.STRING
 import kotlinx.coroutines.test.runTest
@@ -241,6 +242,13 @@ class CollectionFieldsTest {
 
         assertEquals(date, DATE.normalizeOrNull(date))
         assertEquals(date, DATE.normalizeOrNull("1990-01-02"))
+    }
+
+    @Test
+    fun `normalizeOrNull - Read a language tag as its canonical tag, and any other word as written`() {
+        assertEquals("en-US", LOCALE.normalizeOrNull("en-us"))
+        assertEquals("he", LOCALE.normalizeOrNull("iw"))
+        assertEquals("English", LOCALE.normalizeOrNull("English"))
     }
 
     @Test

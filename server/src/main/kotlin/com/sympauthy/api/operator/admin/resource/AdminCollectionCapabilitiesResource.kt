@@ -63,7 +63,8 @@ data class AdminCollectionFilterResource(
         description = "Type of value the field holds, which decides the operators it accepts and how a value " +
                 "sent for it is read.",
         allowableValues = [
-            "string", "email", "phone_number", "timezone", "uuid", "enum", "boolean", "number", "date", "date_time"
+            "string", "email", "phone_number", "timezone", "locale", "uuid", "enum", "boolean", "number", "date",
+            "date_time"
         ]
     )
     @get:JsonProperty("type")

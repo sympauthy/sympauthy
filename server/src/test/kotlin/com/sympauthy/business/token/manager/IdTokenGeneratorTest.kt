@@ -15,6 +15,7 @@ import com.sympauthy.business.claim.model.ClaimDataType.BOOLEAN
 import com.sympauthy.business.claim.model.ClaimDataType.DATE
 import com.sympauthy.business.claim.model.ClaimDataType.EMAIL
 import com.sympauthy.business.claim.model.ClaimDataType.JSON
+import com.sympauthy.business.claim.model.ClaimDataType.LOCALE
 import com.sympauthy.business.claim.model.ClaimDataType.NUMBER
 import com.sympauthy.business.claim.model.ClaimDataType.PHONE_NUMBER
 import com.sympauthy.business.claim.model.ClaimDataType.STRING
@@ -500,6 +501,7 @@ class IdTokenGeneratorTest {
             EMAIL to ("ada@example.com" to "ada@example.com"),
             JSON to (mapOf("theme" to "dark", "panels" to listOf("grants")) to
                     mapOf("theme" to "dark", "panels" to listOf("grants"))),
+            LOCALE to ("en-gb" to "en-GB"),
             NUMBER to ("42" to 42L),
             PHONE_NUMBER to ("+14155550100" to "+14155550100"),
             STRING to ("Ada" to "Ada"),

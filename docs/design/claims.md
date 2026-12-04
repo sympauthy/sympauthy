@@ -493,10 +493,22 @@ FAQ's](design-faq.md#should-a-configuration-that-makes-a-large-token-be-refused)
 No expression reads inside one — `CLAIM` answers a document as no value — and no collection offers
 a field over one or searches it.
 
+**A `locale` claim holds a language, and the flow offers the ones a person may pick.** Its value is
+a BCP 47 language tag, held in the form the standard makes canonical — `en-us` is stored as `en-US`,
+and a code ISO 639 replaced as its replacement, `iw` as `he` — and an `allowed-values` entry is
+compared in that form too. The flow lists the claim's `allowed-values`, or else every language ISO
+639-1 gives a two-letter code to, without a region, each named in its own language where this server
+knows that name, so a person finds theirs without reading the page's. [The design
+FAQ](design-faq.md#which-languages-does-the-flow-offer-for-a-locale-claim) holds the lists that
+lost.
+
 **A claim may name a companion saying its value was verified, and the companion travels only beside
 a value.** `email_verified` beside `email` is the specification's own case, and a deployment's claim
 declares one the same way. The flow proves a value by sending a code to it, and a place claiming the
 companion true beside no value would be this server asserting it verified something it did not send.
+A code is sent to `email` and `phone_number` alone, so the companion of any other claim is published
+`false` beside every value; [what this document does not
+settle](#what-this-document-does-not-settle) says why that is accepted.
 
 **A code asked for again is sent beside the earlier one, and each proves the value until it
 expires.** A mail is not promised to arrive before the one sent after it — one the mail server asks
@@ -777,6 +789,13 @@ claim with a client.
 **What is inside a JSON claim.** A document's shape is checked against no schema, a write is never
 merged into the stored document, and nothing filters, sorts or searches on a key inside one. Each is
 a feature of its own that wanted the type to exist first, and none of them is decided.
+
+**Proving the value of a claim a deployment declares.** A validation code goes to the `email` and
+`phone_number` claims, by identifier, and to no other — a `company_email` of type `email` included —
+so `verified-id` on any other claim starts the server and names a companion nothing sets true. That
+is accepted rather than refused at startup: it is the place a deployment's own claim takes when it
+can be proved, by a code or by something else, and how it is proved is a feature of its own that is
+not decided.
 
 **A size cap on a claim of any other type.** `max-size` is refused outside a type holding its values
 to one, and capping a `string` is a change of its own.

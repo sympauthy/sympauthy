@@ -199,6 +199,9 @@ graalvmNative {
             verbose.set(true)
             // Every dialect's migration folder. See docs/standards/native-image-standard.md.
             buildArgs.add("-Dflyway.locations=classpath:databases/postgresql,classpath:databases/h2")
+            // Every locale's data, not only the build machine's: a language a person may pick for a claim of
+            // type locale is named in that language.
+            buildArgs.add("-H:+IncludeAllLocales")
             // Increase per-method compilation timeout from default 300s to 900s.
             // macOS ARM64 CI runners can be slow enough to hit the default limit.
             buildArgs.add("-H:CompilationExpirationPeriod=900")

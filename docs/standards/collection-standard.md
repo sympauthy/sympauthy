@@ -68,7 +68,7 @@ comparisons, and `is_null` is offered only by a field a row may carry no value f
 | Type | Admits |
 | --- | --- |
 | `string`, `email`, `phone_number` | `eq` `ne` `contains` `starts_with` |
-| `enum`, `uuid`, `timezone` | `eq` `ne` `in` |
+| `enum`, `uuid`, `timezone`, `locale` | `eq` `ne` `in` |
 | `boolean` | `eq` `ne` |
 | `number`, `date`, `date_time` | `eq` `ne` `lt` `lte` `gt` `gte` `in` |
 

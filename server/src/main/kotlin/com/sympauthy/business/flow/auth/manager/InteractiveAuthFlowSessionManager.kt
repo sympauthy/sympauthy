@@ -26,12 +26,11 @@ import com.sympauthy.business.scope.model.EnabledScope
 import com.sympauthy.config.model.ClientTemplatesConfig
 import com.sympauthy.config.model.orThrow
 import com.sympauthy.config.properties.ClientTemplateConfigurationProperties.Companion.DEFAULT
+import com.sympauthy.platform.util.parseLanguageTagOrNull
 import io.micronaut.http.HttpStatus.BAD_REQUEST
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import kotlinx.coroutines.flow.Flow
-import java.util.IllformedLocaleException
-import java.util.Locale
 
 /**
  * Manager providing utility methods supporting the lifecycle of interactive auth flows described in the
@@ -328,22 +327,7 @@ class InteractiveAuthFlowSessionManager(
     internal fun parseUiLocales(uncheckedUiLocales: String?): List<String> {
         if (uncheckedUiLocales.isNullOrBlank()) return emptyList()
         return uncheckedUiLocales.split(' ')
-            .filter(::isWellFormedLanguageTag)
-    }
-
-    /**
-     * Return true if [tag] is well-formed by RFC 5646 §2.1, in any case and in ASCII only, as
-     * [Locale.Builder.setLanguageTag] checks it. That method takes an empty [tag] as a reset rather than refusing
-     * it, so an empty one is refused first.
-     */
-    private fun isWellFormedLanguageTag(tag: String): Boolean {
-        if (tag.isEmpty()) return false
-        return try {
-            Locale.Builder().setLanguageTag(tag)
-            true
-        } catch (_: IllformedLocaleException) {
-            false
-        }
+            .filter { parseLanguageTagOrNull(it) != null }
     }
 
     /**

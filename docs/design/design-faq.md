@@ -1464,6 +1464,30 @@ Tuning the cap to a token would have it doing two jobs — what may be stored, a
 deployment's to weigh in `published-in`, under [the large-token
 entry](#should-a-configuration-that-makes-a-large-token-be-refused).
 
+### Which languages does the flow offer for a `locale` claim?
+
+**Decision:** The claim's `allowed-values` where it has some, and otherwise every language ISO 639-1
+gives a two-letter code to, without a region, each named in its own language where this server
+knows that name and in English otherwise. A value is a BCP 47 language tag, and the list hangs on
+the claim's type rather than on its identifier.
+
+**Options considered:**
+
+- **Keeping `locale` a `string`, and listing languages for the claim named `locale`.**
+- **Every locale the runtime knows, region variants included.**
+- **The languages the server's own messages are translated into.**
+
+**Rationale:**
+
+A list hung on the identifier `locale` misses a deployment that names its own language claim
+otherwise, and a `string` would go on taking any text, so the picker would draw from one list and
+the server accept another. A type is what `timezone` already is for the same reason.
+
+The runtime knows hundreds of locales, most of them one language repeated per country, which is a
+list nobody picks from; a deployment wanting regions writes them in `allowed-values`. And the
+languages this server translates its messages into are the ones it speaks, not the ones a person
+may prefer: a person whose language the server does not translate still has one.
+
 ### Does a granting rule see claims of every audience?
 
 **Decision:** No. Each caller reads the claims of the audience its decision lands in, through

@@ -5,6 +5,7 @@ import com.sympauthy.business.claim.model.Claim
 import com.sympauthy.business.claim.model.ClaimDataType
 import com.sympauthy.business.claim.model.ClaimDataType.*
 import com.sympauthy.business.claim.model.EnabledClaim
+import com.sympauthy.business.claim.model.Language
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.platform.util.wireName
@@ -27,10 +28,10 @@ import kotlin.jvm.optionals.getOrNull
  *
  * Beyond the trim, cleaning belongs to the claim's data type and runs beside that type's own validation: a
  * type with one canonical form answers with it rather than with what was submitted — a boolean folded, a
- * number read as a [Long]. What this returns is what gets stored and what every reader is answered with,
- * so **nothing here folds the case of a value a person chose**: how somebody capitalises their own name
- * or their own address is theirs to decide, and a comparison is made on a fold recovered from it. See
- * `docs/design/identifier-claims.md`.
+ * number read as a [Long], a language tag in the form its standard makes canonical. What this returns is what
+ * gets stored and what every reader is answered with, so **nothing here folds the case of a value a person
+ * chose**: how somebody capitalises their own name or their own address is theirs to decide, and a
+ * comparison is made on a fold recovered from it. See `docs/design/identifier-claims.md`.
  */
 @Singleton
 class ClaimValueValidator(
@@ -127,6 +128,7 @@ class ClaimValueValidator(
             BOOLEAN -> validateAndCleanBooleanForClaim(trimmedValue)
             DATE -> validateDateForClaim(trimmedValue)
             EMAIL -> validateEmailForClaim(trimmedValue)
+            LOCALE -> validateAndCleanLocaleForClaim(trimmedValue)
             NUMBER -> validateAndCleanNumberForClaim(trimmedValue)
             PHONE_NUMBER -> validatePhoneNumberForClaim(trimmedValue)
             STRING -> Optional.of(trimmedValue)
@@ -276,6 +278,23 @@ class ClaimValueValidator(
             )
         }
         return Optional.of(value)
+    }
+
+    /**
+     * Validate the [value] is a BCP 47 language tag, as [Language.parseOrNull] reads one, and return it in its
+     * canonical form, [Language.tag]: `en-us` is answered `en-US`, and `iw` is answered `he`. A value that is
+     * not one throws `user.claim_value_validator.invalid_locale`.
+     *
+     * The form is the standard's rather than the person's, so rewriting it is no exception to what this class
+     * keeps: a person picks the language, not how its tag is spelled.
+     */
+    internal fun validateAndCleanLocaleForClaim(value: String): Optional<Any> {
+        val language = Language.parseOrNull(value)
+            ?: throw recoverableBusinessExceptionOf(
+                "user.claim_value_validator.invalid_locale",
+                "description.user.claim_value_validator.invalid_locale"
+            )
+        return Optional.of(language.tag)
     }
 
     internal fun validateTimeZoneForClaim(value: String): Optional<Any> {

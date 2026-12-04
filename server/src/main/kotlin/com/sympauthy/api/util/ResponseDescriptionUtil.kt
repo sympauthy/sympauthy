@@ -103,6 +103,8 @@ const val CLAIM_VALUE_BAD_REQUEST_DESCRIPTION =
         "`email`.\n" +
         "- `user.claim_value_validator.invalid_json`: a value is not a JSON object for a claim of type " +
         "`json`.\n" +
+        "- `user.claim_value_validator.invalid_locale`: a value is not a BCP 47 language tag for a claim of " +
+        "type `locale`.\n" +
         "- `user.claim_value_validator.invalid_number`: a value is not a whole number for a claim of type " +
         "`number`.\n" +
         "- `user.claim_value_validator.invalid_phone_number`: a value is not an E.164 phone number for a " +

@@ -29,8 +29,8 @@ signed in with their number is the person who signed in with their address.
 could not see an identifier claim would lose its sign-in rather than be told it had.
 
 **A type that cannot identify a person may not be named in it.** `ClaimDataType.canIdentify` is the
-criterion and its KDoc is the authority: a `boolean`, a `date` or a `timezone` names a property a
-whole population shares, and `AuthConfigValidator` refuses one at startup.
+criterion and its KDoc is the authority: a `boolean`, a `date`, a `timezone` or a `locale` names a
+property a whole population shares, and `AuthConfigValidator` refuses one at startup.
 
 ## One value, one account
 
@@ -117,7 +117,8 @@ rewrites it so that a comparison can be written.
 
 **The folded value is the cleaned value as plain text, lowercased.** Cleaning is
 `ClaimValueValidator`'s: every string is trimmed, and beyond that it belongs to the claim's data
-type — a `number` read as a `Long`, a `boolean` read out of its text, while a `phone_number` is
+type — a `number` read as a `Long`, a `boolean` read out of its text, a `locale` rewritten as its
+canonical tag, while a `phone_number` is
 refused unless it is already in E.164 rather than rewritten into it — and
 `ClaimValueMapper.toFoldedValue` folds what comes back.
 

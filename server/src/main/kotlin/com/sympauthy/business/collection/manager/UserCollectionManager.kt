@@ -245,6 +245,7 @@ internal val ClaimDataType.asFieldTypeOrNull: CollectionFieldType?
         ClaimDataType.BOOLEAN -> CollectionFieldType.BOOLEAN
         ClaimDataType.DATE -> CollectionFieldType.DATE
         ClaimDataType.EMAIL -> CollectionFieldType.EMAIL
+        ClaimDataType.LOCALE -> CollectionFieldType.LOCALE
         ClaimDataType.NUMBER -> CollectionFieldType.NUMBER
         ClaimDataType.PHONE_NUMBER -> CollectionFieldType.PHONE_NUMBER
         ClaimDataType.STRING -> CollectionFieldType.STRING

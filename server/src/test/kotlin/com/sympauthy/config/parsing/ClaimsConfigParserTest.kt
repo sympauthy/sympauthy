@@ -3,6 +3,7 @@ package com.sympauthy.config.parsing
 import com.sympauthy.business.claim.model.ClaimAcl
 import com.sympauthy.business.claim.model.ClaimDataType
 import com.sympauthy.business.claim.model.ClaimDataType.BOOLEAN
+import com.sympauthy.business.claim.model.ClaimDataType.LOCALE
 import com.sympauthy.business.claim.model.ClaimDataType.NUMBER
 import com.sympauthy.business.claim.model.ClaimDataType.STRING
 import com.sympauthy.business.claim.model.ClaimKind
@@ -437,6 +438,36 @@ class ClaimsConfigParserTest {
 
         assertEquals(listOf("mr", "mrs"), values)
         assertEquals(emptyList<String>(), ctx.errors.map { it.messageId })
+    }
+
+    @Test
+    fun `parseAllowedValues - Read the values of a locale claim as tags in their canonical case`() {
+        // A submitted value is cleaned to that case, so an entry kept as written would never match it.
+        val ctx = ConfigParsingContext()
+
+        val values = parser.parseAllowedValues(ctx, listOf("en-us", "fr-CA"), "claims.locale.allowed-values", LOCALE)
+
+        assertEquals(listOf("en-US", "fr-CA"), values)
+        assertEquals(emptyList<String>(), ctx.errors.map { it.messageId })
+    }
+
+    @Test
+    fun `parseAllowedValues - Report every entry of a locale claim that is not a language tag`() {
+        val ctx = ConfigParsingContext()
+
+        val values = parser.parseAllowedValues(
+            ctx, listOf("fr", "english", "en_US"), "claims.locale.allowed-values", LOCALE
+        )
+
+        assertEquals(listOf("fr"), values)
+        assertEquals(
+            listOf("config.claim.allowed_values.invalid_locale", "config.claim.allowed_values.invalid_locale"),
+            ctx.errors.map { it.messageId }
+        )
+        assertEquals(
+            listOf("claims.locale.allowed-values[1]", "claims.locale.allowed-values[2]"),
+            ctx.errors.map { it.key }
+        )
     }
 
     @Test
