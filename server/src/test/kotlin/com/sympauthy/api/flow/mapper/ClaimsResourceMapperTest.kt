@@ -79,6 +79,36 @@ class ClaimsResourceMapperTest {
         every { displayMessageSource.getMessage(any<String>(), any<String>(), any<Locale>()) } answers {
             secondArg()
         }
+        every { displayMessageSource.getMessage(any<String>(), any<Locale>()) } returns Optional.empty()
+    }
+
+    @Test
+    fun `toResource - Carry the hint defined for a claim`() {
+        every { displayMessageSource.getMessage("claims.given_name.hint", Locale.ENGLISH) } returns
+            Optional.of("As written on your passport.")
+
+        val resource = mapper.toResource(
+            collectableClaims = listOf(givenName),
+            collectedClaims = emptyList(),
+            providerUserInfoList = emptyList(),
+            cancelUrl = null,
+            locale = Locale.ENGLISH
+        ).claims!!.single()
+
+        assertEquals("As written on your passport.", resource.hint)
+    }
+
+    @Test
+    fun `toResource - Carry no hint for a claim with none defined`() {
+        val resource = mapper.toResource(
+            collectableClaims = listOf(givenName),
+            collectedClaims = emptyList(),
+            providerUserInfoList = emptyList(),
+            cancelUrl = null,
+            locale = Locale.ENGLISH
+        ).claims!!.single()
+
+        assertNull(resource.hint)
     }
 
     @Test

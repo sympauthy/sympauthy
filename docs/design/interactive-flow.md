@@ -422,6 +422,15 @@ the debug entries', and `PasswordRule` is the authority on both. [A claim's name
 server](../standards/i18n-standard.md#a-bundle-per-audience) because the claim is the deployment's;
 a rule is the server's own, and its code is what a page is written against.
 
+**What a claim is for is worded by the deployment, and a claim nobody worded carries no hint.** A
+claim a step asks for carries a `hint` where the display messages define one under
+`claims.<id>.hint`, read in the person's language as its name is, because the claim is the
+deployment's to explain as it is to name. A claim with none is answered without the member rather
+than with its identifier, as its name falls back to: a label needs some text to stand, and a hint
+repeating the identifier tells the person nothing. [The design
+FAQ](design-faq.md#where-is-a-hint-under-a-claim-defined) holds where else it could have been
+written.
+
 **The shape of an input a page draws is a field of its own.** A page cannot draw an input whose
 shape it does not know. Both steps a validation code is typed on publish `code_length`, the length
 `advanced.validation-code.length` configures, so the reset's code step is the same whatever login

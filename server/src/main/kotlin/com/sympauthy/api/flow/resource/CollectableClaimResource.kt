@@ -22,6 +22,11 @@ data class CollectableClaimResource(
     )
     val name: String,
     @get:Schema(
+        description = "Text to show the end-user under the claim, saying what is asked for where its name " +
+            "cannot, in the language the request asks for. Absent when no hint is defined for the claim."
+    )
+    val hint: String?,
+    @get:Schema(
         description = "Data type of the claim's value.",
         allowableValues = ["boolean", "date", "email", "number", "phone_number", "string", "timezone"]
     )

@@ -1926,6 +1926,25 @@ step publishes the new length at once while the code already sent has the old on
 not fit it until the person asks for a new code; a page drawn before the restart keeps boxes that a
 code asked for after it does not fit, until the page reads the step again.
 
+### Where is a hint under a claim defined?
+
+**Decision:** In the display messages, under `claims.<id>.hint`, beside the claim's name. A claim
+with no hint defined is answered without one.
+
+**Options considered:**
+
+- **A `hint` key under `claims.<id>` in the configuration.**
+- **The display messages, falling back to the identifier as the name does.**
+- **The display messages, with nothing where none is defined** — what was chosen.
+
+**Rationale:**
+
+A claim's name is already defined in the display messages, one copy per language. A hint written in
+the configuration would be in one language only, shown under a name in the person's, and a
+deployment would define a claim's text in two places. The name falls back to the identifier because
+a field needs a label to stand; a hint is optional on the page, and one repeating the identifier
+only adds noise under a field already labelled with it.
+
 ---
 
 ## Where a request came from

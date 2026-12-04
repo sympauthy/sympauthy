@@ -29,6 +29,7 @@ class CollectableClaimResourceMapper(
             id = claim.id,
             required = claim.required,
             name = displayMessageSource.getMessage("claims.${claim.id}.name", claim.id, locale),
+            hint = displayMessageSource.getMessage("claims.${claim.id}.hint", locale).orElse(null),
             group = claim.group?.wireName,
             type = claim.dataType.wireName,
             locked = lockedClaim != null,
