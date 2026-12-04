@@ -83,7 +83,7 @@ class OAuth2AuthorizeInteractiveFlowPurposeHandler(
         val status = computeStatus(session, oauth2)
         return when {
             status.missingUser ->
-                if (oauth2.invitationId != null) InteractiveFlowStep.SignUp else InteractiveFlowStep.SignIn
+                if (oauth2.invitationId != null) InteractiveFlowStep.SignUp else InteractiveFlowStep.SignIn.ANY_ACCOUNT
 
             status.missingRequiredClaims || status.awaitingProposedClaims -> InteractiveFlowStep.CollectClaims
 

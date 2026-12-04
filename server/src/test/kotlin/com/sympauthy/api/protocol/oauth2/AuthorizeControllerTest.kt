@@ -182,7 +182,7 @@ class AuthorizeControllerTest {
             )
         } returns (session to flow)
 
-        stubCurrentStep(session, flow, InteractiveFlowStep.SignIn, signInUri)
+        stubCurrentStep(session, flow, InteractiveFlowStep.SignIn.ANY_ACCOUNT, signInUri)
 
         val result = controller.authorize(
             observedRequest = observed,
@@ -230,7 +230,7 @@ class AuthorizeControllerTest {
             )
         } returns (session to flow)
 
-        stubCurrentStep(session, flow, InteractiveFlowStep.SignIn, signInUri)
+        stubCurrentStep(session, flow, InteractiveFlowStep.SignIn.ANY_ACCOUNT, signInUri)
 
         controller.authorize(
             observedRequest = observed,
@@ -294,7 +294,7 @@ class AuthorizeControllerTest {
             )
         } returns (session to flow)
 
-        stubCurrentStep(session, flow, InteractiveFlowStep.SignIn, signInUri)
+        stubCurrentStep(session, flow, InteractiveFlowStep.SignIn.ANY_ACCOUNT, signInUri)
 
         controller.authorize(
             observedRequest = observed,
@@ -360,7 +360,7 @@ class AuthorizeControllerTest {
             )
         } returns (session to flow)
 
-        stubCurrentStep(session, flow, InteractiveFlowStep.SignIn, signInUri)
+        stubCurrentStep(session, flow, InteractiveFlowStep.SignIn.ANY_ACCOUNT, signInUri)
 
         controller.authorize(
             observedRequest = observed,

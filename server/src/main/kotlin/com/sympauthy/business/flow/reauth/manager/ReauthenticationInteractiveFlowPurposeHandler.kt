@@ -19,11 +19,12 @@ import jakarta.inject.Singleton
  * [InteractiveFlowPurposeHandler] for the [InteractiveFlowPurpose.REAUTHENTICATION] gate: it makes the end-user
  * prove they control the account its re-authentication record names, before a sensitive step proceeds.
  *
- * It reuses the sign-in step ([InteractiveFlowStep.SignIn]) — the sign-in password/provider paths detect the
- * active purpose and switch to **prove, never establish another** semantics, then record the proof on the
- * session's re-authentication record, which signs the account in where the session has no user yet. This
- * handler reads that record to decide whether the sign-in step is still needed, and once the flow completes, to
- * move the person's last authentication to the moment it holds.
+ * It reuses the sign-in step ([InteractiveFlowStep.SignIn]), naming the account to prove on it. A credential
+ * verified there is applied with **prove, never establish another** semantics by
+ * [ReauthenticationCredentialApplier], which records the proof on the session's re-authentication record and so
+ * signs the account in where the session has no user yet. This handler reads that record to decide whether the
+ * sign-in step is still needed, and once the flow completes, to move the person's last authentication to the
+ * moment it holds.
  *
  * When the account is MFA-enrolled, a fresh [InteractiveFlowPurpose.MFA_CHALLENGE] is inserted as a follow-up
  * (like [com.sympauthy.business.flow.auth.manager.OAuth2AuthorizeInteractiveFlowPurposeHandler] does) so
@@ -40,9 +41,18 @@ class ReauthenticationInteractiveFlowPurposeHandler(
 
     override val purpose = InteractiveFlowPurpose.REAUTHENTICATION
 
+    /**
+     * The sign-in step, as the account the gate names, until a credential proves it. Nothing lets the end-user
+     * leave it to sign up or reset a password: either would give the session an account other than the one named.
+     */
     override suspend fun nextStepOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStep? {
-        val proven = reauthenticationManager.fetchReauthenticationOrNull(session)?.primaryCredentialProven ?: false
-        return if (proven) null else InteractiveFlowStep.SignIn
+        val reauthentication = reauthenticationManager.fetchReauthenticationOrNull(session)
+        if (reauthentication?.primaryCredentialProven == true) return null
+        return InteractiveFlowStep.SignIn(
+            userId = reauthentication?.userId,
+            signUpAllowed = false,
+            passwordResetAllowed = false
+        )
     }
 
     /**

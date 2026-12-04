@@ -6,7 +6,6 @@ import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.PurposeDebugInformation
-import com.sympauthy.business.flow.provider.manager.InteractiveFlowSessionOAuth2ProviderManager
 import com.sympauthy.business.flow.provider.manager.InteractiveFlowSessionProviderManager
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import jakarta.inject.Inject
@@ -21,11 +20,9 @@ import jakarta.inject.Singleton
  * session has no user: the re-authentication gate in front of it is what sets one, and a link to nobody is not
  * a step.
  *
- * The link itself is created in the provider callback
- * ([InteractiveFlowSessionOAuth2ProviderManager.signInOrSignUpUsingProvider]),
- * next to claim resolution and behind the conflict checks — mirroring how the re-authentication gate confirms
- * in the callback (the resolved provider claims exist only there). This handler stays pure: it only reads the
- * durable link state, and has no terminal effect.
+ * The link itself is created by [LinkProviderCredentialApplier] once the provider callback has verified the
+ * identity, behind the conflict checks — as the re-authentication gate's proof is (the resolved provider claims
+ * exist only there). This handler stays pure: it only reads the durable link state, and has no terminal effect.
  */
 @Singleton
 class LinkProviderInteractiveFlowPurposeHandler(

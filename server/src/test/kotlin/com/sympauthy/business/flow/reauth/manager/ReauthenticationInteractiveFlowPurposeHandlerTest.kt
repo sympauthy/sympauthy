@@ -83,18 +83,27 @@ class ReauthenticationInteractiveFlowPurposeHandlerTest {
     fun `nextStepOrNull - Returns SignIn when the session carries no re-authentication record`() = runTest {
         coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns null
 
-        assertEquals(InteractiveFlowStep.SignIn, handler.nextStepOrNull(session))
+        assertEquals(
+            InteractiveFlowStep.SignIn(userId = null, signUpAllowed = false, passwordResetAllowed = false),
+            handler.nextStepOrNull(session)
+        )
     }
 
     @Test
-    fun `nextStepOrNull - Returns SignIn while the primary credential is not proven`() = runTest {
-        val record = mockk<InteractiveFlowSessionReauthentication> {
-            every { primaryCredentialProven } returns false
-        }
-        coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns record
+    fun `nextStepOrNull - Returns SignIn naming the account, with no sign-up or reset, until it is proven`() =
+        runTest {
+            val accountId = UUID.randomUUID()
+            val record = mockk<InteractiveFlowSessionReauthentication> {
+                every { primaryCredentialProven } returns false
+                every { userId } returns accountId
+            }
+            coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns record
 
-        assertEquals(InteractiveFlowStep.SignIn, handler.nextStepOrNull(session))
-    }
+            assertEquals(
+                InteractiveFlowStep.SignIn(userId = accountId, signUpAllowed = false, passwordResetAllowed = false),
+                handler.nextStepOrNull(session)
+            )
+        }
 
     @Test
     fun `nextStepOrNull - Returns null once the primary credential is proven`() = runTest {

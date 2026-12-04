@@ -224,10 +224,27 @@ its initiating purpose says of a repeat: handed back again, or `AlreadyCompleted
 hands off once, which sends the person to the error page to be told the flow is over. Whether a
 purpose does, and why, is said on its handler.
 
+**A request whose work branches on the current purpose reads it once, before that work, and the
+reading writes nothing.** The sign-in step, a password's `POST`, a provider's authorize route and
+its callback are each handed the purpose driving the session and the step it presents, from one walk
+of the purposes that marks none completed and inserts nothing, and every branch in the request
+decides from that one reading. Two readings of one session disagree when another request moves it
+between them, so a request deciding from two is deciding from neither. A request whose work branches
+on nothing reads nothing, and the walk `advance` takes after the work is unchanged. [The design
+FAQ](design-faq.md#is-the-current-purpose-read-where-each-branch-asks-or-once-per-request) holds the
+shapes that lost.
+
 **A step is abstract and carries no URI.** `InteractiveFlowStep` is a sealed set of what has to
 happen — sign in, confirm, enrol a factor, collect claims, validate them, authorize with a provider
 — and turning one into a URL happens at the API boundary, from the page addresses a deployment
 configured. That is what keeps the engine transport-free and testable without a controller.
+
+**A step carries what its page needs that only the purpose presenting it knows.** Authorizing with a
+provider names the provider, and signing in names the account a re-authentication asks to be proven
+and whether the person may leave the page to sign up or reset a password, which a re-authentication
+does not allow. A page reads these off the step rather than asking which purpose is current.
+Whether it then offers sign-up or the reset also depends on the client and the flow, read where the
+page is served.
 
 **Completing is one transaction, and it is where a sign-up becomes an account.** The terminal
 effects, the promotion of whatever the session signed up and the completion write commit together
@@ -268,7 +285,9 @@ earlier in the list turns out to still need a step.
 **`nextStepOrNull` is a pure query, and the endpoint serving that step must mirror it.** A step's
 `GET` decides for itself whether it applies, and if that predicate and the handler disagree, the
 result is a redirect loop rather than an error — the engine sends the person to a page that
-immediately decides it has nothing to do.
+immediately decides it has nothing to do. [The design
+FAQ](design-faq.md#is-a-steps-get-served-only-where-the-current-purpose-presents-its-page) holds
+why a step's `GET` is not gated on the purpose its request reads.
 
 **A terminal effect may fail the flow.** It is prepared as either the writes it comes to or a
 failure carrying the exception, which is how a purpose that only discovers a problem at the end — no
@@ -279,6 +298,37 @@ completion transaction opens, so nothing is promoted for a flow that was going t
 by purpose, so a new handler is wired up by existing. A purpose with no handler fails at runtime,
 and a test asserts that every enum value resolves — so the gap is a build failure, not a production
 one.
+
+### A credential is applied beside the handler
+
+**What a verified credential does to the session is its purpose's, and a component of that purpose
+applies it.** A password or a provider's callback is verified the same way whatever drives the
+session, and answers only what it verified: the account a password matched and the password that
+matched it, or the identity a provider vouched for and the account already linked to it. Nothing is
+bound, created or refreshed by verifying, for [the reason the design FAQ
+gives](design-faq.md#does-verifying-a-providers-identity-create-the-account-it-belongs-to). One
+dispatch, `InteractiveFlowCredentialDispatcher`, reads the request's current purpose and the
+session, and picks the purpose that applies the credential:
+
+1. where a re-authentication is current, it proves the account it names, or refuses another;
+2. wherever the session may still take any account, the authorization establishes one, whatever
+   purpose is current — creating an account and gating the session on a collision are its alone;
+3. where a provider link is current on a fixed account, it links a provider's identity;
+4. anywhere else nothing is applied, and the person is sent where the session stands.
+
+Which provider a session may be sent to is picked the same way, so the order is written once. The
+registry resolves each purpose's component as it does its handler.
+
+**The component is not the handler, because applying a credential writes.** A handler is asked
+whenever the purposes are walked, by whichever request walks them, so a write from one would happen
+even where a purpose earlier in the list still needs a step — the reason [a handler is
+pure](#a-purpose-handler-is-pure). A component is asked only by the dispatch, on the one request
+carrying a credential, for the one purpose it picked. [The design
+FAQ](design-faq.md#is-a-credential-applied-by-its-purposes-handler) holds the shapes that lost.
+
+**Only a credential is dispatched.** The reset's code, a confirmation, the claims, a second factor,
+a sign-up and a new password are each taken by one purpose's page, and call that purpose's manager
+directly: with one purpose taking them, there is nothing to pick between.
 
 ### A handler describes its own purpose
 
@@ -490,6 +540,10 @@ in through is open too.
 
 **It does not record who left, or from which step.** A session's outcome and the flow metric say a
 person left; a trail of each departure belongs to an audit log nothing writes yet.
+
+**It does not serve a step only where the current purpose presents its page.** A step's `GET`
+decides for itself whether it applies, and some are served more widely than any purpose's answer
+names; settling each case changes what a person is answered, and is a feature of its own.
 
 **It does not model steps that branch on client-supplied data.** Every predicate is a function of
 the session and the configuration. A step that needed the client to say which of two paths to take

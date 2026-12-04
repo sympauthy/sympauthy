@@ -154,7 +154,7 @@ class OAuth2AuthorizeInteractiveFlowPurposeHandlerTest {
             missingUser = true
         )
 
-        assertEquals(InteractiveFlowStep.SignIn, handler.nextStepOrNull(session))
+        assertEquals(InteractiveFlowStep.SignIn.ANY_ACCOUNT, handler.nextStepOrNull(session))
     }
 
     @Test

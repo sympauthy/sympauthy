@@ -79,12 +79,13 @@ class ProvidersController(
         @RequestAttribute(OBSERVED_REQUEST) observedRequest: ObservedRequest,
         @Parameter(description = "Identifier of the provider.") providerId: String
     ): HttpResponse<*> =
-        interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionThenRunAndRedirect(
+        interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithCurrentStepThenRunAndRedirect(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
-            run = { session, _ ->
+            run = { session, _, current ->
                 interactiveFlowSessionOAuth2ProviderManager.authorizeWithProvider(
                     session,
+                    current = current,
                     providerId = providerId,
                     redirectUri = callbackUri(providerId)
                 )
@@ -150,12 +151,13 @@ class ProvidersController(
             description = "Description the provider gives of `error`, kept with the failure. When absent, none is " +
                 "kept."
         ) errorDescription: String?
-    ) = interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionThenUpdateAndRedirect(
+    ) = interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithCurrentStepThenUpdateAndRedirect(
         state = state,
         observedRequest = observedRequest,
-        update = { session, _ ->
+        update = { session, _, current ->
             interactiveFlowSessionOAuth2ProviderManager.signInOrSignUpUsingProvider(
                 session = session,
+                current = current,
                 providerId = providerId,
                 redirectUri = callbackUri(providerId),
                 authorizeCode = code,

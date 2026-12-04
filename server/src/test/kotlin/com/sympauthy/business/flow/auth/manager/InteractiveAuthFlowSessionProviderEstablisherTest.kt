@@ -12,7 +12,6 @@ import com.sympauthy.business.flow.link.manager.InteractiveFlowSessionLinkProvid
 import com.sympauthy.business.flow.model.InteractiveFlowSessionOAuth2
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
-import com.sympauthy.business.flow.provider.manager.ProviderUserEstablishment
 import com.sympauthy.business.invitation.manager.InvitationManager
 import com.sympauthy.business.invitation.model.LockedClaim
 import com.sympauthy.business.provider.config.model.ProviderOAuth2Config

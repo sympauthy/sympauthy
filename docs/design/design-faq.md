@@ -3324,6 +3324,93 @@ sign-in that asks the same question.
 
 ---
 
+## Applying a credential
+
+### Is the current purpose read where each branch asks, or once per request?
+
+**Decision:** Once, before the request's work, by the controller helper, in one read-only walk
+answering the purpose and the step it presents. It is handed as a parameter to the controller, the
+manager it calls and the component applying a credential.
+
+**Options considered:**
+
+- **Each branch asking the engine**, through `isCurrentPurpose` and `currentPurposeOrNull` — what
+  the password manager, the provider manager and the sign-in step did.
+- **A cache on the session.**
+- **A cache in the engine**, held for the request.
+- **One read before the work, handed down.**
+
+**Rationale:**
+
+Asking where each branch needs it walked the purposes as often as a request branched — twice on the
+sign-in step and on a provider's callback — and every walk asks each handler, which reads the
+database. Two walks of one session can also disagree if another request moves it between them,
+leaving one request deciding from two readings. The session is an immutable copy replaced on every
+write, so a cache on it goes stale on the first insertion; a cache in the engine hides per-request
+state in a singleton. A parameter is local and visible.
+
+What it costs is a walk on a session that may still take any account, which the fast path of
+`isCurrentPurpose` and the checks of whether a session may take any account used to skip.
+
+### Is a credential applied by its purpose's handler?
+
+**Decision:** No. Each purpose a credential can be applied under has a component of its own beside
+its handler, resolved by the registry as the handler is, and one dispatch picks which applies.
+
+**Options considered:**
+
+- **A branch per purpose in each manager a credential goes through** — what the password manager,
+  the provider manager and the sign-in controller each held, with its own copy of the order.
+- **The handler**, gaining a member that applies a credential.
+- **A component per purpose, beside the handler**, picked by one dispatch.
+
+**Rationale:**
+
+The meaning of a credential belongs to the purpose: a password proves a re-authentication's account
+and establishes an authorization's. Written in each manager, it was a branch per purpose in each, in
+an order each had to keep the same. The handler is where the purpose already lives, but it is asked
+whenever the purposes are walked, by whichever request walks them, and a write from it would happen
+even where a purpose earlier in the list still needs a step — the rule [a pure
+handler](interactive-flow.md#a-purpose-handler-is-pure) keeps. A component is asked only for the
+purpose the dispatch picked, on the request carrying the credential.
+
+### Does verifying a provider's identity create the account it belongs to?
+
+**Decision:** No. Verifying answers the identity and the account already linked to it, and creating
+one is the authorization's, when the dispatch picks it.
+
+**Options considered:**
+
+- **Verifying creating the account**, so every purpose receives one.
+- **The purpose applying the identity creating it**, where it establishes one.
+
+**Rationale:**
+
+A re-authentication refuses an identity linked to no account, and a link's identity belongs to no
+account yet. Created during verification, either would be left with a provisional account it never
+asked for, and an account nobody completes signing up is only collected once its session expires.
+
+### Is a step's `GET` served only where the current purpose presents its page?
+
+**Decision:** Not yet. A step's `GET` still decides for itself whether it applies, mirroring its
+handler, although its request reads the current purpose.
+
+**Options considered:**
+
+- **Gating every step endpoint on the request's current purpose**, in the change that made the
+  request read it.
+- **Keeping each endpoint's own predicate.**
+
+**Rationale:**
+
+Today's steps are served more widely than any purpose's answer names: the claims page while the
+session stands on sign-in, the TOTP pages on any session holding an account, sign-in while a reset
+waits for its code. Gating them would change what a person and the pages are answered, and settling
+each case is a feature's work rather than a part of reading the purpose once. It is left open, as
+[the interactive flow](interactive-flow.md#what-this-document-does-not-settle) says.
+
+---
+
 ## What a session's purposes say
 
 ### Is a purpose's debug entry named by a label, a typed field, or a code?

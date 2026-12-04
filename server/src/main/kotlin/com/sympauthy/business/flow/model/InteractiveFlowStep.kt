@@ -1,6 +1,7 @@
 package com.sympauthy.business.flow.model
 
 import com.sympauthy.business.validationcode.model.ValidationCodeMedia
+import java.util.UUID
 
 /**
  * The abstract, transport-agnostic step an interactive flow session must present next.
@@ -11,9 +12,26 @@ import com.sympauthy.business.validationcode.model.ValidationCodeMedia
  */
 sealed interface InteractiveFlowStep {
     /**
-     * The end-user must authenticate (sign in) to identify itself.
+     * The end-user must authenticate (sign in) to identify itself — as the account [userId] names where it is
+     * not null, offered only that account's own methods, and as any account otherwise.
+     *
+     * [signUpAllowed] and [passwordResetAllowed] say whether the purpose presenting the step lets the end-user
+     * leave it to sign up or to reset a password. Whether the page then offers either also depends on the
+     * client and the flow, which the API boundary reads.
      */
-    data object SignIn : InteractiveFlowStep
+    data class SignIn(
+        val userId: UUID?,
+        val signUpAllowed: Boolean,
+        val passwordResetAllowed: Boolean
+    ) : InteractiveFlowStep {
+
+        companion object {
+            /**
+             * The sign-in any account may go through, from which the end-user may sign up or reset a password.
+             */
+            val ANY_ACCOUNT = SignIn(userId = null, signUpAllowed = true, passwordResetAllowed = true)
+        }
+    }
 
     /**
      * The end-user must register (sign up) a new account.

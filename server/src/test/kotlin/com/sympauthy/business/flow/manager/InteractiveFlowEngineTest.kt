@@ -5,6 +5,7 @@ import com.sympauthy.business.flow.model.CONCURRENT_MODIFICATION_DETAILS_ID
 import com.sympauthy.business.flow.model.CancelledInteractiveFlowSession
 import com.sympauthy.business.flow.model.CompletedInteractiveFlowSession
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
+import com.sympauthy.business.flow.model.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.model.InteractiveFlowHandBack
 import com.sympauthy.business.flow.model.InteractiveFlowPurpose
 import com.sympauthy.business.flow.model.InteractiveFlowRedirectType
@@ -100,12 +101,12 @@ class InteractiveFlowEngineTest {
         val session = onGoingSession(listOf(InteractiveFlowPurpose.OAUTH2_AUTHORIZE))
         val handler = mockk<InteractiveFlowPurposeHandler>()
         every { purposeRegistry.getForPurpose(InteractiveFlowPurpose.OAUTH2_AUTHORIZE) } returns handler
-        coEvery { handler.nextStepOrNull(session) } returns InteractiveFlowStep.SignIn
+        coEvery { handler.nextStepOrNull(session) } returns InteractiveFlowStep.SignIn.ANY_ACCOUNT
 
         val result = engine.advance(session)
 
         assertSame(session, result.session)
-        assertEquals(InteractiveFlowStep.SignIn, result.step)
+        assertEquals(InteractiveFlowStep.SignIn.ANY_ACCOUNT, result.step)
     }
 
     @Test
@@ -431,7 +432,7 @@ class InteractiveFlowEngineTest {
         every { purposeRegistry.getForPurpose(InteractiveFlowPurpose.CONFIRM) } returns confirmHandler
         every { purposeRegistry.getForPurpose(InteractiveFlowPurpose.REAUTHENTICATION) } returns reauthHandler
         coEvery { confirmHandler.nextStepOrNull(session) } returns null
-        coEvery { reauthHandler.nextStepOrNull(session) } returns InteractiveFlowStep.SignIn
+        coEvery { reauthHandler.nextStepOrNull(session) } returns InteractiveFlowStep.SignIn.ANY_ACCOUNT
 
         assertEquals(InteractiveFlowPurpose.REAUTHENTICATION, engine.currentPurposeOrNull(session))
     }
@@ -460,7 +461,7 @@ class InteractiveFlowEngineTest {
     }
 
     @Test
-    fun `currentStepOrNull - Returns the step the first unresolved purpose asks for, completing nothing`() =
+    fun `currentStepOrNull - Returns the first unresolved purpose and its step, completing and inserting nothing`() =
         runTest {
             val session = onGoingSession(
                 listOf(InteractiveFlowPurpose.CONFIRM, InteractiveFlowPurpose.REAUTHENTICATION)
@@ -470,10 +471,16 @@ class InteractiveFlowEngineTest {
             every { purposeRegistry.getForPurpose(InteractiveFlowPurpose.CONFIRM) } returns confirmHandler
             every { purposeRegistry.getForPurpose(InteractiveFlowPurpose.REAUTHENTICATION) } returns reauthHandler
             coEvery { confirmHandler.nextStepOrNull(session) } returns null
-            coEvery { reauthHandler.nextStepOrNull(session) } returns InteractiveFlowStep.SignIn
+            coEvery { reauthHandler.nextStepOrNull(session) } returns InteractiveFlowStep.SignIn.ANY_ACCOUNT
 
-            assertEquals(InteractiveFlowStep.SignIn, engine.currentStepOrNull(session))
+            assertEquals(
+                InteractiveFlowCurrentStep(
+                    InteractiveFlowPurpose.REAUTHENTICATION, InteractiveFlowStep.SignIn.ANY_ACCOUNT
+                ),
+                engine.currentStepOrNull(session)
+            )
             coVerify(exactly = 0) { sessionManager.markPurposeAsCompleted(any(), any()) }
+            coVerify(exactly = 0) { sessionManager.insertPurposeAfter(any(), any(), any()) }
         }
 
     @Test

@@ -4,6 +4,7 @@ import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.flow.model.CancelledInteractiveFlowSession
 import com.sympauthy.business.flow.model.CompletedInteractiveFlowSession
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
+import com.sympauthy.business.flow.model.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.model.InteractiveFlowPurpose
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
@@ -68,39 +69,25 @@ open class InteractiveFlowEngine(
     }
 
     /**
-     * Return the purpose currently driving [session] — the first purpose (in order) whose handler still needs a
+     * Return where [session] stands — the first purpose, in order, whose handler still needs a step, and that
      * step — or null when every purpose has resolved.
      *
-     * Read-only counterpart of the [advanceOnGoing] walk: it never mutates the session, so a caller can branch
-     * on which purpose is active — between establishing identity
-     * (e.g. [InteractiveFlowPurpose.OAUTH2_AUTHORIZE]) and confirming the already-fixed user
-     * ([InteractiveFlowPurpose.REAUTHENTICATION]) — without advancing the flow.
+     * Read-only counterpart of the [advanceOnGoing] walk: it neither records a purpose complete, nor inserts a
+     * follow-up, nor completes the session, so a request can read it before its work without advancing the flow.
      */
-    suspend fun currentPurposeOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowPurpose? {
-        return session.purposes.firstOrNull { purpose ->
-            purposeRegistry.getForPurpose(purpose).nextStepOrNull(session) != null
-        }
-    }
-
-    /**
-     * Whether [purpose] is the one currently driving [session], as [currentPurposeOrNull] answers it.
-     *
-     * A session not carrying [purpose] at all is answered without walking its purposes, so a caller can ask on
-     * a path every session takes without paying for the walk on the sessions the purpose was never put on.
-     */
-    suspend fun isCurrentPurpose(session: OnGoingInteractiveFlowSession, purpose: InteractiveFlowPurpose): Boolean {
-        return purpose in session.purposes && currentPurposeOrNull(session) == purpose
-    }
-
-    /**
-     * Return the step [session] stands on — the one the first purpose still needing a step asks for — or null when
-     * every purpose has resolved. Read-only, as [currentPurposeOrNull] is: it neither records a purpose complete nor
-     * completes the session.
-     */
-    suspend fun currentStepOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStep? {
+    suspend fun currentStepOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowCurrentStep? {
         return session.purposes.firstNotNullOfOrNull { purpose ->
             purposeRegistry.getForPurpose(purpose).nextStepOrNull(session)
+                ?.let { InteractiveFlowCurrentStep(purpose, it) }
         }
+    }
+
+    /**
+     * Return the purpose currently driving [session], as [currentStepOrNull] answers it, or null when every purpose
+     * has resolved.
+     */
+    suspend fun currentPurposeOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowPurpose? {
+        return currentStepOrNull(session)?.purpose
     }
 
     private suspend fun advanceOnGoing(session: OnGoingInteractiveFlowSession): InteractiveFlowStepResult {

@@ -10,8 +10,6 @@ import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.flow.link.manager.InteractiveFlowSessionLinkProviderManager
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
-import com.sympauthy.business.flow.provider.manager.ProviderUserEstablisher
-import com.sympauthy.business.flow.provider.manager.ProviderUserEstablishment
 import com.sympauthy.business.invitation.manager.InvitationManager
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import com.sympauthy.business.provider.model.EnabledProvider
@@ -30,16 +28,12 @@ import java.util.*
 import kotlin.jvm.optionals.getOrNull
 
 /**
- * OAuth2-authorize consumer implementation of [ProviderUserEstablisher].
- *
- * Establishes the end-user from a provider round-trip during a sign-in / sign-up
- * ([com.sympauthy.business.flow.model.InteractiveFlowPurpose.OAUTH2_AUTHORIZE]): it enforces the sign-up
- * rules, creates the [User] with the configured identifier claims, and applies the claims any invitation carries.
- * Where `auth.user-merging-enabled` is set and those claims identify an existing account, it creates nothing and
- * puts in front of the authorization the gates that make the end-user prove that account before the provider is
- * linked to it. The generic
- * [com.sympauthy.business.flow.provider.manager.InteractiveFlowSessionOAuth2ProviderManager] owns the provider
- * protocol and delegates this outcome here.
+ * Establishes the end-user of an authorization
+ * ([com.sympauthy.business.flow.model.InteractiveFlowPurpose.OAUTH2_AUTHORIZE]) from a provider identity whose
+ * subject is not yet linked to any account: it enforces the sign-up rules, creates the [User] with the configured
+ * identifier claims, and applies the claims any invitation carries. Where `auth.user-merging-enabled` is set and
+ * those claims identify an existing account, it creates nothing and puts in front of the authorization the gates
+ * that make the end-user prove that account before the provider is linked to it.
  */
 @Singleton
 open class InteractiveAuthFlowSessionProviderEstablisher(
@@ -54,7 +48,7 @@ open class InteractiveAuthFlowSessionProviderEstablisher(
     @Inject private val claimValueValidator: ClaimValueValidator,
     @Inject private val lockManager: LockManager,
     @Inject private val uncheckedAuthConfig: AuthConfig,
-) : ProviderUserEstablisher {
+) {
 
     /**
      * Sign the end-user of [session] up with the identity [rawUserInfo] asserts at [provider], or, where
@@ -74,7 +68,7 @@ open class InteractiveAuthFlowSessionProviderEstablisher(
      * another value, one the claim refuses, or none. The look-up for an existing account is given only what the
      * provider asserted, never the invitation's value.
      */
-    override suspend fun establishNewProviderUser(
+    suspend fun establishNewProviderUser(
         session: OnGoingInteractiveFlowSession,
         provider: EnabledProvider,
         rawUserInfo: RawProviderClaims
@@ -267,4 +261,21 @@ open class InteractiveAuthFlowSessionProviderEstablisher(
         }.toMap()
     }
 
+}
+
+/**
+ * Outcome of [InteractiveAuthFlowSessionProviderEstablisher.establishNewProviderUser].
+ */
+sealed class ProviderUserEstablishment {
+
+    /**
+     * A new account, [userId], was created for the provider identity: the end-user signed up.
+     */
+    data class Established(val userId: UUID) : ProviderUserEstablishment()
+
+    /**
+     * Nobody was established: [session] now carries the gates the end-user must clear first, such as proving the
+     * existing account the provider identity collided with.
+     */
+    data class Gated(val session: OnGoingInteractiveFlowSession) : ProviderUserEstablishment()
 }
