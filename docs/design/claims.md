@@ -362,7 +362,7 @@ Where the deployment validates the claim, the flow asks for that code exactly as
 typed value, so the guarantee that only the holder of an address completes its sign-up is the
 claim's validation and not the lock.
 
-**`InteractiveAuthFlowSessionManager.listLockedClaims` is what decides which claims a step draws
+**`InteractiveAuthFlowSessionManager.listInvitationClaims` is what decides which claims a step draws
 locked**, from what `InvitationManager.getLockedClaims` answers for the session's invitation; the
 sign-up's own substitution and the refusal of a submitted value both start from it.
 
@@ -371,17 +371,19 @@ sign-up's own substitution and the refusal of a submitted value both start from 
 **A value an invitation pre-assigns without locking it is proposed to the person rather than written
 onto the account, where the flow collects the claim on a scope they consent to.** The claims step
 offers it filled in and editable, and the account holds what the person submits there: the value
-kept, another one, or none. A claim the person did not consent to the scope of gets neither the
-proposal nor the value, since the step lists only what [the flow's door](#a-personal-claim-1) lets
-through. Every other value an invitation pre-assigns — an application's claim, an identifier claim
+kept, another one, or none. A claim [the flow's door](#a-personal-claim-1) does not let through for
+this person — a scope they did not consent to, or a door asking for another client too — gets
+neither the proposal nor the value, since the step lists only what the door lets through. Every
+other value an invitation pre-assigns — an application's claim, an identifier claim
 — is written onto the account its sign-up creates, and [the design
 FAQ](design-faq.md#what-becomes-of-a-value-an-invitation-pre-assigns-without-locking-it) holds why
 the line is drawn there.
 
 **The flow holds the claims step until the person answers every proposal.** The step is otherwise
 served only while a required claim is missing, and a proposal for an optional claim would then be
-dropped unseen. A proposal is answered once the claim holds a row, with a value or without one, so
-a submission leaving a proposed claim out answers it as a blank value would.
+dropped unseen. A proposal is answered once the claim holds a row, with a value or without one, and
+is no longer suggested then. A submission leaving out a proposal not answered yet answers it as a
+blank value would, and one leaving out a claim already answered leaves it as it is.
 
 **A provider's value is suggested over the invitation's.** Where a provider the person signed up
 with asserts a value for a claim the invitation proposes, the step suggests the provider's, and the
@@ -389,8 +391,7 @@ invitation's is neither shown nor written.
 
 **A proposal reaches only the account the session signs up**, as a lock does, and only a value that
 account would have received. `InvitationManager.getProposedClaims` is what tells a proposed claim
-from a written one, and `InteractiveAuthFlowSessionManager.listProposedClaims` what the claims step
-and the flow's progress read it through.
+from a written one.
 
 ## Configuration
 

@@ -35,7 +35,7 @@ data class ClaimsFlowResource(
 
 @Schema(
     description = "A claim the claims step asks the end-user for, with the value the user holds and the one a " +
-        "provider suggests."
+        "provider or the invitation suggests."
 )
 @Serdeable
 data class ClaimValueResource(

@@ -82,6 +82,9 @@ class ClaimsController(
                 if (collectableClaims.isEmpty()) {
                     null
                 } else {
+                    val invitationClaims = interactiveAuthFlowSessionManager.listInvitationClaims(
+                        session, oauth2Manager.fetchOAuth2(session), collectableClaims
+                    )
                     val collectedClaims = consentAwareCollectedClaimManager.findBySession(session)
                     val providerUserInfoList = session.userId?.let {
                         providerClaimsManager.findByUserId(it)
@@ -92,12 +95,8 @@ class ClaimsController(
                         providerUserInfoList = providerUserInfoList,
                         cancelUrl = stepUriMapper.getCancelUriOrNull(session, authentication.stateOrNull)?.toString(),
                         locale = locale,
-                        lockedClaims = interactiveAuthFlowSessionManager.listLockedClaims(
-                            session, collectableClaims
-                        ),
-                        proposedClaims = interactiveAuthFlowSessionManager.listProposedClaims(
-                            session, collectableClaims
-                        )
+                        lockedClaims = invitationClaims.lockedClaims,
+                        proposedClaims = invitationClaims.proposedClaims
                     )
                 }
             },
@@ -141,18 +140,16 @@ class ClaimsController(
             observedRequest = observedRequest,
             update = { session, _, user ->
                 val oauth2 = oauth2Manager.fetchOAuth2(session)
-                val collectableClaims = consentAwareClaimManager.listClaimsCollectedInFlowBySession(session)
+                val invitationClaims = interactiveAuthFlowSessionManager.listInvitationClaims(
+                    session, oauth2, consentAwareClaimManager.listClaimsCollectedInFlowBySession(session)
+                )
                 consentAwareCollectedClaimManager.updateInFlow(
                     user = user,
                     client = oauth2Manager.getClient(oauth2),
                     updates = collectedClaimUpdateMapper.toUpdates(
                         values = inputResource.claims,
-                        lockedClaims = interactiveAuthFlowSessionManager.listLockedClaims(
-                            session, collectableClaims
-                        ),
-                        proposedClaims = interactiveAuthFlowSessionManager.listProposedClaims(
-                            session, collectableClaims
-                        )
+                        lockedClaims = invitationClaims.lockedClaims,
+                        proposedClaims = invitationClaims.proposedClaims
                     ),
                     consentedScopes = oauth2.consentedScopes ?: emptyList()
                 )

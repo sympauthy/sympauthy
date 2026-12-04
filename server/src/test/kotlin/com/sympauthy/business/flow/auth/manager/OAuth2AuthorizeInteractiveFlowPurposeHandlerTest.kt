@@ -15,6 +15,7 @@ import com.sympauthy.business.consent.model.ConsentedBy
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.flow.auth.model.OAuth2AuthorizeInteractiveFlowStatus
+import com.sympauthy.business.flow.auth.model.SessionInvitationClaims
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowPurpose
@@ -586,10 +587,6 @@ class OAuth2AuthorizeInteractiveFlowPurposeHandlerTest {
             every {
                 claimValidationManager.getReasonsToSendValidationCode(testAudience, collectedInFlow)
             } returns emptyList()
-            every {
-                consentAwareClaimManager.listClaimsCollectedInFlowWithScopes(testClient, consentedScopes)
-            } returns emptyList()
-            coEvery { interactiveAuthFlowSessionManager.listProposedClaims(session, emptyList()) } returns emptyList()
 
             val status = handler.computeStatus(session, oauth2)
 
@@ -613,9 +610,10 @@ class OAuth2AuthorizeInteractiveFlowPurposeHandlerTest {
     fun `computeStatus - Await a proposed claim the end-user has not answered`() = runTest {
         val userId = UUID.randomUUID()
         val session = onGoingSessionMock(userId)
-        val givenName = claimOf("given_name")
+        val givenName = mockk<EnabledClaim>()
         val oauth2 = stubClaims(
             session, userId, allRequiredCollected = true,
+            invitationId = UUID.randomUUID(),
             collectableClaims = listOf(givenName),
             proposedClaims = listOf(ProposedClaim(claim = givenName, value = "Jane"))
         )
@@ -624,21 +622,14 @@ class OAuth2AuthorizeInteractiveFlowPurposeHandlerTest {
     }
 
     @Test
-    fun `computeStatus - Stop awaiting a proposed claim once the end-user answered it without a value`() =
-        runTest {
-            val userId = UUID.randomUUID()
-            val session = onGoingSessionMock(userId)
-            val givenName = claimOf("given_name")
-            val oauth2 = stubClaims(
-                session, userId, allRequiredCollected = true,
-                collectedClaims = listOf(mockk { every { claim } returns givenName; every { value } returns null }),
-                collectableClaims = listOf(givenName),
-                proposedClaims = listOf(ProposedClaim(claim = givenName, value = "Jane"))
-            )
+    fun `computeStatus - Await nothing on an authorization started without an invitation`() = runTest {
+        val userId = UUID.randomUUID()
+        val session = onGoingSessionMock(userId)
+        val oauth2 = stubClaims(session, userId, allRequiredCollected = true)
 
-            assertFalse(handler.computeStatus(session, oauth2).awaitingProposedClaims)
-        }
-
+        assertFalse(handler.computeStatus(session, oauth2).awaitingProposedClaims)
+        coVerify(exactly = 0) { interactiveAuthFlowSessionManager.listInvitationClaims(any(), any(), any()) }
+    }
 
     @Test
     fun `debugInformation - Names the client, the request and the decisions taken on it`() = runTest {
@@ -779,10 +770,6 @@ class OAuth2AuthorizeInteractiveFlowPurposeHandlerTest {
         return oauth2
     }
 
-    private fun claimOf(id: String) = mockk<EnabledClaim> {
-        every { this@mockk.id } returns id
-    }
-
     private fun onGoingSessionMock(userId: UUID) = mockk<OnGoingInteractiveFlowSession> {
         every { this@mockk.userId } returns userId
     }
@@ -792,24 +779,26 @@ class OAuth2AuthorizeInteractiveFlowPurposeHandlerTest {
         userId: UUID,
         allRequiredCollected: Boolean,
         reasons: List<ValidationCodeReason> = emptyList(),
-        collectedClaims: List<CollectedClaim> = emptyList(),
+        invitationId: UUID? = null,
         collectableClaims: List<EnabledClaim> = emptyList(),
         proposedClaims: List<ProposedClaim> = emptyList()
     ): InteractiveFlowSessionOAuth2 {
         val consentedScopes = listOf("openid", "profile")
-        val oauth2 = oauth2Of(consentedScopes = consentedScopes)
+        val oauth2 = oauth2Of(consentedScopes = consentedScopes, invitationId = invitationId)
         coEvery { oauth2Manager.getClient(oauth2) } returns testClient
         coEvery {
             consentAwareCollectedClaimManager.findByUserIdAndCollectedInFlow(
                 userId, testClient, consentedScopes
             )
-        } returns collectedClaims
-        every {
-            consentAwareClaimManager.listClaimsCollectedInFlowWithScopes(testClient, consentedScopes)
-        } returns collectableClaims
-        coEvery {
-            interactiveAuthFlowSessionManager.listProposedClaims(session, collectableClaims)
-        } returns proposedClaims
+        } returns emptyList()
+        if (invitationId != null) {
+            every {
+                consentAwareClaimManager.listClaimsCollectedInFlowWithScopes(testClient, consentedScopes)
+            } returns collectableClaims
+            coEvery {
+                interactiveAuthFlowSessionManager.listInvitationClaims(session, oauth2, collectableClaims)
+            } returns SessionInvitationClaims(lockedClaims = emptyList(), proposedClaims = proposedClaims)
+        }
         every {
             consentAwareCollectedClaimManager.areAllIdentifierAndRequiredClaimsCollectedInFlow(
                 any(), testClient, consentedScopes

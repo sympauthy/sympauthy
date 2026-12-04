@@ -13,6 +13,7 @@ import com.sympauthy.business.client.model.Client
 import com.sympauthy.business.client.model.GrantType
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.businessExceptionOf
+import com.sympauthy.business.flow.auth.model.SessionInvitationClaims
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowSessionOAuth2
@@ -20,7 +21,6 @@ import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.invitation.manager.InvitationManager
 import com.sympauthy.business.invitation.model.LockedClaim
-import com.sympauthy.business.invitation.model.ProposedClaim
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode
 import com.sympauthy.business.scope.manager.ScopeManager
 import com.sympauthy.business.scope.model.EnabledScope
@@ -349,49 +349,53 @@ class InteractiveAuthFlowSessionManager(
 
     /**
      * The claims among [claims] the invitation bound to the [session] locks, each with the value the account it
-     * brings receives for it, as [InvitationManager.getLockedClaims] answers them.
-     *
-     * A lock reaches only the account the session signs up, the one the invitation's values are written to. A
-     * claim is therefore locked while no account is on the [session] yet, and once the account is the one this
-     * session signed up and holds the locked value. The answer is empty on any other session, and on one no
-     * invitation is bound to.
+     * brings receives for it, as [listInvitationClaims] answers them.
      */
     suspend fun listLockedClaims(
         session: OnGoingInteractiveFlowSession,
         claims: List<EnabledClaim>
     ): List<LockedClaim> {
-        val userId = session.userId
-        if (userId != null && !session.signedUp) return emptyList()
-        val invitationId = oauth2Manager.fetchOAuth2(session).invitationId ?: return emptyList()
-        val claimIds = claims.map { it.id }.toSet()
-        val lockedClaims = invitationManager.getLockedClaims(invitationManager.findById(invitationId))
-            .filter { it.claim.id in claimIds }
-        if (userId == null || lockedClaims.isEmpty()) return lockedClaims
-        val heldValues = collectedClaimManager.findByUserIdAndClaims(userId, lockedClaims.map { it.claim })
-            .associate { it.claim.id to it.value }
-        return lockedClaims.filter { lockedClaim ->
-            val heldValue = heldValues[lockedClaim.claim.id] ?: return@filter false
-            collectedClaimManager.areOneValue(lockedClaim.claim, heldValue, lockedClaim.value)
-        }
+        return listInvitationClaims(session, oauth2Manager.fetchOAuth2(session), claims).lockedClaims
     }
 
     /**
-     * The claims among [claims] the invitation bound to the [session] proposes to the person, each with the value
-     * they are offered for it, as [InvitationManager.getProposedClaims] answers them.
+     * What the invitation [oauth2] binds to the [session] does to the claims among [claims]: the ones it locks,
+     * each with the value the account it brings receives for it, as [InvitationManager.getLockedClaims] answers
+     * them, and the ones it proposes that the person has not answered yet, each with the value they are offered,
+     * as [InvitationManager.getProposedClaims] answers them.
      *
-     * A proposal takes the place of a value the invitation would have written, and an invitation writes only to
-     * the account the session signs up. The answer is therefore empty unless the account on the [session] is the
-     * one this session signed up, and on a session no invitation is bound to.
+     * Both reach only the account the session signs up, the one the invitation's values are written to, so the
+     * answer is [SessionInvitationClaims.NONE] on a session holding another account, and on one no invitation is
+     * bound to.
+     *
+     * A claim is locked while no account is on the [session] yet, and once the account is the one this session
+     * signed up and holds the locked value. A claim is proposed once that account is on the [session], until it
+     * holds a row for the claim, with a value or without one: the person has answered the proposal then.
      */
-    suspend fun listProposedClaims(
+    suspend fun listInvitationClaims(
         session: OnGoingInteractiveFlowSession,
+        oauth2: InteractiveFlowSessionOAuth2,
         claims: List<EnabledClaim>
-    ): List<ProposedClaim> {
-        if (session.userId == null || !session.signedUp) return emptyList()
-        val invitationId = oauth2Manager.fetchOAuth2(session).invitationId ?: return emptyList()
+    ): SessionInvitationClaims {
+        val userId = session.userId
+        if (userId != null && !session.signedUp) return SessionInvitationClaims.NONE
+        val invitationId = oauth2.invitationId ?: return SessionInvitationClaims.NONE
+        val invitation = invitationManager.findById(invitationId)
         val claimIds = claims.map { it.id }.toSet()
-        return invitationManager.getProposedClaims(invitationManager.findById(invitationId))
-            .filter { it.claim.id in claimIds }
+        val lockedClaims = invitationManager.getLockedClaims(invitation).filter { it.claim.id in claimIds }
+        if (userId == null) return SessionInvitationClaims(lockedClaims = lockedClaims, proposedClaims = emptyList())
+        val proposedClaims = invitationManager.getProposedClaims(invitation).filter { it.claim.id in claimIds }
+        if (lockedClaims.isEmpty() && proposedClaims.isEmpty()) return SessionInvitationClaims.NONE
+        val heldClaims = collectedClaimManager.findByUserIdAndClaims(
+            userId, lockedClaims.map { it.claim } + proposedClaims.map { it.claim }
+        ).associateBy { it.claim.id }
+        return SessionInvitationClaims(
+            lockedClaims = lockedClaims.filter { lockedClaim ->
+                val heldValue = heldClaims[lockedClaim.claim.id]?.value ?: return@filter false
+                collectedClaimManager.areOneValue(lockedClaim.claim, heldValue, lockedClaim.value)
+            },
+            proposedClaims = proposedClaims.filter { it.claim.id !in heldClaims }
+        )
     }
 
     /**

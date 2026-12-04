@@ -40,7 +40,8 @@ class CollectedClaimUpdateMapper(
      * account holds the invitation's value for that claim rather than the one submitted.
      *
      * A claim of [proposedClaims] the [values] leave out answers an update holding no value: the end-user was
-     * shown the proposal and submitted nothing for it, which is the answer a blank value gives.
+     * shown the proposal and submitted nothing for it, which is the answer a blank value gives. [proposedClaims]
+     * holds only the proposals not answered yet, so a claim already answered and left out is left as it is.
      */
     fun toUpdates(
         values: Map<String, Any?>,

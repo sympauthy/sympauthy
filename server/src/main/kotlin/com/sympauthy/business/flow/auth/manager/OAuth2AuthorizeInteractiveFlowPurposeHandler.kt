@@ -193,7 +193,8 @@ class OAuth2AuthorizeInteractiveFlowPurposeHandler(
      * from one list rather than each assembling its own.
      *
      * A claim the session's invitation proposes is awaited until the person answers it on the claims step, with
-     * a value or without one: the invitation no longer writes it, so a step skipped would drop it unseen.
+     * a value or without one: the invitation does not write a proposed value, so a step skipped would drop it
+     * unseen.
      */
     internal suspend fun computeStatus(
         session: OnGoingInteractiveFlowSession,
@@ -219,10 +220,15 @@ class OAuth2AuthorizeInteractiveFlowPurposeHandler(
         )
             .map(ValidationCodeReason::media)
             .distinct()
-        val awaitingProposedClaims = interactiveAuthFlowSessionManager.listProposedClaims(
-            session = session,
-            claims = consentAwareClaimManager.listClaimsCollectedInFlowWithScopes(client, consentedScopes)
-        ).any { proposedClaim -> collectedClaims.none { it.claim.id == proposedClaim.claim.id } }
+        // Most authorizations carry no invitation, and they are spared evaluating the flow's door of every claim.
+        val awaitingProposedClaims = oauth2.invitationId != null && interactiveAuthFlowSessionManager
+            .listInvitationClaims(
+                session = session,
+                oauth2 = oauth2,
+                claims = consentAwareClaimManager.listClaimsCollectedInFlowWithScopes(client, consentedScopes)
+            )
+            .proposedClaims
+            .isNotEmpty()
 
         return OAuth2AuthorizeInteractiveFlowStatus(
             missingUser = false,

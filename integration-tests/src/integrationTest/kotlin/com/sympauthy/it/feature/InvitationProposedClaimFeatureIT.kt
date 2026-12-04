@@ -21,8 +21,10 @@ import org.junit.jupiter.params.provider.EnumSource
  *
  * The configuration declares an invitation pre-assigning `given_name`, collected on consent to `profile` and
  * not required. Redeemed, the sign-up goes on to the claims step though no required claim is missing, and the
- * step answers `given_name` uncollected with the invitation's value as its suggestion. The person submits
- * another one, and the account is then read back holding the submitted value rather than the invitation's.
+ * step answers `given_name` uncollected with the invitation's value as its suggestion. Where the person submits
+ * another one, the account is then read back holding the submitted value rather than the invitation's. Where
+ * the person submits the step leaving the name out, the flow completes rather than serving the step again, and
+ * the account is read back holding no name.
  *
  * The sequence is what takes the whole instance: the configuration is validated at startup and written by the
  * bootstrap, the authorization binds the invitation, the sign-up leaves the value unwritten, and the flow's
@@ -37,40 +39,68 @@ class InvitationProposedClaimFeatureIT : AbstractSympauthyIT() {
     @EnumSource(Database::class)
     fun keepsTheSubmittedValue(database: Database) {
         withContainer(database, extraConfig = invitationProposingGivenName(), scopes = SCOPES) { sympauthy, registry ->
-            val state = authorizeWithInvitation(sympauthy, registry)
+            signUpThenSubmitClaims(sympauthy, registry, mutableMapOf("given_name" to SUBMITTED))
 
-            withApiClient(sympauthy, state = state) { ctx ->
-                val flowApi = ctx.getBean(FlowApi::class.java)
-
-                val signedUp = flowApi.signUp(signUpInput()).block()?.redirectUrl
-                assertTrue(
-                    signedUp?.startsWith("${registry.frontendUrl()}/collect-claims") == true,
-                    "the sign-up should go on to the claims step, was: $signedUp",
-                )
-
-                val givenName = checkNotNull(flowApi.getCollectableClaims().block()?.claims)
-                    .single { it.id == "given_name" }
-                assertEquals(false, givenName.collected, "the invitation should not have written the name")
-                assertNull(givenName.value, "the account should hold no name yet")
-                assertEquals(PROPOSED, givenName.suggestedValue, "the step should suggest the invitation's name")
-
-                val collected = flowApi.collectClaims(mutableMapOf("given_name" to SUBMITTED)).block()?.redirectUrl
-                assertTrue(
-                    collected?.startsWith(registry.redirectUri()) == true,
-                    "the flow should complete once the name is answered, was: $collected",
-                )
-            }
-
-            val signedIn = registry.newFlow()
-                .withSignInHandler { Credentials.of(EMAIL, DEFAULT_PASSWORD) }
-                .run()
-            val tokens = exchange(sympauthy, registry, signedIn)
-            val stored = withApiClient(sympauthy, token = tokens.accessToken) { ctx ->
-                ctx.getBean(OpenidApi::class.java).getUserInfo().block()
-            }
+            val stored = signInThenReadUserInfo(sympauthy, registry)
             assertEquals(SUBMITTED, stored?.givenName, "the account should hold the name the person submitted")
         }
     }
+
+    @ParameterizedTest(name = "a proposed name left out is answered, and none is kept on {0}")
+    @EnumSource(Database::class)
+    fun keepsNoValueWhenLeftOut(database: Database) {
+        withContainer(database, extraConfig = invitationProposingGivenName(), scopes = SCOPES) { sympauthy, registry ->
+            signUpThenSubmitClaims(sympauthy, registry, mutableMapOf())
+
+            val stored = signInThenReadUserInfo(sympauthy, registry)
+            assertNull(stored?.givenName, "the account should hold no name, the invitation's included")
+        }
+    }
+
+    /**
+     * Signs [EMAIL] up through an authorization redeeming the configured invitation, checks the claims step
+     * suggests the invitation's name, submits [claims] there, and checks the flow then completes.
+     */
+    private fun signUpThenSubmitClaims(
+        sympauthy: SympauthyContainer,
+        registry: InteractiveFlowRegistry,
+        claims: MutableMap<String, Any>,
+    ) {
+        val state = authorizeWithInvitation(sympauthy, registry)
+        withApiClient(sympauthy, state = state) { ctx ->
+            val flowApi = ctx.getBean(FlowApi::class.java)
+
+            val signedUp = flowApi.signUp(signUpInput()).block()?.redirectUrl
+            assertTrue(
+                signedUp?.startsWith("${registry.frontendUrl()}/collect-claims") == true,
+                "the sign-up should go on to the claims step, was: $signedUp",
+            )
+
+            val givenName = checkNotNull(flowApi.getCollectableClaims().block()?.claims)
+                .single { it.id == "given_name" }
+            assertEquals(false, givenName.collected, "the invitation should not have written the name")
+            assertNull(givenName.value, "the account should hold no name yet")
+            assertEquals(PROPOSED, givenName.suggestedValue, "the step should suggest the invitation's name")
+
+            val collected = flowApi.collectClaims(claims).block()?.redirectUrl
+            assertTrue(
+                collected?.startsWith(registry.redirectUri()) == true,
+                "the flow should complete once the name is answered, was: $collected",
+            )
+        }
+    }
+
+    /** What `/userinfo` answers for [EMAIL] once signed in again through [registry]'s flow. */
+    private fun signInThenReadUserInfo(sympauthy: SympauthyContainer, registry: InteractiveFlowRegistry) =
+        exchange(
+            sympauthy,
+            registry,
+            registry.newFlow().withSignInHandler { Credentials.of(EMAIL, DEFAULT_PASSWORD) }.run(),
+        ).let { tokens ->
+            withApiClient(sympauthy, token = tokens.accessToken) { ctx ->
+                ctx.getBean(OpenidApi::class.java).getUserInfo().block()
+            }
+        }
 
     /**
      * The state an authorization request redeeming the configured invitation and asking for [SCOPES] is

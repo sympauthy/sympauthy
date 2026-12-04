@@ -592,7 +592,7 @@ class InvitationManagerTest {
     @Test
     fun `getProposedClaims - Proposes no value the claim no longer accepts`() {
         val invitation = createInvitation(claims = mapOf("birthdate" to "yesterday"))
-        val birthdate = createStoredClaim()
+        val birthdate = createStoredClaim(id = "birthdate", collectedInFlowOnConsent = true)
         noIdentifierClaims()
 
         every { claimManager.findByIdOrNull("birthdate") } returns birthdate

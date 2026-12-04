@@ -312,25 +312,19 @@ class InvitationManager(
      * provisional as the account they land on, and [consumeInvitation] spends the invitation only when the
      * session completes, for the reason `docs/design/provisional-user.md` gives.
      *
-     * The claims written are the ones [getClaimValues] answers, less the ones the invitation proposes instead,
-     * as [isProposed] tells them apart: those are written by the claims step, from what the person submits there.
+     * The claims written are the ones [partitionClaimValues] does not propose: a proposed one is written by the
+     * claims step, from what the person submits there.
      */
     suspend fun applyInvitationClaims(invitation: Invitation, user: User) {
-        val identifierClaims = claimManager.listIdentifierClaims().toSet()
-        val claimValues = getClaimValues(invitation, invitation.claims?.keys.orEmpty())
-            .filterKeys { !isProposed(invitation, it, identifierClaims) }
-        val claimUpdates = claimValues.mapNotNull { (claim, value) ->
-            if (value == null) {
-                logger.debug {
-                    "Invitation ${invitation.id} carries a value for ${claim.id} that the claim no longer " +
-                        "accepts. It is left alone."
-                }
-                return@mapNotNull null
+        val (writtenClaimValues, proposedClaimValues) = partitionClaimValues(invitation)
+        (writtenClaimValues + proposedClaimValues).filterValues { it == null }.keys.forEach { claim ->
+            logger.debug {
+                "Invitation ${invitation.id} carries a value for ${claim.id} that the claim no longer " +
+                    "accepts. It is left alone."
             }
-            CollectedClaimUpdate(
-                claim = claim,
-                value = Optional.of(value)
-            )
+        }
+        val claimUpdates = writtenClaimValues.mapNotNull { (claim, value) ->
+            value?.let { CollectedClaimUpdate(claim = claim, value = Optional.of(it)) }
         }
         if (claimUpdates.isNotEmpty()) {
             collectedClaimManager.update(user = user, updates = claimUpdates)
@@ -357,11 +351,22 @@ class InvitationManager(
      * would leave alone is not proposed either.
      */
     fun getProposedClaims(invitation: Invitation): List<ProposedClaim> {
-        val identifierClaims = claimManager.listIdentifierClaims().toSet()
-        return getClaimValues(invitation, invitation.claims?.keys.orEmpty()).mapNotNull { (claim, value) ->
-            if (value == null || !isProposed(invitation, claim, identifierClaims)) return@mapNotNull null
-            ProposedClaim(claim = claim, value = value)
+        return partitionClaimValues(invitation).second.mapNotNull { (claim, value) ->
+            value?.let { ProposedClaim(claim = claim, value = it) }
         }
+    }
+
+    /**
+     * The values the [invitation] pre-assigns, as [getClaimValues] answers them, split in two: first the ones
+     * written onto the account, then the ones the invitation proposes instead, as [isProposed] tells them apart.
+     */
+    private fun partitionClaimValues(
+        invitation: Invitation
+    ): Pair<Map<EnabledClaim, Any?>, Map<EnabledClaim, Any?>> {
+        val identifierClaims = claimManager.listIdentifierClaims().toSet()
+        val (written, proposed) = getClaimValues(invitation, invitation.claims?.keys.orEmpty()).entries
+            .partition { !isProposed(invitation, it.key, identifierClaims) }
+        return written.associate { it.toPair() } to proposed.associate { it.toPair() }
     }
 
     /**
