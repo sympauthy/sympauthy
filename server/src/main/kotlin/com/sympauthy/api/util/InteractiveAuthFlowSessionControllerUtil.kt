@@ -3,6 +3,7 @@ package com.sympauthy.api.util
 import com.sympauthy.api.errorhandler.LocalizedExceptionHandler
 import com.sympauthy.api.exception.LocalizedHttpException
 import com.sympauthy.api.exception.httpExceptionOf
+import com.sympauthy.api.flow.util.InteractiveFlowRoute
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.flow.manager.AuthorizationFlowManager
@@ -48,6 +49,10 @@ import java.net.URI
  * [observeStartedSession] — which is what makes one place enough: a step added later is observed by having
  * been written the ordinary way. The [ObservedRequest] is threaded in from the controller that bound it
  * rather than reached back for, which `docs/design/security-context.md` refuses.
+ *
+ * **It is also where a route is gated on the step the session stands on.** An entry point taking an
+ * [InteractiveFlowRoute] runs its work only where that route is served on the step the session stands on, and
+ * otherwise applies nothing and answers where the session stands — `docs/design/interactive-flow.md`.
  */
 @Singleton
 class InteractiveAuthFlowSessionControllerUtil(
@@ -89,8 +94,26 @@ class InteractiveAuthFlowSessionControllerUtil(
     }
 
     /**
+     * Where [session] stands, where [route] answers it within [flow]: the step it stands on, or null where [route]
+     * is not served on that step, or where every step has resolved.
+     *
+     * The step is read once, and without advancing anything, so the route's work decides from the same reading the
+     * gate did.
+     */
+    private suspend fun servedCurrentStepOrNull(
+        session: OnGoingInteractiveFlowSession,
+        flow: InteractiveFlow,
+        route: InteractiveFlowRoute
+    ): InteractiveFlowCurrentStep? {
+        return engine.currentStepOrNull(session)
+            ?.takeIf { route in InteractiveFlowRoute.servedOn(it, session, flow) }
+    }
+
+    /**
      * Call the [run] function with the [OnGoingInteractiveFlowSession] and [InteractiveFlow] associated to the [state].
      * Then run and return the result of the [run] function.
+     *
+     * Nothing is gated: what [run] answers is not a step's, and is read whatever step the session stands on.
      */
     suspend fun <Resource> fetchOnGoingSessionThenRun(
         state: String?,
@@ -108,46 +131,102 @@ class InteractiveAuthFlowSessionControllerUtil(
     }
 
     /**
-     * Call the [run] function with the [OnGoingInteractiveFlowSession] and [InteractiveFlow] associated to the [state].
-     * Then run and return the result of the [run] function.
+     * What [fetchOnGoingSessionThenRun] does, for a [run] answering a step: it is called only where [route] is
+     * served on the step the session stands on, and [mapOffStepToResource] answers instead everywhere else, with the
+     * session as it then stands.
+     *
+     * A [LocalizedException] thrown by reading the step is handled as [handleException] handles one: if
+     * recoverable, it is thrown; if unrecoverable, the session is marked as failed and [mapOffStepToResource] answers
+     * with it.
      */
-    suspend fun <Resource> fetchOnGoingSessionWithUserThenRun(
+    suspend fun <Resource> fetchOnGoingSessionThenRun(
         state: String?,
         observedRequest: ObservedRequest,
-        run: suspend (OnGoingInteractiveFlowSession, InteractiveFlow, User) -> Resource
-    ): Resource {
-        return fetchOnGoingSessionThenRun(state, observedRequest) { onGoingSession, flow ->
-            val user = sessionManager.getUser(onGoingSession)
-            run(onGoingSession, flow, user)
+        route: InteractiveFlowRoute,
+        run: suspend (OnGoingInteractiveFlowSession, InteractiveFlow) -> Resource,
+        mapOffStepToResource: suspend (InteractiveFlowSession, InteractiveFlow) -> Resource
+    ): Resource = runOnServedStep(
+        state = state,
+        observedRequest = observedRequest,
+        route = route,
+        run = { session, flow, _ -> run(session, flow) },
+        mapOffStepToResource = mapOffStepToResource
+    )
+
+    /**
+     * What the gated [fetchOnGoingSessionThenRun] does, handing [run] the step the session stands on as well.
+     */
+    private suspend fun <Resource> runOnServedStep(
+        state: String?,
+        observedRequest: ObservedRequest,
+        route: InteractiveFlowRoute,
+        run: suspend (OnGoingInteractiveFlowSession, InteractiveFlow, InteractiveFlowCurrentStep) -> Resource,
+        mapOffStepToResource: suspend (InteractiveFlowSession, InteractiveFlow) -> Resource
+    ): Resource = fetchOnGoingSessionThenRun(state, observedRequest) { session, flow ->
+        val current = try {
+            servedCurrentStepOrNull(session, flow, route)
+        } catch (e: LocalizedException) {
+            return@fetchOnGoingSessionThenRun mapOffStepToResource(handleException(session, e), flow)
+        }
+        if (current != null) {
+            run(session, flow, current)
+        } else {
+            mapOffStepToResource(session, flow)
         }
     }
 
     /**
-     * What [fetchOnGoingSessionWithUserThenRun] does, for a [run] whose work branches on the step currently driving
-     * the session: it is handed where the session stands, read once before it and without advancing anything, or null
-     * where every step has resolved.
+     * What [fetchOnGoingSessionThenRun] does for a [route], handing [run] the session's [User] as well.
      */
-    suspend fun <Resource> fetchOnGoingSessionWithUserAndCurrentStepThenRun(
+    suspend fun <Resource> fetchOnGoingSessionWithUserThenRun(
         state: String?,
         observedRequest: ObservedRequest,
-        run: suspend (OnGoingInteractiveFlowSession, InteractiveFlow, User, InteractiveFlowCurrentStep?) -> Resource
-    ): Resource = fetchOnGoingSessionWithUserThenRun(state, observedRequest) { session, flow, user ->
-        run(session, flow, user, engine.currentStepOrNull(session))
-    }
+        route: InteractiveFlowRoute,
+        run: suspend (OnGoingInteractiveFlowSession, InteractiveFlow, User) -> Resource,
+        mapOffStepToResource: suspend (InteractiveFlowSession, InteractiveFlow) -> Resource
+    ): Resource = fetchOnGoingSessionThenRun(
+        state = state,
+        observedRequest = observedRequest,
+        route = route,
+        run = { session, flow -> run(session, flow, sessionManager.getUser(session)) },
+        mapOffStepToResource = mapOffStepToResource
+    )
 
     /**
-     * Call the [run] function with the [OnGoingInteractiveFlowSession] and [InteractiveFlow] associated to the [state].
-     * Then run and return the result of:
+     * What [fetchOnGoingSessionWithUserThenRun] does, for a step's `GET` that answers a session that has ended
+     * with `ctrl.flow.not_ongoing`, handing [run] the step the session stands on as well: where [route] is not served
+     * on that step, the session is moved on and [mapRedirectUriToResource] answers where the end-user must be
+     * redirected instead.
+     */
+    suspend fun <Resource> fetchOnGoingSessionWithUserThenRunOrRedirect(
+        state: String?,
+        observedRequest: ObservedRequest,
+        route: InteractiveFlowRoute,
+        run: suspend (OnGoingInteractiveFlowSession, InteractiveFlow, User, InteractiveFlowCurrentStep) -> Resource,
+        mapRedirectUriToResource: suspend (URI) -> Resource
+    ): Resource = runOnServedStep(
+        state = state,
+        observedRequest = observedRequest,
+        route = route,
+        run = { session, flow, current -> run(session, flow, sessionManager.getUser(session), current) },
+        mapOffStepToResource = { session, flow -> mapRedirectUriToResource(redirectToCurrentStep(session, flow)) }
+    )
+
+    /**
+     * Call the [run] function with the [OnGoingInteractiveFlowSession] and [InteractiveFlow] associated to the
+     * [state], and the step it stands on, where [route] is served on that step. Then run and return the result of:
      * - [mapRedirectUriToResource] if the end-user is expected to be redirected to a different step.
      * - [mapResultToResource] if the end-user is expected to perform an action to complete the step.
      *
      * If the operation is only meant to redirect the end-user to a different step, the [mapResultToResource] parameter
      * may be set to null.
      *
-     * It expects the [run] to either return a value if the [User] is expected to perform an action to complete the step
-     * or return null if the [User] is expected to be redirected to a different step.
+     * It expects the [run] to either return a value if the end-user is expected to perform an action to complete the
+     * step or return null if the end-user is expected to be redirected to a different step. Where [route] is not
+     * served on the step the session stands on, [run] is not called, and the end-user is redirected to that step.
      *
-     * [LocalizedException] thrown by the [run] function will be caught and handled differently:
+     * [LocalizedException] thrown by the [run] function, or by reading the step, will be caught and handled
+     * differently:
      * - if recoverable, the [LocalizedException] will be simply thrown to be handled by the exception handler.
      * - if unrecoverable, the [InteractiveFlowSession] will be marked as failed and the end-user will be redirected to
      *   the error page.
@@ -155,7 +234,8 @@ class InteractiveAuthFlowSessionControllerUtil(
     suspend fun <Result, FlowResource> fetchOnGoingSessionThenRunAndRedirect(
         state: String?,
         observedRequest: ObservedRequest,
-        run: suspend (OnGoingInteractiveFlowSession, InteractiveFlow) -> Result?,
+        route: InteractiveFlowRoute,
+        run: suspend (OnGoingInteractiveFlowSession, InteractiveFlow, InteractiveFlowCurrentStep) -> Result?,
         mapRedirectUriToResource: suspend (URI) -> FlowResource,
         mapResultToResource: (suspend (Result) -> FlowResource)? = null
     ): FlowResource {
@@ -175,7 +255,8 @@ class InteractiveAuthFlowSessionControllerUtil(
 
         val (runResult, runException) = if (onGoingSession != null) {
             try {
-                run(onGoingSession, flow) to null
+                servedCurrentStepOrNull(onGoingSession, flow, route)
+                    ?.let { run(onGoingSession, flow, it) } to null
             } catch (e: LocalizedException) {
                 null to e
             }
@@ -197,123 +278,109 @@ class InteractiveAuthFlowSessionControllerUtil(
     }
 
     /**
-     * What [fetchOnGoingSessionThenRunAndRedirect] does, for a [run] whose work branches on the step currently
-     * driving the session: it is handed where the session stands, read once before it and without advancing
-     * anything, or null where every step has resolved.
-     *
-     * A failure reading it is handled as one [run] threw.
-     */
-    suspend fun <Result, FlowResource> fetchOnGoingSessionWithCurrentStepThenRunAndRedirect(
-        state: String?,
-        observedRequest: ObservedRequest,
-        run: suspend (OnGoingInteractiveFlowSession, InteractiveFlow, InteractiveFlowCurrentStep?) -> Result?,
-        mapRedirectUriToResource: suspend (URI) -> FlowResource,
-        mapResultToResource: (suspend (Result) -> FlowResource)? = null
-    ): FlowResource = fetchOnGoingSessionThenRunAndRedirect(
-        state = state,
-        observedRequest = observedRequest,
-        run = { session, flow -> run(session, flow, engine.currentStepOrNull(session)) },
-        mapRedirectUriToResource = mapRedirectUriToResource,
-        mapResultToResource = mapResultToResource
-    )
-
-    /**
-     * Call the [run] function with the [OnGoingInteractiveFlowSession], [InteractiveFlow] and [User] associated to the
-     * [state]. Then run and return the result of:
-     * - [mapResultToResource] if the [User] is expected to perform an action to complete the step.
-     * - [mapRedirectUriToResource] if the [User] is expected to be redirected to a different step.
-     *
-     * If the operation is only meant to redirect the end-user to a different step, the [mapResultToResource] parameter
-     * may be set to null.
-     *
-     * It expects the [run] to either return a value if the [User] is expected to perform an action to complete the step
-     * or return null if the [User] is expected to be redirected to a different step.
-     *
-     * [LocalizedException] thrown by the [run] function will be caught and handled differently:
-     * - if recoverable, the [LocalizedException] will be simply thrown to be handled by the exception handler.
-     * - if unrecoverable, the [InteractiveFlowSession] will be marked as failed and the end-user will be redirected to
-     *   the error page.
+     * What [fetchOnGoingSessionThenRunAndRedirect] does, handing [run] the session's [User] beside the step it stands
+     * on.
      */
     suspend fun <Result, FlowResource> fetchOnGoingSessionWithUserThenRunAndRedirect(
         state: String?,
         observedRequest: ObservedRequest,
-        run: suspend (OnGoingInteractiveFlowSession, InteractiveFlow, User) -> Result?,
+        route: InteractiveFlowRoute,
+        run: suspend (OnGoingInteractiveFlowSession, InteractiveFlow, User, InteractiveFlowCurrentStep) -> Result?,
         mapRedirectUriToResource: suspend (URI) -> FlowResource,
         mapResultToResource: (suspend (Result) -> FlowResource)? = null,
-    ): FlowResource {
-        val session = fetchSessionAndObserveRequest(state, observedRequest)
-        val flow = try {
-            authorizationFlowManager.findInteractiveFlowById(session.flowId)
-        } catch (_: BusinessException) {
-            // Redirect to the error page of the default flow since the information on the exact flow is missing.
-            val redirectUri = pageUriMapper.getErrorUri(
-                session = session,
-                flow = authorizationFlowManager.getDefaultInteractiveFlow(),
-            )
-            return mapRedirectUriToResource(redirectUri)
-        }
-
-        val onGoingSession = session as? OnGoingInteractiveFlowSession
-        val (runResult, runException) = if (onGoingSession != null) {
-            try {
-                // A session with no user to read runs nothing, and the engine redirects the end-user to the step
-                // that provides one: ex. the claims validation step reached before signing in.
-                sessionManager.getUserOrNull(onGoingSession)?.let { run(onGoingSession, flow, it) } to null
-            } catch (e: LocalizedException) {
-                null to e
-            }
-        } else {
-            null to null
-        }
-
-        val afterExceptionHandlingSession = handleException(
-            session = session,
-            exception = runException
-        )
-
-        return if (runResult != null && mapResultToResource != null) {
-            mapResultToResource(runResult)
-        } else {
-            val redirectUri = redirectToCurrentStep(afterExceptionHandlingSession, flow)
-            mapRedirectUriToResource(redirectUri)
-        }
-    }
-
-    /**
-     * What [fetchOnGoingSessionWithUserThenRunAndRedirect] does, for a [run] whose work branches on the step currently
-     * driving the session: it is handed where the session stands, read once before it and without advancing
-     * anything, or null where every step has resolved.
-     *
-     * A failure reading it is handled as one [run] threw.
-     */
-    suspend fun <Result, FlowResource> fetchOnGoingSessionWithUserAndCurrentStepThenRunAndRedirect(
-        state: String?,
-        observedRequest: ObservedRequest,
-        run: suspend (OnGoingInteractiveFlowSession, InteractiveFlow, User, InteractiveFlowCurrentStep?) -> Result?,
-        mapRedirectUriToResource: suspend (URI) -> FlowResource,
-        mapResultToResource: (suspend (Result) -> FlowResource)? = null,
-    ): FlowResource = fetchOnGoingSessionWithUserThenRunAndRedirect(
+    ): FlowResource = fetchOnGoingSessionThenRunAndRedirect(
         state = state,
         observedRequest = observedRequest,
-        run = { session, flow, user -> run(session, flow, user, engine.currentStepOrNull(session)) },
+        route = route,
+        run = { session, flow, current -> run(session, flow, sessionManager.getUser(session), current) },
         mapRedirectUriToResource = mapRedirectUriToResource,
         mapResultToResource = mapResultToResource
     )
 
     /**
      * Call the [update] function with the [OnGoingInteractiveFlowSession] and [InteractiveFlow] associated to the
-     * [state]. Return the result of [mapRedirectUriToResource] containing the URI where the end-user must be redirected
-     * to continue the authorization flow.
+     * [state], and the step it stands on or null where every step has resolved. Return the result of
+     * [mapRedirectUriToResource] containing the URI where the end-user must be redirected to continue the
+     * authorization flow.
      *
-     * [LocalizedException] thrown by the [update] function will be caught and handled differently:
-     * - if recoverable, the [LocalizedException] will be presented as BAD_REQUEST with
+     * Nothing is gated: [update] is called whatever step the session stands on, and decides from that step itself
+     * what it applies.
+     *
+     * [LocalizedException] thrown by the [update] function, or by reading the step, will be caught and handled
+     * differently:
+     * - if recoverable, the [LocalizedException] will be simply thrown to be handled by the exception handler.
      * - if unrecoverable, the [InteractiveFlowSession] will be marked as failed and the end-user will be redirected to
      *   the error page.
+     */
+    suspend fun <FlowResource> fetchOnGoingSessionWithCurrentStepThenUpdateAndRedirect(
+        state: String?,
+        observedRequest: ObservedRequest,
+        update: suspend (OnGoingInteractiveFlowSession, InteractiveFlow, InteractiveFlowCurrentStep?) ->
+        InteractiveFlowSession,
+        mapRedirectUriToResource: suspend (URI) -> FlowResource,
+    ): FlowResource = updateAndRedirect(
+        state = state,
+        observedRequest = observedRequest,
+        update = { session, flow -> update(session, flow, engine.currentStepOrNull(session)) },
+        mapRedirectUriToResource = mapRedirectUriToResource
+    )
+
+    /**
+     * Call the [update] function with the [OnGoingInteractiveFlowSession] and [InteractiveFlow] associated to the
+     * [state], and the step it stands on, where [route] is served on that step. Return the result of
+     * [mapRedirectUriToResource] containing the URI where the end-user must be redirected to continue the
+     * authorization flow.
      *
      * [update] applies what the end-user submitted to complete the current step of the authorization flow
-     * (ex. the login and password they signed in with), and answers the session that resulted.
+     * (ex. the login and password they signed in with), and answers the session that resulted. Where [route] is not
+     * served on the step the session stands on, it is not called: nothing is applied, and the end-user is redirected
+     * to that step.
+     *
+     * [LocalizedException] thrown by the [update] function, or by reading the step, will be caught and handled
+     * differently:
+     * - if recoverable, the [LocalizedException] will be simply thrown to be handled by the exception handler.
+     * - if unrecoverable, the [InteractiveFlowSession] will be marked as failed and the end-user will be redirected to
+     *   the error page.
      */
     suspend fun <FlowResource> fetchOnGoingSessionThenUpdateAndRedirect(
+        state: String?,
+        observedRequest: ObservedRequest,
+        route: InteractiveFlowRoute,
+        update: suspend (OnGoingInteractiveFlowSession, InteractiveFlow, InteractiveFlowCurrentStep) ->
+        InteractiveFlowSession,
+        mapRedirectUriToResource: suspend (URI) -> FlowResource,
+    ): FlowResource = updateAndRedirect(
+        state = state,
+        observedRequest = observedRequest,
+        update = { session, flow ->
+            servedCurrentStepOrNull(session, flow, route)?.let { update(session, flow, it) } ?: session
+        },
+        mapRedirectUriToResource = mapRedirectUriToResource
+    )
+
+    /**
+     * What [fetchOnGoingSessionThenUpdateAndRedirect] does, handing [update] the session's [User] rather than the
+     * step it stands on.
+     */
+    suspend fun <FlowResource> fetchOnGoingSessionWithUserThenUpdateAndRedirect(
+        state: String?,
+        observedRequest: ObservedRequest,
+        route: InteractiveFlowRoute,
+        update: suspend (OnGoingInteractiveFlowSession, InteractiveFlow, User) -> InteractiveFlowSession,
+        mapRedirectUriToResource: suspend (URI) -> FlowResource,
+    ): FlowResource = fetchOnGoingSessionThenUpdateAndRedirect(
+        state = state,
+        observedRequest = observedRequest,
+        route = route,
+        update = { session, flow, _ -> update(session, flow, sessionManager.getUser(session)) },
+        mapRedirectUriToResource = mapRedirectUriToResource
+    )
+
+    /**
+     * Resolve the session associated to the [state], apply [update] to it where it is still running, and return the
+     * result of [mapRedirectUriToResource] containing the URI where the end-user must be redirected next.
+     */
+    private suspend fun <FlowResource> updateAndRedirect(
         state: String?,
         observedRequest: ObservedRequest,
         update: suspend (OnGoingInteractiveFlowSession, InteractiveFlow) -> InteractiveFlowSession,
@@ -338,82 +405,6 @@ class InteractiveAuthFlowSessionControllerUtil(
         val updateException = if (onGoingSession != null) {
             try {
                 afterUpdateSession = update(onGoingSession, flow)
-                null
-            } catch (e: LocalizedException) {
-                e
-            }
-        } else null
-
-        val afterExceptionHandlingSession = handleException(
-            session = afterUpdateSession,
-            exception = updateException
-        )
-
-        val redirectUri = redirectToCurrentStep(afterExceptionHandlingSession, flow)
-        return mapRedirectUriToResource(redirectUri)
-    }
-
-    /**
-     * What [fetchOnGoingSessionThenUpdateAndRedirect] does, for an [update] whose work branches on the step
-     * currently driving the session: it is handed where the session stands, read once before it and without
-     * advancing anything, or null where every step has resolved.
-     *
-     * A failure reading it is handled as one [update] threw.
-     */
-    suspend fun <FlowResource> fetchOnGoingSessionWithCurrentStepThenUpdateAndRedirect(
-        state: String?,
-        observedRequest: ObservedRequest,
-        update: suspend (OnGoingInteractiveFlowSession, InteractiveFlow, InteractiveFlowCurrentStep?) ->
-        InteractiveFlowSession,
-        mapRedirectUriToResource: suspend (URI) -> FlowResource,
-    ): FlowResource = fetchOnGoingSessionThenUpdateAndRedirect(
-        state = state,
-        observedRequest = observedRequest,
-        update = { session, flow -> update(session, flow, engine.currentStepOrNull(session)) },
-        mapRedirectUriToResource = mapRedirectUriToResource
-    )
-
-    /**
-     * Call the [update] function with the [OnGoingInteractiveFlowSession], [InteractiveFlow] and [User] associated to
-     * the [state]. Return the result of [mapRedirectUriToResource] containing the URI where the end-user must be
-     * redirected to continue the authorization flow.
-     *
-     * [LocalizedException] thrown by the [update] function will be caught and handled differently:
-     * - if recoverable, the [LocalizedException] will be presented as BAD_REQUEST with
-     * - if unrecoverable, the [InteractiveFlowSession] will be marked as failed and the end-user will be redirected to
-     *   the error page.
-     *
-     * [update] applies what the end-user submitted to complete the current step of the authorization flow
-     * (ex. the login and password they signed in with), and answers the session that resulted.
-     */
-    suspend fun <FlowResource> fetchOnGoingSessionWithUserThenUpdateAndRedirect(
-        state: String?,
-        observedRequest: ObservedRequest,
-        update: suspend (OnGoingInteractiveFlowSession, InteractiveFlow, User) -> InteractiveFlowSession,
-        mapRedirectUriToResource: suspend (URI) -> FlowResource,
-    ): FlowResource {
-        val session = fetchSessionAndObserveRequest(state, observedRequest)
-
-        val flow = try {
-            authorizationFlowManager.findInteractiveFlowById(session.flowId)
-        } catch (_: BusinessException) {
-            // Redirect to the error page of the default flow since the information on the exact flow is missing.
-            val redirectUri = pageUriMapper.getErrorUri(
-                session = session,
-                flow = authorizationFlowManager.getDefaultInteractiveFlow(),
-            )
-            return mapRedirectUriToResource(redirectUri)
-        }
-
-        var afterUpdateSession = session
-        val onGoingSession = session as? OnGoingInteractiveFlowSession
-        val updateException = if (onGoingSession != null) {
-            try {
-                // A session with no user to read updates nothing, and the engine redirects the end-user to the
-                // step that provides one: ex. the claims validation step reached before signing in.
-                sessionManager.getUserOrNull(onGoingSession)?.let { user ->
-                    afterUpdateSession = update(onGoingSession, flow, user)
-                }
                 null
             } catch (e: LocalizedException) {
                 e

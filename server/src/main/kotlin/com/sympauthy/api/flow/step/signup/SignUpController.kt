@@ -8,9 +8,12 @@ import com.sympauthy.api.flow.resource.PasswordResource
 import com.sympauthy.api.flow.resource.SimpleFlowResource
 import com.sympauthy.api.flow.util.FLOW_FAILURE_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_HEADER_STATE_UNAUTHORIZED_DESCRIPTION
+import com.sympauthy.api.flow.util.FLOW_OFF_STEP_ACTION_DESCRIPTION
+import com.sympauthy.api.flow.util.FLOW_OFF_STEP_GET_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_QUERY_STATE_UNAUTHORIZED_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_REDIRECT_RESPONSE_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_STATE_BAD_REQUEST_DESCRIPTION
+import com.sympauthy.api.flow.util.InteractiveFlowRoute
 import com.sympauthy.api.mapper.CollectedClaimUpdateMapper
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
@@ -20,7 +23,6 @@ import com.sympauthy.business.claim.manager.ClaimManager
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.model.acceptsAnyUser
 import com.sympauthy.business.flow.model.establishingStepOrNull
 import com.sympauthy.business.flow.step.signup.manager.SignUpInteractiveFlowStepManager
 import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
@@ -58,9 +60,9 @@ class SignUpController(
 ) {
 
     @Operation(
-        description = "Retrieve the sign-up step: how the end-user can create a user. When the end-user is not " +
-            "expected to sign up, for example once signed in or when the client's audience does not allow " +
-            "signing up, the response carries only `redirect_url`. " + FLOW_FAILURE_DESCRIPTION,
+        description = "Retrieve the sign-up step: how the end-user can create a user. When the client's audience " +
+            "does not allow signing up, the response carries only `redirect_url`. " +
+            FLOW_OFF_STEP_GET_DESCRIPTION + " " + FLOW_FAILURE_DESCRIPTION,
         responses = [
             ApiResponse(
                 responseCode = "200",
@@ -83,8 +85,11 @@ class SignUpController(
         return interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionThenRunAndRedirect(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
-            run = { session, flow ->
-                if (signUpApplies(session)) {
+            route = InteractiveFlowRoute.SIGN_UP,
+            run = { session, flow, _ ->
+                // A sign-up the audience of the client does not allow is not offered, and the end-user is
+                // redirected to the step the session stands on.
+                if (authorizationManager.isSignUpAllowed(session)) {
                     buildSignUpConfiguration(session, flow, locale, authentication.stateOrNull)
                 } else {
                     null
@@ -93,21 +98,6 @@ class SignUpController(
             mapResultToResource = { it },
             mapRedirectUriToResource = { SignUpFlowResource(redirectUrl = it.toString()) }
         )
-    }
-
-    /**
-     * The sign-up step applies while the [session] may still take any account and sign-up is allowed for the
-     * audience of the client, whether the session establishes its account by signing up or the end-user followed
-     * the link to this page from the sign-in step. When it does not apply, the end-user is redirected to the step
-     * the session stands on.
-     */
-    private suspend fun signUpApplies(
-        session: OnGoingInteractiveFlowSession
-    ): Boolean {
-        if (!session.acceptsAnyUser) {
-            return false
-        }
-        return authorizationManager.isSignUpAllowed(session)
     }
 
     private suspend fun buildSignUpConfiguration(
@@ -144,8 +134,8 @@ class SignUpController(
             "sign the end-user in as that user. Any other claim in the request is not saved. An identifier " +
             "claim the step answers `locked` may be left out, or sent as its `value` in any case, and the user " +
             "holds its `value`; another value is refused. Where another user already holds that `value`, the " +
-            "interactive flow session fails with `flow.sign_up.locked_claim_taken`. Once the end-user is signed " +
-            "in, a repeated sign-up creates nothing. " + FLOW_FAILURE_DESCRIPTION,
+            "interactive flow session fails with `flow.sign_up.locked_claim_taken`. " +
+            FLOW_OFF_STEP_ACTION_DESCRIPTION + " " + FLOW_FAILURE_DESCRIPTION,
         responses = [
             ApiResponse(
                 responseCode = "200",
@@ -187,17 +177,11 @@ class SignUpController(
         interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionThenUpdateAndRedirect(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
-            update = { session, _ ->
-                // A session that can no longer take an account is answered by the sign-up's own no-op, so a
-                // repeated post is not refused over a lock that only holds the account it already created.
-                val lockedClaims = if (session.acceptsAnyUser) {
-                    authorizationManager.listLockedClaims(session, claimManager.listIdentifierClaims())
-                } else {
-                    emptyList()
-                }
+            route = InteractiveFlowRoute.SIGN_UP,
+            update = { session, _, _ ->
                 val updates = collectedClaimUpdateMapper.toUpdates(
                     values = inputResource.claims,
-                    lockedClaims = lockedClaims
+                    lockedClaims = authorizationManager.listLockedClaims(session, claimManager.listIdentifierClaims())
                 )
                 signUpManager.signUpWithClaimsAndPassword(
                     session = session,

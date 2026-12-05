@@ -2,6 +2,7 @@ package com.sympauthy.api.flow.step.claimsvalidation
 
 import com.sympauthy.api.exception.LocalizedHttpException
 import com.sympauthy.api.flow.resource.SimpleFlowResource
+import com.sympauthy.api.flow.util.InteractiveFlowRoute
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.flow.model.InteractiveFlow
@@ -28,6 +29,7 @@ import io.mockk.just
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -83,8 +85,8 @@ class ClaimsValidationControllerTest {
             assertUnknownMedia(exception, media = "EMAIL")
             coVerify(exactly = 0) {
                 interactiveAuthFlowSessionControllerUtil
-                    .fetchOnGoingSessionWithUserAndCurrentStepThenRunAndRedirect<Any, ClaimsValidationFlowResource>(
-                        any(), any(), any(), any(), any()
+                    .fetchOnGoingSessionWithUserThenRunAndRedirect<Any, ClaimsValidationFlowResource>(
+                        any(), any(), any(), any(), any(), any()
                     )
             }
         }
@@ -94,12 +96,14 @@ class ClaimsValidationControllerTest {
         val validationCode = mockk<ValidationCode>()
         val resource = ClaimsValidationFlowResource(media = "email")
         coEvery {
-            interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithUserAndCurrentStepThenRunAndRedirect<
+            interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithUserThenRunAndRedirect<
                 ClaimsValidationFlowResource, ClaimsValidationFlowResource
-                >(eq("encoded-state"), any(), any(), any(), any())
+                >(eq("encoded-state"), any(), eq(InteractiveFlowRoute.CLAIMS_VALIDATION), any(), any(), any())
         } coAnswers {
-            val run = arg<suspend (OnGoingInteractiveFlowSession, InteractiveFlow, User, InteractiveFlowCurrentStep?) ->
-            ClaimsValidationFlowResource?>(2)
+            val run = arg<
+                suspend (OnGoingInteractiveFlowSession, InteractiveFlow, User, InteractiveFlowCurrentStep) ->
+                ClaimsValidationFlowResource?
+                >(3)
             run(session, flow, user, current)!!
         }
         coEvery {
@@ -142,9 +146,7 @@ class ClaimsValidationControllerTest {
     }
 
     @Test
-    fun `validate - Refuses a media naming none before validating any code`() = runTest {
-        stubUpdate()
-
+    fun `validate - Refuses a media naming none before reading the session`() = runTest {
         val exception = assertThrows<LocalizedHttpException> {
             controller.validate(
                 StateAuthentication("encoded-state"),
@@ -154,22 +156,14 @@ class ClaimsValidationControllerTest {
         }
 
         assertUnknownMedia(exception)
-        coVerify(exactly = 0) { claimValidationManager.validateClaimsByCode(any(), any(), any(), any()) }
+        coVerify(exactly = 0) {
+            interactiveAuthFlowSessionControllerUtil
+                .fetchOnGoingSessionWithUserThenUpdateAndRedirect<SimpleFlowResource>(any(), any(), any(), any(), any())
+        }
     }
 
     @Test
-    fun `resendValidationCodes - Refuses a media naming none before sending any code`() = runTest {
-        coEvery {
-            interactiveAuthFlowSessionControllerUtil
-                .fetchOnGoingSessionWithUserThenRun<ResendClaimsValidationCodeResultResource>(
-                    eq("encoded-state"), any(), any()
-                )
-        } coAnswers {
-            val run = arg<suspend (OnGoingInteractiveFlowSession, InteractiveFlow, User) ->
-            ResendClaimsValidationCodeResultResource>(2)
-            run(session, flow, user)
-        }
-
+    fun `resendValidationCodes - Refuses a media naming none before reading the session`() = runTest {
         val exception = assertThrows<LocalizedHttpException> {
             controller.resendValidationCodes(
                 StateAuthentication("encoded-state"),
@@ -179,19 +173,49 @@ class ClaimsValidationControllerTest {
         }
 
         assertUnknownMedia(exception)
-        coVerify(exactly = 0) { claimValidationManager.resendValidationCode(any(), any(), any()) }
+        coVerify(exactly = 0) {
+            interactiveAuthFlowSessionControllerUtil
+                .fetchOnGoingSessionWithUserThenRun<ResendClaimsValidationCodeResultResource>(
+                    any(), any(), any(), any(), any()
+                )
+        }
+    }
+
+    @Test
+    fun `resendValidationCodes - Answers off its step that nothing was resent through the media`() = runTest {
+        val resource = ResendClaimsValidationCodeResultResource(media = "email", resent = false)
+        every { resourceMapper.toResendResultResource(ValidationCodeMedia.EMAIL, false, null) } returns resource
+        coEvery {
+            interactiveAuthFlowSessionControllerUtil
+                .fetchOnGoingSessionWithUserThenRun<ResendClaimsValidationCodeResultResource>(
+                    eq("encoded-state"), any(), eq(InteractiveFlowRoute.CLAIMS_VALIDATION), any(), any()
+                )
+        } coAnswers {
+            arg<suspend (InteractiveFlowSession, InteractiveFlow) -> ResendClaimsValidationCodeResultResource>(4)(
+                mockk(),
+                mockk()
+            )
+        }
+
+        val result = controller.resendValidationCodes(
+            StateAuthentication("encoded-state"),
+            observedRequestOf(),
+            ResendClaimsValidationInputResource(media = "email")
+        )
+
+        assertSame(resource, result)
     }
 
     private fun stubUpdate() {
         coEvery {
             interactiveAuthFlowSessionControllerUtil
                 .fetchOnGoingSessionWithUserThenUpdateAndRedirect<SimpleFlowResource>(
-                    eq("encoded-state"), any(), any(), any()
+                    eq("encoded-state"), any(), eq(InteractiveFlowRoute.CLAIMS_VALIDATION), any(), any()
                 )
         } coAnswers {
             val update =
-                arg<suspend (OnGoingInteractiveFlowSession, InteractiveFlow, User) -> InteractiveFlowSession>(2)
-            val mapRedirectUriToResource = arg<suspend (URI) -> SimpleFlowResource>(3)
+                arg<suspend (OnGoingInteractiveFlowSession, InteractiveFlow, User) -> InteractiveFlowSession>(3)
+            val mapRedirectUriToResource = arg<suspend (URI) -> SimpleFlowResource>(4)
             update(session, flow, user)
             mapRedirectUriToResource(URI.create("https://example.com/next"))
         }

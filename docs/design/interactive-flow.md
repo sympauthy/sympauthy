@@ -70,7 +70,8 @@ the session still stands where it did, the browser's Back returns to the page be
 person can still take the other way — sign in after all, or skip an optional second factor.
 Submitting the page is what changes the session: a sign-up settles the sign-in by giving the
 session an account, asking for a reset puts the reset's steps in front of the sign-in, and
-answering a method puts the method's step right after the selection, already settled. [The design
+answering a method puts the method's step right after the selection, already settled. Which pages
+are served beside which step is [listed once](#the-routes-served-beside-a-step). [The design
 FAQ](design-faq.md#is-following-a-link-between-two-pages-a-write) holds the shape that lost.
 
 ### The roles a step plays
@@ -360,6 +361,82 @@ it in one language. A deployment running its own pages honours the languages by 
 pages saying no `Accept-Language` of their own are answered in the browser's. [The design
 FAQ](design-faq.md#who-chooses-the-language-a-flow-is-shown-in) holds the shapes that lost.
 
+## Which step a route answers
+
+**A route answers a running session only where the step the session stands on is its own, or one it
+is served beside.** Its own is the step the configured flow sends the person to it for, wherever
+the configured flow maps that step to it: the sign-up route serves the sign-up whatever page the
+configured flow gives it, and the sign-in route serves it too where the configured flow declares no
+sign-up page. The routes served beside a step are the ones a page links the person to while that
+step is still to be settled, listed once [below](#the-routes-served-beside-a-step). Nothing else
+decides where a route applies: the step the session stands on is the first whose handler still
+needs its page, so a route and the engine cannot answer that question differently.
+
+**Everywhere else, a route applies nothing and sends the person to the step the session stands
+on.** A `GET` a page calls answers that step's `redirect_url` alone. A `POST` writes nothing on the
+session or the account, sends nothing, checks no credential and records no attempt, and answers the
+same `redirect_url` — a password posted there is not checked, so a wrong one is neither refused nor
+counted. A route the browser navigates to — the skip of an enrollment, a provider's authorize route
+— skips nothing and authorizes nothing, and answers a `303` to that step's page. A resend answers
+that it resent nothing. Like any request on a running session, it is still recorded as [driven from
+where it came from](security-context.md#what-is-kept-and-for-how-long), and the session is still
+moved on to the step it stands on before the redirect is answered — so a session standing on no
+step, every step settled before a request moved it on, is completed or failed by that move as after
+any request. [The design FAQ](design-faq.md#is-a-route-answered-only-where-the-session-stands-on-its-step)
+holds the shapes that lost.
+
+**A request off its step is sent on rather than refused.** A stale tab, a double submit or a page
+opened out of order sent nothing wrong; it was sent too late or too early, and a redirect puts the
+person where they can go on. A page left behind once its step is settled answers the same way,
+since nothing is served beside a step already settled.
+
+**A route's own conditions on what it serves stay its own.** The gate decides where the session
+stands; within its step, a route still answers what it serves: a sign-up the client's audience does
+not allow, a reset the configured flow does not offer, a claims step with nothing to collect, and a
+validation medium no claim waits for are each answered as that route answers them. A medium a
+claim validation route names is read before anything else, so one that does not exist is refused on
+any step.
+
+**A session that has ended is answered by each route as it always was**: sent to the error page or
+where the session hands the person back, or refused as no longer running where the route answers no
+redirect. The gate reads the step of a running session only.
+
+### The routes served beside a step
+
+| The session stands on | Served beside it |
+| --- | --- |
+| sign-in, or a re-authentication | sign-up, where the step lets the person sign up; the reset's identifier route, where it lets them reset a password; a provider's authorize route |
+| sign-up | the reset's identifier route; a provider's authorize route |
+| the reset's identifier step | nothing |
+| the reset's code step | its resend; sign-in, where it serves the step the reset stands in front of; sign-up; the reset's identifier route; a provider's authorize route |
+| the reset's new password step | nothing |
+| the choice of a method to enroll | the TOTP enrollment; the skip |
+| the TOTP enrollment | nothing |
+| the choice of a method to challenge | the TOTP challenge |
+| the TOTP challenge | nothing |
+| the claims step | nothing |
+| the claim validation step | the claims step; its resend |
+| the confirmation | nothing |
+| a provider link | nothing: its own route is a provider's authorize route |
+
+**Each pair is a link a page offers while its step is to be settled.** The sign-in page links to
+the sign-up, to the reset and to the providers, and the sign-up page to the reset and the providers;
+the reset's code page leads back to the identifier page, and from there to sign-in, the sign-up and
+the providers. A sign-in there still sets the account as long as no code was proven. A method choice
+links to the method it chose, and the claim validation page to the claims a person corrects while a
+code waits for them. Whether a sign-in lets the person sign up or reset a password is [the
+parameter its page carries](#the-engine), which a re-authentication's does not, so a person proving
+a named account is served neither. A provider's authorize route is one route whatever the provider,
+and which provider a session may be sent to is [the credential dispatch's
+to say](#a-credential-is-applied-beside-the-handler).
+
+**The routes outside the gate answer whatever step the session stands on.** The session's
+[context](#what-frames-every-page) is not a step, nor is [leaving](#leaving-goes-through-this-server);
+a claim's locales and time zones are reference data any page collecting a claim reads, the sign-up's
+included; the error page and the pages the server hosts answer every session; and a provider's
+callback is reached from the provider rather than from a page, and applied through [the credential
+dispatch](#a-credential-is-applied-beside-the-handler).
+
 ## The engine
 
 `InteractiveFlowEngine.advance(session)` is the only thing that decides what happens next, and the
@@ -393,13 +470,13 @@ its type says of a repeat: handed back again, or `AlreadyCompleted` where the ty
 which sends the person to the error page to be told the flow is over. Whether a type does, and why,
 is said on its handler.
 
-**A request whose work branches on the current step reads it once, before that work, and the
-reading writes nothing.** The sign-in page, a password's `POST`, a provider's authorize route and
-its callback are each handed the step driving the session and the page it presents, from one walk
-of the steps that marks none settled and inserts nothing, and every branch in the request decides
-from that one reading. Two readings of one session disagree when another request moves it between
-them, so a request deciding from two is deciding from neither. A request whose work branches on
-nothing reads nothing, and the walk `advance` takes after the work is unchanged. [The design
+**A request reads the step the session stands on once, before its work, and the reading writes
+nothing.** Every route [the gate](#which-step-a-route-answers) answers, and a provider's callback,
+is handed the step driving the session and the page it presents, from one walk of the steps that
+marks none settled and inserts nothing; the gate decides from that reading, and so does every
+branch in the request. Two readings of one session disagree when another request moves it between
+them, so a request deciding from two is deciding from neither. The walk `advance` takes after the
+work is unchanged. [The design
 FAQ](design-faq.md#is-the-current-step-read-where-each-branch-asks-or-once-per-request) holds the
 shapes that lost.
 
@@ -453,12 +530,11 @@ persists anything.** Inserting steps, marking one settled, completing or failing
 engine's, exclusively. A handler that writes is a handler whose effects happen even when a step
 earlier in the list turns out to still need its page.
 
-**`nextPageOrNull` is a pure query, and the endpoint serving that page must mirror it.** A page's
-`GET` decides for itself whether it applies, and if that predicate and the handler disagree, the
-result is a redirect loop rather than an error — the engine sends the person to a page that
-immediately decides it has nothing to do. [The design
-FAQ](design-faq.md#is-a-pages-get-served-only-where-the-current-step-presents-it) holds
-why a page's `GET` is not gated on the step its request reads.
+**`nextPageOrNull` is a pure query, and it alone says where a person stands.** No route decides
+for itself whether it applies: [the gate](#which-step-a-route-answers) answers a route only on the
+steps listed for it, read off the same walk. A route deciding again would be a second answer to the
+same question, and where the two disagree the result is a redirect loop rather than an error — the
+engine sends the person to a page that immediately decides it has nothing to do.
 
 **A terminal effect may fail the session.** It is prepared as either the writes it comes to or a
 failure carrying the exception, which is how a type that only discovers a problem at the end — no
@@ -664,8 +740,10 @@ below.
 4. If it has state of its own, add its record as a type does.
 5. Map its page to a redirect, from the page address the configured flow names.
 6. Serve its page from a package under `api.flow.step`, gated on the session token, going through
-   `InteractiveAuthFlowSessionControllerUtil` rather than decoding the state itself, with a
-   predicate mirroring the handler's, or expect a loop.
+   `InteractiveAuthFlowSessionControllerUtil` rather than decoding the state itself. Add its route
+   to `InteractiveFlowRoute`, and list in `InteractiveFlowRoute.servedOn` the routes answering the
+   step — its own, and those its page links to — which does not compile until the step is there;
+   then add the step to [the table](#the-routes-served-beside-a-step).
 7. Test the handler's branches directly, under the same rule as a type's, and add an integration
    test that drives a flow through it.
 
@@ -678,13 +756,18 @@ or a failed session. A controller that decodes state, loads a session or builds 
 re-doing work the helper already does identically everywhere else — and doing at least one part of
 it slightly differently.
 
+**A controller names its route to the helper, which runs its work only where [the
+gate](#which-step-a-route-answers) serves it.** The work is handed the step the session stands on,
+and never decides again whether it applies; what it may still decide is what its step serves.
+
 **A controller binds the observed request and passes it to the helper.** It is read once at the
 boundary and threaded down as an ordinary parameter, which [the security
 context](security-context.md) requires of everything that reads where a request came from; a page
 that binds it is a page whose places are recorded by having been written the ordinary way.
 
 **A page exposes at most two operations.** A `GET` returns the page's configuration *or* a redirect,
-never both; a `POST` applies the action and returns a redirect. When the redirect is present, the
+never both, and every page answering one carries the redirect; a `POST` applies the action and
+returns a redirect. When the redirect is present, the
 configuration fields are absent, and the client tests for the redirect first.
 
 **A page's response resource describes the UI and nothing else.** No sequencing, no prerequisites,
@@ -779,12 +862,6 @@ through is open too.
 **It does not record who left or went back, or from which page.** A session's outcome and the flow
 metric say a person left, and nothing counts a back, which ends no session; a trail of each
 departure and each back belongs to an audit log nothing writes yet.
-
-**It does not serve a page only where the current step presents it.** A page's `GET` decides for
-itself whether it applies, and some are served more widely than any step's answer names; settling
-each case changes what a person is answered, and is a feature of its own. The claims pages are the
-exception that exists: they act on nothing while the second factor the account calls for is still
-to be passed, since they show and change what the account holds.
 
 **It does not map the browser's Back to going back.** Back in the browser returns to a page a link
 was followed from, which [writes nothing](#a-step-is-one-page), and otherwise reloads an earlier

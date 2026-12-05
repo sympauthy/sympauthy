@@ -4,9 +4,11 @@ import com.sympauthy.api.FLOW_SURFACE
 import com.sympauthy.api.filter.ObservedRequestFilter.Companion.OBSERVED_REQUEST
 import com.sympauthy.api.flow.ProvidersController.Companion.FLOW_PROVIDER_ENDPOINTS
 import com.sympauthy.api.flow.util.FLOW_FAILURE_SEE_OTHER_DESCRIPTION
+import com.sympauthy.api.flow.util.FLOW_OFF_STEP_SEE_OTHER_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_QUERY_STATE_UNAUTHORIZED_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_SEE_OTHER_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_STATE_BAD_REQUEST_DESCRIPTION
+import com.sympauthy.api.flow.util.InteractiveFlowRoute
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.flow.provider.manager.InteractiveFlowSessionOAuth2ProviderManager
 import com.sympauthy.business.securitycontext.model.ObservedRequest
@@ -53,7 +55,7 @@ class ProvidersController(
         description = "Start signing in with a provider: redirect the browser to the provider's authorization " +
             "page, which sends it back to `/api/v1/flow/providers/{providerId}/callback`. An end-user " +
             "re-authenticating can only use a provider linked to the user they must prove. " +
-            FLOW_FAILURE_SEE_OTHER_DESCRIPTION,
+            FLOW_OFF_STEP_SEE_OTHER_DESCRIPTION + " " + FLOW_FAILURE_SEE_OTHER_DESCRIPTION,
         responses = [
             ApiResponse(
                 responseCode = "303",
@@ -64,9 +66,8 @@ class ProvidersController(
             ApiResponse(
                 responseCode = "400",
                 description = FLOW_STATE_BAD_REQUEST_DESCRIPTION +
-                    "\n- `provider.not_linked`: the end-user must prove a user, the one they are re-authenticating " +
-                    "as or the one already signed in to the interactive flow session, and this provider is not " +
-                    "linked to it.\n" +
+                    "\n- `provider.not_linked`: the end-user is re-authenticating, and this provider is not linked " +
+                    "to the user they must prove.\n" +
                     "- `flow.link_provider.wrong_provider`: the interactive flow session links a provider to the " +
                     "user, and `providerId` is not the one it was started for."
             ),
@@ -80,9 +81,10 @@ class ProvidersController(
         @RequestAttribute(OBSERVED_REQUEST) observedRequest: ObservedRequest,
         @Parameter(description = "Identifier of the provider.") providerId: String
     ): HttpResponse<*> =
-        interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithCurrentStepThenRunAndRedirect(
+        interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionThenRunAndRedirect(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
+            route = InteractiveFlowRoute.PROVIDER_AUTHORIZE,
             run = { session, _, current ->
                 interactiveFlowSessionOAuth2ProviderManager.authorizeWithProvider(
                     session,
