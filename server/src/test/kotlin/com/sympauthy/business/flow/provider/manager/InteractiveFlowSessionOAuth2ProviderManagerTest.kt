@@ -5,6 +5,7 @@ import com.sympauthy.business.claim.manager.CollectedClaimManager
 import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.claim.model.OpenIdConnectClaimId
 import com.sympauthy.business.exception.BusinessException
+import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionProviderEstablisher
 import com.sympauthy.business.flow.auth.manager.OAuth2AuthorizeCredentialApplier
 import com.sympauthy.business.flow.auth.manager.ProviderUserEstablishment
@@ -20,6 +21,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowSessionProvider
 import com.sympauthy.business.flow.model.InteractiveFlowSessionReauthentication
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.flow.reauth.manager.InteractiveFlowSessionReauthenticationManager
 import com.sympauthy.business.flow.reauth.manager.ReauthenticationCredentialApplier
@@ -204,7 +206,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
     private fun currentOf(purpose: InteractiveFlowPurpose) = InteractiveFlowCurrentStep(
         purpose,
         when (purpose) {
-            InteractiveFlowPurpose.OAUTH2_AUTHORIZE -> InteractiveFlowStep.SignIn.ANY_ACCOUNT
+            InteractiveFlowPurpose.OAUTH2_AUTHORIZE -> SIGN_IN_ANY_ACCOUNT
             InteractiveFlowPurpose.REAUTHENTICATION ->
                 InteractiveFlowStep.SignIn(userId = null, signUpAllowed = false, passwordResetAllowed = false)
             InteractiveFlowPurpose.LINK_PROVIDER -> InteractiveFlowStep.AuthorizeProvider("test-provider")
@@ -231,6 +233,13 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
         coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns reauthentication
         return reauthentication
     }
+
+    /** The refusal [ProviderClaimsManager.checkLinkedTo] answers for [provider], which its own test holds. */
+    private fun notLinked(provider: EnabledProvider) = recoverableBusinessExceptionOf(
+        detailsId = "provider.not_linked",
+        descriptionId = "description.provider.not_linked",
+        "providerId" to provider.id
+    )
 
     private fun createProvider(): EnabledProvider {
         return EnabledProvider(
@@ -375,13 +384,13 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
         val current = currentOf(InteractiveFlowPurpose.REAUTHENTICATION)
         coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns
             InteractiveFlowSessionReauthentication(sessionId = UUID.randomUUID(), userId = userId)
-        coEvery { providerClaimsManager.findByUserIdAndProviderIdOrNull(userId, provider.id) } returns null
+        coEvery { providerClaimsManager.checkLinkedTo(userId, provider.id) } throws notLinked(provider)
 
         val exception = assertThrows<BusinessException> {
             manager.authorizeWithProvider(session, current, provider.id, redirectUri)
         }
 
-        assertEquals("flow.reauthentication.provider_not_linked", exception.detailsId)
+        assertEquals("provider.not_linked", exception.detailsId)
         assertTrue(exception.recoverable)
         coVerify(exactly = 0) { providerManager.setProvider(any(), any(), any()) }
     }
@@ -504,7 +513,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
             }
 
             // Not the sign-up it would be without the gate: no account is created for the identity.
-            assertEquals("flow.reauthentication.provider_not_linked", exception.detailsId)
+            assertEquals("provider.not_linked", exception.detailsId)
             assertTrue(exception.recoverable)
             coVerify(exactly = 0) { establisher.establishNewProviderUser(any(), any(), any()) }
             coVerify(exactly = 0) { reauthenticationManager.markAccountProven(any(), any(), any(), any()) }
@@ -528,7 +537,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
             )
             }
 
-            assertEquals("flow.reauthentication.provider_not_linked", exception.detailsId)
+            assertEquals("provider.not_linked", exception.detailsId)
             assertTrue(exception.recoverable)
             coVerify(exactly = 0) { reauthenticationManager.markAccountProven(any(), any(), any(), any()) }
             coVerify(exactly = 0) { sessionManager.setAuthenticatedUserId(any(), any(), any()) }
@@ -624,14 +633,14 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
             val current = currentOf(InteractiveFlowPurpose.REAUTHENTICATION)
             coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns
                 InteractiveFlowSessionReauthentication(sessionId = UUID.randomUUID(), userId = accountId)
-            coEvery { providerClaimsManager.findByUserIdAndProviderIdOrNull(accountId, provider.id) } returns null
+            coEvery { providerClaimsManager.checkLinkedTo(accountId, provider.id) } throws notLinked(provider)
 
             val exception = assertThrows<BusinessException> {
                 manager.authorizeWithProvider(session, current, provider.id, redirectUri)
             }
 
             // With nobody signed in, the round trip would otherwise be a plain sign-in where any provider goes.
-            assertEquals("flow.reauthentication.provider_not_linked", exception.detailsId)
+            assertEquals("provider.not_linked", exception.detailsId)
             assertTrue(exception.recoverable)
             coVerify(exactly = 0) { providerManager.setProvider(any(), any(), any()) }
         }

@@ -17,6 +17,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowSessionLinkProvider
 import com.sympauthy.business.flow.model.InteractiveFlowSessionOAuth2
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
@@ -104,7 +105,7 @@ class SignInControllerTest {
 
     /** Where a session the authorization drives stands while nobody is signed in to it. */
     private val signingIn =
-        InteractiveFlowCurrentStep(InteractiveFlowPurpose.OAUTH2_AUTHORIZE, InteractiveFlowStep.SignIn.ANY_ACCOUNT)
+        InteractiveFlowCurrentStep(InteractiveFlowPurpose.OAUTH2_AUTHORIZE, SIGN_IN_ANY_ACCOUNT)
 
     /** Where a session stands while a re-authentication names [userId] as the account to prove. */
     private fun reauthenticating(userId: UUID) = InteractiveFlowCurrentStep(

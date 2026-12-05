@@ -64,8 +64,9 @@ class ProvidersController(
             ApiResponse(
                 responseCode = "400",
                 description = FLOW_STATE_BAD_REQUEST_DESCRIPTION +
-                    "\n- `flow.reauthentication.provider_not_linked`: the end-user is re-authenticating, and this " +
-                    "provider is not linked to the user they must prove.\n" +
+                    "\n- `provider.not_linked`: the end-user must prove a user, the one they are re-authenticating " +
+                    "as or the one already signed in to the interactive flow session, and this provider is not " +
+                    "linked to it.\n" +
                     "- `flow.link_provider.wrong_provider`: the interactive flow session links a provider to the " +
                     "user, and `providerId` is not the one it was started for."
             ),
@@ -111,8 +112,8 @@ class ProvidersController(
                 description = "- `auth.interactive_flow_session.validate.missing_state`: the request carries no " +
                     "`state`, or an empty one.\n" +
                     FLOW_STATE_BAD_REQUEST_DESCRIPTION +
-                    "\n- `flow.reauthentication.provider_not_linked`: the end-user is re-authenticating, and the " +
-                    "identity the provider vouches for is not linked to the user they must prove.\n" +
+                    "\n- `provider.not_linked`: the end-user is re-authenticating, and the identity the provider " +
+                    "vouches for is not linked to the user they must prove.\n" +
                     "- `flow.link_provider.wrong_subject`: the interactive flow session links the identity the " +
                     "end-user signed in with to an existing user, and the provider vouches for another one.\n" +
                     "- `user.create_with_provider.subject_taken`: the identity the provider vouches for was linked " +

@@ -3349,8 +3349,10 @@ leaving one request deciding from two readings. The session is an immutable copy
 write, so a cache on it goes stale on the first insertion; a cache in the engine hides per-request
 state in a singleton. A parameter is local and visible.
 
-What it costs is a walk on a session that may still take any account, which the fast path of
-`isCurrentPurpose` and the checks of whether a session may take any account used to skip.
+What it costs is a walk wherever a request's work branches on the purpose and none was taken before:
+on a session that may still take any account, where it stops at the authorization's first read, and
+on the sign-in step and a password's `POST` once the account is fixed, where it reads everything the
+authorization's step depends on, and the walk that follows the work reads it again.
 
 ### Is a credential applied by its purpose's handler?
 

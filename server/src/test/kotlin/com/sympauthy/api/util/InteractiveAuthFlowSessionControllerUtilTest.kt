@@ -25,6 +25,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepResult
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
 import com.sympauthy.business.securitycontext.manager.UserSecurityContextManager
 import com.sympauthy.business.user.manager.UserManager
@@ -222,7 +223,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
             val updated = mockk<OnGoingInteractiveFlowSession>()
             val flow = mockk<InteractiveFlow>()
             val current = InteractiveFlowCurrentStep(
-                InteractiveFlowPurpose.OAUTH2_AUTHORIZE, InteractiveFlowStep.SignIn.ANY_ACCOUNT
+                InteractiveFlowPurpose.OAUTH2_AUTHORIZE, SIGN_IN_ANY_ACCOUNT
             )
             stubFlowOf(session, flow)
             coEvery { engine.currentStepOrNull(session) } returns current
@@ -305,9 +306,9 @@ class InteractiveAuthFlowSessionControllerUtilTest {
             stubFlowOf(session, flow)
             coEvery { sessionManager.getUserOrNull(session) } returns null
             coEvery { engine.advance(session) } returns
-                InteractiveFlowStepResult(session, InteractiveFlowStep.SignIn.ANY_ACCOUNT)
+                InteractiveFlowStepResult(session, SIGN_IN_ANY_ACCOUNT)
             coEvery {
-                stepUriMapper.toRedirectUri(session, flow, InteractiveFlowStep.SignIn.ANY_ACCOUNT)
+                stepUriMapper.toRedirectUri(session, flow, SIGN_IN_ANY_ACCOUNT)
             } returns stepUri
 
             val result = util.fetchOnGoingSessionWithUserThenUpdateAndRedirect(
@@ -358,9 +359,9 @@ class InteractiveAuthFlowSessionControllerUtilTest {
             stubFlowOf(session, flow)
             coEvery { sessionManager.getUserOrNull(session) } returns null
             coEvery { engine.advance(session) } returns
-                InteractiveFlowStepResult(session, InteractiveFlowStep.SignIn.ANY_ACCOUNT)
+                InteractiveFlowStepResult(session, SIGN_IN_ANY_ACCOUNT)
             coEvery {
-                stepUriMapper.toRedirectUri(session, flow, InteractiveFlowStep.SignIn.ANY_ACCOUNT)
+                stepUriMapper.toRedirectUri(session, flow, SIGN_IN_ANY_ACCOUNT)
             } returns stepUri
 
             val result = util.fetchOnGoingSessionWithUserThenRunAndRedirect<Unit, URI>(
@@ -465,9 +466,9 @@ class InteractiveAuthFlowSessionControllerUtilTest {
             val flow = mockk<InteractiveFlow>()
             stubFlowOf(session, flow)
             coEvery { engine.advance(session) } returns
-                InteractiveFlowStepResult(steppedSession, InteractiveFlowStep.SignIn.ANY_ACCOUNT)
+                InteractiveFlowStepResult(steppedSession, SIGN_IN_ANY_ACCOUNT)
             coEvery {
-                stepUriMapper.toRedirectUri(steppedSession, flow, InteractiveFlowStep.SignIn.ANY_ACCOUNT)
+                stepUriMapper.toRedirectUri(steppedSession, flow, SIGN_IN_ANY_ACCOUNT)
             } returns
                 redirectUri
 
@@ -577,10 +578,10 @@ class InteractiveAuthFlowSessionControllerUtilTest {
             coEvery { interactiveAuthFlowSessionManager.findById("flow-id") } returns flow
             coEvery { engine.currentStepOrNull(session) } returns
                 InteractiveFlowCurrentStep(
-                    InteractiveFlowPurpose.OAUTH2_AUTHORIZE, InteractiveFlowStep.SignIn.ANY_ACCOUNT
+                    InteractiveFlowPurpose.OAUTH2_AUTHORIZE, SIGN_IN_ANY_ACCOUNT
                 )
             coEvery {
-                stepUriMapper.toRedirectUri(session, flow, InteractiveFlowStep.SignIn.ANY_ACCOUNT)
+                stepUriMapper.toRedirectUri(session, flow, SIGN_IN_ANY_ACCOUNT)
             } returns stepUri
 
             assertEquals(stepUri, util.fetchSessionThenLeave("encoded-state", observed))

@@ -46,8 +46,8 @@ class OAuth2AuthorizeCredentialApplier(
     /**
      * Sign [session] in as the account [credential] establishes, and return the session as it now stands.
      *
-     * A provider identity linked to no account is a sign-up attempt from the moment it creates one, and stays a
-     * sign-in where it collides with an existing account instead.
+     * A provider identity linked to no account is a sign-up attempt from the moment it tries to create one, and is a
+     * sign-in again where it collides with an existing account instead.
      */
     override suspend fun apply(
         session: OnGoingInteractiveFlowSession,

@@ -5,9 +5,9 @@ import com.sympauthy.business.flow.model.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.model.InteractiveFlowPurpose
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
 import com.sympauthy.business.flow.model.VerifiedCredential
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
-import com.sympauthy.business.provider.model.ProviderUserInfo
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
 import io.mockk.coEvery
 import io.mockk.coJustRun
@@ -19,9 +19,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertDoesNotThrow
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
 import java.util.UUID
@@ -75,7 +73,7 @@ class InteractiveFlowCredentialDispatcherTest {
         InteractiveFlowPurpose.REAUTHENTICATION,
         InteractiveFlowStep.SignIn(userId = UUID.randomUUID(), signUpAllowed = false, passwordResetAllowed = false)
     )
-    private val signingIn = currentOf(InteractiveFlowPurpose.OAUTH2_AUTHORIZE, InteractiveFlowStep.SignIn.ANY_ACCOUNT)
+    private val signingIn = currentOf(InteractiveFlowPurpose.OAUTH2_AUTHORIZE, SIGN_IN_ANY_ACCOUNT)
     private val resettingPassword =
         currentOf(InteractiveFlowPurpose.PASSWORD_RESET, InteractiveFlowStep.ResetPasswordValidate)
     private val linking =
@@ -202,33 +200,20 @@ class InteractiveFlowCredentialDispatcherTest {
     }
 
     @Test
-    fun `checkProviderMayAuthorize - Lets a provider linked to the session's account prove it otherwise`() =
+    fun `checkProviderMayAuthorize - Holds the provider to the session's account where no purpose answers`() =
         runTest {
             val userId = UUID.randomUUID()
             val session = session(userId, InteractiveFlowPurpose.OAUTH2_AUTHORIZE)
-            coEvery { providerClaimsManager.findByUserIdAndProviderIdOrNull(userId, "provider") } returns
-                mockk<ProviderUserInfo>()
+            coJustRun { providerClaimsManager.checkLinkedTo(userId, "provider") }
 
-            assertDoesNotThrow { dispatcher.checkProviderMayAuthorize(session, challenging, "provider") }
+            dispatcher.checkProviderMayAuthorize(session, challenging, "provider")
+
+            coVerify { providerClaimsManager.checkLinkedTo(userId, "provider") }
+            coVerify(exactly = 0) { authorizationApplier.checkProviderMayAuthorize(any(), any()) }
         }
 
     @Test
-    fun `checkProviderMayAuthorize - Refuses a provider not linked to the session's account otherwise`() =
-        runTest {
-            val userId = UUID.randomUUID()
-            val session = session(userId, InteractiveFlowPurpose.OAUTH2_AUTHORIZE)
-            coEvery { providerClaimsManager.findByUserIdAndProviderIdOrNull(userId, "provider") } returns null
-
-            val exception = assertThrows<BusinessException> {
-                dispatcher.checkProviderMayAuthorize(session, challenging, "provider")
-            }
-
-            assertEquals("flow.reauthentication.provider_not_linked", exception.detailsId)
-            assertTrue(exception.recoverable)
-        }
-
-    @Test
-    fun `checkProviderMayAuthorize - Refuses every provider to a session holding no account otherwise`() =
+    fun `checkProviderMayAuthorize - Holds a session holding no account to none where no purpose answers`() =
         runTest {
             val session = session(
                 null,
@@ -237,13 +222,17 @@ class InteractiveFlowCredentialDispatcherTest {
                 InteractiveFlowPurpose.LINK_PROVIDER
             )
             val confirming = currentOf(InteractiveFlowPurpose.CONFIRM, InteractiveFlowStep.Confirm)
+            val refusal = BusinessException(
+                recoverable = true,
+                detailsId = "provider.not_linked",
+                descriptionId = "description.provider.not_linked"
+            )
+            coEvery { providerClaimsManager.checkLinkedTo(null, "provider") } throws refusal
 
             val exception = assertThrows<BusinessException> {
                 dispatcher.checkProviderMayAuthorize(session, confirming, "provider")
             }
 
-            assertEquals("flow.reauthentication.provider_not_linked", exception.detailsId)
-            assertTrue(exception.recoverable)
-            coVerify(exactly = 0) { providerClaimsManager.findByUserIdAndProviderIdOrNull(any(), any()) }
+            assertSame(refusal, exception)
         }
 }

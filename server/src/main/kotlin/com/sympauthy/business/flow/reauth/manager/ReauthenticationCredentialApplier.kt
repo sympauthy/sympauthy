@@ -29,16 +29,11 @@ class ReauthenticationCredentialApplier(
 
     /**
      * Only a provider already linked to the account the gate names may be used, so only the account's own
-     * providers prove it: any other is refused with the recoverable `flow.reauthentication.provider_not_linked`.
+     * providers prove it: any other is refused as [ProviderClaimsManager.checkLinkedTo] refuses it.
      */
     override suspend fun checkProviderMayAuthorize(session: OnGoingInteractiveFlowSession, providerId: String) {
         val userId = reauthenticationManager.fetchReauthenticationOrNull(session)?.userId
-        if (userId == null || providerClaimsManager.findByUserIdAndProviderIdOrNull(userId, providerId) == null) {
-            throw recoverableBusinessExceptionOf(
-                detailsId = "flow.reauthentication.provider_not_linked",
-                descriptionId = "description.flow.reauthentication.provider_not_linked"
-            )
-        }
+        providerClaimsManager.checkLinkedTo(userId, providerId)
     }
 
     /**
@@ -46,8 +41,8 @@ class ReauthenticationCredentialApplier(
      * stands.
      *
      * A password of another account is refused with the recoverable `flow.reauthentication.wrong_account`, and a
-     * provider identity linked to no account or to another with the recoverable
-     * `flow.reauthentication.provider_not_linked`, so the end-user retries on the same sign-in step. A provider
+     * provider identity linked to no account or to another with the recoverable `provider.not_linked`, so the
+     * end-user retries on the same sign-in step. A provider
      * identity proving it has its stored claims refreshed.
      */
     override suspend fun apply(
@@ -74,8 +69,9 @@ class ReauthenticationCredentialApplier(
                 val linkedUserInfo = credential.linkedUserInfo
                 if (reauthentication == null || linkedUserInfo?.userId != reauthentication.userId) {
                     throw recoverableBusinessExceptionOf(
-                        detailsId = "flow.reauthentication.provider_not_linked",
-                        descriptionId = "description.flow.reauthentication.provider_not_linked"
+                        detailsId = "provider.not_linked",
+                        descriptionId = "description.provider.not_linked",
+                        "providerId" to credential.provider.id
                     )
                 }
                 providerClaimsManager.refreshUserInfo(linkedUserInfo, credential.claims)

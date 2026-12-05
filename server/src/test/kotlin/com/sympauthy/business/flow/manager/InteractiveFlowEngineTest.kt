@@ -12,6 +12,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowRedirectType
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.PreparedTerminalEffect
+import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
 import com.sympauthy.business.flow.model.interactiveFlowSessionConcurrentModificationExceptionOf
 import com.sympauthy.business.securitycontext.manager.UserSecurityContextManager
 import com.sympauthy.business.user.manager.ProvisionalAccountManager
@@ -101,12 +102,12 @@ class InteractiveFlowEngineTest {
         val session = onGoingSession(listOf(InteractiveFlowPurpose.OAUTH2_AUTHORIZE))
         val handler = mockk<InteractiveFlowPurposeHandler>()
         every { purposeRegistry.getForPurpose(InteractiveFlowPurpose.OAUTH2_AUTHORIZE) } returns handler
-        coEvery { handler.nextStepOrNull(session) } returns InteractiveFlowStep.SignIn.ANY_ACCOUNT
+        coEvery { handler.nextStepOrNull(session) } returns SIGN_IN_ANY_ACCOUNT
 
         val result = engine.advance(session)
 
         assertSame(session, result.session)
-        assertEquals(InteractiveFlowStep.SignIn.ANY_ACCOUNT, result.step)
+        assertEquals(SIGN_IN_ANY_ACCOUNT, result.step)
     }
 
     @Test
@@ -432,7 +433,7 @@ class InteractiveFlowEngineTest {
         every { purposeRegistry.getForPurpose(InteractiveFlowPurpose.CONFIRM) } returns confirmHandler
         every { purposeRegistry.getForPurpose(InteractiveFlowPurpose.REAUTHENTICATION) } returns reauthHandler
         coEvery { confirmHandler.nextStepOrNull(session) } returns null
-        coEvery { reauthHandler.nextStepOrNull(session) } returns InteractiveFlowStep.SignIn.ANY_ACCOUNT
+        coEvery { reauthHandler.nextStepOrNull(session) } returns SIGN_IN_ANY_ACCOUNT
 
         assertEquals(InteractiveFlowPurpose.REAUTHENTICATION, engine.currentPurposeOrNull(session))
     }
@@ -471,11 +472,11 @@ class InteractiveFlowEngineTest {
             every { purposeRegistry.getForPurpose(InteractiveFlowPurpose.CONFIRM) } returns confirmHandler
             every { purposeRegistry.getForPurpose(InteractiveFlowPurpose.REAUTHENTICATION) } returns reauthHandler
             coEvery { confirmHandler.nextStepOrNull(session) } returns null
-            coEvery { reauthHandler.nextStepOrNull(session) } returns InteractiveFlowStep.SignIn.ANY_ACCOUNT
+            coEvery { reauthHandler.nextStepOrNull(session) } returns SIGN_IN_ANY_ACCOUNT
 
             assertEquals(
                 InteractiveFlowCurrentStep(
-                    InteractiveFlowPurpose.REAUTHENTICATION, InteractiveFlowStep.SignIn.ANY_ACCOUNT
+                    InteractiveFlowPurpose.REAUTHENTICATION, SIGN_IN_ANY_ACCOUNT
                 ),
                 engine.currentStepOrNull(session)
             )

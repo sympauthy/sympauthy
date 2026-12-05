@@ -15,6 +15,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowSessionOAuth2
 import com.sympauthy.business.flow.model.InteractiveFlowSessionReauthentication
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.flow.reauth.manager.InteractiveFlowSessionReauthenticationManager
 import com.sympauthy.business.flow.reauth.manager.ReauthenticationCredentialApplier
@@ -180,7 +181,7 @@ class InteractiveAuthFlowSessionPasswordManagerTest {
 
     /** Where a session the authorization drives stands while nobody is signed in to it. */
     private val signingIn =
-        InteractiveFlowCurrentStep(InteractiveFlowPurpose.OAUTH2_AUTHORIZE, InteractiveFlowStep.SignIn.ANY_ACCOUNT)
+        InteractiveFlowCurrentStep(InteractiveFlowPurpose.OAUTH2_AUTHORIZE, SIGN_IN_ANY_ACCOUNT)
 
     /** Where a session whose account is fixed stands while its second factor is challenged. */
     private val challenging = InteractiveFlowCurrentStep(

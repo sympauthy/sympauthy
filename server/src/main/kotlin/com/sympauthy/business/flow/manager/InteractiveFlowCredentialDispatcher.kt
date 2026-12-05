@@ -1,6 +1,5 @@
 package com.sympauthy.business.flow.manager
 
-import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.flow.model.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.model.InteractiveFlowPurpose
 import com.sympauthy.business.flow.model.InteractiveFlowSession
@@ -54,7 +53,7 @@ class InteractiveFlowCredentialDispatcher(
      * authorize with the provider [providerId] names.
      *
      * Where no purpose answers, only a provider already linked to the session's account may be used, so it proves
-     * that account, and a session holding no account is refused with `flow.reauthentication.provider_not_linked`.
+     * that account, and a session holding no account is refused, as [ProviderClaimsManager.checkLinkedTo] refuses.
      */
     suspend fun checkProviderMayAuthorize(
         session: OnGoingInteractiveFlowSession,
@@ -65,13 +64,7 @@ class InteractiveFlowCredentialDispatcher(
         if (applier != null) {
             return applier.checkProviderMayAuthorize(session, providerId)
         }
-        val userId = session.userId
-        if (userId == null || providerClaimsManager.findByUserIdAndProviderIdOrNull(userId, providerId) == null) {
-            throw recoverableBusinessExceptionOf(
-                detailsId = "flow.reauthentication.provider_not_linked",
-                descriptionId = "description.flow.reauthentication.provider_not_linked"
-            )
-        }
+        providerClaimsManager.checkLinkedTo(session.userId, providerId)
     }
 
     private fun pickOrNull(

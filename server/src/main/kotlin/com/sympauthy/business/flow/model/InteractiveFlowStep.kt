@@ -23,15 +23,7 @@ sealed interface InteractiveFlowStep {
         val userId: UUID?,
         val signUpAllowed: Boolean,
         val passwordResetAllowed: Boolean
-    ) : InteractiveFlowStep {
-
-        companion object {
-            /**
-             * The sign-in any account may go through, from which the end-user may sign up or reset a password.
-             */
-            val ANY_ACCOUNT = SignIn(userId = null, signUpAllowed = true, passwordResetAllowed = true)
-        }
-    }
+    ) : InteractiveFlowStep
 
     /**
      * The end-user must register (sign up) a new account.
@@ -120,3 +112,11 @@ sealed interface InteractiveFlowStep {
      */
     data object Cancel : InteractiveFlowStep
 }
+
+/**
+ * The sign-in any account may go through, from which the end-user may sign up or reset a password.
+ *
+ * Declared outside [InteractiveFlowStep.SignIn] rather than on a companion, so that `InteractiveFlowStep.SignIn`
+ * names the type alone: a step compared to it does not compile, where it would otherwise never match.
+ */
+val SIGN_IN_ANY_ACCOUNT = InteractiveFlowStep.SignIn(userId = null, signUpAllowed = true, passwordResetAllowed = true)

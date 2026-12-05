@@ -19,6 +19,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.PreparedTerminalEffect
 import com.sympauthy.business.flow.model.PurposeDebugInformation
+import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.grant.manager.GrantManager
 import com.sympauthy.business.invitation.manager.InvitationManager
@@ -83,7 +84,7 @@ class OAuth2AuthorizeInteractiveFlowPurposeHandler(
         val status = computeStatus(session, oauth2)
         return when {
             status.missingUser ->
-                if (oauth2.invitationId != null) InteractiveFlowStep.SignUp else InteractiveFlowStep.SignIn.ANY_ACCOUNT
+                if (oauth2.invitationId != null) InteractiveFlowStep.SignUp else SIGN_IN_ANY_ACCOUNT
 
             status.missingRequiredClaims || status.awaitingProposedClaims -> InteractiveFlowStep.CollectClaims
 

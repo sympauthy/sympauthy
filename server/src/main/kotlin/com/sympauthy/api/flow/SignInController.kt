@@ -32,6 +32,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowPurpose
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
 import com.sympauthy.business.flow.model.acceptsAnyUser
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.password.manager.PasswordManager
@@ -137,7 +138,7 @@ class SignInController(
         (current?.step as? InteractiveFlowStep.SignIn)?.let { return it }
         if (!session.acceptsAnyUser) return null
         val invitationId = oauth2Manager.fetchOAuth2(session).invitationId
-        return if (invitationId == null || flow.signUpUri == null) InteractiveFlowStep.SignIn.ANY_ACCOUNT else null
+        return if (invitationId == null || flow.signUpUri == null) SIGN_IN_ANY_ACCOUNT else null
     }
 
     private suspend fun buildSignInConfiguration(
