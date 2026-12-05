@@ -3,7 +3,7 @@ package com.sympauthy.business.flow.confirm.manager
 import com.sympauthy.business.flow.model.ConfirmActionType
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowSessionConfirm
-import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.DebugInformation
 import io.mockk.coEvery
@@ -21,37 +21,37 @@ import java.time.LocalDateTime
 import java.util.*
 
 @ExtendWith(MockKExtension::class)
-class ConfirmInteractiveFlowPurposeHandlerTest {
+class ConfirmInteractiveFlowStepHandlerTest {
 
     @MockK
     lateinit var confirmManager: InteractiveFlowSessionConfirmManager
 
     @InjectMockKs
-    lateinit var handler: ConfirmInteractiveFlowPurposeHandler
+    lateinit var handler: ConfirmInteractiveFlowStepHandler
 
     private val session = mockk<OnGoingInteractiveFlowSession>()
 
     @Test
-    fun `nextStepOrNull - Returns Confirm when the session carries no confirm record`() = runTest {
+    fun `nextPageOrNull - Returns Confirm when the session carries no confirm record`() = runTest {
         coEvery { confirmManager.fetchConfirmOrNull(session) } returns null
 
-        assertEquals(InteractiveFlowStep.Confirm, handler.nextStepOrNull(session))
+        assertEquals(InteractiveFlowStepPage.Confirm, handler.nextPageOrNull(session))
     }
 
     @Test
-    fun `nextStepOrNull - Returns Confirm while the confirmation is still pending`() = runTest {
+    fun `nextPageOrNull - Returns Confirm while the confirmation is still pending`() = runTest {
         val confirm = mockk<InteractiveFlowSessionConfirm> { coEvery { confirmed } returns false }
         coEvery { confirmManager.fetchConfirmOrNull(session) } returns confirm
 
-        assertEquals(InteractiveFlowStep.Confirm, handler.nextStepOrNull(session))
+        assertEquals(InteractiveFlowStepPage.Confirm, handler.nextPageOrNull(session))
     }
 
     @Test
-    fun `nextStepOrNull - Returns null once the end-user has confirmed`() = runTest {
+    fun `nextPageOrNull - Returns null once the end-user has confirmed`() = runTest {
         val confirm = mockk<InteractiveFlowSessionConfirm> { coEvery { confirmed } returns true }
         coEvery { confirmManager.fetchConfirmOrNull(session) } returns confirm
 
-        assertNull(handler.nextStepOrNull(session))
+        assertNull(handler.nextPageOrNull(session))
     }
 
     @Test

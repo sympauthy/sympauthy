@@ -1,7 +1,7 @@
 package com.sympauthy.api.operator.admin
 
 import com.sympauthy.api.exception.LocalizedHttpException
-import com.sympauthy.api.mapper.InteractiveFlowStepUriMapper
+import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.operator.admin.mapper.AdminCollectionCapabilitiesResourceMapper
 import com.sympauthy.api.operator.admin.mapper.AdminUserProviderResourceMapper
 import com.sympauthy.api.operator.admin.resource.AdminUserProviderLinkInputResource
@@ -20,7 +20,7 @@ import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionManage
 import com.sympauthy.business.flow.link.manager.InteractiveFlowSessionLinkProviderManager
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
 import com.sympauthy.business.flow.model.InteractiveFlow
-import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.InteractiveFlowStepResult
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
@@ -81,7 +81,7 @@ class AdminUserProviderControllerTest {
     lateinit var engine: InteractiveFlowEngine
 
     @MockK
-    lateinit var stepUriMapper: InteractiveFlowStepUriMapper
+    lateinit var pageUriMapper: InteractiveFlowStepPageUriMapper
 
     @MockK
     lateinit var userProviderMapper: AdminUserProviderResourceMapper
@@ -226,8 +226,8 @@ class AdminUserProviderControllerTest {
             linkProviderManager.startLinkProviderSession(user, "discord", returnUri, null, flow, null)
         } returns session
         coEvery { engine.advance(session) } returns
-            InteractiveFlowStepResult(steppedSession, InteractiveFlowStep.Confirm)
-        coEvery { stepUriMapper.toRedirectUri(steppedSession, flow, InteractiveFlowStep.Confirm) } returns nextUri
+            InteractiveFlowStepResult(steppedSession, InteractiveFlowStepPage.Confirm)
+        coEvery { pageUriMapper.toRedirectUri(steppedSession, flow, InteractiveFlowStepPage.Confirm) } returns nextUri
 
         val result = controller.startLink(
             userId,

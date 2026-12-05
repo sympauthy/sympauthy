@@ -8,13 +8,13 @@ import java.util.*
 class InteractiveFlowSessionTest {
 
     private fun ongoing(
-        purposes: List<InteractiveFlowPurpose>,
-        initiatingPurpose: InteractiveFlowPurpose = purposes.first(),
+        steps: List<InteractiveFlowStep>,
+        initiatingStep: InteractiveFlowStep = steps.first(),
         version: Long = 0,
     ) = OnGoingInteractiveFlowSession(
         id = UUID.randomUUID(),
-        purposes = purposes,
-        initiatingPurpose = initiatingPurpose,
+        steps = steps,
+        initiatingStep = initiatingStep,
         initiatingClientId = null,
         uiLocales = emptyList(),
         flowId = null,
@@ -27,20 +27,20 @@ class InteractiveFlowSessionTest {
     )
 
     @Test
-    fun `copy - Preserves the stored initiatingPurpose`() {
+    fun `copy - Preserves the stored initiatingStep`() {
         val session = ongoing(
-            purposes = listOf(InteractiveFlowPurpose.CONFIRM, InteractiveFlowPurpose.MFA_ENROLLMENT),
-            initiatingPurpose = InteractiveFlowPurpose.MFA_ENROLLMENT,
+            steps = listOf(InteractiveFlowStep.CONFIRM, InteractiveFlowStep.MFA_ENROLLMENT),
+            initiatingStep = InteractiveFlowStep.MFA_ENROLLMENT,
         )
 
         val copied = session.copy(userId = UUID.randomUUID())
 
-        assertEquals(InteractiveFlowPurpose.MFA_ENROLLMENT, copied.initiatingPurpose)
+        assertEquals(InteractiveFlowStep.MFA_ENROLLMENT, copied.initiatingStep)
     }
 
     @Test
     fun `copy - Preserves the current version when not overridden`() {
-        val session = ongoing(listOf(InteractiveFlowPurpose.OAUTH2_AUTHORIZE), version = 4)
+        val session = ongoing(listOf(InteractiveFlowStep.OAUTH2_AUTHORIZE), version = 4)
 
         val copy = session.copy(userId = UUID.randomUUID())
 
@@ -49,7 +49,7 @@ class InteractiveFlowSessionTest {
 
     @Test
     fun `copy - Overrides the version when provided`() {
-        val session = ongoing(listOf(InteractiveFlowPurpose.OAUTH2_AUTHORIZE), version = 4)
+        val session = ongoing(listOf(InteractiveFlowStep.OAUTH2_AUTHORIZE), version = 4)
 
         val copy = session.copy(version = 5)
 

@@ -20,12 +20,12 @@ import java.util.*
 
 /**
  * Manager in charge of the re-authentication progress attached to an [InteractiveFlowSession] by an
- * [com.sympauthy.business.flow.model.InteractiveFlowPurpose.REAUTHENTICATION] gate. It provides methods to:
+ * [com.sympauthy.business.flow.model.InteractiveFlowStep.REAUTHENTICATION] gate. It provides methods to:
  * - name the account the gate asks the end-user to prove, when the gate is put on a session.
  * - fetch the re-authentication record of a session.
- * - mark that account's primary credential as proven (the resolved marker of the REAUTHENTICATION purpose).
+ * - mark that account's primary credential as proven (the resolved marker of the REAUTHENTICATION step).
  *
- * It depends on nothing that reaches the flow engine, so the purpose handler can inject it without a cycle.
+ * It depends on nothing that reaches the flow engine, so the step handler can inject it without a cycle.
  */
 @Singleton
 open class InteractiveFlowSessionReauthenticationManager(
@@ -72,7 +72,7 @@ open class InteractiveFlowSessionReauthenticationManager(
      *
      * A session with no user yet — a gate put in front of a sign-in — is signed in as that account, as a sign-in
      * would sign it in. The gate never establishes any other account, and until this the session has none, so a
-     * purpose after the gate cannot run on an account nobody proved.
+     * step after the gate cannot run on an account nobody proved.
      *
      * The place is stamped first and on its own, since the stamp fails quietly and a failed statement aborts a
      * transaction on PostgreSQL.
@@ -92,7 +92,7 @@ open class InteractiveFlowSessionReauthenticationManager(
      * credential proven.
      *
      * The two are written all or none: a session signed in with the proof unrecorded would hold the gate on its
-     * sign-in step while the purposes after it read the session as signed in.
+     * sign-in step while the steps after it read the session as signed in.
      *
      * Throws the internal `flow.reauthentication.session_user_mismatch` where [session] already holds an account
      * other than the one [reauthentication] names: nothing gives a session another account while a

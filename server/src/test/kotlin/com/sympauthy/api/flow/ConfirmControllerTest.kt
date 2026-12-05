@@ -2,12 +2,12 @@ package com.sympauthy.api.flow
 
 import com.sympauthy.api.flow.resource.ConfirmFlowResource
 import com.sympauthy.api.flow.resource.SimpleFlowResource
-import com.sympauthy.api.mapper.InteractiveFlowStepUriMapper
+import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.flow.confirm.manager.InteractiveFlowSessionConfirmManager
 import com.sympauthy.business.flow.model.ConfirmActionType
 import com.sympauthy.business.flow.model.InteractiveFlow
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowSessionConfirm
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
@@ -35,13 +35,13 @@ class ConfirmControllerTest {
     lateinit var confirmManager: InteractiveFlowSessionConfirmManager
 
     @MockK
-    lateinit var stepUriMapper: InteractiveFlowStepUriMapper
+    lateinit var pageUriMapper: InteractiveFlowStepPageUriMapper
 
     @MockK
     lateinit var interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil
 
     private val controller by lazy {
-        ConfirmController(confirmManager, stepUriMapper, interactiveAuthFlowSessionControllerUtil)
+        ConfirmController(confirmManager, pageUriMapper, interactiveAuthFlowSessionControllerUtil)
     }
 
     private val session = mockk<OnGoingInteractiveFlowSession>()
@@ -55,9 +55,9 @@ class ConfirmControllerTest {
                 every { action } returns ConfirmActionType.ENROLL_MFA
             }
             val cancelUri = URI.create("https://auth.example.com/api/v1/flow/cancel?state=encoded-state")
-            coEvery { stepUriMapper.getCancelUriOrNull(session, "encoded-state") } returns cancelUri
-            every { session.purposes } returns
-                listOf(InteractiveFlowPurpose.CONFIRM, InteractiveFlowPurpose.MFA_ENROLLMENT)
+            coEvery { pageUriMapper.getCancelUriOrNull(session, "encoded-state") } returns cancelUri
+            every { session.steps } returns
+                listOf(InteractiveFlowStep.CONFIRM, InteractiveFlowStep.MFA_ENROLLMENT)
             coEvery { confirmManager.fetchConfirmOrNull(session) } returns confirm
             coEvery {
                 interactiveAuthFlowSessionControllerUtil
@@ -84,13 +84,13 @@ class ConfirmControllerTest {
             every { confirmed } returns false
             every { action } returns ConfirmActionType.LINK_PROVIDER
         }
-        coEvery { stepUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
-        every { session.purposes } returns listOf(
-            InteractiveFlowPurpose.CONFIRM,
-            InteractiveFlowPurpose.REAUTHENTICATION,
-            InteractiveFlowPurpose.LINK_PROVIDER,
+        coEvery { pageUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
+        every { session.steps } returns listOf(
+            InteractiveFlowStep.CONFIRM,
+            InteractiveFlowStep.REAUTHENTICATION,
+            InteractiveFlowStep.LINK_PROVIDER,
         )
-        every { session.completedPurposes } returns emptyList()
+        every { session.completedSteps } returns emptyList()
         coEvery { confirmManager.fetchConfirmOrNull(session) } returns confirm
         coEvery {
             interactiveAuthFlowSessionControllerUtil

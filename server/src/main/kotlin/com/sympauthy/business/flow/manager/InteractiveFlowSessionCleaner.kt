@@ -117,15 +117,15 @@ open class InteractiveFlowSessionCleaner(
 
     /**
      * Record the expired [session] on `sympauthy.flow.sessions.expired` if it expired unfinished, under the first
-     * of its purposes it had not finished. A session that completed, failed or was cancelled stays until it
+     * of its steps it had not finished. A session that completed, failed or was cancelled stays until it
      * expires too, and was recorded when it ended.
      */
     private fun recordIfUnfinished(session: InteractiveFlowSessionEntity) {
         if (session.completeDate != null || session.cancelDate != null || session.errorDate != null) return
-        val stalledPurpose = session.purposes.firstOrNull { it !in session.completedPurposes }
+        val stalledStep = session.steps.firstOrNull { it !in session.completedSteps }
         flowMetrics.recordExpired(
             flowType = session.flowType.lowercase(),
-            stalledPurpose = stalledPurpose?.lowercase(),
+            stalledStep = stalledStep?.lowercase(),
             clientId = session.initiatingClientId
         )
     }

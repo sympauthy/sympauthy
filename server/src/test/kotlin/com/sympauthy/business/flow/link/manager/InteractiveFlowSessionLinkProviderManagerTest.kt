@@ -8,7 +8,7 @@ import com.sympauthy.business.flow.mapper.InteractiveFlowSessionLinkProviderMapp
 import com.sympauthy.business.flow.model.AuthorizationFlow
 import com.sympauthy.business.flow.model.ConfirmActionType
 import com.sympauthy.business.flow.model.InteractiveFlowHandBack
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowRedirectType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.reauth.manager.InteractiveFlowSessionReauthenticationManager
@@ -67,12 +67,12 @@ class InteractiveFlowSessionLinkProviderManagerTest {
         val withUser = mockk<OnGoingInteractiveFlowSession> { every { id } returns sessionId }
         coEvery {
             sessionManager.newSession(
-                purposes = listOf(
-                    InteractiveFlowPurpose.CONFIRM,
-                    InteractiveFlowPurpose.REAUTHENTICATION,
-                    InteractiveFlowPurpose.LINK_PROVIDER,
+                steps = listOf(
+                    InteractiveFlowStep.CONFIRM,
+                    InteractiveFlowStep.REAUTHENTICATION,
+                    InteractiveFlowStep.LINK_PROVIDER,
                 ),
-                initiatingPurpose = InteractiveFlowPurpose.LINK_PROVIDER,
+                initiatingStep = InteractiveFlowStep.LINK_PROVIDER,
                 initiatingClientId = initiatingClientId,
                 flow = flow,
                 handBack = InteractiveFlowHandBack(returnUri, InteractiveFlowRedirectType.PLAIN, returnState),
@@ -142,7 +142,7 @@ class InteractiveFlowSessionLinkProviderManagerTest {
     }
 
     @Test
-    fun `insertLinkProviderGates - Puts the re-authentication then the link in front of every purpose`() =
+    fun `insertLinkProviderGates - Puts the re-authentication then the link in front of every step`() =
         runTest {
             val userId = UUID.randomUUID()
             val sessionId = UUID.randomUUID()
@@ -151,9 +151,9 @@ class InteractiveFlowSessionLinkProviderManagerTest {
             val gated = mockk<OnGoingInteractiveFlowSession> { every { id } returns sessionId }
             coJustRun { userManager.checkPromoted(userId) }
             coEvery {
-                sessionManager.prependPurposes(
+                sessionManager.prependSteps(
                     session,
-                    listOf(InteractiveFlowPurpose.REAUTHENTICATION, InteractiveFlowPurpose.LINK_PROVIDER)
+                    listOf(InteractiveFlowStep.REAUTHENTICATION, InteractiveFlowStep.LINK_PROVIDER)
                 )
             } returns gated
             coEvery { reauthenticationManager.saveReauthentication(gated, user) } returns mockk()
@@ -165,7 +165,7 @@ class InteractiveFlowSessionLinkProviderManagerTest {
 
             coVerifyOrder {
                 userManager.checkPromoted(userId)
-                sessionManager.prependPurposes(session, any())
+                sessionManager.prependSteps(session, any())
             }
             coVerify(exactly = 0) { sessionManager.setAuthenticatedUserId(any(), any(), any()) }
             coVerify {
@@ -187,7 +187,7 @@ class InteractiveFlowSessionLinkProviderManagerTest {
             manager.insertLinkProviderGates(session, userOf(userId), "target-provider", "subject")
         }
 
-        coVerify(exactly = 0) { sessionManager.prependPurposes(any(), any()) }
+        coVerify(exactly = 0) { sessionManager.prependSteps(any(), any()) }
         coVerify(exactly = 0) { reauthenticationManager.saveReauthentication(any(), any()) }
         coVerify(exactly = 0) { linkProviderRepository.save(any()) }
     }

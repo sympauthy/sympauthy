@@ -1,11 +1,11 @@
 package com.sympauthy.api.operator.admin.resource
 
 import com.sympauthy.api.resource.allowableValuesOf
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose.LINK_PROVIDER
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose.MFA_ENROLLMENT
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose.OAUTH2_AUTHORIZE
-import com.sympauthy.business.flow.model.InteractiveFlowPurposeStatus
+import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowStep.LINK_PROVIDER
+import com.sympauthy.business.flow.model.InteractiveFlowStep.MFA_ENROLLMENT
+import com.sympauthy.business.flow.model.InteractiveFlowStep.OAUTH2_AUTHORIZE
+import com.sympauthy.business.flow.model.InteractiveFlowStepStatus
 import com.sympauthy.business.flow.model.InteractiveFlowSessionStatus
 import com.sympauthy.business.flow.model.DebugInformationType
 import com.sympauthy.platform.util.wireName
@@ -18,13 +18,13 @@ import org.junit.jupiter.api.Test
 class AdminInteractiveFlowSessionAllowableValuesTest {
 
     @Test
-    fun `Every purpose is published where any purpose of the session is published`() {
+    fun `Every step is published where any step of the session is published`() {
         listOf(
-            AdminInteractiveFlowSessionSummaryResource::class to "currentPurpose",
-            AdminInteractiveFlowSessionPurposeProgressResource::class to "purpose"
+            AdminInteractiveFlowSessionSummaryResource::class to "currentStep",
+            AdminInteractiveFlowSessionStepProgressResource::class to "step"
         ).forEach { (resource, property) ->
             assertEquals(
-                InteractiveFlowPurpose.entries.map { it.wireName },
+                InteractiveFlowStep.entries.map { it.wireName },
                 allowableValuesOf(resource, property),
                 "${resource.simpleName}.$property"
             )
@@ -32,10 +32,10 @@ class AdminInteractiveFlowSessionAllowableValuesTest {
     }
 
     @Test
-    fun `Every initiating purpose is published where the initiating purpose is published`() {
+    fun `Every initiating step is published where the initiating step is published`() {
         listOf(
-            AdminInteractiveFlowSessionSummaryResource::class to "initiatingPurpose",
-            AdminInteractiveFlowSessionDetailResource::class to "initiatingPurpose"
+            AdminInteractiveFlowSessionSummaryResource::class to "initiatingStep",
+            AdminInteractiveFlowSessionDetailResource::class to "initiatingStep"
         ).forEach { (resource, property) ->
             assertEquals(
                 listOf(OAUTH2_AUTHORIZE, MFA_ENROLLMENT, LINK_PROVIDER).map { it.wireName },
@@ -62,10 +62,10 @@ class AdminInteractiveFlowSessionAllowableValuesTest {
     }
 
     @Test
-    fun `Every purpose status is published on a purpose entry`() {
+    fun `Every step status is published on a step entry`() {
         assertEquals(
-            InteractiveFlowPurposeStatus.entries.map { it.wireName },
-            allowableValuesOf(AdminInteractiveFlowSessionPurposeProgressResource::class, "status")
+            InteractiveFlowStepStatus.entries.map { it.wireName },
+            allowableValuesOf(AdminInteractiveFlowSessionStepProgressResource::class, "status")
         )
     }
 

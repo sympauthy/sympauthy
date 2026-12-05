@@ -13,7 +13,7 @@ import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.mapper.InteractiveFlowSessionOAuth2Mapper
 import com.sympauthy.business.flow.model.AuthorizationFlow
 import com.sympauthy.business.flow.model.InteractiveFlowHandBack
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowRedirectType
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowSessionOAuth2
@@ -82,9 +82,9 @@ open class InteractiveFlowSessionOAuth2Manager(
         val session = sessionManager.newSession(
             flowType = InteractiveFlowType.OAUTH2_AUTHORIZE,
             // An invitation is what sends the end-user to sign up rather than sign in.
-            purposes = listOf(
-                if (invitationId != null) InteractiveFlowPurpose.SIGN_UP else InteractiveFlowPurpose.SIGN_IN,
-                InteractiveFlowPurpose.CLAIMS
+            steps = listOf(
+                if (invitationId != null) InteractiveFlowStep.SIGN_UP else InteractiveFlowStep.SIGN_IN,
+                InteractiveFlowStep.CLAIMS
             ),
             initiatingClientId = client?.id,
             uiLocales = uiLocales,

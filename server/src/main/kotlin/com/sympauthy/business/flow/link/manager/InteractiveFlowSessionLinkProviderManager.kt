@@ -7,7 +7,7 @@ import com.sympauthy.business.flow.mapper.InteractiveFlowSessionLinkProviderMapp
 import com.sympauthy.business.flow.model.AuthorizationFlow
 import com.sympauthy.business.flow.model.ConfirmActionType
 import com.sympauthy.business.flow.model.InteractiveFlowHandBack
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.InteractiveFlowRedirectType
 import com.sympauthy.business.flow.model.InteractiveFlowSession
@@ -24,14 +24,14 @@ import jakarta.inject.Singleton
 import java.net.URI
 
 /**
- * Manager owning the [InteractiveFlowPurpose.LINK_PROVIDER] purpose end to end. It provides methods to:
+ * Manager owning the [InteractiveFlowStep.LINK_PROVIDER] step end to end. It provides methods to:
  * - fetch / store the link intent (the target provider) attached to a session.
  * - start an [InteractiveFlowType.LINK_PROVIDER] session for an already-identified user (client- or
  *   admin-initiated provider linking).
- * - put a provider link in front of every purpose of a session whose provider sign-in collided with an existing
+ * - put a provider link in front of every step of a session whose provider sign-in collided with an existing
  *   account.
  *
- * The fetch / store methods are deliberately thin (repository + mapper only) so the purpose handler can inject
+ * The fetch / store methods are deliberately thin (repository + mapper only) so the step handler can inject
  * this manager without introducing a dependency cycle through the flow engine.
  */
 @Singleton
@@ -46,7 +46,7 @@ open class InteractiveFlowSessionLinkProviderManager(
 
     /**
      * Return the [InteractiveFlowSessionLinkProvider] intent attached to the [session], or null if the session
-     * carries no link-provider purpose.
+     * carries no link-provider step.
      */
     suspend fun fetchLinkProviderOrNull(session: InteractiveFlowSession): InteractiveFlowSessionLinkProvider? {
         return linkProviderRepository.findBySessionId(session.id)
@@ -82,11 +82,11 @@ open class InteractiveFlowSessionLinkProviderManager(
      * transaction.
      *
      * The action is initiated on the end-user's behalf — by a client, or by an administrator when
-     * [initiatingClientId] is null — so the session is gated by a prepended [InteractiveFlowPurpose.CONFIRM]
+     * [initiatingClientId] is null — so the session is gated by a prepended [InteractiveFlowStep.CONFIRM]
      * step whose parameter (including [initiatingClientId]) is stored on the confirm record. The session runs
-     * the ordered purposes `[CONFIRM, REAUTHENTICATION, LINK_PROVIDER]`.
+     * the ordered steps `[CONFIRM, REAUTHENTICATION, LINK_PROVIDER]`.
      *
-     * The [InteractiveFlowPurpose.REAUTHENTICATION] gate is a deliberate, security-load-bearing choice —
+     * The [InteractiveFlowStep.REAUTHENTICATION] gate is a deliberate, security-load-bearing choice —
      * **do not remove it**:
      *
      * Linking a provider mints a **durable login credential** on the account (unlike MFA enrollment, which only
@@ -126,10 +126,10 @@ open class InteractiveFlowSessionLinkProviderManager(
         userManager.checkPromoted(user.id)
         val session = sessionManager.newSession(
             flowType = InteractiveFlowType.LINK_PROVIDER,
-            purposes = listOf(
-                InteractiveFlowPurpose.CONFIRM,
-                InteractiveFlowPurpose.REAUTHENTICATION,
-                InteractiveFlowPurpose.LINK_PROVIDER,
+            steps = listOf(
+                InteractiveFlowStep.CONFIRM,
+                InteractiveFlowStep.REAUTHENTICATION,
+                InteractiveFlowStep.LINK_PROVIDER,
             ),
             initiatingClientId = initiatingClientId,
             flow = flow,
@@ -148,11 +148,11 @@ open class InteractiveFlowSessionLinkProviderManager(
     }
 
     /**
-     * Put, in front of every purpose [session] carries, the gates that link the identity [subject] at
-     * [providerId] to the committed account [user] — an [InteractiveFlowPurpose.REAUTHENTICATION] proving [user],
-     * then the [InteractiveFlowPurpose.LINK_PROVIDER] itself — and return the session as it now stands.
+     * Put, in front of every step [session] carries, the gates that link the identity [subject] at
+     * [providerId] to the committed account [user] — an [InteractiveFlowStep.REAUTHENTICATION] proving [user],
+     * then the [InteractiveFlowStep.LINK_PROVIDER] itself — and return the session as it now stands.
      *
-     * In front of every purpose, rather than of the sign-in or the sign-up, so that the re-authentication drives
+     * In front of every step, rather than of the sign-in or the sign-up, so that the re-authentication drives
      * the session even where another gate already stands there, such as a password reset the end-user started and
      * left.
      *
@@ -174,9 +174,9 @@ open class InteractiveFlowSessionLinkProviderManager(
         subject: String
     ): OnGoingInteractiveFlowSession {
         userManager.checkPromoted(user.id)
-        val gated = sessionManager.prependPurposes(
+        val gated = sessionManager.prependSteps(
             session = session,
-            purposes = listOf(InteractiveFlowPurpose.REAUTHENTICATION, InteractiveFlowPurpose.LINK_PROVIDER)
+            steps = listOf(InteractiveFlowStep.REAUTHENTICATION, InteractiveFlowStep.LINK_PROVIDER)
         )
         reauthenticationManager.saveReauthentication(gated, user)
         setLinkProvider(gated, providerId, subject)

@@ -1,6 +1,6 @@
 package com.sympauthy.business.flow.mfa.manager
 
-import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.mfa.model.MfaMethodType
 
 /**
@@ -12,7 +12,7 @@ sealed class MfaRoutingResult
 /**
  * There is no real choice to make; the UI must follow [step] without rendering a selection screen.
  */
-data class MfaAutoRedirect(val step: InteractiveFlowStep) : MfaRoutingResult()
+data class MfaAutoRedirect(val page: InteractiveFlowStepPage) : MfaRoutingResult()
 
 /**
  * The UI must render a selection screen listing [methods]; [skippable] indicates whether a skip is offered.
@@ -25,4 +25,4 @@ data class MfaMethodSelection(
 /**
  * One MFA method the end-user may pick, of [type], and the [step] it leads to.
  */
-data class AvailableMfaMethod(val type: MfaMethodType, val step: InteractiveFlowStep)
+data class AvailableMfaMethod(val type: MfaMethodType, val page: InteractiveFlowStepPage)

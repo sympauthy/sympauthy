@@ -5,7 +5,7 @@ package com.sympauthy.business.flow.model
  * terminal status.
  *
  * This tags the [InteractiveFlowHandBack] carried on the session so the transport can build the final redirect
- * without knowing which purpose initiated the session.
+ * without knowing which step initiated the session.
  */
 enum class InteractiveFlowRedirectType {
     /**

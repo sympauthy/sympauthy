@@ -9,7 +9,7 @@ import com.sympauthy.api.flow.util.FLOW_QUERY_STATE_UNAUTHORIZED_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_SEE_OTHER_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_SIGNED_IN_SESSION_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_STATE_BAD_REQUEST_DESCRIPTION
-import com.sympauthy.api.mapper.InteractiveFlowStepUriMapper
+import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.flow.mfa.manager.InteractiveFlowSessionMfaEnrollmentManager
 import com.sympauthy.business.flow.mfa.manager.MfaAutoRedirect
@@ -37,7 +37,7 @@ import jakarta.inject.Inject
 @Controller(MfaEnrollmentController.MFA_ENROLLMENT_ENDPOINT)
 class MfaEnrollmentController(
     @Inject private val mfaEnrollmentManager: InteractiveFlowSessionMfaEnrollmentManager,
-    @Inject private val stepUriMapper: InteractiveFlowStepUriMapper,
+    @Inject private val pageUriMapper: InteractiveFlowStepPageUriMapper,
     @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil,
 ) {
 
@@ -70,18 +70,18 @@ class MfaEnrollmentController(
             run = { session, flow, _ ->
                 when (val result = mfaEnrollmentManager.getEnrollmentRoutingResult(session)) {
                     is MfaAutoRedirect -> MfaFlowResource(
-                        redirectUrl = stepUriMapper.toRedirectUri(session, flow, result.step).toString()
+                        redirectUrl = pageUriMapper.toRedirectUri(session, flow, result.page).toString()
                     )
                     is MfaMethodSelection -> MfaFlowResource(
                         methods = result.methods.map {
                             MfaMethodResource(
                                 method = it.type.wireName,
-                                redirectUrl = stepUriMapper.toRedirectUri(session, flow, it.step).toString()
+                                redirectUrl = pageUriMapper.toRedirectUri(session, flow, it.page).toString()
                             )
                         },
-                        cancelUrl = stepUriMapper.getCancelUriOrNull(session, authentication.stateOrNull)?.toString(),
+                        cancelUrl = pageUriMapper.getCancelUriOrNull(session, authentication.stateOrNull)?.toString(),
                         skipRedirectUrl = if (result.skippable) {
-                            stepUriMapper.getMfaSkipUri(session, MFA_ENROLLMENT_SKIP_ENDPOINT).toString()
+                            pageUriMapper.getMfaSkipUri(session, MFA_ENROLLMENT_SKIP_ENDPOINT).toString()
                         } else null
                     )
                 }

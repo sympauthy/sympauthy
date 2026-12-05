@@ -9,12 +9,12 @@ import com.sympauthy.business.flow.model.CompletedInteractiveFlowSession
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowHandBack
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowRedirectType
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowSessionOAuth2
 import com.sympauthy.business.flow.model.InteractiveFlowSessionStatus
-import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.INVALID_SCOPE
@@ -39,7 +39,7 @@ import java.net.URI
 import java.util.*
 
 @ExtendWith(MockKExtension::class)
-class InteractiveFlowStepUriMapperTest {
+class InteractiveFlowStepPageUriMapperTest {
 
     @MockK
     lateinit var sessionManager: InteractiveFlowSessionManager
@@ -55,7 +55,7 @@ class InteractiveFlowStepUriMapperTest {
 
     @SpyK
     @InjectMockKs
-    lateinit var mapper: InteractiveFlowStepUriMapper
+    lateinit var mapper: InteractiveFlowStepPageUriMapper
 
     private val authorizationCodeHandBack = InteractiveFlowHandBack(
         uri = URI.create("https://www.example.com"),
@@ -79,7 +79,7 @@ class InteractiveFlowStepUriMapperTest {
     /**
      * A mapper reading the URLs of a deployment served at `https://auth.example.com`.
      */
-    private fun urlsMapper() = InteractiveFlowStepUriMapper(
+    private fun urlsMapper() = InteractiveFlowStepPageUriMapper(
         sessionManager,
         oauth2Manager,
         authorizationCodeManager,
@@ -93,7 +93,7 @@ class InteractiveFlowStepUriMapperTest {
         val flow = mockk<InteractiveFlow> { every { collectClaimsUri } returns uri }
         coEvery { mapper.appendState(session, uri) } returns uri
 
-        val result = mapper.toRedirectUri(session, flow, InteractiveFlowStep.CollectClaims)
+        val result = mapper.toRedirectUri(session, flow, InteractiveFlowStepPage.CollectClaims)
 
         assertEquals(uri, result)
     }
@@ -105,7 +105,7 @@ class InteractiveFlowStepUriMapperTest {
         val flow = mockk<InteractiveFlow> { every { confirmUri } returns uri }
         coEvery { mapper.appendState(session, uri) } returns uri
 
-        val result = mapper.toRedirectUri(session, flow, InteractiveFlowStep.Confirm)
+        val result = mapper.toRedirectUri(session, flow, InteractiveFlowStepPage.Confirm)
 
         assertEquals(uri, result)
     }
@@ -116,7 +116,7 @@ class InteractiveFlowStepUriMapperTest {
         val flow = mockk<InteractiveFlow> { every { confirmUri } returns null }
 
         val exception = assertThrows<BusinessException> {
-            mapper.toRedirectUri(session, flow, InteractiveFlowStep.Confirm)
+            mapper.toRedirectUri(session, flow, InteractiveFlowStepPage.Confirm)
         }
         assertEquals("flow.confirm.uri.missing", exception.detailsId)
     }
@@ -131,7 +131,7 @@ class InteractiveFlowStepUriMapperTest {
         }
         coEvery { mapper.appendState(session, signInUri) } returns signInUri
 
-        val result = mapper.toRedirectUri(session, flow, InteractiveFlowStep.SignUp)
+        val result = mapper.toRedirectUri(session, flow, InteractiveFlowStepPage.SignUp)
 
         assertEquals(signInUri, result)
     }
@@ -144,7 +144,7 @@ class InteractiveFlowStepUriMapperTest {
         coEvery { mapper.appendState(session, any()) } returnsArgument 1
 
         val result = mapper.toRedirectUri(
-            session, flow, InteractiveFlowStep.ValidateClaims(ValidationCodeMedia.EMAIL)
+            session, flow, InteractiveFlowStepPage.ValidateClaims(ValidationCodeMedia.EMAIL)
         )
 
         assertEquals(validateUri.host, result.host)
@@ -162,7 +162,7 @@ class InteractiveFlowStepUriMapperTest {
         coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
         coEvery { authorizationCodeManager.fetchCode(session) } returns authorizationCode
 
-        val result = mapper.toRedirectUri(session, mockk(), InteractiveFlowStep.Complete)
+        val result = mapper.toRedirectUri(session, mockk(), InteractiveFlowStepPage.Complete)
 
         assertEquals("https://www.example.com?state=clientState&code=authorizationCode", result.toString())
     }
@@ -172,10 +172,10 @@ class InteractiveFlowStepUriMapperTest {
         runTest {
             val session = mockk<CompletedInteractiveFlowSession> {
                 every { handBack } returns plainHandBack
-                every { initiatingPurpose } returns InteractiveFlowPurpose.MFA_ENROLLMENT
+                every { initiatingStep } returns InteractiveFlowStep.MFA_ENROLLMENT
             }
 
-            val result = mapper.toRedirectUri(session, mockk(), InteractiveFlowStep.Complete)
+            val result = mapper.toRedirectUri(session, mockk(), InteractiveFlowStepPage.Complete)
 
             assertEquals(
                 "https://client.example.com/account?sympauthy_flow=mfa_enrollment&sympauthy_return_state=xyz",
@@ -191,7 +191,7 @@ class InteractiveFlowStepUriMapperTest {
         val flow = mockk<InteractiveFlow> { every { errorUri } returns uri }
         coEvery { mapper.appendState(session, uri) } returns uri
 
-        val result = mapper.toRedirectUri(session, flow, InteractiveFlowStep.AlreadyCompleted)
+        val result = mapper.toRedirectUri(session, flow, InteractiveFlowStepPage.AlreadyCompleted)
 
         assertEquals(uri, result)
         coVerify(exactly = 0) { authorizationCodeManager.fetchCode(any()) }
@@ -202,7 +202,7 @@ class InteractiveFlowStepUriMapperTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
 
         val exception = assertThrows<BusinessException> {
-            mapper.toRedirectUri(session, mockk(), InteractiveFlowStep.Complete)
+            mapper.toRedirectUri(session, mockk(), InteractiveFlowStepPage.Complete)
         }
         assertEquals("flow.redirect.unhandled_status", exception.detailsId)
     }
@@ -215,7 +215,7 @@ class InteractiveFlowStepUriMapperTest {
         }
         coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
 
-        val result = mapper.toRedirectUri(session, mockk(), InteractiveFlowStep.Cancel)
+        val result = mapper.toRedirectUri(session, mockk(), InteractiveFlowStepPage.Cancel)
 
         assertEquals("https://www.example.com?error=access_denied&state=clientState", result.toString())
         coVerify(exactly = 0) { authorizationCodeManager.fetchCode(any()) }
@@ -225,10 +225,10 @@ class InteractiveFlowStepUriMapperTest {
     fun `toRedirectUri - Cancel for PLAIN returns to the return URI saying the flow was cancelled`() = runTest {
         val session = mockk<CancelledInteractiveFlowSession> {
             every { handBack } returns plainHandBack.copy(returnState = null)
-            every { initiatingPurpose } returns InteractiveFlowPurpose.LINK_PROVIDER
+            every { initiatingStep } returns InteractiveFlowStep.LINK_PROVIDER
         }
 
-        val result = mapper.toRedirectUri(session, mockk(), InteractiveFlowStep.Cancel)
+        val result = mapper.toRedirectUri(session, mockk(), InteractiveFlowStepPage.Cancel)
 
         assertEquals(
             "https://client.example.com/account?sympauthy_flow=link_provider" +
@@ -242,7 +242,7 @@ class InteractiveFlowStepUriMapperTest {
         runTest {
             val session = mockk<FailedInteractiveFlowSession> {
                 every { handBack } returns plainHandBack
-                every { initiatingPurpose } returns InteractiveFlowPurpose.MFA_ENROLLMENT
+                every { initiatingStep } returns InteractiveFlowStep.MFA_ENROLLMENT
                 every { errorDetailsId } returns "auth.interactive_flow_session.validate.expired"
                 every { statusAtExpiry } returns InteractiveFlowSessionStatus.EXPIRED
             }
@@ -260,7 +260,7 @@ class InteractiveFlowStepUriMapperTest {
     fun `getLeaveUriOrNull - Returns a completed PLAIN session to the return URI without an error`() = runTest {
         val session = mockk<CompletedInteractiveFlowSession> {
             every { handBack } returns plainHandBack.copy(returnState = null)
-            every { initiatingPurpose } returns InteractiveFlowPurpose.MFA_ENROLLMENT
+            every { initiatingStep } returns InteractiveFlowStep.MFA_ENROLLMENT
         }
 
         val result = mapper.getLeaveUriOrNull(session)
@@ -316,12 +316,12 @@ class InteractiveFlowStepUriMapperTest {
         }
         val completedEnrollment = mockk<FailedInteractiveFlowSession> {
             every { handBack } returns plainHandBack.copy(returnState = null)
-            every { initiatingPurpose } returns InteractiveFlowPurpose.MFA_ENROLLMENT
+            every { initiatingStep } returns InteractiveFlowStep.MFA_ENROLLMENT
             every { statusAtExpiry } returns InteractiveFlowSessionStatus.COMPLETED
         }
         val cancelledEnrollment = mockk<FailedInteractiveFlowSession> {
             every { handBack } returns plainHandBack.copy(returnState = null)
-            every { initiatingPurpose } returns InteractiveFlowPurpose.MFA_ENROLLMENT
+            every { initiatingStep } returns InteractiveFlowStep.MFA_ENROLLMENT
             every { statusAtExpiry } returns InteractiveFlowSessionStatus.CANCELLED
         }
 
@@ -396,7 +396,7 @@ class InteractiveFlowStepUriMapperTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
 
         val exception = assertThrows<BusinessException> {
-            mapper.toRedirectUri(session, mockk(), InteractiveFlowStep.Cancel)
+            mapper.toRedirectUri(session, mockk(), InteractiveFlowStepPage.Cancel)
         }
         assertEquals("flow.redirect.unhandled_status", exception.detailsId)
     }

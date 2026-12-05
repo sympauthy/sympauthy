@@ -5,7 +5,7 @@ import com.sympauthy.business.flow.model.CancelledInteractiveFlowSession
 import com.sympauthy.business.flow.model.CompletedInteractiveFlowSession
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowHandBack
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowRedirectType
 import com.sympauthy.business.flow.model.InteractiveFlowSessionStatus
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
@@ -143,7 +143,7 @@ class InteractiveFlowSessionMapperTest {
         assertTrue(session is OnGoingInteractiveFlowSession)
         session as OnGoingInteractiveFlowSession
         assertEquals(id, session.id)
-        assertEquals(listOf(InteractiveFlowPurpose.OAUTH2_AUTHORIZE), session.purposes)
+        assertEquals(listOf(InteractiveFlowStep.OAUTH2_AUTHORIZE), session.steps)
         assertEquals(userId, session.userId)
         assertEquals(mfaPassedDate, session.mfaPassedDate)
         assertEquals(7L, session.version)
@@ -231,8 +231,8 @@ class InteractiveFlowSessionMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSession - throws when a purpose is unknown`() {
-        val entity = entity(rawPurposes = arrayOf("UNKNOWN"))
+    fun `toInteractiveFlowSession - throws when a step is unknown`() {
+        val entity = entity(rawSteps = arrayOf("UNKNOWN"))
 
         val exception = assertThrows<BusinessException> {
             mapper.toInteractiveFlowSession(entity)
@@ -242,8 +242,8 @@ class InteractiveFlowSessionMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSession - throws when a completed purpose is unknown`() {
-        val entity = entity(completedPurposes = arrayOf("UNKNOWN"))
+    fun `toInteractiveFlowSession - throws when a completed step is unknown`() {
+        val entity = entity(completedSteps = arrayOf("UNKNOWN"))
 
         val exception = assertThrows<BusinessException> {
             mapper.toInteractiveFlowSession(entity)
@@ -372,7 +372,7 @@ class InteractiveFlowSessionMapperTest {
         val entity = entity(
             userId = userId,
             expirationDate = LocalDateTime.now().minusMinutes(1),
-            completedPurposes = arrayOf(InteractiveFlowPurpose.CONFIRM.name)
+            completedSteps = arrayOf(InteractiveFlowStep.CONFIRM.name)
         )
 
         val session = mapper.toInteractiveFlowSessionAs(entity, InteractiveFlowSessionStatus.EXPIRED)
@@ -380,7 +380,7 @@ class InteractiveFlowSessionMapperTest {
         assertTrue(session is OnGoingInteractiveFlowSession)
         session as OnGoingInteractiveFlowSession
         assertEquals(userId, session.userId)
-        assertEquals(listOf(InteractiveFlowPurpose.CONFIRM), session.completedPurposes)
+        assertEquals(listOf(InteractiveFlowStep.CONFIRM), session.completedSteps)
     }
 
     @Test
@@ -399,30 +399,30 @@ class InteractiveFlowSessionMapperTest {
     }
 
     @Test
-    fun `toCompletedPurposes - Reads the column whatever the status of the session`() {
+    fun `toCompletedSteps - Reads the column whatever the status of the session`() {
         val entity = entity(
-            completedPurposes = arrayOf(InteractiveFlowPurpose.CONFIRM.name),
+            completedSteps = arrayOf(InteractiveFlowStep.CONFIRM.name),
             errorDate = LocalDateTime.now().minusMinutes(1),
             errorDetailsId = "some.error"
         )
 
-        assertEquals(listOf(InteractiveFlowPurpose.CONFIRM), mapper.toCompletedPurposes(entity))
+        assertEquals(listOf(InteractiveFlowStep.CONFIRM), mapper.toCompletedSteps(entity))
     }
 
     @Test
-    fun `toCompletedPurposes - Throws when a completed purpose is unknown`() {
-        val entity = entity(completedPurposes = arrayOf("NOT_A_PURPOSE"))
+    fun `toCompletedSteps - Throws when a completed step is unknown`() {
+        val entity = entity(completedSteps = arrayOf("NOT_A_PURPOSE"))
 
-        val exception = assertThrows<BusinessException> { mapper.toCompletedPurposes(entity) }
+        val exception = assertThrows<BusinessException> { mapper.toCompletedSteps(entity) }
 
         assertEquals("mapper.interactive_flow_session.invalid_property", exception.detailsId)
     }
 
     private fun entity(
         id: UUID? = UUID.randomUUID(),
-        rawPurposes: Array<String>? = null,
-        completedPurposes: Array<String> = emptyArray(),
-        purpose: InteractiveFlowPurpose = InteractiveFlowPurpose.OAUTH2_AUTHORIZE,
+        rawSteps: Array<String>? = null,
+        completedSteps: Array<String> = emptyArray(),
+        step: InteractiveFlowStep = InteractiveFlowStep.OAUTH2_AUTHORIZE,
         flowId: String? = "flow",
         initiatingClientId: String? = null,
         sessionDate: LocalDateTime = LocalDateTime.now().minusMinutes(2),
@@ -443,10 +443,10 @@ class InteractiveFlowSessionMapperTest {
     ): InteractiveFlowSessionEntity {
         return InteractiveFlowSessionEntity(
             version = version,
-            purposes = rawPurposes ?: arrayOf(purpose.name),
-            initiatingPurpose = purpose.name,
+            steps = rawSteps ?: arrayOf(step.name),
+            initiatingStep = step.name,
             initiatingClientId = initiatingClientId,
-            completedPurposes = completedPurposes,
+            completedSteps = completedSteps,
             sessionDate = sessionDate,
             flowId = flowId,
             expirationDate = expirationDate,

@@ -88,7 +88,7 @@ class RepositoryFixture(val database: Database) {
      * and any query gated on one still being valid would be handed the opposite of what it asked for.
      */
     suspend fun newSession(
-        purposes: Array<String> = arrayOf("OAUTH2_AUTHORIZE"),
+        steps: Array<String> = arrayOf("OAUTH2_AUTHORIZE"),
         expirationDate: LocalDateTime = LocalDateTime.now().plusHours(1),
         userId: UUID? = null,
         initiatingClientId: String? = null,
@@ -97,8 +97,8 @@ class RepositoryFixture(val database: Database) {
         val sessions = database.bean<InteractiveFlowSessionRepository>()
         return sessions.save(
             InteractiveFlowSessionEntity(
-                purposes = purposes,
-                initiatingPurpose = purposes.first(),
+                steps = steps,
+                initiatingStep = steps.first(),
                 sessionDate = BASE_DATE,
                 flowId = "flow",
                 expirationDate = expirationDate,

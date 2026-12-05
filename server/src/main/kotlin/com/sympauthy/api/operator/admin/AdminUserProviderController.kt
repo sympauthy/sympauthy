@@ -2,7 +2,7 @@ package com.sympauthy.api.operator.admin
 
 import com.sympauthy.api.ADMIN_SURFACE
 import com.sympauthy.api.filter.ObservedRequestFilter.Companion.OBSERVED_REQUEST
-import com.sympauthy.api.mapper.InteractiveFlowStepUriMapper
+import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.operator.admin.mapper.AdminCollectionCapabilitiesResourceMapper
 import com.sympauthy.api.operator.admin.mapper.AdminUserProviderResourceMapper
 import com.sympauthy.api.operator.admin.resource.AdminCollectionCapabilitiesResource
@@ -66,7 +66,7 @@ class AdminUserProviderController(
     @Inject private val providerManager: ProviderManager,
     @Inject private val linkProviderManager: InteractiveFlowSessionLinkProviderManager,
     @Inject private val engine: InteractiveFlowEngine,
-    @Inject private val stepUriMapper: InteractiveFlowStepUriMapper,
+    @Inject private val pageUriMapper: InteractiveFlowStepPageUriMapper,
     @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil,
     @Inject private val userProviderMapper: AdminUserProviderResourceMapper,
     @Inject private val capabilitiesMapper: AdminCollectionCapabilitiesResourceMapper,
@@ -256,8 +256,8 @@ class AdminUserProviderController(
         interactiveAuthFlowSessionControllerUtil.observeStartedSession(session, observedRequest)
 
         // The resulting redirect URI already carries the signed state as a query parameter.
-        val (steppedSession, step) = engine.advance(session)
-        val redirectUri = stepUriMapper.toRedirectUri(steppedSession, flow, step)
+        val (steppedSession, page) = engine.advance(session)
+        val redirectUri = pageUriMapper.toRedirectUri(steppedSession, flow, page)
         return AdminUserProviderLinkResource(
             redirectUrl = redirectUri.toString()
         )

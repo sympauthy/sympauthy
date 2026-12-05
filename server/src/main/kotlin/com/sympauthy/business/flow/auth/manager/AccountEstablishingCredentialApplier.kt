@@ -2,7 +2,7 @@ package com.sympauthy.business.flow.auth.manager
 
 import com.sympauthy.business.flow.manager.InteractiveFlowCredentialApplier
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.VerifiedCredential
@@ -17,18 +17,18 @@ import jakarta.inject.Inject
 import jakarta.inject.Singleton
 
 /**
- * [InteractiveFlowCredentialApplier] for [InteractiveFlowPurpose.SIGN_IN] and [InteractiveFlowPurpose.SIGN_UP]: a
+ * [InteractiveFlowCredentialApplier] for [InteractiveFlowStep.SIGN_IN] and [InteractiveFlowStep.SIGN_UP]: a
  * credential the end-user verified **establishes** the account the session is for, while it may still take any
- * account. The two purposes apply a credential alike, and differ only in the step they present.
+ * account. The two steps apply a credential alike, and differ only in the step they present.
  *
  * A password signs in the account it matched. A provider identity signs in the account linked to it, refreshing
- * its claims, or signs one up — or, where it collides with an existing account, puts in front of every purpose the
+ * its claims, or signs one up — or, where it collides with an existing account, puts in front of every step the
  * session carries the gates that make the end-user prove that account, as
  * [InteractiveAuthFlowSessionProviderEstablisher] decides. Creating an account and gating the session are these
- * purposes' alone.
+ * steps' alone.
  *
  * The moment the credential was proven is stamped on the session's authorization, the one flow carrying these
- * purposes, as the `auth_time` of the tokens it leads to.
+ * steps, as the `auth_time` of the tokens it leads to.
  */
 @Singleton
 class AccountEstablishingCredentialApplier(
@@ -40,7 +40,7 @@ class AccountEstablishingCredentialApplier(
     @Inject private val customSpanTracer: CustomSpanTracer
 ) : InteractiveFlowCredentialApplier {
 
-    override val purposes = setOf(InteractiveFlowPurpose.SIGN_IN, InteractiveFlowPurpose.SIGN_UP)
+    override val steps = setOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.SIGN_UP)
 
     /**
      * Any enabled provider may be used: establishing an account is what a provider sign-in is for.

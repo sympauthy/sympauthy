@@ -5,7 +5,7 @@ import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.model.InteractiveFlow
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowSessionPasswordReset
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.ResetPasswordPages
@@ -135,8 +135,8 @@ class InteractiveAuthFlowSessionPasswordResetManagerTest {
     private val session = mockk<OnGoingInteractiveFlowSession> {
         every { id } returns sessionId
         every { userId } returns null
-        every { purposes } returns listOf(InteractiveFlowPurpose.OAUTH2_AUTHORIZE)
-        every { initiatingPurpose } returns InteractiveFlowPurpose.OAUTH2_AUTHORIZE
+        every { steps } returns listOf(InteractiveFlowStep.OAUTH2_AUTHORIZE)
+        every { initiatingStep } returns InteractiveFlowStep.OAUTH2_AUTHORIZE
         every { expirationDate } returns LocalDateTime.now().plusMinutes(30)
     }
 
@@ -194,8 +194,8 @@ class InteractiveAuthFlowSessionPasswordResetManagerTest {
 
     private fun expectGate() {
         coEvery {
-            sessionManager.insertPurposeBefore(
-                session, InteractiveFlowPurpose.PASSWORD_RESET, InteractiveFlowPurpose.OAUTH2_AUTHORIZE
+            sessionManager.insertStepBefore(
+                session, InteractiveFlowStep.PASSWORD_RESET, InteractiveFlowStep.OAUTH2_AUTHORIZE
             )
         } returns gated
     }
@@ -266,8 +266,8 @@ class InteractiveAuthFlowSessionPasswordResetManagerTest {
             validationCodeGenerator.generateValidationCode(any(), any(), any(), any(), any())
         } returns code("482913")
         coEvery {
-            sessionManager.insertPurposeBefore(
-                session, InteractiveFlowPurpose.PASSWORD_RESET, InteractiveFlowPurpose.OAUTH2_AUTHORIZE
+            sessionManager.insertStepBefore(
+                session, InteractiveFlowStep.PASSWORD_RESET, InteractiveFlowStep.OAUTH2_AUTHORIZE
             )
         } returns gated
         coEvery { passwordResetManager.fetchPasswordResetOrNull(gated) } returns null
@@ -352,8 +352,8 @@ class InteractiveAuthFlowSessionPasswordResetManagerTest {
     @Test
     fun `requestCode - Puts the gate in front of the authorization only once`() = runTest {
         noProviderIsEnabled()
-        every { session.purposes } returns
-            listOf(InteractiveFlowPurpose.PASSWORD_RESET, InteractiveFlowPurpose.OAUTH2_AUTHORIZE)
+        every { session.steps } returns
+            listOf(InteractiveFlowStep.PASSWORD_RESET, InteractiveFlowStep.OAUTH2_AUTHORIZE)
         loginResolvesTo(null)
         every { collectedClaimManager.getIdentifierCleanedValueOrNull("email", login) } returns null
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns null
@@ -361,7 +361,7 @@ class InteractiveAuthFlowSessionPasswordResetManagerTest {
 
         assertSame(session, manager.requestCode(session, flow, login))
 
-        coVerify(exactly = 0) { sessionManager.insertPurposeBefore(any(), any(), any()) }
+        coVerify(exactly = 0) { sessionManager.insertStepBefore(any(), any(), any()) }
     }
 
     @Test
@@ -428,15 +428,15 @@ class InteractiveAuthFlowSessionPasswordResetManagerTest {
     fun `requestCode - Starts no reset while a re-authentication names the account`() = runTest {
         noProviderIsEnabled()
         every { session.userId } returns null
-        every { session.purposes } returns listOf(
-            InteractiveFlowPurpose.REAUTHENTICATION,
-            InteractiveFlowPurpose.LINK_PROVIDER,
-            InteractiveFlowPurpose.OAUTH2_AUTHORIZE
+        every { session.steps } returns listOf(
+            InteractiveFlowStep.REAUTHENTICATION,
+            InteractiveFlowStep.LINK_PROVIDER,
+            InteractiveFlowStep.OAUTH2_AUTHORIZE
         )
 
         assertSame(session, manager.requestCode(session, flow, login))
 
-        coVerify(exactly = 0) { sessionManager.insertPurposeBefore(any(), any(), any()) }
+        coVerify(exactly = 0) { sessionManager.insertStepBefore(any(), any(), any()) }
         coVerify(exactly = 0) { passwordResetManager.savePasswordReset(any(), any(), any(), any()) }
     }
 

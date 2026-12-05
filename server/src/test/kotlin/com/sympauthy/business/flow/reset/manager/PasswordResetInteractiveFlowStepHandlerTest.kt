@@ -3,7 +3,7 @@ package com.sympauthy.business.flow.reset.manager
 import com.sympauthy.business.claim.manager.CollectedClaimManager
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowSessionPasswordReset
-import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.PreparedTerminalEffect
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
@@ -34,7 +34,7 @@ import java.time.LocalDateTime
 import java.util.*
 
 @ExtendWith(MockKExtension::class)
-class PasswordResetInteractiveFlowPurposeHandlerTest {
+class PasswordResetInteractiveFlowStepHandlerTest {
 
     @MockK
     lateinit var passwordResetManager: InteractiveFlowSessionPasswordResetManager
@@ -58,7 +58,7 @@ class PasswordResetInteractiveFlowPurposeHandlerTest {
     lateinit var messageSender: PasswordResetMessageSender
 
     @InjectMockKs
-    lateinit var handler: PasswordResetInteractiveFlowPurposeHandler
+    lateinit var handler: PasswordResetInteractiveFlowStepHandler
 
     private val session = mockk<OnGoingInteractiveFlowSession>()
     private val userId = UUID.randomUUID()
@@ -80,58 +80,58 @@ class PasswordResetInteractiveFlowPurposeHandlerTest {
     )
 
     @Test
-    fun `nextStepOrNull - Asks for the code until one proves the account`() = runTest {
+    fun `nextPageOrNull - Asks for the code until one proves the account`() = runTest {
         every { session.userId } returns null
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset()
 
-        assertEquals(InteractiveFlowStep.ResetPasswordValidate, handler.nextStepOrNull(session))
+        assertEquals(InteractiveFlowStepPage.ResetPasswordValidate, handler.nextPageOrNull(session))
     }
 
     @Test
-    fun `nextStepOrNull - Asks for the code for an identifier no code went to`() = runTest {
+    fun `nextPageOrNull - Asks for the code for an identifier no code went to`() = runTest {
         every { session.userId } returns null
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset(userId = null)
 
-        assertEquals(InteractiveFlowStep.ResetPasswordValidate, handler.nextStepOrNull(session))
+        assertEquals(InteractiveFlowStepPage.ResetPasswordValidate, handler.nextPageOrNull(session))
     }
 
     @Test
-    fun `nextStepOrNull - Asks for the new password once the code proved the account`() = runTest {
+    fun `nextPageOrNull - Asks for the new password once the code proved the account`() = runTest {
         every { session.userId } returns userId
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns
             reset(codeProvenDate = requestedDate.plusMinutes(1))
 
-        assertEquals(InteractiveFlowStep.ResetPasswordChoose, handler.nextStepOrNull(session))
+        assertEquals(InteractiveFlowStepPage.ResetPasswordChoose, handler.nextPageOrNull(session))
     }
 
     @Test
-    fun `nextStepOrNull - Is resolved once the new password is chosen`() = runTest {
+    fun `nextPageOrNull - Is resolved once the new password is chosen`() = runTest {
         every { session.userId } returns userId
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns
             reset(codeProvenDate = requestedDate.plusMinutes(1), newPassword = newPassword)
 
-        assertNull(handler.nextStepOrNull(session))
+        assertNull(handler.nextPageOrNull(session))
     }
 
     @Test
-    fun `nextStepOrNull - Is resolved where the end-user signed in before proving a code`() = runTest {
+    fun `nextPageOrNull - Is resolved where the end-user signed in before proving a code`() = runTest {
         every { session.userId } returns UUID.randomUUID()
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset()
 
-        assertNull(handler.nextStepOrNull(session))
+        assertNull(handler.nextPageOrNull(session))
     }
 
     @Test
-    fun `nextStepOrNull - Is resolved where the session holds no reset`() = runTest {
+    fun `nextPageOrNull - Is resolved where the session holds no reset`() = runTest {
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns null
 
-        assertNull(handler.nextStepOrNull(session))
+        assertNull(handler.nextPageOrNull(session))
     }
 
     @Test
     fun `prepareTerminalEffect - Replaces the password, ties the grant to it, revokes the old ones, and tells`() =
         runTest {
-            val user = mockk<User> { every { id } returns this@PasswordResetInteractiveFlowPurposeHandlerTest.userId }
+            val user = mockk<User> { every { id } returns this@PasswordResetInteractiveFlowStepHandlerTest.userId }
             val newPasswordId = UUID.randomUUID()
             val replacedIds = listOf(UUID.randomUUID(), UUID.randomUUID())
             every { session.userId } returns userId

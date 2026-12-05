@@ -5,12 +5,12 @@ import com.sympauthy.business.claim.manager.ConsentAwareCollectedClaimManager
 import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.internalBusinessExceptionOf
-import com.sympauthy.business.flow.manager.InteractiveFlowPurposeHandler
+import com.sympauthy.business.flow.manager.InteractiveFlowStepHandler
 import com.sympauthy.business.flow.model.DebugInformation
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowSessionOAuth2
-import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
@@ -22,7 +22,7 @@ import jakarta.inject.Singleton
 import java.util.UUID
 
 /**
- * [InteractiveFlowPurposeHandler] for [InteractiveFlowPurpose.CLAIMS]: the end-user gives the claims the audience
+ * [InteractiveFlowStepHandler] for [InteractiveFlowStep.CLAIMS]: the end-user gives the claims the audience
  * of the client still lacks from the account, on the claims step, then validates the ones to validate, on the claim
  * validation step.
  *
@@ -31,32 +31,32 @@ import java.util.UUID
  * no client started would read is left to the first flow that needs it.
  *
  * The values are written by the steps themselves, and only once the account has passed its second factor, which
- * stands in front of this purpose as the follow-up of the one that established the account.
+ * stands in front of this step as the follow-up of the one that established the account.
  */
 @Singleton
-class ClaimsInteractiveFlowPurposeHandler(
+class ClaimsInteractiveFlowStepHandler(
     @Inject private val oauth2Manager: InteractiveFlowSessionOAuth2Manager,
     @Inject private val consentAwareClaimManager: ConsentAwareClaimManager,
     @Inject private val consentAwareCollectedClaimManager: ConsentAwareCollectedClaimManager,
     @Inject private val interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager,
     @Inject private val claimValidationManager: InteractiveAuthFlowSessionClaimValidationManager,
-) : InteractiveFlowPurposeHandler {
+) : InteractiveFlowStepHandler {
 
-    override val purpose = InteractiveFlowPurpose.CLAIMS
+    override val step = InteractiveFlowStep.CLAIMS
 
     /**
      * The claims step while a claim is missing, then the claim validation step for each media a claim waits to be
      * validated by.
      *
-     * Throws the internal `flow.claims.missing_user` for a session holding no account: the purpose establishing one
+     * Throws the internal `flow.claims.missing_user` for a session holding no account: the step establishing one
      * stands in front of this one in every flow carrying it, so the walk reaches it only with one.
      */
-    override suspend fun nextStepOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStep? {
+    override suspend fun nextPageOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStepPage? {
         val userId = session.userId ?: throw internalBusinessExceptionOf("flow.claims.missing_user")
         val status = computeStatus(session, userId, oauth2Manager.fetchOAuth2(session))
         return when {
-            status.missingClaims.isNotEmpty() -> InteractiveFlowStep.CollectClaims
-            status.validationMedia.isNotEmpty() -> InteractiveFlowStep.ValidateClaims(status.validationMedia.first())
+            status.missingClaims.isNotEmpty() -> InteractiveFlowStepPage.CollectClaims
+            status.validationMedia.isNotEmpty() -> InteractiveFlowStepPage.ValidateClaims(status.validationMedia.first())
             else -> null
         }
     }

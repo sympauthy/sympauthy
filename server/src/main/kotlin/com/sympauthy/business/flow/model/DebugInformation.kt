@@ -7,7 +7,7 @@ import com.sympauthy.business.flow.model.DebugInformationType.TEXT_LIST
 import java.time.LocalDateTime
 
 /**
- * One thing a flow or a purpose has to say about where a session stands, written by the handler that owns it for
+ * One thing a flow or a step has to say about where a session stands, written by the handler that owns it for
  * an operator to read.
  *
  * A handler emits a list of these rather than a map: the order is the handler's, and it is the order the
@@ -23,7 +23,7 @@ sealed class DebugInformation {
     abstract val type: DebugInformationType
 
     /**
-     * What this value is, in snake_case and unique within the flow or the purpose it describes:
+     * What this value is, in snake_case and unique within the flow or the step it describes:
      * `primary_credential_proven_at` for `primaryCredentialProvenDate`. It names the field it came from closely
      * enough to grep for, because the operator reading it is on their way into the source.
      */

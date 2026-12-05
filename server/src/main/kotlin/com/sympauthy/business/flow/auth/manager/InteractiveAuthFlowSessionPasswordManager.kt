@@ -94,7 +94,7 @@ open class InteractiveAuthFlowSessionPasswordManager(
 
     /**
      * Verify the [login] and [password] the end-user of [session] signed in with, then apply them to [session] as
-     * the purpose [current] and the session pick, and return the session as it now stands.
+     * the step [current] and the session pick, and return the session as it now stands.
      *
      * What applying them does — sign in, prove the account a re-authentication names, or nothing — is
      * [InteractiveFlowCredentialDispatcher.apply]'s. [observedRequest] names the place this request came from,
@@ -103,7 +103,7 @@ open class InteractiveAuthFlowSessionPasswordManager(
      * verified against whatever account matches [login], which is not necessarily the session's, so marking it any
      * earlier would let anybody holding the session's state write their own address into somebody else's history.
      *
-     * Recorded as a sign-in attempt, a re-authentication included since it proves a credential, unless no purpose
+     * Recorded as a sign-in attempt, a re-authentication included since it proves a credential, unless no step
      * applies it: that authenticates nobody, and is not an attempt.
      */
     suspend fun signInWithPassword(

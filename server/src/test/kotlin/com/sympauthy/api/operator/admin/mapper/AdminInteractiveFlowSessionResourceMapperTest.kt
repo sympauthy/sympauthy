@@ -3,9 +3,9 @@ package com.sympauthy.api.operator.admin.mapper
 import com.sympauthy.business.client.model.ClientReference
 import com.sympauthy.business.collection.manager.InteractiveFlowSessionCollectionManager.InteractiveFlowSessionDetail
 import com.sympauthy.business.exception.BusinessException
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
-import com.sympauthy.business.flow.model.InteractiveFlowPurposeProgress
-import com.sympauthy.business.flow.model.InteractiveFlowPurposeStatus
+import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowStepProgress
+import com.sympauthy.business.flow.model.InteractiveFlowStepStatus
 import com.sympauthy.business.flow.model.InteractiveFlowSessionStatus
 import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.config.model.EnabledFeaturesConfig
@@ -60,11 +60,11 @@ class AdminInteractiveFlowSessionResourceMapperTest {
         errorDetailsId: String? = null,
         errorDescriptionId: String? = null,
         errorValues: Map<String, String>? = null,
-        purposes: List<InteractiveFlowPurposeProgress> = emptyList()
+        steps: List<InteractiveFlowStepProgress> = emptyList()
     ) = InteractiveFlowSessionDetail(
         id = UUID.randomUUID(),
         status = status,
-        initiatingPurpose = InteractiveFlowPurpose.OAUTH2_AUTHORIZE,
+        initiatingStep = InteractiveFlowStep.OAUTH2_AUTHORIZE,
         initiatingClient = ClientReference(id = "web-app", displayName = "Web app"),
         flowId = "flow-id",
         user = null,
@@ -74,7 +74,7 @@ class AdminInteractiveFlowSessionResourceMapperTest {
         errorDetailsId = errorDetailsId,
         errorDescriptionId = errorDescriptionId,
         errorValues = errorValues,
-        purposes = purposes
+        steps = steps
     )
 
     private fun failedDetail(
@@ -175,9 +175,9 @@ class AdminInteractiveFlowSessionResourceMapperTest {
     @Test
     fun `toResource - Publish each debug entry under its code, the type it is rendered as and its value`() {
         val consentedAt = LocalDateTime.of(2026, 8, 31, 9, 31)
-        val progress = InteractiveFlowPurposeProgress(
-            purpose = InteractiveFlowPurpose.OAUTH2_AUTHORIZE,
-            status = InteractiveFlowPurposeStatus.CURRENT,
+        val progress = InteractiveFlowStepProgress(
+            step = InteractiveFlowStep.OAUTH2_AUTHORIZE,
+            status = InteractiveFlowStepStatus.CURRENT,
             debugInformation = listOf(
                 DebugInformation.Text("client_id", "web-app"),
                 DebugInformation.TextList("requested_scopes", listOf("openid", "profile")),
@@ -188,9 +188,9 @@ class AdminInteractiveFlowSessionResourceMapperTest {
         )
 
         val debug = mapper.toResource(
-            detail(InteractiveFlowSessionStatus.ONGOING, purposes = listOf(progress)),
+            detail(InteractiveFlowSessionStatus.ONGOING, steps = listOf(progress)),
             DEFAULT_LOCALE
-        ).purposes.single().debug
+        ).steps.single().debug
 
         assertEquals(
             listOf(

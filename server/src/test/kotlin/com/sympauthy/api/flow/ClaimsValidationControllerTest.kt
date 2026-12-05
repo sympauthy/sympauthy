@@ -7,7 +7,7 @@ import com.sympauthy.api.flow.resource.ClaimsValidationFlowResource
 import com.sympauthy.api.flow.resource.ResendClaimsValidationCodeResultResource
 import com.sympauthy.api.flow.resource.ResendClaimsValidationInputResource
 import com.sympauthy.api.flow.resource.SimpleFlowResource
-import com.sympauthy.api.mapper.InteractiveFlowStepUriMapper
+import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionClaimValidationManager
 import com.sympauthy.business.flow.model.InteractiveFlow
@@ -52,7 +52,7 @@ class ClaimsValidationControllerTest {
     lateinit var resourceMapper: ClaimsValidationFlowResultResourceMapper
 
     @MockK
-    lateinit var stepUriMapper: InteractiveFlowStepUriMapper
+    lateinit var pageUriMapper: InteractiveFlowStepPageUriMapper
 
     private val controller by lazy {
         ClaimsValidationController(
@@ -60,7 +60,7 @@ class ClaimsValidationControllerTest {
             validationCodeManager,
             interactiveAuthFlowSessionControllerUtil,
             resourceMapper,
-            stepUriMapper
+            pageUriMapper
         )
     }
 
@@ -105,7 +105,7 @@ class ClaimsValidationControllerTest {
             claimValidationManager.getOrSendValidationCode(session, user, ValidationCodeMedia.EMAIL)
         } returns validationCode
         every { validationCodeManager.validationCodeLength } returns 8
-        coEvery { stepUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
+        coEvery { pageUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
         every { resourceMapper.toFlowResource(validationCode, codeLength = 8, cancelUrl = null) } returns resource
 
         val result = controller.getValidationCodeToCollectForMedia(

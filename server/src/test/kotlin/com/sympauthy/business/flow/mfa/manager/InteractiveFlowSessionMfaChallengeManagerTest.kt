@@ -1,6 +1,6 @@
 package com.sympauthy.business.flow.mfa.manager
 
-import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.mfa.manager.TotpManager
 import com.sympauthy.business.mfa.model.MfaMethodType
 import com.sympauthy.business.user.model.User
@@ -34,7 +34,7 @@ class InteractiveFlowSessionMfaChallengeManagerTest {
 
         val result = manager.getChallengeRoutingResult(user)
 
-        assertEquals(MfaAutoRedirect(InteractiveFlowStep.MfaTotpChallenge), result)
+        assertEquals(MfaAutoRedirect(InteractiveFlowStepPage.MfaTotpChallenge), result)
     }
 
     @Test
@@ -46,7 +46,7 @@ class InteractiveFlowSessionMfaChallengeManagerTest {
         assertEquals(
             MfaMethodSelection(
                 methods = listOf(
-                    AvailableMfaMethod(type = MfaMethodType.TOTP, step = InteractiveFlowStep.MfaTotpChallenge)
+                    AvailableMfaMethod(type = MfaMethodType.TOTP, step = InteractiveFlowStepPage.MfaTotpChallenge)
                 ),
                 skippable = false
             ),

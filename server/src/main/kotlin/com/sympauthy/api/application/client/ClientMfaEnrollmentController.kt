@@ -5,7 +5,7 @@ import com.sympauthy.api.application.client.resource.ClientMfaEnrollmentInputRes
 import com.sympauthy.api.application.client.resource.ClientMfaEnrollmentResource
 import com.sympauthy.api.application.client.util.CLIENT_TOKEN_UNAUTHORIZED_RESPONSE_DESCRIPTION
 import com.sympauthy.api.filter.ObservedRequestFilter.Companion.OBSERVED_REQUEST
-import com.sympauthy.api.mapper.InteractiveFlowStepUriMapper
+import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
@@ -60,7 +60,7 @@ class ClientMfaEnrollmentController(
     @Inject private val userManager: UserManager,
     @Inject private val mfaEnrollmentManager: InteractiveFlowSessionMfaEnrollmentManager,
     @Inject private val engine: InteractiveFlowEngine,
-    @Inject private val stepUriMapper: InteractiveFlowStepUriMapper,
+    @Inject private val pageUriMapper: InteractiveFlowStepPageUriMapper,
     @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil,
     @Inject private val sessionManager: InteractiveFlowSessionManager,
     @Inject private val uncheckedMfaConfig: MfaConfig,
@@ -138,8 +138,8 @@ class ClientMfaEnrollmentController(
         )
         interactiveAuthFlowSessionControllerUtil.observeStartedSession(session, observedRequest)
 
-        val (steppedSession, step) = engine.advance(session)
-        val redirectUri = stepUriMapper.toRedirectUri(steppedSession, flow, step)
+        val (steppedSession, page) = engine.advance(session)
+        val redirectUri = pageUriMapper.toRedirectUri(steppedSession, flow, page)
         return ClientMfaEnrollmentResource(
             state = sessionManager.encodeState(steppedSession),
             redirectUrl = redirectUri.toString()

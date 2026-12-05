@@ -5,7 +5,7 @@ import com.sympauthy.business.claim.manager.CollectedClaimManager
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.flow.manager.InteractiveFlowCredentialApplier
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.VerifiedCredential
@@ -24,12 +24,12 @@ import jakarta.inject.Singleton
 import java.util.UUID
 
 /**
- * [InteractiveFlowCredentialApplier] for [InteractiveFlowPurpose.LINK_PROVIDER]: a provider identity the end-user
- * verified is **linked** to the session's account, fixed by the time this purpose runs. The session's account is
+ * [InteractiveFlowCredentialApplier] for [InteractiveFlowStep.LINK_PROVIDER]: a provider identity the end-user
+ * verified is **linked** to the session's account, fixed by the time this step runs. The session's account is
  * never switched, and linking authenticates nobody, so it is no attempt.
  *
  * It applies a provider identity only. A password verified while the link is current proves nothing the link
- * needs, and is applied by no purpose.
+ * needs, and is applied by no step.
  */
 @Singleton
 class LinkProviderCredentialApplier(
@@ -44,7 +44,7 @@ class LinkProviderCredentialApplier(
 
     private val logger = loggerForClass()
 
-    override val purposes = setOf(InteractiveFlowPurpose.LINK_PROVIDER)
+    override val steps = setOf(InteractiveFlowStep.LINK_PROVIDER)
 
     /**
      * Only the provider the link was started for may be used: any other is refused with the recoverable

@@ -2,9 +2,9 @@ package com.sympauthy.business.flow.reauth.manager
 
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
-import com.sympauthy.business.flow.model.InteractiveFlowSessionReauthentication
 import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowSessionReauthentication
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.PreparedTerminalEffect
 import com.sympauthy.business.flow.model.DebugInformation
@@ -32,7 +32,7 @@ import java.time.LocalDateTime
 import java.util.*
 
 @ExtendWith(MockKExtension::class)
-class ReauthenticationInteractiveFlowPurposeHandlerTest {
+class ReauthenticationInteractiveFlowStepHandlerTest {
 
     @MockK
     lateinit var reauthenticationManager: InteractiveFlowSessionReauthenticationManager
@@ -50,7 +50,7 @@ class ReauthenticationInteractiveFlowPurposeHandlerTest {
     lateinit var userManager: UserManager
 
     @InjectMockKs
-    lateinit var handler: ReauthenticationInteractiveFlowPurposeHandler
+    lateinit var handler: ReauthenticationInteractiveFlowStepHandler
 
     private val session = mockk<OnGoingInteractiveFlowSession>()
 
@@ -80,17 +80,17 @@ class ReauthenticationInteractiveFlowPurposeHandlerTest {
     }
 
     @Test
-    fun `nextStepOrNull - Returns SignIn when the session carries no re-authentication record`() = runTest {
+    fun `nextPageOrNull - Returns SignIn when the session carries no re-authentication record`() = runTest {
         coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns null
 
         assertEquals(
-            InteractiveFlowStep.SignIn(userId = null, signUpAllowed = false, passwordResetAllowed = false),
-            handler.nextStepOrNull(session)
+            InteractiveFlowStepPage.SignIn(userId = null, signUpAllowed = false, passwordResetAllowed = false),
+            handler.nextPageOrNull(session)
         )
     }
 
     @Test
-    fun `nextStepOrNull - Returns SignIn naming the account, with no sign-up or reset, until it is proven`() =
+    fun `nextPageOrNull - Returns SignIn naming the account, with no sign-up or reset, until it is proven`() =
         runTest {
             val accountId = UUID.randomUUID()
             val record = mockk<InteractiveFlowSessionReauthentication> {
@@ -100,19 +100,19 @@ class ReauthenticationInteractiveFlowPurposeHandlerTest {
             coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns record
 
             assertEquals(
-                InteractiveFlowStep.SignIn(userId = accountId, signUpAllowed = false, passwordResetAllowed = false),
-                handler.nextStepOrNull(session)
+                InteractiveFlowStepPage.SignIn(userId = accountId, signUpAllowed = false, passwordResetAllowed = false),
+                handler.nextPageOrNull(session)
             )
         }
 
     @Test
-    fun `nextStepOrNull - Returns null once the primary credential is proven`() = runTest {
+    fun `nextPageOrNull - Returns null once the primary credential is proven`() = runTest {
         val record = mockk<InteractiveFlowSessionReauthentication> {
             every { primaryCredentialProven } returns true
         }
         coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns record
 
-        assertNull(handler.nextStepOrNull(session))
+        assertNull(handler.nextPageOrNull(session))
     }
 
     @Test
@@ -160,57 +160,57 @@ class ReauthenticationInteractiveFlowPurposeHandlerTest {
     }
 
     @Test
-    fun `followUpPurposes - Appends MFA_CHALLENGE when MFA is enabled and the account is enrolled`() = runTest {
+    fun `followUpSteps - Appends MFA_CHALLENGE when MFA is enabled and the account is enrolled`() = runTest {
         val userId = UUID.randomUUID()
-        every { session.purposes } returns listOf(InteractiveFlowPurpose.REAUTHENTICATION)
+        every { session.steps } returns listOf(InteractiveFlowStep.REAUTHENTICATION)
         every { session.userId } returns userId
         every { uncheckedMfaConfig.enabled } returns true
         val user = mockk<User>()
         coEvery { sessionManager.getUser(session) } returns user
         coEvery { totpManager.isEnrolled(user) } returns true
 
-        assertEquals(listOf(InteractiveFlowPurpose.MFA_CHALLENGE), handler.followUpPurposes(session))
+        assertEquals(listOf(InteractiveFlowStep.MFA_CHALLENGE), handler.followUpSteps(session))
     }
 
     @Test
-    fun `followUpPurposes - Empty when the account is not enrolled`() = runTest {
+    fun `followUpSteps - Empty when the account is not enrolled`() = runTest {
         val userId = UUID.randomUUID()
-        every { session.purposes } returns listOf(InteractiveFlowPurpose.REAUTHENTICATION)
+        every { session.steps } returns listOf(InteractiveFlowStep.REAUTHENTICATION)
         every { session.userId } returns userId
         every { uncheckedMfaConfig.enabled } returns true
         val user = mockk<User>()
         coEvery { sessionManager.getUser(session) } returns user
         coEvery { totpManager.isEnrolled(user) } returns false
 
-        assertTrue(handler.followUpPurposes(session).isEmpty())
+        assertTrue(handler.followUpSteps(session).isEmpty())
     }
 
     @Test
-    fun `followUpPurposes - Empty when MFA is disabled`() = runTest {
-        every { session.purposes } returns listOf(InteractiveFlowPurpose.REAUTHENTICATION)
+    fun `followUpSteps - Empty when MFA is disabled`() = runTest {
+        every { session.steps } returns listOf(InteractiveFlowStep.REAUTHENTICATION)
         every { uncheckedMfaConfig.enabled } returns false
 
-        assertTrue(handler.followUpPurposes(session).isEmpty())
+        assertTrue(handler.followUpSteps(session).isEmpty())
     }
 
     @Test
-    fun `followUpPurposes - Empty when an MFA purpose is already present`() = runTest {
+    fun `followUpSteps - Empty when an MFA step is already present`() = runTest {
         // uncheckedMfaConfig / totpManager are left unstubbed: reaching the assertion proves the handler
-        // short-circuited on the already-present MFA purpose before consulting them.
-        every { session.purposes } returns listOf(
-            InteractiveFlowPurpose.REAUTHENTICATION,
-            InteractiveFlowPurpose.MFA_CHALLENGE
+        // short-circuited on the already-present MFA step before consulting them.
+        every { session.steps } returns listOf(
+            InteractiveFlowStep.REAUTHENTICATION,
+            InteractiveFlowStep.MFA_CHALLENGE
         )
 
-        assertTrue(handler.followUpPurposes(session).isEmpty())
+        assertTrue(handler.followUpSteps(session).isEmpty())
     }
 
     @Test
-    fun `followUpPurposes - Empty when the session has no user`() = runTest {
-        every { session.purposes } returns listOf(InteractiveFlowPurpose.REAUTHENTICATION)
+    fun `followUpSteps - Empty when the session has no user`() = runTest {
+        every { session.steps } returns listOf(InteractiveFlowStep.REAUTHENTICATION)
         every { session.userId } returns null
         every { uncheckedMfaConfig.enabled } returns true
 
-        assertTrue(handler.followUpPurposes(session).isEmpty())
+        assertTrue(handler.followUpSteps(session).isEmpty())
     }
 }

@@ -16,7 +16,7 @@ import java.time.LocalDateTime
  * The versioned optimistic-concurrency updates on [InteractiveFlowSessionRepository].
  *
  * Beyond the compare-and-swap semantics (affected-row count `1` vs `0`, version increment), this
- * exercises the array columns `purposes` and `completed_purposes` bound as parameters inside a raw
+ * exercises the array columns `steps` and `completed_steps` bound as parameters inside a raw
  * `@Query`, and `error_values` written through the derived
  * [InteractiveFlowSessionRepository.updateError], the way
  * `docs/standards/data-layer-code-standard.md` has a `json` column written.
@@ -25,21 +25,21 @@ class InteractiveFlowSessionRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `save - Round-trips the purpose arrays, the ui_locales and the error values`(database: Database) =
+    fun `save - Round-trips the step arrays, the ui_locales and the error values`(database: Database) =
         withFixture(database) {
             val sessions = repository<InteractiveFlowSessionRepository>()
             val session = newSession(
-                purposes = arrayOf("OAUTH2_AUTHORIZE", "MFA_CHALLENGE"),
+                steps = arrayOf("OAUTH2_AUTHORIZE", "MFA_CHALLENGE"),
                 uiLocales = arrayOf("fr-CA", "fr", "en")
             )
 
             val stored = sessions.findById(session.id!!)
 
             assertNotNull(stored)
-            assertArrayEquals(arrayOf("OAUTH2_AUTHORIZE", "MFA_CHALLENGE"), stored!!.purposes)
-            assertArrayEquals(emptyArray<String>(), stored.completedPurposes)
+            assertArrayEquals(arrayOf("OAUTH2_AUTHORIZE", "MFA_CHALLENGE"), stored!!.steps)
+            assertArrayEquals(emptyArray<String>(), stored.completedSteps)
             assertArrayEquals(arrayOf("fr-CA", "fr", "en"), stored.uiLocales)
-            assertEquals("OAUTH2_AUTHORIZE", stored.initiatingPurpose)
+            assertEquals("OAUTH2_AUTHORIZE", stored.initiatingStep)
             assertEquals(BASE_DATE, stored.sessionDate)
             assertEquals(0L, stored.version)
             assertNull(stored.errorValues)
@@ -66,61 +66,61 @@ class InteractiveFlowSessionRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updatePurposes - Binds the array, applies at the expected version and increments it`(
+    fun `updateSteps - Binds the array, applies at the expected version and increments it`(
         database: Database
     ) = withFixture(database) {
         val sessions = repository<InteractiveFlowSessionRepository>()
         val session = newSession()
 
-        val updated = sessions.updatePurposes(
+        val updated = sessions.updateSteps(
             id = session.id!!,
-            purposes = arrayOf("OAUTH2_AUTHORIZE", "MFA_CHALLENGE"),
+            steps = arrayOf("OAUTH2_AUTHORIZE", "MFA_CHALLENGE"),
             expectedVersion = 0
         )
 
         assertEquals(1, updated)
         val reloaded = sessions.findById(session.id!!)!!
-        assertArrayEquals(arrayOf("OAUTH2_AUTHORIZE", "MFA_CHALLENGE"), reloaded.purposes)
+        assertArrayEquals(arrayOf("OAUTH2_AUTHORIZE", "MFA_CHALLENGE"), reloaded.steps)
         assertEquals(1L, reloaded.version)
     }
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updatePurposes - A stale expected version affects no rows and leaves the row untouched`(
+    fun `updateSteps - A stale expected version affects no rows and leaves the row untouched`(
         database: Database
     ) = withFixture(database) {
         val sessions = repository<InteractiveFlowSessionRepository>()
         val session = newSession()
-        sessions.updatePurposes(session.id!!, arrayOf("MFA_CHALLENGE"), expectedVersion = 0)
+        sessions.updateSteps(session.id!!, arrayOf("MFA_CHALLENGE"), expectedVersion = 0)
 
-        val updated = sessions.updatePurposes(
+        val updated = sessions.updateSteps(
             id = session.id!!,
-            purposes = arrayOf("OAUTH2_AUTHORIZE"),
+            steps = arrayOf("OAUTH2_AUTHORIZE"),
             expectedVersion = 0
         )
 
         assertEquals(0, updated)
         val reloaded = sessions.findById(session.id!!)!!
-        assertArrayEquals(arrayOf("MFA_CHALLENGE"), reloaded.purposes)
+        assertArrayEquals(arrayOf("MFA_CHALLENGE"), reloaded.steps)
         assertEquals(1L, reloaded.version)
     }
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updateCompletedPurposes - Binds the array and increments the version`(database: Database) =
+    fun `updateCompletedSteps - Binds the array and increments the version`(database: Database) =
         withFixture(database) {
             val sessions = repository<InteractiveFlowSessionRepository>()
             val session = newSession()
 
-            val updated = sessions.updateCompletedPurposes(
+            val updated = sessions.updateCompletedSteps(
                 id = session.id!!,
-                completedPurposes = arrayOf("OAUTH2_AUTHORIZE"),
+                completedSteps = arrayOf("OAUTH2_AUTHORIZE"),
                 expectedVersion = 0
             )
 
             assertEquals(1, updated)
             val reloaded = sessions.findById(session.id!!)!!
-            assertArrayEquals(arrayOf("OAUTH2_AUTHORIZE"), reloaded.completedPurposes)
+            assertArrayEquals(arrayOf("OAUTH2_AUTHORIZE"), reloaded.completedSteps)
             assertEquals(1L, reloaded.version)
         }
 

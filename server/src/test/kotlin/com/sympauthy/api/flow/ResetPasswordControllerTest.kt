@@ -3,7 +3,7 @@ package com.sympauthy.api.flow
 import com.sympauthy.api.flow.mapper.CollectableClaimResourceMapper
 import com.sympauthy.api.flow.mapper.PasswordRuleResourceMapper
 import com.sympauthy.api.flow.resource.PasswordRuleResource
-import com.sympauthy.api.mapper.InteractiveFlowStepUriMapper
+import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.claim.manager.ClaimManager
 import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionPasswordResetManager
@@ -54,7 +54,7 @@ class ResetPasswordControllerTest {
     lateinit var collectableClaimResourceMapper: CollectableClaimResourceMapper
 
     @MockK
-    lateinit var stepUriMapper: InteractiveFlowStepUriMapper
+    lateinit var pageUriMapper: InteractiveFlowStepPageUriMapper
 
     @MockK
     lateinit var interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil
@@ -62,7 +62,7 @@ class ResetPasswordControllerTest {
     private val controller by lazy {
         ResetPasswordController(
             claimManager, passwordResetFlowManager, passwordResetManager, passwordManager, validationCodeManager,
-            collectableClaimResourceMapper, PasswordRuleResourceMapper(), stepUriMapper,
+            collectableClaimResourceMapper, PasswordRuleResourceMapper(), pageUriMapper,
             interactiveAuthFlowSessionControllerUtil
         )
     }
@@ -100,7 +100,7 @@ class ResetPasswordControllerTest {
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset(LocalDateTime.now())
         every { passwordManager.getPasswordRules() } returns
             listOf(PasswordRule.MinLength(15), PasswordRule.MaxLength(128))
-        coEvery { stepUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
+        coEvery { pageUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
 
         val result = controller.getChoiceConfiguration(StateAuthentication("encoded-state"), observedRequestOf())
 
@@ -130,12 +130,12 @@ class ResetPasswordControllerTest {
     fun `getValidationConfiguration - Publishes the configured code length beside the login`() = runTest {
         givenTheStepAnswered<Validation>()
         every { session.userId } returns null
-        every { session.purposes } returns emptyList()
+        every { session.steps } returns emptyList()
         val passwordReset = reset(codeProvenDate = null)
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns passwordReset
         every { passwordResetFlowManager.getResendDate(passwordReset) } returns null
         every { validationCodeManager.validationCodeLength } returns 8
-        coEvery { stepUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
+        coEvery { pageUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
 
         val result = controller.getValidationConfiguration(StateAuthentication("encoded-state"), observedRequestOf())
 

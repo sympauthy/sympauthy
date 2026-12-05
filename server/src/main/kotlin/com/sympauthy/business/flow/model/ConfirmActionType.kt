@@ -1,7 +1,7 @@
 package com.sympauthy.business.flow.model
 
 /**
- * The machine-readable action an [InteractiveFlowPurpose.CONFIRM] gate asks the end-user to approve.
+ * The machine-readable action an [InteractiveFlowStep.CONFIRM] gate asks the end-user to approve.
  *
  * Exposed to the custom confirmation UI (via the confirm flow controller) so it can render the localized copy
  * describing what the end-user is about to approve. Stored on the session's attached confirm record

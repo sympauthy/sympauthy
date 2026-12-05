@@ -3,7 +3,7 @@ package com.sympauthy.business.flow.link.manager
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowSessionLinkProvider
 import com.sympauthy.business.flow.model.InteractiveFlowSessionProvider
-import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.flow.provider.manager.InteractiveFlowSessionProviderManager
@@ -25,7 +25,7 @@ import org.junit.jupiter.api.extension.ExtendWith
 import java.util.*
 
 @ExtendWith(MockKExtension::class)
-class LinkProviderInteractiveFlowPurposeHandlerTest {
+class LinkProviderInteractiveFlowStepHandlerTest {
 
     @MockK
     lateinit var linkProviderManager: InteractiveFlowSessionLinkProviderManager
@@ -37,7 +37,7 @@ class LinkProviderInteractiveFlowPurposeHandlerTest {
     lateinit var providerManager: InteractiveFlowSessionProviderManager
 
     @InjectMockKs
-    lateinit var handler: LinkProviderInteractiveFlowPurposeHandler
+    lateinit var handler: LinkProviderInteractiveFlowStepHandler
 
     private fun session(userId: UUID): OnGoingInteractiveFlowSession {
         val sessionId = UUID.randomUUID()
@@ -54,20 +54,20 @@ class LinkProviderInteractiveFlowPurposeHandlerTest {
     }
 
     @Test
-    fun `nextStepOrNull - Drives to the target provider authorization when not yet linked`() = runTest {
+    fun `nextPageOrNull - Drives to the target provider authorization when not yet linked`() = runTest {
         val userId = UUID.randomUUID()
         val session = session(userId)
         coEvery { linkProviderManager.fetchLinkProviderOrNull(session) } returns
             InteractiveFlowSessionLinkProvider(sessionId = session.id, providerId = "target-provider")
         coEvery { providerClaimsManager.findByUserIdAndProviderIdOrNull(userId, "target-provider") } returns null
 
-        val step = handler.nextStepOrNull(session)
+        val step = handler.nextPageOrNull(session)
 
-        assertEquals(InteractiveFlowStep.AuthorizeProvider("target-provider"), step)
+        assertEquals(InteractiveFlowStepPage.AuthorizeProvider("target-provider"), step)
     }
 
     @Test
-    fun `nextStepOrNull - Resolves once the target provider is linked to the session user`() = runTest {
+    fun `nextPageOrNull - Resolves once the target provider is linked to the session user`() = runTest {
         val userId = UUID.randomUUID()
         val session = session(userId)
         coEvery { linkProviderManager.fetchLinkProviderOrNull(session) } returns
@@ -75,17 +75,17 @@ class LinkProviderInteractiveFlowPurposeHandlerTest {
         coEvery { providerClaimsManager.findByUserIdAndProviderIdOrNull(userId, "target-provider") } returns
             mockk<ProviderUserInfo>()
 
-        assertNull(handler.nextStepOrNull(session))
+        assertNull(handler.nextPageOrNull(session))
     }
 
     @Test
-    fun `nextStepOrNull - Asks for nothing while the session has no user`() = runTest {
+    fun `nextPageOrNull - Asks for nothing while the session has no user`() = runTest {
         val session = sessionWithoutUser()
         every { session.userId } returns null
         coEvery { linkProviderManager.fetchLinkProviderOrNull(session) } returns
             InteractiveFlowSessionLinkProvider(sessionId = session.id, providerId = "target-provider")
 
-        assertNull(handler.nextStepOrNull(session))
+        assertNull(handler.nextPageOrNull(session))
         coVerify(exactly = 0) { providerClaimsManager.findByUserIdAndProviderIdOrNull(any(), any()) }
     }
 

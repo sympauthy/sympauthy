@@ -10,7 +10,7 @@ import java.util.UUID
  * A credential the end-user of an interactive flow session presented, once verified, and what it verified.
  *
  * Verifying binds nothing on the session, creates no account and refreshes none: what a credential does to the
- * session is the current purpose's, as `docs/design/interactive-flow.md` describes.
+ * session is the current step's, as `docs/design/interactive-flow.md` describes.
  */
 sealed interface VerifiedCredential {
 

@@ -31,7 +31,7 @@ import kotlin.jvm.optionals.getOrNull
  * Establishes the end-user of an authorization, for its sign-in or its sign-up, from a provider identity whose
  * subject is not yet linked to any account: it enforces the sign-up rules, creates the [User] with the configured
  * identifier claims, and applies the claims any invitation carries. Where `auth.user-merging-enabled` is set and
- * those claims identify an existing account, it creates nothing and puts in front of every purpose of the session
+ * those claims identify an existing account, it creates nothing and puts in front of every step of the session
  * the gates that make the end-user prove that account before the provider is linked to it.
  */
 @Singleton

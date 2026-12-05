@@ -6,9 +6,9 @@ import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.model.AuthorizationFlow
 import com.sympauthy.business.flow.model.ConfirmActionType
 import com.sympauthy.business.flow.model.InteractiveFlowHandBack
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
-import com.sympauthy.business.flow.model.InteractiveFlowRedirectType
 import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowRedirectType
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.mfa.manager.TotpManager
 import com.sympauthy.business.mfa.model.MfaMethodType
@@ -79,8 +79,8 @@ class InteractiveFlowSessionMfaEnrollmentManagerTest {
         val withUser = mockk<OnGoingInteractiveFlowSession>()
         coEvery {
             sessionManager.newSession(
-                purposes = listOf(InteractiveFlowPurpose.CONFIRM, InteractiveFlowPurpose.MFA_ENROLLMENT),
-                initiatingPurpose = InteractiveFlowPurpose.MFA_ENROLLMENT,
+                steps = listOf(InteractiveFlowStep.CONFIRM, InteractiveFlowStep.MFA_ENROLLMENT),
+                initiatingStep = InteractiveFlowStep.MFA_ENROLLMENT,
                 initiatingClientId = clientId,
                 flow = flow,
                 handBack = InteractiveFlowHandBack(returnUri, InteractiveFlowRedirectType.PLAIN, "xyz"),
@@ -107,8 +107,8 @@ class InteractiveFlowSessionMfaEnrollmentManagerTest {
         val withUser = mockk<OnGoingInteractiveFlowSession>()
         coEvery {
             sessionManager.newSession(
-                purposes = listOf(InteractiveFlowPurpose.CONFIRM, InteractiveFlowPurpose.MFA_ENROLLMENT),
-                initiatingPurpose = InteractiveFlowPurpose.MFA_ENROLLMENT,
+                steps = listOf(InteractiveFlowStep.CONFIRM, InteractiveFlowStep.MFA_ENROLLMENT),
+                initiatingStep = InteractiveFlowStep.MFA_ENROLLMENT,
                 initiatingClientId = clientId,
                 flow = flow,
                 handBack = InteractiveFlowHandBack(returnUri, InteractiveFlowRedirectType.PLAIN),
@@ -158,8 +158,8 @@ class InteractiveFlowSessionMfaEnrollmentManagerTest {
             val withUser = mockk<OnGoingInteractiveFlowSession>()
             coEvery {
                 sessionManager.newSession(
-                    purposes = listOf(InteractiveFlowPurpose.CONFIRM, InteractiveFlowPurpose.MFA_ENROLLMENT),
-                    initiatingPurpose = InteractiveFlowPurpose.MFA_ENROLLMENT,
+                    steps = listOf(InteractiveFlowStep.CONFIRM, InteractiveFlowStep.MFA_ENROLLMENT),
+                    initiatingStep = InteractiveFlowStep.MFA_ENROLLMENT,
                     initiatingClientId = null,
                     flow = flow,
                     handBack = InteractiveFlowHandBack(returnUri, InteractiveFlowRedirectType.PLAIN),
@@ -179,14 +179,14 @@ class InteractiveFlowSessionMfaEnrollmentManagerTest {
     @Test
     fun `getEnrollmentRoutingResult - optional and not standalone - offers TOTP enrollment with skip`() = runTest {
         val manager = managerWith(optionalMfa)
-        every { session.initiatingPurpose } returns InteractiveFlowPurpose.OAUTH2_AUTHORIZE
+        every { session.initiatingStep } returns InteractiveFlowStep.OAUTH2_AUTHORIZE
 
         val result = manager.getEnrollmentRoutingResult(session)
 
         assertEquals(
             MfaMethodSelection(
                 methods = listOf(
-                    AvailableMfaMethod(type = MfaMethodType.TOTP, step = InteractiveFlowStep.MfaTotpEnroll)
+                    AvailableMfaMethod(type = MfaMethodType.TOTP, step = InteractiveFlowStepPage.MfaTotpEnroll)
                 ),
                 skippable = true
             ),
@@ -200,17 +200,17 @@ class InteractiveFlowSessionMfaEnrollmentManagerTest {
 
         val result = manager.getEnrollmentRoutingResult(session)
 
-        assertEquals(MfaAutoRedirect(InteractiveFlowStep.MfaTotpEnroll), result)
+        assertEquals(MfaAutoRedirect(InteractiveFlowStepPage.MfaTotpEnroll), result)
     }
 
     @Test
     fun `getEnrollmentRoutingResult - standalone - auto-redirects to TOTP enrollment`() = runTest {
         val manager = managerWith(optionalMfa)
-        every { session.initiatingPurpose } returns InteractiveFlowPurpose.MFA_ENROLLMENT
+        every { session.initiatingStep } returns InteractiveFlowStep.MFA_ENROLLMENT
 
         val result = manager.getEnrollmentRoutingResult(session)
 
-        assertEquals(MfaAutoRedirect(InteractiveFlowStep.MfaTotpEnroll), result)
+        assertEquals(MfaAutoRedirect(InteractiveFlowStepPage.MfaTotpEnroll), result)
     }
 
     @Test
@@ -223,7 +223,7 @@ class InteractiveFlowSessionMfaEnrollmentManagerTest {
     @Test
     fun `isEnrollmentSkippable - false for a standalone enrollment`() = runTest {
         val manager = managerWith(optionalMfa)
-        every { session.initiatingPurpose } returns InteractiveFlowPurpose.MFA_ENROLLMENT
+        every { session.initiatingStep } returns InteractiveFlowStep.MFA_ENROLLMENT
 
         assertFalse(manager.isEnrollmentSkippable(session))
     }
@@ -231,7 +231,7 @@ class InteractiveFlowSessionMfaEnrollmentManagerTest {
     @Test
     fun `isEnrollmentSkippable - true when optional and not standalone`() = runTest {
         val manager = managerWith(optionalMfa)
-        every { session.initiatingPurpose } returns InteractiveFlowPurpose.OAUTH2_AUTHORIZE
+        every { session.initiatingStep } returns InteractiveFlowStep.OAUTH2_AUTHORIZE
 
         assertTrue(manager.isEnrollmentSkippable(session))
     }
@@ -241,7 +241,7 @@ class InteractiveFlowSessionMfaEnrollmentManagerTest {
         val manager = managerWith(optionalMfa)
         val updatedSession = mockk<OnGoingInteractiveFlowSession>()
 
-        every { session.initiatingPurpose } returns InteractiveFlowPurpose.OAUTH2_AUTHORIZE
+        every { session.initiatingStep } returns InteractiveFlowStep.OAUTH2_AUTHORIZE
         every { session.userId } returns userId
         coEvery { totpManager.findConfirmedEnrollments(userId) } returns emptyList()
         coEvery { sessionManager.setMfaPassed(session) } returns updatedSession
@@ -263,7 +263,7 @@ class InteractiveFlowSessionMfaEnrollmentManagerTest {
     @Test
     fun `skipMfa - Throws for a standalone enrollment`() = runTest {
         val manager = managerWith(optionalMfa)
-        every { session.initiatingPurpose } returns InteractiveFlowPurpose.MFA_ENROLLMENT
+        every { session.initiatingStep } returns InteractiveFlowStep.MFA_ENROLLMENT
 
         val exception = assertThrows<BusinessException> { manager.skipMfa(session) }
 
@@ -276,7 +276,7 @@ class InteractiveFlowSessionMfaEnrollmentManagerTest {
     fun `skipMfa - Throws when optional but user is enrolled`() = runTest {
         val manager = managerWith(optionalMfa)
 
-        every { session.initiatingPurpose } returns InteractiveFlowPurpose.OAUTH2_AUTHORIZE
+        every { session.initiatingStep } returns InteractiveFlowStep.OAUTH2_AUTHORIZE
         every { session.userId } returns userId
         coEvery { totpManager.findConfirmedEnrollments(userId) } returns listOf(mockk())
 

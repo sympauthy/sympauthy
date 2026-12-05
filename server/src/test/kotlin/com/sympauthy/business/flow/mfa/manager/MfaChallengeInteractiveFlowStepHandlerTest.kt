@@ -1,7 +1,7 @@
 package com.sympauthy.business.flow.mfa.manager
 
-import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
-import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.CancelledInteractiveFlowSession
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.mfa.manager.TotpManager
@@ -22,30 +22,30 @@ import java.time.LocalDateTime
 import java.util.*
 
 @ExtendWith(MockKExtension::class)
-class MfaEnrollmentInteractiveFlowPurposeHandlerTest {
+class MfaChallengeInteractiveFlowStepHandlerTest {
 
     @MockK
     lateinit var totpManager: TotpManager
 
     @InjectMockKs
-    lateinit var handler: MfaEnrollmentInteractiveFlowPurposeHandler
+    lateinit var handler: MfaChallengeInteractiveFlowStepHandler
 
     @Test
-    fun `nextStepOrNull - Returns MfaSelectionForEnrollment when MFA not yet passed`() = runTest {
+    fun `nextPageOrNull - Returns MfaSelectionForChallenge when MFA not yet passed`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns false }
 
-        assertEquals(InteractiveFlowStep.MfaSelectionForEnrollment, handler.nextStepOrNull(session))
+        assertEquals(InteractiveFlowStepPage.MfaSelectionForChallenge, handler.nextPageOrNull(session))
     }
 
     @Test
-    fun `nextStepOrNull - Returns null once MFA passed`() = runTest {
+    fun `nextPageOrNull - Returns null once MFA passed`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns true }
 
-        assertNull(handler.nextStepOrNull(session))
+        assertNull(handler.nextPageOrNull(session))
     }
 
     @Test
-    fun `debugInformation - Names the enrolled method and when this session passed MFA`() = runTest {
+    fun `debugInformation - Names when MFA was passed and what there is to challenge with`() = runTest {
         val userId = UUID.randomUUID()
         val mfaPassedDate = LocalDateTime.now()
         val session = mockk<OnGoingInteractiveFlowSession> {
@@ -56,8 +56,8 @@ class MfaEnrollmentInteractiveFlowPurposeHandlerTest {
 
         assertEquals(
             listOf(
-                DebugInformation.TextList("enrolled_methods", listOf("totp")),
-                DebugInformation.Date("mfa_passed_at", mfaPassedDate)
+                DebugInformation.Date("mfa_passed_at", mfaPassedDate),
+                DebugInformation.TextList("challengeable_methods", listOf("totp"))
             ),
             handler.debugInformation(session)
         )
@@ -75,7 +75,7 @@ class MfaEnrollmentInteractiveFlowPurposeHandlerTest {
 
             val information = handler.debugInformation(session)
 
-            assertEquals(emptyList<String>(), information.first { it.code == "enrolled_methods" }.value)
+            assertEquals(emptyList<String>(), information.first { it.code == "challengeable_methods" }.value)
         }
 
     @Test
@@ -87,15 +87,17 @@ class MfaEnrollmentInteractiveFlowPurposeHandlerTest {
 
         val information = handler.debugInformation(session)
 
-        assertEquals(listOf("enrolled_methods", "mfa_passed_at"), information.map { it.code })
+        assertEquals(listOf("mfa_passed_at", "challengeable_methods"), information.map { it.code })
         assertTrue(information.all { it.value == null })
     }
 
     @Test
     fun `debugInformation - Answers for a session that reached a terminal status`() = runTest {
-        val information = handler.debugInformation(mockk<FailedInteractiveFlowSession>())
+        val cancelled = mockk<CancelledInteractiveFlowSession> { every { userId } returns null }
 
-        assertEquals(listOf("enrolled_methods", "mfa_passed_at"), information.map { it.code })
+        val information = handler.debugInformation(cancelled)
+
+        assertEquals(listOf("mfa_passed_at", "challengeable_methods"), information.map { it.code })
         assertTrue(information.all { it.value == null })
     }
 }

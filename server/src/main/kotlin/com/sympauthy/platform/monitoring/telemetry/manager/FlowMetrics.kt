@@ -11,7 +11,7 @@ import jakarta.inject.Singleton
  *
  * `flow_type` is the flow a session runs, and `client_id` the client it was started for where it was started for
  * a client the configuration declares. A session that expired has no duration of its own, since it would be the
- * expiry every time: it is counted once collected, under the first purpose it had not finished, which is where its
+ * expiry every time: it is counted once collected, under the first step it had not finished, which is where its
  * person stopped.
  */
 @Singleton
@@ -76,14 +76,14 @@ class FlowMetrics(
 
     /**
      * Record a session started to run [flowType], for the client [clientId] names, that expired before finishing
-     * [stalledPurpose].
+     * [stalledStep].
      */
-    fun recordExpired(flowType: String, stalledPurpose: String?, clientId: String?) {
+    fun recordExpired(flowType: String, stalledStep: String?, clientId: String?) {
         expired.add(
             1,
             Attributes.builder()
                 .put(FLOW_TYPE, flowType)
-                .putIfNotNull(STALLED_PURPOSE, stalledPurpose)
+                .putIfNotNull(STALLED_STEP, stalledStep)
                 .putIfNotNull(CLIENT_ID, clientId)
                 .build()
         )
@@ -106,7 +106,7 @@ class FlowMetrics(
         private const val INSTRUMENTATION_SCOPE = "com.sympauthy.flow"
 
         private val FLOW_TYPE = AttributeKey.stringKey("flow_type")
-        private val STALLED_PURPOSE = AttributeKey.stringKey("stalled_purpose")
+        private val STALLED_STEP = AttributeKey.stringKey("stalled_step")
 
         /**
          * From a person whose sign-in the browser completed alone to one reading their mail for a code.

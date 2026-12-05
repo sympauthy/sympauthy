@@ -16,7 +16,7 @@ import com.sympauthy.api.flow.util.FLOW_HEADER_STATE_UNAUTHORIZED_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_QUERY_STATE_UNAUTHORIZED_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_REDIRECT_RESPONSE_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_STATE_BAD_REQUEST_DESCRIPTION
-import com.sympauthy.api.mapper.InteractiveFlowStepUriMapper
+import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
@@ -28,13 +28,13 @@ import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionPasswo
 import com.sympauthy.business.flow.link.manager.InteractiveFlowSessionLinkProviderManager
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowCurrentStep
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
-import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowSession
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
 import com.sympauthy.business.flow.model.acceptsAnyUser
-import com.sympauthy.business.flow.model.establishingPurposeOrNull
+import com.sympauthy.business.flow.model.establishingStepOrNull
 import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import com.sympauthy.business.provider.manager.ProviderManager
@@ -73,7 +73,7 @@ class SignInController(
     @Inject private val interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager,
     @Inject private val linkProviderManager: InteractiveFlowSessionLinkProviderManager,
     @Inject private val userManager: UserManager,
-    @Inject private val stepUriMapper: InteractiveFlowStepUriMapper,
+    @Inject private val pageUriMapper: InteractiveFlowStepPageUriMapper,
     @Inject private val collectableClaimResourceMapper: CollectableClaimResourceMapper,
     @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil,
     @Inject private val uncheckedUrlsConfig: UrlsConfig
@@ -126,18 +126,18 @@ class SignInController(
      *
      * Otherwise it is served as a sign-in presents it while the [session] may still take any account, unless the
      * session establishes its account by signing up and the flow has a sign-up page, which serves it instead. The
-     * predicate mirrors [com.sympauthy.business.flow.auth.manager.SignInInteractiveFlowPurposeHandler] and
-     * [com.sympauthy.business.flow.auth.manager.SignUpInteractiveFlowPurposeHandler], with the sign-up step
+     * predicate mirrors [com.sympauthy.business.flow.auth.manager.SignInInteractiveFlowStepHandler] and
+     * [com.sympauthy.business.flow.auth.manager.SignUpInteractiveFlowStepHandler], with the sign-up step
      * mapped to this page where the flow has no sign-up page, so a not-applicable step never redirects to itself.
      */
     private fun servedSignInOrNull(
         session: OnGoingInteractiveFlowSession,
         flow: InteractiveFlow,
         current: InteractiveFlowCurrentStep?
-    ): InteractiveFlowStep.SignIn? {
-        (current?.step as? InteractiveFlowStep.SignIn)?.let { return it }
+    ): InteractiveFlowStepPage.SignIn? {
+        (current?.page as? InteractiveFlowStepPage.SignIn)?.let { return it }
         if (!session.acceptsAnyUser) return null
-        val signUpServedElsewhere = session.establishingPurposeOrNull == InteractiveFlowPurpose.SIGN_UP &&
+        val signUpServedElsewhere = session.establishingStepOrNull == InteractiveFlowStep.SIGN_UP &&
                 flow.signUpUri != null
         return if (signUpServedElsewhere) null else SIGN_IN_ANY_ACCOUNT
     }
@@ -145,7 +145,7 @@ class SignInController(
     private suspend fun buildSignInConfiguration(
         session: OnGoingInteractiveFlowSession,
         flow: InteractiveFlow,
-        signIn: InteractiveFlowStep.SignIn,
+        signIn: InteractiveFlowStepPage.SignIn,
         locale: Locale,
         state: String?
     ): SignInFlowResource {
@@ -182,11 +182,11 @@ class SignInController(
             signIn.signUpAllowed &&
             interactiveAuthFlowSessionManager.isSignUpAllowed(session) && flow.signUpUri != null
         ) {
-            stepUriMapper.getSignUpRedirectUri(session, flow)?.toString()
+            pageUriMapper.getSignUpRedirectUri(session, flow)?.toString()
         } else null
 
         val resetPasswordRedirectUrl = if (signIn.passwordResetAllowed && passwordResetManager.isOffered(flow)) {
-            stepUriMapper.getResetPasswordRedirectUriOrNull(session, flow)?.toString()
+            pageUriMapper.getResetPasswordRedirectUriOrNull(session, flow)?.toString()
         } else null
 
         // A re-authenticating account with no offerable method (no password set, its providers disabled or
@@ -205,20 +205,20 @@ class SignInController(
             linkProvider = reauthUser?.let { getLinkProviderOrNull(session, enabledProviders) },
             signUpRedirectUrl = signUpRedirectUrl,
             resetPasswordRedirectUrl = resetPasswordRedirectUrl,
-            cancelUrl = stepUriMapper.getCancelUriOrNull(session, state)?.toString()
+            cancelUrl = pageUriMapper.getCancelUriOrNull(session, state)?.toString()
         )
     }
 
     /**
-     * The provider a [InteractiveFlowPurpose.LINK_PROVIDER] still ahead in [session] will link, among
+     * The provider a [InteractiveFlowStep.LINK_PROVIDER] still ahead in [session] will link, among
      * [enabledProviders], or null where none is ahead or it names a provider no longer enabled.
      */
     private suspend fun getLinkProviderOrNull(
         session: OnGoingInteractiveFlowSession,
         enabledProviders: List<EnabledProvider>
     ): LinkProviderReferenceResource? {
-        if (InteractiveFlowPurpose.LINK_PROVIDER !in session.purposes ||
-            InteractiveFlowPurpose.LINK_PROVIDER in session.completedPurposes
+        if (InteractiveFlowStep.LINK_PROVIDER !in session.steps ||
+            InteractiveFlowStep.LINK_PROVIDER in session.completedSteps
         ) return null
         val providerId = linkProviderManager.fetchLinkProviderOrNull(session)?.providerId ?: return null
         return enabledProviders.firstOrNull { it.id == providerId }
@@ -234,7 +234,7 @@ class SignInController(
             FLOW_PROVIDER_ENDPOINTS + FLOW_PROVIDER_AUTHORIZE_ENDPOINT,
             "providerId" to provider.id
         )
-        val authorizeUrl = stepUriMapper.appendState(session, authorizeUri)
+        val authorizeUrl = pageUriMapper.appendState(session, authorizeUri)
         return ProviderResource(
             id = provider.id,
             name = provider.name,

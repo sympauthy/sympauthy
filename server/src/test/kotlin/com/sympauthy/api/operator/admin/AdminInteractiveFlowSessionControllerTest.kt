@@ -22,7 +22,7 @@ import com.sympauthy.business.collection.model.Page
 import com.sympauthy.business.collection.model.PageParams
 import com.sympauthy.business.collection.model.enumFieldValues
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowSessionSecurityContext
 import com.sympauthy.platform.util.DEFAULT_LOCALE
@@ -77,11 +77,11 @@ class AdminInteractiveFlowSessionControllerTest {
     )
 
     private val purposeField = CollectionField(
-        name = "purpose",
+        name = "step",
         type = CollectionFieldType.ENUM,
-        key = "fields.interactive_flow_purpose",
+        key = "fields.interactive_flow_step",
         operators = setOf(CollectionOperator.EQ),
-        values = enumFieldValues<InteractiveFlowPurpose>("fields.interactive_flow_purpose"),
+        values = enumFieldValues<InteractiveFlowStep>("fields.interactive_flow_step"),
         sortable = true
     )
 
@@ -121,16 +121,16 @@ class AdminInteractiveFlowSessionControllerTest {
         } returns Page(items = emptyList(), page = 0, size = 20, total = 0)
 
         val result = controller.listInteractiveFlowSessions(
-            collectionRequest("client=web-app&purpose=oauth2_authorize"),
-            null, null, "-purpose", "203.0.113."
+            collectionRequest("client=web-app&step=oauth2_authorize"),
+            null, null, "-step", "203.0.113."
         )
 
         assertEquals(0, result.total)
         assertEquals(
-            listOf("client" to listOf("web-app"), "purpose" to listOf("oauth2_authorize")),
+            listOf("client" to listOf("web-app"), "step" to listOf("oauth2_authorize")),
             criteria.captured.filters.map { it.field.name to it.values }
         )
-        assertEquals("-purpose", criteria.captured.sort.single().spelling)
+        assertEquals("-step", criteria.captured.sort.single().spelling)
         assertEquals("203.0.113.", criteria.captured.query)
     }
 
@@ -149,11 +149,11 @@ class AdminInteractiveFlowSessionControllerTest {
     }
 
     @Test
-    fun `listInteractiveFlowSessions - Refuse a purpose the set does not hold`() = runTest {
+    fun `listInteractiveFlowSessions - Refuse a step the set does not hold`() = runTest {
         coEvery { sessionCollectionManager.capabilities() } returns capabilities
 
         val exception = assertThrows<LocalizedHttpException> {
-            controller.listInteractiveFlowSessions(collectionRequest("purpose=sign_in"), null, null, null, null)
+            controller.listInteractiveFlowSessions(collectionRequest("step=sign_in"), null, null, null, null)
         }
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.status)

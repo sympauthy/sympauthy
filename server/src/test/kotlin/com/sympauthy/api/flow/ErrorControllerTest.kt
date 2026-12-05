@@ -2,7 +2,7 @@ package com.sympauthy.api.flow
 
 import com.sympauthy.api.flow.mapper.FlowErrorResourceMapper
 import com.sympauthy.api.flow.resource.FlowErrorResource
-import com.sympauthy.api.mapper.InteractiveFlowStepUriMapper
+import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.businessExceptionOf
@@ -33,10 +33,10 @@ class ErrorControllerTest {
     lateinit var flowErrorResourceMapper: FlowErrorResourceMapper
 
     @MockK
-    lateinit var stepUriMapper: InteractiveFlowStepUriMapper
+    lateinit var pageUriMapper: InteractiveFlowStepPageUriMapper
 
     private val controller by lazy {
-        ErrorController(interactiveAuthFlowSessionControllerUtil, flowErrorResourceMapper, stepUriMapper)
+        ErrorController(interactiveAuthFlowSessionControllerUtil, flowErrorResourceMapper, pageUriMapper)
     }
 
     private val observed = observedRequestOf()
@@ -57,7 +57,7 @@ class ErrorControllerTest {
             arg<suspend (BusinessException, InteractiveFlowSession?) -> FlowErrorResource>(2)(failure, session)
         }
         val cancelUri = URI.create("https://auth.example.com/api/v1/flow/cancel?state=encoded-state")
-        coEvery { stepUriMapper.getCancelUriOrNull(session, "encoded-state") } returns cancelUri
+        coEvery { pageUriMapper.getCancelUriOrNull(session, "encoded-state") } returns cancelUri
         every { flowErrorResourceMapper.toResource(failure, Locale.FRANCE, cancelUri.toString()) } returns
             FlowErrorResource(errorCode = "flow.web.invalid_flow", cancelUrl = cancelUri.toString())
 

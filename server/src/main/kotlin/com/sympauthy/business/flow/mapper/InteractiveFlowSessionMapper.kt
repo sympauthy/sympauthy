@@ -6,7 +6,7 @@ import com.sympauthy.business.flow.model.CancelledInteractiveFlowSession
 import com.sympauthy.business.flow.model.CompletedInteractiveFlowSession
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowHandBack
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowRedirectType
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowSessionStatus
@@ -41,7 +41,7 @@ class InteractiveFlowSessionMapper {
     fun toOnGoingInteractiveFlowSession(entity: InteractiveFlowSessionEntity): OnGoingInteractiveFlowSession {
         return OnGoingInteractiveFlowSession(
             id = entity.id ?: throw invalidBusinessException("id"),
-            purposes = purposes(entity.purposes, "purposes"),
+            steps = steps(entity.steps, "steps"),
             flowType = flowType(entity),
             initiatingClientId = entity.initiatingClientId,
             uiLocales = entity.uiLocales.toList(),
@@ -53,7 +53,7 @@ class InteractiveFlowSessionMapper {
             version = entity.version,
             userId = entity.userId,
             signedUp = entity.signedUp,
-            completedPurposes = purposes(entity.completedPurposes, "completedPurposes"),
+            completedSteps = steps(entity.completedSteps, "completedSteps"),
             mfaPassedDate = entity.mfaPassedDate,
         )
     }
@@ -61,7 +61,7 @@ class InteractiveFlowSessionMapper {
     fun toCompletedInteractiveFlowSession(entity: InteractiveFlowSessionEntity): CompletedInteractiveFlowSession {
         return CompletedInteractiveFlowSession(
             id = entity.id ?: throw invalidBusinessException("id"),
-            purposes = purposes(entity.purposes, "purposes"),
+            steps = steps(entity.steps, "steps"),
             flowType = flowType(entity),
             initiatingClientId = entity.initiatingClientId,
             uiLocales = entity.uiLocales.toList(),
@@ -72,7 +72,7 @@ class InteractiveFlowSessionMapper {
             sessionDate = entity.sessionDate,
             userId = entity.userId ?: throw invalidBusinessException("userId"),
             signedUp = entity.signedUp,
-            completedPurposes = purposes(entity.completedPurposes, "completedPurposes"),
+            completedSteps = steps(entity.completedSteps, "completedSteps"),
             mfaPassedDate = entity.mfaPassedDate,
             completeDate = entity.completeDate ?: throw invalidBusinessException("completeDate"),
         )
@@ -81,7 +81,7 @@ class InteractiveFlowSessionMapper {
     fun toCancelledInteractiveFlowSession(entity: InteractiveFlowSessionEntity): CancelledInteractiveFlowSession {
         return CancelledInteractiveFlowSession(
             id = entity.id ?: throw invalidBusinessException("id"),
-            purposes = purposes(entity.purposes, "purposes"),
+            steps = steps(entity.steps, "steps"),
             flowType = flowType(entity),
             initiatingClientId = entity.initiatingClientId,
             uiLocales = entity.uiLocales.toList(),
@@ -97,7 +97,7 @@ class InteractiveFlowSessionMapper {
     fun toFailedInteractiveFlowSession(entity: InteractiveFlowSessionEntity): FailedInteractiveFlowSession {
         return FailedInteractiveFlowSession(
             id = entity.id ?: throw invalidBusinessException("id"),
-            purposes = purposes(entity.purposes, "purposes"),
+            steps = steps(entity.steps, "steps"),
             flowType = flowType(entity),
             initiatingClientId = entity.initiatingClientId,
             uiLocales = entity.uiLocales.toList(),
@@ -116,7 +116,7 @@ class InteractiveFlowSessionMapper {
         val expired = interactiveFlowSessionExpiredExceptionOf(entity.expirationDate)
         return FailedInteractiveFlowSession(
             id = entity.id ?: throw invalidBusinessException("id"),
-            purposes = purposes(entity.purposes, "purposes"),
+            steps = steps(entity.steps, "steps"),
             flowType = flowType(entity),
             initiatingClientId = entity.initiatingClientId,
             uiLocales = entity.uiLocales.toList(),
@@ -162,8 +162,8 @@ class InteractiveFlowSessionMapper {
      * project it.
      *
      * [InteractiveFlowSessionStatus.EXPIRED] maps to an [OnGoingInteractiveFlowSession]: an abandoned session
-     * still carries its user, its completed purposes and the date it started, and a reader asking which
-     * purpose it stalled on is asking about exactly that session. Handing it over as a
+     * still carries its user, its completed steps and the date it started, and a reader asking which
+     * step it stalled on is asking about exactly that session. Handing it over as a
      * [FailedInteractiveFlowSession] instead would drop all three.
      */
     fun toInteractiveFlowSessionAs(
@@ -189,32 +189,32 @@ class InteractiveFlowSessionMapper {
     fun toFlowType(entity: InteractiveFlowSessionEntity): InteractiveFlowType = flowType(entity)
 
     /**
-     * The purposes the session [entity] carries, read from its own column, in the order it carries them.
+     * The steps the session [entity] carries, read from its own column, in the order it carries them.
      */
-    fun toPurposes(entity: InteractiveFlowSessionEntity): List<InteractiveFlowPurpose> =
-        purposes(entity.purposes, "purposes")
+    fun toSteps(entity: InteractiveFlowSessionEntity): List<InteractiveFlowStep> =
+        steps(entity.steps, "steps")
 
     /**
-     * The purposes the session [entity] has resolved, read from its own column.
+     * The steps the session [entity] has resolved, read from its own column.
      *
      * For a reader that has to answer for any status: [CancelledInteractiveFlowSession] and
-     * [FailedInteractiveFlowSession] carry no completed-purpose list, and a session in either state is one
+     * [FailedInteractiveFlowSession] carry no completed-step list, and a session in either state is one
      * somebody is asking how far it got.
      */
-    fun toCompletedPurposes(entity: InteractiveFlowSessionEntity): List<InteractiveFlowPurpose> =
-        purposes(entity.completedPurposes, "completedPurposes")
+    fun toCompletedSteps(entity: InteractiveFlowSessionEntity): List<InteractiveFlowStep> =
+        steps(entity.completedSteps, "completedSteps")
 
     /**
-     * The purposes the column [property] holds, one per element of [purposes].
+     * The steps the column [property] holds, one per element of [steps].
      */
-    private fun purposes(purposes: Array<String>, property: String) = purposes.map { purpose(it, property) }
+    private fun steps(steps: Array<String>, property: String) = steps.map { step(it, property) }
 
     /**
-     * The purpose [purpose] names, refusing the column [property] where it names none.
+     * The step [step] names, refusing the column [property] where it names none.
      */
-    private fun purpose(purpose: String, property: String): InteractiveFlowPurpose {
+    private fun step(step: String, property: String): InteractiveFlowStep {
         return try {
-            InteractiveFlowPurpose.valueOf(purpose)
+            InteractiveFlowStep.valueOf(step)
         } catch (e: IllegalArgumentException) {
             throw invalidBusinessException(property, e)
         }

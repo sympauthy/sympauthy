@@ -20,7 +20,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowSessionStatus.COMPLETED
 import com.sympauthy.business.flow.model.InteractiveFlowSessionStatus.EXPIRED
 import com.sympauthy.business.flow.model.InteractiveFlowSessionStatus.FAILED
 import com.sympauthy.business.flow.model.InteractiveFlowSessionStatus.ONGOING
-import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.ResetPasswordPages
 import com.sympauthy.business.flow.model.status
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
@@ -37,7 +37,7 @@ import jakarta.inject.Singleton
 import java.net.URI
 
 /**
- * Web transport of the interactive flow: maps an abstract [InteractiveFlowStep] produced by the flow's purpose
+ * Web transport of the interactive flow: maps an abstract [InteractiveFlowStepPage] produced by the flow's step
  * handler to the concrete [URI] where the end-user must be redirected, using the flow's configured page
  * URIs ([InteractiveFlow]).
  *
@@ -45,7 +45,7 @@ import java.net.URI
  * on URLs) would provide its own mapper.
  */
 @Singleton
-class InteractiveFlowStepUriMapper(
+class InteractiveFlowStepPageUriMapper(
     @Inject private val sessionManager: InteractiveFlowSessionManager,
     @Inject private val oauth2Manager: InteractiveFlowSessionOAuth2Manager,
     @Inject private val authorizationCodeManager: AuthorizationCodeManager,
@@ -59,52 +59,52 @@ class InteractiveFlowStepUriMapper(
     suspend fun toRedirectUri(
         session: InteractiveFlowSession,
         flow: InteractiveFlow,
-        step: InteractiveFlowStep
-    ): URI = when (step) {
-        is InteractiveFlowStep.SignIn -> appendState(session, flow.signInUri)
+        page: InteractiveFlowStepPage
+    ): URI = when (page) {
+        is InteractiveFlowStepPage.SignIn -> appendState(session, flow.signInUri)
         // Fall back to the sign-in page when the flow configures no sign-up page (web transport concern).
-        InteractiveFlowStep.SignUp -> appendState(session, flow.signUpUri ?: flow.signInUri)
-        InteractiveFlowStep.MfaSelectionForEnrollment -> appendState(
+        InteractiveFlowStepPage.SignUp -> appendState(session, flow.signUpUri ?: flow.signInUri)
+        InteractiveFlowStepPage.MfaSelectionForEnrollment -> appendState(
             session,
             flow.mfaSelectionForEnrollmentUri
                 ?: throw internalBusinessExceptionOf("flow.mfa.selection_for_enrollment_uri.missing")
         )
-        InteractiveFlowStep.MfaSelectionForChallenge -> appendState(
+        InteractiveFlowStepPage.MfaSelectionForChallenge -> appendState(
             session,
             flow.mfaSelectionForChallengeUri
                 ?: throw internalBusinessExceptionOf("flow.mfa.selection_for_challenge_uri.missing")
         )
-        InteractiveFlowStep.MfaTotpEnroll -> appendState(
+        InteractiveFlowStepPage.MfaTotpEnroll -> appendState(
             session,
             flow.mfaTotpEnrollUri ?: throw internalBusinessExceptionOf("flow.mfa.totp.enroll_uri.missing")
         )
-        InteractiveFlowStep.MfaTotpChallenge -> appendState(
+        InteractiveFlowStepPage.MfaTotpChallenge -> appendState(
             session,
             flow.mfaTotpChallengeUri ?: throw internalBusinessExceptionOf("flow.mfa.totp.challenge_uri.missing")
         )
-        InteractiveFlowStep.Confirm -> appendState(
+        InteractiveFlowStepPage.Confirm -> appendState(
             session,
             flow.confirmUri ?: throw internalBusinessExceptionOf("flow.confirm.uri.missing")
         )
         // Drive the browser to the target provider's authorize endpoint (which then 303s to the provider),
         // reusing the existing provider authorize/callback machinery. No configurable flow page is involved.
-        is InteractiveFlowStep.AuthorizeProvider -> appendState(
+        is InteractiveFlowStepPage.AuthorizeProvider -> appendState(
             session,
             uncheckedUrlsConfig.orThrow().getUri(
                 ProvidersController.FLOW_PROVIDER_ENDPOINTS + ProvidersController.FLOW_PROVIDER_AUTHORIZE_ENDPOINT,
-                "providerId" to step.providerId
+                "providerId" to page.providerId
             )
         )
-        InteractiveFlowStep.ResetPasswordValidate -> appendState(session, getResetPasswordPages(flow).validateUri)
-        InteractiveFlowStep.ResetPasswordChoose -> appendState(session, getResetPasswordPages(flow).chooseUri)
-        InteractiveFlowStep.CollectClaims -> appendState(session, flow.collectClaimsUri)
-        is InteractiveFlowStep.ValidateClaims -> appendState(session, buildValidateClaimsUri(flow, step.media))
-        InteractiveFlowStep.Error, InteractiveFlowStep.AlreadyCompleted -> appendState(session, flow.errorUri)
-        InteractiveFlowStep.Complete -> buildCompletionRedirectUri(
+        InteractiveFlowStepPage.ResetPasswordValidate -> appendState(session, getResetPasswordPages(flow).validateUri)
+        InteractiveFlowStepPage.ResetPasswordChoose -> appendState(session, getResetPasswordPages(flow).chooseUri)
+        InteractiveFlowStepPage.CollectClaims -> appendState(session, flow.collectClaimsUri)
+        is InteractiveFlowStepPage.ValidateClaims -> appendState(session, buildValidateClaimsUri(flow, page.media))
+        InteractiveFlowStepPage.Error, InteractiveFlowStepPage.AlreadyCompleted -> appendState(session, flow.errorUri)
+        InteractiveFlowStepPage.Complete -> buildCompletionRedirectUri(
             session as? CompletedInteractiveFlowSession
                 ?: throw internalBusinessExceptionOf("flow.redirect.unhandled_status")
         )
-        InteractiveFlowStep.Cancel -> getLeaveUriOrNull(
+        InteractiveFlowStepPage.Cancel -> getLeaveUriOrNull(
             session as? CancelledInteractiveFlowSession
                 ?: throw internalBusinessExceptionOf("flow.redirect.unhandled_status")
         ) ?: throw internalBusinessExceptionOf("flow.redirect.unhandled_status")

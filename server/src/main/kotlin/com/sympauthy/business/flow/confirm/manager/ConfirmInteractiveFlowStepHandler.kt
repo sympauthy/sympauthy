@@ -1,9 +1,9 @@
 package com.sympauthy.business.flow.confirm.manager
 
-import com.sympauthy.business.flow.manager.InteractiveFlowPurposeHandler
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
-import com.sympauthy.business.flow.model.InteractiveFlowSession
+import com.sympauthy.business.flow.manager.InteractiveFlowStepHandler
 import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowSession
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.platform.util.wireName
@@ -11,27 +11,27 @@ import jakarta.inject.Inject
 import jakarta.inject.Singleton
 
 /**
- * [InteractiveFlowPurposeHandler] for [InteractiveFlowPurpose.CONFIRM].
+ * [InteractiveFlowStepHandler] for [InteractiveFlowStep.CONFIRM].
  *
  * Gates the rest of the session on the signed-in end-user explicitly approving the action a client (or an
  * administrator) initiated on their behalf. While not approved, it presents the confirmation step
- * ([InteractiveFlowStep.Confirm]); the purpose resolves once the session's confirm record is marked confirmed
+ * ([InteractiveFlowStepPage.Confirm]); the step resolves once the session's confirm record is marked confirmed
  * (the persisted [com.sympauthy.business.flow.model.InteractiveFlowSessionConfirm.confirmed] marker).
  *
- * The purpose has no terminal effect: the approval is recorded during its step, so the engine simply marks it
+ * The step has no terminal effect: the approval is recorded during its step, so the engine simply marks it
  * complete once resolved. Cancellation (denial) is an explicit flow-API action that marks the session
  * cancelled, handled outside this handler.
  */
 @Singleton
-class ConfirmInteractiveFlowPurposeHandler(
+class ConfirmInteractiveFlowStepHandler(
     @Inject private val confirmManager: InteractiveFlowSessionConfirmManager,
-) : InteractiveFlowPurposeHandler {
+) : InteractiveFlowStepHandler {
 
-    override val purpose = InteractiveFlowPurpose.CONFIRM
+    override val step = InteractiveFlowStep.CONFIRM
 
-    override suspend fun nextStepOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStep? {
+    override suspend fun nextPageOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStepPage? {
         val confirmed = confirmManager.fetchConfirmOrNull(session)?.confirmed ?: false
-        return if (confirmed) null else InteractiveFlowStep.Confirm
+        return if (confirmed) null else InteractiveFlowStepPage.Confirm
     }
 
     /**

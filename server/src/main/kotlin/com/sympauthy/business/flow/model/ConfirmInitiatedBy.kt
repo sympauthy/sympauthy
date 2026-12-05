@@ -1,7 +1,7 @@
 package com.sympauthy.business.flow.model
 
 /**
- * Who initiated the action an [InteractiveFlowPurpose.CONFIRM] gate asks the end-user to approve.
+ * Who initiated the action an [InteractiveFlowStep.CONFIRM] gate asks the end-user to approve.
  */
 enum class ConfirmInitiatedBy {
     /**

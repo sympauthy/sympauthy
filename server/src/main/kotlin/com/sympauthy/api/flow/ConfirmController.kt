@@ -9,10 +9,10 @@ import com.sympauthy.api.flow.util.FLOW_HEADER_STATE_UNAUTHORIZED_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_QUERY_STATE_UNAUTHORIZED_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_REDIRECT_RESPONSE_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_STATE_BAD_REQUEST_DESCRIPTION
-import com.sympauthy.api.mapper.InteractiveFlowStepUriMapper
+import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.flow.confirm.manager.InteractiveFlowSessionConfirmManager
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.securitycontext.model.ObservedRequest
 import com.sympauthy.platform.util.wireName
 import com.sympauthy.security.SecurityRule.HAS_STATE
@@ -30,14 +30,14 @@ import jakarta.inject.Inject
 /**
  * Drives the confirmation step of an interactive flow: the signed-in end-user must explicitly approve an
  * action a client (or an administrator) initiated on their behalf (an
- * [com.sympauthy.business.flow.model.InteractiveFlowPurpose.CONFIRM] gate)
+ * [com.sympauthy.business.flow.model.InteractiveFlowStep.CONFIRM] gate)
  * before the rest of the flow runs. Denial is the end-user leaving the flow through the step's `cancel_url`.
  */
 @Controller("$FLOW_SURFACE/confirm")
 @Secured(HAS_STATE)
 class ConfirmController(
     @Inject private val confirmManager: InteractiveFlowSessionConfirmManager,
-    @Inject private val stepUriMapper: InteractiveFlowStepUriMapper,
+    @Inject private val pageUriMapper: InteractiveFlowStepPageUriMapper,
     @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil
 ) {
 
@@ -70,14 +70,14 @@ class ConfirmController(
                 if (confirm != null && !confirm.confirmed) {
                     // Warn the UI up front when a re-authentication step is still ahead in this session (server
                     // -computed, not hardcoded per action): true when the chain carries an unresolved
-                    // REAUTHENTICATION purpose (e.g. provider link), false otherwise (e.g. MFA enrollment).
+                    // REAUTHENTICATION step (e.g. provider link), false otherwise (e.g. MFA enrollment).
                     val requiresReauthentication =
-                        InteractiveFlowPurpose.REAUTHENTICATION in session.purposes &&
-                            InteractiveFlowPurpose.REAUTHENTICATION !in session.completedPurposes
+                        InteractiveFlowStep.REAUTHENTICATION in session.steps &&
+                            InteractiveFlowStep.REAUTHENTICATION !in session.completedSteps
                     ConfirmFlowResource(
                         action = confirm.action.wireName,
                         requiresReauthentication = requiresReauthentication,
-                        cancelUrl = stepUriMapper.getCancelUriOrNull(session, authentication.stateOrNull)?.toString()
+                        cancelUrl = pageUriMapper.getCancelUriOrNull(session, authentication.stateOrNull)?.toString()
                     )
                 } else {
                     null

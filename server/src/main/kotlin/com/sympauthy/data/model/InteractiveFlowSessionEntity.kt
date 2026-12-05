@@ -19,7 +19,7 @@ class InteractiveFlowSessionEntity(
      */
     val version: Long = 0,
 
-    val purposes: Array<String>,
+    val steps: Array<String>,
     val flowType: String,
     val sessionDate: LocalDateTime,
     val flowId: String? = null,
@@ -51,7 +51,7 @@ class InteractiveFlowSessionEntity(
      */
     val uiLocales: Array<String> = emptyArray(),
 
-    val completedPurposes: Array<String> = emptyArray(),
+    val completedSteps: Array<String> = emptyArray(),
     val completeDate: LocalDateTime? = null,
 
     val cancelDate: LocalDateTime? = null,

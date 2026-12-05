@@ -2,7 +2,7 @@ package com.sympauthy.business.flow.reauth.manager
 
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.flow.manager.InteractiveFlowCredentialApplier
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.VerifiedCredential
@@ -12,7 +12,7 @@ import jakarta.inject.Inject
 import jakarta.inject.Singleton
 
 /**
- * [InteractiveFlowCredentialApplier] for the [InteractiveFlowPurpose.REAUTHENTICATION] gate: a credential the
+ * [InteractiveFlowCredentialApplier] for the [InteractiveFlowStep.REAUTHENTICATION] gate: a credential the
  * end-user verified must be one of the account the gate names — **prove, never establish another**.
  *
  * Proving it records the proof, which signs that account in where the session has no user yet. A credential of
@@ -25,7 +25,7 @@ class ReauthenticationCredentialApplier(
     @Inject private val providerClaimsManager: ProviderClaimsManager
 ) : InteractiveFlowCredentialApplier {
 
-    override val purposes = setOf(InteractiveFlowPurpose.REAUTHENTICATION)
+    override val steps = setOf(InteractiveFlowStep.REAUTHENTICATION)
 
     /**
      * Only a provider already linked to the account the gate names may be used, so only the account's own

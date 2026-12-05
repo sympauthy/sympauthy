@@ -2,7 +2,7 @@ package com.sympauthy.api.application.client
 
 import com.sympauthy.api.application.client.resource.ClientProviderLinkInputResource
 import com.sympauthy.api.exception.LocalizedHttpException
-import com.sympauthy.api.mapper.InteractiveFlowStepUriMapper
+import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.client.manager.ClientRedirectUriManager
 import com.sympauthy.business.client.model.Client
@@ -12,7 +12,7 @@ import com.sympauthy.business.flow.link.manager.InteractiveFlowSessionLinkProvid
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.model.InteractiveFlow
-import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.InteractiveFlowStepResult
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.provider.manager.ProviderManager
@@ -65,7 +65,7 @@ class ClientProviderLinkControllerTest {
     lateinit var engine: InteractiveFlowEngine
 
     @MockK
-    lateinit var stepUriMapper: InteractiveFlowStepUriMapper
+    lateinit var pageUriMapper: InteractiveFlowStepPageUriMapper
 
     @MockK
     lateinit var sessionManager: InteractiveFlowSessionManager
@@ -112,8 +112,8 @@ class ClientProviderLinkControllerTest {
                 )
             } returns session
             coEvery { engine.advance(session) } returns
-                InteractiveFlowStepResult(steppedSession, InteractiveFlowStep.Confirm)
-            coEvery { stepUriMapper.toRedirectUri(steppedSession, flow, InteractiveFlowStep.Confirm) } returns nextUri
+                InteractiveFlowStepResult(steppedSession, InteractiveFlowStepPage.Confirm)
+            coEvery { pageUriMapper.toRedirectUri(steppedSession, flow, InteractiveFlowStepPage.Confirm) } returns nextUri
             coEvery { sessionManager.encodeState(steppedSession) } returns "encoded-state"
 
             val result = controller.startLink(

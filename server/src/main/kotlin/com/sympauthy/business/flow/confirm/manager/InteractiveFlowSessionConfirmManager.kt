@@ -14,10 +14,10 @@ import java.time.LocalDateTime
 
 /**
  * Manager in charge of the confirm parameter attached to an [InteractiveFlowSession] by an
- * [com.sympauthy.business.flow.model.InteractiveFlowPurpose.CONFIRM] gate. It provides methods to:
+ * [com.sympauthy.business.flow.model.InteractiveFlowStep.CONFIRM] gate. It provides methods to:
  * - store (upsert) what the end-user is asked to approve and who initiated it.
  * - fetch the confirm record of a session.
- * - mark the confirmation as approved (the resolved marker of the CONFIRM purpose).
+ * - mark the confirmation as approved (the resolved marker of the CONFIRM step).
  */
 @Singleton
 class InteractiveFlowSessionConfirmManager(
@@ -59,10 +59,10 @@ class InteractiveFlowSessionConfirmManager(
     }
 
     /**
-     * Mark the confirmation of [session] as approved by the end-user, resolving the CONFIRM purpose.
+     * Mark the confirmation of [session] as approved by the end-user, resolving the CONFIRM step.
      *
      * Throws an unrecoverable [com.sympauthy.business.exception.BusinessException] if the session carries no
-     * confirm record (the CONFIRM purpose was never set up).
+     * confirm record (the CONFIRM step was never set up).
      */
     suspend fun markConfirmed(session: OnGoingInteractiveFlowSession): InteractiveFlowSessionConfirm {
         val entity = confirmRepository.findBySessionId(session.id)

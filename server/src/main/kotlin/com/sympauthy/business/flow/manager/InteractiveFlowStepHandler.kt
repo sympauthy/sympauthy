@@ -1,61 +1,61 @@
 package com.sympauthy.business.flow.manager
 
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
-import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowSession
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.PreparedTerminalEffect
 import com.sympauthy.business.flow.model.DebugInformation
 
 /**
- * Owns the step logic and completion behaviour of a single [purpose] of an interactive flow session.
+ * Owns the step logic and completion behaviour of a single [step] of an interactive flow session.
  *
- * There is one implementation per [InteractiveFlowPurpose]; the one responsible for a purpose is resolved via
- * [InteractiveFlowPurposeRegistry]. A session may carry several purposes, sequenced by [InteractiveFlowEngine].
+ * There is one implementation per [InteractiveFlowStep]; the one responsible for a step is resolved via
+ * [InteractiveFlowHandlerRegistry]. A session may carry several steps, sequenced by [InteractiveFlowEngine].
  *
- * A handler only ever reads the session and describes what its purpose needs, and the engine acts on the
+ * A handler only ever reads the session and describes what its step needs, and the engine acts on the
  * answers below; why it may only answer is `docs/design/interactive-flow.md`.
  */
-interface InteractiveFlowPurposeHandler {
+interface InteractiveFlowStepHandler {
 
     /**
-     * The purpose this handler is responsible for.
+     * The step this handler is responsible for.
      */
-    val purpose: InteractiveFlowPurpose
+    val step: InteractiveFlowStep
 
     /**
-     * The next step this purpose requires the end-user to go through on the ongoing [session], or null once
-     * every step it requires is satisfied (the purpose is resolved).
+     * The next step this step requires the end-user to go through on the ongoing [session], or null once
+     * every step it requires is satisfied (the step is resolved).
      *
      * A pure query: the step is abstract, and mapping it to a concrete redirect (web) or another transport
      * happens at the API boundary.
      */
-    suspend fun nextStepOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStep?
+    suspend fun nextPageOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStepPage?
 
     /**
-     * The follow-up purposes that must run once this purpose is resolved (e.g. a sign-in requiring the second factor
+     * The follow-up steps that must run once this step is resolved (e.g. a sign-in requiring the second factor
      * of the account it settled before anything after it runs), evaluated against the ongoing [session].
      *
-     * The engine inserts any of these not already present right after this purpose, in the order returned.
-     * Returning purposes already on the session is harmless; the default is none.
+     * The engine inserts any of these not already present right after this step, in the order returned.
+     * Returning steps already on the session is harmless; the default is none.
      */
-    suspend fun followUpPurposes(session: OnGoingInteractiveFlowSession): List<InteractiveFlowPurpose> = emptyList()
+    suspend fun followUpSteps(session: OnGoingInteractiveFlowSession): List<InteractiveFlowStep> = emptyList()
 
     /**
-     * Decide this purpose's own terminal effect on the ongoing [session] — the writes it makes on completion (e.g. a
+     * Decide this step's own terminal effect on the ongoing [session] — the writes it makes on completion (e.g. a
      * password reset applying the password chosen) — and return the writes it comes to.
      *
-     * Asked once every purpose has resolved, for each purpose in order, outside any transaction: this is where
+     * Asked once every step has resolved, for each step in order, outside any transaction: this is where
      * the effect does whatever I/O deciding it takes, and it writes nothing. The engine applies every
      * [PreparedTerminalEffect.Apply] inside the completion transaction, after the promotion, in the same order and
      * before the flow's own. [PreparedTerminalEffect.Fail] fails the session instead, before that transaction
-     * opens. The default is [PreparedTerminalEffect.None], for a purpose with no terminal effect.
+     * opens. The default is [PreparedTerminalEffect.None], for a step with no terminal effect.
      */
     suspend fun prepareTerminalEffect(session: OnGoingInteractiveFlowSession): PreparedTerminalEffect =
         PreparedTerminalEffect.None
 
     /**
-     * What this purpose has to say about where [session] stands, for an operator reading the session on the
+     * What this step has to say about where [session] stands, for an operator reading the session on the
      * admin API. Each entry is a code and the value behind it, in the order the operator reads them; the
      * interface rendering them owns the label.
      *

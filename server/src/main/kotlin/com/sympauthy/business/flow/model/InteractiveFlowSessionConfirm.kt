@@ -4,12 +4,12 @@ import java.time.LocalDateTime
 import java.util.*
 
 /**
- * The parameter of an [InteractiveFlowPurpose.CONFIRM] gate: what the signed-in end-user is being asked to
+ * The parameter of an [InteractiveFlowStep.CONFIRM] gate: what the signed-in end-user is being asked to
  * approve and who initiated it, attached to an [InteractiveFlowSession].
  *
  * Keyed by [sessionId] and fetched via
  * [com.sympauthy.business.flow.confirm.manager.InteractiveFlowSessionConfirmManager], never carried on the
- * session itself. Stored when a client-initiated flow prepends the [InteractiveFlowPurpose.CONFIRM] gate.
+ * session itself. Stored when a client-initiated flow prepends the [InteractiveFlowStep.CONFIRM] gate.
  */
 data class InteractiveFlowSessionConfirm(
     /**
@@ -30,7 +30,7 @@ data class InteractiveFlowSessionConfirm(
 
     /**
      * When the end-user approved the action, or null while the confirmation is still pending. Acts as the
-     * resolved marker for the [InteractiveFlowPurpose.CONFIRM] purpose.
+     * resolved marker for the [InteractiveFlowStep.CONFIRM] step.
      */
     val confirmedDate: LocalDateTime? = null,
 ) {

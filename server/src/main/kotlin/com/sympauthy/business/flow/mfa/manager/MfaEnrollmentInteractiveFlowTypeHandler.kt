@@ -10,7 +10,7 @@ import jakarta.inject.Singleton
  * [InteractiveFlowTypeHandler] for [InteractiveFlowType.MFA_ENROLLMENT], the enrollment a client or an administrator
  * started for a user.
  *
- * Completing it does nothing beyond what its purposes did — the enrollment is the account's once its step confirms
+ * Completing it does nothing beyond what its steps did — the enrollment is the account's once its step confirms
  * it — and it returns the end-user to a page the client declared, as many times as they reach the completed
  * session.
  */
@@ -20,7 +20,7 @@ class MfaEnrollmentInteractiveFlowTypeHandler : InteractiveFlowTypeHandler {
     override val flowType = InteractiveFlowType.MFA_ENROLLMENT
 
     /**
-     * Nothing: what an operator reads of an enrollment is its purposes'.
+     * Nothing: what an operator reads of an enrollment is its steps'.
      */
     override suspend fun debugInformation(session: InteractiveFlowSession): List<DebugInformation> = emptyList()
 }

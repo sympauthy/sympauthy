@@ -3,7 +3,7 @@ package com.sympauthy.api.operator.admin
 import com.sympauthy.api.ADMIN_SURFACE
 import com.sympauthy.api.exception.httpExceptionOf
 import com.sympauthy.api.filter.ObservedRequestFilter.Companion.OBSERVED_REQUEST
-import com.sympauthy.api.mapper.InteractiveFlowStepUriMapper
+import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.operator.admin.mapper.AdminCollectionCapabilitiesResourceMapper
 import com.sympauthy.api.operator.admin.mapper.AdminUserMfaMethodResourceMapper
 import com.sympauthy.api.operator.admin.resource.AdminCollectionCapabilitiesResource
@@ -71,7 +71,7 @@ class AdminUserMfaController(
     @Inject private val clientManager: ClientManager,
     @Inject private val mfaEnrollmentManager: InteractiveFlowSessionMfaEnrollmentManager,
     @Inject private val engine: InteractiveFlowEngine,
-    @Inject private val stepUriMapper: InteractiveFlowStepUriMapper,
+    @Inject private val pageUriMapper: InteractiveFlowStepPageUriMapper,
     @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil,
     @Inject private val uncheckedMfaConfig: MfaConfig,
     @Inject private val paginationUtil: PaginationUtil,
@@ -269,8 +269,8 @@ class AdminUserMfaController(
         interactiveAuthFlowSessionControllerUtil.observeStartedSession(session, observedRequest)
 
         // The resulting redirect URI already carries the signed state as a query parameter.
-        val (steppedSession, step) = engine.advance(session)
-        val redirectUri = stepUriMapper.toRedirectUri(steppedSession, flow, step)
+        val (steppedSession, page) = engine.advance(session)
+        val redirectUri = pageUriMapper.toRedirectUri(steppedSession, flow, page)
         return AdminUserMfaEnrollmentResource(
             redirectUrl = redirectUri.toString()
         )

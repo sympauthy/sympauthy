@@ -68,18 +68,18 @@ interface InteractiveFlowSessionRepository : CoroutineCrudRepository<Interactive
     suspend fun findDistinctInitiatingClientIds(): List<String>
 
     /**
-     * Version-guarded update of the ordered purpose list.
+     * Version-guarded update of the ordered step list.
      */
     @Query(
         """
         UPDATE interactive_flow_sessions
-        SET purposes = :purposes, version = version + 1
+        SET steps = :steps, version = version + 1
         WHERE id = :id AND version = :expectedVersion
         """
     )
-    suspend fun updatePurposes(
+    suspend fun updateSteps(
         id: UUID,
-        @TypeDef(type = DataType.STRING_ARRAY) purposes: Array<String>,
+        @TypeDef(type = DataType.STRING_ARRAY) steps: Array<String>,
         expectedVersion: Long
     ): Int
 
@@ -108,18 +108,18 @@ interface InteractiveFlowSessionRepository : CoroutineCrudRepository<Interactive
     suspend fun updateMfaPassedDate(id: UUID, mfaPassedDate: LocalDateTime, expectedVersion: Long): Int
 
     /**
-     * Version-guarded update of the completed-purpose list.
+     * Version-guarded update of the completed-step list.
      */
     @Query(
         """
         UPDATE interactive_flow_sessions
-        SET completed_purposes = :completedPurposes, version = version + 1
+        SET completed_steps = :completedSteps, version = version + 1
         WHERE id = :id AND version = :expectedVersion
         """
     )
-    suspend fun updateCompletedPurposes(
+    suspend fun updateCompletedSteps(
         id: UUID,
-        @TypeDef(type = DataType.STRING_ARRAY) completedPurposes: Array<String>,
+        @TypeDef(type = DataType.STRING_ARRAY) completedSteps: Array<String>,
         expectedVersion: Long
     ): Int
 

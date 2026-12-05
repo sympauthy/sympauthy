@@ -1,9 +1,9 @@
 package com.sympauthy.business.flow.mfa.manager
 
-import com.sympauthy.business.flow.manager.InteractiveFlowPurposeHandler
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
-import com.sympauthy.business.flow.model.InteractiveFlowSession
+import com.sympauthy.business.flow.manager.InteractiveFlowStepHandler
 import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowSession
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.flow.model.mfaPassedDateOrNull
@@ -14,29 +14,29 @@ import jakarta.inject.Inject
 import jakarta.inject.Singleton
 
 /**
- * [InteractiveFlowPurposeHandler] for [InteractiveFlowPurpose.MFA_ENROLLMENT].
+ * [InteractiveFlowStepHandler] for [InteractiveFlowStep.MFA_ENROLLMENT].
  *
- * Drives the end-user through enrolling an MFA method. The purpose resolves once the end-user has passed the
+ * Drives the end-user through enrolling an MFA method. The step resolves once the end-user has passed the
  * MFA step for the session — set when the enrollment is confirmed (which doubles as passing the challenge)
  * or, when enrollment is optional, when it is skipped.
  *
  * While not resolved, it presents the enrollment method-selection step
- * ([InteractiveFlowStep.MfaSelectionForEnrollment]); that page lets the end-user choose the method to enroll
+ * ([InteractiveFlowStepPage.MfaSelectionForEnrollment]); that page lets the end-user choose the method to enroll
  * (and skip when optional), auto-redirecting to the method's enrollment step when there is a single method and
  * no skip.
  *
- * The purpose has no terminal effect: passing MFA is recorded during its step, so the engine simply marks it
+ * The step has no terminal effect: passing MFA is recorded during its step, so the engine simply marks it
  * complete once resolved.
  */
 @Singleton
-class MfaEnrollmentInteractiveFlowPurposeHandler(
+class MfaEnrollmentInteractiveFlowStepHandler(
     @Inject private val totpManager: TotpManager,
-) : InteractiveFlowPurposeHandler {
+) : InteractiveFlowStepHandler {
 
-    override val purpose = InteractiveFlowPurpose.MFA_ENROLLMENT
+    override val step = InteractiveFlowStep.MFA_ENROLLMENT
 
-    override suspend fun nextStepOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStep? {
-        return if (session.mfaPassed) null else InteractiveFlowStep.MfaSelectionForEnrollment
+    override suspend fun nextPageOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStepPage? {
+        return if (session.mfaPassed) null else InteractiveFlowStepPage.MfaSelectionForEnrollment
     }
 
     /**
@@ -48,7 +48,7 @@ class MfaEnrollmentInteractiveFlowPurposeHandler(
      * undoing it means re-enrolling the person.
      *
      * A session with no user has no enrollments to read, and answers with nothing. An account that has
-     * enrolled none answers an empty list instead: those are different facts, and this purpose stalls on the
+     * enrolled none answers an empty list instead: those are different facts, and this step stalls on the
      * second of them.
      */
     override suspend fun debugInformation(session: InteractiveFlowSession): List<DebugInformation> {

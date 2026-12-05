@@ -4,7 +4,7 @@ import com.sympauthy.business.client.manager.ClientManager
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.mapper.InteractiveFlowSessionOAuth2Mapper
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.data.repository.InteractiveFlowSessionOAuth2Repository
 import io.mockk.coEvery
@@ -49,7 +49,7 @@ class InteractiveFlowSessionOAuth2ManagerTest {
         val sessionId = UUID.randomUUID()
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { id } returns sessionId
-            every { initiatingPurpose } returns InteractiveFlowPurpose.OAUTH2_AUTHORIZE
+            every { initiatingStep } returns InteractiveFlowStep.OAUTH2_AUTHORIZE
         }
         val passwordId = UUID.randomUUID()
         val written = slot<LocalDateTime>()
@@ -70,7 +70,7 @@ class InteractiveFlowSessionOAuth2ManagerTest {
         val sessionId = UUID.randomUUID()
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { id } returns sessionId
-            every { initiatingPurpose } returns InteractiveFlowPurpose.OAUTH2_AUTHORIZE
+            every { initiatingStep } returns InteractiveFlowStep.OAUTH2_AUTHORIZE
         }
         coEvery { oauth2Repository.updateAuthenticationDate(sessionId, any(), null) } returns 0
 
@@ -84,7 +84,7 @@ class InteractiveFlowSessionOAuth2ManagerTest {
         // The id is left unstubbed: a session serving no authorization must be refused before anything
         // reaches for its record.
         val session = mockk<OnGoingInteractiveFlowSession> {
-            every { initiatingPurpose } returns InteractiveFlowPurpose.LINK_PROVIDER
+            every { initiatingStep } returns InteractiveFlowStep.LINK_PROVIDER
         }
 
         val exception = assertThrows<BusinessException> { manager.setAuthenticationDate(session, null) }
@@ -99,7 +99,7 @@ class InteractiveFlowSessionOAuth2ManagerTest {
         val passwordId = UUID.randomUUID()
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { id } returns sessionId
-            every { initiatingPurpose } returns InteractiveFlowPurpose.OAUTH2_AUTHORIZE
+            every { initiatingStep } returns InteractiveFlowStep.OAUTH2_AUTHORIZE
         }
         coEvery { oauth2Repository.updatePasswordId(sessionId, passwordId) } returns 1
 
@@ -113,7 +113,7 @@ class InteractiveFlowSessionOAuth2ManagerTest {
         val sessionId = UUID.randomUUID()
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { id } returns sessionId
-            every { initiatingPurpose } returns InteractiveFlowPurpose.OAUTH2_AUTHORIZE
+            every { initiatingStep } returns InteractiveFlowStep.OAUTH2_AUTHORIZE
         }
         coEvery { oauth2Repository.updatePasswordId(sessionId, any()) } returns 0
 

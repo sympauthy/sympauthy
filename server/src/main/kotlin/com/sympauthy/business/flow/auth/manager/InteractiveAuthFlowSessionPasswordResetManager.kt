@@ -7,12 +7,12 @@ import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.manager.recordAttemptOfDeclaredKind
 import com.sympauthy.business.flow.model.InteractiveFlow
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowSessionPasswordReset
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.acceptsAnyUser
-import com.sympauthy.business.flow.model.establishingPurposeOrNull
+import com.sympauthy.business.flow.model.establishingStepOrNull
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.flow.reset.manager.InteractiveFlowSessionPasswordResetManager
 import com.sympauthy.business.password.manager.PasswordManager
@@ -50,7 +50,7 @@ import java.util.*
  * as [prepareResetMail] decides. Why is `docs/design/passwords.md`.
  *
  * The new password is held on the session's reset record until the session completes, which is when
- * [com.sympauthy.business.flow.reset.manager.PasswordResetInteractiveFlowPurposeHandler] applies it.
+ * [com.sympauthy.business.flow.reset.manager.PasswordResetInteractiveFlowStepHandler] applies it.
  */
 @Singleton
 open class InteractiveAuthFlowSessionPasswordResetManager(
@@ -90,7 +90,7 @@ open class InteractiveAuthFlowSessionPasswordResetManager(
 
     /**
      * Start resetting, in [session] of [flow], the password of whichever account holds [login], and return the
-     * session with the [InteractiveFlowPurpose.PASSWORD_RESET] gate in front of the purpose the sign-in step is
+     * session with the [InteractiveFlowStep.PASSWORD_RESET] gate in front of the step the sign-in step is
      * serving — the one the session carries to establish its account.
      *
      * A code goes to the proven email address of that account where it is enabled and holds a password. Asked
@@ -103,7 +103,7 @@ open class InteractiveAuthFlowSessionPasswordResetManager(
      *
      * Throws the recoverable `flow.password.reset.missing_login` where [login] is blank, and the internal
      * `flow.password.reset.disabled` where [flow] offers no reset. A session whose user is already established,
-     * or that carries no purpose establishing one, is answered unchanged: asking for a code does not apply there.
+     * or that carries no step establishing one, is answered unchanged: asking for a code does not apply there.
      *
      * The gate it inserts, the record of the reset, the code where there is one, and the mail commit together, as
      * [startReset] says. The providers a notice may name are listed before that transaction opens: listing one
@@ -134,21 +134,21 @@ open class InteractiveAuthFlowSessionPasswordResetManager(
         login: String?,
         enabledProviders: List<EnabledProvider>
     ): InteractiveFlowSession {
-        val establishingPurpose = session.establishingPurposeOrNull
-        if (!session.acceptsAnyUser || establishingPurpose == null) return session
+        val establishingStep = session.establishingStepOrNull
+        if (!session.acceptsAnyUser || establishingStep == null) return session
         if (login.isNullOrBlank()) {
             throw recoverableBusinessExceptionOf(
                 detailsId = "flow.password.reset.missing_login",
                 descriptionId = "description.flow.password.reset.missing_login"
             )
         }
-        val gated = if (InteractiveFlowPurpose.PASSWORD_RESET in session.purposes) {
+        val gated = if (InteractiveFlowStep.PASSWORD_RESET in session.steps) {
             session
         } else {
-            sessionManager.insertPurposeBefore(
+            sessionManager.insertStepBefore(
                 session = session,
-                purpose = InteractiveFlowPurpose.PASSWORD_RESET,
-                beforePurpose = establishingPurpose
+                step = InteractiveFlowStep.PASSWORD_RESET,
+                beforeStep = establishingStep
             )
         }
         val previous = passwordResetManager.fetchPasswordResetOrNull(gated)

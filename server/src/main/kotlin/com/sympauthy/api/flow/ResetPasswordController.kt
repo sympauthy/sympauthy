@@ -18,7 +18,7 @@ import com.sympauthy.api.flow.util.FLOW_ONGOING_SESSION_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_QUERY_STATE_UNAUTHORIZED_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_REDIRECT_RESPONSE_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_STATE_BAD_REQUEST_DESCRIPTION
-import com.sympauthy.api.mapper.InteractiveFlowStepUriMapper
+import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
@@ -59,7 +59,7 @@ class ResetPasswordController(
     @Inject private val validationCodeManager: ValidationCodeManager,
     @Inject private val collectableClaimResourceMapper: CollectableClaimResourceMapper,
     @Inject private val passwordRuleMapper: PasswordRuleResourceMapper,
-    @Inject private val stepUriMapper: InteractiveFlowStepUriMapper,
+    @Inject private val pageUriMapper: InteractiveFlowStepPageUriMapper,
     @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil
 ) {
 
@@ -97,7 +97,7 @@ class ResetPasswordController(
                         identifierClaims = collectableClaimResourceMapper.toResources(
                             claimManager.listIdentifierClaims(), locale
                         ),
-                        cancelUrl = stepUriMapper.getCancelUriOrNull(session, state)?.toString()
+                        cancelUrl = pageUriMapper.getCancelUriOrNull(session, state)?.toString()
                     )
                 } else null
             },
@@ -166,7 +166,7 @@ class ResetPasswordController(
             observedRequest = observedRequest,
             run = { session, flow ->
                 passwordResetFlowManager.checkOffered(flow)
-                // Mirrors PasswordResetInteractiveFlowPurposeHandler: the code is entered until it proves the user.
+                // Mirrors PasswordResetInteractiveFlowStepHandler: the code is entered until it proves the user.
                 passwordResetManager.fetchPasswordResetOrNull(session)
                     ?.takeIf { it.codeProvenDate == null && session.acceptsAnyUser }
                     ?.let {
@@ -174,7 +174,7 @@ class ResetPasswordController(
                             login = it.login,
                             resendDate = passwordResetFlowManager.getResendDate(it),
                             codeLength = validationCodeManager.validationCodeLength,
-                            cancelUrl = stepUriMapper.getCancelUriOrNull(session, state)?.toString()
+                            cancelUrl = pageUriMapper.getCancelUriOrNull(session, state)?.toString()
                         )
                     }
             },
@@ -282,7 +282,7 @@ class ResetPasswordController(
             observedRequest = observedRequest,
             run = { session, flow ->
                 passwordResetFlowManager.checkOffered(flow)
-                // Mirrors PasswordResetInteractiveFlowPurposeHandler: chosen once, for the user the code proved.
+                // Mirrors PasswordResetInteractiveFlowStepHandler: chosen once, for the user the code proved.
                 passwordResetManager.fetchPasswordResetOrNull(session)
                     ?.takeIf {
                         it.codeProvenDate != null && it.userId == session.userId && it.newPassword == null
@@ -291,7 +291,7 @@ class ResetPasswordController(
                         ResetPasswordChoiceFlowResource(
                             login = it.login,
                             passwordRules = passwordRuleMapper.toResources(passwordManager.getPasswordRules()),
-                            cancelUrl = stepUriMapper.getCancelUriOrNull(session, state)?.toString()
+                            cancelUrl = pageUriMapper.getCancelUriOrNull(session, state)?.toString()
                         )
                     }
             },

@@ -6,7 +6,7 @@ import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.flow.mapper.InteractiveFlowSessionMapper
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowHandBack
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowRedirectType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.jwt.manager.JwtManager
@@ -75,9 +75,9 @@ class InteractiveFlowSessionManagerTest {
     private fun ongoingSession(
         id: UUID = UUID.randomUUID(),
         version: Long = STARTING_VERSION,
-        purposes: List<InteractiveFlowPurpose> = listOf(InteractiveFlowPurpose.OAUTH2_AUTHORIZE),
-        initiatingPurpose: InteractiveFlowPurpose = purposes.first(),
-        completedPurposes: List<InteractiveFlowPurpose> = emptyList(),
+        steps: List<InteractiveFlowStep> = listOf(InteractiveFlowStep.OAUTH2_AUTHORIZE),
+        initiatingStep: InteractiveFlowStep = steps.first(),
+        completedSteps: List<InteractiveFlowStep> = emptyList(),
         userId: UUID? = UUID.randomUUID(),
         handBack: InteractiveFlowHandBack? = InteractiveFlowHandBack(
             uri = URI.create("https://client.example.com/callback"),
@@ -85,8 +85,8 @@ class InteractiveFlowSessionManagerTest {
         ),
     ) = OnGoingInteractiveFlowSession(
         id = id,
-        purposes = purposes,
-        initiatingPurpose = initiatingPurpose,
+        steps = steps,
+        initiatingStep = initiatingStep,
         initiatingClientId = null,
         uiLocales = emptyList(),
         flowId = "flow-id",
@@ -96,7 +96,7 @@ class InteractiveFlowSessionManagerTest {
         sessionDate = LocalDateTime.now(),
         version = version,
         userId = userId,
-        completedPurposes = completedPurposes,
+        completedSteps = completedSteps,
     )
 
     @Test
@@ -244,27 +244,27 @@ class InteractiveFlowSessionManagerTest {
 
     @Test
     @Suppress("MaxLineLength")
-    fun `insertPurposeAfter - Inserts right after the given purpose, persists the list and bumps the version`() = runTest {
+    fun `insertStepAfter - Inserts right after the given step, persists the list and bumps the version`() = runTest {
         val session = ongoingSession(
-            purposes = listOf(
-                InteractiveFlowPurpose.CONFIRM,
-                InteractiveFlowPurpose.REAUTHENTICATION,
-                InteractiveFlowPurpose.MFA_ENROLLMENT,
+            steps = listOf(
+                InteractiveFlowStep.CONFIRM,
+                InteractiveFlowStep.REAUTHENTICATION,
+                InteractiveFlowStep.MFA_ENROLLMENT,
             ),
-            initiatingPurpose = InteractiveFlowPurpose.MFA_ENROLLMENT,
+            initiatingStep = InteractiveFlowStep.MFA_ENROLLMENT,
         )
         // Stub with the exact expected persisted names so reaching the assertion proves the right ordering was
-        // saved: the inserted MFA_CHALLENGE lands right after REAUTHENTICATION, ahead of the trailing purpose.
+        // saved: the inserted MFA_CHALLENGE lands right after REAUTHENTICATION, ahead of the trailing step.
         coEvery {
-            sessionRepository.updatePurposes(
+            sessionRepository.updateSteps(
                 session.id,
                 match {
                     it.contentEquals(
                         arrayOf(
-                            InteractiveFlowPurpose.CONFIRM.name,
-                            InteractiveFlowPurpose.REAUTHENTICATION.name,
-                            InteractiveFlowPurpose.MFA_CHALLENGE.name,
-                            InteractiveFlowPurpose.MFA_ENROLLMENT.name,
+                            InteractiveFlowStep.CONFIRM.name,
+                            InteractiveFlowStep.REAUTHENTICATION.name,
+                            InteractiveFlowStep.MFA_CHALLENGE.name,
+                            InteractiveFlowStep.MFA_ENROLLMENT.name,
                         )
                     )
                 },
@@ -272,131 +272,131 @@ class InteractiveFlowSessionManagerTest {
             )
         } returns 1
 
-        val result = interactiveFlowSessionManager.insertPurposeAfter(
+        val result = interactiveFlowSessionManager.insertStepAfter(
             session,
-            purpose = InteractiveFlowPurpose.MFA_CHALLENGE,
-            afterPurpose = InteractiveFlowPurpose.REAUTHENTICATION,
+            step = InteractiveFlowStep.MFA_CHALLENGE,
+            afterStep = InteractiveFlowStep.REAUTHENTICATION,
         )
 
         assertEquals(
             listOf(
-                InteractiveFlowPurpose.CONFIRM,
-                InteractiveFlowPurpose.REAUTHENTICATION,
-                InteractiveFlowPurpose.MFA_CHALLENGE,
-                InteractiveFlowPurpose.MFA_ENROLLMENT,
+                InteractiveFlowStep.CONFIRM,
+                InteractiveFlowStep.REAUTHENTICATION,
+                InteractiveFlowStep.MFA_CHALLENGE,
+                InteractiveFlowStep.MFA_ENROLLMENT,
             ),
-            result.purposes
+            result.steps
         )
         assertEquals(STARTING_VERSION + 1, result.version)
     }
 
     @Test
-    fun `insertPurposeAfter - Fails with a concurrent modification when the version is stale`() = runTest {
-        val session = ongoingSession(purposes = listOf(InteractiveFlowPurpose.OAUTH2_AUTHORIZE))
+    fun `insertStepAfter - Fails with a concurrent modification when the version is stale`() = runTest {
+        val session = ongoingSession(steps = listOf(InteractiveFlowStep.OAUTH2_AUTHORIZE))
         coEvery {
-            sessionRepository.updatePurposes(session.id, any(), STARTING_VERSION)
+            sessionRepository.updateSteps(session.id, any(), STARTING_VERSION)
         } returns 0
 
         val exception = assertThrows<BusinessException> {
-            interactiveFlowSessionManager.insertPurposeAfter(
+            interactiveFlowSessionManager.insertStepAfter(
                 session,
-                purpose = InteractiveFlowPurpose.MFA_CHALLENGE,
-                afterPurpose = InteractiveFlowPurpose.OAUTH2_AUTHORIZE,
+                step = InteractiveFlowStep.MFA_CHALLENGE,
+                afterStep = InteractiveFlowStep.OAUTH2_AUTHORIZE,
             )
         }
         assertEquals(concurrentModificationDetailsId, exception.detailsId)
     }
 
     @Test
-    fun `prependPurposes - Puts the purposes first in the given order, in one write, and bumps the version`() =
+    fun `prependSteps - Puts the steps first in the given order, in one write, and bumps the version`() =
         runTest {
             val session = ongoingSession(
-                purposes = listOf(InteractiveFlowPurpose.PASSWORD_RESET, InteractiveFlowPurpose.OAUTH2_AUTHORIZE)
+                steps = listOf(InteractiveFlowStep.PASSWORD_RESET, InteractiveFlowStep.OAUTH2_AUTHORIZE)
             )
             val expected = listOf(
-                InteractiveFlowPurpose.REAUTHENTICATION,
-                InteractiveFlowPurpose.LINK_PROVIDER,
-                InteractiveFlowPurpose.PASSWORD_RESET,
-                InteractiveFlowPurpose.OAUTH2_AUTHORIZE,
+                InteractiveFlowStep.REAUTHENTICATION,
+                InteractiveFlowStep.LINK_PROVIDER,
+                InteractiveFlowStep.PASSWORD_RESET,
+                InteractiveFlowStep.OAUTH2_AUTHORIZE,
             )
             coEvery {
-                sessionRepository.updatePurposes(
+                sessionRepository.updateSteps(
                     session.id,
-                    match { it.contentEquals(expected.map(InteractiveFlowPurpose::name).toTypedArray()) },
+                    match { it.contentEquals(expected.map(InteractiveFlowStep::name).toTypedArray()) },
                     STARTING_VERSION
                 )
             } returns 1
 
-            val result = interactiveFlowSessionManager.prependPurposes(
+            val result = interactiveFlowSessionManager.prependSteps(
                 session,
-                listOf(InteractiveFlowPurpose.REAUTHENTICATION, InteractiveFlowPurpose.LINK_PROVIDER)
+                listOf(InteractiveFlowStep.REAUTHENTICATION, InteractiveFlowStep.LINK_PROVIDER)
             )
 
-            assertEquals(expected, result.purposes)
+            assertEquals(expected, result.steps)
             assertEquals(STARTING_VERSION + 1, result.version)
-            coVerify(exactly = 1) { sessionRepository.updatePurposes(any(), any(), any()) }
+            coVerify(exactly = 1) { sessionRepository.updateSteps(any(), any(), any()) }
         }
 
     @Test
-    fun `prependPurposes - Fails with a concurrent modification when the version is stale`() = runTest {
-        val session = ongoingSession(purposes = listOf(InteractiveFlowPurpose.OAUTH2_AUTHORIZE))
+    fun `prependSteps - Fails with a concurrent modification when the version is stale`() = runTest {
+        val session = ongoingSession(steps = listOf(InteractiveFlowStep.OAUTH2_AUTHORIZE))
         coEvery {
-            sessionRepository.updatePurposes(session.id, any(), STARTING_VERSION)
+            sessionRepository.updateSteps(session.id, any(), STARTING_VERSION)
         } returns 0
 
         val exception = assertThrows<BusinessException> {
-            interactiveFlowSessionManager.prependPurposes(session, listOf(InteractiveFlowPurpose.REAUTHENTICATION))
+            interactiveFlowSessionManager.prependSteps(session, listOf(InteractiveFlowStep.REAUTHENTICATION))
         }
         assertEquals(concurrentModificationDetailsId, exception.detailsId)
     }
 
     @Test
-    fun `markPurposeAsCompleted - Records the purpose, bumps the version and stays ongoing`() = runTest {
+    fun `markStepAsCompleted - Records the step, bumps the version and stays ongoing`() = runTest {
         val session = ongoingSession(
-            purposes = listOf(InteractiveFlowPurpose.CONFIRM, InteractiveFlowPurpose.MFA_ENROLLMENT),
+            steps = listOf(InteractiveFlowStep.CONFIRM, InteractiveFlowStep.MFA_ENROLLMENT),
         )
         // Stub with the exact expected persisted names so reaching the assertion proves the right list was saved.
         coEvery {
-            sessionRepository.updateCompletedPurposes(
+            sessionRepository.updateCompletedSteps(
                 session.id,
-                match { it.contentEquals(arrayOf(InteractiveFlowPurpose.CONFIRM.name)) },
+                match { it.contentEquals(arrayOf(InteractiveFlowStep.CONFIRM.name)) },
                 STARTING_VERSION
             )
         } returns 1
 
-        val result = interactiveFlowSessionManager.markPurposeAsCompleted(session, InteractiveFlowPurpose.CONFIRM)
+        val result = interactiveFlowSessionManager.markStepAsCompleted(session, InteractiveFlowStep.CONFIRM)
 
-        assertEquals(listOf(InteractiveFlowPurpose.CONFIRM), result.completedPurposes)
+        assertEquals(listOf(InteractiveFlowStep.CONFIRM), result.completedSteps)
         assertEquals(STARTING_VERSION + 1, result.version)
-        // Bookkeeping only: the session must not be completed even though a purpose was recorded.
+        // Bookkeeping only: the session must not be completed even though a step was recorded.
         coVerify(exactly = 0) { sessionRepository.updateCompleteDate(any(), any(), any()) }
     }
 
-    /** The engine marks every resolved purpose on every advance; a write here is a race between two requests. */
+    /** The engine marks every resolved step on every advance; a write here is a race between two requests. */
     @Test
-    fun `markPurposeAsCompleted - Writes nothing for a purpose already recorded`() = runTest {
+    fun `markStepAsCompleted - Writes nothing for a step already recorded`() = runTest {
         val session = ongoingSession(
-            purposes = listOf(InteractiveFlowPurpose.CONFIRM, InteractiveFlowPurpose.MFA_ENROLLMENT),
-            completedPurposes = listOf(InteractiveFlowPurpose.CONFIRM),
+            steps = listOf(InteractiveFlowStep.CONFIRM, InteractiveFlowStep.MFA_ENROLLMENT),
+            completedSteps = listOf(InteractiveFlowStep.CONFIRM),
         )
 
-        val result = interactiveFlowSessionManager.markPurposeAsCompleted(session, InteractiveFlowPurpose.CONFIRM)
+        val result = interactiveFlowSessionManager.markStepAsCompleted(session, InteractiveFlowStep.CONFIRM)
 
         assertSame(session, result)
-        coVerify(exactly = 0) { sessionRepository.updateCompletedPurposes(any(), any(), any()) }
+        coVerify(exactly = 0) { sessionRepository.updateCompletedSteps(any(), any(), any()) }
     }
 
     @Test
-    fun `markPurposeAsCompleted - Fails with a concurrent modification when the version is stale`() = runTest {
+    fun `markStepAsCompleted - Fails with a concurrent modification when the version is stale`() = runTest {
         val session = ongoingSession(
-            purposes = listOf(InteractiveFlowPurpose.CONFIRM, InteractiveFlowPurpose.MFA_ENROLLMENT),
+            steps = listOf(InteractiveFlowStep.CONFIRM, InteractiveFlowStep.MFA_ENROLLMENT),
         )
         coEvery {
-            sessionRepository.updateCompletedPurposes(session.id, any(), STARTING_VERSION)
+            sessionRepository.updateCompletedSteps(session.id, any(), STARTING_VERSION)
         } returns 0
 
         val exception = assertThrows<BusinessException> {
-            interactiveFlowSessionManager.markPurposeAsCompleted(session, InteractiveFlowPurpose.CONFIRM)
+            interactiveFlowSessionManager.markStepAsCompleted(session, InteractiveFlowStep.CONFIRM)
         }
         assertEquals(concurrentModificationDetailsId, exception.detailsId)
     }
@@ -405,8 +405,8 @@ class InteractiveFlowSessionManagerTest {
     fun `markAsCompleted - Persists the complete date and returns a completed session`() = runTest {
         val userId = UUID.randomUUID()
         val session = ongoingSession(
-            purposes = listOf(InteractiveFlowPurpose.OAUTH2_AUTHORIZE, InteractiveFlowPurpose.MFA_CHALLENGE),
-            completedPurposes = listOf(InteractiveFlowPurpose.OAUTH2_AUTHORIZE, InteractiveFlowPurpose.MFA_CHALLENGE),
+            steps = listOf(InteractiveFlowStep.OAUTH2_AUTHORIZE, InteractiveFlowStep.MFA_CHALLENGE),
+            completedSteps = listOf(InteractiveFlowStep.OAUTH2_AUTHORIZE, InteractiveFlowStep.MFA_CHALLENGE),
             userId = userId,
         )
         coEvery { sessionRepository.updateCompleteDate(session.id, any(), STARTING_VERSION) } returns 1
@@ -415,8 +415,8 @@ class InteractiveFlowSessionManagerTest {
 
         assertEquals(userId, result.userId)
         assertEquals(
-            listOf(InteractiveFlowPurpose.OAUTH2_AUTHORIZE, InteractiveFlowPurpose.MFA_CHALLENGE),
-            result.completedPurposes
+            listOf(InteractiveFlowStep.OAUTH2_AUTHORIZE, InteractiveFlowStep.MFA_CHALLENGE),
+            result.completedSteps
         )
         assertEquals(session.handBack, result.handBack)
     }

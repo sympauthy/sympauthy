@@ -62,6 +62,6 @@ class LinkProviderCredentialApplierTest {
         val result = applier.apply(session, password, observedRequestOf()) { declaredKinds += it }
 
         assertNull(result)
-        assertTrue(declaredKinds.isEmpty(), "the dispatch declares what no purpose applied")
+        assertTrue(declaredKinds.isEmpty(), "the dispatch declares what no step applied")
     }
 }

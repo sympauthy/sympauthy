@@ -5,7 +5,7 @@ import java.time.LocalDateTime
 import java.util.*
 
 /**
- * How far an [InteractiveFlowPurpose.PASSWORD_RESET] gate has got, attached to an [InteractiveFlowSession].
+ * How far an [InteractiveFlowStep.PASSWORD_RESET] gate has got, attached to an [InteractiveFlowSession].
  *
  * Keyed by [sessionId] and read through
  * [com.sympauthy.business.flow.reset.manager.InteractiveFlowSessionPasswordResetManager], never carried on the

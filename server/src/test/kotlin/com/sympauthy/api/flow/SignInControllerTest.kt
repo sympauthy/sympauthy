@@ -3,7 +3,7 @@ package com.sympauthy.api.flow
 import com.sympauthy.api.flow.mapper.CollectableClaimResourceMapper
 import com.sympauthy.api.flow.resource.LinkProviderReferenceResource
 import com.sympauthy.api.flow.resource.SignInFlowResource
-import com.sympauthy.api.mapper.InteractiveFlowStepUriMapper
+import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.claim.manager.ClaimManager
 import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionManager
@@ -12,10 +12,10 @@ import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionPasswo
 import com.sympauthy.business.flow.link.manager.InteractiveFlowSessionLinkProviderManager
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowCurrentStep
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowSessionLinkProvider
 import com.sympauthy.business.flow.model.InteractiveFlowSessionOAuth2
-import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
@@ -79,7 +79,7 @@ class SignInControllerTest {
     lateinit var userManager: UserManager
 
     @MockK
-    lateinit var stepUriMapper: InteractiveFlowStepUriMapper
+    lateinit var pageUriMapper: InteractiveFlowStepPageUriMapper
 
     @MockK
     lateinit var collectableClaimResourceMapper: CollectableClaimResourceMapper
@@ -94,7 +94,7 @@ class SignInControllerTest {
         SignInController(
             claimManager, passwordFlowManager, passwordResetManager, passwordManager, providerManager,
             providerClaimsManager, interactiveAuthFlowSessionManager, oauth2Manager, linkProviderManager, userManager,
-            stepUriMapper, collectableClaimResourceMapper,
+            pageUriMapper, collectableClaimResourceMapper,
             interactiveAuthFlowSessionControllerUtil, uncheckedUrlsConfig
         )
     }
@@ -105,12 +105,12 @@ class SignInControllerTest {
 
     /** Where a session the authorization drives stands while nobody is signed in to it. */
     private val signingIn =
-        InteractiveFlowCurrentStep(InteractiveFlowPurpose.OAUTH2_AUTHORIZE, SIGN_IN_ANY_ACCOUNT)
+        InteractiveFlowCurrentStep(InteractiveFlowStep.OAUTH2_AUTHORIZE, SIGN_IN_ANY_ACCOUNT)
 
     /** Where a session stands while a re-authentication names [userId] as the account to prove. */
     private fun reauthenticating(userId: UUID) = InteractiveFlowCurrentStep(
-        InteractiveFlowPurpose.REAUTHENTICATION,
-        InteractiveFlowStep.SignIn(userId = userId, signUpAllowed = false, passwordResetAllowed = false)
+        InteractiveFlowStep.REAUTHENTICATION,
+        InteractiveFlowStepPage.SignIn(userId = userId, signUpAllowed = false, passwordResetAllowed = false)
     )
 
     @Test
@@ -135,20 +135,20 @@ class SignInControllerTest {
         val signUpUri = URI.create("https://flow.example.com/sign-up?state=encoded-state")
         val resetUri = URI.create("https://flow.example.com/reset?state=encoded-state")
         every { session.userId } returns null
-        every { session.purposes } returns
-            listOf(InteractiveFlowPurpose.PASSWORD_RESET, InteractiveFlowPurpose.OAUTH2_AUTHORIZE)
+        every { session.steps } returns
+            listOf(InteractiveFlowStep.PASSWORD_RESET, InteractiveFlowStep.OAUTH2_AUTHORIZE)
         coEvery { oauth2Manager.fetchOAuth2(session) } returns
             mockk<InteractiveFlowSessionOAuth2> { every { invitationId } returns null }
         every { passwordFlowManager.signInEnabled } returns false
         coEvery { providerManager.listEnabledProviders() } returns emptyList()
         coEvery { interactiveAuthFlowSessionManager.isSignUpAllowed(session) } returns true
         every { flow.signUpUri } returns signUpUri
-        coEvery { stepUriMapper.getSignUpRedirectUri(session, flow) } returns signUpUri
+        coEvery { pageUriMapper.getSignUpRedirectUri(session, flow) } returns signUpUri
         every { passwordResetManager.isOffered(flow) } returns true
-        coEvery { stepUriMapper.getResetPasswordRedirectUriOrNull(session, flow) } returns resetUri
+        coEvery { pageUriMapper.getResetPasswordRedirectUriOrNull(session, flow) } returns resetUri
 
         val result = getSignInConfiguration(
-            InteractiveFlowCurrentStep(InteractiveFlowPurpose.PASSWORD_RESET, InteractiveFlowStep.ResetPasswordValidate)
+            InteractiveFlowCurrentStep(InteractiveFlowStep.PASSWORD_RESET, InteractiveFlowStepPage.ResetPasswordValidate)
         )
 
         assertEquals(signUpUri.toString(), result.signUpRedirectUrl)
@@ -164,7 +164,7 @@ class SignInControllerTest {
 
             val result = getSignInConfiguration(
                 InteractiveFlowCurrentStep(
-                    InteractiveFlowPurpose.MFA_CHALLENGE, InteractiveFlowStep.MfaSelectionForChallenge
+                    InteractiveFlowStep.MFA_CHALLENGE, InteractiveFlowStepPage.MfaSelectionForChallenge
                 ),
                 redirect = redirect
             )
@@ -188,12 +188,12 @@ class SignInControllerTest {
             every { collectableClaimResourceMapper.toResources(emptyList(), any()) } returns emptyList()
             coEvery { providerManager.listEnabledProviders() } returns listOf(linkTarget)
             coEvery { providerClaimsManager.findByUserId(userId) } returns emptyList()
-            every { session.purposes } returns listOf(
-                InteractiveFlowPurpose.REAUTHENTICATION,
-                InteractiveFlowPurpose.LINK_PROVIDER,
-                InteractiveFlowPurpose.OAUTH2_AUTHORIZE
+            every { session.steps } returns listOf(
+                InteractiveFlowStep.REAUTHENTICATION,
+                InteractiveFlowStep.LINK_PROVIDER,
+                InteractiveFlowStep.OAUTH2_AUTHORIZE
             )
-            every { session.completedPurposes } returns emptyList()
+            every { session.completedSteps } returns emptyList()
             coEvery { linkProviderManager.fetchLinkProviderOrNull(session) } returns
                 InteractiveFlowSessionLinkProvider(UUID.randomUUID(), providerId = "target", subject = "subject")
 
@@ -217,8 +217,8 @@ class SignInControllerTest {
         every { collectableClaimResourceMapper.toResources(emptyList(), any()) } returns emptyList()
         coEvery { providerManager.listEnabledProviders() } returns emptyList()
         coEvery { providerClaimsManager.findByUserId(userId) } returns emptyList()
-        every { session.purposes } returns
-            listOf(InteractiveFlowPurpose.CONFIRM, InteractiveFlowPurpose.REAUTHENTICATION)
+        every { session.steps } returns
+            listOf(InteractiveFlowStep.CONFIRM, InteractiveFlowStep.REAUTHENTICATION)
 
         val result = getSignInConfiguration(reauthenticating(userId))
 
@@ -234,7 +234,7 @@ class SignInControllerTest {
         redirect: SignInFlowResource? = null
     ): SignInFlowResource {
         if (redirect == null) {
-            coEvery { stepUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
+            coEvery { pageUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
         }
         coEvery {
             interactiveAuthFlowSessionControllerUtil

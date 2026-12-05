@@ -1,10 +1,10 @@
 package com.sympauthy.business.flow.reset.manager
 
 import com.sympauthy.business.claim.manager.CollectedClaimManager
-import com.sympauthy.business.flow.manager.InteractiveFlowPurposeHandler
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
-import com.sympauthy.business.flow.model.InteractiveFlowSession
+import com.sympauthy.business.flow.manager.InteractiveFlowStepHandler
 import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowSession
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.PreparedTerminalEffect
 import com.sympauthy.business.flow.model.DebugInformation
@@ -18,7 +18,7 @@ import jakarta.inject.Singleton
 import java.time.LocalDateTime
 
 /**
- * [InteractiveFlowPurposeHandler] for the [InteractiveFlowPurpose.PASSWORD_RESET] gate: the end-user, who asked
+ * [InteractiveFlowStepHandler] for the [InteractiveFlowStep.PASSWORD_RESET] gate: the end-user, who asked
  * from the sign-in step to reset a password they forgot, proves the account with the code sent to its proven
  * address and chooses its new password, before the sign-in or the sign-up it stands in front of continues.
  *
@@ -27,7 +27,7 @@ import java.time.LocalDateTime
  * completes, so a session abandoned or failed past the code leaves the account as it was.
  */
 @Singleton
-class PasswordResetInteractiveFlowPurposeHandler(
+class PasswordResetInteractiveFlowStepHandler(
     @Inject private val passwordResetManager: InteractiveFlowSessionPasswordResetManager,
     @Inject private val collectedClaimManager: CollectedClaimManager,
     @Inject private val oauth2Manager: InteractiveFlowSessionOAuth2Manager,
@@ -35,9 +35,9 @@ class PasswordResetInteractiveFlowPurposeHandler(
     @Inject private val grantManager: GrantManager,
     @Inject private val userManager: UserManager,
     @Inject private val messageSender: PasswordResetMessageSender
-) : InteractiveFlowPurposeHandler {
+) : InteractiveFlowStepHandler {
 
-    override val purpose = InteractiveFlowPurpose.PASSWORD_RESET
+    override val step = InteractiveFlowStep.PASSWORD_RESET
 
     /**
      * The code page until a code proves the account, then the page choosing the new password until one is chosen.
@@ -45,14 +45,14 @@ class PasswordResetInteractiveFlowPurposeHandler(
      * A session whose user was established otherwise — the end-user went back and signed in before proving any
      * code — needs neither: the reset is resolved, and has nothing to apply.
      */
-    override suspend fun nextStepOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStep? {
+    override suspend fun nextPageOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStepPage? {
         val passwordReset = passwordResetManager.fetchPasswordResetOrNull(session) ?: return null
         return when {
             passwordReset.codeProvenDate == null ->
-                if (session.userId == null) InteractiveFlowStep.ResetPasswordValidate else null
+                if (session.userId == null) InteractiveFlowStepPage.ResetPasswordValidate else null
 
             passwordReset.userId != session.userId -> null
-            passwordReset.newPassword == null -> InteractiveFlowStep.ResetPasswordChoose
+            passwordReset.newPassword == null -> InteractiveFlowStepPage.ResetPasswordChoose
             else -> null
         }
     }
@@ -75,7 +75,7 @@ class PasswordResetInteractiveFlowPurposeHandler(
      * Replace the account's passwords with the one chosen, tie the grant the authorization opens to it, revoke the
      * grants the replaced ones opened, and tell the account's proven address its password changed.
      *
-     * Its writes are applied before the flow's own, which come after every purpose's: the grant an authorization
+     * Its writes are applied before the flow's own, which come after every step's: the grant an authorization
      * opens records the new password, and is not among those revoked. The mail is written with them,
      * so it leaves only once the completion has committed, and only for the request that committed it. Nothing is
      * applied for a reset that did not get as far as a new password for the session's user.

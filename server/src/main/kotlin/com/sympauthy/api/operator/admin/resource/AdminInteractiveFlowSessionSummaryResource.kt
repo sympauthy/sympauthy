@@ -29,16 +29,16 @@ data class AdminInteractiveFlowSessionSummaryResource(
     @get:JsonProperty("flow_type")
     val flowType: String,
     @get:Schema(
-        description = "Purpose the end-user is at, as the `purpose` criterion of this collection takes it. Absent " +
-                "when the session completed, failed or was cancelled, when every purpose is completed, and when " +
+        description = "Step the end-user is at, as the `step` criterion of this collection takes it. Absent " +
+                "when the session completed, failed or was cancelled, when every step is completed, and when " +
                 "it cannot be determined.",
         allowableValues = [
             "confirm", "sign_in", "sign_up", "claims", "mfa_enrollment", "mfa_challenge", "reauthentication",
             "link_provider", "password_reset"
         ]
     )
-    @get:JsonProperty("current_purpose")
-    val currentPurpose: String?,
+    @get:JsonProperty("current_step")
+    val currentStep: String?,
     @get:Schema(
         description = "Client the interactive flow session was started for, which the configuration may no " +
                 "longer declare. Absent when an administrator started it, and when the authorization request " +

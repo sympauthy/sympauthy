@@ -3,8 +3,8 @@ package com.sympauthy.business.flow.model
 import java.util.*
 
 /**
- * The intent of an [InteractiveFlowPurpose.LINK_PROVIDER] purpose: which third-party identity provider is to
- * be linked to the session's [InteractiveFlowSession.userId], fixed by the time the purpose runs, attached to an
+ * The intent of an [InteractiveFlowStep.LINK_PROVIDER] step: which third-party identity provider is to
+ * be linked to the session's [InteractiveFlowSession.userId], fixed by the time the step runs, attached to an
  * [InteractiveFlowSession].
  *
  * Keyed by [sessionId] and fetched via
@@ -25,7 +25,7 @@ data class InteractiveFlowSessionLinkProvider(
     val providerId: String,
 
     /**
-     * The subject, at [providerId], of the only identity this purpose may link, or null where it links whichever
+     * The subject, at [providerId], of the only identity this step may link, or null where it links whichever
      * identity the provider answers with.
      *
      * Set where the end-user signed in with that identity before the link was asked for — a sign-in colliding

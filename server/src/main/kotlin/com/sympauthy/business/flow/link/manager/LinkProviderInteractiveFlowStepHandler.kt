@@ -1,9 +1,9 @@
 package com.sympauthy.business.flow.link.manager
 
-import com.sympauthy.business.flow.manager.InteractiveFlowPurposeHandler
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
-import com.sympauthy.business.flow.model.InteractiveFlowSession
+import com.sympauthy.business.flow.manager.InteractiveFlowStepHandler
 import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowSession
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.flow.provider.manager.InteractiveFlowSessionProviderManager
@@ -12,10 +12,10 @@ import jakarta.inject.Inject
 import jakarta.inject.Singleton
 
 /**
- * [InteractiveFlowPurposeHandler] for [InteractiveFlowPurpose.LINK_PROVIDER].
+ * [InteractiveFlowStepHandler] for [InteractiveFlowStep.LINK_PROVIDER].
  *
  * Drives the end-user to authorize with the target provider (its id is on the session's link-provider record)
- * so it can be linked to the session's [OnGoingInteractiveFlowSession.userId]. The purpose is resolved once the
+ * so it can be linked to the session's [OnGoingInteractiveFlowSession.userId]. The step is resolved once the
  * durable link exists — i.e. the target provider is linked to the session user — and asks for nothing while the
  * session has no user: the re-authentication gate in front of it is what sets one, and a link to nobody is not
  * a step.
@@ -25,19 +25,19 @@ import jakarta.inject.Singleton
  * exist only there). This handler stays pure: it only reads the durable link state, and has no terminal effect.
  */
 @Singleton
-class LinkProviderInteractiveFlowPurposeHandler(
+class LinkProviderInteractiveFlowStepHandler(
     @Inject private val linkProviderManager: InteractiveFlowSessionLinkProviderManager,
     @Inject private val providerClaimsManager: ProviderClaimsManager,
     @Inject private val providerManager: InteractiveFlowSessionProviderManager,
-) : InteractiveFlowPurposeHandler {
+) : InteractiveFlowStepHandler {
 
-    override val purpose = InteractiveFlowPurpose.LINK_PROVIDER
+    override val step = InteractiveFlowStep.LINK_PROVIDER
 
-    override suspend fun nextStepOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStep? {
+    override suspend fun nextPageOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStepPage? {
         val providerId = linkProviderManager.fetchLinkProviderOrNull(session)?.providerId ?: return null
         val userId = session.userId ?: return null
         val alreadyLinked = providerClaimsManager.findByUserIdAndProviderIdOrNull(userId, providerId) != null
-        return if (alreadyLinked) null else InteractiveFlowStep.AuthorizeProvider(providerId)
+        return if (alreadyLinked) null else InteractiveFlowStepPage.AuthorizeProvider(providerId)
     }
 
     /**
@@ -45,8 +45,8 @@ class LinkProviderInteractiveFlowPurposeHandler(
      * end-user is away authorizing with right now.
      *
      * The second is read from [com.sympauthy.business.flow.model.InteractiveFlowSessionProvider], which the
-     * OAuth2 sign-in leg also names — so two purposes of one session may each report the provider in flight.
-     * That is preferable to a session-level bucket, which would put the value where no purpose owns it.
+     * OAuth2 sign-in leg also names — so two steps of one session may each report the provider in flight.
+     * That is preferable to a session-level bucket, which would put the value where no step owns it.
      */
     override suspend fun debugInformation(session: InteractiveFlowSession): List<DebugInformation> {
         val linkProvider = linkProviderManager.fetchLinkProviderOrNull(session)

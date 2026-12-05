@@ -1,7 +1,7 @@
 package com.sympauthy.api.application.client
 
 import com.sympauthy.api.application.client.resource.ClientMfaEnrollmentInputResource
-import com.sympauthy.api.mapper.InteractiveFlowStepUriMapper
+import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.client.manager.ClientRedirectUriManager
 import com.sympauthy.business.client.model.Client
@@ -12,7 +12,7 @@ import com.sympauthy.business.flow.manager.InteractiveFlowEngine
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.mfa.manager.InteractiveFlowSessionMfaEnrollmentManager
 import com.sympauthy.business.flow.model.InteractiveFlow
-import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.InteractiveFlowStepResult
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
@@ -61,7 +61,7 @@ class ClientMfaEnrollmentControllerTest {
     lateinit var engine: InteractiveFlowEngine
 
     @MockK
-    lateinit var stepUriMapper: InteractiveFlowStepUriMapper
+    lateinit var pageUriMapper: InteractiveFlowStepPageUriMapper
 
     @MockK
     lateinit var sessionManager: InteractiveFlowSessionManager
@@ -78,7 +78,7 @@ class ClientMfaEnrollmentControllerTest {
         userManager = userManager,
         mfaEnrollmentManager = mfaEnrollmentManager,
         engine = engine,
-        stepUriMapper = stepUriMapper,
+        pageUriMapper = pageUriMapper,
         interactiveAuthFlowSessionControllerUtil = interactiveAuthFlowSessionControllerUtil,
         sessionManager = sessionManager,
         uncheckedMfaConfig = mfaConfig,
@@ -119,9 +119,9 @@ class ClientMfaEnrollmentControllerTest {
                 mfaEnrollmentManager.startMfaEnrollmentSession(user, returnUri, null, flow, "client-id")
             } returns session
             coEvery { engine.advance(session) } returns
-                InteractiveFlowStepResult(steppedSession, InteractiveFlowStep.MfaSelectionForEnrollment)
+                InteractiveFlowStepResult(steppedSession, InteractiveFlowStepPage.MfaSelectionForEnrollment)
             coEvery {
-                stepUriMapper.toRedirectUri(steppedSession, flow, InteractiveFlowStep.MfaSelectionForEnrollment)
+                pageUriMapper.toRedirectUri(steppedSession, flow, InteractiveFlowStepPage.MfaSelectionForEnrollment)
             } returns enrollUri
             coEvery { sessionManager.encodeState(steppedSession) } returns "encoded-state"
 
@@ -165,9 +165,9 @@ class ClientMfaEnrollmentControllerTest {
             mfaEnrollmentManager.startMfaEnrollmentSession(user, returnUri, "xyz", flow, "client-id")
         } returns session
         coEvery { engine.advance(session) } returns
-            InteractiveFlowStepResult(steppedSession, InteractiveFlowStep.MfaSelectionForEnrollment)
+            InteractiveFlowStepResult(steppedSession, InteractiveFlowStepPage.MfaSelectionForEnrollment)
         coEvery {
-            stepUriMapper.toRedirectUri(steppedSession, flow, InteractiveFlowStep.MfaSelectionForEnrollment)
+            pageUriMapper.toRedirectUri(steppedSession, flow, InteractiveFlowStepPage.MfaSelectionForEnrollment)
         } returns enrollUri
         coEvery { sessionManager.encodeState(steppedSession) } returns "encoded-state"
 

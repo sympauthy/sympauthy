@@ -7,7 +7,7 @@ import com.sympauthy.api.flow.resource.MfaMethodResource
 import com.sympauthy.api.flow.util.FLOW_QUERY_STATE_UNAUTHORIZED_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_SIGNED_IN_SESSION_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_STATE_BAD_REQUEST_DESCRIPTION
-import com.sympauthy.api.mapper.InteractiveFlowStepUriMapper
+import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.flow.mfa.manager.InteractiveFlowSessionMfaChallengeManager
 import com.sympauthy.business.flow.mfa.manager.MfaAutoRedirect
@@ -29,7 +29,7 @@ import jakarta.inject.Inject
 @Controller("$FLOW_SURFACE/mfa/challenge")
 class MfaChallengeController(
     @Inject private val mfaChallengeManager: InteractiveFlowSessionMfaChallengeManager,
-    @Inject private val stepUriMapper: InteractiveFlowStepUriMapper,
+    @Inject private val pageUriMapper: InteractiveFlowStepPageUriMapper,
     @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil
 ) {
 
@@ -62,16 +62,16 @@ class MfaChallengeController(
             run = { session, flow, user ->
                 when (val result = mfaChallengeManager.getChallengeRoutingResult(user)) {
                     is MfaAutoRedirect -> MfaFlowResource(
-                        redirectUrl = stepUriMapper.toRedirectUri(session, flow, result.step).toString()
+                        redirectUrl = pageUriMapper.toRedirectUri(session, flow, result.page).toString()
                     )
                     is MfaMethodSelection -> MfaFlowResource(
                         methods = result.methods.map {
                             MfaMethodResource(
                                 method = it.type.wireName,
-                                redirectUrl = stepUriMapper.toRedirectUri(session, flow, it.step).toString()
+                                redirectUrl = pageUriMapper.toRedirectUri(session, flow, it.page).toString()
                             )
                         },
-                        cancelUrl = stepUriMapper.getCancelUriOrNull(session, authentication.stateOrNull)?.toString()
+                        cancelUrl = pageUriMapper.getCancelUriOrNull(session, authentication.stateOrNull)?.toString()
                     )
                 }
             }

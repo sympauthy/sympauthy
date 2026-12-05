@@ -14,9 +14,9 @@ import java.util.*
 
 /**
  * Manager in charge of the password reset record attached to an [InteractiveFlowSession] by a
- * [com.sympauthy.business.flow.model.InteractiveFlowPurpose.PASSWORD_RESET] gate.
+ * [com.sympauthy.business.flow.model.InteractiveFlowStep.PASSWORD_RESET] gate.
  *
- * Kept to the record alone, so the purpose handler reads it without depending on what sends the codes.
+ * Kept to the record alone, so the step handler reads it without depending on what sends the codes.
  */
 @Singleton
 class InteractiveFlowSessionPasswordResetManager(

@@ -1,7 +1,7 @@
 package com.sympauthy.api.operator.admin
 
 import com.sympauthy.api.exception.LocalizedHttpException
-import com.sympauthy.api.mapper.InteractiveFlowStepUriMapper
+import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.operator.admin.mapper.AdminCollectionCapabilitiesResourceMapper
 import com.sympauthy.api.operator.admin.mapper.AdminUserMfaMethodResourceMapper
 import com.sympauthy.api.operator.admin.resource.AdminUserMfaEnrollmentInputResource
@@ -21,7 +21,7 @@ import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionManage
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
 import com.sympauthy.business.flow.mfa.manager.InteractiveFlowSessionMfaEnrollmentManager
 import com.sympauthy.business.flow.model.InteractiveFlow
-import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.InteractiveFlowStepResult
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.mfa.manager.TotpManager
@@ -83,7 +83,7 @@ class AdminUserMfaControllerTest {
     lateinit var engine: InteractiveFlowEngine
 
     @MockK
-    lateinit var stepUriMapper: InteractiveFlowStepUriMapper
+    lateinit var pageUriMapper: InteractiveFlowStepPageUriMapper
 
     @MockK(relaxed = true)
     lateinit var interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil
@@ -101,7 +101,7 @@ class AdminUserMfaControllerTest {
         clientManager = clientManager,
         mfaEnrollmentManager = mfaEnrollmentManager,
         engine = engine,
-        stepUriMapper = stepUriMapper,
+        pageUriMapper = pageUriMapper,
         interactiveAuthFlowSessionControllerUtil = interactiveAuthFlowSessionControllerUtil,
         uncheckedMfaConfig = mfaConfig,
         paginationUtil = defaultPaginationUtil(),
@@ -249,9 +249,9 @@ class AdminUserMfaControllerTest {
                 mfaEnrollmentManager.startMfaEnrollmentSession(user, returnUri, null, flow, null)
             } returns session
             coEvery { engine.advance(session) } returns
-                InteractiveFlowStepResult(steppedSession, InteractiveFlowStep.Confirm)
+                InteractiveFlowStepResult(steppedSession, InteractiveFlowStepPage.Confirm)
             coEvery {
-                stepUriMapper.toRedirectUri(steppedSession, flow, InteractiveFlowStep.Confirm)
+                pageUriMapper.toRedirectUri(steppedSession, flow, InteractiveFlowStepPage.Confirm)
             } returns redirectUri
 
             val result = controller().startEnrollment(
@@ -286,9 +286,9 @@ class AdminUserMfaControllerTest {
             mfaEnrollmentManager.startMfaEnrollmentSession(user, returnUri, "xyz", flow, null)
         } returns session
         coEvery { engine.advance(session) } returns
-            InteractiveFlowStepResult(steppedSession, InteractiveFlowStep.Confirm)
+            InteractiveFlowStepResult(steppedSession, InteractiveFlowStepPage.Confirm)
         coEvery {
-            stepUriMapper.toRedirectUri(steppedSession, flow, InteractiveFlowStep.Confirm)
+            pageUriMapper.toRedirectUri(steppedSession, flow, InteractiveFlowStepPage.Confirm)
         } returns redirectUri
 
         val result = controller().startEnrollment(

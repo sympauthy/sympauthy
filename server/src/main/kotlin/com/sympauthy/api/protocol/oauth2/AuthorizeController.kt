@@ -3,7 +3,7 @@ package com.sympauthy.api.protocol.oauth2
 import com.sympauthy.api.OAUTH2_SURFACE
 import com.sympauthy.api.exception.oauth2ExceptionOf
 import com.sympauthy.api.filter.ObservedRequestFilter.Companion.OBSERVED_REQUEST
-import com.sympauthy.api.mapper.InteractiveFlowStepUriMapper
+import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.protocol.oauth2.AuthorizeController.Companion.OAUTH2_AUTHORIZE_ENDPOINT
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.authorization.model.ResponseType
@@ -33,7 +33,7 @@ import jakarta.inject.Inject
 open class AuthorizeController(
     @Inject private val interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager,
     @Inject private val engine: InteractiveFlowEngine,
-    @Inject private val stepUriMapper: InteractiveFlowStepUriMapper,
+    @Inject private val pageUriMapper: InteractiveFlowStepPageUriMapper,
     @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil
 ) {
 
@@ -280,11 +280,11 @@ open class AuthorizeController(
         val (session, flow) = interactiveAuthFlowSessionManager.startAuthorizationWith(authorizationRequest)
         interactiveAuthFlowSessionControllerUtil.observeStartedSession(session, observedRequest)
 
-        val (steppedSession, step) = engine.advance(session)
-        val redirectUri = stepUriMapper.toRedirectUri(
+        val (steppedSession, page) = engine.advance(session)
+        val redirectUri = pageUriMapper.toRedirectUri(
             session = steppedSession,
             flow = flow,
-            step = step
+            page = page
         )
         return HttpResponse.seeOther<Any>(redirectUri)
     }

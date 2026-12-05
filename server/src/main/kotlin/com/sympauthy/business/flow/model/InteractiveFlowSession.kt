@@ -18,11 +18,11 @@ sealed class InteractiveFlowSession(
     val id: UUID,
 
     /**
-     * The ordered list of purposes this session serves, which the engine drives in order and which grows
+     * The ordered list of steps this session serves, which the engine drives in order and which grows
      * while the session runs; every one must resolve before the session completes. See
      * `docs/design/interactive-flow.md`.
      */
-    val purposes: List<InteractiveFlowPurpose>,
+    val steps: List<InteractiveFlowStep>,
 
     /**
      * The flow this session runs, which owns its terminal handoff.
@@ -83,7 +83,7 @@ sealed class InteractiveFlowSession(
  */
 class OnGoingInteractiveFlowSession(
     id: UUID,
-    purposes: List<InteractiveFlowPurpose>,
+    steps: List<InteractiveFlowStep>,
     flowType: InteractiveFlowType,
     initiatingClientId: String?,
     uiLocales: List<String>,
@@ -120,12 +120,12 @@ class OnGoingInteractiveFlowSession(
     val signedUp: Boolean = false,
 
     /**
-     * The purposes of this session that have already been completed.
+     * The steps of this session that have already been completed.
      *
-     * A session's purposes are completed one at a time (each purpose's handler completes its own purpose as
-     * the engine hands off); the session as a whole completes only once this covers every entry of [purposes].
+     * A session's steps are completed one at a time (each step's handler completes its own purpose as
+     * the engine hands off); the session as a whole completes only once this covers every entry of [steps].
      */
-    val completedPurposes: List<InteractiveFlowPurpose> = emptyList(),
+    val completedSteps: List<InteractiveFlowStep> = emptyList(),
 
     /**
      * When the end-user successfully completed the MFA step for this session.
@@ -135,7 +135,7 @@ class OnGoingInteractiveFlowSession(
 
 ) : InteractiveFlowSession(
     id = id,
-    purposes = purposes,
+    steps = steps,
     flowType = flowType,
     initiatingClientId = initiatingClientId,
     uiLocales = uiLocales,
@@ -149,15 +149,15 @@ class OnGoingInteractiveFlowSession(
     val mfaPassed: Boolean get() = mfaPassedDate != null
 
     fun copy(
-        purposes: List<InteractiveFlowPurpose>? = null,
-        completedPurposes: List<InteractiveFlowPurpose>? = null,
+        steps: List<InteractiveFlowStep>? = null,
+        completedSteps: List<InteractiveFlowStep>? = null,
         userId: UUID? = null,
         signedUp: Boolean? = null,
         mfaPassedDate: LocalDateTime? = null,
         version: Long? = null,
     ) = OnGoingInteractiveFlowSession(
         id = this.id,
-        purposes = purposes ?: this.purposes,
+        steps = steps ?: this.steps,
         flowType = this.flowType,
         initiatingClientId = this.initiatingClientId,
         uiLocales = this.uiLocales,
@@ -169,7 +169,7 @@ class OnGoingInteractiveFlowSession(
         version = version ?: this.version,
         userId = userId ?: this.userId,
         signedUp = signedUp ?: this.signedUp,
-        completedPurposes = completedPurposes ?: this.completedPurposes,
+        completedSteps = completedSteps ?: this.completedSteps,
         mfaPassedDate = mfaPassedDate ?: this.mfaPassedDate,
     )
 }
@@ -182,7 +182,7 @@ class OnGoingInteractiveFlowSession(
  */
 class CompletedInteractiveFlowSession(
     id: UUID,
-    purposes: List<InteractiveFlowPurpose>,
+    steps: List<InteractiveFlowStep>,
     flowType: InteractiveFlowType,
     initiatingClientId: String?,
     uiLocales: List<String>,
@@ -207,10 +207,10 @@ class CompletedInteractiveFlowSession(
     val signedUp: Boolean = false,
 
     /**
-     * The purposes of this session that have been completed. For a completed session this covers every entry
-     * of [purposes].
+     * The steps of this session that have been completed. For a completed session this covers every entry
+     * of [steps].
      */
-    val completedPurposes: List<InteractiveFlowPurpose> = emptyList(),
+    val completedSteps: List<InteractiveFlowStep> = emptyList(),
 
     /**
      * When the end-user successfully completed the MFA step for this session.
@@ -224,7 +224,7 @@ class CompletedInteractiveFlowSession(
     val completeDate: LocalDateTime,
 ) : InteractiveFlowSession(
     id = id,
-    purposes = purposes,
+    steps = steps,
     flowType = flowType,
     initiatingClientId = initiatingClientId,
     uiLocales = uiLocales,
@@ -238,7 +238,7 @@ class CompletedInteractiveFlowSession(
  */
 class FailedInteractiveFlowSession(
     id: UUID,
-    purposes: List<InteractiveFlowPurpose>,
+    steps: List<InteractiveFlowStep>,
     flowType: InteractiveFlowType,
     initiatingClientId: String?,
     uiLocales: List<String>,
@@ -279,7 +279,7 @@ class FailedInteractiveFlowSession(
     val statusAtExpiry: InteractiveFlowSessionStatus? = null,
 ) : InteractiveFlowSession(
     id = id,
-    purposes = purposes,
+    steps = steps,
     flowType = flowType,
     initiatingClientId = initiatingClientId,
     uiLocales = uiLocales,
@@ -307,7 +307,7 @@ fun interactiveFlowSessionExpiredExceptionOf(expirationDate: LocalDateTime) = bu
 )
 
 /**
- * What the end-user is told of a session answered [InteractiveFlowStep.AlreadyCompleted]: it completed, and the
+ * What the end-user is told of a session answered [InteractiveFlowStepPage.AlreadyCompleted]: it completed, and the
  * hand-off its flow gives once went to the request that completed it.
  *
  * **Nothing throws this either.** The session did not fail, and nothing on its row says what the person
@@ -357,7 +357,7 @@ fun interactiveFlowSessionConcurrentModificationExceptionOf(session: Interactive
  */
 class CancelledInteractiveFlowSession(
     id: UUID,
-    purposes: List<InteractiveFlowPurpose>,
+    steps: List<InteractiveFlowStep>,
     flowType: InteractiveFlowType,
     initiatingClientId: String?,
     uiLocales: List<String>,
@@ -378,7 +378,7 @@ class CancelledInteractiveFlowSession(
     val cancelDate: LocalDateTime,
 ) : InteractiveFlowSession(
     id = id,
-    purposes = purposes,
+    steps = steps,
     flowType = flowType,
     initiatingClientId = initiatingClientId,
     uiLocales = uiLocales,
@@ -438,14 +438,14 @@ val InteractiveFlowSession.mfaPassedDateOrNull: LocalDateTime?
  * meanwhile — `docs/design/interactive-flow.md`.
  */
 val OnGoingInteractiveFlowSession.acceptsAnyUser: Boolean
-    get() = userId == null && InteractiveFlowPurpose.REAUTHENTICATION !in purposes
+    get() = userId == null && InteractiveFlowStep.REAUTHENTICATION !in steps
 
 /**
- * The purpose this session carries to establish its account — [InteractiveFlowPurpose.SIGN_IN] or
- * [InteractiveFlowPurpose.SIGN_UP] — or null where it carries neither, the account being the one it started for.
+ * The step this session carries to establish its account — [InteractiveFlowStep.SIGN_IN] or
+ * [InteractiveFlowStep.SIGN_UP] — or null where it carries neither, the account being the one it started for.
  *
- * It is the purpose a credential the end-user verified is applied under while the session [acceptsAnyUser], and the
+ * It is the step a credential the end-user verified is applied under while the session [acceptsAnyUser], and the
  * one a password reset is put in front of; see `docs/design/interactive-flow.md`.
  */
-val InteractiveFlowSession.establishingPurposeOrNull: InteractiveFlowPurpose?
-    get() = purposes.firstOrNull { it == InteractiveFlowPurpose.SIGN_IN || it == InteractiveFlowPurpose.SIGN_UP }
+val InteractiveFlowSession.establishingStepOrNull: InteractiveFlowStep?
+    get() = steps.firstOrNull { it == InteractiveFlowStep.SIGN_IN || it == InteractiveFlowStep.SIGN_UP }

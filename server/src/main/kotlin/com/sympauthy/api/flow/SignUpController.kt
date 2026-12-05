@@ -14,7 +14,7 @@ import com.sympauthy.api.flow.util.FLOW_QUERY_STATE_UNAUTHORIZED_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_REDIRECT_RESPONSE_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_STATE_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.mapper.CollectedClaimUpdateMapper
-import com.sympauthy.api.mapper.InteractiveFlowStepUriMapper
+import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
@@ -22,10 +22,10 @@ import com.sympauthy.business.claim.manager.ClaimManager
 import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionManager
 import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionPasswordManager
 import com.sympauthy.business.flow.model.InteractiveFlow
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.acceptsAnyUser
-import com.sympauthy.business.flow.model.establishingPurposeOrNull
+import com.sympauthy.business.flow.model.establishingStepOrNull
 import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.password.model.NormalizedPassword
 import com.sympauthy.business.securitycontext.model.ObservedRequest
@@ -52,7 +52,7 @@ class SignUpController(
     @Inject private val passwordFlowManager: InteractiveAuthFlowSessionPasswordManager,
     @Inject private val passwordManager: PasswordManager,
     @Inject private val interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager,
-    @Inject private val stepUriMapper: InteractiveFlowStepUriMapper,
+    @Inject private val pageUriMapper: InteractiveFlowStepPageUriMapper,
     @Inject private val collectedClaimUpdateMapper: CollectedClaimUpdateMapper,
     @Inject private val collectableClaimResourceMapper: CollectableClaimResourceMapper,
     @Inject private val passwordRuleMapper: PasswordRuleResourceMapper,
@@ -131,13 +131,13 @@ class SignUpController(
         } else null
         // The page links back to the sign-in step it was reached from, where the session establishes its account
         // by signing in rather than by the sign-up an invitation sends the end-user to.
-        val signInRedirectUrl = if (session.establishingPurposeOrNull == InteractiveFlowPurpose.SIGN_IN) {
-            stepUriMapper.getSignInRedirectUri(session, flow).toString()
+        val signInRedirectUrl = if (session.establishingStepOrNull == InteractiveFlowStep.SIGN_IN) {
+            pageUriMapper.getSignInRedirectUri(session, flow).toString()
         } else null
         return SignUpFlowResource(
             password = password,
             signInRedirectUrl = signInRedirectUrl,
-            cancelUrl = stepUriMapper.getCancelUriOrNull(session, state)?.toString()
+            cancelUrl = pageUriMapper.getCancelUriOrNull(session, state)?.toString()
         )
     }
 

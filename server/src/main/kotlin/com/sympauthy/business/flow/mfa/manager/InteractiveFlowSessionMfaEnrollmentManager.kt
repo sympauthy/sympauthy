@@ -6,10 +6,10 @@ import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.model.AuthorizationFlow
 import com.sympauthy.business.flow.model.ConfirmActionType
 import com.sympauthy.business.flow.model.InteractiveFlowHandBack
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.InteractiveFlowRedirectType
-import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.mfa.manager.TotpManager
 import com.sympauthy.business.mfa.model.MfaMethodType
@@ -23,12 +23,12 @@ import jakarta.inject.Singleton
 import java.net.URI
 
 /**
- * Manager owning the MFA **enrollment** purpose end to end. It provides methods to:
+ * Manager owning the MFA **enrollment** step end to end. It provides methods to:
  * - route the enrollment method-selection step (choose a method to enroll, with a skip when optional).
  * - start an [InteractiveFlowType.MFA_ENROLLMENT] session for an already-authenticated user (standalone,
  *   client-initiated enrollment), storing on the session the URI to return them to however it ends.
  *
- * The challenge purpose is owned by [InteractiveFlowSessionMfaChallengeManager]; the two are kept isolated.
+ * The challenge step is owned by [InteractiveFlowSessionMfaChallengeManager]; the two are kept isolated.
  */
 @Singleton
 open class InteractiveFlowSessionMfaEnrollmentManager(
@@ -52,12 +52,12 @@ open class InteractiveFlowSessionMfaEnrollmentManager(
         return if (isEnrollmentSkippable(session)) {
             MfaMethodSelection(
                 methods = listOf(
-                    AvailableMfaMethod(type = MfaMethodType.TOTP, step = InteractiveFlowStep.MfaTotpEnroll)
+                    AvailableMfaMethod(type = MfaMethodType.TOTP, page = InteractiveFlowStepPage.MfaTotpEnroll)
                 ),
                 skippable = true
             )
         } else {
-            MfaAutoRedirect(InteractiveFlowStep.MfaTotpEnroll)
+            MfaAutoRedirect(InteractiveFlowStepPage.MfaTotpEnroll)
         }
     }
 
@@ -67,7 +67,7 @@ open class InteractiveFlowSessionMfaEnrollmentManager(
      * Skippable only when MFA is optional (`mfa.required=false`) and the enrollment is not standalone (the
      * session runs the [InteractiveFlowType.MFA_ENROLLMENT] flow) — a client that explicitly
      * requested an enrollment must not have it skipped. The user is, by construction of the enrollment
-     * purpose, not yet enrolled.
+     * step, not yet enrolled.
      */
     suspend fun isEnrollmentSkippable(session: OnGoingInteractiveFlowSession): Boolean {
         if (uncheckedMfaConfig.orThrow().required) return false
@@ -104,8 +104,8 @@ open class InteractiveFlowSessionMfaEnrollmentManager(
      * transaction.
      *
      * The enrollment is initiated on the end-user's behalf — by a client, or by an administrator when
-     * [initiatingClientId] is null — so the session is gated by an [InteractiveFlowPurpose.CONFIRM] step
-     * prepended in front of [InteractiveFlowPurpose.MFA_ENROLLMENT]: the end-user must explicitly approve the
+     * [initiatingClientId] is null — so the session is gated by an [InteractiveFlowStep.CONFIRM] step
+     * prepended in front of [InteractiveFlowStep.MFA_ENROLLMENT]: the end-user must explicitly approve the
      * enrollment before it begins. The confirm parameter — including [initiatingClientId] (null for an
      * administrator) — is stored on the session's confirm record in the same transaction.
      *
@@ -131,7 +131,7 @@ open class InteractiveFlowSessionMfaEnrollmentManager(
         userManager.checkPromoted(user.id)
         val session = sessionManager.newSession(
             flowType = InteractiveFlowType.MFA_ENROLLMENT,
-            purposes = listOf(InteractiveFlowPurpose.CONFIRM, InteractiveFlowPurpose.MFA_ENROLLMENT),
+            steps = listOf(InteractiveFlowStep.CONFIRM, InteractiveFlowStep.MFA_ENROLLMENT),
             initiatingClientId = initiatingClientId,
             flow = flow,
             handBack = InteractiveFlowHandBack(returnUri, InteractiveFlowRedirectType.PLAIN, returnState),

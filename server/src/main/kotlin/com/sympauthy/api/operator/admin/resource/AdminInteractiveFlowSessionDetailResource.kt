@@ -9,7 +9,7 @@ import java.util.*
 private const val ABSENT_UNLESS_FAILED = "Absent unless `status` is `failed` or `expired`"
 
 @Schema(
-    description = "An interactive flow session, with what its flow holds, each of its purposes and how far the " +
+    description = "An interactive flow session, with what its flow holds, each of its steps and how far the " +
             "session got with it."
 )
 @Serdeable
@@ -92,13 +92,13 @@ data class AdminInteractiveFlowSessionDetailResource(
     val errorValues: Map<String, String>?,
     @get:Schema(
         description = "Values the interactive flow session holds for its flow rather than for any one of its " +
-                "purposes, each named by a code, for debugging. Empty when the flow holds none of its own."
+                "steps, each named by a code, for debugging. Empty when the flow holds none of its own."
     )
     @get:JsonProperty("debug")
     val debug: List<AdminInteractiveFlowSessionDebugInformationResource>,
     @get:Schema(
-        description = "Purposes of the interactive flow session, in the order it takes the end-user through them."
+        description = "Steps of the interactive flow session, in the order it takes the end-user through them."
     )
-    @get:JsonProperty("purposes")
-    val purposes: List<AdminInteractiveFlowSessionPurposeProgressResource>
+    @get:JsonProperty("steps")
+    val steps: List<AdminInteractiveFlowSessionStepProgressResource>
 )

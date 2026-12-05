@@ -1,6 +1,6 @@
 package com.sympauthy.business.flow.mfa.manager
 
-import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.mfa.manager.TotpManager
 import com.sympauthy.business.mfa.model.MfaMethodType
 import com.sympauthy.business.user.model.User
@@ -8,10 +8,10 @@ import jakarta.inject.Inject
 import jakarta.inject.Singleton
 
 /**
- * Manager owning the MFA **challenge** purpose. It routes the challenge method-selection step: auto-redirect
+ * Manager owning the MFA **challenge** step. It routes the challenge method-selection step: auto-redirect
  * to the challenge when a single method is enrolled, or offer a choice when several methods are enrolled.
  *
- * The enrollment purpose is owned by [InteractiveFlowSessionMfaEnrollmentManager]; the two are kept isolated.
+ * The enrollment step is owned by [InteractiveFlowSessionMfaEnrollmentManager]; the two are kept isolated.
  */
 @Singleton
 class InteractiveFlowSessionMfaChallengeManager(
@@ -31,12 +31,12 @@ class InteractiveFlowSessionMfaChallengeManager(
         return if (enrollments.size > 1) {
             MfaMethodSelection(
                 methods = listOf(
-                    AvailableMfaMethod(type = MfaMethodType.TOTP, step = InteractiveFlowStep.MfaTotpChallenge)
+                    AvailableMfaMethod(type = MfaMethodType.TOTP, page = InteractiveFlowStepPage.MfaTotpChallenge)
                 ),
                 skippable = false
             )
         } else {
-            MfaAutoRedirect(InteractiveFlowStep.MfaTotpChallenge)
+            MfaAutoRedirect(InteractiveFlowStepPage.MfaTotpChallenge)
         }
     }
 }

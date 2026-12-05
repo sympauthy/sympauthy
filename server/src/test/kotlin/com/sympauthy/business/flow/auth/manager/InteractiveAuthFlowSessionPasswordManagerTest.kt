@@ -7,13 +7,13 @@ import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.flow.manager.InteractiveFlowCredentialDispatcher
-import com.sympauthy.business.flow.manager.InteractiveFlowPurposeRegistry
+import com.sympauthy.business.flow.manager.InteractiveFlowHandlerRegistry
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.model.InteractiveFlowCurrentStep
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowSessionOAuth2
 import com.sympauthy.business.flow.model.InteractiveFlowSessionReauthentication
-import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
@@ -122,12 +122,12 @@ class InteractiveAuthFlowSessionPasswordManagerTest {
 
     /**
      * The manager over the real dispatch and the components applying a credential, built on the doubles above, so
-     * a sign-in is asserted by what it does to the session whichever purpose applies it.
+     * a sign-in is asserted by what it does to the session whichever step applies it.
      */
     @BeforeEach
     fun createManager() {
         val credentialDispatcher = InteractiveFlowCredentialDispatcher(
-            purposeRegistry = InteractiveFlowPurposeRegistry(
+            handlerRegistry = InteractiveFlowHandlerRegistry(
                 handlers = emptyList(),
                 credentialAppliers = listOf(
                     ReauthenticationCredentialApplier(reauthenticationManager, providerClaimsManager),
@@ -181,11 +181,11 @@ class InteractiveAuthFlowSessionPasswordManagerTest {
 
     /** Where a session the authorization drives stands while nobody is signed in to it. */
     private val signingIn =
-        InteractiveFlowCurrentStep(InteractiveFlowPurpose.OAUTH2_AUTHORIZE, SIGN_IN_ANY_ACCOUNT)
+        InteractiveFlowCurrentStep(InteractiveFlowStep.OAUTH2_AUTHORIZE, SIGN_IN_ANY_ACCOUNT)
 
     /** Where a session whose account is fixed stands while its second factor is challenged. */
     private val challenging = InteractiveFlowCurrentStep(
-        InteractiveFlowPurpose.MFA_CHALLENGE, InteractiveFlowStep.MfaSelectionForChallenge
+        InteractiveFlowStep.MFA_CHALLENGE, InteractiveFlowStepPage.MfaSelectionForChallenge
     )
 
     /**
@@ -196,8 +196,8 @@ class InteractiveAuthFlowSessionPasswordManagerTest {
         val reauthentication = InteractiveFlowSessionReauthentication(sessionId = sessionId, userId = accountId)
         coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns reauthentication
         return InteractiveFlowCurrentStep(
-            InteractiveFlowPurpose.REAUTHENTICATION,
-            InteractiveFlowStep.SignIn(userId = accountId, signUpAllowed = false, passwordResetAllowed = false)
+            InteractiveFlowStep.REAUTHENTICATION,
+            InteractiveFlowStepPage.SignIn(userId = accountId, signUpAllowed = false, passwordResetAllowed = false)
         )
     }
 
@@ -310,9 +310,9 @@ class InteractiveAuthFlowSessionPasswordManagerTest {
 
     @Test
     @Suppress("MaxLineLength")
-    fun `signInWithPassword - Does not establish or switch identity when a later purpose is active after re-auth`() = runTest {
+    fun `signInWithPassword - Does not establish or switch identity when a later step is active after re-auth`() = runTest {
         // Regression for the confirm-never-establish gap: once REAUTHENTICATION has resolved and a later
-        // purpose (e.g. MFA_CHALLENGE) is active, a re-submitted sign-in POST must NOT fall through to the
+        // step (e.g. MFA_CHALLENGE) is active, a re-submitted sign-in POST must NOT fall through to the
         // establish path and switch the already-fixed session user.
         val session = mockk<OnGoingInteractiveFlowSession>()
         every { session.userId } returns UUID.randomUUID() // already fixed
@@ -342,10 +342,10 @@ class InteractiveAuthFlowSessionPasswordManagerTest {
     fun `signUpWithClaimsAndPassword - Creates nothing while a re-authentication names the account`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { userId } returns null
-            every { purposes } returns listOf(
-                InteractiveFlowPurpose.REAUTHENTICATION,
-                InteractiveFlowPurpose.LINK_PROVIDER,
-                InteractiveFlowPurpose.OAUTH2_AUTHORIZE
+            every { steps } returns listOf(
+                InteractiveFlowStep.REAUTHENTICATION,
+                InteractiveFlowStep.LINK_PROVIDER,
+                InteractiveFlowStep.OAUTH2_AUTHORIZE
             )
         }
 
@@ -360,7 +360,7 @@ class InteractiveAuthFlowSessionPasswordManagerTest {
         runTest {
             val session = mockk<OnGoingInteractiveFlowSession> {
                 every { userId } returns null
-                every { purposes } returns listOf(InteractiveFlowPurpose.OAUTH2_AUTHORIZE)
+                every { steps } returns listOf(InteractiveFlowStep.OAUTH2_AUTHORIZE)
             }
             every { manager.signUpEnabled } returns false
 
@@ -384,7 +384,7 @@ class InteractiveAuthFlowSessionPasswordManagerTest {
     fun `signInWithPassword - Normal sign-in establishes identity and skips the re-authentication branch`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { this@mockk.userId } returns null
-            every { purposes } returns listOf(InteractiveFlowPurpose.OAUTH2_AUTHORIZE)
+            every { steps } returns listOf(InteractiveFlowStep.OAUTH2_AUTHORIZE)
             every { id } returns sessionId
         }
         val updated = mockk<OnGoingInteractiveFlowSession>()
@@ -736,7 +736,7 @@ class InteractiveAuthFlowSessionPasswordManagerTest {
     fun `signInWithPassword - Records where a normal sign-in established identity`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { this@mockk.userId } returns null
-            every { purposes } returns listOf(InteractiveFlowPurpose.OAUTH2_AUTHORIZE)
+            every { steps } returns listOf(InteractiveFlowStep.OAUTH2_AUTHORIZE)
             every { id } returns sessionId
         }
         val updated = mockk<OnGoingInteractiveFlowSession>()

@@ -18,9 +18,9 @@ import com.sympauthy.business.flow.auth.model.OAuth2AuthorizeInteractiveFlowStat
 import com.sympauthy.business.flow.auth.model.SessionInvitationClaims
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
-import com.sympauthy.business.flow.model.InteractiveFlowSessionOAuth2
 import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowSessionOAuth2
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.PreparedTerminalEffect
 import com.sympauthy.business.flow.model.DebugInformation
@@ -68,7 +68,7 @@ import java.time.LocalDateTime
 import java.util.*
 
 @ExtendWith(MockKExtension::class)
-class OAuth2AuthorizeInteractiveFlowPurposeHandlerTest {
+class OAuth2AuthorizeInteractiveFlowStepHandlerTest {
 
     @MockK
     lateinit var oauth2Manager: InteractiveFlowSessionOAuth2Manager
@@ -138,7 +138,7 @@ class OAuth2AuthorizeInteractiveFlowPurposeHandlerTest {
 
     @SpyK
     @InjectMockKs
-    lateinit var handler: OAuth2AuthorizeInteractiveFlowPurposeHandler
+    lateinit var handler: OAuth2AuthorizeInteractiveFlowStepHandler
 
     /** Stubs opening the grant of [userId] for the audience and generating the code of [session] under it. */
     private fun stubCodeIssuance(session: OnGoingInteractiveFlowSession, userId: UUID) {
@@ -148,51 +148,51 @@ class OAuth2AuthorizeInteractiveFlowPurposeHandlerTest {
     }
 
     @Test
-    fun `nextStepOrNull - Missing user without invitation returns SignIn`() = runTest {
+    fun `nextPageOrNull - Missing user without invitation returns SignIn`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
         coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2Of(invitationId = null)
         coEvery { handler.computeStatus(session, any()) } returns OAuth2AuthorizeInteractiveFlowStatus(
             missingUser = true
         )
 
-        assertEquals(SIGN_IN_ANY_ACCOUNT, handler.nextStepOrNull(session))
+        assertEquals(SIGN_IN_ANY_ACCOUNT, handler.nextPageOrNull(session))
     }
 
     @Test
-    fun `nextStepOrNull - Missing user with invitation returns SignUp`() = runTest {
+    fun `nextPageOrNull - Missing user with invitation returns SignUp`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
         coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2Of(invitationId = UUID.randomUUID())
         coEvery { handler.computeStatus(session, any()) } returns OAuth2AuthorizeInteractiveFlowStatus(
             missingUser = true
         )
 
-        assertEquals(InteractiveFlowStep.SignUp, handler.nextStepOrNull(session))
+        assertEquals(InteractiveFlowStepPage.SignUp, handler.nextPageOrNull(session))
     }
 
     @Test
-    fun `nextStepOrNull - Missing required claims returns CollectClaims`() = runTest {
+    fun `nextPageOrNull - Missing required claims returns CollectClaims`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
         coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2Of()
         coEvery { handler.computeStatus(session, any()) } returns OAuth2AuthorizeInteractiveFlowStatus(
             missingRequiredClaims = true
         )
 
-        assertEquals(InteractiveFlowStep.CollectClaims, handler.nextStepOrNull(session))
+        assertEquals(InteractiveFlowStepPage.CollectClaims, handler.nextPageOrNull(session))
     }
 
     @Test
-    fun `nextStepOrNull - Awaited proposed claims return CollectClaims`() = runTest {
+    fun `nextPageOrNull - Awaited proposed claims return CollectClaims`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
         coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2Of()
         coEvery { handler.computeStatus(session, any()) } returns OAuth2AuthorizeInteractiveFlowStatus(
             awaitingProposedClaims = true
         )
 
-        assertEquals(InteractiveFlowStep.CollectClaims, handler.nextStepOrNull(session))
+        assertEquals(InteractiveFlowStepPage.CollectClaims, handler.nextPageOrNull(session))
     }
 
     @Test
-    fun `nextStepOrNull - Missing validation media returns ValidateClaims with the first media`() = runTest {
+    fun `nextPageOrNull - Missing validation media returns ValidateClaims with the first media`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
         coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2Of()
         coEvery { handler.computeStatus(session, any()) } returns OAuth2AuthorizeInteractiveFlowStatus(
@@ -200,75 +200,75 @@ class OAuth2AuthorizeInteractiveFlowPurposeHandlerTest {
         )
 
         assertEquals(
-            InteractiveFlowStep.ValidateClaims(ValidationCodeMedia.EMAIL),
-            handler.nextStepOrNull(session)
+            InteractiveFlowStepPage.ValidateClaims(ValidationCodeMedia.EMAIL),
+            handler.nextPageOrNull(session)
         )
     }
 
     @Test
-    fun `nextStepOrNull - Returns null once every own step is satisfied`() = runTest {
+    fun `nextPageOrNull - Returns null once every own step is satisfied`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
         coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2Of()
         coEvery { handler.computeStatus(session, any()) } returns OAuth2AuthorizeInteractiveFlowStatus()
 
-        assertNull(handler.nextStepOrNull(session))
+        assertNull(handler.nextPageOrNull(session))
     }
 
     @Test
-    fun `followUpPurposes - Returns the required MFA purpose when none is present`() = runTest {
+    fun `followUpSteps - Returns the required MFA step when none is present`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> {
-            every { purposes } returns listOf(InteractiveFlowPurpose.OAUTH2_AUTHORIZE)
+            every { steps } returns listOf(InteractiveFlowStep.OAUTH2_AUTHORIZE)
         }
-        coEvery { handler.requiredMfaPurpose(session) } returns InteractiveFlowPurpose.MFA_CHALLENGE
+        coEvery { handler.requiredMfaStep(session) } returns InteractiveFlowStep.MFA_CHALLENGE
 
-        assertEquals(listOf(InteractiveFlowPurpose.MFA_CHALLENGE), handler.followUpPurposes(session))
+        assertEquals(listOf(InteractiveFlowStep.MFA_CHALLENGE), handler.followUpSteps(session))
     }
 
     @Test
-    fun `followUpPurposes - Empty when no MFA purpose is required`() = runTest {
+    fun `followUpSteps - Empty when no MFA step is required`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> {
-            every { purposes } returns listOf(InteractiveFlowPurpose.OAUTH2_AUTHORIZE)
+            every { steps } returns listOf(InteractiveFlowStep.OAUTH2_AUTHORIZE)
         }
-        coEvery { handler.requiredMfaPurpose(session) } returns null
+        coEvery { handler.requiredMfaStep(session) } returns null
 
-        assertTrue(handler.followUpPurposes(session).isEmpty())
+        assertTrue(handler.followUpSteps(session).isEmpty())
     }
 
     @Test
-    fun `followUpPurposes - Empty when an MFA purpose is already present`() = runTest {
-        // requiredMfaPurpose is left unstubbed: reaching the assertion proves the handler never consulted it
-        // because an MFA purpose is already in the list.
+    fun `followUpSteps - Empty when an MFA step is already present`() = runTest {
+        // requiredMfaStep is left unstubbed: reaching the assertion proves the handler never consulted it
+        // because an MFA step is already in the list.
         val session = mockk<OnGoingInteractiveFlowSession> {
-            every { purposes } returns listOf(
-                InteractiveFlowPurpose.OAUTH2_AUTHORIZE,
-                InteractiveFlowPurpose.MFA_CHALLENGE
+            every { steps } returns listOf(
+                InteractiveFlowStep.OAUTH2_AUTHORIZE,
+                InteractiveFlowStep.MFA_CHALLENGE
             )
         }
 
-        assertTrue(handler.followUpPurposes(session).isEmpty())
+        assertTrue(handler.followUpSteps(session).isEmpty())
     }
 
     @Test
-    fun `requiredMfaPurpose - Returns null when MFA is disabled`() = runTest {
+    fun `requiredMfaStep - Returns null when MFA is disabled`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
         every { uncheckedMfaConfig.enabled } returns false
 
-        assertNull(handler.requiredMfaPurpose(session))
+        assertNull(handler.requiredMfaStep(session))
     }
 
     @Test
-    fun `requiredMfaPurpose - Returns MFA_CHALLENGE when the user is enrolled`() = runTest {
+    fun `requiredMfaStep - Returns MFA_CHALLENGE when the user is enrolled`() = runTest {
         val userId = UUID.randomUUID()
         val session = mockk<OnGoingInteractiveFlowSession> { every { this@mockk.userId } returns userId }
         every { uncheckedMfaConfig.enabled } returns true
         coEvery { sessionManager.getUser(session) } returns testUser
         coEvery { totpManager.isEnrolled(testUser) } returns true
 
-        assertEquals(InteractiveFlowPurpose.MFA_CHALLENGE, handler.requiredMfaPurpose(session))
+        assertEquals(InteractiveFlowStep.MFA_CHALLENGE, handler.requiredMfaStep(session))
     }
 
     @Test
-    fun `requiredMfaPurpose - Returns MFA_ENROLLMENT on sign-up when not enrolled`() = runTest {
+    fun `requiredMfaStep - Returns MFA_ENROLLMENT on sign-up when not enrolled`() = runTest {
         val userId = UUID.randomUUID()
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { this@mockk.userId } returns userId
@@ -278,11 +278,11 @@ class OAuth2AuthorizeInteractiveFlowPurposeHandlerTest {
         coEvery { sessionManager.getUser(session) } returns testUser
         coEvery { totpManager.isEnrolled(testUser) } returns false
 
-        assertEquals(InteractiveFlowPurpose.MFA_ENROLLMENT, handler.requiredMfaPurpose(session))
+        assertEquals(InteractiveFlowStep.MFA_ENROLLMENT, handler.requiredMfaStep(session))
     }
 
     @Test
-    fun `requiredMfaPurpose - Returns MFA_ENROLLMENT on sign-in when required and not enrolled`() = runTest {
+    fun `requiredMfaStep - Returns MFA_ENROLLMENT on sign-in when required and not enrolled`() = runTest {
         val userId = UUID.randomUUID()
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { this@mockk.userId } returns userId
@@ -293,11 +293,11 @@ class OAuth2AuthorizeInteractiveFlowPurposeHandlerTest {
         coEvery { sessionManager.getUser(session) } returns testUser
         coEvery { totpManager.isEnrolled(testUser) } returns false
 
-        assertEquals(InteractiveFlowPurpose.MFA_ENROLLMENT, handler.requiredMfaPurpose(session))
+        assertEquals(InteractiveFlowStep.MFA_ENROLLMENT, handler.requiredMfaStep(session))
     }
 
     @Test
-    fun `requiredMfaPurpose - Returns null on sign-in when not enrolled and not required`() = runTest {
+    fun `requiredMfaStep - Returns null on sign-in when not enrolled and not required`() = runTest {
         val userId = UUID.randomUUID()
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { this@mockk.userId } returns userId
@@ -308,7 +308,7 @@ class OAuth2AuthorizeInteractiveFlowPurposeHandlerTest {
         coEvery { sessionManager.getUser(session) } returns testUser
         coEvery { totpManager.isEnrolled(testUser) } returns false
 
-        assertNull(handler.requiredMfaPurpose(session))
+        assertNull(handler.requiredMfaStep(session))
     }
 
     @Test
@@ -739,12 +739,12 @@ class OAuth2AuthorizeInteractiveFlowPurposeHandlerTest {
     }
 
     @Test
-    fun `debugInformation - Answers without reading the record when the session was started by another purpose`() =
+    fun `debugInformation - Answers without reading the record when the session was started by another step`() =
         runTest {
             // oauth2Manager is left unstubbed: reaching the assertion proves the read the fetch would have
             // refused was never made.
             val session = mockk<FailedInteractiveFlowSession> {
-                every { initiatingPurpose } returns InteractiveFlowPurpose.MFA_ENROLLMENT
+                every { initiatingStep } returns InteractiveFlowStep.MFA_ENROLLMENT
             }
 
             val information = handler.debugInformation(session)
@@ -850,14 +850,14 @@ class OAuth2AuthorizeInteractiveFlowPurposeHandlerTest {
     }
 
     private fun oauth2SessionMock() = mockk<OnGoingInteractiveFlowSession> {
-        every { initiatingPurpose } returns InteractiveFlowPurpose.OAUTH2_AUTHORIZE
+        every { initiatingStep } returns InteractiveFlowStep.OAUTH2_AUTHORIZE
     }
 
     private fun createOnGoingSession(userId: UUID?): OnGoingInteractiveFlowSession {
         return OnGoingInteractiveFlowSession(
             id = UUID.randomUUID(),
-            purposes = listOf(InteractiveFlowPurpose.OAUTH2_AUTHORIZE),
-            initiatingPurpose = InteractiveFlowPurpose.OAUTH2_AUTHORIZE,
+            steps = listOf(InteractiveFlowStep.OAUTH2_AUTHORIZE),
+            initiatingStep = InteractiveFlowStep.OAUTH2_AUTHORIZE,
             initiatingClientId = null,
             uiLocales = emptyList(),
             flowId = "flow-id",

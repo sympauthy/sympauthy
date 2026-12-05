@@ -35,7 +35,7 @@ import java.util.UUID
  *
  * Owns what completing the authorization does for the client — grant the requested scopes, record the consent
  * and issue the authorization code, or fail when no scope can be granted and the client may not be accessed without
- * one — and that the code is handed out once. What the end-user goes through for it is the session's purposes'.
+ * one — and that the code is handed out once. What the end-user goes through for it is the session's steps'.
  */
 @Singleton
 class OAuth2AuthorizeInteractiveFlowTypeHandler(
