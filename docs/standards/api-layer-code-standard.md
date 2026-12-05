@@ -161,10 +161,15 @@ work runs, so a manager writing one too counts the same request twice. What a ma
 what only it knows — that a credential verified and resolved this session's user — by marking the
 place that is already there.
 
+**A flow controller names its `InteractiveFlowRoute` to `InteractiveAuthFlowSessionControllerUtil`,
+and never decides for itself whether its route applies.** The helper reads the current step once
+before the work, runs the work only where [the route is
+served](../design/interactive-flow.md#which-step-a-route-answers), and hands the step down as a
+parameter to whatever branches on it.
+
 **A flow controller and the managers it calls read the current step from the request's answer,
-and never ask the engine for it.** A page whose work branches on the step goes through a
-`…WithCurrentStep…` entry point of `InteractiveAuthFlowSessionControllerUtil`, which reads it once
-before the work, and hands it down as a parameter to whatever branches on it. [The interactive
+and never ask the engine for it.** A route outside the gate whose work branches on the step goes
+through the `…WithCurrentStep…` entry point instead. [The interactive
 flow](../design/interactive-flow.md#the-engine) holds why one reading.
 
 **A controller that starts an interactive flow session hands it to

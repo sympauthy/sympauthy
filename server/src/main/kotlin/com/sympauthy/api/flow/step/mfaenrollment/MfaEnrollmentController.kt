@@ -5,10 +5,13 @@ import com.sympauthy.api.filter.ObservedRequestFilter.Companion.OBSERVED_REQUEST
 import com.sympauthy.api.flow.resource.MfaFlowResource
 import com.sympauthy.api.flow.resource.MfaMethodResource
 import com.sympauthy.api.flow.util.FLOW_FAILURE_SEE_OTHER_DESCRIPTION
+import com.sympauthy.api.flow.util.FLOW_OFF_STEP_GET_DESCRIPTION
+import com.sympauthy.api.flow.util.FLOW_OFF_STEP_SEE_OTHER_DESCRIPTION
+import com.sympauthy.api.flow.util.FLOW_ONGOING_SESSION_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_QUERY_STATE_UNAUTHORIZED_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_SEE_OTHER_DESCRIPTION
-import com.sympauthy.api.flow.util.FLOW_SIGNED_IN_SESSION_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_STATE_BAD_REQUEST_DESCRIPTION
+import com.sympauthy.api.flow.util.InteractiveFlowRoute
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.flow.mfa.model.MfaAutoRedirect
@@ -44,7 +47,8 @@ class MfaEnrollmentController(
     @Operation(
         description = "Retrieve the MFA enrollment step: the MFA methods the end-user can enroll, and " +
             "`skip_redirect_url` when the enrollment is optional. When it is not, the response carries only " +
-            "`redirect_url`, leading to the enrollment of the one MFA method to enroll.",
+            "`redirect_url`, leading to the enrollment of the one MFA method to enroll. " +
+            FLOW_OFF_STEP_GET_DESCRIPTION,
         responses = [
             ApiResponse(
                 responseCode = "200",
@@ -53,7 +57,7 @@ class MfaEnrollmentController(
             ),
             ApiResponse(
                 responseCode = "400",
-                description = FLOW_STATE_BAD_REQUEST_DESCRIPTION + FLOW_SIGNED_IN_SESSION_BAD_REQUEST_DESCRIPTION
+                description = FLOW_STATE_BAD_REQUEST_DESCRIPTION + FLOW_ONGOING_SESSION_BAD_REQUEST_DESCRIPTION
             ),
             ApiResponse(responseCode = "401", description = FLOW_QUERY_STATE_UNAUTHORIZED_DESCRIPTION)
         ],
@@ -64,9 +68,10 @@ class MfaEnrollmentController(
         authentication: Authentication,
         @RequestAttribute(OBSERVED_REQUEST) observedRequest: ObservedRequest
     ): MfaFlowResource =
-        interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithUserThenRun(
+        interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithUserThenRunOrRedirect(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
+            route = InteractiveFlowRoute.MFA_ENROLLMENT,
             run = { session, flow, _ ->
                 when (val result = mfaEnrollmentManager.getEnrollmentRoutingResult(session)) {
                     is MfaAutoRedirect -> MfaFlowResource(
@@ -85,14 +90,14 @@ class MfaEnrollmentController(
                         } else null
                     )
                 }
-            }
+            },
+            mapRedirectUriToResource = { MfaFlowResource(redirectUrl = it.toString()) }
         )
 
     @Operation(
         description = "Skip the optional MFA enrollment and continue the flow, following " +
-            "`skip_redirect_url`. Skipping an enrollment that is not optional, or one for a user already " +
-            "holding an MFA method, is a failure the end-user cannot correct. " +
-            FLOW_FAILURE_SEE_OTHER_DESCRIPTION,
+            "`skip_redirect_url`. Skipping an enrollment that is not optional is a failure the end-user cannot " +
+            "correct. " + FLOW_OFF_STEP_SEE_OTHER_DESCRIPTION + " " + FLOW_FAILURE_SEE_OTHER_DESCRIPTION,
         responses = [
             ApiResponse(responseCode = "303", description = FLOW_SEE_OTHER_DESCRIPTION),
             ApiResponse(responseCode = "400", description = FLOW_STATE_BAD_REQUEST_DESCRIPTION),
@@ -108,7 +113,8 @@ class MfaEnrollmentController(
         interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionThenUpdateAndRedirect(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
-            update = { session, _ ->
+            route = InteractiveFlowRoute.MFA_ENROLLMENT,
+            update = { session, _, _ ->
                 mfaEnrollmentManager.skipMfa(session)
             },
             mapRedirectUriToResource = { redirectUri -> HttpResponse.seeOther<Any>(redirectUri) }

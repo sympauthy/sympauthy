@@ -5,9 +5,12 @@ import com.sympauthy.api.filter.ObservedRequestFilter.Companion.OBSERVED_REQUEST
 import com.sympauthy.api.flow.resource.SimpleFlowResource
 import com.sympauthy.api.flow.util.FLOW_FAILURE_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_HEADER_STATE_UNAUTHORIZED_DESCRIPTION
+import com.sympauthy.api.flow.util.FLOW_OFF_STEP_ACTION_DESCRIPTION
+import com.sympauthy.api.flow.util.FLOW_OFF_STEP_GET_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_QUERY_STATE_UNAUTHORIZED_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_REDIRECT_RESPONSE_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_STATE_BAD_REQUEST_DESCRIPTION
+import com.sympauthy.api.flow.util.InteractiveFlowRoute
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.flow.model.InteractiveFlowStep
@@ -43,8 +46,7 @@ class ConfirmController(
     @Operation(
         description = "Retrieve the confirmation step: the action a client or an administrator asked for on the " +
             "end-user's behalf, for the end-user to approve with `POST /api/v1/flow/confirm` or decline by " +
-            "sending the browser to `cancel_url`. When there is no action waiting for approval, the response " +
-            "carries only `redirect_url`. " + FLOW_FAILURE_DESCRIPTION,
+            "sending the browser to `cancel_url`. " + FLOW_OFF_STEP_GET_DESCRIPTION + " " + FLOW_FAILURE_DESCRIPTION,
         responses = [
             ApiResponse(
                 responseCode = "200",
@@ -64,9 +66,10 @@ class ConfirmController(
         interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionThenRunAndRedirect(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
-            run = { session, _ ->
+            route = InteractiveFlowRoute.CONFIRM,
+            run = { session, _, _ ->
                 val confirm = confirmManager.fetchConfirmOrNull(session)
-                if (confirm != null && !confirm.confirmed) {
+                if (confirm != null) {
                     // Warn the UI up front when a re-authentication step is still ahead in this session (server
                     // -computed, not hardcoded per action): true when the chain carries an unresolved
                     // REAUTHENTICATION step (e.g. provider link), false otherwise (e.g. MFA enrollment).
@@ -88,7 +91,7 @@ class ConfirmController(
 
     @Operation(
         description = "Approve the action the confirmation step asks the end-user about. " +
-            FLOW_FAILURE_DESCRIPTION,
+            FLOW_OFF_STEP_ACTION_DESCRIPTION + " " + FLOW_FAILURE_DESCRIPTION,
         responses = [
             ApiResponse(
                 responseCode = "200",
@@ -108,7 +111,8 @@ class ConfirmController(
         interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionThenUpdateAndRedirect(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
-            update = { session, _ ->
+            route = InteractiveFlowRoute.CONFIRM,
+            update = { session, _, _ ->
                 confirmManager.markConfirmed(session)
                 session
             },

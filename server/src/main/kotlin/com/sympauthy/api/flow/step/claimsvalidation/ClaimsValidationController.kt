@@ -6,10 +6,13 @@ import com.sympauthy.api.filter.ObservedRequestFilter.Companion.OBSERVED_REQUEST
 import com.sympauthy.api.flow.resource.SimpleFlowResource
 import com.sympauthy.api.flow.util.FLOW_FAILURE_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_HEADER_STATE_UNAUTHORIZED_DESCRIPTION
+import com.sympauthy.api.flow.util.FLOW_OFF_STEP_ACTION_DESCRIPTION
+import com.sympauthy.api.flow.util.FLOW_OFF_STEP_GET_DESCRIPTION
+import com.sympauthy.api.flow.util.FLOW_ONGOING_SESSION_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_QUERY_STATE_UNAUTHORIZED_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_REDIRECT_RESPONSE_DESCRIPTION
-import com.sympauthy.api.flow.util.FLOW_SIGNED_IN_SESSION_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_STATE_BAD_REQUEST_DESCRIPTION
+import com.sympauthy.api.flow.util.InteractiveFlowRoute
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
@@ -52,8 +55,8 @@ class ClaimsValidationController(
             "sent again; `POST /api/v1/flow/claims/validation/resend` sends a new one. A value written since " +
             "the last code is sent one at once if that code has reached its `resend_date` or expired, and " +
             "otherwise answered with that code, for the resend to send one to the new value. When no claim " +
-            "is left to validate through `media`, and while the end-user has yet to pass MFA, the response " +
-            "carries only `redirect_url`. " + FLOW_FAILURE_DESCRIPTION,
+            "is left to validate through `media`, the response carries only `redirect_url`. " +
+            FLOW_OFF_STEP_GET_DESCRIPTION + " " + FLOW_FAILURE_DESCRIPTION,
         responses = [
             ApiResponse(
                 responseCode = "200",
@@ -81,6 +84,7 @@ class ClaimsValidationController(
         return interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithUserThenRunAndRedirect(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
+            route = InteractiveFlowRoute.CLAIMS_VALIDATION,
             run = { session, _, user ->
                 claimValidationManager.getOrSendValidationCode(
                     session = session,
@@ -106,8 +110,7 @@ class ClaimsValidationController(
 
     @Operation(
         description = "Validate the claims a validation code was sent for, with the code the end-user entered. " +
-            "Nothing is validated, and the code is not checked, while the end-user has yet to pass MFA. " +
-            FLOW_FAILURE_DESCRIPTION,
+            FLOW_OFF_STEP_ACTION_DESCRIPTION + " " + FLOW_FAILURE_DESCRIPTION,
         responses = [
             ApiResponse(
                 responseCode = "200",
@@ -134,29 +137,32 @@ class ClaimsValidationController(
         authentication: Authentication,
         @RequestAttribute(OBSERVED_REQUEST) observedRequest: ObservedRequest,
         @Body inputResource: ClaimValidationInputResource
-    ): SimpleFlowResource =
-        interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithUserThenUpdateAndRedirect(
+    ): SimpleFlowResource {
+        val media = toMedia(inputResource.media)
+        return interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithUserThenUpdateAndRedirect(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
+            route = InteractiveFlowRoute.CLAIMS_VALIDATION,
             update = { session, _, user ->
                 claimValidationManager.validateClaimsByCode(
                     session = session,
                     user = user,
-                    media = toMedia(inputResource.media),
+                    media = media,
                     code = inputResource.code
                 )
                 session
             },
             mapRedirectUriToResource = { redirectUri -> SimpleFlowResource(redirectUri.toString()) }
         )
+    }
 
     @Operation(
         description = "Send a new validation code through a media, to the value the claim holds now. A code " +
             "sent through it earlier in this interactive flow session is still accepted until it expires, " +
             "while the claim holds the value it was sent to. Nothing is sent, and `resent` is " +
             "`false`, when no code was sent through it yet, when the earlier code has neither expired nor " +
-            "reached its `resend_date`, when no claim is left to validate through it, or while the end-user has " +
-            "yet to pass MFA.",
+            "reached its `resend_date`, when no claim is left to validate through it, or when the interactive " +
+            "flow session stands on another step than the claims validation.",
         responses = [
             ApiResponse(
                 responseCode = "200",
@@ -165,7 +171,7 @@ class ClaimsValidationController(
             ),
             ApiResponse(
                 responseCode = "400",
-                description = FLOW_STATE_BAD_REQUEST_DESCRIPTION + FLOW_SIGNED_IN_SESSION_BAD_REQUEST_DESCRIPTION +
+                description = FLOW_STATE_BAD_REQUEST_DESCRIPTION + FLOW_ONGOING_SESSION_BAD_REQUEST_DESCRIPTION +
                     "\n" + UNKNOWN_MEDIA_BAD_REQUEST_DESCRIPTION + "\n" +
                     BODY_BAD_REQUEST_DESCRIPTION
             ),
@@ -179,13 +185,13 @@ class ClaimsValidationController(
         authentication: Authentication,
         @RequestAttribute(OBSERVED_REQUEST) observedRequest: ObservedRequest,
         @Body inputResource: ResendClaimsValidationInputResource
-    ): ResendClaimsValidationCodeResultResource =
-        interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithUserThenRun(
+    ): ResendClaimsValidationCodeResultResource {
+        val media = toMedia(inputResource.media)
+        return interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithUserThenRun(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
+            route = InteractiveFlowRoute.CLAIMS_VALIDATION,
             run = { session, _, user ->
-                val media = toMedia(inputResource.media)
-
                 val result = claimValidationManager.resendValidationCode(
                     session = session,
                     user = user,
@@ -198,8 +204,12 @@ class ClaimsValidationController(
                     resent = resent,
                     newValidationCode = if (resent) result.validationCode else null,
                 )
+            },
+            mapOffStepToResource = {
+                resourceMapper.toResendResultResource(media = media, resent = false, newValidationCode = null)
             }
         )
+    }
 
     /**
      * The media [media] names, in the spelling the flow resources publish it in.

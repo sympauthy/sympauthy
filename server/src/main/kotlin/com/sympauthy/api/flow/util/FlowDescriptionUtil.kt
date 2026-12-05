@@ -41,14 +41,6 @@ const val FLOW_ONGOING_SESSION_BAD_REQUEST_DESCRIPTION =
         "cancelled."
 
 /**
- * The lines such an operation appends instead when it also needs the session's user, and so refuses a
- * session that has no user yet as well.
- */
-const val FLOW_SIGNED_IN_SESSION_BAD_REQUEST_DESCRIPTION = FLOW_ONGOING_SESSION_BAD_REQUEST_DESCRIPTION +
-    "\n- `auth.interactive_flow_session.user.missing`: the end-user has not signed in to the interactive " +
-    "flow session yet."
-
-/**
  * What becomes of a failure the end-user cannot correct, on a flow operation answering with a
  * `redirect_url`.
  */
@@ -60,6 +52,26 @@ const val FLOW_FAILURE_DESCRIPTION = "A failure the end-user cannot correct fail
  */
 const val FLOW_FAILURE_SEE_OTHER_DESCRIPTION = "A failure the end-user cannot correct fails the interactive " +
     "flow session and redirects the browser to the error page."
+
+/**
+ * What a step's `GET` answers where the interactive flow session stands on a step it is not served on.
+ */
+const val FLOW_OFF_STEP_GET_DESCRIPTION = "When the interactive flow session stands on another step, from which " +
+    "this one is not reached, the response carries only the `redirect_url` of the step it stands on."
+
+/**
+ * What a flow operation applying an action answers where the interactive flow session stands on a step it is not
+ * served on.
+ */
+const val FLOW_OFF_STEP_ACTION_DESCRIPTION = "When the interactive flow session stands on another step, from " +
+    "which this action is not taken, nothing is applied and `redirect_url` leads to the step it stands on."
+
+/**
+ * What a flow operation the browser navigates to answers where the interactive flow session stands on a step it
+ * is not served on.
+ */
+const val FLOW_OFF_STEP_SEE_OTHER_DESCRIPTION = "When the interactive flow session stands on another step, from " +
+    "which this is not reached, nothing is done and the browser is redirected to the step it stands on."
 
 /**
  * The success response of a flow operation answering with nothing but a `redirect_url`.

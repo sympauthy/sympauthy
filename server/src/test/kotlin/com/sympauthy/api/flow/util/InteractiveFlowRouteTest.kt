@@ -1,0 +1,194 @@
+package com.sympauthy.api.flow.util
+
+import com.sympauthy.business.flow.model.InteractiveFlow
+import com.sympauthy.business.flow.model.InteractiveFlowCurrentStep
+import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
+import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
+import io.mockk.every
+import io.mockk.junit5.MockKExtension
+import io.mockk.mockk
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import java.net.URI
+import java.util.UUID
+
+@ExtendWith(MockKExtension::class)
+class InteractiveFlowRouteTest {
+
+    private val signUpPage = URI.create("https://flow.example.com/sign-up")
+
+    private fun flow(signUpUri: URI?) = mockk<InteractiveFlow> { every { this@mockk.signUpUri } returns signUpUri }
+
+    private fun session(vararg steps: InteractiveFlowStep) = mockk<OnGoingInteractiveFlowSession> {
+        every { this@mockk.steps } returns steps.toList()
+    }
+
+    private val resetCodeStep = InteractiveFlowCurrentStep(
+        InteractiveFlowStep.PASSWORD_RESET_VALIDATION,
+        InteractiveFlowStepPage.ResetPasswordValidate
+    )
+
+    @Test
+    fun `servedOn - Serves the sign-up, the reset and the providers beside a sign-in allowing them`() {
+        val served = InteractiveFlowRoute.servedOn(
+            InteractiveFlowCurrentStep(InteractiveFlowStep.SIGN_IN, SIGN_IN_ANY_ACCOUNT),
+            mockk(),
+            mockk()
+        )
+
+        assertEquals(
+            setOf(
+                InteractiveFlowRoute.SIGN_IN,
+                InteractiveFlowRoute.SIGN_UP,
+                InteractiveFlowRoute.PASSWORD_RESET,
+                InteractiveFlowRoute.PROVIDER_AUTHORIZE
+            ),
+            served
+        )
+    }
+
+    @Test
+    fun `servedOn - Serves neither the sign-up nor the reset beside a re-authentication`() {
+        val served = InteractiveFlowRoute.servedOn(
+            InteractiveFlowCurrentStep(
+                InteractiveFlowStep.REAUTHENTICATION,
+                InteractiveFlowStepPage.SignIn(UUID.randomUUID(), signUpAllowed = false, passwordResetAllowed = false)
+            ),
+            mockk(),
+            mockk()
+        )
+
+        assertEquals(setOf(InteractiveFlowRoute.SIGN_IN, InteractiveFlowRoute.PROVIDER_AUTHORIZE), served)
+    }
+
+    @Test
+    fun `servedOn - Serves the sign-up on the sign-in route only where the flow declares no sign-up page`() {
+        val signUp = InteractiveFlowCurrentStep(InteractiveFlowStep.SIGN_UP, InteractiveFlowStepPage.SignUp)
+        val session = mockk<OnGoingInteractiveFlowSession>()
+
+        assertEquals(
+            setOf(
+                InteractiveFlowRoute.SIGN_UP,
+                InteractiveFlowRoute.PASSWORD_RESET,
+                InteractiveFlowRoute.PROVIDER_AUTHORIZE
+            ),
+            InteractiveFlowRoute.servedOn(signUp, session, flow(signUpPage))
+        )
+        assertEquals(
+            setOf(
+                InteractiveFlowRoute.SIGN_UP,
+                InteractiveFlowRoute.SIGN_IN,
+                InteractiveFlowRoute.PASSWORD_RESET,
+                InteractiveFlowRoute.PROVIDER_AUTHORIZE
+            ),
+            InteractiveFlowRoute.servedOn(signUp, session, flow(null))
+        )
+    }
+
+    @Test
+    fun `servedOn - Serves the sign-in beside the reset code of a session signing in`() {
+        val served = InteractiveFlowRoute.servedOn(
+            resetCodeStep,
+            session(
+                InteractiveFlowStep.PASSWORD_RESET,
+                InteractiveFlowStep.PASSWORD_RESET_VALIDATION,
+                InteractiveFlowStep.PASSWORD_RESET_CHOICE,
+                InteractiveFlowStep.SIGN_IN
+            ),
+            mockk()
+        )
+
+        assertEquals(
+            setOf(
+                InteractiveFlowRoute.PASSWORD_RESET_VALIDATION,
+                InteractiveFlowRoute.SIGN_IN,
+                InteractiveFlowRoute.SIGN_UP,
+                InteractiveFlowRoute.PASSWORD_RESET,
+                InteractiveFlowRoute.PROVIDER_AUTHORIZE
+            ),
+            served
+        )
+    }
+
+    @Test
+    fun `servedOn - Serves no sign-in beside the reset code of an invitation the sign-up page serves`() {
+        val served = InteractiveFlowRoute.servedOn(
+            resetCodeStep,
+            session(
+                InteractiveFlowStep.PASSWORD_RESET,
+                InteractiveFlowStep.PASSWORD_RESET_VALIDATION,
+                InteractiveFlowStep.PASSWORD_RESET_CHOICE,
+                InteractiveFlowStep.SIGN_UP
+            ),
+            flow(signUpPage)
+        )
+
+        assertEquals(
+            setOf(
+                InteractiveFlowRoute.PASSWORD_RESET_VALIDATION,
+                InteractiveFlowRoute.SIGN_UP,
+                InteractiveFlowRoute.PASSWORD_RESET,
+                InteractiveFlowRoute.PROVIDER_AUTHORIZE
+            ),
+            served
+        )
+    }
+
+    @Test
+    fun `servedOn - Serves a method beside its choice, and nothing beside the method`() {
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        val flow = mockk<InteractiveFlow>()
+
+        assertEquals(
+            setOf(InteractiveFlowRoute.MFA_CHALLENGE, InteractiveFlowRoute.TOTP_CHALLENGE),
+            InteractiveFlowRoute.servedOn(
+                InteractiveFlowCurrentStep(
+                    InteractiveFlowStep.MFA_CHALLENGE,
+                    InteractiveFlowStepPage.MfaSelectionForChallenge
+                ),
+                session,
+                flow
+            )
+        )
+        assertEquals(
+            setOf(InteractiveFlowRoute.TOTP_CHALLENGE),
+            InteractiveFlowRoute.servedOn(
+                InteractiveFlowCurrentStep(
+                    InteractiveFlowStep.TOTP_CHALLENGE,
+                    InteractiveFlowStepPage.MfaTotpChallenge
+                ),
+                session,
+                flow
+            )
+        )
+    }
+
+    @Test
+    fun `servedOn - Serves the claims beside their validation, and nothing beside the claims`() {
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        val flow = mockk<InteractiveFlow>()
+
+        assertEquals(
+            setOf(InteractiveFlowRoute.CLAIMS_VALIDATION, InteractiveFlowRoute.CLAIMS),
+            InteractiveFlowRoute.servedOn(
+                InteractiveFlowCurrentStep(
+                    InteractiveFlowStep.CLAIMS_VALIDATION,
+                    InteractiveFlowStepPage.ValidateClaims(null)
+                ),
+                session,
+                flow
+            )
+        )
+        assertEquals(
+            setOf(InteractiveFlowRoute.CLAIMS),
+            InteractiveFlowRoute.servedOn(
+                InteractiveFlowCurrentStep(InteractiveFlowStep.CLAIMS, InteractiveFlowStepPage.CollectClaims),
+                session,
+                flow
+            )
+        )
+    }
+}

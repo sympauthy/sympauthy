@@ -1,8 +1,12 @@
 package com.sympauthy.api.flow.step.passwordresetvalidation
 
+import com.sympauthy.api.flow.util.InteractiveFlowRoute
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.flow.model.InteractiveFlow
+import com.sympauthy.business.flow.model.InteractiveFlowCurrentStep
+import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.step.passwordreset.manager.PasswordResetInteractiveFlowStepManager
 import com.sympauthy.business.flow.step.passwordreset.model.InteractiveFlowSessionStepPasswordReset
@@ -52,18 +56,24 @@ class PasswordResetValidationControllerTest {
     private val userId = UUID.randomUUID()
     private val session = mockk<OnGoingInteractiveFlowSession>()
     private val flow = mockk<InteractiveFlow>()
+    private val current = InteractiveFlowCurrentStep(
+        InteractiveFlowStep.PASSWORD_RESET_VALIDATION,
+        InteractiveFlowStepPage.ResetPasswordValidate
+    )
     private val redirectUri = URI.create("https://flow.example.com/reset/password?state=encoded-state")
 
     private inline fun <reified R : Any> givenTheStepAnswered() {
         every { passwordResetManager.checkOffered(flow) } returns Unit
         coEvery {
             interactiveAuthFlowSessionControllerUtil
-                .fetchOnGoingSessionThenRunAndRedirect<R, R>(eq("encoded-state"), any(), any(), any(), any())
+                .fetchOnGoingSessionThenRunAndRedirect<R, R>(
+                    eq("encoded-state"), any(), eq(InteractiveFlowRoute.PASSWORD_RESET_VALIDATION), any(), any(), any()
+                )
         } coAnswers {
-            val run = arg<suspend (OnGoingInteractiveFlowSession, InteractiveFlow) -> R?>(2)
-            val mapRedirectUriToResource = arg<suspend (URI) -> R>(3)
-            val mapResultToResource = arg<suspend (R) -> R>(4)
-            run(session, flow)?.let { mapResultToResource(it) } ?: mapRedirectUriToResource(redirectUri)
+            val run = arg<suspend (OnGoingInteractiveFlowSession, InteractiveFlow, InteractiveFlowCurrentStep) -> R?>(3)
+            val mapRedirectUriToResource = arg<suspend (URI) -> R>(4)
+            val mapResultToResource = arg<suspend (R) -> R>(5)
+            run(session, flow, current)?.let { mapResultToResource(it) } ?: mapRedirectUriToResource(redirectUri)
         }
     }
 
@@ -78,8 +88,6 @@ class PasswordResetValidationControllerTest {
     @Test
     fun `getValidationConfiguration - Publishes the configured code length beside the login`() = runTest {
         givenTheStepAnswered<ResetPasswordValidationFlowResource>()
-        every { session.userId } returns null
-        every { session.steps } returns emptyList()
         val passwordReset = reset(codeProvenDate = null)
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns passwordReset
         every { passwordResetManager.getResendDate(passwordReset) } returns null
@@ -98,19 +106,6 @@ class PasswordResetValidationControllerTest {
         runTest {
             givenTheStepAnswered<ResetPasswordValidationFlowResource>()
             coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns null
-
-            val result =
-                controller.getValidationConfiguration(StateAuthentication("encoded-state"), observedRequestOf())
-
-            assertEquals(redirectUri.toString(), result.redirectUrl)
-            assertNull(result.codeLength)
-        }
-
-    @Test
-    fun `getValidationConfiguration - Publishes no code length beside the redirect once a code proved the account`() =
-        runTest {
-            givenTheStepAnswered<ResetPasswordValidationFlowResource>()
-            coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset(LocalDateTime.now())
 
             val result =
                 controller.getValidationConfiguration(StateAuthentication("encoded-state"), observedRequestOf())
