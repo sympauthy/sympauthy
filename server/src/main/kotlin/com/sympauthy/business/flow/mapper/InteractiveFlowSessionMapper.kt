@@ -55,6 +55,7 @@ class InteractiveFlowSessionMapper {
             signedUp = entity.signedUp,
             completedSteps = steps(entity.completedSteps, "completedSteps"),
             mfaPassedDate = entity.mfaPassedDate,
+            reopenedStep = entity.reopenedStep?.let { step(it, "reopenedStep") },
         )
     }
 

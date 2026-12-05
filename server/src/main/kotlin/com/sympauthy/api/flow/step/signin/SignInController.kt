@@ -23,6 +23,7 @@ import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.business.claim.manager.ClaimManager
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.flow.model.InteractiveFlow
+import com.sympauthy.business.flow.model.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
@@ -109,7 +110,7 @@ class SignInController(
                 // A step served beside the sign-in, or the sign-up it serves where the flow has no sign-up page,
                 // presents no sign-in page of its own: the page is the one any account may go through.
                 val signIn = current.page as? InteractiveFlowStepPage.SignIn ?: SIGN_IN_ANY_ACCOUNT
-                buildSignInConfiguration(session, flow, signIn, locale, authentication.stateOrNull)
+                buildSignInConfiguration(session, flow, current, signIn, locale, authentication.stateOrNull)
             },
             mapResultToResource = { it },
             mapRedirectUriToResource = { SignInFlowResource(redirectUrl = it.toString()) }
@@ -119,6 +120,7 @@ class SignInController(
     private suspend fun buildSignInConfiguration(
         session: OnGoingInteractiveFlowSession,
         flow: InteractiveFlow,
+        current: InteractiveFlowCurrentStep,
         signIn: InteractiveFlowStepPage.SignIn,
         locale: Locale,
         state: String?
@@ -179,7 +181,15 @@ class SignInController(
             linkProvider = reauthUser?.let { getLinkProviderOrNull(session, enabledProviders) },
             signUpRedirectUrl = signUpRedirectUrl,
             resetPasswordRedirectUrl = resetPasswordRedirectUrl,
-            cancelUrl = pageUriMapper.getCancelUriOrNull(session, state)?.toString()
+            cancelUrl = pageUriMapper.getCancelUriOrNull(session, state)?.toString(),
+            // The step the page is served for: the one presenting it, or the sign-in it is served as otherwise.
+            backUrl = interactiveAuthFlowSessionControllerUtil.getBackUrlOrNull(
+                session = session,
+                current = current,
+                state = state,
+                from = current.takeIf { it.page is InteractiveFlowStepPage.SignIn }?.step
+                    ?: InteractiveFlowStep.SIGN_IN
+            )
         )
     }
 

@@ -9,6 +9,7 @@ import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.flow.manager.AuthorizationFlowManager
 import com.sympauthy.business.flow.manager.FailedVerifyEncodedStateResult
+import com.sympauthy.business.flow.manager.InteractiveFlowBackManager
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.manager.SuccessVerifyEncodedStateResult
@@ -18,9 +19,11 @@ import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.model.InteractiveFlowSession
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.InteractiveFlowStepResult
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.PreparedBack
 import com.sympauthy.business.flow.model.interactiveFlowSessionAlreadyCompletedExceptionOf
 import com.sympauthy.business.securitycontext.manager.UserSecurityContextManager
 import com.sympauthy.business.securitycontext.model.ObservedRequest
@@ -57,6 +60,7 @@ class InteractiveAuthFlowSessionControllerUtil(
     @Inject private val sessionManager: InteractiveFlowSessionManager,
     @Inject private val authorizationFlowManager: AuthorizationFlowManager,
     @Inject private val engine: InteractiveFlowEngine,
+    @Inject private val backManager: InteractiveFlowBackManager,
     @Inject private val pageUriMapper: InteractiveFlowStepPageUriMapper,
     @Inject private val userSecurityContextManager: UserSecurityContextManager,
     @Inject private val customSpanTracer: CustomSpanTracer,
@@ -142,6 +146,23 @@ class InteractiveAuthFlowSessionControllerUtil(
         route: InteractiveFlowRoute,
         run: suspend (OnGoingInteractiveFlowSession, InteractiveFlow) -> Resource,
         mapOffStepToResource: suspend (InteractiveFlowSession, InteractiveFlow) -> Resource
+    ): Resource = runOnServedStep(
+        state = state,
+        observedRequest = observedRequest,
+        route = route,
+        run = { session, flow, _ -> run(session, flow) },
+        mapOffStepToResource = mapOffStepToResource
+    )
+
+    /**
+     * What the gated [fetchOnGoingSessionThenRun] does, handing [run] the step the session stands on as well.
+     */
+    private suspend fun <Resource> runOnServedStep(
+        state: String?,
+        observedRequest: ObservedRequest,
+        route: InteractiveFlowRoute,
+        run: suspend (OnGoingInteractiveFlowSession, InteractiveFlow, InteractiveFlowCurrentStep) -> Resource,
+        mapOffStepToResource: suspend (InteractiveFlowSession, InteractiveFlow) -> Resource
     ): Resource = fetchOnGoingSessionThenRun(state, observedRequest) { session, flow ->
         val current = try {
             servedCurrentStepOrNull(session, flow, route)
@@ -149,7 +170,7 @@ class InteractiveAuthFlowSessionControllerUtil(
             return@fetchOnGoingSessionThenRun mapOffStepToResource(handleException(session, e), flow)
         }
         if (current != null) {
-            run(session, flow)
+            run(session, flow, current)
         } else {
             mapOffStepToResource(session, flow)
         }
@@ -174,20 +195,21 @@ class InteractiveAuthFlowSessionControllerUtil(
 
     /**
      * What [fetchOnGoingSessionWithUserThenRun] does, for a step's `GET` that answers a session that has ended
-     * with `ctrl.flow.not_ongoing`: where [route] is not served on the step the session stands on, the session is
-     * moved on and [mapRedirectUriToResource] answers where the end-user must be redirected instead.
+     * with `ctrl.flow.not_ongoing`, handing [run] the step the session stands on as well: where [route] is not served
+     * on that step, the session is moved on and [mapRedirectUriToResource] answers where the end-user must be
+     * redirected instead.
      */
     suspend fun <Resource> fetchOnGoingSessionWithUserThenRunOrRedirect(
         state: String?,
         observedRequest: ObservedRequest,
         route: InteractiveFlowRoute,
-        run: suspend (OnGoingInteractiveFlowSession, InteractiveFlow, User) -> Resource,
+        run: suspend (OnGoingInteractiveFlowSession, InteractiveFlow, User, InteractiveFlowCurrentStep) -> Resource,
         mapRedirectUriToResource: suspend (URI) -> Resource
-    ): Resource = fetchOnGoingSessionWithUserThenRun(
+    ): Resource = runOnServedStep(
         state = state,
         observedRequest = observedRequest,
         route = route,
-        run = run,
+        run = { session, flow, current -> run(session, flow, sessionManager.getUser(session), current) },
         mapOffStepToResource = { session, flow -> mapRedirectUriToResource(redirectToCurrentStep(session, flow)) }
     )
 
@@ -257,21 +279,21 @@ class InteractiveAuthFlowSessionControllerUtil(
     }
 
     /**
-     * What [fetchOnGoingSessionThenRunAndRedirect] does, handing [run] the session's [User] rather than the step it
-     * stands on.
+     * What [fetchOnGoingSessionThenRunAndRedirect] does, handing [run] the session's [User] beside the step it stands
+     * on.
      */
     suspend fun <Result, FlowResource> fetchOnGoingSessionWithUserThenRunAndRedirect(
         state: String?,
         observedRequest: ObservedRequest,
         route: InteractiveFlowRoute,
-        run: suspend (OnGoingInteractiveFlowSession, InteractiveFlow, User) -> Result?,
+        run: suspend (OnGoingInteractiveFlowSession, InteractiveFlow, User, InteractiveFlowCurrentStep) -> Result?,
         mapRedirectUriToResource: suspend (URI) -> FlowResource,
         mapResultToResource: (suspend (Result) -> FlowResource)? = null,
     ): FlowResource = fetchOnGoingSessionThenRunAndRedirect(
         state = state,
         observedRequest = observedRequest,
         route = route,
-        run = { session, flow, _ -> run(session, flow, sessionManager.getUser(session)) },
+        run = { session, flow, current -> run(session, flow, sessionManager.getUser(session), current) },
         mapRedirectUriToResource = mapRedirectUriToResource,
         mapResultToResource = mapResultToResource
     )
@@ -397,6 +419,21 @@ class InteractiveAuthFlowSessionControllerUtil(
 
         val redirectUri = redirectToCurrentStep(afterExceptionHandlingSession, flow)
         return mapRedirectUriToResource(redirectUri)
+    }
+
+    /**
+     * Return the `back_url` of the page of [from] drawn for [session], standing where [current] says, carrying [state]
+     * as it was received, or null where the page offers no back: a back from it would not be honoured, or would find
+     * no step to lead to, as [InteractiveFlowBackManager.prepareBack] answers.
+     */
+    suspend fun getBackUrlOrNull(
+        session: OnGoingInteractiveFlowSession,
+        current: InteractiveFlowCurrentStep?,
+        state: String?,
+        from: InteractiveFlowStep
+    ): String? {
+        if (backManager.prepareBack(session, current, from) == PreparedBack.None) return null
+        return pageUriMapper.getBackUri(session, state, from).toString()
     }
 
     /**

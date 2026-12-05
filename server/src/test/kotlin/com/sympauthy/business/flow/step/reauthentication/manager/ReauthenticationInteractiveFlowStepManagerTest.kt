@@ -2,6 +2,7 @@ package com.sympauthy.business.flow.step.reauthentication.manager
 
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.step.reauthentication.mapper.InteractiveFlowSessionStepReauthenticationMapper
 import com.sympauthy.business.flow.step.reauthentication.model.InteractiveFlowSessionStepReauthentication
@@ -28,6 +29,7 @@ import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
+import java.time.LocalDateTime
 import java.util.*
 
 @ExtendWith(MockKExtension::class)
@@ -147,5 +149,49 @@ class ReauthenticationInteractiveFlowStepManagerTest {
         coEvery { reauthenticationRepository.findBySessionId(sessionId) } returns null
 
         assertNull(manager.fetchReauthenticationOrNull(session))
+    }
+
+    @Test
+    fun `markPrimaryCredentialUnproven - Takes the proof back and unsets the account it gave the session`() =
+        runTest {
+            val signedOut = mockk<OnGoingInteractiveFlowSession>()
+            every { session.steps } returns listOf(
+                InteractiveFlowStep.REAUTHENTICATION,
+                InteractiveFlowStep.LINK_PROVIDER,
+                InteractiveFlowStep.SIGN_IN
+            )
+            every { session.userId } returns userId
+            coEvery { reauthenticationRepository.findBySessionId(sessionId) } returns mockk()
+            every { reauthenticationMapper.toInteractiveFlowSessionStepReauthentication(any()) } returns
+                reauthentication.copy(primaryCredentialProvenDate = LocalDateTime.now())
+            coEvery { reauthenticationRepository.update(any()) } returns mockk()
+            coEvery { sessionManager.unsetAuthenticatedUserId(session) } returns signedOut
+
+            assertSame(signedOut, manager.markPrimaryCredentialUnproven(session))
+
+            coVerify {
+                reauthenticationRepository.update(
+                    match<InteractiveFlowSessionStepReauthenticationEntity> {
+                        it.userId == userId && it.primaryCredentialProvenDate == null
+                    }
+                )
+            }
+        }
+
+    @Test
+    fun `markPrimaryCredentialUnproven - Keeps the account a session was started for`() = runTest {
+        every { session.steps } returns listOf(
+            InteractiveFlowStep.CONFIRM,
+            InteractiveFlowStep.REAUTHENTICATION,
+            InteractiveFlowStep.LINK_PROVIDER
+        )
+        coEvery { reauthenticationRepository.findBySessionId(sessionId) } returns mockk()
+        every { reauthenticationMapper.toInteractiveFlowSessionStepReauthentication(any()) } returns
+            reauthentication.copy(primaryCredentialProvenDate = LocalDateTime.now())
+        coEvery { reauthenticationRepository.update(any()) } returns mockk()
+
+        assertSame(session, manager.markPrimaryCredentialUnproven(session))
+
+        coVerify(exactly = 0) { sessionManager.unsetAuthenticatedUserId(any()) }
     }
 }

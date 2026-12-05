@@ -4,6 +4,7 @@ import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.PreparedUndo
 import com.sympauthy.business.flow.provider.manager.InteractiveFlowSessionProviderManager
 import com.sympauthy.business.flow.provider.model.InteractiveFlowSessionProvider
 import com.sympauthy.business.flow.step.linkprovider.model.InteractiveFlowSessionStepLinkProvider
@@ -51,6 +52,11 @@ class LinkProviderInteractiveFlowStepHandlerTest {
     private fun sessionWithoutUser(): OnGoingInteractiveFlowSession {
         val sessionId = UUID.randomUUID()
         return mockk { every { id } returns sessionId }
+    }
+
+    @Test
+    fun `prepareUndo - Stops at a provider linked`() = runTest {
+        assertEquals(PreparedUndo.Stop, handler.prepareUndo(mockk()))
     }
 
     @Test

@@ -1,11 +1,14 @@
 package com.sympauthy.business.flow.step.passwordreset.manager
 
+import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.manager.InteractiveFlowStepHandler
 import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.PreparedUndo
+import com.sympauthy.business.flow.model.acceptsAnyUser
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 
@@ -21,16 +24,49 @@ import jakarta.inject.Singleton
 @Singleton
 class PasswordResetInteractiveFlowStepHandler(
     @Inject private val passwordResetManager: PasswordResetInteractiveFlowStepManager,
+    @Inject private val sessionManager: InteractiveFlowSessionManager,
 ) : InteractiveFlowStepHandler {
 
     override val step = InteractiveFlowStep.PASSWORD_RESET
 
+    override val pageServedBeside = setOf(InteractiveFlowStep.PASSWORD_RESET_VALIDATION)
+
+    /**
+     * The reset page until an identifier is submitted, and again while the end-user, having gone back to it, has not
+     * submitted one again and the session may still take any account.
+     *
+     * A session given an account another way meanwhile — a sign-in through the link the reset's pages offer, a code
+     * typed on a stale page — leaves the reset behind: its page would only send the end-user back to itself.
+     */
     override suspend fun nextPageOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStepPage? {
-        return if (passwordResetManager.fetchPasswordResetOrNull(session) == null) {
+        return if (
+            passwordResetManager.fetchPasswordResetOrNull(session) == null ||
+            (session.reopenedStep == step && session.acceptsAnyUser)
+        ) {
             InteractiveFlowStepPage.ResetPassword
         } else {
             null
         }
+    }
+
+    /**
+     * The reset waits for an identifier again, keeping the one typed until another is. [PreparedUndo.Pass] where the
+     * session no longer takes any account: the reset was left for another way in, and the end-user acted on it no
+     * more.
+     */
+    override suspend fun prepareUndo(session: OnGoingInteractiveFlowSession): PreparedUndo {
+        if (!session.acceptsAnyUser) return PreparedUndo.Pass
+        return PreparedUndo.Apply { sessionManager.setReopenedStep(it, step) }
+    }
+
+    /**
+     * The reset is withdrawn, as [PasswordResetInteractiveFlowStepManager.withdrawReset] does, and the end-user is
+     * back on the step it stood in front of. Null while the session carries no reset: there is nothing to undo, and
+     * the way back to the sign-in is the link its page offers.
+     */
+    override suspend fun prepareWithdrawal(session: OnGoingInteractiveFlowSession): PreparedUndo.Apply? {
+        if (step !in session.steps) return null
+        return PreparedUndo.Apply(passwordResetManager::withdrawReset)
     }
 
     /**

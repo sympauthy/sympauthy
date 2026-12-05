@@ -1,10 +1,12 @@
 package com.sympauthy.business.flow.step.mfaenrollment.manager
 
+import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.PreparedUndo
 import com.sympauthy.business.mfa.manager.TotpManager
 import com.sympauthy.business.mfa.model.MfaMethodType
 import io.mockk.coEvery
@@ -17,6 +19,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -32,6 +35,9 @@ class MfaEnrollmentInteractiveFlowStepHandlerTest {
     @MockK
     lateinit var totpManager: TotpManager
 
+    @MockK
+    lateinit var sessionManager: InteractiveFlowSessionManager
+
     @InjectMockKs
     lateinit var handler: MfaEnrollmentInteractiveFlowStepHandler
 
@@ -41,6 +47,41 @@ class MfaEnrollmentInteractiveFlowStepHandlerTest {
     ) = mockk<OnGoingInteractiveFlowSession> {
         every { this@mockk.mfaPassed } returns mfaPassed
         if (!mfaPassed) every { this@mockk.steps } returns steps
+    }
+
+    @Test
+    fun `prepareUndo - Offers the enrollment skipped again`() = runTest {
+        val skipped = mockk<OnGoingInteractiveFlowSession> {
+            every { mfaPassed } returns true
+            every { steps } returns listOf(InteractiveFlowStep.SIGN_UP, InteractiveFlowStep.MFA_ENROLLMENT)
+        }
+        val offeredAgain = mockk<OnGoingInteractiveFlowSession>()
+        coEvery { sessionManager.unsetMfaPassed(skipped) } returns offeredAgain
+
+        val undo = handler.prepareUndo(skipped) as PreparedUndo.Apply
+
+        assertSame(offeredAgain, undo.apply(skipped))
+    }
+
+    @Test
+    fun `prepareUndo - Passes over an enrollment the method's step settled`() = runTest {
+        val enrolled = mockk<OnGoingInteractiveFlowSession> {
+            every { mfaPassed } returns true
+            every { steps } returns listOf(
+                InteractiveFlowStep.SIGN_UP,
+                InteractiveFlowStep.MFA_ENROLLMENT,
+                InteractiveFlowStep.TOTP_ENROLLMENT
+            )
+        }
+
+        assertEquals(PreparedUndo.Pass, handler.prepareUndo(enrolled))
+    }
+
+    @Test
+    fun `prepareUndo - Passes over an enrollment neither skipped nor passed`() = runTest {
+        val pending = mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns false }
+
+        assertEquals(PreparedUndo.Pass, handler.prepareUndo(pending))
     }
 
     @Test

@@ -6,10 +6,11 @@ import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.PreparedTerminalEffect
+import com.sympauthy.business.flow.model.PreparedUndo
 
 /**
  * Owns what a single [step] of an interactive flow session needs: whether it still needs its page, what it adds
- * after itself, and the writes it makes on completion.
+ * after itself, the writes it makes on completion, and what going back over it undoes.
  *
  * There is one implementation per [InteractiveFlowStep]; the one responsible for a step is resolved via
  * [InteractiveFlowHandlerRegistry]. A session may carry several steps, sequenced by [InteractiveFlowEngine].
@@ -54,6 +55,33 @@ interface InteractiveFlowStepHandler {
      */
     suspend fun prepareTerminalEffect(session: OnGoingInteractiveFlowSession): PreparedTerminalEffect =
         PreparedTerminalEffect.None
+
+    /**
+     * What going back over this step comes to on the ongoing [session], where the step is settled and stands before
+     * the one the end-user goes back from: [PreparedUndo.Apply] undoing what they did here, [PreparedUndo.Pass] where
+     * they did nothing here, or [PreparedUndo.Stop] where what they did here changed the account.
+     *
+     * A pure query, like the others: the writes are the [PreparedUndo.Apply]'s, run only for the step a back undoes.
+     * Undoing an action undoes what it added to the session too, such as the steps the engine inserted after it.
+     *
+     * It is required rather than defaulted, because a default would pass over a step whose action changed the
+     * account. Why a back undoes a fact rather than replaying a history is `docs/design/interactive-flow.md`.
+     */
+    suspend fun prepareUndo(session: OnGoingInteractiveFlowSession): PreparedUndo
+
+    /**
+     * What going back from this step's own page withdraws on the ongoing [session], where the step is a gate the
+     * end-user's own action put in front of the others, or null where it is not. A back from a step that withdraws
+     * nothing goes back over the steps before it instead, as [prepareUndo] answers them. The default is null.
+     */
+    suspend fun prepareWithdrawal(session: OnGoingInteractiveFlowSession): PreparedUndo.Apply? = null
+
+    /**
+     * The steps whose page this step's page is served beside: while one of them drives the session, this step's page
+     * is still answered, and a back from it is honoured. The default is none.
+     */
+    val pageServedBeside: Set<InteractiveFlowStep>
+        get() = emptySet()
 
     /**
      * What this step has to say about where [session] stands, for an operator reading the session on the

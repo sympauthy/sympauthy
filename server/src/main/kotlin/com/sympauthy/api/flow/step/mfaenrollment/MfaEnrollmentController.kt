@@ -17,6 +17,7 @@ import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.business.flow.mfa.model.MfaAutoRedirect
 import com.sympauthy.business.flow.mfa.model.MfaMethodSelection
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.step.mfaenrollment.manager.MfaEnrollmentInteractiveFlowStepManager
 import com.sympauthy.business.securitycontext.model.ObservedRequest
 import com.sympauthy.platform.util.wireName
@@ -74,7 +75,7 @@ class MfaEnrollmentController(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
             route = InteractiveFlowRoute.MFA_ENROLLMENT,
-            run = { session, flow, _ ->
+            run = { session, flow, _, current ->
                 when (val result = mfaEnrollmentManager.getEnrollmentRoutingResult(session)) {
                     is MfaAutoRedirect -> MfaFlowResource(
                         redirectUrl = pageUriMapper.toRedirectUri(session, flow, result.page).toString()
@@ -87,6 +88,9 @@ class MfaEnrollmentController(
                             )
                         },
                         cancelUrl = pageUriMapper.getCancelUriOrNull(session, authentication.stateOrNull)?.toString(),
+                        backUrl = interactiveAuthFlowSessionControllerUtil.getBackUrlOrNull(
+                            session, current, authentication.stateOrNull, InteractiveFlowStep.MFA_ENROLLMENT
+                        ),
                         skipRedirectUrl = if (result.skippable) {
                             pageUriMapper.getMfaSkipUri(session, MFA_ENROLLMENT_SKIP_ENDPOINT).toString()
                         } else null

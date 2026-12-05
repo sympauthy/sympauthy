@@ -52,6 +52,10 @@ class InteractiveFlowSessionEntity(
     val uiLocales: Array<String> = emptyArray(),
 
     val completedSteps: Array<String> = emptyArray(),
+    /**
+     * The name of the step the end-user went back to, which shows its page again until they submit it, or null.
+     */
+    val reopenedStep: String? = null,
     val completeDate: LocalDateTime? = null,
 
     val cancelDate: LocalDateTime? = null,

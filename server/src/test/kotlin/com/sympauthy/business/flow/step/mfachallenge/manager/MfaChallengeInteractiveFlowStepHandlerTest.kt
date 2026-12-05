@@ -1,10 +1,12 @@
 package com.sympauthy.business.flow.step.mfachallenge.manager
 
+import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.model.CancelledInteractiveFlowSession
 import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.PreparedUndo
 import com.sympauthy.business.mfa.manager.TotpManager
 import com.sympauthy.business.mfa.model.MfaMethodType
 import io.mockk.coEvery
@@ -17,6 +19,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -32,6 +35,9 @@ class MfaChallengeInteractiveFlowStepHandlerTest {
     @MockK
     lateinit var totpManager: TotpManager
 
+    @MockK
+    lateinit var sessionManager: InteractiveFlowSessionManager
+
     @InjectMockKs
     lateinit var handler: MfaChallengeInteractiveFlowStepHandler
 
@@ -44,6 +50,46 @@ class MfaChallengeInteractiveFlowStepHandlerTest {
         every { mfaPassed } returns false
         every { this@mockk.steps } returns steps
         every { this@mockk.userId } returns userId
+    }
+
+    @Test
+    fun `prepareUndo - Takes the method picked out where there was a choice and it is not passed`() = runTest {
+        val answered = session(
+            steps = listOf(
+                InteractiveFlowStep.SIGN_IN,
+                InteractiveFlowStep.MFA_CHALLENGE,
+                InteractiveFlowStep.TOTP_CHALLENGE
+            )
+        )
+        val backToSelection = mockk<OnGoingInteractiveFlowSession>()
+        coEvery { challengeManager.isChoiceOffered(userId) } returns true
+        coEvery {
+            sessionManager.removeSteps(answered, listOf(InteractiveFlowStep.TOTP_CHALLENGE))
+        } returns backToSelection
+
+        val undo = handler.prepareUndo(answered) as PreparedUndo.Apply
+
+        assertSame(backToSelection, undo.apply(answered))
+    }
+
+    @Test
+    fun `prepareUndo - Passes over a selection page never shown`() = runTest {
+        val answered = session(
+            steps = listOf(
+                InteractiveFlowStep.SIGN_IN,
+                InteractiveFlowStep.MFA_CHALLENGE,
+                InteractiveFlowStep.TOTP_CHALLENGE
+            )
+        )
+        coEvery { challengeManager.isChoiceOffered(userId) } returns false
+
+        assertEquals(PreparedUndo.Pass, handler.prepareUndo(answered))
+    }
+
+    @Test
+    fun `prepareUndo - Passes while no method was picked`() = runTest {
+        assertEquals(PreparedUndo.Pass, handler.prepareUndo(session()))
+        coVerify(exactly = 0) { challengeManager.isChoiceOffered(any()) }
     }
 
     @Test

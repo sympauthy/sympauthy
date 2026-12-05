@@ -1,6 +1,7 @@
 package com.sympauthy.api.flow.resource
 
 import com.fasterxml.jackson.annotation.JsonProperty
+import com.sympauthy.api.flow.util.STEP_BACK_URL_DESCRIPTION
 import com.sympauthy.api.flow.util.STEP_CANCEL_URL_DESCRIPTION
 import com.sympauthy.api.flow.util.STEP_URL_STATE_DESCRIPTION
 import io.micronaut.serde.annotation.Serdeable
@@ -28,6 +29,12 @@ data class MfaFlowResource(
     )
     @get:JsonProperty("cancel_url")
     val cancelUrl: String? = null,
+    @get:Schema(
+        name = "back_url",
+        description = STEP_BACK_URL_DESCRIPTION + " Absent too when `redirect_url` is present."
+    )
+    @get:JsonProperty("back_url")
+    val backUrl: String? = null,
     @get:Schema(
         description = "URL that skips the MFA enrollment and continues the flow. Absent unless the step is an " +
             "optional enrollment: `mfa.required` is `false`, and no client or administrator asked for it."

@@ -25,6 +25,7 @@ class ClaimsResourceMapper(
         collectedClaims: List<CollectedClaim>,
         providerUserInfoList: List<ProviderUserInfo>,
         cancelUrl: String?,
+        backUrl: String?,
         locale: Locale,
         lockedClaims: List<LockedClaim> = emptyList(),
         proposedClaims: List<ProposedClaim> = emptyList()
@@ -44,7 +45,8 @@ class ClaimsResourceMapper(
                     locale = locale
                 )
             },
-            cancelUrl = cancelUrl
+            cancelUrl = cancelUrl,
+            backUrl = backUrl
         )
     }
 

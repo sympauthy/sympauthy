@@ -153,6 +153,25 @@ class InteractiveFlowSessionMapperTest {
     }
 
     @Test
+    fun `toInteractiveFlowSession - Maps the step the end-user went back to`() {
+        val entity = entity(reopenedStep = InteractiveFlowStep.CLAIMS.name)
+
+        val session = mapper.toInteractiveFlowSession(entity) as OnGoingInteractiveFlowSession
+
+        assertEquals(InteractiveFlowStep.CLAIMS, session.reopenedStep)
+    }
+
+    @Test
+    fun `toInteractiveFlowSession - throws when the step gone back to is unknown`() {
+        val entity = entity(reopenedStep = "UNKNOWN")
+
+        val exception = assertThrows<BusinessException> {
+            mapper.toInteractiveFlowSession(entity)
+        }
+        assertEquals("mapper.interactive_flow_session.invalid_property", exception.detailsId)
+    }
+
+    @Test
     fun `toInteractiveFlowSession - throws when OnGoing entity has no id`() {
         val entity = entity(id = null)
 
@@ -502,6 +521,7 @@ class InteractiveFlowSessionMapperTest {
         id: UUID? = UUID.randomUUID(),
         rawSteps: Array<String>? = null,
         completedSteps: Array<String> = emptyArray(),
+        reopenedStep: String? = null,
         step: InteractiveFlowStep = InteractiveFlowStep.SIGN_IN,
         flowType: String = InteractiveFlowType.OAUTH2_AUTHORIZE.name,
         flowId: String? = "flow",
@@ -528,6 +548,7 @@ class InteractiveFlowSessionMapperTest {
             flowType = flowType,
             initiatingClientId = initiatingClientId,
             completedSteps = completedSteps,
+            reopenedStep = reopenedStep,
             sessionDate = sessionDate,
             flowId = flowId,
             expirationDate = expirationDate,

@@ -18,6 +18,7 @@ import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.api.util.TemporarilyUnavailableResponse
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.step.claimsvalidation.manager.ClaimsValidationInteractiveFlowStepManager
 import com.sympauthy.business.securitycontext.model.ObservedRequest
 import com.sympauthy.business.validationcode.manager.ValidationCodeManager
@@ -87,7 +88,7 @@ class ClaimsValidationController(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
             route = InteractiveFlowRoute.CLAIMS_VALIDATION,
-            run = { session, _, user ->
+            run = { session, _, user, current ->
                 claimValidationManager.getOrSendValidationCode(
                     session = session,
                     user = user,
@@ -96,7 +97,10 @@ class ClaimsValidationController(
                     resourceMapper.toFlowResource(
                         validationCode = it,
                         codeLength = validationCodeManager.validationCodeLength,
-                        cancelUrl = pageUriMapper.getCancelUriOrNull(session, authentication.stateOrNull)?.toString()
+                        cancelUrl = pageUriMapper.getCancelUriOrNull(session, authentication.stateOrNull)?.toString(),
+                        backUrl = interactiveAuthFlowSessionControllerUtil.getBackUrlOrNull(
+                            session, current, authentication.stateOrNull, InteractiveFlowStep.CLAIMS_VALIDATION
+                        )
                     )
                 }
             },

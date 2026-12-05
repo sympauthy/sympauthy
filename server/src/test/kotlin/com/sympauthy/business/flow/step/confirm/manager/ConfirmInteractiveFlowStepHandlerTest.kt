@@ -4,9 +4,13 @@ import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.PreparedUndo
 import com.sympauthy.business.flow.step.confirm.model.ConfirmActionType
 import com.sympauthy.business.flow.step.confirm.model.InteractiveFlowSessionStepConfirm
 import io.mockk.coEvery
+import io.mockk.coJustRun
+import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK
 import io.mockk.junit5.MockKExtension
@@ -14,6 +18,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -30,6 +35,24 @@ class ConfirmInteractiveFlowStepHandlerTest {
     lateinit var handler: ConfirmInteractiveFlowStepHandler
 
     private val session = mockk<OnGoingInteractiveFlowSession>()
+
+    @Test
+    fun `prepareUndo - Takes the approval back`() = runTest {
+        coEvery { confirmManager.fetchConfirmOrNull(session) } returns mockk { every { confirmed } returns true }
+        coJustRun { confirmManager.markUnconfirmed(session) }
+
+        val undo = handler.prepareUndo(session) as PreparedUndo.Apply
+
+        assertSame(session, undo.apply(session))
+        coVerify { confirmManager.markUnconfirmed(session) }
+    }
+
+    @Test
+    fun `prepareUndo - Passes over a confirmation not given`() = runTest {
+        coEvery { confirmManager.fetchConfirmOrNull(session) } returns null
+
+        assertEquals(PreparedUndo.Pass, handler.prepareUndo(session))
+    }
 
     @Test
     fun `nextPageOrNull - Returns Confirm when the session carries no confirm record`() = runTest {

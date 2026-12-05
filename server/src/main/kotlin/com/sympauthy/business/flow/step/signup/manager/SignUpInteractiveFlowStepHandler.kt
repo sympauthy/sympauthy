@@ -7,7 +7,9 @@ import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.PreparedUndo
 import com.sympauthy.business.flow.step.signin.manager.AccountEstablishingCredentialApplier
+import com.sympauthy.business.flow.step.signin.manager.AccountEstablishingStepUndoer
 import com.sympauthy.business.flow.step.signin.manager.SignInInteractiveFlowStepHandler
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
@@ -24,6 +26,7 @@ import jakarta.inject.Singleton
 @Singleton
 class SignUpInteractiveFlowStepHandler(
     @Inject private val mfaManager: InteractiveFlowSessionMfaManager,
+    @Inject private val undoer: AccountEstablishingStepUndoer,
 ) : InteractiveFlowStepHandler {
 
     override val step = InteractiveFlowStep.SIGN_UP
@@ -34,6 +37,10 @@ class SignUpInteractiveFlowStepHandler(
 
     override suspend fun followUpSteps(session: OnGoingInteractiveFlowSession): List<InteractiveFlowStep> {
         return mfaManager.getFollowUpSteps(session)
+    }
+
+    override suspend fun prepareUndo(session: OnGoingInteractiveFlowSession): PreparedUndo {
+        return undoer.prepareUndo(session)
     }
 
     /**

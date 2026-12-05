@@ -4,7 +4,9 @@ import com.sympauthy.business.claim.manager.ConsentAwareClaimManager
 import com.sympauthy.business.claim.manager.ConsentAwareCollectedClaimManager
 import com.sympauthy.business.claim.model.CollectedClaimUpdate
 import com.sympauthy.business.claim.model.EnabledClaim
+import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.mfa.manager.InteractiveFlowSessionMfaManager
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionTypeOAuth2Authorize
@@ -31,6 +33,7 @@ class ClaimsInteractiveFlowStepManager(
     @Inject private val consentAwareClaimManager: ConsentAwareClaimManager,
     @Inject private val consentAwareCollectedClaimManager: ConsentAwareCollectedClaimManager,
     @Inject private val mfaManager: InteractiveFlowSessionMfaManager,
+    @Inject private val sessionManager: InteractiveFlowSessionManager,
 ) {
 
     /**
@@ -62,15 +65,16 @@ class ClaimsInteractiveFlowStepManager(
      * Apply what the end-user submitted on the claims page to the account [user] of [session]. [toUpdates] turns the
      * submission into updates given what the session's invitation does to the claims the page collects, and each
      * update is written through the flow's door of its claim, as [ConsentAwareCollectedClaimManager.updateInFlow]
-     * does. Nothing is read or written, and [toUpdates] is not called, while the session's second factor is still to
+     * does, and return the session as it now stands: no longer showing the page only because the end-user went back
+     * to it. Nothing is read or written, and [toUpdates] is not called, while the session's second factor is still to
      * be passed.
      */
     suspend fun collectClaims(
         session: OnGoingInteractiveFlowSession,
         user: User,
         toUpdates: (SessionInvitationClaims) -> List<CollectedClaimUpdate>
-    ) {
-        if (mfaManager.isMfaPending(session)) return
+    ): OnGoingInteractiveFlowSession {
+        if (mfaManager.isMfaPending(session)) return session
         val oauth2 = authorizationManager.fetchOAuth2(session)
         val client = authorizationManager.getClient(oauth2)
         val consentedScopes = oauth2.consentedScopes
@@ -88,6 +92,7 @@ class ClaimsInteractiveFlowStepManager(
             updates = toUpdates(invitationClaims),
             consentedScopes = consentedScopes ?: emptyList()
         )
+        return sessionManager.clearReopenedStep(session, InteractiveFlowStep.CLAIMS)
     }
 
     /**

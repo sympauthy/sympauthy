@@ -219,6 +219,94 @@ open class InteractiveFlowSessionManager(
     }
 
     /**
+     * Unset the account the [session] holds, with whether it was signed up in it and the second factor it passed
+     * for it, and return the updated session.
+     *
+     * It writes nothing of the account itself: one the session signed up is the caller's to discard, after this, as
+     * a provisional account named by a session cannot be.
+     */
+    suspend fun unsetAuthenticatedUserId(
+        session: OnGoingInteractiveFlowSession
+    ): OnGoingInteractiveFlowSession {
+        val updated = sessionRepository.unsetUserId(id = session.id, expectedVersion = session.version)
+        if (updated == 0) throw interactiveFlowSessionConcurrentModificationExceptionOf(session)
+        return session.copy(
+            userId = null,
+            signedUp = false,
+            mfaPassedDate = null,
+            version = session.version + 1
+        )
+    }
+
+    /**
+     * Unset the second factor the [session] passed, and return the updated session.
+     */
+    suspend fun unsetMfaPassed(
+        session: OnGoingInteractiveFlowSession
+    ): OnGoingInteractiveFlowSession {
+        val updated = sessionRepository.unsetMfaPassedDate(id = session.id, expectedVersion = session.version)
+        if (updated == 0) throw interactiveFlowSessionConcurrentModificationExceptionOf(session)
+        return session.copy(mfaPassedDate = null, version = session.version + 1)
+    }
+
+    /**
+     * Record [step] as the one the end-user of [session] went back to, or none where [step] is null, and return
+     * the updated session. The write is made even where the session already records [step], so that it is
+     * version-guarded like any other action on the session.
+     */
+    suspend fun setReopenedStep(
+        session: OnGoingInteractiveFlowSession,
+        step: InteractiveFlowStep?
+    ): OnGoingInteractiveFlowSession {
+        val updated = sessionRepository.updateReopenedStep(
+            id = session.id,
+            reopenedStep = step?.name,
+            expectedVersion = session.version
+        )
+        if (updated == 0) throw interactiveFlowSessionConcurrentModificationExceptionOf(session)
+        return session.copy(reopenedStep = step, version = session.version + 1)
+    }
+
+    /**
+     * Record that the end-user of [session] submitted the page of [step], which it then no longer shows only
+     * because they went back to it, and return the session as it now stands. Writes nothing where [session] does
+     * not record [step] as the one they went back to.
+     */
+    suspend fun clearReopenedStep(
+        session: OnGoingInteractiveFlowSession,
+        step: InteractiveFlowStep
+    ): OnGoingInteractiveFlowSession {
+        if (session.reopenedStep != step) return session
+        return setReopenedStep(session, null)
+    }
+
+    /**
+     * Take [steps] out of the ordered step list of the [session], and out of the steps it records as completed,
+     * persist both in one write, and return the updated session. Writes nothing where the session carries none of
+     * them.
+     */
+    suspend fun removeSteps(
+        session: OnGoingInteractiveFlowSession,
+        steps: Collection<InteractiveFlowStep>
+    ): OnGoingInteractiveFlowSession {
+        if (session.steps.none { it in steps }) return session
+        val remainingSteps = session.steps - steps.toSet()
+        val remainingCompletedSteps = session.completedSteps - steps.toSet()
+        val updated = sessionRepository.updateStepsAndCompletedSteps(
+            id = session.id,
+            steps = remainingSteps.map(InteractiveFlowStep::name).toTypedArray(),
+            completedSteps = remainingCompletedSteps.map(InteractiveFlowStep::name).toTypedArray(),
+            expectedVersion = session.version
+        )
+        if (updated == 0) throw interactiveFlowSessionConcurrentModificationExceptionOf(session)
+        return session.copy(
+            steps = remainingSteps,
+            completedSteps = remainingCompletedSteps,
+            version = session.version + 1
+        )
+    }
+
+    /**
      * Insert [step] into the ordered step list of the [session] immediately after [afterStep],
      * persist it, and return the updated session. Falls back to appending at the end when [afterStep] is
      * not present (which never happens for the engine's use — the resolving step is always in the list).

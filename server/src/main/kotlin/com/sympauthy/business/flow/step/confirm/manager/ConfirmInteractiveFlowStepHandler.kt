@@ -6,6 +6,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.PreparedUndo
 import com.sympauthy.platform.util.wireName
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
@@ -32,6 +33,15 @@ class ConfirmInteractiveFlowStepHandler(
     override suspend fun nextPageOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStepPage? {
         val confirmed = confirmManager.fetchConfirmOrNull(session)?.confirmed ?: false
         return if (confirmed) null else InteractiveFlowStepPage.Confirm
+    }
+
+    /**
+     * The approval is taken back, so the end-user is asked again: what they approved is carried out only once the
+     * session completes.
+     */
+    override suspend fun prepareUndo(session: OnGoingInteractiveFlowSession): PreparedUndo {
+        if (confirmManager.fetchConfirmOrNull(session)?.confirmed != true) return PreparedUndo.Pass
+        return PreparedUndo.Apply { undone -> undone.also { confirmManager.markUnconfirmed(it) } }
     }
 
     /**

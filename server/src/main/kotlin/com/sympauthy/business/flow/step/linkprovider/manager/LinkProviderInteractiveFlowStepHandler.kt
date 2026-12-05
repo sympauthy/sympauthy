@@ -6,6 +6,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.PreparedUndo
 import com.sympauthy.business.flow.provider.manager.InteractiveFlowSessionProviderManager
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import jakarta.inject.Inject
@@ -39,6 +40,12 @@ class LinkProviderInteractiveFlowStepHandler(
         val alreadyLinked = providerClaimsManager.findByUserIdAndProviderIdOrNull(userId, providerId) != null
         return if (alreadyLinked) null else InteractiveFlowStepPage.AuthorizeProvider(providerId)
     }
+
+    /**
+     * [PreparedUndo.Stop]: the provider is linked to the account once this step is settled, and undoing a link is an
+     * operation on the account rather than a page's way back.
+     */
+    override suspend fun prepareUndo(session: OnGoingInteractiveFlowSession): PreparedUndo = PreparedUndo.Stop
 
     /**
      * Which provider is to be linked, which identity at it where the link is bound to one, and which provider the

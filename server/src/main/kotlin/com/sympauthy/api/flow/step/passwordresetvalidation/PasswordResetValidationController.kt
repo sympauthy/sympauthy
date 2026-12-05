@@ -17,6 +17,7 @@ import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.api.util.TemporarilyUnavailableResponse
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.step.passwordreset.manager.PasswordResetInteractiveFlowStepManager
 import com.sympauthy.business.flow.step.passwordresetvalidation.manager.PasswordResetValidationInteractiveFlowStepManager
 import com.sympauthy.business.securitycontext.model.ObservedRequest
@@ -72,15 +73,18 @@ class PasswordResetValidationController(
             state = state,
             observedRequest = observedRequest,
             route = InteractiveFlowRoute.PASSWORD_RESET_VALIDATION,
-            run = { session, flow, _ ->
+            run = { session, flow, current ->
                 passwordResetManager.checkOffered(flow)
-                passwordResetManager.fetchPasswordResetOrNull(session)
+                passwordResetManager.fetchCarriedPasswordResetOrNull(session)
                     ?.let {
                         ResetPasswordValidationFlowResource(
                             login = it.login,
                             resendDate = passwordResetManager.getResendDate(it),
                             codeLength = validationCodeManager.validationCodeLength,
-                            cancelUrl = pageUriMapper.getCancelUriOrNull(session, state)?.toString()
+                            cancelUrl = pageUriMapper.getCancelUriOrNull(session, state)?.toString(),
+                            backUrl = interactiveAuthFlowSessionControllerUtil.getBackUrlOrNull(
+                                session, current, state, InteractiveFlowStep.PASSWORD_RESET_VALIDATION
+                            )
                         )
                     }
             },

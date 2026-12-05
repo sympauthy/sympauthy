@@ -85,6 +85,11 @@ class PasswordResetControllerTest {
             every { collectableClaimResourceMapper.toResources(identifierClaims, Locale.FRENCH) } returns resources
             coEvery { pageUriMapper.getCancelUriOrNull(session, "encoded-state") } returns
                 URI.create("https://auth.example.com/api/v1/flow/cancel?state=encoded-state")
+            coEvery {
+                interactiveAuthFlowSessionControllerUtil.getBackUrlOrNull(
+                    session, current, "encoded-state", InteractiveFlowStep.PASSWORD_RESET
+                )
+            } returns null
 
             val result = controller.getResetPasswordConfiguration(
                 StateAuthentication("encoded-state"), observedRequestOf(), httpRequest

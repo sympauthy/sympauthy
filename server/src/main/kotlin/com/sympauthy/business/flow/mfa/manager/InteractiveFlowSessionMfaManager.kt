@@ -49,6 +49,19 @@ class InteractiveFlowSessionMfaManager(
     }
 
     /**
+     * Take out of [session] the second factor it went through for its account — the steps of it the session
+     * carries, and the pass it recorded — and return the session as it now stands.
+     *
+     * For an action undoing the one that established or proved the account: the second factor followed it, and the
+     * account the next one gives the session calls for its own. A second factor confirmed is the account's, and
+     * stays; only what the session recorded of it goes.
+     */
+    suspend fun withdrawSecondFactor(session: OnGoingInteractiveFlowSession): OnGoingInteractiveFlowSession {
+        val withoutSteps = sessionManager.removeSteps(session, SECOND_FACTOR_STEPS)
+        return if (withoutSteps.mfaPassed) sessionManager.unsetMfaPassed(withoutSteps) else withoutSteps
+    }
+
+    /**
      * Whether the account of [session] calls for a second factor the session has not passed yet. False for a
      * session holding no account.
      */
@@ -81,6 +94,18 @@ class InteractiveFlowSessionMfaManager(
 
     private fun hasMfaStep(session: OnGoingInteractiveFlowSession): Boolean = session.steps.any {
         it == InteractiveFlowStep.MFA_ENROLLMENT || it == InteractiveFlowStep.MFA_CHALLENGE
+    }
+
+    private companion object {
+        /**
+         * The steps a session goes through for its account's second factor.
+         */
+        val SECOND_FACTOR_STEPS = setOf(
+            InteractiveFlowStep.MFA_ENROLLMENT,
+            InteractiveFlowStep.TOTP_ENROLLMENT,
+            InteractiveFlowStep.MFA_CHALLENGE,
+            InteractiveFlowStep.TOTP_CHALLENGE
+        )
     }
 
     /**

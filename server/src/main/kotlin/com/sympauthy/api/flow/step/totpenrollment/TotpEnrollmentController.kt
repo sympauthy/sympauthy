@@ -17,6 +17,7 @@ import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.api.util.TemporarilyUnavailableResponse
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.step.totpenrollment.manager.TotpEnrollmentInteractiveFlowStepManager
 import com.sympauthy.business.securitycontext.model.ObservedRequest
 import com.sympauthy.security.SecurityRule.HAS_STATE
@@ -70,12 +71,15 @@ class TotpEnrollmentController(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
             route = InteractiveFlowRoute.TOTP_ENROLLMENT,
-            run = { session, _, user ->
+            run = { session, _, user, current ->
                 val data = enrollmentManager.getEnrollmentData(session, user)
                 TotpEnrollDataFlowResource(
                     uri = data.uri,
                     secret = data.secret,
-                    cancelUrl = pageUriMapper.getCancelUriOrNull(session, authentication.stateOrNull)?.toString()
+                    cancelUrl = pageUriMapper.getCancelUriOrNull(session, authentication.stateOrNull)?.toString(),
+                    backUrl = interactiveAuthFlowSessionControllerUtil.getBackUrlOrNull(
+                        session, current, authentication.stateOrNull, InteractiveFlowStep.TOTP_ENROLLMENT
+                    )
                 )
             },
             mapRedirectUriToResource = { TotpEnrollDataFlowResource(redirectUrl = it.toString()) }

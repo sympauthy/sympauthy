@@ -137,6 +137,13 @@ class OnGoingInteractiveFlowSession(
      */
     val mfaPassedDate: LocalDateTime? = null,
 
+    /**
+     * The step the end-user went back to, which presents its page again until they submit it, or null. A step
+     * settled by a fact the session still holds — the claims collected, the identifier a reset was asked for — would
+     * otherwise be settled again as soon as it is walked; see `docs/design/interactive-flow.md`.
+     */
+    val reopenedStep: InteractiveFlowStep? = null,
+
 ) : InteractiveFlowSession(
     id = id,
     steps = steps,
@@ -153,15 +160,16 @@ class OnGoingInteractiveFlowSession(
     val mfaPassed: Boolean get() = mfaPassedDate != null
 
     fun copy(
-        steps: List<InteractiveFlowStep>? = null,
-        completedSteps: List<InteractiveFlowStep>? = null,
-        userId: UUID? = null,
-        signedUp: Boolean? = null,
-        mfaPassedDate: LocalDateTime? = null,
-        version: Long? = null,
+        steps: List<InteractiveFlowStep> = this.steps,
+        completedSteps: List<InteractiveFlowStep> = this.completedSteps,
+        userId: UUID? = this.userId,
+        signedUp: Boolean = this.signedUp,
+        mfaPassedDate: LocalDateTime? = this.mfaPassedDate,
+        reopenedStep: InteractiveFlowStep? = this.reopenedStep,
+        version: Long = this.version,
     ) = OnGoingInteractiveFlowSession(
         id = this.id,
-        steps = steps ?: this.steps,
+        steps = steps,
         flowType = this.flowType,
         initiatingClientId = this.initiatingClientId,
         uiLocales = this.uiLocales,
@@ -170,11 +178,12 @@ class OnGoingInteractiveFlowSession(
         startedBy = this.startedBy,
         handBack = this.handBack,
         sessionDate = this.sessionDate,
-        version = version ?: this.version,
-        userId = userId ?: this.userId,
-        signedUp = signedUp ?: this.signedUp,
-        completedSteps = completedSteps ?: this.completedSteps,
-        mfaPassedDate = mfaPassedDate ?: this.mfaPassedDate,
+        version = version,
+        userId = userId,
+        signedUp = signedUp,
+        completedSteps = completedSteps,
+        mfaPassedDate = mfaPassedDate,
+        reopenedStep = reopenedStep,
     )
 }
 

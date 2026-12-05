@@ -12,6 +12,7 @@ import com.sympauthy.data.repository.PasswordRepository
 import com.sympauthy.data.repository.ProviderUserInfoRepository
 import com.sympauthy.data.repository.TotpEnrollmentRepository
 import com.sympauthy.data.repository.UserRepository
+import com.sympauthy.data.repository.ValidationCodeRepository
 import com.sympauthy.platform.lock.LeasedJob.CLEAN_ABANDONED_ACCOUNTS
 import com.sympauthy.platform.lock.LockKey
 import com.sympauthy.platform.lock.LockManager
@@ -22,18 +23,19 @@ import jakarta.inject.Singleton
 import java.util.*
 
 /**
- * Manager owning both ends of a provisional account's life: the moment one an interactive flow session
- * signed up becomes an account like any other, and the moment one no session will ever finish is removed.
+ * Manager owning the ends of a provisional account's life: the moment one an interactive flow session
+ * signed up becomes an account like any other, the moment the session signing one up goes back past its sign-up,
+ * and the moment one no session will ever finish is removed.
  *
  * A sign-up spans many requests, so its rows are written against the session that created them and are
  * invisible to every reader that could hand them out (see [com.sympauthy.data.model.SessionScoped]).
  * [promote] is the one write that ends that: it re-checks the uniqueness the sign-up could only check
- * against committed rows, then clears the session id across every table the account owns. [deleteAbandoned]
- * is the other ending, and between them a sign-up is all-or-nothing.
+ * against committed rows, then clears the session id across every table the account owns. [discard] and
+ * [deleteAbandoned] are the other endings, and between them a sign-up is all-or-nothing.
  *
- * It reads the five repositories directly rather than through the managers that own them: promoting and
+ * It reads the repositories directly rather than through the managers that own them: promoting and
  * collecting are one statement per table over a column no domain concept names, and a pass-through on each
- * of five managers would say less than the list here does.
+ * of those managers would say less than the list here does.
  */
 @Singleton
 open class ProvisionalAccountManager(
@@ -46,6 +48,7 @@ open class ProvisionalAccountManager(
     @Inject private val collectedClaimRepository: CollectedClaimRepository,
     @Inject private val providerUserInfoRepository: ProviderUserInfoRepository,
     @Inject private val totpEnrollmentRepository: TotpEnrollmentRepository,
+    @Inject private val validationCodeRepository: ValidationCodeRepository,
     @Inject private val jobMetrics: JobMetrics
 ) {
 
@@ -130,6 +133,32 @@ open class ProvisionalAccountManager(
         val identityKeys = identifierValues.map(LockKey::IdentifierValue) +
             links.map { LockKey.ProviderSubject(it.providerId, it.subject) }
         return if (identityKeys.isEmpty()) emptyList() else identityKeys + LockKey.User(userId)
+    }
+
+    /**
+     * Delete the account [userId] the interactive flow [session] signed up, and everything written against it,
+     * while the session runs: the end-user went back past the sign-up. Does nothing where [userId] is not an
+     * account [session] is still signing up — a committed account is never discarded.
+     *
+     * The session must no longer name [userId], since it refers to the account it holds. The codes the account
+     * was sent go with it, which [deleteAbandoned] would skip it for: they are this session's, and the session
+     * is the one letting the account go. Every other statement keeps to provisional rows, as the collection's do,
+     * so nothing here reaches a committed one.
+     *
+     * Whatever transaction the caller holds commits the deletes together, so the account is gone in full or
+     * left whole for the session or the sweep to settle.
+     */
+    suspend fun discard(session: OnGoingInteractiveFlowSession, userId: UUID) {
+        val sessionId = session.id
+        userRepository.findByIdAndSessionId(userId, sessionId) ?: return
+        val userIds = listOf(userId)
+
+        validationCodeRepository.deleteByUserIdAndSessionId(userId, sessionId)
+        passwordRepository.deleteByUserIdInAndSessionIdIsNotNull(userIds)
+        collectedClaimRepository.deleteByUserIdInAndSessionIdIsNotNull(userIds)
+        providerUserInfoRepository.deleteByUserIdInAndSessionIdIsNotNull(userIds)
+        totpEnrollmentRepository.deleteByUserIdInAndSessionIdIsNotNull(userIds)
+        userRepository.deleteByIdInAndSessionIdIsNotNull(userIds)
     }
 
     /**

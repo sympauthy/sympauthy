@@ -6,6 +6,7 @@ import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.PreparedUndo
 import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.validationcode.model.ValidationCodeMedia.EMAIL
@@ -37,6 +38,11 @@ class ClaimsValidationInteractiveFlowStepHandlerTest {
 
     private val accountId = UUID.randomUUID()
     private val oauth2 = mockk<InteractiveFlowSessionTypeOAuth2Authorize>()
+
+    @Test
+    fun `prepareUndo - Passes over the step`() = runTest {
+        assertEquals(PreparedUndo.Pass, handler.prepareUndo(mockk()))
+    }
 
     @Test
     fun `nextPageOrNull - Returns ValidateClaims for the first media a claim waits to be validated by`() = runTest {
