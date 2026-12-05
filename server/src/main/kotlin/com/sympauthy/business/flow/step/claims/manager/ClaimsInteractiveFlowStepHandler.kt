@@ -8,7 +8,6 @@ import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
-import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
 import jakarta.inject.Inject
@@ -56,9 +55,8 @@ class ClaimsInteractiveFlowStepHandler(
 
     private suspend fun listMissingClaimsOrNull(session: OnGoingInteractiveFlowSession): List<EnabledClaim>? {
         val userId = session.userId ?: return null
-        if (session.flowType != InteractiveFlowType.OAUTH2_AUTHORIZE) return null
+        val oauth2 = authorizationManager.fetchReadableOAuth2OrNull(session) ?: return null
         return try {
-            val oauth2 = authorizationManager.fetchOAuth2OrNull(session) ?: return null
             claimsManager.listMissingClaims(session, userId, oauth2)
         } catch (_: BusinessException) {
             null

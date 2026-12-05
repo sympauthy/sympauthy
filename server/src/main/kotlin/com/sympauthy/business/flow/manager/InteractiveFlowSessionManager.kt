@@ -417,6 +417,29 @@ open class InteractiveFlowSessionManager(
     }
 
     /**
+     * Take [step] out of the steps the ongoing [session] records as completed, persist the updated list, and return
+     * the still-[OnGoingInteractiveFlowSession]. Call it for a [step] the session records as completed.
+     *
+     * The engine walks every step on every advance, so a step it recorded as completed can need its page again: a
+     * claim cleared from a later page leaves the claims step with something to ask. The step the session stands on
+     * is then the one the record names as the first not completed, which is what the session's progress and its
+     * expiry are read from.
+     */
+    suspend fun markStepAsIncomplete(
+        session: OnGoingInteractiveFlowSession,
+        step: InteractiveFlowStep
+    ): OnGoingInteractiveFlowSession {
+        val completedSteps = session.completedSteps - step
+        val updated = sessionRepository.updateCompletedSteps(
+            id = session.id,
+            completedSteps = completedSteps.map(InteractiveFlowStep::name).toTypedArray(),
+            expectedVersion = session.version
+        )
+        if (updated == 0) throw interactiveFlowSessionConcurrentModificationExceptionOf(session)
+        return session.copy(completedSteps = completedSteps, version = session.version + 1)
+    }
+
+    /**
      * Record that the [session] started at its session date ended at [endDate] as [ending], failed with the
      * error code [errorType] if it failed.
      */
@@ -446,7 +469,7 @@ open class InteractiveFlowSessionManager(
      *
      * Call once every step the session carries has resolved (and been marked complete via
      * [markStepAsCompleted]), inside the transaction applying the terminal effects. The concern-specific
-     * completion invariants (e.g. consent / grant for an OAuth2 session) are enforced by the matching step's
+     * completion invariants (e.g. consent / grant for an OAuth2 session) are enforced by its type handler's
      * terminal effect, committed with this transition.
      */
     suspend fun markAsCompleted(

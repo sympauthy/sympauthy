@@ -113,6 +113,24 @@ class InteractiveFlowEngineTest {
     }
 
     @Test
+    fun `advance - Takes a step recorded completed that needs its page again out of the record`() = runTest {
+        val session = onGoingSession(
+            listOf(InteractiveFlowStep.CLAIMS),
+            completedSteps = listOf(InteractiveFlowStep.CLAIMS)
+        )
+        val reopened = onGoingSession(listOf(InteractiveFlowStep.CLAIMS))
+        val handler = mockk<InteractiveFlowStepHandler>()
+        every { handlerRegistry.getForStep(InteractiveFlowStep.CLAIMS) } returns handler
+        coEvery { handler.nextPageOrNull(session) } returns InteractiveFlowStepPage.CollectClaims
+        coEvery { sessionManager.markStepAsIncomplete(session, InteractiveFlowStep.CLAIMS) } returns reopened
+
+        val result = engine.advance(session)
+
+        assertSame(reopened, result.session)
+        assertEquals(InteractiveFlowStepPage.CollectClaims, result.page)
+    }
+
+    @Test
     fun `advance - All steps resolved applies the terminal effect and completes the session`() = runTest {
         val session = onGoingSession(listOf(InteractiveFlowStep.SIGN_IN))
         val marked = onGoingSession(listOf(InteractiveFlowStep.SIGN_IN))
@@ -646,9 +664,11 @@ class InteractiveFlowEngineTest {
         steps: List<InteractiveFlowStep>,
         flowType: InteractiveFlowType = InteractiveFlowType.OAUTH2_AUTHORIZE,
         userId: UUID? = null,
+        completedSteps: List<InteractiveFlowStep> = emptyList(),
     ) = OnGoingInteractiveFlowSession(
         id = UUID.randomUUID(),
         steps = steps,
+        completedSteps = completedSteps,
         flowType = flowType,
         initiatingClientId = null,
         uiLocales = emptyList(),

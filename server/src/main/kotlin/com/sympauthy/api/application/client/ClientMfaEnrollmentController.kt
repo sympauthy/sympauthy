@@ -46,7 +46,7 @@ import jakarta.inject.Inject
  * - the **end-user** is identified by their access token, passed in the request body and validated to have been
  *   issued to the calling client.
  *
- * It starts an [com.sympauthy.business.flow.model.InteractiveFlowPurpose.MFA_ENROLLMENT] session for that
+ * It starts an [com.sympauthy.business.flow.model.InteractiveFlowType.MFA_ENROLLMENT] session for that
  * end-user and hands the caller the initial signed `state` + the enrollment page URL to drive the browser to.
  * However the enrollment ends, the end-user is redirected back to the client's return URI. The
  * subsequent enrollment steps are driven through the state-secured flow API.

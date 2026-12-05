@@ -450,6 +450,27 @@ class InteractiveFlowSessionCollectionManagerTest {
         )
     }
 
+    @Test
+    fun `findSessionOrNull - Marks current a step recorded completed that needs its page again`() = runTest {
+        val session = entity(
+            steps = arrayOf("SIGN_IN", "CLAIMS", "CLAIMS_VALIDATION"),
+            completedSteps = arrayOf("SIGN_IN", "CLAIMS")
+        )
+        givenDetailReads(session)
+        coEvery { engine.currentStepOrNull(any()) } returns currentAt(InteractiveFlowStep.CLAIMS)
+
+        val detail = manager.findSessionOrNull(session.id!!)
+
+        assertEquals(
+            listOf(
+                InteractiveFlowStepStatus.COMPLETED,
+                InteractiveFlowStepStatus.CURRENT,
+                InteractiveFlowStepStatus.PENDING
+            ),
+            detail?.steps?.map { it.status }
+        )
+    }
+
     /** What a reader opens a stalled session for is where it is being driven from now. */
     @Test
     fun `listSecurityContexts - Answers the places the session holds, the one seen most recently first`() =

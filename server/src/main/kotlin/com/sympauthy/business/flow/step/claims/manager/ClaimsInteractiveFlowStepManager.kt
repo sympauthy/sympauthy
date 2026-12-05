@@ -59,18 +59,34 @@ class ClaimsInteractiveFlowStepManager(
     }
 
     /**
-     * Apply the [updates] the end-user submitted on the claims page to the account [user] of [session], through the
-     * flow's door of each claim, as [ConsentAwareCollectedClaimManager.updateInFlow] does. Nothing is written while
-     * the session's second factor is still to be passed.
+     * Apply what the end-user submitted on the claims page to the account [user] of [session]. [toUpdates] turns the
+     * submission into updates given what the session's invitation does to the claims the page collects, and each
+     * update is written through the flow's door of its claim, as [ConsentAwareCollectedClaimManager.updateInFlow]
+     * does. Nothing is read or written, and [toUpdates] is not called, while the session's second factor is still to
+     * be passed.
      */
-    suspend fun updateClaims(session: OnGoingInteractiveFlowSession, user: User, updates: List<CollectedClaimUpdate>) {
+    suspend fun collectClaims(
+        session: OnGoingInteractiveFlowSession,
+        user: User,
+        toUpdates: (SessionInvitationClaims) -> List<CollectedClaimUpdate>
+    ) {
         if (mfaManager.isMfaPending(session)) return
         val oauth2 = authorizationManager.fetchOAuth2(session)
+        val client = authorizationManager.getClient(oauth2)
+        val consentedScopes = oauth2.consentedScopes
+        val collectableClaims = consentedScopes
+            ?.let { consentAwareClaimManager.listClaimsCollectedInFlowWithScopes(client, it) }
+            ?: emptyList()
+        val invitationClaims = authorizationManager.listInvitationClaims(
+            session = session,
+            oauth2 = oauth2,
+            claims = collectableClaims
+        )
         consentAwareCollectedClaimManager.updateInFlow(
             user = user,
-            client = authorizationManager.getClient(oauth2),
-            updates = updates,
-            consentedScopes = oauth2.consentedScopes ?: emptyList()
+            client = client,
+            updates = toUpdates(invitationClaims),
+            consentedScopes = consentedScopes ?: emptyList()
         )
     }
 

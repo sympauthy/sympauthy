@@ -195,8 +195,8 @@ class InteractiveFlowSessionCollectionManager(
                 InteractiveFlowStepProgress(
                     step = step,
                     status = when {
-                        step in completedSteps -> InteractiveFlowStepStatus.COMPLETED
                         step == currentStep -> InteractiveFlowStepStatus.CURRENT
+                        step in completedSteps -> InteractiveFlowStepStatus.COMPLETED
                         else -> InteractiveFlowStepStatus.PENDING
                     },
                     debugInformation = handlerRegistry.getForStep(step).debugInformation(session)

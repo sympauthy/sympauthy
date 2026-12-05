@@ -132,18 +132,13 @@ class ClaimsController(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
             update = { session, _, user ->
-                val invitationClaims = claimsManager.listInvitationClaims(
-                    session, claimsManager.listCollectableClaims(session)
-                )
-                claimsManager.updateClaims(
-                    session = session,
-                    user = user,
-                    updates = collectedClaimUpdateMapper.toUpdates(
+                claimsManager.collectClaims(session, user) { invitationClaims ->
+                    collectedClaimUpdateMapper.toUpdates(
                         values = inputResource.claims,
                         lockedClaims = invitationClaims.lockedClaims,
                         proposedClaims = invitationClaims.proposedClaims
                     )
-                )
+                }
                 session
             },
             mapRedirectUriToResource = { SimpleFlowResource(it.toString()) }

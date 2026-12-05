@@ -14,8 +14,10 @@ import com.sympauthy.business.client.model.Client
 import com.sympauthy.business.client.model.GrantType
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.businessExceptionOf
+import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.flow.manager.AuthorizationFlowManager
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
+import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowType
@@ -40,6 +42,8 @@ import io.mockk.impl.annotations.SpyK
 import io.mockk.junit5.MockKExtension
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
@@ -1520,6 +1524,54 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
         val oauth2 = mockk<InteractiveFlowSessionTypeOAuth2Authorize> { every { invitationId } returns null }
 
         assertEquals(SessionInvitationClaims.NONE, manager.listInvitationClaims(session, oauth2, listOf(mockk())))
+    }
+
+    @Test
+    fun `fetchReadableOAuth2OrNull - Returns the record of an authorization`() = runTest {
+        val session = authorizationSessionWithId()
+        val entity = mockk<InteractiveFlowSessionTypeOAuth2AuthorizeEntity>()
+        val oauth2 = mockk<InteractiveFlowSessionTypeOAuth2Authorize>()
+        coEvery { oauth2Repository.findBySessionId(session.id) } returns entity
+        every { oauth2Mapper.toInteractiveFlowSessionTypeOAuth2Authorize(entity) } returns oauth2
+
+        assertSame(oauth2, manager.fetchReadableOAuth2OrNull(session))
+    }
+
+    @Test
+    fun `fetchReadableOAuth2OrNull - Returns null for an authorization carrying no record`() = runTest {
+        val session = authorizationSessionWithId()
+        coEvery { oauth2Repository.findBySessionId(session.id) } returns null
+
+        assertNull(manager.fetchReadableOAuth2OrNull(session))
+    }
+
+    @Test
+    fun `fetchReadableOAuth2OrNull - Returns null where the record cannot be read back`() = runTest {
+        val session = authorizationSessionWithId()
+        val entity = mockk<InteractiveFlowSessionTypeOAuth2AuthorizeEntity>()
+        coEvery { oauth2Repository.findBySessionId(session.id) } returns entity
+        every { oauth2Mapper.toInteractiveFlowSessionTypeOAuth2Authorize(entity) } throws internalBusinessExceptionOf(
+            "mapper.interactive_flow_session_type_oauth2_authorize.invalid_property",
+            "property" to "clientId"
+        )
+
+        assertNull(manager.fetchReadableOAuth2OrNull(session))
+    }
+
+    @Test
+    fun `fetchReadableOAuth2OrNull - Returns null without reading a record for a session running another type`() =
+        runTest {
+            // oauth2Repository is left unstubbed: reaching the assertion proves the read was never made.
+            val session = mockk<FailedInteractiveFlowSession> {
+                every { flowType } returns InteractiveFlowType.MFA_ENROLLMENT
+            }
+
+            assertNull(manager.fetchReadableOAuth2OrNull(session))
+        }
+
+    private fun authorizationSessionWithId() = mockk<OnGoingInteractiveFlowSession> {
+        every { id } returns UUID.randomUUID()
+        every { flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
     }
 
     private companion object {

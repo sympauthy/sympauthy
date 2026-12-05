@@ -532,6 +532,40 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
+    fun `markStepAsIncomplete - Takes the step out of the record and bumps the version`() = runTest {
+        val session = ongoingSession(
+            steps = listOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.CLAIMS),
+            completedSteps = listOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.CLAIMS),
+        )
+        coEvery {
+            sessionRepository.updateCompletedSteps(
+                session.id,
+                match { it.contentEquals(arrayOf(InteractiveFlowStep.SIGN_IN.name)) },
+                STARTING_VERSION
+            )
+        } returns 1
+
+        val result = interactiveFlowSessionManager.markStepAsIncomplete(session, InteractiveFlowStep.CLAIMS)
+
+        assertEquals(listOf(InteractiveFlowStep.SIGN_IN), result.completedSteps)
+        assertEquals(STARTING_VERSION + 1, result.version)
+    }
+
+    @Test
+    fun `markStepAsIncomplete - Fails with a concurrent modification when the version is stale`() = runTest {
+        val session = ongoingSession(
+            steps = listOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.CLAIMS),
+            completedSteps = listOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.CLAIMS),
+        )
+        coEvery { sessionRepository.updateCompletedSteps(session.id, any(), STARTING_VERSION) } returns 0
+
+        val exception = assertThrows<BusinessException> {
+            interactiveFlowSessionManager.markStepAsIncomplete(session, InteractiveFlowStep.CLAIMS)
+        }
+        assertEquals(concurrentModificationDetailsId, exception.detailsId)
+    }
+
+    @Test
     fun `markAsCompleted - Persists the complete date and returns a completed session`() = runTest {
         val userId = UUID.randomUUID()
         val session = ongoingSession(

@@ -1,17 +1,14 @@
 package com.sympauthy.business.flow.step.reauthentication.manager
 
-import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.manager.InteractiveFlowStepHandler
+import com.sympauthy.business.flow.mfa.manager.InteractiveFlowSessionMfaManager
 import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.PreparedTerminalEffect
-import com.sympauthy.business.mfa.manager.TotpManager
 import com.sympauthy.business.user.manager.UserManager
-import com.sympauthy.config.model.MfaConfig
-import com.sympauthy.config.model.orThrow
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 
@@ -33,9 +30,7 @@ import jakarta.inject.Singleton
 @Singleton
 class ReauthenticationInteractiveFlowStepHandler(
     @Inject private val reauthenticationManager: ReauthenticationInteractiveFlowStepManager,
-    @Inject private val uncheckedMfaConfig: MfaConfig,
-    @Inject private val totpManager: TotpManager,
-    @Inject private val sessionManager: InteractiveFlowSessionManager,
+    @Inject private val mfaManager: InteractiveFlowSessionMfaManager,
     @Inject private val userManager: UserManager,
 ) : InteractiveFlowStepHandler {
 
@@ -71,20 +66,11 @@ class ReauthenticationInteractiveFlowStepHandler(
     }
 
     /**
-     * Once the primary credential is proven, require a fresh TOTP challenge when the account is MFA-enrolled, by
-     * declaring [InteractiveFlowStep.MFA_CHALLENGE] as a follow-up. Empty when MFA is disabled, the account is
-     * not enrolled, or an MFA step is already present.
+     * Once the primary credential is proven, a fresh challenge of the second factor the account has, as
+     * [InteractiveFlowSessionMfaManager.getChallengeFollowUpSteps] answers it.
      */
     override suspend fun followUpSteps(session: OnGoingInteractiveFlowSession): List<InteractiveFlowStep> {
-        val hasMfaStep = session.steps.any {
-            it == InteractiveFlowStep.MFA_ENROLLMENT || it == InteractiveFlowStep.MFA_CHALLENGE
-        }
-        if (hasMfaStep) return emptyList()
-        val mfaConfig = uncheckedMfaConfig.orThrow()
-        if (!mfaConfig.enabled) return emptyList()
-        session.userId ?: return emptyList()
-        val enrolled = totpManager.isEnrolled(sessionManager.getUser(session))
-        return if (enrolled) listOf(InteractiveFlowStep.MFA_CHALLENGE) else emptyList()
+        return mfaManager.getChallengeFollowUpSteps(session)
     }
 
     /**

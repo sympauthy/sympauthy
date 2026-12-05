@@ -17,7 +17,7 @@ import jakarta.inject.Singleton
  *
  * Passing the second factor is the enrollment's and the challenge's, owned by
  * [MfaEnrollmentInteractiveFlowStepManager] and [MfaChallengeInteractiveFlowStepManager]; this only says which
- * of them the session goes through, as the follow-up of the step that established its account.
+ * of them the session goes through, as the follow-up of the step that established or proved its account.
  */
 @Singleton
 class InteractiveFlowSessionMfaManager(
@@ -31,11 +31,21 @@ class InteractiveFlowSessionMfaManager(
      * the account calls for none or an MFA step is already on the session.
      */
     suspend fun getFollowUpSteps(session: OnGoingInteractiveFlowSession): List<InteractiveFlowStep> {
-        val hasMfaStep = session.steps.any {
-            it == InteractiveFlowStep.MFA_ENROLLMENT || it == InteractiveFlowStep.MFA_CHALLENGE
-        }
-        if (hasMfaStep) return emptyList()
+        if (hasMfaStep(session)) return emptyList()
         return listOfNotNull(getRequiredMfaStepOrNull(session))
+    }
+
+    /**
+     * The challenge to insert right after a step that proves the account of [session] rather than establishing it,
+     * as a re-authentication does: [InteractiveFlowStep.MFA_CHALLENGE] where the account is enrolled, or empty where
+     * it is not, MFA is disabled, the session holds no account, or an MFA step is already on the session.
+     *
+     * Proving an account holds it to the second factor it already has, so this never asks for an enrollment, whether
+     * MFA is required or the account signed up in this session.
+     */
+    suspend fun getChallengeFollowUpSteps(session: OnGoingInteractiveFlowSession): List<InteractiveFlowStep> {
+        if (hasMfaStep(session)) return emptyList()
+        return if (isEnrolled(session)) listOf(InteractiveFlowStep.MFA_CHALLENGE) else emptyList()
     }
 
     /**
@@ -61,12 +71,25 @@ class InteractiveFlowSessionMfaManager(
         val mfaConfig = uncheckedMfaConfig.orThrow()
         if (!mfaConfig.enabled) return null
         session.userId ?: return null
-        val enrolled = totpManager.isEnrolled(sessionManager.getUser(session))
         return when {
-            enrolled -> InteractiveFlowStep.MFA_CHALLENGE
+            isEnrolled(session) -> InteractiveFlowStep.MFA_CHALLENGE
             session.signedUp -> InteractiveFlowStep.MFA_ENROLLMENT
             mfaConfig.required -> InteractiveFlowStep.MFA_ENROLLMENT
             else -> null
         }
+    }
+
+    private fun hasMfaStep(session: OnGoingInteractiveFlowSession): Boolean = session.steps.any {
+        it == InteractiveFlowStep.MFA_ENROLLMENT || it == InteractiveFlowStep.MFA_CHALLENGE
+    }
+
+    /**
+     * Whether MFA is enabled and the account of [session] has a method enrolled. False for a session holding no
+     * account.
+     */
+    private suspend fun isEnrolled(session: OnGoingInteractiveFlowSession): Boolean {
+        if (!uncheckedMfaConfig.orThrow().enabled) return false
+        session.userId ?: return false
+        return totpManager.isEnrolled(sessionManager.getUser(session))
     }
 }

@@ -81,6 +81,65 @@ class InteractiveFlowSessionMfaManagerTest {
     }
 
     @Test
+    fun `getChallengeFollowUpSteps - Returns MFA_CHALLENGE when MFA is enabled and the account is enrolled`() =
+        runTest {
+            val session = mockk<OnGoingInteractiveFlowSession> {
+                every { steps } returns listOf(InteractiveFlowStep.REAUTHENTICATION)
+                every { userId } returns UUID.randomUUID()
+            }
+            every { uncheckedMfaConfig.enabled } returns true
+            coEvery { sessionManager.getUser(session) } returns testUser
+            coEvery { totpManager.isEnrolled(testUser) } returns true
+
+            assertEquals(listOf(InteractiveFlowStep.MFA_CHALLENGE), manager.getChallengeFollowUpSteps(session))
+        }
+
+    @Test
+    fun `getChallengeFollowUpSteps - Empty when the account is not enrolled, even where MFA is required`() = runTest {
+        // signedUp is left unstubbed: reaching the assertion proves the account signing up was never consulted.
+        val session = mockk<OnGoingInteractiveFlowSession> {
+            every { steps } returns listOf(InteractiveFlowStep.REAUTHENTICATION)
+            every { userId } returns UUID.randomUUID()
+        }
+        every { uncheckedMfaConfig.enabled } returns true
+        coEvery { sessionManager.getUser(session) } returns testUser
+        coEvery { totpManager.isEnrolled(testUser) } returns false
+
+        assertTrue(manager.getChallengeFollowUpSteps(session).isEmpty())
+    }
+
+    @Test
+    fun `getChallengeFollowUpSteps - Empty when MFA is disabled`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession> {
+            every { steps } returns listOf(InteractiveFlowStep.REAUTHENTICATION)
+        }
+        every { uncheckedMfaConfig.enabled } returns false
+
+        assertTrue(manager.getChallengeFollowUpSteps(session).isEmpty())
+    }
+
+    @Test
+    fun `getChallengeFollowUpSteps - Empty when an MFA step is already present`() = runTest {
+        // uncheckedMfaConfig and totpManager are left unstubbed: reaching the assertion proves neither was consulted.
+        val session = mockk<OnGoingInteractiveFlowSession> {
+            every { steps } returns listOf(InteractiveFlowStep.REAUTHENTICATION, InteractiveFlowStep.MFA_CHALLENGE)
+        }
+
+        assertTrue(manager.getChallengeFollowUpSteps(session).isEmpty())
+    }
+
+    @Test
+    fun `getChallengeFollowUpSteps - Empty when the session holds no account`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession> {
+            every { steps } returns listOf(InteractiveFlowStep.REAUTHENTICATION)
+            every { userId } returns null
+        }
+        every { uncheckedMfaConfig.enabled } returns true
+
+        assertTrue(manager.getChallengeFollowUpSteps(session).isEmpty())
+    }
+
+    @Test
     fun `isMfaPending - True while the account calls for a second factor the session has not passed`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { mfaPassed } returns false

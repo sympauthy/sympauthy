@@ -1,6 +1,6 @@
 package com.sympauthy.business.flow.step.reauthentication.manager
 
-import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
+import com.sympauthy.business.flow.mfa.manager.InteractiveFlowSessionMfaManager
 import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
@@ -8,10 +8,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.PreparedTerminalEffect
 import com.sympauthy.business.flow.step.reauthentication.model.InteractiveFlowSessionStepReauthentication
-import com.sympauthy.business.mfa.manager.TotpManager
 import com.sympauthy.business.user.manager.UserManager
-import com.sympauthy.business.user.model.User
-import com.sympauthy.config.model.EnabledMfaConfig
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -38,13 +35,7 @@ class ReauthenticationInteractiveFlowStepHandlerTest {
     lateinit var reauthenticationManager: ReauthenticationInteractiveFlowStepManager
 
     @MockK
-    lateinit var uncheckedMfaConfig: EnabledMfaConfig
-
-    @MockK
-    lateinit var totpManager: TotpManager
-
-    @MockK
-    lateinit var sessionManager: InteractiveFlowSessionManager
+    lateinit var mfaManager: InteractiveFlowSessionMfaManager
 
     @MockK
     lateinit var userManager: UserManager
@@ -160,57 +151,10 @@ class ReauthenticationInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `followUpSteps - Appends MFA_CHALLENGE when MFA is enabled and the account is enrolled`() = runTest {
-        val userId = UUID.randomUUID()
+    fun `followUpSteps - Asks for a challenge of the second factor the account has`() = runTest {
         every { session.steps } returns listOf(InteractiveFlowStep.REAUTHENTICATION)
-        every { session.userId } returns userId
-        every { uncheckedMfaConfig.enabled } returns true
-        val user = mockk<User>()
-        coEvery { sessionManager.getUser(session) } returns user
-        coEvery { totpManager.isEnrolled(user) } returns true
+        coEvery { mfaManager.getChallengeFollowUpSteps(session) } returns listOf(InteractiveFlowStep.MFA_CHALLENGE)
 
         assertEquals(listOf(InteractiveFlowStep.MFA_CHALLENGE), handler.followUpSteps(session))
-    }
-
-    @Test
-    fun `followUpSteps - Empty when the account is not enrolled`() = runTest {
-        val userId = UUID.randomUUID()
-        every { session.steps } returns listOf(InteractiveFlowStep.REAUTHENTICATION)
-        every { session.userId } returns userId
-        every { uncheckedMfaConfig.enabled } returns true
-        val user = mockk<User>()
-        coEvery { sessionManager.getUser(session) } returns user
-        coEvery { totpManager.isEnrolled(user) } returns false
-
-        assertTrue(handler.followUpSteps(session).isEmpty())
-    }
-
-    @Test
-    fun `followUpSteps - Empty when MFA is disabled`() = runTest {
-        every { session.steps } returns listOf(InteractiveFlowStep.REAUTHENTICATION)
-        every { uncheckedMfaConfig.enabled } returns false
-
-        assertTrue(handler.followUpSteps(session).isEmpty())
-    }
-
-    @Test
-    fun `followUpSteps - Empty when an MFA step is already present`() = runTest {
-        // uncheckedMfaConfig / totpManager are left unstubbed: reaching the assertion proves the handler
-        // short-circuited on the already-present MFA step before consulting them.
-        every { session.steps } returns listOf(
-            InteractiveFlowStep.REAUTHENTICATION,
-            InteractiveFlowStep.MFA_CHALLENGE
-        )
-
-        assertTrue(handler.followUpSteps(session).isEmpty())
-    }
-
-    @Test
-    fun `followUpSteps - Empty when the session has no user`() = runTest {
-        every { session.steps } returns listOf(InteractiveFlowStep.REAUTHENTICATION)
-        every { session.userId } returns null
-        every { uncheckedMfaConfig.enabled } returns true
-
-        assertTrue(handler.followUpSteps(session).isEmpty())
     }
 }

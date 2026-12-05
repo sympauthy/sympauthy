@@ -10,7 +10,7 @@ import com.sympauthy.business.mfa.model.MfaMethodType
 sealed class MfaRoutingResult
 
 /**
- * There is no real choice to make; the UI must follow [step] without rendering a selection screen.
+ * There is no real choice to make; the UI must follow [page] without rendering a selection screen.
  */
 data class MfaAutoRedirect(val page: InteractiveFlowStepPage) : MfaRoutingResult()
 
@@ -23,6 +23,6 @@ data class MfaMethodSelection(
 ) : MfaRoutingResult()
 
 /**
- * One MFA method the end-user may pick, of [type], and the [step] it leads to.
+ * One MFA method the end-user may pick, of [type], and the [page] it leads to.
  */
 data class AvailableMfaMethod(val type: MfaMethodType, val page: InteractiveFlowStepPage)

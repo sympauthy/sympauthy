@@ -8,10 +8,8 @@ import com.sympauthy.business.claim.model.CollectedClaim
 import com.sympauthy.business.consent.manager.ConsentManager
 import com.sympauthy.business.consent.model.ConsentedBy
 import com.sympauthy.business.exception.BusinessException
-import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.flow.model.CompletedInteractiveFlowSession
 import com.sympauthy.business.flow.model.DebugInformation
-import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
@@ -354,7 +352,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     @Test
     fun `debugInformation - Names the client, the request and the decisions taken on it`() = runTest {
         val session = oauth2SessionMock()
-        coEvery { authorizationManager.fetchOAuth2OrNull(session) } returns oauth2Of(
+        coEvery { authorizationManager.fetchReadableOAuth2OrNull(session) } returns oauth2Of(
             clientId = "web-app",
             requestedScopes = listOf("openid", "profile"),
             consentedScopes = listOf("openid")
@@ -376,7 +374,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     @Test
     fun `debugInformation - Describes a session holding no account from its record`() = runTest {
         val session = createOnGoingSession(userId = null)
-        coEvery { authorizationManager.fetchOAuth2OrNull(session) } returns oauth2Of(clientId = "web-app")
+        coEvery { authorizationManager.fetchReadableOAuth2OrNull(session) } returns oauth2Of(clientId = "web-app")
 
         val information = handler.debugInformation(session)
 
@@ -386,10 +384,8 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
 
     @Test
     fun `debugInformation - Describes a completed authorization from its record`() = runTest {
-        val session = mockk<CompletedInteractiveFlowSession> {
-            every { flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
-        }
-        coEvery { authorizationManager.fetchOAuth2OrNull(session) } returns oauth2Of(
+        val session = mockk<CompletedInteractiveFlowSession>()
+        coEvery { authorizationManager.fetchReadableOAuth2OrNull(session) } returns oauth2Of(
             clientId = "web-app",
             grantedScopes = listOf("openid")
         )
@@ -403,7 +399,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     @Test
     fun `debugInformation - Reports the state and the nonce as present rather than publishing them`() = runTest {
         val session = oauth2SessionMock()
-        coEvery { authorizationManager.fetchOAuth2OrNull(session) } returns oauth2Of(
+        coEvery { authorizationManager.fetchReadableOAuth2OrNull(session) } returns oauth2Of(
             state = "a-state-only-the-client-holds",
             nonce = "a-nonce-only-the-browser-holds"
         )
@@ -420,7 +416,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     @Test
     fun `debugInformation - Reports an absent state and nonce as absent`() = runTest {
         val session = oauth2SessionMock()
-        coEvery { authorizationManager.fetchOAuth2OrNull(session) } returns oauth2Of(state = null, nonce = null)
+        coEvery { authorizationManager.fetchReadableOAuth2OrNull(session) } returns oauth2Of(state = null, nonce = null)
 
         val information = handler.debugInformation(session)
 
@@ -431,7 +427,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     @Test
     fun `debugInformation - Reports the code challenge as present, beside its method`() = runTest {
         val session = oauth2SessionMock()
-        coEvery { authorizationManager.fetchOAuth2OrNull(session) } returns oauth2Of(
+        coEvery { authorizationManager.fetchReadableOAuth2OrNull(session) } returns oauth2Of(
             codeChallenge = "a-challenge-nobody-needs-to-read",
             codeChallengeMethod = CodeChallengeMethod.S256
         )
@@ -448,7 +444,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     @Test
     fun `debugInformation - Reports no method where the request carried no code challenge`() = runTest {
         val session = oauth2SessionMock()
-        coEvery { authorizationManager.fetchOAuth2OrNull(session) } returns oauth2Of(codeChallenge = null)
+        coEvery { authorizationManager.fetchReadableOAuth2OrNull(session) } returns oauth2Of(codeChallenge = null)
 
         val information = handler.debugInformation(session)
 
@@ -460,40 +456,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     fun `debugInformation - Emits every code with no value when the session carries no OAuth2 record`() =
         runTest {
             val session = oauth2SessionMock()
-            coEvery { authorizationManager.fetchOAuth2OrNull(session) } returns null
-
-            val information = handler.debugInformation(session)
-
-            assertEquals(OAUTH2_CODES, information.map { it.code })
-            assertTrue(information.all { it.value == null })
-        }
-
-    @Test
-    fun `debugInformation - Answers for a failed request that never knew its client`() = runTest {
-        // The row is written so the session can carry its error, with no client and no redirect URI; the
-        // model admits neither as null, so reading it back is an internal failure rather than an absence.
-        val session = mockk<FailedInteractiveFlowSession> {
-            every { flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
-        }
-        coEvery { authorizationManager.fetchOAuth2OrNull(session) } throws internalBusinessExceptionOf(
-            "mapper.interactive_flow_session_type_oauth2_authorize.invalid_property",
-            "property" to "clientId"
-        )
-
-        val information = handler.debugInformation(session)
-
-        assertEquals(OAUTH2_CODES, information.map { it.code })
-        assertTrue(information.all { it.value == null })
-    }
-
-    @Test
-    fun `debugInformation - Answers without reading the record when the session runs another type`() =
-        runTest {
-            // authorizationManager is left unstubbed: reaching the assertion proves the read the fetch would have
-            // refused was never made.
-            val session = mockk<FailedInteractiveFlowSession> {
-                every { flowType } returns InteractiveFlowType.MFA_ENROLLMENT
-            }
+            coEvery { authorizationManager.fetchReadableOAuth2OrNull(session) } returns null
 
             val information = handler.debugInformation(session)
 
@@ -558,9 +521,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
         )
     }
 
-    private fun oauth2SessionMock() = mockk<OnGoingInteractiveFlowSession> {
-        every { flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
-    }
+    private fun oauth2SessionMock() = mockk<OnGoingInteractiveFlowSession>()
 
     private fun createOnGoingSession(userId: UUID?): OnGoingInteractiveFlowSession {
         return OnGoingInteractiveFlowSession(

@@ -23,6 +23,7 @@ import io.mockk.junit5.MockKExtension
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -141,28 +142,41 @@ class ClaimsInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `updateClaims - Writes the updates through the flow's door of each claim`() = runTest {
-        val user = mockk<User>()
-        val updates = listOf(mockk<CollectedClaimUpdate>())
-        val oauth2 = oauth2Of()
-        coEvery { mfaManager.isMfaPending(session) } returns false
-        coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
-        coEvery { authorizationManager.getClient(oauth2) } returns client
-        coEvery {
-            consentAwareCollectedClaimManager.updateInFlow(user, client, updates, CONSENTED_SCOPES)
-        } returns emptyList()
+    fun `collectClaims - Writes the updates built against the invitation through the flow's door of each claim`() =
+        runTest {
+            val user = mockk<User>()
+            val updates = listOf(mockk<CollectedClaimUpdate>())
+            val oauth2 = oauth2Of()
+            val collectableClaims = listOf(mockk<EnabledClaim>())
+            val invitationClaims = mockk<SessionInvitationClaims>()
+            coEvery { mfaManager.isMfaPending(session) } returns false
+            coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
+            coEvery { authorizationManager.getClient(oauth2) } returns client
+            every {
+                consentAwareClaimManager.listClaimsCollectedInFlowWithScopes(client, CONSENTED_SCOPES)
+            } returns collectableClaims
+            coEvery {
+                authorizationManager.listInvitationClaims(session, oauth2, collectableClaims)
+            } returns invitationClaims
+            coEvery {
+                consentAwareCollectedClaimManager.updateInFlow(user, client, updates, CONSENTED_SCOPES)
+            } returns emptyList()
 
-        manager.updateClaims(session, user, updates)
+            manager.collectClaims(session, user) { if (it === invitationClaims) updates else emptyList() }
 
-        coVerify { consentAwareCollectedClaimManager.updateInFlow(user, client, updates, CONSENTED_SCOPES) }
-    }
+            coVerify(exactly = 1) { authorizationManager.fetchOAuth2(session) }
+            coVerify(exactly = 1) { mfaManager.isMfaPending(session) }
+            coVerify { consentAwareCollectedClaimManager.updateInFlow(user, client, updates, CONSENTED_SCOPES) }
+        }
 
     @Test
-    fun `updateClaims - Writes nothing while the second factor is still to be passed`() = runTest {
+    fun `collectClaims - Reads and writes nothing while the second factor is still to be passed`() = runTest {
         coEvery { mfaManager.isMfaPending(session) } returns true
+        var built = false
 
-        manager.updateClaims(session, mockk(), listOf(mockk()))
+        manager.collectClaims(session, mockk()) { built = true; listOf(mockk()) }
 
+        assertFalse(built)
         coVerify(exactly = 0) { authorizationManager.fetchOAuth2(any()) }
         coVerify(exactly = 0) { consentAwareCollectedClaimManager.updateInFlow(any(), any(), any(), any()) }
     }

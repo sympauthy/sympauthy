@@ -89,7 +89,7 @@ open class InteractiveFlowEngine(
         var index = 0
         while (index < current.steps.size) {
             when (val resolution = resolve(current, current.steps[index])) {
-                is StepResolution.Page -> return InteractiveFlowStepResult(current, resolution.page)
+                is StepResolution.Page -> return InteractiveFlowStepResult(resolution.session, resolution.page)
                 is StepResolution.Resolved -> current = resolution.session
             }
             index++
@@ -102,7 +102,9 @@ open class InteractiveFlowEngine(
      * complete and insert the follow-up steps it declares right after it.
      *
      * Completion is recorded one step at a time as the engine hands off, even when a later step still yields
-     * a page and the session as a whole is not yet complete.
+     * a page and the session as a whole is not yet complete. A step recorded as completed that needs its page
+     * again is taken back out of the record, so the record always names the step the session stands on as its
+     * first step not completed.
      */
     private suspend fun resolve(
         session: OnGoingInteractiveFlowSession,
@@ -111,7 +113,12 @@ open class InteractiveFlowEngine(
         val handler = handlerRegistry.getForStep(step)
         val page = handler.nextPageOrNull(session)
         if (page != null) {
-            StepResolution.Page(page)
+            val current = if (step in session.completedSteps) {
+                sessionManager.markStepAsIncomplete(session, step)
+            } else {
+                session
+            }
+            StepResolution.Page(current, page)
         } else {
             val completed = sessionManager.markStepAsCompleted(session, step)
             StepResolution.Resolved(insertFollowUpsAfter(completed, step, handler))
@@ -122,7 +129,7 @@ open class InteractiveFlowEngine(
      * What resolving a step came to: the [Page] it still needs, or the session it [Resolved] into.
      */
     private sealed interface StepResolution {
-        class Page(val page: InteractiveFlowStepPage) : StepResolution
+        class Page(val session: OnGoingInteractiveFlowSession, val page: InteractiveFlowStepPage) : StepResolution
         class Resolved(val session: OnGoingInteractiveFlowSession) : StepResolution
     }
 

@@ -26,7 +26,7 @@ class AuthorizationFlowManager(
     /**
      * The interactive flow bundled with this authorization server.
      */
-    val defaultInteractiveFlow: InteractiveFlow
+    private val bundledInteractiveFlow: InteractiveFlow
         get() = authorizationFlowsConfig.orThrow().bundledFlow
 
     /**
@@ -41,7 +41,7 @@ class AuthorizationFlowManager(
      * Return the default [InteractiveFlow].
      *
      * First checks the default client template for an authorization flow, then falls back
-     * to the hardcoded default interactive auth flow.
+     * to the interactive flow bundled with this authorization server.
      */
     suspend fun getDefaultInteractiveFlow(): InteractiveFlow {
         val templateFlow = uncheckedClientTemplatesConfig.orThrow()
@@ -49,7 +49,7 @@ class AuthorizationFlowManager(
         if (templateFlow is InteractiveFlow) {
             return templateFlow
         }
-        return defaultInteractiveFlow
+        return bundledInteractiveFlow
     }
 
     /**

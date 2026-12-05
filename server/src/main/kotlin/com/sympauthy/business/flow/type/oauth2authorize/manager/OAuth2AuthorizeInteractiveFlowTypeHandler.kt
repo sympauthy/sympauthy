@@ -4,7 +4,6 @@ import com.sympauthy.business.audience.model.Audience
 import com.sympauthy.business.authorization.manager.AuthorizationCodeManager
 import com.sympauthy.business.claim.manager.CollectedClaimManager
 import com.sympauthy.business.consent.manager.ConsentManager
-import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.flow.manager.InteractiveFlowTypeHandler
@@ -13,7 +12,6 @@ import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.PreparedTerminalEffect
-import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.grant.manager.GrantManager
 import com.sympauthy.business.invitation.manager.InvitationManager
 import com.sympauthy.business.password.manager.PasswordManager
@@ -69,7 +67,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandler(
      * nothing they can act on. The authorization code is never read here.
      */
     override suspend fun debugInformation(session: InteractiveFlowSession): List<DebugInformation> {
-        val oauth2 = readOAuth2OrNull(session)
+        val oauth2 = authorizationManager.fetchReadableOAuth2OrNull(session)
         return listOf(
             DebugInformation.Text("client_id", oauth2?.clientId),
             DebugInformation.Text("redirect_uri", oauth2?.redirectUri),
@@ -86,27 +84,6 @@ class OAuth2AuthorizeInteractiveFlowTypeHandler(
             DebugInformation.Presence("code_challenge", oauth2?.let { it.codeChallenge != null }),
             DebugInformation.Text("code_challenge_method", oauth2?.codeChallengeMethod?.value)
         )
-    }
-
-    /**
-     * The OAuth2 record of [session], or null where there is none and where the one there is cannot be read
-     * back.
-     *
-     * Two shapes reach here that the flow itself never asks about, and both answer null rather than throwing. A session
-     * running another type has no such record, and the fetch refuses to go looking for one. A request that failed
-     * validation has a record whose client and redirect URI were never known — the row is written anyway, so the
-     * session can carry the error that explains itself — and [InteractiveFlowSessionTypeOAuth2Authorize] admits neither
-     * as null, so reading it back is an internal failure. That session is the one an operator opens this endpoint for,
-     * so it answers with the codes unset; what went wrong is on the session's own error keys, which is where they would
-     * look for it.
-     */
-    private suspend fun readOAuth2OrNull(session: InteractiveFlowSession): InteractiveFlowSessionTypeOAuth2Authorize? {
-        if (session.flowType != InteractiveFlowType.OAUTH2_AUTHORIZE) return null
-        return try {
-            authorizationManager.fetchOAuth2OrNull(session)
-        } catch (_: BusinessException) {
-            null
-        }
     }
 
     /**

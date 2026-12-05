@@ -3,11 +3,9 @@ package com.sympauthy.business.flow.step.claims.manager
 import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.exception.coAssertThrowsBusinessException
-import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
-import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionTypeOAuth2Authorize
@@ -71,8 +69,8 @@ class ClaimsInteractiveFlowStepHandlerTest {
 
     @Test
     fun `debugInformation - Names the claims still missing`() = runTest {
-        val session = authorizationSession()
-        coEvery { authorizationManager.fetchOAuth2OrNull(session) } returns oauth2
+        val session = sessionHoldingAnAccount()
+        coEvery { authorizationManager.fetchReadableOAuth2OrNull(session) } returns oauth2
         coEvery { claimsManager.listMissingClaims(session, accountId, oauth2) } returns listOf(
             claimOf("email"),
             claimOf("given_name")
@@ -86,8 +84,8 @@ class ClaimsInteractiveFlowStepHandlerTest {
 
     @Test
     fun `debugInformation - Names no claim once none is missing`() = runTest {
-        val session = authorizationSession()
-        coEvery { authorizationManager.fetchOAuth2OrNull(session) } returns oauth2
+        val session = sessionHoldingAnAccount()
+        coEvery { authorizationManager.fetchReadableOAuth2OrNull(session) } returns oauth2
         coEvery { claimsManager.listMissingClaims(session, accountId, oauth2) } returns emptyList()
 
         assertEquals(
@@ -115,27 +113,16 @@ class ClaimsInteractiveFlowStepHandlerTest {
 
     @Test
     fun `debugInformation - Emits the code with no value for a session carrying no OAuth2 record`() = runTest {
-        val session = authorizationSession()
-        coEvery { authorizationManager.fetchOAuth2OrNull(session) } returns null
-
-        assertEquals(UNSET, handler.debugInformation(session))
-    }
-
-    @Test
-    fun `debugInformation - Emits the code with no value where the authorization cannot be read back`() = runTest {
-        val session = authorizationSession()
-        coEvery { authorizationManager.fetchOAuth2OrNull(session) } throws internalBusinessExceptionOf(
-            "mapper.interactive_flow_session_type_oauth2_authorize.invalid_property",
-            "property" to "clientId"
-        )
+        val session = sessionHoldingAnAccount()
+        coEvery { authorizationManager.fetchReadableOAuth2OrNull(session) } returns null
 
         assertEquals(UNSET, handler.debugInformation(session))
     }
 
     @Test
     fun `debugInformation - Emits the code with no value where the client is no longer configured`() = runTest {
-        val session = authorizationSession()
-        coEvery { authorizationManager.fetchOAuth2OrNull(session) } returns oauth2
+        val session = sessionHoldingAnAccount()
+        coEvery { authorizationManager.fetchReadableOAuth2OrNull(session) } returns oauth2
         coEvery { claimsManager.listMissingClaims(session, accountId, oauth2) } throws businessExceptionOf(
             "client.invalid_client_id"
         )
@@ -143,25 +130,8 @@ class ClaimsInteractiveFlowStepHandlerTest {
         assertEquals(UNSET, handler.debugInformation(session))
     }
 
-    @Test
-    fun `debugInformation - Answers without reading a record for a session running another type`() = runTest {
-        // authorizationManager is left unstubbed: reaching the assertion proves the read the fetch would have
-        // refused was never made.
-        val session = mockk<OnGoingInteractiveFlowSession> {
-            every { userId } returns accountId
-            every { flowType } returns InteractiveFlowType.MFA_ENROLLMENT
-        }
-
-        assertEquals(UNSET, handler.debugInformation(session))
-    }
-
     private fun sessionHoldingAnAccount() = mockk<OnGoingInteractiveFlowSession> {
         every { userId } returns accountId
-    }
-
-    private fun authorizationSession() = mockk<OnGoingInteractiveFlowSession> {
-        every { userId } returns accountId
-        every { flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
     }
 
     private fun claimOf(id: String) = mockk<EnabledClaim> {

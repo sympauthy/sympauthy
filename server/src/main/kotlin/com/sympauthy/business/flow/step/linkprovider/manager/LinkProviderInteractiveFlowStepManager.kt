@@ -24,9 +24,6 @@ import jakarta.inject.Singleton
  *
  * Starting an [InteractiveFlowType.LINK_PROVIDER] session is its type's,
  * [com.sympauthy.business.flow.type.linkprovider.manager.LinkProviderInteractiveFlowTypeManager].
- *
- * The fetch / store methods are deliberately thin (repository + mapper only) so the step handler can inject
- * this manager without introducing a dependency cycle through the flow engine.
  */
 @Singleton
 open class LinkProviderInteractiveFlowStepManager(

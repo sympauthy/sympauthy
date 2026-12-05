@@ -523,6 +523,27 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
     }
 
     /**
+     * Return the [InteractiveFlowSessionTypeOAuth2Authorize] record attached to the [session], or null where the
+     * session runs another type, carries no record, or carries one that cannot be read back. Unlike
+     * [fetchOAuth2OrNull] it refuses nothing, for a reader describing a session rather than driving it.
+     *
+     * A request that failed validation has a record whose client and redirect URI were never known — the row is
+     * written anyway, so the session can carry the error that explains itself — and
+     * [InteractiveFlowSessionTypeOAuth2Authorize] admits neither as null, so reading it back is an internal failure.
+     * What went wrong is on the session's own error keys, which is where a reader describing it would look.
+     */
+    suspend fun fetchReadableOAuth2OrNull(
+        session: InteractiveFlowSession
+    ): InteractiveFlowSessionTypeOAuth2Authorize? {
+        if (session.flowType != InteractiveFlowType.OAUTH2_AUTHORIZE) return null
+        return try {
+            fetchOAuth2OrNull(session)
+        } catch (_: BusinessException) {
+            null
+        }
+    }
+
+    /**
      * Return the client that started the [oauth2] request, which the flow's door of a claim's ACL may ask
      * about.
      *
