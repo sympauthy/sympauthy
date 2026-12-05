@@ -251,7 +251,7 @@ sympauthy/
 │   │   ├── expression/         manager/ model/ exception/ — the rule language
 │   │   ├── mail/               manager/ model/ mapper/ — the mails a manager sends
 │   │   ├── platform/           lock/ queue/ health/ server/ … — what no audience sees
-│   │   ├── cron/               the sweeps of a domain's rows
+│   │   ├── cron/               every scheduled job
 │   │   └── Application.kt
 │   └── src/main/resources/
 │       ├── databases/          Flyway migrations, postgresql/ and h2/

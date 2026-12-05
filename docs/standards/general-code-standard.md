@@ -42,7 +42,7 @@ does with its own components is a standard per layer:
 | `config` | validator | `…ConfigValidator` | whether those values are allowed |
 | `config` | factory | `…ConfigFactory` | assembling the validated model |
 | `config` | readiness | *none* | whether the configuration as a whole is usable, and the keys it left unbound |
-| `cron` | job | `…Cron` | when a leased job runs, handing the work to a manager |
+| `cron` | job | `…Cron` | when a job runs, handing the work to what does it |
 | a subject's root | wiring | its framework role — `…Appender`, `…Customizer`, `…Factory`, `…HealthIndicator` | what the framework calls to put the subject in place |
 
 **A feature is built from the rows above that it needs.** A component fitting none of them is a
@@ -70,9 +70,9 @@ under another product is `platform`.
 `LockKey` the rows locked and `Condition` the dependencies watched, each by name or identifier, and
 each stays sealed, so that a `when` over one is checked and a new member is one place to edit.
 
-**A job keeping a mechanism of `platform` running sits in that mechanism's package**, as
-`RenewJobLeaseCron` does. Every other job is in `cron`, where a sweep running a domain's work keeps
-its row in the table above.
+**Every scheduled job is in `cron`, and so are `platform`'s**, as its routes are in `api`. A job
+keeping a mechanism running, as `RenewJobLeaseCron` does, hands the work to that mechanism the way a
+sweep hands a domain's to its manager.
 
 **`business` is laid out by concept, and a concept's package holds a `manager`, a `model`, a
 `mapper` and an `exception` package**, each where it has one — `business.scope.manager`,

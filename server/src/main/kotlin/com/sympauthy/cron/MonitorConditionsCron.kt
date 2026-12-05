@@ -1,5 +1,7 @@
-package com.sympauthy.platform.health
+package com.sympauthy.cron
 
+import com.sympauthy.platform.health.Condition
+import com.sympauthy.platform.health.ConditionMonitor
 import com.sympauthy.platform.log.ConsoleQueueAppender
 import io.micronaut.scheduling.annotation.Scheduled
 import jakarta.inject.Inject

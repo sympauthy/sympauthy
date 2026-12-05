@@ -1,5 +1,6 @@
-package com.sympauthy.platform.lock
+package com.sympauthy.cron
 
+import com.sympauthy.platform.lock.JobLeaseManager
 import com.sympauthy.platform.server.BackgroundScope
 import io.micronaut.scheduling.annotation.Scheduled
 import jakarta.inject.Inject

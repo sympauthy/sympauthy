@@ -3828,27 +3828,26 @@ boundary held by its dependency rule is enough.
 
 ### Where does a scheduled job go?
 
-**Decision:** A job keeping a mechanism of `platform` running sits beside that mechanism —
-`RenewJobLeaseCron` in `platform.lock`, `MonitorConditionsCron` in `platform.health`. Every
-other job is in `cron`.
+**Decision:** Every job is in `cron`, a job keeping a mechanism of `platform` running included —
+`RenewJobLeaseCron`, `RenewQueueItemLeaseCron` and `MonitorConditionsCron` sit beside the sweeps.
 
 **Options considered:**
 
 - **Every job in `cron`.**
 - **Every job in `platform`.**
 - **Each job beside the cleaner it calls.**
-- **Beside the mechanism it keeps alive, or in `cron`.**
+- **Beside the mechanism it keeps alive, or in `cron`** — the layout the jobs of `platform` had.
 
 **Rationale:**
 
-A sweep runs a domain's work, and a job is to the scheduler what a controller is to HTTP, which is
-why `cron` has its own row in [the general standard's
-table](../standards/general-code-standard.md#what-a-feature-is-made-of). The lease renewal and the
-condition monitor run no domain's work: they are part of the mechanism they keep running, and a
-reader changing how a lease is renewed opens `platform.lock`. A job keeping two mechanisms running
-is two jobs, one in each: the queue's leases are renewed by `RenewQueueItemLeaseCron` in
-`platform.queue`, because one job renewing both, in either package, would have `platform.lock` and
-`platform.queue` import each other.
+A job is to the scheduler what a controller is to HTTP, which is why `cron` has its own row in [the
+general standard's table](../standards/general-code-standard.md#what-a-feature-is-made-of), and
+`platform`'s routes are already controllers in `api` rather than classes of the mechanism they
+reach. A job beside its mechanism held while one job kept one mechanism running, and broke on the
+first that did not: `MonitorConditionsCron` hands what the console's appender in `platform.log`
+dropped to the conditions in `platform.health`, and belongs to neither. In `cron`, a job reaching
+two mechanisms imports both without making either import the other, and every schedule the server
+runs is read in one package.
 
 ### Is there a port per repository, or a use-case layer between the controllers and the managers?
 
@@ -3881,7 +3880,7 @@ managers back under another name.
 
 The role packages assume a concept made of use cases over a model, and a mechanism mostly is not.
 What it holds is largely what the framework calls — a logback appender, an SDK customizer, a health
-indicator, a bean factory, a scheduled job — which played no role and sat at the root anyway, while
+indicator, a bean factory — which played no role and sat at the root anyway, while
 the role packages held one or two classes each, parted from what they worked with: telemetry's
 instruments were in a `manager` package though none is a use case or a transaction boundary. A
 mechanism is small enough to read at a glance without them. What does play a role of `business`, as
