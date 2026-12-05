@@ -11,8 +11,8 @@ import java.util.*
  * [InteractiveFlowSession].
  *
  * Keyed by [sessionId] and fetched via
- * [com.sympauthy.business.flow.step.linkprovider.manager.InteractiveFlowSessionLinkProviderManager], never carried on the
- * session itself. It holds only the *intent* (the target provider, set at session start); the transient
+ * [com.sympauthy.business.flow.step.linkprovider.manager.InteractiveFlowSessionLinkProviderManager], never carried
+ * on the session itself. It holds only the *intent* (the target provider, set at session start); the transient
  * provider-authorization state (provider id + OIDC nonce) lives in [InteractiveFlowSessionProvider], and the
  * durable link, once created, in the provider user-info store.
  */

@@ -1,6 +1,5 @@
 package com.sympauthy.api.flow.step.signin
 
-import com.sympauthy.api.flow.ProvidersController
 import com.sympauthy.api.FLOW_SURFACE
 import com.sympauthy.api.filter.ObservedRequestFilter.Companion.OBSERVED_REQUEST
 import com.sympauthy.api.flow.ProvidersController.Companion.FLOW_PROVIDER_AUTHORIZE_ENDPOINT

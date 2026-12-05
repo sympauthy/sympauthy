@@ -16,7 +16,6 @@ import com.sympauthy.config.model.MfaConfig
 import com.sympauthy.config.model.orThrow
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
-import java.net.URI
 
 /**
  * Manager of the MFA enrollment selection step: which methods the selection page offers to enroll, and skipping an

@@ -10,8 +10,8 @@ import java.util.*
  * How far an [InteractiveFlowStep.PASSWORD_RESET] gate has got, attached to an [InteractiveFlowSession].
  *
  * Keyed by [sessionId] and read through
- * [com.sympauthy.business.flow.step.passwordreset.manager.InteractiveFlowSessionPasswordResetManager], never carried on the
- * session itself.
+ * [com.sympauthy.business.flow.step.passwordreset.manager.InteractiveFlowSessionPasswordResetManager], never carried
+ * on the session itself.
  */
 data class InteractiveFlowSessionPasswordReset(
     /**

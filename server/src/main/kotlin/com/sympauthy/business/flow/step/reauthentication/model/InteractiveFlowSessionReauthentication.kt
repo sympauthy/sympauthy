@@ -10,8 +10,8 @@ import java.util.*
  * control, and how far they have gone in proving it, attached to an [InteractiveFlowSession].
  *
  * Keyed by [sessionId] and fetched via
- * [com.sympauthy.business.flow.step.reauthentication.manager.InteractiveFlowSessionReauthenticationManager], never carried on
- * the session itself. The account is named here rather than read from [InteractiveFlowSession.userId], because
+ * [com.sympauthy.business.flow.step.reauthentication.manager.InteractiveFlowSessionReauthenticationManager], never
+ * carried on the session itself. The account is named here rather than read from [InteractiveFlowSession.userId], because
  * a gate put in front of a sign-in runs while the session has no user yet, and must not have one until the
  * account is proven. The MFA second factor runs as a separate appended [InteractiveFlowStep.MFA_CHALLENGE].
  */

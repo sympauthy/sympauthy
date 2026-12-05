@@ -9,10 +9,10 @@ import jakarta.inject.Singleton
 /**
  * The interactive flow sessions started, how long each took to end and how, and the ones that expired.
  *
- * `flow_type` is the type of flow a session runs, and `client_id` the client it was started for where it was started for
- * a client the configuration declares. A session that expired has no duration of its own, since it would be the
- * expiry every time: it is counted once collected, under the first step it had not finished, which is where its
- * person stopped.
+ * `flow_type` is the type of flow a session runs, and `client_id` the client it was started for where it was
+ * started for a client the configuration declares. A session that expired has no duration of its own, since it
+ * would be the expiry every time: it is counted once collected, under the first step it had not finished, which
+ * is where its person stopped.
  */
 @Singleton
 class FlowMetrics(

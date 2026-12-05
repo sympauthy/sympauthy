@@ -78,8 +78,9 @@ open class InteractiveFlowSessionLinkProviderManager(
      * left.
      *
      * The session's user is left unset: proving [user] is what sets it. A gate skipped or reordered therefore
-     * strands the end-user on the session's sign-in rather than letting it run on an account nobody proved. The link is bound to [subject], since the end-user approved attaching the identity they signed in
-     * with and no other.
+     * strands the end-user on the session's sign-in rather than letting it run on an account nobody proved. The
+     * link is bound to [subject], since the end-user approved attaching the identity they signed in with and no
+     * other.
      *
      * [user] must be an account this server has finished creating, which is checked before anything is written,
      * since the link is written as a committed one.

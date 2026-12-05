@@ -16,8 +16,8 @@ import java.util.*
  *
  * Holds the parameters the client provided to the authorize endpoint, plus the consent and grant
  * decisions taken during the flow. Keyed by [sessionId] and fetched via
- * [com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager], never carried on the session
- * itself.
+ * [com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager], never carried on
+ * the session itself.
  */
 data class InteractiveFlowSessionOAuth2(
     /**

@@ -122,7 +122,12 @@ sealed interface InteractiveFlowStepPage {
 /**
  * The sign-in any account may go through, from which the end-user may sign up or reset a password.
  *
- * Declared outside [InteractiveFlowStepPage.SignIn] rather than on a companion, so that `InteractiveFlowStepPage.SignIn`
- * names the type alone: a step compared to it does not compile, where it would otherwise never match.
+ * Declared outside [InteractiveFlowStepPage.SignIn] rather than on a companion, so that
+ * `InteractiveFlowStepPage.SignIn` names the type alone: a page compared to it does not compile, where it would
+ * otherwise never match.
  */
-val SIGN_IN_ANY_ACCOUNT = InteractiveFlowStepPage.SignIn(userId = null, signUpAllowed = true, passwordResetAllowed = true)
+val SIGN_IN_ANY_ACCOUNT = InteractiveFlowStepPage.SignIn(
+    userId = null,
+    signUpAllowed = true,
+    passwordResetAllowed = true
+)

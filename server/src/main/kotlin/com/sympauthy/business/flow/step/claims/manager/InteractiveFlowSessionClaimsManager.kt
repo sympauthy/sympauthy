@@ -53,7 +53,11 @@ class InteractiveFlowSessionClaimsManager(
         session: OnGoingInteractiveFlowSession,
         claims: List<EnabledClaim>
     ): SessionInvitationClaims {
-        return interactiveAuthFlowSessionManager.listInvitationClaims(session, oauth2Manager.fetchOAuth2(session), claims)
+        return interactiveAuthFlowSessionManager.listInvitationClaims(
+            session = session,
+            oauth2 = oauth2Manager.fetchOAuth2(session),
+            claims = claims
+        )
     }
 
     /**
