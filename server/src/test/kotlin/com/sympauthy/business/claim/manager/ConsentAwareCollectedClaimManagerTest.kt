@@ -13,9 +13,9 @@ import com.sympauthy.business.claim.model.PersonalClaim
 import com.sympauthy.business.client.model.Client
 import com.sympauthy.business.flow.model.CompletedInteractiveFlowSession
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
-import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
+import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
 import com.sympauthy.business.user.model.User
 import io.mockk.coEvery
 import io.mockk.every
@@ -559,49 +559,50 @@ class ConsentAwareCollectedClaimManagerTest {
     }
 
     @Test
-    fun `areAllIdentifierAndRequiredClaimsCollectedInFlow - A required claim of the audience must be collected`() =
+    fun `listMissingIdentifierAndRequiredClaimsInFlow - A required claim of the audience must be collected`() =
         runTest {
-        val scope = "scope1"
-        val required = claimWithConsentScope(scope, audienceId = "storefront", required = true)
+            val scope = "scope1"
+            val required = claimWithConsentScope(scope, audienceId = "storefront", required = true)
 
-        every { claimManager.listIdentifierClaims() } returns emptyList()
-        every { claimManager.listRequiredClaims() } returns listOf(required)
+            every { claimManager.listIdentifierClaims() } returns emptyList()
+            every { claimManager.listRequiredClaims() } returns listOf(required)
 
-        assertFalse(
-            manager.areAllIdentifierAndRequiredClaimsCollectedInFlow(emptyList(), storefrontClient, listOf(scope))
-        )
-    }
-
-    @Test
-    fun `areAllIdentifierAndRequiredClaimsCollectedInFlow - A required claim no client may read reads as collected`() =
-        runTest {
-        val userId = UUID.randomUUID()
-        val scope = "scope1"
-        val required = claimWithConsentScope(
-            scope,
-            audienceId = "storefront",
-            required = true,
-            readableByClient = false
-        )
-        val collected = mockk<CollectedClaim> {
-            every { claim } returns required
-            every { value } returns "note"
+            assertEquals(
+                listOf(required),
+                manager.listMissingIdentifierAndRequiredClaimsInFlow(emptyList(), storefrontClient, listOf(scope))
+            )
         }
 
-        every { claimManager.listIdentifierClaims() } returns emptyList()
-        coEvery { collectedClaimManager.findByUserId(userId) } returns listOf(collected)
-        every { claimManager.listIdentifierClaims() } returns emptyList()
-        every { claimManager.listRequiredClaims() } returns listOf(required)
+    @Test
+    fun `listMissingIdentifierAndRequiredClaimsInFlow - A required claim no client may read reads as collected`() =
+        runTest {
+            val userId = UUID.randomUUID()
+            val scope = "scope1"
+            val required = claimWithConsentScope(
+                scope,
+                audienceId = "storefront",
+                required = true,
+                readableByClient = false
+            )
+            val collected = mockk<CollectedClaim> {
+                every { claim } returns required
+                every { value } returns "note"
+            }
 
-        val readBack = manager.findByUserIdAndCollectedInFlow(userId, storefrontClient, listOf(scope))
+            every { claimManager.listIdentifierClaims() } returns emptyList()
+            coEvery { collectedClaimManager.findByUserId(userId) } returns listOf(collected)
+            every { claimManager.listRequiredClaims() } returns listOf(required)
 
-        assertTrue(
-            manager.areAllIdentifierAndRequiredClaimsCollectedInFlow(readBack, storefrontClient, listOf(scope))
-        )
-    }
+            val readBack = manager.findByUserIdAndCollectedInFlow(userId, storefrontClient, listOf(scope))
+
+            assertTrue(
+                manager.listMissingIdentifierAndRequiredClaimsInFlow(readBack, storefrontClient, listOf(scope))
+                    .isEmpty()
+            )
+        }
 
     @Test
-    fun `areAllIdentifierAndRequiredClaimsCollectedInFlow - An identifier claim is held to whatever its file says`() =
+    fun `listMissingIdentifierAndRequiredClaimsInFlow - An identifier claim is held to whatever its file says`() =
         runTest {
             // Neither required, nor collected in the flow, nor under a consented scope: an identifier claim
             // is held to by being what the account signs in with.
@@ -614,13 +615,14 @@ class ConsentAwareCollectedClaimManagerTest {
             every { claimManager.listIdentifierClaims() } returns listOf(identifier)
             every { claimManager.listRequiredClaims() } returns emptyList()
 
-            assertFalse(
-                manager.areAllIdentifierAndRequiredClaimsCollectedInFlow(emptyList(), storefrontClient, emptyList())
+            assertEquals(
+                listOf(identifier),
+                manager.listMissingIdentifierAndRequiredClaimsInFlow(emptyList(), storefrontClient, emptyList())
             )
         }
 
     @Test
-    fun `areAllIdentifierAndRequiredClaimsCollectedInFlow - An identifier claim the sign-up collected is collected`() =
+    fun `listMissingIdentifierAndRequiredClaimsInFlow - An identifier claim the sign-up collected is collected`() =
         runTest {
             val identifier = claimWithConsentScope(
                 "scope1",
@@ -636,14 +638,47 @@ class ConsentAwareCollectedClaimManagerTest {
             every { claimManager.listRequiredClaims() } returns emptyList()
 
             assertTrue(
-                manager.areAllIdentifierAndRequiredClaimsCollectedInFlow(
+                manager.listMissingIdentifierAndRequiredClaimsInFlow(
                     listOf(collected), storefrontClient, emptyList()
-                )
+                ).isEmpty()
             )
         }
 
     @Test
-    fun `areAllIdentifierAndRequiredClaimsCollectedInFlow - A claim submitted blank is not collected`() =
+    fun `listMissingIdentifierAndRequiredClaimsInFlow - Name the identifier claims before the required ones`() =
+        runTest {
+            val identifier = claimWithConsentScope(
+                "scope1",
+                required = false,
+                collectedInFlow = false
+            )
+            val required = claimWithConsentScope("scope2", audienceId = "storefront", required = true)
+
+            every { claimManager.listIdentifierClaims() } returns listOf(identifier)
+            every { claimManager.listRequiredClaims() } returns listOf(required)
+
+            assertEquals(
+                listOf(identifier, required),
+                manager.listMissingIdentifierAndRequiredClaimsInFlow(emptyList(), storefrontClient, listOf("scope2"))
+            )
+        }
+
+    @Test
+    fun `listMissingIdentifierAndRequiredClaimsInFlow - Name once a claim both identifier and required`() =
+        runTest {
+            val identifier = claimWithConsentScope("scope1", audienceId = "storefront", required = true)
+
+            every { claimManager.listIdentifierClaims() } returns listOf(identifier)
+            every { claimManager.listRequiredClaims() } returns listOf(identifier)
+
+            assertEquals(
+                listOf(identifier),
+                manager.listMissingIdentifierAndRequiredClaimsInFlow(emptyList(), storefrontClient, listOf("scope1"))
+            )
+        }
+
+    @Test
+    fun `listMissingIdentifierAndRequiredClaimsInFlow - A claim submitted blank is not collected`() =
         runTest {
             // A blank submission writes a row holding null rather than none, so a gate reading the row
             // would be satisfied by a person posting an empty field.
@@ -660,15 +695,16 @@ class ConsentAwareCollectedClaimManagerTest {
             every { claimManager.listIdentifierClaims() } returns emptyList()
             every { claimManager.listRequiredClaims() } returns listOf(required)
 
-            assertFalse(
-                manager.areAllIdentifierAndRequiredClaimsCollectedInFlow(
+            assertEquals(
+                listOf(required),
+                manager.listMissingIdentifierAndRequiredClaimsInFlow(
                     listOf(cleared, answered), storefrontClient, listOf(scope)
                 )
             )
         }
 
     @Test
-    fun `areAllIdentifierAndRequiredClaimsCollectedInFlow - A required claim of another audience is not held to`() =
+    fun `listMissingIdentifierAndRequiredClaimsInFlow - A required claim of another audience is not held to`() =
         runTest {
             val scope = "scope1"
             val required = claimWithConsentScope(scope, audienceId = "billing", required = true)
@@ -677,12 +713,13 @@ class ConsentAwareCollectedClaimManagerTest {
             every { claimManager.listRequiredClaims() } returns listOf(required)
 
             assertTrue(
-                manager.areAllIdentifierAndRequiredClaimsCollectedInFlow(emptyList(), storefrontClient, listOf(scope))
+                manager.listMissingIdentifierAndRequiredClaimsInFlow(emptyList(), storefrontClient, listOf(scope))
+                    .isEmpty()
             )
         }
 
     @Test
-    fun `areAllIdentifierAndRequiredClaimsCollectedInFlow - A required claim of no audience is every audience's`() =
+    fun `listMissingIdentifierAndRequiredClaimsInFlow - A required claim of no audience is every audience's`() =
         runTest {
             val scope = "scope1"
             val required = claimWithConsentScope(scope, required = true)
@@ -690,13 +727,14 @@ class ConsentAwareCollectedClaimManagerTest {
             every { claimManager.listIdentifierClaims() } returns emptyList()
             every { claimManager.listRequiredClaims() } returns listOf(required)
 
-            assertFalse(
-                manager.areAllIdentifierAndRequiredClaimsCollectedInFlow(emptyList(), storefrontClient, listOf(scope))
+            assertEquals(
+                listOf(required),
+                manager.listMissingIdentifierAndRequiredClaimsInFlow(emptyList(), storefrontClient, listOf(scope))
             )
         }
 
     @Test
-    fun `areAllIdentifierAndRequiredClaimsCollectedInFlow - A required claim outside the consented scopes`() =
+    fun `listMissingIdentifierAndRequiredClaimsInFlow - A required claim outside the consented scopes`() =
         runTest {
             val required = claimWithConsentScope("scope1", audienceId = "storefront", required = true)
 
@@ -704,9 +742,9 @@ class ConsentAwareCollectedClaimManagerTest {
             every { claimManager.listRequiredClaims() } returns listOf(required)
 
             assertTrue(
-                manager.areAllIdentifierAndRequiredClaimsCollectedInFlow(
+                manager.listMissingIdentifierAndRequiredClaimsInFlow(
                     emptyList(), storefrontClient, listOf("scope2")
-                )
+                ).isEmpty()
             )
         }
 

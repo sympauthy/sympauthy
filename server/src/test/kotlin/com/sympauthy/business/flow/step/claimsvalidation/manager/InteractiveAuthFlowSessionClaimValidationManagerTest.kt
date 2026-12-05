@@ -9,13 +9,15 @@ import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.claim.model.OpenIdConnectClaimId
 import com.sympauthy.business.client.model.Client
 import com.sympauthy.business.exception.coAssertThrowsBusinessException
-import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
+import com.sympauthy.business.flow.mfa.manager.InteractiveFlowSessionMfaManager
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
+import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
 import com.sympauthy.business.user.model.User
 import com.sympauthy.business.validationcode.manager.ValidationCodeManager
 import com.sympauthy.business.validationcode.model.ValidationCode
 import com.sympauthy.business.validationcode.model.ValidationCodeMedia.EMAIL
+import com.sympauthy.business.validationcode.model.ValidationCodeMedia.SMS
 import com.sympauthy.business.validationcode.model.ValidationCodeReason.EMAIL_CLAIM
 import com.sympauthy.business.validationcode.model.ValidationCodeReason.PHONE_NUMBER_CLAIM
 import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics
@@ -54,6 +56,9 @@ class InteractiveAuthFlowSessionClaimValidationManagerTest {
 
     @SpyK
     var authenticationMetrics = AuthenticationMetrics(OpenTelemetry.noop())
+
+    @MockK
+    lateinit var mfaManager: InteractiveFlowSessionMfaManager
 
     @SpyK
     @InjectMockKs
@@ -165,8 +170,37 @@ class InteractiveAuthFlowSessionClaimValidationManagerTest {
     }
 
     @Test
+    fun `listMediaToValidate - Names the media of each claim left to validate, from the flow's own read`() =
+        runTest {
+            // The stub below matches on the exact list the flow's read answered: reaching the assertion proves that
+            // list reached it, and that no other read of the claims was made.
+            val userId = UUID.randomUUID()
+            val oauth2 = oauth2()
+            val collectedClaims = listOf(mockk<CollectedClaim>())
+
+            stubCollectedClaims(oauth2, userId, collectedClaims)
+            every {
+                manager.getReasonsToSendValidationCode(audience, collectedClaims)
+            } returns listOf(PHONE_NUMBER_CLAIM, EMAIL_CLAIM)
+
+            assertEquals(listOf(SMS, EMAIL), manager.listMediaToValidate(userId, oauth2))
+        }
+
+    @Test
+    fun `listMediaToValidate - Names none once nothing is left to validate`() = runTest {
+        val userId = UUID.randomUUID()
+        val oauth2 = oauth2()
+        val collectedClaims = listOf(mockk<CollectedClaim>())
+
+        stubCollectedClaims(oauth2, userId, collectedClaims)
+        every { manager.getReasonsToSendValidationCode(audience, collectedClaims) } returns emptyList()
+
+        assertTrue(manager.listMediaToValidate(userId, oauth2).isEmpty())
+    }
+
+    @Test
     fun `getOrSendValidationCode - Send code to media`() = runTest {
-        val session = mockk<OnGoingInteractiveFlowSession>()
+        val session = sessionPastItsSecondFactor()
         val user = user()
         val collectedClaims = listOf(mockk<CollectedClaim>())
         val reasons = listOf(EMAIL_CLAIM)
@@ -191,7 +225,7 @@ class InteractiveAuthFlowSessionClaimValidationManagerTest {
 
     @Test
     fun `getOrSendValidationCode - Return the code sent to the value the claim holds`() = runTest {
-        val session = mockk<OnGoingInteractiveFlowSession>()
+        val session = sessionPastItsSecondFactor()
         val user = user()
         val collectedClaims = listOf(mockk<CollectedClaim>())
         val existingValidationCode = mockk<ValidationCode>()
@@ -208,7 +242,7 @@ class InteractiveAuthFlowSessionClaimValidationManagerTest {
 
     @Test
     fun `getOrSendValidationCode - Return the code sent to another value until it can be refreshed`() = runTest {
-        val session = mockk<OnGoingInteractiveFlowSession>()
+        val session = sessionPastItsSecondFactor()
         val user = user()
         val collectedClaims = listOf(mockk<CollectedClaim>())
         val earlierCode = mockk<ValidationCode>()
@@ -226,7 +260,7 @@ class InteractiveAuthFlowSessionClaimValidationManagerTest {
 
     @Test
     fun `getOrSendValidationCode - Send a code to a value written since a code that can be refreshed`() = runTest {
-        val session = mockk<OnGoingInteractiveFlowSession>()
+        val session = sessionPastItsSecondFactor()
         val user = user()
         val collectedClaims = listOf(mockk<CollectedClaim>())
         val reasons = listOf(EMAIL_CLAIM)
@@ -253,7 +287,7 @@ class InteractiveAuthFlowSessionClaimValidationManagerTest {
 
     @Test
     fun `getOrSendValidationCode - Return null if no reason to send code to media`() = runTest {
-        val session = mockk<OnGoingInteractiveFlowSession>()
+        val session = sessionPastItsSecondFactor()
         val user = user()
         val collectedClaims = listOf(mockk<CollectedClaim>())
 
@@ -268,8 +302,20 @@ class InteractiveAuthFlowSessionClaimValidationManagerTest {
     }
 
     @Test
-    fun `resendValidationCode - Send new validation code if previous is expired`() = runTest {
+    fun `getOrSendValidationCode - Sends nothing while the second factor is still to be passed`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
+        coEvery { mfaManager.isMfaPending(session) } returns true
+
+        val result = manager.getOrSendValidationCode(session = session, user = mockk(), media = EMAIL)
+
+        assertNull(result)
+        coVerify(exactly = 0) { oauth2Manager.fetchOAuth2(any()) }
+        coVerify(exactly = 0) { validationCodeManager.queueRequiredValidationCodes(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `resendValidationCode - Send new validation code if previous is expired`() = runTest {
+        val session = sessionPastItsSecondFactor()
         val user = user()
         val expiredCode = mockk<ValidationCode>()
         val refreshedCode = mockk<ValidationCode>()
@@ -299,7 +345,7 @@ class InteractiveAuthFlowSessionClaimValidationManagerTest {
 
     @Test
     fun `resendValidationCode - Do nothing if no code previously sent`() = runTest {
-        val session = mockk<OnGoingInteractiveFlowSession>()
+        val session = sessionPastItsSecondFactor()
 
         stubLatestCodeSentToAny(session, null)
 
@@ -312,7 +358,7 @@ class InteractiveAuthFlowSessionClaimValidationManagerTest {
 
     @Test
     fun `resendValidationCode - Do nothing if previous code is not refreshable`() = runTest {
-        val session = mockk<OnGoingInteractiveFlowSession>()
+        val session = sessionPastItsSecondFactor()
         val existingCode = mockk<ValidationCode>()
 
         stubLatestCodeSentToAny(session, existingCode)
@@ -327,7 +373,7 @@ class InteractiveAuthFlowSessionClaimValidationManagerTest {
 
     @Test
     fun `resendValidationCode - Do nothing if no claim is left to validate through the media`() = runTest {
-        val session = mockk<OnGoingInteractiveFlowSession>()
+        val session = sessionPastItsSecondFactor()
         val user = user()
         val existingCode = mockk<ValidationCode>()
         val collectedClaims = emptyList<CollectedClaim>()
@@ -345,9 +391,25 @@ class InteractiveAuthFlowSessionClaimValidationManagerTest {
     }
 
     @Test
+    fun `resendValidationCode - Resends nothing while the second factor is still to be passed`() =
+        runTest {
+            val session = mockk<OnGoingInteractiveFlowSession>()
+            coEvery { mfaManager.isMfaPending(session) } returns true
+
+            val result = manager.resendValidationCode(session = session, user = mockk(), media = EMAIL)
+
+            assertEquals(false, result.resent)
+            assertNull(result.validationCode)
+            coVerify(exactly = 0) {
+                validationCodeManager.findLatestCodeSentByMediaDuringSession(any(), any(), any(), any(), any())
+            }
+            coVerify(exactly = 0) { validationCodeManager.refreshAndQueueValidationCode(any(), any(), any(), any()) }
+        }
+
+    @Test
     fun `validateClaimsByCode - Validate claims`() = runTest {
         val user = mockk<User>()
-        val session = mockk<OnGoingInteractiveFlowSession>()
+        val session = sessionPastItsSecondFactor()
         val media = EMAIL
         val reason = EMAIL_CLAIM
         val validCode = "123456"
@@ -390,7 +452,7 @@ class InteractiveAuthFlowSessionClaimValidationManagerTest {
     @Test
     fun `validateClaimsByCode - Invalid if the claim no longer holds the value the code was sent to`() = runTest {
         val user = mockk<User>()
-        val session = mockk<OnGoingInteractiveFlowSession>()
+        val session = sessionPastItsSecondFactor()
         val media = EMAIL
         val reason = EMAIL_CLAIM
         val validCode = "123456"
@@ -426,7 +488,7 @@ class InteractiveAuthFlowSessionClaimValidationManagerTest {
 
     @Test
     fun `validateClaimsByCode - Invalid if no code is matching`() = runTest {
-        val session = mockk<OnGoingInteractiveFlowSession>()
+        val session = sessionPastItsSecondFactor()
         val media = EMAIL
         val validValidationCode = mockk<ValidationCode> {
             every { code } returns "123456"
@@ -448,7 +510,7 @@ class InteractiveAuthFlowSessionClaimValidationManagerTest {
 
     @Test
     fun `validateClaimsByCode - Invalid if code is expired`() = runTest {
-        val session = mockk<OnGoingInteractiveFlowSession>()
+        val session = sessionPastItsSecondFactor()
         val media = EMAIL
         val validCode = "123456"
         val validValidationCode = mockk<ValidationCode> {
@@ -468,6 +530,24 @@ class InteractiveAuthFlowSessionClaimValidationManagerTest {
                 code = validCode,
             )
         }
+    }
+
+    @Test
+    fun `validateClaimsByCode - Checks nothing while the second factor is still to be passed`() =
+        runTest {
+            val session = mockk<OnGoingInteractiveFlowSession>()
+            coEvery { mfaManager.isMfaPending(session) } returns true
+
+            manager.validateClaimsByCode(session = session, user = mockk(), media = EMAIL, code = "123456")
+
+            coVerify(exactly = 0) { manager.findCodesSentDuringSession(any(), any()) }
+            coVerify(exactly = 0) { collectedClaimManager.markClaimsVerified(any(), any(), any()) }
+        }
+
+    private fun sessionPastItsSecondFactor(): OnGoingInteractiveFlowSession {
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        coEvery { mfaManager.isMfaPending(session) } returns false
+        return session
     }
 
     private fun user(): User {
@@ -517,14 +597,24 @@ class InteractiveAuthFlowSessionClaimValidationManagerTest {
         userId: UUID,
         collectedClaims: List<CollectedClaim>
     ) {
-        val oauth2 = mockk<InteractiveFlowSessionOAuth2> {
-            every { consentedScopes } returns emptyList()
-        }
+        val oauth2 = oauth2()
         coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
+        stubCollectedClaims(oauth2, userId, collectedClaims)
+    }
+
+    private fun stubCollectedClaims(
+        oauth2: InteractiveFlowSessionOAuth2,
+        userId: UUID,
+        collectedClaims: List<CollectedClaim>
+    ) {
         coEvery { oauth2Manager.getClient(oauth2) } returns client
         coEvery {
             consentAwareCollectedClaimManager.findByUserIdAndCollectedInFlow(userId, client, emptyList())
         } returns collectedClaims
+    }
+
+    private fun oauth2() = mockk<InteractiveFlowSessionOAuth2> {
+        every { consentedScopes } returns emptyList()
     }
 
     private val audience = Audience(id = AUDIENCE, tokenAudience = AUDIENCE)

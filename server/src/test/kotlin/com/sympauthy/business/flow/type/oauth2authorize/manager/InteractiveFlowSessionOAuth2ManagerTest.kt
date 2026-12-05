@@ -3,10 +3,13 @@ package com.sympauthy.business.flow.type.oauth2authorize.manager
 import com.sympauthy.business.client.manager.ClientManager
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
-import com.sympauthy.business.flow.type.oauth2authorize.mapper.InteractiveFlowSessionOAuth2Mapper
 import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.type.oauth2authorize.mapper.InteractiveFlowSessionOAuth2Mapper
+import com.sympauthy.data.model.InteractiveFlowSessionOAuth2Entity
 import com.sympauthy.data.repository.InteractiveFlowSessionOAuth2Repository
+import io.mockk.CapturingSlot
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -45,11 +48,35 @@ class InteractiveFlowSessionOAuth2ManagerTest {
     lateinit var manager: InteractiveFlowSessionOAuth2Manager
 
     @Test
+    fun `startOAuth2Session - Starts an authorization with the sign-in, the claims and their validation`() = runTest {
+        val steps = stubNewSession()
+
+        manager.startOAuth2Session()
+
+        assertEquals(
+            listOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.CLAIMS, InteractiveFlowStep.CLAIMS_VALIDATION),
+            steps.captured
+        )
+    }
+
+    @Test
+    fun `startOAuth2Session - Starts with the sign-up where an invitation brought the end-user`() = runTest {
+        val steps = stubNewSession()
+
+        manager.startOAuth2Session(invitationId = UUID.randomUUID())
+
+        assertEquals(
+            listOf(InteractiveFlowStep.SIGN_UP, InteractiveFlowStep.CLAIMS, InteractiveFlowStep.CLAIMS_VALIDATION),
+            steps.captured
+        )
+    }
+
+    @Test
     fun `setAuthenticationDate - Write the moment the credential was proven`() = runTest {
         val sessionId = UUID.randomUUID()
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { id } returns sessionId
-            every { initiatingStep } returns InteractiveFlowStep.OAUTH2_AUTHORIZE
+            every { flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
         }
         val passwordId = UUID.randomUUID()
         val written = slot<LocalDateTime>()
@@ -70,7 +97,7 @@ class InteractiveFlowSessionOAuth2ManagerTest {
         val sessionId = UUID.randomUUID()
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { id } returns sessionId
-            every { initiatingStep } returns InteractiveFlowStep.OAUTH2_AUTHORIZE
+            every { flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
         }
         coEvery { oauth2Repository.updateAuthenticationDate(sessionId, any(), null) } returns 0
 
@@ -84,7 +111,7 @@ class InteractiveFlowSessionOAuth2ManagerTest {
         // The id is left unstubbed: a session serving no authorization must be refused before anything
         // reaches for its record.
         val session = mockk<OnGoingInteractiveFlowSession> {
-            every { initiatingStep } returns InteractiveFlowStep.LINK_PROVIDER
+            every { flowType } returns InteractiveFlowType.LINK_PROVIDER
         }
 
         val exception = assertThrows<BusinessException> { manager.setAuthenticationDate(session, null) }
@@ -99,7 +126,7 @@ class InteractiveFlowSessionOAuth2ManagerTest {
         val passwordId = UUID.randomUUID()
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { id } returns sessionId
-            every { initiatingStep } returns InteractiveFlowStep.OAUTH2_AUTHORIZE
+            every { flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
         }
         coEvery { oauth2Repository.updatePasswordId(sessionId, passwordId) } returns 1
 
@@ -113,13 +140,30 @@ class InteractiveFlowSessionOAuth2ManagerTest {
         val sessionId = UUID.randomUUID()
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { id } returns sessionId
-            every { initiatingStep } returns InteractiveFlowStep.OAUTH2_AUTHORIZE
+            every { flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
         }
         coEvery { oauth2Repository.updatePasswordId(sessionId, any()) } returns 0
 
         val exception = assertThrows<BusinessException> { manager.setPasswordId(session, UUID.randomUUID()) }
 
         assertEquals("auth.interactive_flow_session.oauth2.missing", exception.detailsId)
+    }
+
+    /**
+     * Stub starting the session and writing its record, and capture the steps the session is started with.
+     */
+    private fun stubNewSession(): CapturingSlot<List<InteractiveFlowStep>> {
+        val steps = slot<List<InteractiveFlowStep>>()
+        val session = mockk<OnGoingInteractiveFlowSession> {
+            every { id } returns UUID.randomUUID()
+        }
+        coEvery {
+            sessionManager.newSession(
+                InteractiveFlowType.OAUTH2_AUTHORIZE, capture(steps), any(), any(), any(), any(), any()
+            )
+        } returns session
+        coEvery { oauth2Repository.save(any<InteractiveFlowSessionOAuth2Entity>()) } answers { firstArg() }
+        return steps
     }
 
     private companion object {

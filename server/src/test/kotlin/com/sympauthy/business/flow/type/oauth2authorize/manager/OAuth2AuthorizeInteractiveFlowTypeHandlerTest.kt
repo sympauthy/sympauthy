@@ -1,39 +1,26 @@
-package com.sympauthy.business.flow.auth.manager
+package com.sympauthy.business.flow.type.oauth2authorize.manager
 
-import com.sympauthy.business.flow.step.claimsvalidation.manager.InteractiveAuthFlowSessionClaimValidationManager
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
 import com.sympauthy.business.audience.model.Audience
 import com.sympauthy.business.authorization.manager.AuthorizationCodeManager
 import com.sympauthy.business.authorization.model.CodeChallengeMethod
 import com.sympauthy.business.claim.manager.CollectedClaimManager
-import com.sympauthy.business.claim.manager.ConsentAwareClaimManager
-import com.sympauthy.business.claim.manager.ConsentAwareCollectedClaimManager
 import com.sympauthy.business.claim.model.CollectedClaim
-import com.sympauthy.business.claim.model.EnabledClaim
-import com.sympauthy.business.client.manager.ClientManager
-import com.sympauthy.business.client.model.Client
 import com.sympauthy.business.consent.manager.ConsentManager
 import com.sympauthy.business.consent.model.ConsentedBy
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.internalBusinessExceptionOf
-import com.sympauthy.business.flow.auth.model.OAuth2AuthorizeInteractiveFlowStatus
-import com.sympauthy.business.flow.type.oauth2authorize.model.SessionInvitationClaims
-import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
+import com.sympauthy.business.flow.model.CompletedInteractiveFlowSession
+import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
-import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
-import com.sympauthy.business.flow.model.InteractiveFlowStepPage
+import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.PreparedTerminalEffect
-import com.sympauthy.business.flow.model.DebugInformation
-import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
+import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
 import com.sympauthy.business.grant.manager.GrantManager
 import com.sympauthy.business.grant.model.Grant
 import com.sympauthy.business.invitation.manager.InvitationManager
 import com.sympauthy.business.invitation.model.Invitation
-import com.sympauthy.business.invitation.model.ProposedClaim
-import com.sympauthy.business.mfa.manager.TotpManager
 import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.scope.granting.manager.UserGrantScopesResult
 import com.sympauthy.business.scope.granting.manager.UserScopeGrantingManager
@@ -41,22 +28,17 @@ import com.sympauthy.business.scope.granting.model.ScopeGrantingMethodResult
 import com.sympauthy.business.scope.model.EnabledScope
 import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.business.user.model.User
-import com.sympauthy.business.validationcode.model.ValidationCodeMedia
-import com.sympauthy.business.validationcode.model.ValidationCodeReason
 import com.sympauthy.config.model.EnabledFeaturesConfig
-import com.sympauthy.config.model.EnabledMfaConfig
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK
-import io.mockk.impl.annotations.SpyK
 import io.mockk.junit5.MockKExtension
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.runs
-import jakarta.inject.Provider
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -70,25 +52,13 @@ import java.time.LocalDateTime
 import java.util.*
 
 @ExtendWith(MockKExtension::class)
-class OAuth2AuthorizeInteractiveFlowStepHandlerTest {
+class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
 
     @MockK
     lateinit var oauth2Manager: InteractiveFlowSessionOAuth2Manager
 
     @MockK
     lateinit var collectedClaimManager: CollectedClaimManager
-
-    @MockK
-    lateinit var consentAwareClaimManager: ConsentAwareClaimManager
-
-    @MockK
-    lateinit var consentAwareCollectedClaimManager: ConsentAwareCollectedClaimManager
-
-    @MockK
-    lateinit var interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager
-
-    @MockK
-    lateinit var claimValidationManager: InteractiveAuthFlowSessionClaimValidationManager
 
     @MockK
     lateinit var scopeGrantingManager: UserScopeGrantingManager
@@ -106,41 +76,19 @@ class OAuth2AuthorizeInteractiveFlowStepHandlerTest {
     lateinit var grantManager: GrantManager
 
     @MockK
-    lateinit var uncheckedMfaConfig: EnabledMfaConfig
-
-    @MockK
-    lateinit var totpManager: TotpManager
-
-    @MockK
-    lateinit var uncheckedFeaturesConfig: EnabledFeaturesConfig
-
-    @MockK
-    lateinit var clientManager: ClientManager
-
-    @MockK
-    lateinit var sessionManager: InteractiveFlowSessionManager
-
-    @MockK
     lateinit var userManager: UserManager
 
     @MockK
     lateinit var passwordManager: PasswordManager
 
-    private val testAudience = Audience(id = "test-audience", tokenAudience = "test-audience")
+    @MockK
+    lateinit var uncheckedFeaturesConfig: EnabledFeaturesConfig
 
-    private val testClient = Client(
-        id = "test-client",
-        secret = null,
-        audience = testAudience,
-        allowedGrantTypes = emptySet(),
-        authorizationFlow = null
-    )
-    private val testUser = mockk<User>()
-    private val clientManagerProvider: Provider<ClientManager> = Provider { clientManager }
-
-    @SpyK
     @InjectMockKs
-    lateinit var handler: OAuth2AuthorizeInteractiveFlowStepHandler
+    lateinit var handler: OAuth2AuthorizeInteractiveFlowTypeHandler
+
+    private val testAudience = Audience(id = "test-audience", tokenAudience = "test-audience")
+    private val testUser = mockk<User>()
 
     /** Stubs opening the grant of [userId] for the audience and generating the code of [session] under it. */
     private fun stubCodeIssuance(session: OnGoingInteractiveFlowSession, userId: UUID) {
@@ -150,176 +98,16 @@ class OAuth2AuthorizeInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `nextPageOrNull - Missing user without invitation returns SignIn`() = runTest {
-        val session = mockk<OnGoingInteractiveFlowSession>()
-        coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2Of(invitationId = null)
-        coEvery { handler.computeStatus(session, any()) } returns OAuth2AuthorizeInteractiveFlowStatus(
-            missingUser = true
-        )
-
-        assertEquals(SIGN_IN_ANY_ACCOUNT, handler.nextPageOrNull(session))
-    }
-
-    @Test
-    fun `nextPageOrNull - Missing user with invitation returns SignUp`() = runTest {
-        val session = mockk<OnGoingInteractiveFlowSession>()
-        coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2Of(invitationId = UUID.randomUUID())
-        coEvery { handler.computeStatus(session, any()) } returns OAuth2AuthorizeInteractiveFlowStatus(
-            missingUser = true
-        )
-
-        assertEquals(InteractiveFlowStepPage.SignUp, handler.nextPageOrNull(session))
-    }
-
-    @Test
-    fun `nextPageOrNull - Missing required claims returns CollectClaims`() = runTest {
-        val session = mockk<OnGoingInteractiveFlowSession>()
-        coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2Of()
-        coEvery { handler.computeStatus(session, any()) } returns OAuth2AuthorizeInteractiveFlowStatus(
-            missingRequiredClaims = true
-        )
-
-        assertEquals(InteractiveFlowStepPage.CollectClaims, handler.nextPageOrNull(session))
-    }
-
-    @Test
-    fun `nextPageOrNull - Awaited proposed claims return CollectClaims`() = runTest {
-        val session = mockk<OnGoingInteractiveFlowSession>()
-        coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2Of()
-        coEvery { handler.computeStatus(session, any()) } returns OAuth2AuthorizeInteractiveFlowStatus(
-            awaitingProposedClaims = true
-        )
-
-        assertEquals(InteractiveFlowStepPage.CollectClaims, handler.nextPageOrNull(session))
-    }
-
-    @Test
-    fun `nextPageOrNull - Missing validation media returns ValidateClaims with the first media`() = runTest {
-        val session = mockk<OnGoingInteractiveFlowSession>()
-        coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2Of()
-        coEvery { handler.computeStatus(session, any()) } returns OAuth2AuthorizeInteractiveFlowStatus(
-            missingMediaForClaimValidation = listOf(ValidationCodeMedia.EMAIL)
-        )
-
-        assertEquals(
-            InteractiveFlowStepPage.ValidateClaims(ValidationCodeMedia.EMAIL),
-            handler.nextPageOrNull(session)
-        )
-    }
-
-    @Test
-    fun `nextPageOrNull - Returns null once every own step is satisfied`() = runTest {
-        val session = mockk<OnGoingInteractiveFlowSession>()
-        coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2Of()
-        coEvery { handler.computeStatus(session, any()) } returns OAuth2AuthorizeInteractiveFlowStatus()
-
-        assertNull(handler.nextPageOrNull(session))
-    }
-
-    @Test
-    fun `followUpSteps - Returns the required MFA step when none is present`() = runTest {
-        val session = mockk<OnGoingInteractiveFlowSession> {
-            every { steps } returns listOf(InteractiveFlowStep.OAUTH2_AUTHORIZE)
-        }
-        coEvery { handler.requiredMfaStep(session) } returns InteractiveFlowStep.MFA_CHALLENGE
-
-        assertEquals(listOf(InteractiveFlowStep.MFA_CHALLENGE), handler.followUpSteps(session))
-    }
-
-    @Test
-    fun `followUpSteps - Empty when no MFA step is required`() = runTest {
-        val session = mockk<OnGoingInteractiveFlowSession> {
-            every { steps } returns listOf(InteractiveFlowStep.OAUTH2_AUTHORIZE)
-        }
-        coEvery { handler.requiredMfaStep(session) } returns null
-
-        assertTrue(handler.followUpSteps(session).isEmpty())
-    }
-
-    @Test
-    fun `followUpSteps - Empty when an MFA step is already present`() = runTest {
-        // requiredMfaStep is left unstubbed: reaching the assertion proves the handler never consulted it
-        // because an MFA step is already in the list.
-        val session = mockk<OnGoingInteractiveFlowSession> {
-            every { steps } returns listOf(
-                InteractiveFlowStep.OAUTH2_AUTHORIZE,
-                InteractiveFlowStep.MFA_CHALLENGE
-            )
-        }
-
-        assertTrue(handler.followUpSteps(session).isEmpty())
-    }
-
-    @Test
-    fun `requiredMfaStep - Returns null when MFA is disabled`() = runTest {
-        val session = mockk<OnGoingInteractiveFlowSession>()
-        every { uncheckedMfaConfig.enabled } returns false
-
-        assertNull(handler.requiredMfaStep(session))
-    }
-
-    @Test
-    fun `requiredMfaStep - Returns MFA_CHALLENGE when the user is enrolled`() = runTest {
-        val userId = UUID.randomUUID()
-        val session = mockk<OnGoingInteractiveFlowSession> { every { this@mockk.userId } returns userId }
-        every { uncheckedMfaConfig.enabled } returns true
-        coEvery { sessionManager.getUser(session) } returns testUser
-        coEvery { totpManager.isEnrolled(testUser) } returns true
-
-        assertEquals(InteractiveFlowStep.MFA_CHALLENGE, handler.requiredMfaStep(session))
-    }
-
-    @Test
-    fun `requiredMfaStep - Returns MFA_ENROLLMENT on sign-up when not enrolled`() = runTest {
-        val userId = UUID.randomUUID()
-        val session = mockk<OnGoingInteractiveFlowSession> {
-            every { this@mockk.userId } returns userId
-            every { signedUp } returns true
-        }
-        every { uncheckedMfaConfig.enabled } returns true
-        coEvery { sessionManager.getUser(session) } returns testUser
-        coEvery { totpManager.isEnrolled(testUser) } returns false
-
-        assertEquals(InteractiveFlowStep.MFA_ENROLLMENT, handler.requiredMfaStep(session))
-    }
-
-    @Test
-    fun `requiredMfaStep - Returns MFA_ENROLLMENT on sign-in when required and not enrolled`() = runTest {
-        val userId = UUID.randomUUID()
-        val session = mockk<OnGoingInteractiveFlowSession> {
-            every { this@mockk.userId } returns userId
-            every { signedUp } returns false
-        }
-        every { uncheckedMfaConfig.enabled } returns true
-        every { uncheckedMfaConfig.required } returns true
-        coEvery { sessionManager.getUser(session) } returns testUser
-        coEvery { totpManager.isEnrolled(testUser) } returns false
-
-        assertEquals(InteractiveFlowStep.MFA_ENROLLMENT, handler.requiredMfaStep(session))
-    }
-
-    @Test
-    fun `requiredMfaStep - Returns null on sign-in when not enrolled and not required`() = runTest {
-        val userId = UUID.randomUUID()
-        val session = mockk<OnGoingInteractiveFlowSession> {
-            every { this@mockk.userId } returns userId
-            every { signedUp } returns false
-        }
-        every { uncheckedMfaConfig.enabled } returns true
-        every { uncheckedMfaConfig.required } returns false
-        coEvery { sessionManager.getUser(session) } returns testUser
-        coEvery { totpManager.isEnrolled(testUser) } returns false
-
-        assertNull(handler.requiredMfaStep(session))
+    fun `handsOffOnce - Hands the authorization code to the request that completed the session only`() {
+        assertTrue(handler.handsOffOnce)
     }
 
     @Test
     fun `prepareTerminalEffect - Decides without writing, then records the authorization when applied`() = runTest {
         val userId = UUID.randomUUID()
-        val clientId = "client-id"
         val grantedScopeObjects = listOf(mockk<EnabledScope>())
         val session = createOnGoingSession(userId = userId)
-        val oauth2AfterGranted = oauth2Of(clientId = clientId, grantedScopes = listOf("read"))
+        val oauth2AfterGranted = oauth2Of(clientId = "client-id", grantedScopes = listOf("read"))
 
         coEvery { userManager.findById(userId) } returns testUser
         val oauth2 = stubAudienceClaims(session, userId, emptyList())
@@ -454,12 +242,11 @@ class OAuth2AuthorizeInteractiveFlowStepHandlerTest {
     @Test
     fun `prepareTerminalEffect - Consumes the invitation that brought the end-user here`() = runTest {
         val userId = UUID.randomUUID()
-        val clientId = "client-id"
         val invitationId = UUID.randomUUID()
         val grantedScopeObjects = listOf(mockk<EnabledScope>())
         val session = createOnGoingSession(userId = userId)
         val oauth2AfterGranted = oauth2Of(
-            clientId = clientId,
+            clientId = "client-id",
             grantedScopes = listOf("read"),
             invitationId = invitationId
         )
@@ -491,7 +278,7 @@ class OAuth2AuthorizeInteractiveFlowStepHandlerTest {
         every { uncheckedFeaturesConfig.allowAccessToClientWithoutScope } returns false
         val oauth2 = stubAudienceClaims(session, userId, emptyList())
         coEvery { scopeGrantingManager.grantScopes(session, oauth2, emptyList()) } returns
-                grantScopesResultOf(emptyList())
+            grantScopesResultOf(emptyList())
 
         val result = handler.prepareTerminalEffect(session)
 
@@ -505,10 +292,9 @@ class OAuth2AuthorizeInteractiveFlowStepHandlerTest {
     @Test
     fun `prepareTerminalEffect - Proceeds when no scope granted but access without scope is allowed`() = runTest {
         val userId = UUID.randomUUID()
-        val clientId = "client-id"
         val session = createOnGoingSession(userId = userId)
         val oauth2AfterGranted = oauth2Of(
-            clientId = clientId,
+            clientId = "client-id",
             grantedScopes = emptyList(),
             consentedScopes = emptyList()
         )
@@ -517,7 +303,7 @@ class OAuth2AuthorizeInteractiveFlowStepHandlerTest {
         coEvery { userManager.findById(userId) } returns testUser
         val oauth2 = stubAudienceClaims(session, userId, emptyList())
         coEvery { scopeGrantingManager.grantScopes(session, oauth2, emptyList()) } returns
-                grantScopesResultOf(emptyList())
+            grantScopesResultOf(emptyList())
         coEvery { oauth2Manager.setGrantedScopes(session, emptyList(), any()) } returns oauth2AfterGranted
         coEvery { consentManager.saveConsent(testUser, any(), "client-id", any()) } returns mockk()
 
@@ -536,7 +322,7 @@ class OAuth2AuthorizeInteractiveFlowStepHandlerTest {
 
         val oauth2 = stubAudienceClaims(session, userId, emptyList(), consentedScopes = listOf("profile"))
         coEvery { scopeGrantingManager.grantScopes(session, oauth2, emptyList()) } returns
-                grantScopesResultOf(emptyList())
+            grantScopesResultOf(emptyList())
 
         assertInstanceOf(PreparedTerminalEffect.Apply::class.java, handler.prepareTerminalEffect(session))
     }
@@ -549,89 +335,10 @@ class OAuth2AuthorizeInteractiveFlowStepHandlerTest {
 
         val oauth2 = stubAudienceClaims(session, userId, audienceClaims)
         coEvery { scopeGrantingManager.grantScopes(session, oauth2, audienceClaims) } returns
-                grantScopesResultOf(listOf(mockk<EnabledScope>()))
+            grantScopesResultOf(listOf(mockk<EnabledScope>()))
 
         assertInstanceOf(PreparedTerminalEffect.Apply::class.java, handler.prepareTerminalEffect(session))
         coVerify { scopeGrantingManager.grantScopes(session, oauth2, audienceClaims) }
-    }
-
-    @Test
-    fun `computeStatus - Missing required claims when not all are collected`() = runTest {
-        val userId = UUID.randomUUID()
-        val session = onGoingSessionMock(userId)
-        val oauth2 = stubClaims(session, userId, allRequiredCollected = false)
-
-        assertTrue(handler.computeStatus(session, oauth2).missingRequiredClaims)
-    }
-
-    @Test
-    fun `computeStatus - Draw the required set and the validation reasons from the flow's own read`() =
-        runTest {
-            // The client's half of the ACL is left unstubbed, and both stubs below match on the exact list
-            // the flow's read answered: reaching the assertions proves that list reached both, and that the
-            // read which would have dropped a claim disclosed to no client was never made.
-            val userId = UUID.randomUUID()
-            val session = onGoingSessionMock(userId)
-            val consentedScopes = listOf("openid", "profile")
-            val oauth2 = oauth2Of(consentedScopes = consentedScopes)
-            val collectedInFlow = listOf(mockk<CollectedClaim>())
-
-            coEvery { oauth2Manager.getClient(oauth2) } returns testClient
-            coEvery {
-                consentAwareCollectedClaimManager.findByUserIdAndCollectedInFlow(
-                    userId, testClient, consentedScopes
-                )
-            } returns collectedInFlow
-            every {
-                consentAwareCollectedClaimManager.areAllIdentifierAndRequiredClaimsCollectedInFlow(
-                    collectedInFlow, testClient, consentedScopes
-                )
-            } returns true
-            every {
-                claimValidationManager.getReasonsToSendValidationCode(testAudience, collectedInFlow)
-            } returns emptyList()
-
-            val status = handler.computeStatus(session, oauth2)
-
-            assertFalse(status.missingRequiredClaims)
-            assertTrue(status.missingMediaForClaimValidation.isEmpty())
-        }
-
-    @Test
-    fun `computeStatus - Missing validation media when a claim needs validation`() = runTest {
-        val userId = UUID.randomUUID()
-        val session = onGoingSessionMock(userId)
-        val oauth2 = stubClaims(
-            session, userId, allRequiredCollected = true,
-            reasons = listOf(ValidationCodeReason.EMAIL_CLAIM)
-        )
-
-        assertTrue(handler.computeStatus(session, oauth2).missingMediaForClaimValidation.isNotEmpty())
-    }
-
-    @Test
-    fun `computeStatus - Await a proposed claim the end-user has not answered`() = runTest {
-        val userId = UUID.randomUUID()
-        val session = onGoingSessionMock(userId)
-        val givenName = mockk<EnabledClaim>()
-        val oauth2 = stubClaims(
-            session, userId, allRequiredCollected = true,
-            invitationId = UUID.randomUUID(),
-            collectableClaims = listOf(givenName),
-            proposedClaims = listOf(ProposedClaim(claim = givenName, value = "Jane"))
-        )
-
-        assertTrue(handler.computeStatus(session, oauth2).awaitingProposedClaims)
-    }
-
-    @Test
-    fun `computeStatus - Await nothing on an authorization started without an invitation`() = runTest {
-        val userId = UUID.randomUUID()
-        val session = onGoingSessionMock(userId)
-        val oauth2 = stubClaims(session, userId, allRequiredCollected = true)
-
-        assertFalse(handler.computeStatus(session, oauth2).awaitingProposedClaims)
-        coVerify(exactly = 0) { interactiveAuthFlowSessionManager.listInvitationClaims(any(), any(), any()) }
     }
 
     @Test
@@ -654,6 +361,33 @@ class OAuth2AuthorizeInteractiveFlowStepHandlerTest {
         assertEquals(listOf("openid"), information["consented_scopes"]?.value)
         assertInstanceOf(LocalDateTime::class.java, information["consented_at"]?.value)
         assertEquals("auto", information["consented_by"]?.value)
+    }
+
+    @Test
+    fun `debugInformation - Describes a session holding no account from its record`() = runTest {
+        val session = createOnGoingSession(userId = null)
+        coEvery { oauth2Manager.fetchOAuth2OrNull(session) } returns oauth2Of(clientId = "web-app")
+
+        val information = handler.debugInformation(session)
+
+        assertEquals(OAUTH2_CODES, information.map { it.code })
+        assertEquals("web-app", information.first { it.code == "client_id" }.value)
+    }
+
+    @Test
+    fun `debugInformation - Describes a completed authorization from its record`() = runTest {
+        val session = mockk<CompletedInteractiveFlowSession> {
+            every { flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
+        }
+        coEvery { oauth2Manager.fetchOAuth2OrNull(session) } returns oauth2Of(
+            clientId = "web-app",
+            grantedScopes = listOf("openid")
+        )
+
+        val information = handler.debugInformation(session)
+
+        assertEquals(OAUTH2_CODES, information.map { it.code })
+        assertEquals(listOf("openid"), information.first { it.code == "granted_scopes" }.value)
     }
 
     @Test
@@ -725,10 +459,12 @@ class OAuth2AuthorizeInteractiveFlowStepHandlerTest {
         }
 
     @Test
-    fun `debugInformation - Answers for a request that failed validation and never knew its client`() = runTest {
+    fun `debugInformation - Answers for a failed request that never knew its client`() = runTest {
         // The row is written so the session can carry its error, with no client and no redirect URI; the
         // model admits neither as null, so reading it back is an internal failure rather than an absence.
-        val session = oauth2SessionMock()
+        val session = mockk<FailedInteractiveFlowSession> {
+            every { flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
+        }
         coEvery { oauth2Manager.fetchOAuth2OrNull(session) } throws internalBusinessExceptionOf(
             "mapper.interactive_flow_session_oauth2.invalid_property",
             "property" to "clientId"
@@ -741,12 +477,12 @@ class OAuth2AuthorizeInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `debugInformation - Answers without reading the record when the session was started by another step`() =
+    fun `debugInformation - Answers without reading the record when the session runs another type`() =
         runTest {
             // oauth2Manager is left unstubbed: reaching the assertion proves the read the fetch would have
             // refused was never made.
             val session = mockk<FailedInteractiveFlowSession> {
-                every { initiatingStep } returns InteractiveFlowStep.MFA_ENROLLMENT
+                every { flowType } returns InteractiveFlowType.MFA_ENROLLMENT
             }
 
             val information = handler.debugInformation(session)
@@ -754,7 +490,6 @@ class OAuth2AuthorizeInteractiveFlowStepHandlerTest {
             assertEquals(OAUTH2_CODES, information.map { it.code })
             assertTrue(information.all { it.value == null })
         }
-
 
     /**
      * The record the audience is resolved from before anything is granted, and the read made with it. Nothing
@@ -770,44 +505,6 @@ class OAuth2AuthorizeInteractiveFlowStepHandlerTest {
         coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
         coEvery { oauth2Manager.getAudience(oauth2) } returns testAudience
         coEvery { collectedClaimManager.findByUserIdAndAudience(userId, testAudience.id) } returns audienceClaims
-        return oauth2
-    }
-
-    private fun onGoingSessionMock(userId: UUID) = mockk<OnGoingInteractiveFlowSession> {
-        every { this@mockk.userId } returns userId
-    }
-
-    private fun stubClaims(
-        session: OnGoingInteractiveFlowSession,
-        userId: UUID,
-        allRequiredCollected: Boolean,
-        reasons: List<ValidationCodeReason> = emptyList(),
-        invitationId: UUID? = null,
-        collectableClaims: List<EnabledClaim> = emptyList(),
-        proposedClaims: List<ProposedClaim> = emptyList()
-    ): InteractiveFlowSessionOAuth2 {
-        val consentedScopes = listOf("openid", "profile")
-        val oauth2 = oauth2Of(consentedScopes = consentedScopes, invitationId = invitationId)
-        coEvery { oauth2Manager.getClient(oauth2) } returns testClient
-        coEvery {
-            consentAwareCollectedClaimManager.findByUserIdAndCollectedInFlow(
-                userId, testClient, consentedScopes
-            )
-        } returns emptyList()
-        if (invitationId != null) {
-            every {
-                consentAwareClaimManager.listClaimsCollectedInFlowWithScopes(testClient, consentedScopes)
-            } returns collectableClaims
-            coEvery {
-                interactiveAuthFlowSessionManager.listInvitationClaims(session, oauth2, collectableClaims)
-            } returns SessionInvitationClaims(lockedClaims = emptyList(), proposedClaims = proposedClaims)
-        }
-        every {
-            consentAwareCollectedClaimManager.areAllIdentifierAndRequiredClaimsCollectedInFlow(
-                any(), testClient, consentedScopes
-            )
-        } returns allRequiredCollected
-        every { claimValidationManager.getReasonsToSendValidationCode(any(), any()) } returns reasons
         return oauth2
     }
 
@@ -852,14 +549,18 @@ class OAuth2AuthorizeInteractiveFlowStepHandlerTest {
     }
 
     private fun oauth2SessionMock() = mockk<OnGoingInteractiveFlowSession> {
-        every { initiatingStep } returns InteractiveFlowStep.OAUTH2_AUTHORIZE
+        every { flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
     }
 
     private fun createOnGoingSession(userId: UUID?): OnGoingInteractiveFlowSession {
         return OnGoingInteractiveFlowSession(
             id = UUID.randomUUID(),
-            steps = listOf(InteractiveFlowStep.OAUTH2_AUTHORIZE),
-            initiatingStep = InteractiveFlowStep.OAUTH2_AUTHORIZE,
+            steps = listOf(
+                InteractiveFlowStep.SIGN_IN,
+                InteractiveFlowStep.CLAIMS,
+                InteractiveFlowStep.CLAIMS_VALIDATION
+            ),
+            flowType = InteractiveFlowType.OAUTH2_AUTHORIZE,
             initiatingClientId = null,
             uiLocales = emptyList(),
             flowId = "flow-id",
@@ -871,8 +572,8 @@ class OAuth2AuthorizeInteractiveFlowStepHandlerTest {
         )
     }
 
-    companion object {
-        private val OAUTH2_CODES = listOf(
+    private companion object {
+        val OAUTH2_CODES = listOf(
             "client_id", "redirect_uri", "requested_scopes", "consented_scopes", "consented_at", "consented_by",
             "granted_scopes", "granted_at", "granted_by", "invitation_id", "state", "nonce", "code_challenge",
             "code_challenge_method"
