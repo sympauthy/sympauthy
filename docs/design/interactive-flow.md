@@ -170,7 +170,9 @@ manager. What several steps share without being one of them — the provider a s
 authorizing with, the places it was driven from — is a record of its own too. [The database
 standard](../standards/database-standard.md#naming) names the tables, and [the `data` layer
 standard](../standards/data-layer-code-standard.md#the-repository) places their entities and
-repositories.
+repositories. [The design FAQ](design-faq.md#does-a-step-keep-its-record-in-a-manager-of-its-own)
+holds the shapes that lost, [and the table names that
+lost](design-faq.md#is-a-flow-table-named-for-what-it-holds-or-for-who-owns-it).
 
 The alternative — one session row that grows a column per step — fails on the first step that is
 optional, because every other step then carries columns that are null for it and the row stops

@@ -46,7 +46,7 @@ invitation — and the consent and grant decisions the flow takes on it.
 account.** The person signs in, or signs up where an invitation brought them; an account missing a
 claim the audience requires is asked for it on the claims step; a claim that must be validated is
 validated on the claim validation step. Each step's handler is the authority on when it is settled,
-and `InteractiveFlowSessionOAuth2Manager` on which steps an authorization starts with.
+and `OAuth2AuthorizeInteractiveFlowTypeManager` on which steps an authorization starts with.
 
 **A second factor comes right after the sign-in or the sign-up, before the claims**, where the
 deployment enables one: a challenge for an account already enrolled, an enrollment for one that
@@ -187,12 +187,11 @@ retention that lost.
 
 **`OAuth2AuthorizeInteractiveFlowTypeHandler` is the type**: the terminal effect, the entries an
 operator reads of the request, and that it hands off once — the member [the
-engine](interactive-flow.md#the-engine) asks of a type. They sit in
-`business.flow.type.oauth2authorize` with
-`InteractiveAuthFlowSessionManager.startAuthorizationWith`, where a request is validated and its
-session created, and `InteractiveFlowSessionOAuth2Manager`, which starts the session with its steps
-and reads and writes the record. The steps themselves are packages of their own under
-`business.flow.step`.
+engine](interactive-flow.md#the-engine) asks of a type.
+**`OAuth2AuthorizeInteractiveFlowTypeManager` is its manager**: `startAuthorizationWith` validates a
+request and starts its session with its steps, and the manager alone reads and writes the OAuth2
+record, kept in `interactive_flow_session_type_oauth2_authorize`. The steps themselves are packages
+of their own under `business.flow.step`.
 
 **`AuthorizationCodeManager` owns the code, one per grant.** The primary key over `grant_id` is what
 makes a second impossible, and a session opens one grant, so a completion that lost the race is

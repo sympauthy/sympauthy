@@ -182,9 +182,9 @@ normalisation reaches none of them. Sign-up
 hashes before it looks the identifier up, so a taken identifier takes as long to answer as a free
 one. The configuration builds the list of rules once, in the order a password is checked against it.
 
-**`InteractiveAuthFlowSessionPasswordResetManager` decides what each identifier is sent, and
-`PasswordResetChoiceInteractiveFlowStepHandler` applies the reset.** The new password waits, hashed, on
-the session's own reset record until then, and the mails go through `PasswordResetMessageSender`,
+**`PasswordResetInteractiveFlowStepManager` decides what each identifier is sent, and
+`PasswordResetChoiceInteractiveFlowStepHandler` applies the reset.** The new password waits, hashed,
+on the session's own reset record until then, and the mails go through `PasswordResetMessageSender`,
 which the `mail` package implements.
 
 ## What this document does not settle

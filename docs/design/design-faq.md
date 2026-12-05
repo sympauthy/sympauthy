@@ -3430,6 +3430,43 @@ second factor could no longer be skipped once its method's page had been looked 
 reading a session whose person followed the link and has not submitted reads the step the session
 started with, and its `signed_up` field is what says a sign-up happened.
 
+### Does a step keep its record in a manager of its own?
+
+**Decision:** No. A type and a step have one manager each, and it alone reads and writes the record
+the type or the step keeps; another step needing that record asks the owner's manager for it.
+
+**Options considered:**
+
+- **A manager for the record beside the step's own** — what the authorization and the password
+  reset had, the record kept apart so the handler could read it without depending on what sends a
+  code.
+- **One manager owning the record and the step's work.**
+
+**Rationale:**
+
+Two managers per step split one thing the step owns, and a reader looking for who writes a table
+had two classes to read, neither of them named for the step. With one, "only the owner's manager
+touches its repository" is a rule a reader checks by looking at one class. The handler reading
+through the manager that also sends codes depends on more than it reads, which is the price, and
+reads no less purely for it.
+
+### Is a flow table named for what it holds or for who owns it?
+
+**Decision:** For who owns it: `interactive_flow_session_type_<type>`,
+`interactive_flow_session_step_<step>`, and `interactive_flow_session_<part>` for a part several
+steps share.
+
+**Options considered:**
+
+- **For what it holds** — `interactive_flow_session_oauth2`, `interactive_flow_session_confirm`.
+- **For the type or the step owning it.**
+
+**Rationale:**
+
+Named for what it holds, a table left whose it was to the reader, and two steps could each have
+reached for it. Named for its owner, the table, its entity, its repository, its package and the
+manager allowed to write it all carry one name, and a step's record is found from the step.
+
 ---
 
 ## Applying a credential

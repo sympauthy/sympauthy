@@ -362,9 +362,9 @@ Where the deployment validates the claim, the flow asks for that code exactly as
 typed value, so the guarantee that only the holder of an address completes its sign-up is the
 claim's validation and not the lock.
 
-**`InteractiveAuthFlowSessionManager.listInvitationClaims` is what decides which claims a step draws
-locked**, from what `InvitationManager.getLockedClaims` answers for the session's invitation; the
-sign-up's own substitution and the refusal of a submitted value both start from it.
+**`OAuth2AuthorizeInteractiveFlowTypeManager.listInvitationClaims` is what decides which claims a
+step draws locked**, from what `InvitationManager.getLockedClaims` answers for the session's
+invitation; the sign-up's own substitution and the refusal of a submitted value both start from it.
 
 ## A value an invitation proposes
 
