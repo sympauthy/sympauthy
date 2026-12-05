@@ -2,12 +2,14 @@ package com.sympauthy.api.operator.admin.mapper
 
 import com.sympauthy.business.client.model.ClientReference
 import com.sympauthy.business.collection.manager.InteractiveFlowSessionCollectionManager.InteractiveFlowSessionDetail
+import com.sympauthy.business.collection.manager.InteractiveFlowSessionCollectionManager.InteractiveFlowSessionSummary
 import com.sympauthy.business.exception.BusinessException
+import com.sympauthy.business.flow.model.DebugInformation
+import com.sympauthy.business.flow.model.InteractiveFlowSessionStatus
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepProgress
 import com.sympauthy.business.flow.model.InteractiveFlowStepStatus
-import com.sympauthy.business.flow.model.InteractiveFlowSessionStatus
-import com.sympauthy.business.flow.model.DebugInformation
+import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.config.model.EnabledFeaturesConfig
 import com.sympauthy.exception.mapper.LocalizedErrorMapper
 import com.sympauthy.platform.util.DEFAULT_LOCALE
@@ -60,11 +62,12 @@ class AdminInteractiveFlowSessionResourceMapperTest {
         errorDetailsId: String? = null,
         errorDescriptionId: String? = null,
         errorValues: Map<String, String>? = null,
+        debugInformation: List<DebugInformation> = emptyList(),
         steps: List<InteractiveFlowStepProgress> = emptyList()
     ) = InteractiveFlowSessionDetail(
         id = UUID.randomUUID(),
         status = status,
-        initiatingStep = InteractiveFlowStep.OAUTH2_AUTHORIZE,
+        flowType = InteractiveFlowType.OAUTH2_AUTHORIZE,
         initiatingClient = ClientReference(id = "web-app", displayName = "Web app"),
         flowId = "flow-id",
         user = null,
@@ -74,6 +77,7 @@ class AdminInteractiveFlowSessionResourceMapperTest {
         errorDetailsId = errorDetailsId,
         errorDescriptionId = errorDescriptionId,
         errorValues = errorValues,
+        debugInformation = debugInformation,
         steps = steps
     )
 
@@ -173,24 +177,29 @@ class AdminInteractiveFlowSessionResourceMapperTest {
     }
 
     @Test
-    fun `toResource - Publish each debug entry under its code, the type it is rendered as and its value`() {
+    fun `toResource - Publish the type of flow the session runs`() {
+        val resource = mapper.toResource(detail(InteractiveFlowSessionStatus.ONGOING), DEFAULT_LOCALE)
+
+        assertEquals("oauth2_authorize", resource.flowType)
+    }
+
+    @Test
+    fun `toResource - Publish each debug entry of the type with its code, the type it renders as and its value`() {
         val consentedAt = LocalDateTime.of(2026, 8, 31, 9, 31)
-        val progress = InteractiveFlowStepProgress(
-            step = InteractiveFlowStep.OAUTH2_AUTHORIZE,
-            status = InteractiveFlowStepStatus.CURRENT,
-            debugInformation = listOf(
-                DebugInformation.Text("client_id", "web-app"),
-                DebugInformation.TextList("requested_scopes", listOf("openid", "profile")),
-                DebugInformation.Date("consented_at", consentedAt),
-                DebugInformation.Presence("state", true),
-                DebugInformation.Text("invitation_id", null)
-            )
-        )
 
         val debug = mapper.toResource(
-            detail(InteractiveFlowSessionStatus.ONGOING, steps = listOf(progress)),
+            detail(
+                InteractiveFlowSessionStatus.ONGOING,
+                debugInformation = listOf(
+                    DebugInformation.Text("client_id", "web-app"),
+                    DebugInformation.TextList("requested_scopes", listOf("openid", "profile")),
+                    DebugInformation.Date("consented_at", consentedAt),
+                    DebugInformation.Presence("state", true),
+                    DebugInformation.Text("invitation_id", null)
+                )
+            ),
             DEFAULT_LOCALE
-        ).steps.single().debug
+        ).debug
 
         assertEquals(
             listOf(
@@ -203,4 +212,67 @@ class AdminInteractiveFlowSessionResourceMapperTest {
             debug.map { Triple(it.code, it.type, it.value) }
         )
     }
+
+    @Test
+    fun `toResource - Publish each step in order with its status and what its handler has to say`() {
+        val steps = listOf(
+            InteractiveFlowStepProgress(
+                step = InteractiveFlowStep.SIGN_IN,
+                status = InteractiveFlowStepStatus.COMPLETED,
+                debugInformation = emptyList()
+            ),
+            InteractiveFlowStepProgress(
+                step = InteractiveFlowStep.CLAIMS,
+                status = InteractiveFlowStepStatus.CURRENT,
+                debugInformation = listOf(DebugInformation.TextList("missing_claims", listOf("email")))
+            ),
+            InteractiveFlowStepProgress(
+                step = InteractiveFlowStep.CLAIMS_VALIDATION,
+                status = InteractiveFlowStepStatus.PENDING,
+                debugInformation = emptyList()
+            )
+        )
+
+        val published = mapper.toResource(
+            detail(InteractiveFlowSessionStatus.ONGOING, steps = steps),
+            DEFAULT_LOCALE
+        ).steps
+
+        assertEquals(
+            listOf("sign_in" to "completed", "claims" to "current", "claims_validation" to "pending"),
+            published.map { it.step to it.status }
+        )
+        assertEquals(
+            listOf(Triple("missing_claims", "text_list", listOf("email"))),
+            published[1].debug.map { Triple(it.code, it.type, it.value) }
+        )
+    }
+
+    @Test
+    fun `toResource - Publish the type of flow of a row and the step it stands at`() {
+        val resource = mapper.toResource(summary(currentStep = InteractiveFlowStep.MFA_CHALLENGE))
+
+        assertEquals("oauth2_authorize", resource.flowType)
+        assertEquals("mfa_challenge", resource.currentStep)
+    }
+
+    @Test
+    fun `toResource - Publish no current step for a row standing at none`() {
+        val resource = mapper.toResource(summary(currentStep = null))
+
+        assertNull(resource.currentStep)
+    }
+
+    private fun summary(currentStep: InteractiveFlowStep?) = InteractiveFlowSessionSummary(
+        id = UUID.randomUUID(),
+        status = InteractiveFlowSessionStatus.ONGOING,
+        flowType = InteractiveFlowType.OAUTH2_AUTHORIZE,
+        currentStep = currentStep,
+        initiatingClient = null,
+        signedUp = false,
+        user = null,
+        securityContext = null,
+        sessionDate = LocalDateTime.of(2026, 8, 31, 9, 30),
+        expirationDate = LocalDateTime.of(2026, 8, 31, 10, 0)
+    )
 }

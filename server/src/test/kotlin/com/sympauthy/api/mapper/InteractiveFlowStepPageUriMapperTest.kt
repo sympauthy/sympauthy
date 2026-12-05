@@ -9,14 +9,15 @@ import com.sympauthy.business.flow.model.CompletedInteractiveFlowSession
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowHandBack
-import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowRedirectType
 import com.sympauthy.business.flow.model.InteractiveFlowSession
-import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
 import com.sympauthy.business.flow.model.InteractiveFlowSessionStatus
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
+import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.ResetPasswordPages
 import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
+import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.INVALID_SCOPE
 import com.sympauthy.business.validationcode.model.ValidationCodeMedia
 import com.sympauthy.config.model.EnabledUrlsConfig
@@ -153,6 +154,35 @@ class InteractiveFlowStepPageUriMapperTest {
     }
 
     @Test
+    fun `toRedirectUri - ResetPassword maps to the reset page of the flow with state appended`() = runTest {
+        val uri = URI.create("https://www.example.com/reset-password")
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        val flow = mockk<InteractiveFlow> {
+            every { resetPassword } returns ResetPasswordPages(
+                resetPasswordUri = uri,
+                validateUri = URI.create("https://www.example.com/reset-password/validate"),
+                chooseUri = URI.create("https://www.example.com/reset-password/choose")
+            )
+        }
+        coEvery { mapper.appendState(session, uri) } returns uri
+
+        val result = mapper.toRedirectUri(session, flow, InteractiveFlowStepPage.ResetPassword)
+
+        assertEquals(uri, result)
+    }
+
+    @Test
+    fun `toRedirectUri - ResetPassword throws when the flow offers no password reset`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        val flow = mockk<InteractiveFlow> { every { resetPassword } returns null }
+
+        val exception = assertThrows<BusinessException> {
+            mapper.toRedirectUri(session, flow, InteractiveFlowStepPage.ResetPassword)
+        }
+        assertEquals("flow.password.reset.disabled", exception.detailsId)
+    }
+
+    @Test
     @Suppress("MaxLineLength")
     fun `toRedirectUri - Complete for AUTHORIZATION_CODE hands its code to the client without internal state`() = runTest {
         val session = mockk<CompletedInteractiveFlowSession> {
@@ -168,11 +198,11 @@ class InteractiveFlowStepPageUriMapperTest {
     }
 
     @Test
-    fun `toRedirectUri - Complete for PLAIN returns to the return URI naming the flow and the return state`() =
+    fun `toRedirectUri - Complete for PLAIN returns to the return URI naming the type of flow and the return state`() =
         runTest {
             val session = mockk<CompletedInteractiveFlowSession> {
                 every { handBack } returns plainHandBack
-                every { initiatingStep } returns InteractiveFlowStep.MFA_ENROLLMENT
+                every { flowType } returns InteractiveFlowType.MFA_ENROLLMENT
             }
 
             val result = mapper.toRedirectUri(session, mockk(), InteractiveFlowStepPage.Complete)
@@ -225,7 +255,7 @@ class InteractiveFlowStepPageUriMapperTest {
     fun `toRedirectUri - Cancel for PLAIN returns to the return URI saying the flow was cancelled`() = runTest {
         val session = mockk<CancelledInteractiveFlowSession> {
             every { handBack } returns plainHandBack.copy(returnState = null)
-            every { initiatingStep } returns InteractiveFlowStep.LINK_PROVIDER
+            every { flowType } returns InteractiveFlowType.LINK_PROVIDER
         }
 
         val result = mapper.toRedirectUri(session, mockk(), InteractiveFlowStepPage.Cancel)
@@ -242,7 +272,7 @@ class InteractiveFlowStepPageUriMapperTest {
         runTest {
             val session = mockk<FailedInteractiveFlowSession> {
                 every { handBack } returns plainHandBack
-                every { initiatingStep } returns InteractiveFlowStep.MFA_ENROLLMENT
+                every { flowType } returns InteractiveFlowType.MFA_ENROLLMENT
                 every { errorDetailsId } returns "auth.interactive_flow_session.validate.expired"
                 every { statusAtExpiry } returns InteractiveFlowSessionStatus.EXPIRED
             }
@@ -260,7 +290,7 @@ class InteractiveFlowStepPageUriMapperTest {
     fun `getLeaveUriOrNull - Returns a completed PLAIN session to the return URI without an error`() = runTest {
         val session = mockk<CompletedInteractiveFlowSession> {
             every { handBack } returns plainHandBack.copy(returnState = null)
-            every { initiatingStep } returns InteractiveFlowStep.MFA_ENROLLMENT
+            every { flowType } returns InteractiveFlowType.MFA_ENROLLMENT
         }
 
         val result = mapper.getLeaveUriOrNull(session)
@@ -316,12 +346,12 @@ class InteractiveFlowStepPageUriMapperTest {
         }
         val completedEnrollment = mockk<FailedInteractiveFlowSession> {
             every { handBack } returns plainHandBack.copy(returnState = null)
-            every { initiatingStep } returns InteractiveFlowStep.MFA_ENROLLMENT
+            every { flowType } returns InteractiveFlowType.MFA_ENROLLMENT
             every { statusAtExpiry } returns InteractiveFlowSessionStatus.COMPLETED
         }
         val cancelledEnrollment = mockk<FailedInteractiveFlowSession> {
             every { handBack } returns plainHandBack.copy(returnState = null)
-            every { initiatingStep } returns InteractiveFlowStep.MFA_ENROLLMENT
+            every { flowType } returns InteractiveFlowType.MFA_ENROLLMENT
             every { statusAtExpiry } returns InteractiveFlowSessionStatus.CANCELLED
         }
 

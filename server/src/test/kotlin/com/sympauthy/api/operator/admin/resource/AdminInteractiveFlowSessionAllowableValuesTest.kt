@@ -1,13 +1,11 @@
 package com.sympauthy.api.operator.admin.resource
 
 import com.sympauthy.api.resource.allowableValuesOf
-import com.sympauthy.business.flow.model.InteractiveFlowStep
-import com.sympauthy.business.flow.model.InteractiveFlowStep.LINK_PROVIDER
-import com.sympauthy.business.flow.model.InteractiveFlowStep.MFA_ENROLLMENT
-import com.sympauthy.business.flow.model.InteractiveFlowStep.OAUTH2_AUTHORIZE
-import com.sympauthy.business.flow.model.InteractiveFlowStepStatus
-import com.sympauthy.business.flow.model.InteractiveFlowSessionStatus
 import com.sympauthy.business.flow.model.DebugInformationType
+import com.sympauthy.business.flow.model.InteractiveFlowSessionStatus
+import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowStepStatus
+import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.platform.util.wireName
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -32,13 +30,13 @@ class AdminInteractiveFlowSessionAllowableValuesTest {
     }
 
     @Test
-    fun `Every initiating step is published where the initiating step is published`() {
+    fun `Every type of flow is published where the type of flow of the session is published`() {
         listOf(
-            AdminInteractiveFlowSessionSummaryResource::class to "initiatingStep",
-            AdminInteractiveFlowSessionDetailResource::class to "initiatingStep"
+            AdminInteractiveFlowSessionSummaryResource::class to "flowType",
+            AdminInteractiveFlowSessionDetailResource::class to "flowType"
         ).forEach { (resource, property) ->
             assertEquals(
-                listOf(OAUTH2_AUTHORIZE, MFA_ENROLLMENT, LINK_PROVIDER).map { it.wireName },
+                InteractiveFlowType.entries.map { it.wireName },
                 allowableValuesOf(resource, property),
                 "${resource.simpleName}.$property"
             )

@@ -7,7 +7,6 @@ import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
 import com.sympauthy.business.flow.manager.FailedVerifyEncodedStateResult
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
@@ -19,13 +18,15 @@ import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.model.InteractiveFlowHandBack
-import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowRedirectType
 import com.sympauthy.business.flow.model.InteractiveFlowSession
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.InteractiveFlowStepResult
+import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
+import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
 import com.sympauthy.business.securitycontext.manager.UserSecurityContextManager
 import com.sympauthy.business.user.manager.UserManager
@@ -223,7 +224,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
             val updated = mockk<OnGoingInteractiveFlowSession>()
             val flow = mockk<InteractiveFlow>()
             val current = InteractiveFlowCurrentStep(
-                InteractiveFlowStep.OAUTH2_AUTHORIZE, SIGN_IN_ANY_ACCOUNT
+                InteractiveFlowStep.SIGN_IN, SIGN_IN_ANY_ACCOUNT
             )
             stubFlowOf(session, flow)
             coEvery { engine.currentStepOrNull(session) } returns current
@@ -251,7 +252,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
             val session = ongoingInFlow(UUID.randomUUID())
             val failed = mockk<FailedInteractiveFlowSession>()
             val flow = mockk<InteractiveFlow>()
-            val failure = businessExceptionOf("flow.step.unsupported", "step" to "OAUTH2_AUTHORIZE")
+            val failure = businessExceptionOf("flow.step.unsupported", "step" to "SIGN_IN")
             stubFlowOf(session, flow)
             coEvery { engine.currentStepOrNull(session) } throws failure
             coEvery { sessionManager.markAsFailedIfNotRecoverable(session, failure) } returns failed
@@ -408,7 +409,8 @@ class InteractiveAuthFlowSessionControllerUtilTest {
             val session = failedSession(errorValues = mapOf("expirationDate" to "2026-08-31T10:00"))
             coEvery { sessionManager.verifyEncodedInternalState("encoded-state") } returns
                 SuccessVerifyEncodedStateResult(session)
-            coEvery { engine.advance(session) } returns InteractiveFlowStepResult(session, InteractiveFlowStepPage.Error)
+            coEvery { engine.advance(session) } returns
+                InteractiveFlowStepResult(session, InteractiveFlowStepPage.Error)
 
             val (result, answeredSession) = answerErrorPageWithSession()
 
@@ -559,7 +561,9 @@ class InteractiveAuthFlowSessionControllerUtilTest {
         coEvery { interactiveAuthFlowSessionManager.findById("flow-id") } returns flow
         coEvery { engine.advance(session) } returns
             InteractiveFlowStepResult(session, InteractiveFlowStepPage.AlreadyCompleted)
-        coEvery { pageUriMapper.toRedirectUri(session, flow, InteractiveFlowStepPage.AlreadyCompleted) } returns errorUri
+        coEvery {
+            pageUriMapper.toRedirectUri(session, flow, InteractiveFlowStepPage.AlreadyCompleted)
+        } returns errorUri
 
         assertEquals(errorUri, util.fetchSessionThenLeave("encoded-state", observed))
     }
@@ -578,7 +582,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
             coEvery { interactiveAuthFlowSessionManager.findById("flow-id") } returns flow
             coEvery { engine.currentStepOrNull(session) } returns
                 InteractiveFlowCurrentStep(
-                    InteractiveFlowStep.OAUTH2_AUTHORIZE, SIGN_IN_ANY_ACCOUNT
+                    InteractiveFlowStep.SIGN_IN, SIGN_IN_ANY_ACCOUNT
                 )
             coEvery {
                 pageUriMapper.toRedirectUri(session, flow, SIGN_IN_ANY_ACCOUNT)
@@ -653,8 +657,8 @@ class InteractiveAuthFlowSessionControllerUtilTest {
         errorValues: Map<String, String>? = null
     ) = FailedInteractiveFlowSession(
         id = UUID.randomUUID(),
-        steps = listOf(InteractiveFlowStep.OAUTH2_AUTHORIZE),
-        initiatingStep = InteractiveFlowStep.OAUTH2_AUTHORIZE,
+        steps = listOf(InteractiveFlowStep.SIGN_IN),
+        flowType = InteractiveFlowType.OAUTH2_AUTHORIZE,
         initiatingClientId = null,
         uiLocales = emptyList(),
         flowId = "flow-id",

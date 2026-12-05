@@ -25,21 +25,22 @@ class InteractiveFlowSessionRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `save - Round-trips the step arrays, the ui_locales and the error values`(database: Database) =
+    fun `save - Round-trips the flow type, the step arrays, the ui_locales and the error values`(database: Database) =
         withFixture(database) {
             val sessions = repository<InteractiveFlowSessionRepository>()
             val session = newSession(
-                steps = arrayOf("OAUTH2_AUTHORIZE", "MFA_CHALLENGE"),
+                steps = arrayOf("SIGN_IN", "MFA_CHALLENGE"),
+                flowType = "MFA_ENROLLMENT",
                 uiLocales = arrayOf("fr-CA", "fr", "en")
             )
 
             val stored = sessions.findById(session.id!!)
 
             assertNotNull(stored)
-            assertArrayEquals(arrayOf("OAUTH2_AUTHORIZE", "MFA_CHALLENGE"), stored!!.steps)
+            assertArrayEquals(arrayOf("SIGN_IN", "MFA_CHALLENGE"), stored!!.steps)
             assertArrayEquals(emptyArray<String>(), stored.completedSteps)
             assertArrayEquals(arrayOf("fr-CA", "fr", "en"), stored.uiLocales)
-            assertEquals("OAUTH2_AUTHORIZE", stored.initiatingStep)
+            assertEquals("MFA_ENROLLMENT", stored.flowType)
             assertEquals(BASE_DATE, stored.sessionDate)
             assertEquals(0L, stored.version)
             assertNull(stored.errorValues)
@@ -74,13 +75,13 @@ class InteractiveFlowSessionRepositoryTest {
 
         val updated = sessions.updateSteps(
             id = session.id!!,
-            steps = arrayOf("OAUTH2_AUTHORIZE", "MFA_CHALLENGE"),
+            steps = arrayOf("SIGN_IN", "MFA_CHALLENGE"),
             expectedVersion = 0
         )
 
         assertEquals(1, updated)
         val reloaded = sessions.findById(session.id!!)!!
-        assertArrayEquals(arrayOf("OAUTH2_AUTHORIZE", "MFA_CHALLENGE"), reloaded.steps)
+        assertArrayEquals(arrayOf("SIGN_IN", "MFA_CHALLENGE"), reloaded.steps)
         assertEquals(1L, reloaded.version)
     }
 
@@ -95,7 +96,7 @@ class InteractiveFlowSessionRepositoryTest {
 
         val updated = sessions.updateSteps(
             id = session.id!!,
-            steps = arrayOf("OAUTH2_AUTHORIZE"),
+            steps = arrayOf("SIGN_IN"),
             expectedVersion = 0
         )
 
@@ -114,13 +115,13 @@ class InteractiveFlowSessionRepositoryTest {
 
             val updated = sessions.updateCompletedSteps(
                 id = session.id!!,
-                completedSteps = arrayOf("OAUTH2_AUTHORIZE"),
+                completedSteps = arrayOf("SIGN_IN"),
                 expectedVersion = 0
             )
 
             assertEquals(1, updated)
             val reloaded = sessions.findById(session.id!!)!!
-            assertArrayEquals(arrayOf("OAUTH2_AUTHORIZE"), reloaded.completedSteps)
+            assertArrayEquals(arrayOf("SIGN_IN"), reloaded.completedSteps)
             assertEquals(1L, reloaded.version)
         }
 

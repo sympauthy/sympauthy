@@ -100,11 +100,11 @@ class InteractiveFlowSessionCleanerTest {
     }
 
     @Test
-    fun `clean - Counts a session that expired unfinished under the first step it had not finished`() = runTest {
+    fun `clean - Counts a session that expired unfinished under its type and the step it stalled on`() = runTest {
         expiredSessions(expiredSessionId) {
             InteractiveFlowSessionEntity(
-                steps = arrayOf("CONFIRM", "MFA_ENROLLMENT"),
-                initiatingStep = "MFA_ENROLLMENT",
+                steps = arrayOf("CONFIRM", "REAUTHENTICATION", "MFA_ENROLLMENT"),
+                flowType = "MFA_ENROLLMENT",
                 initiatingClientId = "app",
                 completedSteps = arrayOf("CONFIRM"),
                 sessionDate = LocalDateTime.now(),
@@ -114,15 +114,15 @@ class InteractiveFlowSessionCleanerTest {
 
         cleaner.clean()
 
-        verify { flowMetrics.recordExpired("mfa_enrollment", "mfa_enrollment", "app") }
+        verify { flowMetrics.recordExpired("mfa_enrollment", "reauthentication", "app") }
     }
 
     @Test
     fun `clean - Does not count a session that ended before it expired`() = runTest {
         expiredSessions(expiredSessionId) {
             InteractiveFlowSessionEntity(
-                steps = arrayOf("OAUTH2_AUTHORIZE"),
-                initiatingStep = "OAUTH2_AUTHORIZE",
+                steps = arrayOf("SIGN_IN"),
+                flowType = "OAUTH2_AUTHORIZE",
                 sessionDate = LocalDateTime.now(),
                 expirationDate = LocalDateTime.now().minusHours(1),
                 cancelDate = LocalDateTime.now().minusHours(2)
@@ -150,8 +150,8 @@ class InteractiveFlowSessionCleanerTest {
         vararg ids: UUID,
         session: () -> InteractiveFlowSessionEntity = {
             InteractiveFlowSessionEntity(
-                steps = arrayOf("OAUTH2_AUTHORIZE"),
-                initiatingStep = "OAUTH2_AUTHORIZE",
+                steps = arrayOf("SIGN_IN"),
+                flowType = "OAUTH2_AUTHORIZE",
                 sessionDate = LocalDateTime.now(),
                 expirationDate = LocalDateTime.now().minusHours(1)
             )

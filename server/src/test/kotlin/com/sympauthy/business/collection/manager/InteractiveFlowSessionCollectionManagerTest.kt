@@ -11,16 +11,20 @@ import com.sympauthy.business.collection.model.CollectionFieldValue
 import com.sympauthy.business.collection.model.PageParams
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
-import com.sympauthy.business.flow.manager.InteractiveFlowStepHandler
 import com.sympauthy.business.flow.manager.InteractiveFlowHandlerRegistry
+import com.sympauthy.business.flow.manager.InteractiveFlowStepHandler
+import com.sympauthy.business.flow.manager.InteractiveFlowTypeHandler
 import com.sympauthy.business.flow.mapper.InteractiveFlowSessionMapper
 import com.sympauthy.business.flow.mapper.InteractiveFlowSessionSecurityContextMapper
-import com.sympauthy.business.flow.model.InteractiveFlowStep
-import com.sympauthy.business.flow.model.InteractiveFlowStepStatus
+import com.sympauthy.business.flow.model.DebugInformation
+import com.sympauthy.business.flow.model.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowSessionStatus
+import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowStepStatus
+import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.model.DebugInformation
+import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
 import com.sympauthy.business.user.model.User
 import com.sympauthy.business.user.model.UserStatus
 import com.sympauthy.business.user.model.UserWithIdentifierClaims
@@ -89,6 +93,8 @@ class InteractiveFlowSessionCollectionManagerTest {
 
     private val handedToHandlers = mutableListOf<InteractiveFlowSession>()
 
+    private val handedToTypeHandler = mutableListOf<InteractiveFlowSession>()
+
     private val knownUsers = mutableMapOf<UUID, UserWithIdentifierClaims>()
 
     @Test
@@ -111,7 +117,7 @@ class InteractiveFlowSessionCollectionManagerTest {
     fun `listSessions - Reports a session that was ongoing at its expiration as expired`() = runTest {
         givenSessions(entity(expirationDate = NOW.minusMinutes(10)))
         givenNoObservation()
-        coEvery { engine.currentStepOrNull(any()) } returns InteractiveFlowStep.OAUTH2_AUTHORIZE
+        coEvery { engine.currentStepOrNull(any()) } returns currentAt(InteractiveFlowStep.SIGN_IN)
 
         val page = manager.listSessions(criteriaOf(), PageParams(0, 20))
 
@@ -122,11 +128,11 @@ class InteractiveFlowSessionCollectionManagerTest {
     fun `listSessions - Answers which step an expired session stalled on`() = runTest {
         givenSessions(entity(expirationDate = NOW.minusMinutes(10)))
         givenNoObservation()
-        coEvery { engine.currentStepOrNull(any()) } returns InteractiveFlowStep.OAUTH2_AUTHORIZE
+        coEvery { engine.currentStepOrNull(any()) } returns currentAt(InteractiveFlowStep.SIGN_IN)
 
         val page = manager.listSessions(criteriaOf(), PageParams(0, 20))
 
-        assertEquals(InteractiveFlowStep.OAUTH2_AUTHORIZE, page.items.single().currentStep)
+        assertEquals(InteractiveFlowStep.SIGN_IN, page.items.single().currentStep)
     }
 
     @Test
@@ -162,13 +168,13 @@ class InteractiveFlowSessionCollectionManagerTest {
         givenNoObservation()
         coEvery { engine.currentStepOrNull(match { it.id == refused.id }) } throws failure
         coEvery { engine.currentStepOrNull(match { it.id == walkable.id }) } returns
-            InteractiveFlowStep.OAUTH2_AUTHORIZE
+            currentAt(InteractiveFlowStep.SIGN_IN)
 
         val page = manager.listSessions(criteriaOf(), PageParams(0, 20))
 
         assertEquals(listOf(refused.id, walkable.id), page.items.map { it.id })
         assertNull(page.items.first().currentStep)
-        assertEquals(InteractiveFlowStep.OAUTH2_AUTHORIZE, page.items.last().currentStep)
+        assertEquals(InteractiveFlowStep.SIGN_IN, page.items.last().currentStep)
     }
 
     @Test
@@ -185,10 +191,11 @@ class InteractiveFlowSessionCollectionManagerTest {
     @Test
     fun `listSessions - Builds the sealed session for the page and not for everything the criteria kept`() =
         runTest {
-            // The off-page row carries a step the enum does not name, so mapping it would throw. Reaching
-            // the assertion is proof that only the page's row was mapped.
+            // The off-page row was cancelled with nowhere to hand the person back to, which only the sealed
+            // session reads, so building it would throw. Reaching the assertion is proof that only the page's
+            // row was built.
             val onPage = entity(sessionDate = NOW.minusMinutes(5))
-            val offPage = entity(sessionDate = NOW.minusMinutes(1), steps = arrayOf("NOT_A_PURPOSE"))
+            val offPage = entity(sessionDate = NOW.minusMinutes(1), cancelDate = NOW.minusMinutes(1))
             givenSessions(onPage, offPage)
             givenNoObservation()
             coEvery { engine.currentStepOrNull(any()) } returns null
@@ -426,10 +433,10 @@ class InteractiveFlowSessionCollectionManagerTest {
         val session = entity(
             steps = arrayOf("CONFIRM", "REAUTHENTICATION", "LINK_PROVIDER"),
             completedSteps = arrayOf("CONFIRM"),
-            initiatingStep = "LINK_PROVIDER"
+            flowType = "LINK_PROVIDER"
         )
         givenDetailReads(session)
-        coEvery { engine.currentStepOrNull(any()) } returns InteractiveFlowStep.REAUTHENTICATION
+        coEvery { engine.currentStepOrNull(any()) } returns currentAt(InteractiveFlowStep.REAUTHENTICATION)
 
         val detail = manager.findSessionOrNull(session.id!!)
 
@@ -514,7 +521,7 @@ class InteractiveFlowSessionCollectionManagerTest {
         val session = entity(
             steps = arrayOf("CONFIRM", "MFA_ENROLLMENT"),
             completedSteps = arrayOf("CONFIRM"),
-            initiatingStep = "MFA_ENROLLMENT",
+            flowType = "MFA_ENROLLMENT",
             errorDate = NOW.minusMinutes(1),
             errorDetailsId = "some.error"
         )
@@ -532,9 +539,9 @@ class InteractiveFlowSessionCollectionManagerTest {
 
     @Test
     fun `findSessionOrNull - Asks each step's handler what it has to say`() = runTest {
-        val session = entity(steps = arrayOf("CONFIRM", "MFA_ENROLLMENT"), initiatingStep = "MFA_ENROLLMENT")
+        val session = entity(steps = arrayOf("CONFIRM", "MFA_ENROLLMENT"), flowType = "MFA_ENROLLMENT")
         givenDetailReads(session)
-        coEvery { engine.currentStepOrNull(any()) } returns InteractiveFlowStep.CONFIRM
+        coEvery { engine.currentStepOrNull(any()) } returns currentAt(InteractiveFlowStep.CONFIRM)
 
         val detail = manager.findSessionOrNull(session.id!!)
 
@@ -558,6 +565,7 @@ class InteractiveFlowSessionCollectionManagerTest {
         val handed = handedToHandlers.single()
         assertTrue(handed is OnGoingInteractiveFlowSession, "an expired session is walked as an ongoing one")
         assertEquals(session.userId, (handed as OnGoingInteractiveFlowSession).userId)
+        assertTrue(handedToTypeHandler.single() is OnGoingInteractiveFlowSession, "and described as one by its type")
     }
 
     @Test
@@ -597,7 +605,7 @@ class InteractiveFlowSessionCollectionManagerTest {
     fun `findSessionOrNull - Carries no failure for a session that is still ongoing`() = runTest {
         val session = entity()
         givenDetailReads(session)
-        coEvery { engine.currentStepOrNull(any()) } returns InteractiveFlowStep.OAUTH2_AUTHORIZE
+        coEvery { engine.currentStepOrNull(any()) } returns currentAt(InteractiveFlowStep.SIGN_IN)
 
         val detail = manager.findSessionOrNull(session.id!!)
 
@@ -606,6 +614,67 @@ class InteractiveFlowSessionCollectionManagerTest {
         assertNull(detail?.errorDescriptionId)
         assertNull(detail?.errorValues)
     }
+    @Test
+    fun `listSessions - Publishes the type of flow each session runs`() = runTest {
+        val authorization = entity(flowType = "OAUTH2_AUTHORIZE", sessionDate = NOW.minusMinutes(3))
+        val enrollment = entity(
+            steps = arrayOf("CONFIRM", "MFA_ENROLLMENT"),
+            flowType = "MFA_ENROLLMENT",
+            sessionDate = NOW.minusMinutes(2)
+        )
+        givenSessions(authorization, enrollment)
+        givenNoObservation()
+        coEvery { engine.currentStepOrNull(any()) } returns null
+
+        val page = manager.listSessions(criteriaOf(), PageParams(0, 20))
+
+        assertEquals(
+            listOf(InteractiveFlowType.OAUTH2_AUTHORIZE, InteractiveFlowType.MFA_ENROLLMENT),
+            page.items.map { it.flowType }
+        )
+    }
+
+    @Test
+    fun `listSessions - Keeps only the sessions running the type of flow named`() = runTest {
+        val matching = entity(steps = arrayOf("CONFIRM", "LINK_PROVIDER"), flowType = "LINK_PROVIDER")
+        givenSessions(matching, entity(flowType = "OAUTH2_AUTHORIZE"))
+        givenNoObservation()
+        coEvery { engine.currentStepOrNull(any()) } returns null
+
+        val page = manager.listSessions(criteriaOf("flow_type" to "link_provider"), PageParams(0, 20))
+
+        assertEquals(listOf(matching.id), page.items.map { it.id })
+    }
+
+    /** The step named is neither the first of the matching session nor the one it stands at. */
+    @Test
+    fun `listSessions - Keeps the sessions any of whose steps is the step named`() = runTest {
+        val matching = entity(steps = arrayOf("SIGN_IN", "MFA_CHALLENGE", "CLAIMS"), sessionDate = NOW.minusMinutes(3))
+        val other = entity(steps = arrayOf("SIGN_IN", "CLAIMS"), sessionDate = NOW.minusMinutes(2))
+        givenSessions(matching, other)
+        givenNoObservation()
+        coEvery { engine.currentStepOrNull(any()) } returns currentAt(InteractiveFlowStep.SIGN_IN)
+
+        val page = manager.listSessions(criteriaOf("step" to "mfa_challenge"), PageParams(0, 20))
+
+        assertEquals(listOf(matching.id), page.items.map { it.id })
+    }
+
+    @Test
+    fun `findSessionOrNull - Carries the type of flow and what its handler has to say`() = runTest {
+        val session = entity(steps = arrayOf("CONFIRM", "MFA_ENROLLMENT"), flowType = "MFA_ENROLLMENT")
+        givenDetailReads(session)
+        coEvery { engine.currentStepOrNull(any()) } returns currentAt(InteractiveFlowStep.CONFIRM)
+
+        val detail = manager.findSessionOrNull(session.id!!)
+
+        assertEquals(InteractiveFlowType.MFA_ENROLLMENT, detail?.flowType)
+        assertEquals(listOf(DebugInformation.Text("said_by_type", "MFA_ENROLLMENT")), detail?.debugInformation)
+    }
+
+    /** What the session stands at, as the engine answers it; the page it presents is not read here. */
+    private fun currentAt(step: InteractiveFlowStep) = InteractiveFlowCurrentStep(step, SIGN_IN_ANY_ACCOUNT)
+
 
     private suspend fun criteriaOf(
         vararg filters: Pair<String, String>,
@@ -673,6 +742,10 @@ class InteractiveFlowSessionCollectionManagerTest {
         session.userId?.let { userId ->
             coEvery { collectedClaimManager.findUserWithIdentifierClaimsOrNull(userId) } answers { knownUsers[userId] }
         }
+        val typeHandler = mockk<InteractiveFlowTypeHandler>()
+        coEvery { typeHandler.debugInformation(capture(handedToTypeHandler)) } returns
+            listOf(DebugInformation.Text("said_by_type", session.flowType))
+        every { handlerRegistry.getForFlowType(InteractiveFlowType.valueOf(session.flowType)) } returns typeHandler
         session.steps.forEach { step ->
             val handler = mockk<InteractiveFlowStepHandler>()
             coEvery { handler.debugInformation(capture(handedToHandlers)) } returns
@@ -700,9 +773,9 @@ class InteractiveFlowSessionCollectionManagerTest {
 
     private fun entity(
         id: UUID = UUID.randomUUID(),
-        steps: Array<String> = arrayOf("OAUTH2_AUTHORIZE"),
+        steps: Array<String> = arrayOf("SIGN_IN"),
         completedSteps: Array<String> = emptyArray(),
-        initiatingStep: String = "OAUTH2_AUTHORIZE",
+        flowType: String = "OAUTH2_AUTHORIZE",
         initiatingClientId: String? = null,
         sessionDate: LocalDateTime = NOW.minusMinutes(2),
         expirationDate: LocalDateTime = NOW.plusMinutes(10),
@@ -716,7 +789,7 @@ class InteractiveFlowSessionCollectionManagerTest {
     ) = InteractiveFlowSessionEntity(
         steps = steps,
         completedSteps = completedSteps,
-        initiatingStep = initiatingStep,
+        flowType = flowType,
         initiatingClientId = initiatingClientId,
         sessionDate = sessionDate,
         flowId = "flow",
