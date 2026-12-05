@@ -6,9 +6,9 @@ import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.step.confirm.manager.InteractiveFlowSessionConfirmManager
+import com.sympauthy.business.flow.step.confirm.manager.ConfirmInteractiveFlowStepManager
 import com.sympauthy.business.flow.step.confirm.model.ConfirmActionType
-import com.sympauthy.business.flow.step.confirm.model.InteractiveFlowSessionConfirm
+import com.sympauthy.business.flow.step.confirm.model.InteractiveFlowSessionStepConfirm
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
 import com.sympauthy.security.StateAuthentication
 import io.mockk.coEvery
@@ -31,7 +31,7 @@ import java.net.URI
 class ConfirmControllerTest {
 
     @MockK
-    lateinit var confirmManager: InteractiveFlowSessionConfirmManager
+    lateinit var confirmManager: ConfirmInteractiveFlowStepManager
 
     @MockK
     lateinit var pageUriMapper: InteractiveFlowStepPageUriMapper
@@ -49,7 +49,7 @@ class ConfirmControllerTest {
     @Test
     fun `getConfirmation - Returns the action context (no re-auth ahead) while the confirmation is pending`() =
         runTest {
-            val confirm = mockk<InteractiveFlowSessionConfirm> {
+            val confirm = mockk<InteractiveFlowSessionStepConfirm> {
                 every { confirmed } returns false
                 every { action } returns ConfirmActionType.ENROLL_MFA
             }
@@ -79,7 +79,7 @@ class ConfirmControllerTest {
 
     @Test
     fun `getConfirmation - Flags requires_reauthentication when a re-auth step is still ahead`() = runTest {
-        val confirm = mockk<InteractiveFlowSessionConfirm> {
+        val confirm = mockk<InteractiveFlowSessionStepConfirm> {
             every { confirmed } returns false
             every { action } returns ConfirmActionType.LINK_PROVIDER
         }
@@ -110,7 +110,7 @@ class ConfirmControllerTest {
 
     @Test
     fun `getConfirmation - Redirects once the confirmation was already given`() = runTest {
-        val confirm = mockk<InteractiveFlowSessionConfirm> { every { confirmed } returns true }
+        val confirm = mockk<InteractiveFlowSessionStepConfirm> { every { confirmed } returns true }
         val redirectUri = URI.create("https://auth.example.com/flow/mfa/enrollment?state=encoded-state")
         coEvery { confirmManager.fetchConfirmOrNull(session) } returns confirm
         coEvery {

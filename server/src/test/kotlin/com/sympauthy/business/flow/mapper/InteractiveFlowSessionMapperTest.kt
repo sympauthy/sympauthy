@@ -10,7 +10,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowSessionStatus
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.data.model.InteractiveFlowSessionEntity
+import com.sympauthy.data.model.flow.InteractiveFlowSessionEntity
 import io.micronaut.http.HttpStatus.INTERNAL_SERVER_ERROR
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test

@@ -10,11 +10,11 @@ import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
-import com.sympauthy.business.flow.step.linkprovider.manager.InteractiveFlowSessionLinkProviderManager
-import com.sympauthy.business.flow.step.linkprovider.model.InteractiveFlowSessionLinkProvider
-import com.sympauthy.business.flow.step.passwordreset.manager.InteractiveAuthFlowSessionPasswordResetManager
-import com.sympauthy.business.flow.step.signin.manager.InteractiveFlowSessionSignInManager
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
+import com.sympauthy.business.flow.step.linkprovider.manager.LinkProviderInteractiveFlowStepManager
+import com.sympauthy.business.flow.step.linkprovider.model.InteractiveFlowSessionStepLinkProvider
+import com.sympauthy.business.flow.step.passwordreset.manager.PasswordResetInteractiveFlowStepManager
+import com.sympauthy.business.flow.step.signin.manager.SignInInteractiveFlowStepManager
+import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import com.sympauthy.business.provider.manager.ProviderManager
@@ -48,10 +48,10 @@ class SignInControllerTest {
     lateinit var claimManager: ClaimManager
 
     @MockK
-    lateinit var signInManager: InteractiveFlowSessionSignInManager
+    lateinit var signInManager: SignInInteractiveFlowStepManager
 
     @MockK
-    lateinit var passwordResetManager: InteractiveAuthFlowSessionPasswordResetManager
+    lateinit var passwordResetManager: PasswordResetInteractiveFlowStepManager
 
     @MockK
     lateinit var passwordManager: PasswordManager
@@ -63,10 +63,10 @@ class SignInControllerTest {
     lateinit var providerClaimsManager: ProviderClaimsManager
 
     @MockK
-    lateinit var interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager
+    lateinit var authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager
 
     @MockK
-    lateinit var linkProviderManager: InteractiveFlowSessionLinkProviderManager
+    lateinit var linkProviderManager: LinkProviderInteractiveFlowStepManager
 
     @MockK
     lateinit var userManager: UserManager
@@ -86,7 +86,7 @@ class SignInControllerTest {
     private val controller by lazy {
         SignInController(
             claimManager, signInManager, passwordResetManager, passwordManager, providerManager,
-            providerClaimsManager, interactiveAuthFlowSessionManager, linkProviderManager, userManager,
+            providerClaimsManager, authorizationManager, linkProviderManager, userManager,
             pageUriMapper, collectableClaimResourceMapper,
             interactiveAuthFlowSessionControllerUtil, uncheckedUrlsConfig
         )
@@ -122,7 +122,7 @@ class SignInControllerTest {
         every { claimManager.listIdentifierClaims() } returns emptyList()
         every { collectableClaimResourceMapper.toResources(emptyList(), any()) } returns emptyList()
         coEvery { providerManager.listEnabledProviders() } returns emptyList()
-        coEvery { interactiveAuthFlowSessionManager.isSignUpAllowed(session) } returns false
+        coEvery { authorizationManager.isSignUpAllowed(session) } returns false
         every { passwordResetManager.isOffered(flow) } returns false
 
         val result = getSignInConfiguration(signingIn)
@@ -144,7 +144,7 @@ class SignInControllerTest {
         )
         every { signInManager.signInEnabled } returns false
         coEvery { providerManager.listEnabledProviders() } returns emptyList()
-        coEvery { interactiveAuthFlowSessionManager.isSignUpAllowed(session) } returns true
+        coEvery { authorizationManager.isSignUpAllowed(session) } returns true
         every { flow.signUpUri } returns signUpUri
         coEvery { pageUriMapper.getSignUpRedirectUri(session, flow) } returns signUpUri
         every { passwordResetManager.isOffered(flow) } returns true
@@ -167,7 +167,7 @@ class SignInControllerTest {
         every { flow.signUpUri } returns null
         every { signInManager.signInEnabled } returns false
         coEvery { providerManager.listEnabledProviders() } returns emptyList()
-        coEvery { interactiveAuthFlowSessionManager.isSignUpAllowed(session) } returns true
+        coEvery { authorizationManager.isSignUpAllowed(session) } returns true
         every { passwordResetManager.isOffered(flow) } returns false
 
         val result = getSignInConfiguration(signingUp)
@@ -230,7 +230,7 @@ class SignInControllerTest {
             )
             every { session.completedSteps } returns emptyList()
             coEvery { linkProviderManager.fetchLinkProviderOrNull(session) } returns
-                InteractiveFlowSessionLinkProvider(UUID.randomUUID(), providerId = "target", subject = "subject")
+                InteractiveFlowSessionStepLinkProvider(UUID.randomUUID(), providerId = "target", subject = "subject")
 
             val result = getSignInConfiguration(reauthenticating(userId))
 

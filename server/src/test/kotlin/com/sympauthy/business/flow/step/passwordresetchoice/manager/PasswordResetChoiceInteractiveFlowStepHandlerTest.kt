@@ -6,9 +6,9 @@ import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.PreparedTerminalEffect
-import com.sympauthy.business.flow.step.passwordreset.manager.InteractiveFlowSessionPasswordResetManager
-import com.sympauthy.business.flow.step.passwordreset.model.InteractiveFlowSessionPasswordReset
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
+import com.sympauthy.business.flow.step.passwordreset.manager.PasswordResetInteractiveFlowStepManager
+import com.sympauthy.business.flow.step.passwordreset.model.InteractiveFlowSessionStepPasswordReset
+import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.grant.manager.GrantManager
 import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.password.manager.PasswordManager.PasswordReplacement
@@ -39,13 +39,13 @@ import java.util.*
 class PasswordResetChoiceInteractiveFlowStepHandlerTest {
 
     @MockK
-    lateinit var passwordResetManager: InteractiveFlowSessionPasswordResetManager
+    lateinit var passwordResetManager: PasswordResetInteractiveFlowStepManager
 
     @MockK
     lateinit var collectedClaimManager: CollectedClaimManager
 
     @MockK
-    lateinit var oauth2Manager: InteractiveFlowSessionOAuth2Manager
+    lateinit var authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager
 
     @MockK
     lateinit var passwordManager: PasswordManager
@@ -71,7 +71,7 @@ class PasswordResetChoiceInteractiveFlowStepHandlerTest {
     private fun reset(
         codeProvenDate: LocalDateTime? = null,
         newPassword: HashedPassword? = null
-    ) = InteractiveFlowSessionPasswordReset(
+    ) = InteractiveFlowSessionStepPasswordReset(
         sessionId = UUID.randomUUID(),
         login = "person@example.com",
         userId = userId,
@@ -135,7 +135,7 @@ class PasswordResetChoiceInteractiveFlowStepHandlerTest {
             coEvery { collectedClaimManager.findVerifiedEmailOrNull(userId) } returns "person@example.com"
             coEvery { passwordManager.replacePasswords(user, newPassword) } returns
                 PasswordReplacement(newPasswordId, replacedIds)
-            coJustRun { oauth2Manager.setPasswordId(session, newPasswordId) }
+            coJustRun { authorizationManager.setPasswordId(session, newPasswordId) }
             coEvery { grantManager.revokeGrantsByPasswords(userId, replacedIds, any()) } returns 2
             coJustRun { messageSender.sendPasswordChanged("person@example.com", any()) }
 
@@ -150,7 +150,7 @@ class PasswordResetChoiceInteractiveFlowStepHandlerTest {
             // The mail is written with the change it reports, inside the completion transaction.
             coVerifyOrder {
                 passwordManager.replacePasswords(user, newPassword)
-                oauth2Manager.setPasswordId(session, newPasswordId)
+                authorizationManager.setPasswordId(session, newPasswordId)
                 grantManager.revokeGrantsByPasswords(userId, replacedIds, any())
                 messageSender.sendPasswordChanged("person@example.com", any())
             }

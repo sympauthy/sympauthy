@@ -7,6 +7,7 @@ import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
+import com.sympauthy.business.flow.manager.AuthorizationFlowManager
 import com.sympauthy.business.flow.manager.FailedVerifyEncodedStateResult
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
@@ -26,7 +27,6 @@ import com.sympauthy.business.flow.model.InteractiveFlowStepResult
 import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
 import com.sympauthy.business.securitycontext.manager.UserSecurityContextManager
 import com.sympauthy.business.user.manager.UserManager
@@ -65,7 +65,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
     lateinit var userManager: UserManager
 
     @MockK
-    lateinit var interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager
+    lateinit var authorizationFlowManager: AuthorizationFlowManager
 
     @MockK
     lateinit var engine: InteractiveFlowEngine
@@ -455,7 +455,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
             assertEquals("description.auth.interactive_flow_session.already_completed", result.descriptionId)
             coVerify(exactly = 0) { pageUriMapper.toRedirectUri(any(), any(), any()) }
             // Telling a session it is over needs no flow, so one no longer configured does not stop it.
-            verify(exactly = 0) { interactiveAuthFlowSessionManager.findById(any()) }
+            verify(exactly = 0) { authorizationFlowManager.findInteractiveFlowById(any()) }
         }
 
     @Test
@@ -493,7 +493,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
         val failed = failedSession(errorDetailsId = "flow.web.invalid_flow", errorDescriptionId = null)
         coEvery { sessionManager.verifyEncodedInternalState("encoded-state") } returns
             SuccessVerifyEncodedStateResult(session)
-        every { interactiveAuthFlowSessionManager.findById("flow-id") } throws invalidFlow
+        every { authorizationFlowManager.findInteractiveFlowById("flow-id") } throws invalidFlow
         coEvery { sessionManager.markAsFailedIfNotRecoverable(session, invalidFlow) } returns failed
         coEvery { engine.advance(failed) } returns InteractiveFlowStepResult(failed, InteractiveFlowStepPage.Error)
 
@@ -558,7 +558,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
         coEvery { sessionManager.verifyEncodedInternalState("encoded-state") } returns
             SuccessVerifyEncodedStateResult(session)
         coEvery { pageUriMapper.getLeaveUriOrNull(session) } returns null
-        coEvery { interactiveAuthFlowSessionManager.findById("flow-id") } returns flow
+        coEvery { authorizationFlowManager.findInteractiveFlowById("flow-id") } returns flow
         coEvery { engine.advance(session) } returns
             InteractiveFlowStepResult(session, InteractiveFlowStepPage.AlreadyCompleted)
         coEvery {
@@ -579,7 +579,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
             coEvery { sessionManager.verifyEncodedInternalState("encoded-state") } returns
                 SuccessVerifyEncodedStateResult(session)
             coEvery { pageUriMapper.getLeaveUriOrNull(session) } returns null
-            coEvery { interactiveAuthFlowSessionManager.findById("flow-id") } returns flow
+            coEvery { authorizationFlowManager.findInteractiveFlowById("flow-id") } returns flow
             coEvery { engine.currentStepOrNull(session) } returns
                 InteractiveFlowCurrentStep(
                     InteractiveFlowStep.SIGN_IN, SIGN_IN_ANY_ACCOUNT
@@ -600,7 +600,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
         val errorUri = URI.create("https://flow.example.com/error?state=encoded-state")
         coEvery { sessionManager.verifyEncodedInternalState("encoded-state") } returns
             FailedVerifyEncodedStateResult(detailsId = "auth.interactive_flow_session.validate.wrong_signature")
-        coEvery { interactiveAuthFlowSessionManager.getDefaultInteractiveFlow() } returns flow
+        coEvery { authorizationFlowManager.getDefaultInteractiveFlow() } returns flow
         every { pageUriMapper.getErrorUri("encoded-state", flow) } returns errorUri
 
         assertEquals(errorUri, util.fetchSessionThenLeave("encoded-state", observed))
@@ -680,7 +680,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
     private fun stubFlowOf(session: OnGoingInteractiveFlowSession, flow: InteractiveFlow) {
         coEvery { sessionManager.verifyEncodedInternalState("encoded-state") } returns
             SuccessVerifyEncodedStateResult(session)
-        every { interactiveAuthFlowSessionManager.findById("flow-id") } returns flow
+        every { authorizationFlowManager.findInteractiveFlowById("flow-id") } returns flow
     }
 
     @Test

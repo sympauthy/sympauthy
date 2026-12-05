@@ -7,7 +7,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.PreparedTerminalEffect
-import com.sympauthy.business.flow.step.reauthentication.model.InteractiveFlowSessionReauthentication
+import com.sympauthy.business.flow.step.reauthentication.model.InteractiveFlowSessionStepReauthentication
 import com.sympauthy.business.mfa.manager.TotpManager
 import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.business.user.model.User
@@ -35,7 +35,7 @@ import java.util.*
 class ReauthenticationInteractiveFlowStepHandlerTest {
 
     @MockK
-    lateinit var reauthenticationManager: InteractiveFlowSessionReauthenticationManager
+    lateinit var reauthenticationManager: ReauthenticationInteractiveFlowStepManager
 
     @MockK
     lateinit var uncheckedMfaConfig: EnabledMfaConfig
@@ -60,7 +60,7 @@ class ReauthenticationInteractiveFlowStepHandlerTest {
         val provenDate = LocalDateTime.of(2026, 11, 5, 10, 0)
         every { session.userId } returns userId
         coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns
-            InteractiveFlowSessionReauthentication(UUID.randomUUID(), userId, provenDate)
+            InteractiveFlowSessionStepReauthentication(UUID.randomUUID(), userId, provenDate)
         coEvery { userManager.markAuthenticated(userId, provenDate) } just runs
 
         val effect = assertInstanceOf(PreparedTerminalEffect.Apply::class.java, handler.prepareTerminalEffect(session))
@@ -93,7 +93,7 @@ class ReauthenticationInteractiveFlowStepHandlerTest {
     fun `nextPageOrNull - Returns SignIn naming the account, with no sign-up or reset, until it is proven`() =
         runTest {
             val accountId = UUID.randomUUID()
-            val record = mockk<InteractiveFlowSessionReauthentication> {
+            val record = mockk<InteractiveFlowSessionStepReauthentication> {
                 every { primaryCredentialProven } returns false
                 every { userId } returns accountId
             }
@@ -107,7 +107,7 @@ class ReauthenticationInteractiveFlowStepHandlerTest {
 
     @Test
     fun `nextPageOrNull - Returns null once the primary credential is proven`() = runTest {
-        val record = mockk<InteractiveFlowSessionReauthentication> {
+        val record = mockk<InteractiveFlowSessionStepReauthentication> {
             every { primaryCredentialProven } returns true
         }
         coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns record
@@ -120,7 +120,7 @@ class ReauthenticationInteractiveFlowStepHandlerTest {
         val userId = UUID.randomUUID()
         val provenDate = LocalDateTime.now()
         coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns
-            InteractiveFlowSessionReauthentication(
+            InteractiveFlowSessionStepReauthentication(
                 sessionId = UUID.randomUUID(),
                 userId = userId,
                 primaryCredentialProvenDate = provenDate

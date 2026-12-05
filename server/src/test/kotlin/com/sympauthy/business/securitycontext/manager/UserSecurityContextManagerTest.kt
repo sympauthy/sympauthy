@@ -5,10 +5,10 @@ import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
 import com.sympauthy.business.securitycontext.model.SecurityContextGeo
 import com.sympauthy.business.securitycontext.model.securityContextKey
 import com.sympauthy.business.user.manager.UserManager
-import com.sympauthy.data.model.InteractiveFlowSessionSecurityContextEntity
 import com.sympauthy.data.model.UserSecurityContextEntity
-import com.sympauthy.data.repository.InteractiveFlowSessionSecurityContextRepository
+import com.sympauthy.data.model.flow.InteractiveFlowSessionSecurityContextEntity
 import com.sympauthy.data.repository.UserSecurityContextRepository
+import com.sympauthy.data.repository.flow.InteractiveFlowSessionSecurityContextRepository
 import com.sympauthy.platform.monitoring.manager.ConditionMonitor
 import io.micronaut.data.exceptions.EntityExistsException
 import io.mockk.CapturingSlot

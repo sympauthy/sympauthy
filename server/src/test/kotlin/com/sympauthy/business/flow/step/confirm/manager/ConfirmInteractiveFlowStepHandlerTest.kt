@@ -5,7 +5,7 @@ import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.step.confirm.model.ConfirmActionType
-import com.sympauthy.business.flow.step.confirm.model.InteractiveFlowSessionConfirm
+import com.sympauthy.business.flow.step.confirm.model.InteractiveFlowSessionStepConfirm
 import io.mockk.coEvery
 import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK
@@ -24,7 +24,7 @@ import java.util.*
 class ConfirmInteractiveFlowStepHandlerTest {
 
     @MockK
-    lateinit var confirmManager: InteractiveFlowSessionConfirmManager
+    lateinit var confirmManager: ConfirmInteractiveFlowStepManager
 
     @InjectMockKs
     lateinit var handler: ConfirmInteractiveFlowStepHandler
@@ -40,7 +40,7 @@ class ConfirmInteractiveFlowStepHandlerTest {
 
     @Test
     fun `nextPageOrNull - Returns Confirm while the confirmation is still pending`() = runTest {
-        val confirm = mockk<InteractiveFlowSessionConfirm> { coEvery { confirmed } returns false }
+        val confirm = mockk<InteractiveFlowSessionStepConfirm> { coEvery { confirmed } returns false }
         coEvery { confirmManager.fetchConfirmOrNull(session) } returns confirm
 
         assertEquals(InteractiveFlowStepPage.Confirm, handler.nextPageOrNull(session))
@@ -48,7 +48,7 @@ class ConfirmInteractiveFlowStepHandlerTest {
 
     @Test
     fun `nextPageOrNull - Returns null once the end-user has confirmed`() = runTest {
-        val confirm = mockk<InteractiveFlowSessionConfirm> { coEvery { confirmed } returns true }
+        val confirm = mockk<InteractiveFlowSessionStepConfirm> { coEvery { confirmed } returns true }
         coEvery { confirmManager.fetchConfirmOrNull(session) } returns confirm
 
         assertNull(handler.nextPageOrNull(session))
@@ -57,7 +57,7 @@ class ConfirmInteractiveFlowStepHandlerTest {
     @Test
     fun `debugInformation - Names the action, the client that asked and when it was approved`() = runTest {
         val confirmedDate = LocalDateTime.now()
-        coEvery { confirmManager.fetchConfirmOrNull(session) } returns InteractiveFlowSessionConfirm(
+        coEvery { confirmManager.fetchConfirmOrNull(session) } returns InteractiveFlowSessionStepConfirm(
             sessionId = UUID.randomUUID(),
             action = ConfirmActionType.LINK_PROVIDER,
             clientId = "web-app",
@@ -77,7 +77,7 @@ class ConfirmInteractiveFlowStepHandlerTest {
 
     @Test
     fun `debugInformation - Says an administrator asked when the record names no client`() = runTest {
-        coEvery { confirmManager.fetchConfirmOrNull(session) } returns InteractiveFlowSessionConfirm(
+        coEvery { confirmManager.fetchConfirmOrNull(session) } returns InteractiveFlowSessionStepConfirm(
             sessionId = UUID.randomUUID(),
             action = ConfirmActionType.ENROLL_MFA,
             clientId = null,

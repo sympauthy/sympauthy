@@ -5,10 +5,9 @@ import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.step.passwordreset.manager.InteractiveAuthFlowSessionPasswordResetManager
-import com.sympauthy.business.flow.step.passwordreset.manager.InteractiveFlowSessionPasswordResetManager
-import com.sympauthy.business.flow.step.passwordreset.model.InteractiveFlowSessionPasswordReset
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
+import com.sympauthy.business.flow.step.passwordreset.manager.PasswordResetInteractiveFlowStepManager
+import com.sympauthy.business.flow.step.passwordreset.model.InteractiveFlowSessionStepPasswordReset
+import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
 import com.sympauthy.business.securitycontext.manager.UserSecurityContextManager
 import com.sympauthy.business.user.manager.UserManager
@@ -45,19 +44,16 @@ import java.time.LocalDateTime
 import java.util.*
 
 @ExtendWith(MockKExtension::class)
-class InteractiveFlowSessionPasswordResetValidationManagerTest {
+class PasswordResetValidationInteractiveFlowStepManagerTest {
 
     @MockK
     lateinit var sessionManager: InteractiveFlowSessionManager
 
     @MockK
-    lateinit var oauth2Manager: InteractiveFlowSessionOAuth2Manager
+    lateinit var authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager
 
     @MockK
-    lateinit var resetManager: InteractiveAuthFlowSessionPasswordResetManager
-
-    @MockK
-    lateinit var passwordResetManager: InteractiveFlowSessionPasswordResetManager
+    lateinit var passwordResetManager: PasswordResetInteractiveFlowStepManager
 
     @MockK
     lateinit var userManager: UserManager
@@ -74,7 +70,7 @@ class InteractiveFlowSessionPasswordResetValidationManagerTest {
     var authenticationMetrics = AuthenticationMetrics(metrics.openTelemetry)
 
     @InjectMockKs
-    lateinit var manager: InteractiveFlowSessionPasswordResetValidationManager
+    lateinit var manager: PasswordResetValidationInteractiveFlowStepManager
 
     private val sessionId = UUID.randomUUID()
     private val userId = UUID.randomUUID()
@@ -91,10 +87,10 @@ class InteractiveFlowSessionPasswordResetValidationManagerTest {
 
     @BeforeEach
     fun offerTheReset() {
-        justRun { resetManager.checkOffered(flow) }
+        justRun { passwordResetManager.checkOffered(flow) }
     }
 
-    private fun reset(userId: UUID? = this.userId) = InteractiveFlowSessionPasswordReset(
+    private fun reset(userId: UUID? = this.userId) = InteractiveFlowSessionStepPasswordReset(
         sessionId = sessionId,
         login = "person@example.com",
         userId = userId,
@@ -124,14 +120,14 @@ class InteractiveFlowSessionPasswordResetValidationManagerTest {
         coEvery { validationCodeManager.findCodeForReasonsDuringSession(session, any(), true) } returns listOf(sent)
         coEvery { userManager.findByIdOrNull(userId) } returns user
         coEvery { sessionManager.setAuthenticatedUserId(session, userId) } returns authenticated
-        coJustRun { oauth2Manager.setAuthenticationDate(authenticated, passwordId = null) }
+        coJustRun { authorizationManager.setAuthenticationDate(authenticated, passwordId = null) }
         coEvery { passwordResetManager.markCodeProven(authenticated, passwordReset) } returns passwordReset
         coJustRun { validationCodeManager.revokeValidationCodes(listOf(sent)) }
 
         assertSame(authenticated, manager.validateCode(session, flow, "482913", observedRequestOf()))
 
         coVerify { userSecurityContextManager.markProven(sessionId, any()) }
-        coVerify { oauth2Manager.setAuthenticationDate(authenticated, passwordId = null) }
+        coVerify { authorizationManager.setAuthenticationDate(authenticated, passwordId = null) }
         coVerify { passwordResetManager.markCodeProven(authenticated, passwordReset) }
         coVerify { validationCodeManager.revokeValidationCodes(listOf(sent)) }
         assertEquals(

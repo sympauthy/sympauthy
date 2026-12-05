@@ -8,8 +8,8 @@ import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
-import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
+import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
+import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.validationcode.model.ValidationCodeMedia.EMAIL
 import com.sympauthy.business.validationcode.model.ValidationCodeMedia.SMS
 import io.mockk.coEvery
@@ -29,21 +29,21 @@ import java.util.*
 class ClaimsValidationInteractiveFlowStepHandlerTest {
 
     @MockK
-    lateinit var oauth2Manager: InteractiveFlowSessionOAuth2Manager
+    lateinit var authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager
 
     @MockK
-    lateinit var claimValidationManager: InteractiveAuthFlowSessionClaimValidationManager
+    lateinit var claimValidationManager: ClaimsValidationInteractiveFlowStepManager
 
     @InjectMockKs
     lateinit var handler: ClaimsValidationInteractiveFlowStepHandler
 
     private val accountId = UUID.randomUUID()
-    private val oauth2 = mockk<InteractiveFlowSessionOAuth2>()
+    private val oauth2 = mockk<InteractiveFlowSessionTypeOAuth2Authorize>()
 
     @Test
     fun `nextPageOrNull - Returns ValidateClaims for the first media a claim waits to be validated by`() = runTest {
         val session = sessionHoldingAnAccount()
-        coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
+        coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
         coEvery { claimValidationManager.listMediaToValidate(accountId, oauth2) } returns listOf(SMS, EMAIL)
 
         assertEquals(InteractiveFlowStepPage.ValidateClaims(SMS), handler.nextPageOrNull(session))
@@ -52,7 +52,7 @@ class ClaimsValidationInteractiveFlowStepHandlerTest {
     @Test
     fun `nextPageOrNull - Returns ValidateClaims for the email once it is the only media left`() = runTest {
         val session = sessionHoldingAnAccount()
-        coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
+        coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
         coEvery { claimValidationManager.listMediaToValidate(accountId, oauth2) } returns listOf(EMAIL)
 
         assertEquals(InteractiveFlowStepPage.ValidateClaims(EMAIL), handler.nextPageOrNull(session))
@@ -61,7 +61,7 @@ class ClaimsValidationInteractiveFlowStepHandlerTest {
     @Test
     fun `nextPageOrNull - Returns null once no claim waits to be validated`() = runTest {
         val session = sessionHoldingAnAccount()
-        coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
+        coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
         coEvery { claimValidationManager.listMediaToValidate(accountId, oauth2) } returns emptyList()
 
         assertNull(handler.nextPageOrNull(session))
@@ -82,7 +82,7 @@ class ClaimsValidationInteractiveFlowStepHandlerTest {
     @Test
     fun `debugInformation - Names the media a claim waits to be validated by`() = runTest {
         val session = authorizationSession()
-        coEvery { oauth2Manager.fetchOAuth2OrNull(session) } returns oauth2
+        coEvery { authorizationManager.fetchOAuth2OrNull(session) } returns oauth2
         coEvery { claimValidationManager.listMediaToValidate(accountId, oauth2) } returns listOf(EMAIL, SMS)
 
         assertEquals(
@@ -94,7 +94,7 @@ class ClaimsValidationInteractiveFlowStepHandlerTest {
     @Test
     fun `debugInformation - Names no media once nothing waits to be validated`() = runTest {
         val session = authorizationSession()
-        coEvery { oauth2Manager.fetchOAuth2OrNull(session) } returns oauth2
+        coEvery { authorizationManager.fetchOAuth2OrNull(session) } returns oauth2
         coEvery { claimValidationManager.listMediaToValidate(accountId, oauth2) } returns emptyList()
 
         assertEquals(
@@ -123,7 +123,7 @@ class ClaimsValidationInteractiveFlowStepHandlerTest {
     @Test
     fun `debugInformation - Emits the code with no value for a session carrying no OAuth2 record`() = runTest {
         val session = authorizationSession()
-        coEvery { oauth2Manager.fetchOAuth2OrNull(session) } returns null
+        coEvery { authorizationManager.fetchOAuth2OrNull(session) } returns null
 
         assertEquals(UNSET, handler.debugInformation(session))
     }
@@ -131,8 +131,8 @@ class ClaimsValidationInteractiveFlowStepHandlerTest {
     @Test
     fun `debugInformation - Emits the code with no value where the authorization cannot be read back`() = runTest {
         val session = authorizationSession()
-        coEvery { oauth2Manager.fetchOAuth2OrNull(session) } throws internalBusinessExceptionOf(
-            "mapper.interactive_flow_session_oauth2.invalid_property",
+        coEvery { authorizationManager.fetchOAuth2OrNull(session) } throws internalBusinessExceptionOf(
+            "mapper.interactive_flow_session_type_oauth2_authorize.invalid_property",
             "property" to "clientId"
         )
 
@@ -142,7 +142,7 @@ class ClaimsValidationInteractiveFlowStepHandlerTest {
     @Test
     fun `debugInformation - Emits the code with no value where the client is no longer configured`() = runTest {
         val session = authorizationSession()
-        coEvery { oauth2Manager.fetchOAuth2OrNull(session) } returns oauth2
+        coEvery { authorizationManager.fetchOAuth2OrNull(session) } returns oauth2
         coEvery { claimValidationManager.listMediaToValidate(accountId, oauth2) } throws businessExceptionOf(
             "client.invalid_client_id"
         )
@@ -152,8 +152,8 @@ class ClaimsValidationInteractiveFlowStepHandlerTest {
 
     @Test
     fun `debugInformation - Answers without reading a record for a session running another type`() = runTest {
-        // oauth2Manager is left unstubbed: reaching the assertion proves the read the fetch would have refused was
-        // never made.
+        // authorizationManager is left unstubbed: reaching the assertion proves the read the fetch would have
+        // refused was never made.
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { userId } returns accountId
             every { flowType } returns InteractiveFlowType.MFA_ENROLLMENT

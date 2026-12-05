@@ -16,8 +16,8 @@ import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.ResetPasswordPages
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
-import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
+import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
+import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.INVALID_SCOPE
 import com.sympauthy.business.validationcode.model.ValidationCodeMedia
 import com.sympauthy.config.model.EnabledUrlsConfig
@@ -46,7 +46,7 @@ class InteractiveFlowStepPageUriMapperTest {
     lateinit var sessionManager: InteractiveFlowSessionManager
 
     @MockK
-    lateinit var oauth2Manager: InteractiveFlowSessionOAuth2Manager
+    lateinit var authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager
 
     @MockK
     lateinit var authorizationCodeManager: AuthorizationCodeManager
@@ -69,7 +69,7 @@ class InteractiveFlowStepPageUriMapperTest {
         returnState = "xyz"
     )
 
-    private val oauth2 = InteractiveFlowSessionOAuth2(
+    private val oauth2 = InteractiveFlowSessionTypeOAuth2Authorize(
         sessionId = UUID.randomUUID(),
         clientId = "test-client",
         redirectUri = "https://www.example.com",
@@ -82,7 +82,7 @@ class InteractiveFlowStepPageUriMapperTest {
      */
     private fun urlsMapper() = InteractiveFlowStepPageUriMapper(
         sessionManager,
-        oauth2Manager,
+        authorizationManager,
         authorizationCodeManager,
         EnabledUrlsConfig(root = URI.create("https://auth.example.com"))
     )
@@ -189,7 +189,7 @@ class InteractiveFlowStepPageUriMapperTest {
             every { handBack } returns authorizationCodeHandBack
         }
         val authorizationCode = mockk<AuthorizationCode> { every { code } returns "authorizationCode" }
-        coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
+        coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
         coEvery { authorizationCodeManager.fetchCode(session) } returns authorizationCode
 
         val result = mapper.toRedirectUri(session, mockk(), InteractiveFlowStepPage.Complete)
@@ -243,7 +243,7 @@ class InteractiveFlowStepPageUriMapperTest {
         val session = mockk<CancelledInteractiveFlowSession> {
             every { handBack } returns authorizationCodeHandBack
         }
-        coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
+        coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
 
         val result = mapper.toRedirectUri(session, mockk(), InteractiveFlowStepPage.Cancel)
 
@@ -304,7 +304,7 @@ class InteractiveFlowStepPageUriMapperTest {
             every { handBack } returns authorizationCodeHandBack
             every { statusAtExpiry } returns null
         }
-        coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2.copy(requestError = INVALID_SCOPE)
+        coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2.copy(requestError = INVALID_SCOPE)
 
         val result = mapper.getLeaveUriOrNull(session)
 
@@ -317,7 +317,7 @@ class InteractiveFlowStepPageUriMapperTest {
             every { handBack } returns authorizationCodeHandBack
             every { statusAtExpiry } returns null
         }
-        coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
+        coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
 
         val result = mapper.getLeaveUriOrNull(session)
 
@@ -331,7 +331,7 @@ class InteractiveFlowStepPageUriMapperTest {
                 every { handBack } returns authorizationCodeHandBack
                 every { statusAtExpiry } returns InteractiveFlowSessionStatus.EXPIRED
             }
-            coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2.copy(requestError = INVALID_SCOPE)
+            coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2.copy(requestError = INVALID_SCOPE)
 
             val result = mapper.getLeaveUriOrNull(session)
 

@@ -8,7 +8,7 @@ import com.sympauthy.business.consent.model.ConsentedBy
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.flow.model.InteractiveFlowSession
-import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
+import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.grant.mapper.GrantMapper
 import com.sympauthy.business.grant.model.Grant
 import com.sympauthy.business.grant.model.GrantOpenedForResult
@@ -125,7 +125,7 @@ class GrantManagerTest {
         every { this@mockk.startedBy } returns startedBy
     }
 
-    private fun oauth2(sessionId: UUID) = InteractiveFlowSessionOAuth2(
+    private fun oauth2(sessionId: UUID) = InteractiveFlowSessionTypeOAuth2Authorize(
         sessionId = sessionId,
         clientId = "client",
         redirectUri = "https://client.example.com/callback",
@@ -143,7 +143,7 @@ class GrantManagerTest {
         val userId = UUID.randomUUID()
         val sessionId = UUID.randomUUID()
         val authenticationDate = LocalDateTime.now().minusMinutes(5)
-        val oauth2 = InteractiveFlowSessionOAuth2(
+        val oauth2 = InteractiveFlowSessionTypeOAuth2Authorize(
             sessionId = sessionId,
             clientId = "client",
             redirectUri = "https://client.example.com/callback",

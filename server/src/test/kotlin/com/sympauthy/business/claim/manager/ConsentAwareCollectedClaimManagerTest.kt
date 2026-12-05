@@ -14,8 +14,8 @@ import com.sympauthy.business.client.model.Client
 import com.sympauthy.business.flow.model.CompletedInteractiveFlowSession
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
-import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
+import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
+import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.user.model.User
 import io.mockk.coEvery
 import io.mockk.every
@@ -45,7 +45,7 @@ class ConsentAwareCollectedClaimManagerTest {
     lateinit var collectedClaimManager: CollectedClaimManager
 
     @MockK
-    lateinit var oauth2Manager: InteractiveFlowSessionOAuth2Manager
+    lateinit var authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager
 
     @SpyK
     var claimAclManager = ClaimAclManager()
@@ -83,7 +83,7 @@ class ConsentAwareCollectedClaimManagerTest {
         const val AUDIENCE = "test-audience"
     }
 
-    private fun oauth2(consentedScopes: List<String>?) = InteractiveFlowSessionOAuth2(
+    private fun oauth2(consentedScopes: List<String>?) = InteractiveFlowSessionTypeOAuth2Authorize(
         sessionId = UUID.randomUUID(),
         clientId = "test-client",
         redirectUri = "https://example.com/callback",
@@ -509,8 +509,8 @@ class ConsentAwareCollectedClaimManagerTest {
             every { this@mockk.userId } returns userId
         }
         val oauth2 = oauth2(consentedScopes = consentedScopes)
-        coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
-        coEvery { oauth2Manager.getClient(oauth2) } returns client
+        coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
+        coEvery { authorizationManager.getClient(oauth2) } returns client
 
         coEvery {
             manager.findByUserIdAndCollectedInFlow(userId, client, consentedScopes)
@@ -528,7 +528,7 @@ class ConsentAwareCollectedClaimManagerTest {
             val session = mockk<OnGoingInteractiveFlowSession> {
                 every { userId } returns UUID.randomUUID()
             }
-            coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2(consentedScopes = null)
+            coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2(consentedScopes = null)
 
             val result = manager.findBySession(session)
 
@@ -545,8 +545,8 @@ class ConsentAwareCollectedClaimManagerTest {
             every { this@mockk.userId } returns userId
         }
         val oauth2 = oauth2(consentedScopes = consentedScopes)
-        coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
-        coEvery { oauth2Manager.getClient(oauth2) } returns client
+        coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
+        coEvery { authorizationManager.getClient(oauth2) } returns client
 
         coEvery {
             manager.findByUserIdAndCollectedInFlow(userId, client, consentedScopes)

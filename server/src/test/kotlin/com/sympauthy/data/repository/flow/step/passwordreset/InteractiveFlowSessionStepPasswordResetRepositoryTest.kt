@@ -1,9 +1,9 @@
-package com.sympauthy.data.repository
+package com.sympauthy.data.repository.flow.step.passwordreset
 
 import com.sympauthy.data.BASE_DATE
 import com.sympauthy.data.Database
 import com.sympauthy.data.RepositoryFixture
-import com.sympauthy.data.model.InteractiveFlowSessionPasswordResetEntity
+import com.sympauthy.data.model.flow.step.passwordreset.InteractiveFlowSessionStepPasswordResetEntity
 import com.sympauthy.data.withFixture
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -17,13 +17,13 @@ import java.util.*
  * The progress of a password reset, keyed by the session it hangs off, whose new password is stored as empty
  * binary columns until it is chosen.
  */
-class InteractiveFlowSessionPasswordResetRepositoryTest {
+class InteractiveFlowSessionStepPasswordResetRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
     fun `save - Stores a reset no password was chosen for yet as empty binary columns`(database: Database) =
         withFixture(database) {
-            val records = repository<InteractiveFlowSessionPasswordResetRepository>()
+            val records = repository<InteractiveFlowSessionStepPasswordResetRepository>()
             val session = newSession()
 
             saveRecord(session.id!!, userId = null)
@@ -42,13 +42,13 @@ class InteractiveFlowSessionPasswordResetRepositoryTest {
     @EnumSource(Database::class)
     fun `update - Round-trips the code proven and the password chosen`(database: Database) =
         withFixture(database) {
-            val records = repository<InteractiveFlowSessionPasswordResetRepository>()
+            val records = repository<InteractiveFlowSessionStepPasswordResetRepository>()
             val session = newSession()
             val userId = newUser()
             saveRecord(session.id!!, userId = userId)
 
             records.update(
-                InteractiveFlowSessionPasswordResetEntity(
+                InteractiveFlowSessionStepPasswordResetEntity(
                     sessionId = session.id!!,
                     login = "person@example.com",
                     userId = userId,
@@ -71,7 +71,7 @@ class InteractiveFlowSessionPasswordResetRepositoryTest {
     @ParameterizedTest
     @EnumSource(Database::class)
     fun `deleteBySessionIdIn - Removes the records and counts them`(database: Database) = withFixture(database) {
-        val records = repository<InteractiveFlowSessionPasswordResetRepository>()
+        val records = repository<InteractiveFlowSessionStepPasswordResetRepository>()
         val deleted = newSession()
         val kept = newSession()
         saveRecord(deleted.id!!, userId = null)
@@ -84,9 +84,9 @@ class InteractiveFlowSessionPasswordResetRepositoryTest {
     }
 
     private suspend fun RepositoryFixture.saveRecord(sessionId: UUID, userId: UUID?) {
-        val records = repository<InteractiveFlowSessionPasswordResetRepository>()
+        val records = repository<InteractiveFlowSessionStepPasswordResetRepository>()
         records.save(
-            InteractiveFlowSessionPasswordResetEntity(
+            InteractiveFlowSessionStepPasswordResetEntity(
                 sessionId = sessionId,
                 login = "person@example.com",
                 userId = userId,

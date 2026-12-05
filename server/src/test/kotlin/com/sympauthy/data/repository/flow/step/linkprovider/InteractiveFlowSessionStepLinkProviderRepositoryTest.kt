@@ -1,8 +1,8 @@
-package com.sympauthy.data.repository
+package com.sympauthy.data.repository.flow.step.linkprovider
 
 import com.sympauthy.data.Database
 import com.sympauthy.data.RepositoryFixture
-import com.sympauthy.data.model.InteractiveFlowSessionLinkProviderEntity
+import com.sympauthy.data.model.flow.step.linkprovider.InteractiveFlowSessionStepLinkProviderEntity
 import com.sympauthy.data.withFixture
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -12,14 +12,14 @@ import org.junit.jupiter.params.provider.EnumSource
 import java.util.*
 
 /** The provider a session was opened to link, keyed by the session it hangs off. */
-class InteractiveFlowSessionLinkProviderRepositoryTest {
+class InteractiveFlowSessionStepLinkProviderRepositoryTest {
 
     private val providerId = "interactive-flow-session-link-provider-repository-test-provider"
 
     @ParameterizedTest
     @EnumSource(Database::class)
     fun `save - Carries the assigned key and round-trips the row`(database: Database) = withFixture(database) {
-        val records = repository<InteractiveFlowSessionLinkProviderRepository>()
+        val records = repository<InteractiveFlowSessionStepLinkProviderRepository>()
         val session = newSession()
 
         saveRecord(session.id!!, subject = "subject")
@@ -34,7 +34,7 @@ class InteractiveFlowSessionLinkProviderRepositoryTest {
     @ParameterizedTest
     @EnumSource(Database::class)
     fun `findBySessionId - Finds the record of the session`(database: Database) = withFixture(database) {
-        val records = repository<InteractiveFlowSessionLinkProviderRepository>()
+        val records = repository<InteractiveFlowSessionStepLinkProviderRepository>()
         val session = newSession()
         val other = newSession()
         saveRecord(session.id!!)
@@ -46,7 +46,7 @@ class InteractiveFlowSessionLinkProviderRepositoryTest {
     @ParameterizedTest
     @EnumSource(Database::class)
     fun `deleteBySessionIdIn - Removes the records and counts them`(database: Database) = withFixture(database) {
-        val records = repository<InteractiveFlowSessionLinkProviderRepository>()
+        val records = repository<InteractiveFlowSessionStepLinkProviderRepository>()
         val deleted = newSession()
         val kept = newSession()
         saveRecord(deleted.id!!)
@@ -60,9 +60,13 @@ class InteractiveFlowSessionLinkProviderRepositoryTest {
     }
 
     private suspend fun RepositoryFixture.saveRecord(sessionId: UUID, subject: String? = null) {
-        val records = repository<InteractiveFlowSessionLinkProviderRepository>()
+        val records = repository<InteractiveFlowSessionStepLinkProviderRepository>()
         records.save(
-            InteractiveFlowSessionLinkProviderEntity(sessionId = sessionId, providerId = providerId, subject = subject)
+            InteractiveFlowSessionStepLinkProviderEntity(
+                sessionId = sessionId,
+                providerId = providerId,
+                subject = subject
+            )
         )
         deleteOnEnd { records.deleteBySessionIdIn(listOf(sessionId)) }
     }

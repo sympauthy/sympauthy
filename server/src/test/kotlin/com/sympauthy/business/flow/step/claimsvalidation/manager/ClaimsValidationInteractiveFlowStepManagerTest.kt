@@ -11,8 +11,8 @@ import com.sympauthy.business.client.model.Client
 import com.sympauthy.business.exception.coAssertThrowsBusinessException
 import com.sympauthy.business.flow.mfa.manager.InteractiveFlowSessionMfaManager
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
-import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
+import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
+import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.user.model.User
 import com.sympauthy.business.validationcode.manager.ValidationCodeManager
 import com.sympauthy.business.validationcode.model.ValidationCode
@@ -37,7 +37,7 @@ import org.junit.jupiter.api.extension.ExtendWith
 import java.util.*
 
 @ExtendWith(MockKExtension::class)
-class InteractiveAuthFlowSessionClaimValidationManagerTest {
+class ClaimsValidationInteractiveFlowStepManagerTest {
 
     @MockK
     lateinit var claimManager: ClaimManager
@@ -49,7 +49,7 @@ class InteractiveAuthFlowSessionClaimValidationManagerTest {
     lateinit var consentAwareCollectedClaimManager: ConsentAwareCollectedClaimManager
 
     @MockK
-    lateinit var oauth2Manager: InteractiveFlowSessionOAuth2Manager
+    lateinit var authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager
 
     @MockK
     lateinit var validationCodeManager: ValidationCodeManager
@@ -62,7 +62,7 @@ class InteractiveAuthFlowSessionClaimValidationManagerTest {
 
     @SpyK
     @InjectMockKs
-    lateinit var manager: InteractiveAuthFlowSessionClaimValidationManager
+    lateinit var manager: ClaimsValidationInteractiveFlowStepManager
 
     @Test
     fun `getUnfilteredReasonsToSendValidationCode - Verify a collected email that is not verified`() {
@@ -309,7 +309,7 @@ class InteractiveAuthFlowSessionClaimValidationManagerTest {
         val result = manager.getOrSendValidationCode(session = session, user = mockk(), media = EMAIL)
 
         assertNull(result)
-        coVerify(exactly = 0) { oauth2Manager.fetchOAuth2(any()) }
+        coVerify(exactly = 0) { authorizationManager.fetchOAuth2(any()) }
         coVerify(exactly = 0) { validationCodeManager.queueRequiredValidationCodes(any(), any(), any(), any()) }
     }
 
@@ -353,7 +353,7 @@ class InteractiveAuthFlowSessionClaimValidationManagerTest {
 
         assertEquals(false, result.resent)
         assertNull(result.validationCode)
-        coVerify(exactly = 0) { oauth2Manager.fetchOAuth2(any()) }
+        coVerify(exactly = 0) { authorizationManager.fetchOAuth2(any()) }
     }
 
     @Test
@@ -368,7 +368,7 @@ class InteractiveAuthFlowSessionClaimValidationManagerTest {
 
         assertEquals(false, result.resent)
         assertSame(existingCode, result.validationCode)
-        coVerify(exactly = 0) { oauth2Manager.fetchOAuth2(any()) }
+        coVerify(exactly = 0) { authorizationManager.fetchOAuth2(any()) }
     }
 
     @Test
@@ -598,22 +598,22 @@ class InteractiveAuthFlowSessionClaimValidationManagerTest {
         collectedClaims: List<CollectedClaim>
     ) {
         val oauth2 = oauth2()
-        coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
+        coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
         stubCollectedClaims(oauth2, userId, collectedClaims)
     }
 
     private fun stubCollectedClaims(
-        oauth2: InteractiveFlowSessionOAuth2,
+        oauth2: InteractiveFlowSessionTypeOAuth2Authorize,
         userId: UUID,
         collectedClaims: List<CollectedClaim>
     ) {
-        coEvery { oauth2Manager.getClient(oauth2) } returns client
+        coEvery { authorizationManager.getClient(oauth2) } returns client
         coEvery {
             consentAwareCollectedClaimManager.findByUserIdAndCollectedInFlow(userId, client, emptyList())
         } returns collectedClaims
     }
 
-    private fun oauth2() = mockk<InteractiveFlowSessionOAuth2> {
+    private fun oauth2() = mockk<InteractiveFlowSessionTypeOAuth2Authorize> {
         every { consentedScopes } returns emptyList()
     }
 

@@ -4,7 +4,7 @@ import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.step.passwordreset.model.InteractiveFlowSessionPasswordReset
+import com.sympauthy.business.flow.step.passwordreset.model.InteractiveFlowSessionStepPasswordReset
 import io.mockk.coEvery
 import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK
@@ -23,7 +23,7 @@ import java.util.*
 class PasswordResetInteractiveFlowStepHandlerTest {
 
     @MockK
-    lateinit var passwordResetManager: InteractiveFlowSessionPasswordResetManager
+    lateinit var passwordResetManager: PasswordResetInteractiveFlowStepManager
 
     @InjectMockKs
     lateinit var handler: PasswordResetInteractiveFlowStepHandler
@@ -32,7 +32,7 @@ class PasswordResetInteractiveFlowStepHandlerTest {
     private val userId = UUID.randomUUID()
     private val requestedDate = LocalDateTime.of(2026, 11, 15, 9, 50)
 
-    private fun reset(userId: UUID? = this.userId) = InteractiveFlowSessionPasswordReset(
+    private fun reset(userId: UUID? = this.userId) = InteractiveFlowSessionStepPasswordReset(
         sessionId = UUID.randomUUID(),
         login = "person@example.com",
         userId = userId,

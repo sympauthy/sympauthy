@@ -9,9 +9,8 @@ import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
-import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
+import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
+import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.invitation.manager.InvitationManager
 import com.sympauthy.business.invitation.model.LockedClaim
 import com.sympauthy.business.password.manager.PasswordManager
@@ -50,13 +49,13 @@ import java.util.Optional
 import java.util.UUID
 
 @ExtendWith(MockKExtension::class)
-class InteractiveFlowSessionSignUpManagerTest {
+class SignUpInteractiveFlowStepManagerTest {
 
     @MockK
     lateinit var sessionManager: InteractiveFlowSessionManager
 
     @MockK
-    lateinit var oauth2Manager: InteractiveFlowSessionOAuth2Manager
+    lateinit var authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager
 
     @MockK(relaxed = true)
     lateinit var userSecurityContextManager: UserSecurityContextManager
@@ -74,9 +73,6 @@ class InteractiveFlowSessionSignUpManagerTest {
     lateinit var passwordManager: PasswordManager
 
     @MockK
-    lateinit var interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager
-
-    @MockK
     lateinit var userManager: UserManager
 
     @MockK
@@ -87,20 +83,19 @@ class InteractiveFlowSessionSignUpManagerTest {
     @SpyK
     var authenticationMetrics = AuthenticationMetrics(metrics.openTelemetry)
 
-    lateinit var manager: InteractiveFlowSessionSignUpManager
+    lateinit var manager: SignUpInteractiveFlowStepManager
 
     @BeforeEach
     fun createManager() {
         manager = spyk(
-            InteractiveFlowSessionSignUpManager(
+            SignUpInteractiveFlowStepManager(
                 sessionManager = sessionManager,
-                oauth2Manager = oauth2Manager,
+                authorizationManager = authorizationManager,
                 userSecurityContextManager = userSecurityContextManager,
                 claimManager = claimManager,
                 collectedClaimManager = collectedClaimManager,
                 invitationManager = invitationManager,
                 passwordManager = passwordManager,
-                interactiveAuthFlowSessionManager = interactiveAuthFlowSessionManager,
                 userManager = userManager,
                 uncheckedAuthConfig = uncheckedAuthConfig,
                 authenticationMetrics = authenticationMetrics
@@ -178,7 +173,7 @@ class InteractiveFlowSessionSignUpManagerTest {
 
             assertEquals("flow.password.sign_up.disabled", exception.detailsId)
             assertFalse(exception.recoverable)
-            coVerify(exactly = 0) { oauth2Manager.fetchOAuth2(any()) }
+            coVerify(exactly = 0) { authorizationManager.fetchOAuth2(any()) }
             coVerify(exactly = 0) { userManager.createUser(any()) }
             coVerify(exactly = 0) { passwordManager.createPassword(any(), any()) }
         }
@@ -343,11 +338,11 @@ class InteractiveFlowSessionSignUpManagerTest {
         runTest {
             val session = mockk<OnGoingInteractiveFlowSession>()
             val email = claimOf("email")
-            val oauth2 = mockk<InteractiveFlowSessionOAuth2>()
-            coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
-            coEvery { interactiveAuthFlowSessionManager.checkSignUpAllowed(oauth2, true) } returns Unit
+            val oauth2 = mockk<InteractiveFlowSessionTypeOAuth2Authorize>()
+            coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
+            coEvery { authorizationManager.checkSignUpAllowed(oauth2, true) } returns Unit
             every { claimManager.listIdentifierClaims() } returns listOf(email)
-            coEvery { interactiveAuthFlowSessionManager.listLockedClaims(session, listOf(email)) } returns emptyList()
+            coEvery { authorizationManager.listLockedClaims(session, listOf(email)) } returns emptyList()
 
             val exception = assertThrows<BusinessException> {
                 manager.createAccountWithClaimsAndPassword(
@@ -366,11 +361,11 @@ class InteractiveFlowSessionSignUpManagerTest {
         runTest {
             val session = mockk<OnGoingInteractiveFlowSession>()
             val email = claimOf("email")
-            val oauth2 = mockk<InteractiveFlowSessionOAuth2>()
-            coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
-            coEvery { interactiveAuthFlowSessionManager.checkSignUpAllowed(oauth2, true) } returns Unit
+            val oauth2 = mockk<InteractiveFlowSessionTypeOAuth2Authorize>()
+            coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
+            coEvery { authorizationManager.checkSignUpAllowed(oauth2, true) } returns Unit
             every { claimManager.listIdentifierClaims() } returns listOf(email)
-            coEvery { interactiveAuthFlowSessionManager.listLockedClaims(session, listOf(email)) } returns emptyList()
+            coEvery { authorizationManager.listLockedClaims(session, listOf(email)) } returns emptyList()
             coEvery {
                 passwordManager.hashPassword(
                     null,
@@ -402,13 +397,13 @@ class InteractiveFlowSessionSignUpManagerTest {
         val email = claimOf("email")
         val updates = listOf(CollectedClaimUpdate(email, Optional.of("a@example.com")))
         val offered = mapOf("email" to "\"a@example.com\"")
-        val oauth2 = mockk<InteractiveFlowSessionOAuth2> { every { invitationId } returns null }
+        val oauth2 = mockk<InteractiveFlowSessionTypeOAuth2Authorize> { every { invitationId } returns null }
         val hashed = HashedPassword(salt = byteArrayOf(1), hash = byteArrayOf(2))
         every { session.id } returns sessionId
-        coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
-        coEvery { interactiveAuthFlowSessionManager.checkSignUpAllowed(oauth2, true) } returns Unit
+        coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
+        coEvery { authorizationManager.checkSignUpAllowed(oauth2, true) } returns Unit
         every { claimManager.listIdentifierClaims() } returns listOf(email)
-        coEvery { interactiveAuthFlowSessionManager.listLockedClaims(session, listOf(email)) } returns emptyList()
+        coEvery { authorizationManager.listLockedClaims(session, listOf(email)) } returns emptyList()
         coEvery { passwordManager.hashPassword(password, any(), any()) } returns hashed
         every { collectedClaimManager.getIdentifierFoldedValuesIn(updates) } returns offered
         coEvery { userManager.findTakenIdentifierOrNull(null, listOf("email"), emptyMap()) } returns null
@@ -437,13 +432,13 @@ class InteractiveFlowSessionSignUpManagerTest {
         val locked = LockedClaim(claim = email, value = "jane@enterprise.com")
         val lockedUpdates = listOf(CollectedClaimUpdate(email, Optional.of<Any>("jane@enterprise.com")))
         val offered = mapOf("email" to "jane@enterprise.com")
-        val oauth2 = mockk<InteractiveFlowSessionOAuth2> { every { invitationId } returns null }
+        val oauth2 = mockk<InteractiveFlowSessionTypeOAuth2Authorize> { every { invitationId } returns null }
         val hashed = HashedPassword(salt = byteArrayOf(1), hash = byteArrayOf(2))
         every { session.id } returns sessionId
-        coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
-        coEvery { interactiveAuthFlowSessionManager.checkSignUpAllowed(oauth2, true) } returns Unit
+        coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
+        coEvery { authorizationManager.checkSignUpAllowed(oauth2, true) } returns Unit
         every { claimManager.listIdentifierClaims() } returns listOf(email)
-        coEvery { interactiveAuthFlowSessionManager.listLockedClaims(session, listOf(email)) } returns listOf(locked)
+        coEvery { authorizationManager.listLockedClaims(session, listOf(email)) } returns listOf(locked)
         coEvery { passwordManager.hashPassword(password, any(), any()) } returns hashed
         every { collectedClaimManager.getIdentifierFoldedValuesIn(lockedUpdates) } returns offered
         coEvery { userManager.findTakenIdentifierOrNull(null, listOf("email"), offered) } returns null

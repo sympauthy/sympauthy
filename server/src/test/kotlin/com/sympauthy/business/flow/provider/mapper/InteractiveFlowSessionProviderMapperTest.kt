@@ -1,6 +1,6 @@
 package com.sympauthy.business.flow.provider.mapper
 
-import com.sympauthy.data.model.InteractiveFlowSessionProviderEntity
+import com.sympauthy.data.model.flow.provider.InteractiveFlowSessionProviderEntity
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import java.util.*

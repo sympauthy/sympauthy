@@ -1,4 +1,4 @@
-package com.sympauthy.data.repository
+package com.sympauthy.data.repository.flow
 
 import com.sympauthy.data.BASE_DATE
 import com.sympauthy.data.Database

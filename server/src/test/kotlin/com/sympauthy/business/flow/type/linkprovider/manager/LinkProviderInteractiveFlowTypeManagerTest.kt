@@ -8,10 +8,10 @@ import com.sympauthy.business.flow.model.InteractiveFlowRedirectType
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.step.confirm.manager.InteractiveFlowSessionConfirmManager
+import com.sympauthy.business.flow.step.confirm.manager.ConfirmInteractiveFlowStepManager
 import com.sympauthy.business.flow.step.confirm.model.ConfirmActionType
-import com.sympauthy.business.flow.step.linkprovider.manager.InteractiveFlowSessionLinkProviderManager
-import com.sympauthy.business.flow.step.reauthentication.manager.InteractiveFlowSessionReauthenticationManager
+import com.sympauthy.business.flow.step.linkprovider.manager.LinkProviderInteractiveFlowStepManager
+import com.sympauthy.business.flow.step.reauthentication.manager.ReauthenticationInteractiveFlowStepManager
 import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.business.user.model.User
 import com.sympauthy.business.user.model.UserStatus
@@ -38,13 +38,13 @@ class LinkProviderInteractiveFlowTypeManagerTest {
     lateinit var sessionManager: InteractiveFlowSessionManager
 
     @MockK
-    lateinit var confirmManager: InteractiveFlowSessionConfirmManager
+    lateinit var confirmManager: ConfirmInteractiveFlowStepManager
 
     @MockK
-    lateinit var reauthenticationManager: InteractiveFlowSessionReauthenticationManager
+    lateinit var reauthenticationManager: ReauthenticationInteractiveFlowStepManager
 
     @MockK
-    lateinit var linkProviderManager: InteractiveFlowSessionLinkProviderManager
+    lateinit var linkProviderManager: LinkProviderInteractiveFlowStepManager
 
     @MockK
     lateinit var userManager: UserManager

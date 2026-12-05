@@ -9,10 +9,9 @@ import com.sympauthy.business.claim.model.OpenIdConnectClaimId
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.step.linkprovider.manager.InteractiveFlowSessionLinkProviderManager
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
-import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
+import com.sympauthy.business.flow.step.linkprovider.manager.LinkProviderInteractiveFlowStepManager
+import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
+import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.invitation.manager.InvitationManager
 import com.sympauthy.business.invitation.model.LockedClaim
 import com.sympauthy.business.provider.config.model.ProviderOAuth2Config
@@ -48,13 +47,10 @@ import java.util.*
 class InteractiveAuthFlowSessionProviderEstablisherTest {
 
     @MockK
-    lateinit var oauth2Manager: InteractiveFlowSessionOAuth2Manager
+    lateinit var authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager
 
     @MockK
-    lateinit var interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager
-
-    @MockK
-    lateinit var linkProviderManager: InteractiveFlowSessionLinkProviderManager
+    lateinit var linkProviderManager: LinkProviderInteractiveFlowStepManager
 
     @MockK
     lateinit var invitationManager: InvitationManager
@@ -144,16 +140,16 @@ class InteractiveAuthFlowSessionProviderEstablisherTest {
     /** The session's invitation locking no identifier claim, as a session started without one does. */
     private fun noLockedClaim() {
         every { claimManager.listIdentifierClaims() } returns emptyList()
-        coEvery { interactiveAuthFlowSessionManager.listLockedClaims(session, emptyList()) } returns emptyList()
+        coEvery { authorizationManager.listLockedClaims(session, emptyList()) } returns emptyList()
     }
 
     /** An authorization that carries no invitation and allows signing up. */
     private fun signUpAllowed() {
-        val oauth2 = mockk<InteractiveFlowSessionOAuth2> {
+        val oauth2 = mockk<InteractiveFlowSessionTypeOAuth2Authorize> {
             every { invitationId } returns null
         }
-        coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
-        coJustRun { interactiveAuthFlowSessionManager.checkSignUpAllowed(oauth2, recoverable = false) }
+        coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
+        coJustRun { authorizationManager.checkSignUpAllowed(oauth2, recoverable = false) }
     }
 
     /** The account [newUser] created for the asserted values, with its link written provisionally. */
@@ -187,7 +183,7 @@ class InteractiveAuthFlowSessionProviderEstablisherTest {
 
             assertEquals(ProviderUserEstablishment.Gated(gated), result)
             // Signing in to an existing account is not a sign-up, and nothing is linked before it is proven.
-            coVerify(exactly = 0) { interactiveAuthFlowSessionManager.checkSignUpAllowed(any(), any()) }
+            coVerify(exactly = 0) { authorizationManager.checkSignUpAllowed(any(), any()) }
             coVerify(exactly = 0) { userManager.createUser(any()) }
             coVerify(exactly = 0) { providerClaimsManager.saveUserInfo(any(), any(), any(), any()) }
         }
@@ -279,12 +275,12 @@ class InteractiveAuthFlowSessionProviderEstablisherTest {
         noLockedClaim()
         val provider = createProvider()
         val providerUserInfo = RawProviderClaims(subject = "sub-123", email = null)
-        val oauth2 = mockk<InteractiveFlowSessionOAuth2>()
+        val oauth2 = mockk<InteractiveFlowSessionTypeOAuth2Authorize>()
 
         every { uncheckedAuthConfig.userMergingEnabled } returns false
-        coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
+        coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
         coEvery {
-            interactiveAuthFlowSessionManager.checkSignUpAllowed(oauth2, recoverable = false)
+            authorizationManager.checkSignUpAllowed(oauth2, recoverable = false)
         } throws businessExceptionOf("flow.sign_up.not_allowed")
 
         val exception = assertThrows<BusinessException> {
@@ -321,7 +317,7 @@ class InteractiveAuthFlowSessionProviderEstablisherTest {
     /** The session's invitation locking [emailClaim], the one identifier claim, at `jane@enterprise.com`. */
     private fun lockedEmail(emailClaim: EnabledClaim) {
         every { claimManager.listIdentifierClaims() } returns listOf(emailClaim)
-        coEvery { interactiveAuthFlowSessionManager.listLockedClaims(session, listOf(emailClaim)) } returns
+        coEvery { authorizationManager.listLockedClaims(session, listOf(emailClaim)) } returns
             listOf(LockedClaim(claim = emailClaim, value = "jane@enterprise.com"))
     }
 

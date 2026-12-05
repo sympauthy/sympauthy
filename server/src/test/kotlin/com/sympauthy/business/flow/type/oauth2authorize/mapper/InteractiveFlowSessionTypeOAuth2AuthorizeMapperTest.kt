@@ -5,7 +5,7 @@ import com.sympauthy.business.consent.model.ConsentedBy
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode
 import com.sympauthy.business.scope.granting.model.GrantedBy
-import com.sympauthy.data.model.InteractiveFlowSessionOAuth2Entity
+import com.sympauthy.data.model.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2AuthorizeEntity
 import io.micronaut.http.HttpStatus.INTERNAL_SERVER_ERROR
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
@@ -13,17 +13,17 @@ import org.junit.jupiter.api.assertThrows
 import java.time.LocalDateTime
 import java.util.*
 
-class InteractiveFlowSessionOAuth2MapperTest {
+class InteractiveFlowSessionTypeOAuth2AuthorizeMapperTest {
 
-    private val mapper = InteractiveFlowSessionOAuth2Mapper()
+    private val mapper = InteractiveFlowSessionTypeOAuth2AuthorizeMapper()
 
     @Test
-    fun `toInteractiveFlowSessionOAuth2 - maps all fields`() {
+    fun `toInteractiveFlowSessionTypeOAuth2Authorize - maps all fields`() {
         val sessionId = UUID.randomUUID()
         val invitationId = UUID.randomUUID()
         val consentedAt = LocalDateTime.now().minusMinutes(2)
         val grantedAt = LocalDateTime.now().minusMinutes(1)
-        val entity = InteractiveFlowSessionOAuth2Entity(
+        val entity = InteractiveFlowSessionTypeOAuth2AuthorizeEntity(
             sessionId = sessionId,
             clientId = "client",
             redirectUri = "https://client.test/callback",
@@ -43,7 +43,7 @@ class InteractiveFlowSessionOAuth2MapperTest {
             grantedBy = GrantedBy.RULE.name,
         )
 
-        val oauth2 = mapper.toInteractiveFlowSessionOAuth2(entity)
+        val oauth2 = mapper.toInteractiveFlowSessionTypeOAuth2Authorize(entity)
 
         assertEquals(sessionId, oauth2.sessionId)
         assertEquals("client", oauth2.clientId)
@@ -65,119 +65,119 @@ class InteractiveFlowSessionOAuth2MapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSessionOAuth2 - maps when both PKCE fields are null`() {
+    fun `toInteractiveFlowSessionTypeOAuth2Authorize - maps when both PKCE fields are null`() {
         val entity = entity(
             codeChallenge = null,
             codeChallengeMethod = null,
         )
 
-        val oauth2 = mapper.toInteractiveFlowSessionOAuth2(entity)
+        val oauth2 = mapper.toInteractiveFlowSessionTypeOAuth2Authorize(entity)
 
         assertNull(oauth2.codeChallenge)
         assertNull(oauth2.codeChallengeMethod)
     }
 
     @Test
-    fun `toInteractiveFlowSessionOAuth2 - throws when code challenge has no method`() {
+    fun `toInteractiveFlowSessionTypeOAuth2Authorize - throws when code challenge has no method`() {
         val entity = entity(
             codeChallenge = "challenge",
             codeChallengeMethod = null,
         )
 
         val exception = assertThrows<BusinessException> {
-            mapper.toInteractiveFlowSessionOAuth2(entity)
+            mapper.toInteractiveFlowSessionTypeOAuth2Authorize(entity)
         }
-        assertEquals("mapper.interactive_flow_session_oauth2.invalid_property", exception.detailsId)
+        assertEquals("mapper.interactive_flow_session_type_oauth2_authorize.invalid_property", exception.detailsId)
         assertEquals(INTERNAL_SERVER_ERROR, exception.recommendedStatus)
     }
 
     @Test
-    fun `toInteractiveFlowSessionOAuth2 - throws when method has no code challenge`() {
+    fun `toInteractiveFlowSessionTypeOAuth2Authorize - throws when method has no code challenge`() {
         val entity = entity(
             codeChallenge = null,
             codeChallengeMethod = CodeChallengeMethod.S256.value,
         )
 
         val exception = assertThrows<BusinessException> {
-            mapper.toInteractiveFlowSessionOAuth2(entity)
+            mapper.toInteractiveFlowSessionTypeOAuth2Authorize(entity)
         }
-        assertEquals("mapper.interactive_flow_session_oauth2.invalid_property", exception.detailsId)
+        assertEquals("mapper.interactive_flow_session_type_oauth2_authorize.invalid_property", exception.detailsId)
         assertEquals(INTERNAL_SERVER_ERROR, exception.recommendedStatus)
     }
 
     @Test
-    fun `toInteractiveFlowSessionOAuth2 - throws when method is unknown`() {
+    fun `toInteractiveFlowSessionTypeOAuth2Authorize - throws when method is unknown`() {
         val entity = entity(
             codeChallenge = "challenge",
             codeChallengeMethod = "plain",
         )
 
         val exception = assertThrows<BusinessException> {
-            mapper.toInteractiveFlowSessionOAuth2(entity)
+            mapper.toInteractiveFlowSessionTypeOAuth2Authorize(entity)
         }
-        assertEquals("mapper.interactive_flow_session_oauth2.invalid_property", exception.detailsId)
+        assertEquals("mapper.interactive_flow_session_type_oauth2_authorize.invalid_property", exception.detailsId)
         assertEquals(INTERNAL_SERVER_ERROR, exception.recommendedStatus)
     }
 
     @Test
-    fun `toInteractiveFlowSessionOAuth2 - throws when clientId is null`() {
+    fun `toInteractiveFlowSessionTypeOAuth2Authorize - throws when clientId is null`() {
         val entity = entity(clientId = null)
 
         val exception = assertThrows<BusinessException> {
-            mapper.toInteractiveFlowSessionOAuth2(entity)
+            mapper.toInteractiveFlowSessionTypeOAuth2Authorize(entity)
         }
-        assertEquals("mapper.interactive_flow_session_oauth2.invalid_property", exception.detailsId)
+        assertEquals("mapper.interactive_flow_session_type_oauth2_authorize.invalid_property", exception.detailsId)
         assertEquals(INTERNAL_SERVER_ERROR, exception.recommendedStatus)
     }
 
     @Test
-    fun `toInteractiveFlowSessionOAuth2 - throws when redirectUri is null`() {
+    fun `toInteractiveFlowSessionTypeOAuth2Authorize - throws when redirectUri is null`() {
         val entity = entity(redirectUri = null)
 
         val exception = assertThrows<BusinessException> {
-            mapper.toInteractiveFlowSessionOAuth2(entity)
+            mapper.toInteractiveFlowSessionTypeOAuth2Authorize(entity)
         }
-        assertEquals("mapper.interactive_flow_session_oauth2.invalid_property", exception.detailsId)
+        assertEquals("mapper.interactive_flow_session_type_oauth2_authorize.invalid_property", exception.detailsId)
         assertEquals(INTERNAL_SERVER_ERROR, exception.recommendedStatus)
     }
 
     @Test
-    fun `toInteractiveFlowSessionOAuth2 - throws when consentedBy is unknown`() {
+    fun `toInteractiveFlowSessionTypeOAuth2Authorize - throws when consentedBy is unknown`() {
         val entity = entity(consentedBy = "UNKNOWN")
 
         val exception = assertThrows<BusinessException> {
-            mapper.toInteractiveFlowSessionOAuth2(entity)
+            mapper.toInteractiveFlowSessionTypeOAuth2Authorize(entity)
         }
-        assertEquals("mapper.interactive_flow_session_oauth2.invalid_property", exception.detailsId)
+        assertEquals("mapper.interactive_flow_session_type_oauth2_authorize.invalid_property", exception.detailsId)
         assertEquals(INTERNAL_SERVER_ERROR, exception.recommendedStatus)
     }
 
     @Test
-    fun `toInteractiveFlowSessionOAuth2 - throws when grantedBy is unknown`() {
+    fun `toInteractiveFlowSessionTypeOAuth2Authorize - throws when grantedBy is unknown`() {
         val entity = entity(grantedBy = "UNKNOWN")
 
         val exception = assertThrows<BusinessException> {
-            mapper.toInteractiveFlowSessionOAuth2(entity)
+            mapper.toInteractiveFlowSessionTypeOAuth2Authorize(entity)
         }
-        assertEquals("mapper.interactive_flow_session_oauth2.invalid_property", exception.detailsId)
+        assertEquals("mapper.interactive_flow_session_type_oauth2_authorize.invalid_property", exception.detailsId)
         assertEquals(INTERNAL_SERVER_ERROR, exception.recommendedStatus)
     }
 
     @Test
-    fun `toInteractiveFlowSessionOAuth2 - maps the error recorded for a refused request`() {
-        val result = mapper.toInteractiveFlowSessionOAuth2(entity(requestError = "invalid_scope"))
+    fun `toInteractiveFlowSessionTypeOAuth2Authorize - maps the error recorded for a refused request`() {
+        val result = mapper.toInteractiveFlowSessionTypeOAuth2Authorize(entity(requestError = "invalid_scope"))
 
         assertEquals(OAuth2ErrorCode.INVALID_SCOPE, result.requestError)
     }
 
     @Test
-    fun `toInteractiveFlowSessionOAuth2 - throws when the recorded request error is unknown`() {
+    fun `toInteractiveFlowSessionTypeOAuth2Authorize - throws when the recorded request error is unknown`() {
         val entity = entity(requestError = "not_an_error")
 
         val exception = assertThrows<BusinessException> {
-            mapper.toInteractiveFlowSessionOAuth2(entity)
+            mapper.toInteractiveFlowSessionTypeOAuth2Authorize(entity)
         }
-        assertEquals("mapper.interactive_flow_session_oauth2.invalid_property", exception.detailsId)
+        assertEquals("mapper.interactive_flow_session_type_oauth2_authorize.invalid_property", exception.detailsId)
         assertEquals(mapOf("property" to "requestError"), exception.values)
     }
 
@@ -191,8 +191,8 @@ class InteractiveFlowSessionOAuth2MapperTest {
         codeChallenge: String? = null,
         codeChallengeMethod: String? = null,
         requestError: String? = null,
-    ): InteractiveFlowSessionOAuth2Entity {
-        return InteractiveFlowSessionOAuth2Entity(
+    ): InteractiveFlowSessionTypeOAuth2AuthorizeEntity {
+        return InteractiveFlowSessionTypeOAuth2AuthorizeEntity(
             sessionId = sessionId,
             clientId = clientId,
             redirectUri = redirectUri,

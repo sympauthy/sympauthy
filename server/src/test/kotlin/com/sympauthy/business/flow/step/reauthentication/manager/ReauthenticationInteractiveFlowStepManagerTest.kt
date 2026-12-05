@@ -3,14 +3,14 @@ package com.sympauthy.business.flow.step.reauthentication.manager
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.step.reauthentication.mapper.InteractiveFlowSessionReauthenticationMapper
-import com.sympauthy.business.flow.step.reauthentication.model.InteractiveFlowSessionReauthentication
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
+import com.sympauthy.business.flow.step.reauthentication.mapper.InteractiveFlowSessionStepReauthenticationMapper
+import com.sympauthy.business.flow.step.reauthentication.model.InteractiveFlowSessionStepReauthentication
+import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
 import com.sympauthy.business.securitycontext.manager.UserSecurityContextManager
 import com.sympauthy.business.user.model.User
-import com.sympauthy.data.model.InteractiveFlowSessionReauthenticationEntity
-import com.sympauthy.data.repository.InteractiveFlowSessionReauthenticationRepository
+import com.sympauthy.data.model.flow.step.reauthentication.InteractiveFlowSessionStepReauthenticationEntity
+import com.sympauthy.data.repository.flow.step.reauthentication.InteractiveFlowSessionStepReauthenticationRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
@@ -31,37 +31,37 @@ import org.junit.jupiter.api.extension.ExtendWith
 import java.util.*
 
 @ExtendWith(MockKExtension::class)
-class InteractiveFlowSessionReauthenticationManagerTest {
+class ReauthenticationInteractiveFlowStepManagerTest {
 
     @MockK
     lateinit var sessionManager: InteractiveFlowSessionManager
 
     @MockK
-    lateinit var oauth2Manager: InteractiveFlowSessionOAuth2Manager
+    lateinit var authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager
 
     @MockK
     lateinit var userSecurityContextManager: UserSecurityContextManager
 
     @MockK
-    lateinit var reauthenticationRepository: InteractiveFlowSessionReauthenticationRepository
+    lateinit var reauthenticationRepository: InteractiveFlowSessionStepReauthenticationRepository
 
     @MockK
-    lateinit var reauthenticationMapper: InteractiveFlowSessionReauthenticationMapper
+    lateinit var reauthenticationMapper: InteractiveFlowSessionStepReauthenticationMapper
 
     @InjectMockKs
-    lateinit var manager: InteractiveFlowSessionReauthenticationManager
+    lateinit var manager: ReauthenticationInteractiveFlowStepManager
 
     private val sessionId = UUID.randomUUID()
     private val userId = UUID.randomUUID()
     private val session = mockk<OnGoingInteractiveFlowSession> { every { id } returns sessionId }
-    private val reauthentication = InteractiveFlowSessionReauthentication(sessionId = sessionId, userId = userId)
-    private val model = mockk<InteractiveFlowSessionReauthentication>()
+    private val reauthentication = InteractiveFlowSessionStepReauthentication(sessionId = sessionId, userId = userId)
+    private val model = mockk<InteractiveFlowSessionStepReauthentication>()
 
     @Test
     fun `saveReauthentication - Names the account with no credential proven yet`() = runTest {
         val user = mockk<User> { every { id } returns userId }
         coEvery { reauthenticationRepository.save(any()) } returns mockk()
-        every { reauthenticationMapper.toInteractiveFlowSessionReauthentication(any()) } returns model
+        every { reauthenticationMapper.toInteractiveFlowSessionStepReauthentication(any()) } returns model
 
         assertSame(model, manager.saveReauthentication(session, user))
 
@@ -82,7 +82,7 @@ class InteractiveFlowSessionReauthenticationManagerTest {
         every { session.userId } returns null
         coEvery { userSecurityContextManager.markProven(sessionId, observedRequest) } just runs
         coEvery { sessionManager.setAuthenticatedUserId(session, userId) } returns authenticated
-        coEvery { oauth2Manager.setAuthenticationDate(authenticated, passwordId) } just runs
+        coEvery { authorizationManager.setAuthenticationDate(authenticated, passwordId) } just runs
         coEvery { reauthenticationRepository.update(any()) } returns mockk()
 
         assertSame(authenticated, manager.markAccountProven(session, reauthentication, passwordId, observedRequest))
@@ -90,11 +90,11 @@ class InteractiveFlowSessionReauthenticationManagerTest {
         coVerifyOrder {
             userSecurityContextManager.markProven(sessionId, observedRequest)
             sessionManager.setAuthenticatedUserId(session, userId)
-            oauth2Manager.setAuthenticationDate(authenticated, passwordId)
+            authorizationManager.setAuthenticationDate(authenticated, passwordId)
         }
         coVerify {
             reauthenticationRepository.update(
-                match<InteractiveFlowSessionReauthenticationEntity> {
+                match<InteractiveFlowSessionStepReauthenticationEntity> {
                     it.sessionId == sessionId && it.userId == userId && it.primaryCredentialProvenDate != null
                 }
             )
@@ -111,10 +111,10 @@ class InteractiveFlowSessionReauthenticationManagerTest {
         assertSame(session, manager.markAccountProven(session, reauthentication, null, observedRequest))
 
         coVerify(exactly = 0) { sessionManager.setAuthenticatedUserId(any(), any(), any()) }
-        coVerify(exactly = 0) { oauth2Manager.setAuthenticationDate(any(), any()) }
+        coVerify(exactly = 0) { authorizationManager.setAuthenticationDate(any(), any()) }
         coVerify {
             reauthenticationRepository.update(
-                match<InteractiveFlowSessionReauthenticationEntity> { it.primaryCredentialProvenDate != null }
+                match<InteractiveFlowSessionStepReauthenticationEntity> { it.primaryCredentialProvenDate != null }
             )
         }
     }
@@ -135,9 +135,9 @@ class InteractiveFlowSessionReauthenticationManagerTest {
 
     @Test
     fun `fetchReauthenticationOrNull - Maps the entity when present`() = runTest {
-        val entity = mockk<InteractiveFlowSessionReauthenticationEntity>()
+        val entity = mockk<InteractiveFlowSessionStepReauthenticationEntity>()
         coEvery { reauthenticationRepository.findBySessionId(sessionId) } returns entity
-        every { reauthenticationMapper.toInteractiveFlowSessionReauthentication(entity) } returns model
+        every { reauthenticationMapper.toInteractiveFlowSessionStepReauthentication(entity) } returns model
 
         assertSame(model, manager.fetchReauthenticationOrNull(session))
     }

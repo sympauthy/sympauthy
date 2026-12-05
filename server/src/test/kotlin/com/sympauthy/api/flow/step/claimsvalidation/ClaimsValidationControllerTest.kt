@@ -7,7 +7,7 @@ import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.step.claimsvalidation.manager.InteractiveAuthFlowSessionClaimValidationManager
+import com.sympauthy.business.flow.step.claimsvalidation.manager.ClaimsValidationInteractiveFlowStepManager
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
 import com.sympauthy.business.user.model.User
 import com.sympauthy.business.validationcode.manager.ValidationCodeManager
@@ -35,7 +35,7 @@ import java.net.URI
 class ClaimsValidationControllerTest {
 
     @MockK
-    lateinit var claimValidationManager: InteractiveAuthFlowSessionClaimValidationManager
+    lateinit var claimValidationManager: ClaimsValidationInteractiveFlowStepManager
 
     @MockK
     lateinit var validationCodeManager: ValidationCodeManager

@@ -26,7 +26,7 @@ import org.junit.jupiter.api.extension.ExtendWith
 
 @Suppress("unused")
 @ExtendWith(MockKExtension::class)
-class InteractiveFlowSessionTotpChallengeManagerTest {
+class TotpChallengeInteractiveFlowStepManagerTest {
 
     @MockK
     lateinit var totpManager: TotpManager
@@ -44,7 +44,7 @@ class InteractiveFlowSessionTotpChallengeManagerTest {
     var authenticationMetrics = AuthenticationMetrics(metrics.openTelemetry)
 
     @InjectMockKs
-    lateinit var manager: InteractiveFlowSessionTotpChallengeManager
+    lateinit var manager: TotpChallengeInteractiveFlowStepManager
 
     private val user = mockk<User>()
     private val session = mockk<OnGoingInteractiveFlowSession>()

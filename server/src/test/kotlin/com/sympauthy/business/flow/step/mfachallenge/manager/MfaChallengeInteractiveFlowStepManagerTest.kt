@@ -22,13 +22,13 @@ import org.junit.jupiter.api.extension.ExtendWith
 import java.util.*
 
 @ExtendWith(MockKExtension::class)
-class InteractiveFlowSessionMfaChallengeManagerTest {
+class MfaChallengeInteractiveFlowStepManagerTest {
 
     @MockK
     lateinit var totpManager: TotpManager
 
     @InjectMockKs
-    lateinit var manager: InteractiveFlowSessionMfaChallengeManager
+    lateinit var manager: MfaChallengeInteractiveFlowStepManager
 
     private val userId = UUID.randomUUID()
     private val user = mockk<User> { every { id } returns userId }

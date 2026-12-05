@@ -27,7 +27,7 @@ import java.util.*
 class MfaEnrollmentInteractiveFlowStepHandlerTest {
 
     @MockK
-    lateinit var enrollmentManager: InteractiveFlowSessionMfaEnrollmentManager
+    lateinit var enrollmentManager: MfaEnrollmentInteractiveFlowStepManager
 
     @MockK
     lateinit var totpManager: TotpManager

@@ -1,9 +1,9 @@
-package com.sympauthy.data.repository
+package com.sympauthy.data.repository.flow.step.confirm
 
 import com.sympauthy.data.BASE_DATE
 import com.sympauthy.data.Database
 import com.sympauthy.data.RepositoryFixture
-import com.sympauthy.data.model.InteractiveFlowSessionConfirmEntity
+import com.sympauthy.data.model.flow.step.confirm.InteractiveFlowSessionStepConfirmEntity
 import com.sympauthy.data.withFixture
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -14,7 +14,7 @@ import java.time.LocalDateTime
 import java.util.*
 
 /** The action a session asks the end-user to confirm, keyed by the session it hangs off. */
-class InteractiveFlowSessionConfirmRepositoryTest {
+class InteractiveFlowSessionStepConfirmRepositoryTest {
 
     private val action = "MFA_ENROLLMENT"
     private val clientId = "interactive-flow-session-confirm-repository-test-client"
@@ -22,7 +22,7 @@ class InteractiveFlowSessionConfirmRepositoryTest {
     @ParameterizedTest
     @EnumSource(Database::class)
     fun `save - Carries the assigned key and round-trips the row`(database: Database) = withFixture(database) {
-        val records = repository<InteractiveFlowSessionConfirmRepository>()
+        val records = repository<InteractiveFlowSessionStepConfirmRepository>()
         val session = newSession()
 
         saveRecord(session.id!!)
@@ -39,7 +39,7 @@ class InteractiveFlowSessionConfirmRepositoryTest {
     @ParameterizedTest
     @EnumSource(Database::class)
     fun `save - Round-trips a record naming no client`(database: Database) = withFixture(database) {
-        val records = repository<InteractiveFlowSessionConfirmRepository>()
+        val records = repository<InteractiveFlowSessionStepConfirmRepository>()
         val session = newSession()
 
         saveRecord(session.id!!, clientId = null)
@@ -52,7 +52,7 @@ class InteractiveFlowSessionConfirmRepositoryTest {
     @ParameterizedTest
     @EnumSource(Database::class)
     fun `save - Round-trips the confirmation date`(database: Database) = withFixture(database) {
-        val records = repository<InteractiveFlowSessionConfirmRepository>()
+        val records = repository<InteractiveFlowSessionStepConfirmRepository>()
         val session = newSession()
         val confirmedDate = BASE_DATE.plusMinutes(1)
 
@@ -64,7 +64,7 @@ class InteractiveFlowSessionConfirmRepositoryTest {
     @ParameterizedTest
     @EnumSource(Database::class)
     fun `findBySessionId - Finds the record of the session`(database: Database) = withFixture(database) {
-        val records = repository<InteractiveFlowSessionConfirmRepository>()
+        val records = repository<InteractiveFlowSessionStepConfirmRepository>()
         val session = newSession()
         val other = newSession()
         saveRecord(session.id!!)
@@ -76,7 +76,7 @@ class InteractiveFlowSessionConfirmRepositoryTest {
     @ParameterizedTest
     @EnumSource(Database::class)
     fun `deleteBySessionIdIn - Removes the records and counts them`(database: Database) = withFixture(database) {
-        val records = repository<InteractiveFlowSessionConfirmRepository>()
+        val records = repository<InteractiveFlowSessionStepConfirmRepository>()
         val deleted = newSession()
         val kept = newSession()
         saveRecord(deleted.id!!)
@@ -91,12 +91,12 @@ class InteractiveFlowSessionConfirmRepositoryTest {
 
     private suspend fun RepositoryFixture.saveRecord(
         sessionId: UUID,
-        clientId: String? = this@InteractiveFlowSessionConfirmRepositoryTest.clientId,
+        clientId: String? = this@InteractiveFlowSessionStepConfirmRepositoryTest.clientId,
         confirmedDate: LocalDateTime? = null
     ) {
-        val records = repository<InteractiveFlowSessionConfirmRepository>()
+        val records = repository<InteractiveFlowSessionStepConfirmRepository>()
         records.save(
-            InteractiveFlowSessionConfirmEntity(
+            InteractiveFlowSessionStepConfirmEntity(
                 sessionId = sessionId,
                 action = action,
                 clientId = clientId,

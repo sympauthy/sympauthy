@@ -9,7 +9,7 @@ import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.step.passwordreset.manager.InteractiveAuthFlowSessionPasswordResetManager
+import com.sympauthy.business.flow.step.passwordreset.manager.PasswordResetInteractiveFlowStepManager
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
 import com.sympauthy.security.StateAuthentication
 import io.micronaut.http.HttpRequest
@@ -33,7 +33,7 @@ class PasswordResetControllerTest {
     lateinit var claimManager: ClaimManager
 
     @MockK
-    lateinit var passwordResetFlowManager: InteractiveAuthFlowSessionPasswordResetManager
+    lateinit var passwordResetManager: PasswordResetInteractiveFlowStepManager
 
     @MockK
     lateinit var collectableClaimResourceMapper: CollectableClaimResourceMapper
@@ -46,7 +46,7 @@ class PasswordResetControllerTest {
 
     private val controller by lazy {
         PasswordResetController(
-            claimManager, passwordResetFlowManager, collectableClaimResourceMapper, pageUriMapper,
+            claimManager, passwordResetManager, collectableClaimResourceMapper, pageUriMapper,
             interactiveAuthFlowSessionControllerUtil
         )
     }
@@ -57,7 +57,7 @@ class PasswordResetControllerTest {
     private val httpRequest = mockk<HttpRequest<*>> { every { locale } returns Optional.of(Locale.FRENCH) }
 
     private inline fun <reified R : Any> givenTheStepAnswered() {
-        every { passwordResetFlowManager.checkOffered(flow) } returns Unit
+        every { passwordResetManager.checkOffered(flow) } returns Unit
         coEvery {
             interactiveAuthFlowSessionControllerUtil
                 .fetchOnGoingSessionThenRunAndRedirect<R, R>(eq("encoded-state"), any(), any(), any(), any())

@@ -5,12 +5,12 @@ import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.step.linkprovider.mapper.InteractiveFlowSessionLinkProviderMapper
-import com.sympauthy.business.flow.step.reauthentication.manager.InteractiveFlowSessionReauthenticationManager
+import com.sympauthy.business.flow.step.linkprovider.mapper.InteractiveFlowSessionStepLinkProviderMapper
+import com.sympauthy.business.flow.step.reauthentication.manager.ReauthenticationInteractiveFlowStepManager
 import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.business.user.model.User
 import com.sympauthy.business.user.model.UserStatus
-import com.sympauthy.data.repository.InteractiveFlowSessionLinkProviderRepository
+import com.sympauthy.data.repository.flow.step.linkprovider.InteractiveFlowSessionStepLinkProviderRepository
 import io.mockk.*
 import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK
@@ -25,25 +25,25 @@ import java.time.LocalDateTime
 import java.util.*
 
 @ExtendWith(MockKExtension::class)
-class InteractiveFlowSessionLinkProviderManagerTest {
+class LinkProviderInteractiveFlowStepManagerTest {
 
     @MockK
     lateinit var sessionManager: InteractiveFlowSessionManager
 
     @MockK
-    lateinit var reauthenticationManager: InteractiveFlowSessionReauthenticationManager
+    lateinit var reauthenticationManager: ReauthenticationInteractiveFlowStepManager
 
     @MockK
-    lateinit var linkProviderRepository: InteractiveFlowSessionLinkProviderRepository
+    lateinit var linkProviderRepository: InteractiveFlowSessionStepLinkProviderRepository
 
     @MockK
-    lateinit var linkProviderMapper: InteractiveFlowSessionLinkProviderMapper
+    lateinit var linkProviderMapper: InteractiveFlowSessionStepLinkProviderMapper
 
     @MockK
     lateinit var userManager: UserManager
 
     @InjectMockKs
-    lateinit var manager: InteractiveFlowSessionLinkProviderManager
+    lateinit var manager: LinkProviderInteractiveFlowStepManager
 
     @Test
     fun `insertLinkProviderGates - Puts the re-authentication then the link in front of every step`() =
@@ -63,7 +63,7 @@ class InteractiveFlowSessionLinkProviderManagerTest {
             coEvery { reauthenticationManager.saveReauthentication(gated, user) } returns mockk()
             coEvery { linkProviderRepository.findBySessionId(sessionId) } returns null
             coEvery { linkProviderRepository.save(any()) } returns mockk()
-            every { linkProviderMapper.toInteractiveFlowSessionLinkProvider(any()) } returns mockk()
+            every { linkProviderMapper.toInteractiveFlowSessionStepLinkProvider(any()) } returns mockk()
 
             assertSame(gated, manager.insertLinkProviderGates(session, user, "target-provider", "subject"))
 

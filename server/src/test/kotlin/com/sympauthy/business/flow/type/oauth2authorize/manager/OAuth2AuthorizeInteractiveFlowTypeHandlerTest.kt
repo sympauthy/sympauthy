@@ -16,7 +16,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.PreparedTerminalEffect
-import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
+import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.grant.manager.GrantManager
 import com.sympauthy.business.grant.model.Grant
 import com.sympauthy.business.invitation.manager.InvitationManager
@@ -55,7 +55,7 @@ import java.util.*
 class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
 
     @MockK
-    lateinit var oauth2Manager: InteractiveFlowSessionOAuth2Manager
+    lateinit var authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager
 
     @MockK
     lateinit var collectedClaimManager: CollectedClaimManager
@@ -114,7 +114,9 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
         coEvery { scopeGrantingManager.grantScopes(session, oauth2, emptyList()) } returns grantScopesResultOf(
             grantedScopeObjects
         )
-        coEvery { oauth2Manager.setGrantedScopes(session, grantedScopeObjects, any()) } returns oauth2AfterGranted
+        coEvery {
+            authorizationManager.setGrantedScopes(session, grantedScopeObjects, any())
+        } returns oauth2AfterGranted
         coEvery { consentManager.saveConsent(testUser, testAudience, "client-id", any()) } returns mockk()
         val grant = mockk<Grant>()
         coEvery {
@@ -125,14 +127,14 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
         val effect = assertInstanceOf(PreparedTerminalEffect.Apply::class.java, handler.prepareTerminalEffect(session))
 
         // Deciding runs outside the completion transaction, so it writes nothing of its own.
-        coVerify(exactly = 0) { oauth2Manager.setGrantedScopes(any(), any(), any()) }
+        coVerify(exactly = 0) { authorizationManager.setGrantedScopes(any(), any(), any()) }
         coVerify(exactly = 0) { consentManager.saveConsent(any(), any(), any(), any()) }
 
         effect.apply()
 
         coVerifyOrder {
             scopeGrantingManager.grantScopes(session, oauth2, emptyList())
-            oauth2Manager.setGrantedScopes(session, grantedScopeObjects, any())
+            authorizationManager.setGrantedScopes(session, grantedScopeObjects, any())
             consentManager.saveConsent(testUser, testAudience, "client-id", any())
             grantManager.createAuthorizationCodeGrant(session, oauth2AfterGranted, userId, testAudience.id)
             authorizationCodeManager.generateCode(oauth2AfterGranted, grant)
@@ -154,7 +156,9 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
             coEvery { scopeGrantingManager.grantScopes(session, oauth2, emptyList()) } returns grantScopesResultOf(
                 grantedScopeObjects
             )
-            coEvery { oauth2Manager.setGrantedScopes(session, grantedScopeObjects, any()) } returns oauth2AfterGranted
+            coEvery {
+            authorizationManager.setGrantedScopes(session, grantedScopeObjects, any())
+        } returns oauth2AfterGranted
             coEvery { passwordManager.isPasswordStored(testUser, passwordId) } returns false
 
             val effect = assertInstanceOf(
@@ -183,7 +187,9 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
         coEvery { scopeGrantingManager.grantScopes(session, oauth2, emptyList()) } returns grantScopesResultOf(
             grantedScopeObjects
         )
-        coEvery { oauth2Manager.setGrantedScopes(session, grantedScopeObjects, any()) } returns oauth2AfterGranted
+        coEvery {
+            authorizationManager.setGrantedScopes(session, grantedScopeObjects, any())
+        } returns oauth2AfterGranted
         coEvery { passwordManager.isPasswordStored(testUser, passwordId) } returns true
         coEvery { consentManager.saveConsent(testUser, testAudience, "client-id", any()) } returns mockk()
         val grant = mockk<Grant>()
@@ -216,7 +222,9 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
             coEvery { scopeGrantingManager.grantScopes(session, oauth2, emptyList()) } returns grantScopesResultOf(
                 grantedScopeObjects
             )
-            coEvery { oauth2Manager.setGrantedScopes(session, grantedScopeObjects, any()) } returns oauth2AfterGranted
+            coEvery {
+            authorizationManager.setGrantedScopes(session, grantedScopeObjects, any())
+        } returns oauth2AfterGranted
             coEvery { consentManager.saveConsent(testUser, testAudience, "client-id", any()) } returns mockk()
             val grant = mockk<Grant>()
             coEvery {
@@ -256,7 +264,9 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
         coEvery { scopeGrantingManager.grantScopes(session, oauth2, emptyList()) } returns grantScopesResultOf(
             grantedScopeObjects
         )
-        coEvery { oauth2Manager.setGrantedScopes(session, grantedScopeObjects, any()) } returns oauth2AfterGranted
+        coEvery {
+            authorizationManager.setGrantedScopes(session, grantedScopeObjects, any())
+        } returns oauth2AfterGranted
         coEvery { consentManager.saveConsent(testUser, testAudience, "client-id", any()) } returns mockk()
         val invitation = mockk<Invitation>()
         coEvery { invitationManager.findById(invitationId) } returns invitation
@@ -284,7 +294,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
 
         val fail = assertInstanceOf(PreparedTerminalEffect.Fail::class.java, result)
         assertEquals("flow.authorization_flow.complete.no_scope", fail.error.detailsId)
-        coVerify(exactly = 0) { oauth2Manager.setGrantedScopes(any(), any(), any()) }
+        coVerify(exactly = 0) { authorizationManager.setGrantedScopes(any(), any(), any()) }
         coVerify(exactly = 0) { grantManager.createAuthorizationCodeGrant(any(), any(), any(), any()) }
         coVerify(exactly = 0) { authorizationCodeManager.generateCode(any(), any()) }
     }
@@ -304,7 +314,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
         val oauth2 = stubAudienceClaims(session, userId, emptyList())
         coEvery { scopeGrantingManager.grantScopes(session, oauth2, emptyList()) } returns
             grantScopesResultOf(emptyList())
-        coEvery { oauth2Manager.setGrantedScopes(session, emptyList(), any()) } returns oauth2AfterGranted
+        coEvery { authorizationManager.setGrantedScopes(session, emptyList(), any()) } returns oauth2AfterGranted
         coEvery { consentManager.saveConsent(testUser, any(), "client-id", any()) } returns mockk()
 
         stubCodeIssuance(session, userId)
@@ -344,7 +354,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     @Test
     fun `debugInformation - Names the client, the request and the decisions taken on it`() = runTest {
         val session = oauth2SessionMock()
-        coEvery { oauth2Manager.fetchOAuth2OrNull(session) } returns oauth2Of(
+        coEvery { authorizationManager.fetchOAuth2OrNull(session) } returns oauth2Of(
             clientId = "web-app",
             requestedScopes = listOf("openid", "profile"),
             consentedScopes = listOf("openid")
@@ -366,7 +376,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     @Test
     fun `debugInformation - Describes a session holding no account from its record`() = runTest {
         val session = createOnGoingSession(userId = null)
-        coEvery { oauth2Manager.fetchOAuth2OrNull(session) } returns oauth2Of(clientId = "web-app")
+        coEvery { authorizationManager.fetchOAuth2OrNull(session) } returns oauth2Of(clientId = "web-app")
 
         val information = handler.debugInformation(session)
 
@@ -379,7 +389,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
         val session = mockk<CompletedInteractiveFlowSession> {
             every { flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
         }
-        coEvery { oauth2Manager.fetchOAuth2OrNull(session) } returns oauth2Of(
+        coEvery { authorizationManager.fetchOAuth2OrNull(session) } returns oauth2Of(
             clientId = "web-app",
             grantedScopes = listOf("openid")
         )
@@ -393,7 +403,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     @Test
     fun `debugInformation - Reports the state and the nonce as present rather than publishing them`() = runTest {
         val session = oauth2SessionMock()
-        coEvery { oauth2Manager.fetchOAuth2OrNull(session) } returns oauth2Of(
+        coEvery { authorizationManager.fetchOAuth2OrNull(session) } returns oauth2Of(
             state = "a-state-only-the-client-holds",
             nonce = "a-nonce-only-the-browser-holds"
         )
@@ -410,7 +420,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     @Test
     fun `debugInformation - Reports an absent state and nonce as absent`() = runTest {
         val session = oauth2SessionMock()
-        coEvery { oauth2Manager.fetchOAuth2OrNull(session) } returns oauth2Of(state = null, nonce = null)
+        coEvery { authorizationManager.fetchOAuth2OrNull(session) } returns oauth2Of(state = null, nonce = null)
 
         val information = handler.debugInformation(session)
 
@@ -421,7 +431,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     @Test
     fun `debugInformation - Reports the code challenge as present, beside its method`() = runTest {
         val session = oauth2SessionMock()
-        coEvery { oauth2Manager.fetchOAuth2OrNull(session) } returns oauth2Of(
+        coEvery { authorizationManager.fetchOAuth2OrNull(session) } returns oauth2Of(
             codeChallenge = "a-challenge-nobody-needs-to-read",
             codeChallengeMethod = CodeChallengeMethod.S256
         )
@@ -438,7 +448,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     @Test
     fun `debugInformation - Reports no method where the request carried no code challenge`() = runTest {
         val session = oauth2SessionMock()
-        coEvery { oauth2Manager.fetchOAuth2OrNull(session) } returns oauth2Of(codeChallenge = null)
+        coEvery { authorizationManager.fetchOAuth2OrNull(session) } returns oauth2Of(codeChallenge = null)
 
         val information = handler.debugInformation(session)
 
@@ -450,7 +460,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     fun `debugInformation - Emits every code with no value when the session carries no OAuth2 record`() =
         runTest {
             val session = oauth2SessionMock()
-            coEvery { oauth2Manager.fetchOAuth2OrNull(session) } returns null
+            coEvery { authorizationManager.fetchOAuth2OrNull(session) } returns null
 
             val information = handler.debugInformation(session)
 
@@ -465,8 +475,8 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
         val session = mockk<FailedInteractiveFlowSession> {
             every { flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
         }
-        coEvery { oauth2Manager.fetchOAuth2OrNull(session) } throws internalBusinessExceptionOf(
-            "mapper.interactive_flow_session_oauth2.invalid_property",
+        coEvery { authorizationManager.fetchOAuth2OrNull(session) } throws internalBusinessExceptionOf(
+            "mapper.interactive_flow_session_type_oauth2_authorize.invalid_property",
             "property" to "clientId"
         )
 
@@ -479,7 +489,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     @Test
     fun `debugInformation - Answers without reading the record when the session runs another type`() =
         runTest {
-            // oauth2Manager is left unstubbed: reaching the assertion proves the read the fetch would have
+            // authorizationManager is left unstubbed: reaching the assertion proves the read the fetch would have
             // refused was never made.
             val session = mockk<FailedInteractiveFlowSession> {
                 every { flowType } returns InteractiveFlowType.MFA_ENROLLMENT
@@ -500,10 +510,10 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
         userId: UUID,
         audienceClaims: List<CollectedClaim>,
         consentedScopes: List<String>? = null,
-    ): InteractiveFlowSessionOAuth2 {
+    ): InteractiveFlowSessionTypeOAuth2Authorize {
         val oauth2 = oauth2Of(clientId = "client-id", consentedScopes = consentedScopes)
-        coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
-        coEvery { oauth2Manager.getAudience(oauth2) } returns testAudience
+        coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
+        coEvery { authorizationManager.getAudience(oauth2) } returns testAudience
         coEvery { collectedClaimManager.findByUserIdAndAudience(userId, testAudience.id) } returns audienceClaims
         return oauth2
     }
@@ -518,8 +528,8 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
         nonce: String? = "nonce",
         codeChallenge: String? = null,
         codeChallengeMethod: CodeChallengeMethod? = null,
-    ): InteractiveFlowSessionOAuth2 {
-        return InteractiveFlowSessionOAuth2(
+    ): InteractiveFlowSessionTypeOAuth2Authorize {
+        return InteractiveFlowSessionTypeOAuth2Authorize(
             sessionId = UUID.randomUUID(),
             clientId = clientId,
             redirectUri = "https://example.com/callback",

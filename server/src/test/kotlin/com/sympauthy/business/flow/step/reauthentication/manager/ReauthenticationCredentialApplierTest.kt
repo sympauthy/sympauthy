@@ -3,7 +3,7 @@ package com.sympauthy.business.flow.step.reauthentication.manager
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.VerifiedCredential
-import com.sympauthy.business.flow.step.reauthentication.model.InteractiveFlowSessionReauthentication
+import com.sympauthy.business.flow.step.reauthentication.model.InteractiveFlowSessionStepReauthentication
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import com.sympauthy.business.provider.model.EnabledProvider
 import com.sympauthy.business.provider.model.ProviderUserInfo
@@ -31,7 +31,7 @@ import java.util.UUID
 class ReauthenticationCredentialApplierTest {
 
     @MockK
-    lateinit var reauthenticationManager: InteractiveFlowSessionReauthenticationManager
+    lateinit var reauthenticationManager: ReauthenticationInteractiveFlowStepManager
 
     @MockK
     lateinit var providerClaimsManager: ProviderClaimsManager
@@ -42,7 +42,7 @@ class ReauthenticationCredentialApplierTest {
     private val session = mockk<OnGoingInteractiveFlowSession>()
     private val observedRequest = observedRequestOf()
     private val accountId = UUID.randomUUID()
-    private val reauthentication = InteractiveFlowSessionReauthentication(
+    private val reauthentication = InteractiveFlowSessionStepReauthentication(
         sessionId = UUID.randomUUID(),
         userId = accountId
     )

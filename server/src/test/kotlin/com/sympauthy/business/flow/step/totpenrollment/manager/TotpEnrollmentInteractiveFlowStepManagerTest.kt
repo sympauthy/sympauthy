@@ -33,7 +33,7 @@ import java.time.LocalDateTime
 import java.util.*
 
 @ExtendWith(MockKExtension::class)
-class InteractiveFlowSessionTotpEnrollmentManagerTest {
+class TotpEnrollmentInteractiveFlowStepManagerTest {
 
     @MockK
     lateinit var totpManager: TotpManager
@@ -58,7 +58,7 @@ class InteractiveFlowSessionTotpEnrollmentManagerTest {
     var authenticationMetrics = AuthenticationMetrics(OpenTelemetry.noop())
 
     @InjectMockKs
-    lateinit var manager: InteractiveFlowSessionTotpEnrollmentManager
+    lateinit var manager: TotpEnrollmentInteractiveFlowStepManager
 
     private val userId = UUID.randomUUID()
     private val user = mockk<User> { every { id } returns userId }

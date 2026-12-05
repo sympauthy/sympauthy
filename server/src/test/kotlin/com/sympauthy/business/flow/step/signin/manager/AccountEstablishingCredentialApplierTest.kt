@@ -3,7 +3,7 @@ package com.sympauthy.business.flow.step.signin.manager
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.VerifiedCredential
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
+import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import com.sympauthy.business.provider.model.EnabledProvider
 import com.sympauthy.business.provider.model.ProviderUserInfo
@@ -41,7 +41,7 @@ class AccountEstablishingCredentialApplierTest {
     lateinit var sessionManager: InteractiveFlowSessionManager
 
     @MockK
-    lateinit var oauth2Manager: InteractiveFlowSessionOAuth2Manager
+    lateinit var authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager
 
     @MockK
     lateinit var userSecurityContextManager: UserSecurityContextManager
@@ -87,7 +87,7 @@ class AccountEstablishingCredentialApplierTest {
             val signedIn = signedInSession()
             coJustRun { userSecurityContextManager.markProven(sessionId, observedRequest) }
             coEvery { sessionManager.setAuthenticatedUserId(session, userId, any()) } returns signedIn
-            coJustRun { oauth2Manager.setAuthenticationDate(signedIn, password.passwordId) }
+            coJustRun { authorizationManager.setAuthenticationDate(signedIn, password.passwordId) }
 
             val result = applier.apply(session, password, observedRequest, declareKind)
 
@@ -96,7 +96,7 @@ class AccountEstablishingCredentialApplierTest {
             coVerifyOrder {
                 userSecurityContextManager.markProven(sessionId, observedRequest)
                 sessionManager.setAuthenticatedUserId(session, userId, any())
-                oauth2Manager.setAuthenticationDate(signedIn, password.passwordId)
+                authorizationManager.setAuthenticationDate(signedIn, password.passwordId)
             }
         }
 
@@ -109,7 +109,7 @@ class AccountEstablishingCredentialApplierTest {
         coJustRun { providerClaimsManager.refreshUserInfo(linkedUserInfo, claims) }
         coEvery { sessionManager.setAuthenticatedUserId(session, userId, signedUp = false) } returns signedIn
         coJustRun { userSecurityContextManager.markProven(sessionId, observedRequest) }
-        coJustRun { oauth2Manager.setAuthenticationDate(signedIn, passwordId = null) }
+        coJustRun { authorizationManager.setAuthenticationDate(signedIn, passwordId = null) }
 
         val result = applier.apply(session, identity, observedRequest, declareKind)
 
@@ -117,7 +117,7 @@ class AccountEstablishingCredentialApplierTest {
         assertTrue(declaredKinds.isEmpty())
         coVerify { providerClaimsManager.refreshUserInfo(linkedUserInfo, claims) }
         coVerify { userSecurityContextManager.markProven(sessionId, observedRequest) }
-        coVerify { oauth2Manager.setAuthenticationDate(signedIn, passwordId = null) }
+        coVerify { authorizationManager.setAuthenticationDate(signedIn, passwordId = null) }
         coVerify(exactly = 0) { establisher.establishNewProviderUser(any(), any(), any()) }
     }
 
@@ -130,14 +130,14 @@ class AccountEstablishingCredentialApplierTest {
             ProviderUserEstablishment.Established(userId = createdId)
         coEvery { sessionManager.setAuthenticatedUserId(session, createdId, signedUp = true) } returns signedIn
         coJustRun { userSecurityContextManager.markProven(sessionId, observedRequest) }
-        coJustRun { oauth2Manager.setAuthenticationDate(signedIn, passwordId = null) }
+        coJustRun { authorizationManager.setAuthenticationDate(signedIn, passwordId = null) }
 
         val result = applier.apply(session, identity, observedRequest, declareKind)
 
         assertSame(signedIn, result)
         assertEquals(listOf<String?>(SIGN_UP), declaredKinds)
         coVerify { userSecurityContextManager.markProven(sessionId, observedRequest) }
-        coVerify { oauth2Manager.setAuthenticationDate(signedIn, passwordId = null) }
+        coVerify { authorizationManager.setAuthenticationDate(signedIn, passwordId = null) }
     }
 
     @Test
@@ -154,6 +154,6 @@ class AccountEstablishingCredentialApplierTest {
             assertEquals(listOf<String?>(SIGN_UP, SIGN_IN), declaredKinds)
             coVerify(exactly = 0) { sessionManager.setAuthenticatedUserId(any(), any(), any()) }
             coVerify(exactly = 0) { userSecurityContextManager.markProven(any(), any()) }
-            coVerify(exactly = 0) { oauth2Manager.setAuthenticationDate(any(), any()) }
+            coVerify(exactly = 0) { authorizationManager.setAuthenticationDate(any(), any()) }
         }
 }

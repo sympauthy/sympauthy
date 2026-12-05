@@ -4,10 +4,9 @@ import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.step.passwordreset.manager.InteractiveAuthFlowSessionPasswordResetManager
-import com.sympauthy.business.flow.step.passwordreset.manager.InteractiveFlowSessionPasswordResetManager
-import com.sympauthy.business.flow.step.passwordreset.model.InteractiveFlowSessionPasswordReset
-import com.sympauthy.business.flow.step.passwordresetvalidation.manager.InteractiveFlowSessionPasswordResetValidationManager
+import com.sympauthy.business.flow.step.passwordreset.manager.PasswordResetInteractiveFlowStepManager
+import com.sympauthy.business.flow.step.passwordreset.model.InteractiveFlowSessionStepPasswordReset
+import com.sympauthy.business.flow.step.passwordresetvalidation.manager.PasswordResetValidationInteractiveFlowStepManager
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
 import com.sympauthy.business.validationcode.manager.ValidationCodeManager
 import com.sympauthy.security.StateAuthentication
@@ -29,13 +28,10 @@ import java.util.*
 class PasswordResetValidationControllerTest {
 
     @MockK
-    lateinit var passwordResetFlowManager: InteractiveAuthFlowSessionPasswordResetManager
+    lateinit var passwordResetManager: PasswordResetInteractiveFlowStepManager
 
     @MockK
-    lateinit var validationManager: InteractiveFlowSessionPasswordResetValidationManager
-
-    @MockK
-    lateinit var passwordResetManager: InteractiveFlowSessionPasswordResetManager
+    lateinit var validationManager: PasswordResetValidationInteractiveFlowStepManager
 
     @MockK
     lateinit var validationCodeManager: ValidationCodeManager
@@ -48,7 +44,7 @@ class PasswordResetValidationControllerTest {
 
     private val controller by lazy {
         PasswordResetValidationController(
-            passwordResetFlowManager, validationManager, passwordResetManager, validationCodeManager, pageUriMapper,
+            passwordResetManager, validationManager, validationCodeManager, pageUriMapper,
             interactiveAuthFlowSessionControllerUtil
         )
     }
@@ -59,7 +55,7 @@ class PasswordResetValidationControllerTest {
     private val redirectUri = URI.create("https://flow.example.com/reset/password?state=encoded-state")
 
     private inline fun <reified R : Any> givenTheStepAnswered() {
-        every { passwordResetFlowManager.checkOffered(flow) } returns Unit
+        every { passwordResetManager.checkOffered(flow) } returns Unit
         coEvery {
             interactiveAuthFlowSessionControllerUtil
                 .fetchOnGoingSessionThenRunAndRedirect<R, R>(eq("encoded-state"), any(), any(), any(), any())
@@ -71,7 +67,7 @@ class PasswordResetValidationControllerTest {
         }
     }
 
-    private fun reset(codeProvenDate: LocalDateTime?) = InteractiveFlowSessionPasswordReset(
+    private fun reset(codeProvenDate: LocalDateTime?) = InteractiveFlowSessionStepPasswordReset(
         sessionId = UUID.randomUUID(),
         login = "ada@example.com",
         userId = userId,
@@ -86,7 +82,7 @@ class PasswordResetValidationControllerTest {
         every { session.steps } returns emptyList()
         val passwordReset = reset(codeProvenDate = null)
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns passwordReset
-        every { passwordResetFlowManager.getResendDate(passwordReset) } returns null
+        every { passwordResetManager.getResendDate(passwordReset) } returns null
         every { validationCodeManager.validationCodeLength } returns 8
         coEvery { pageUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
 

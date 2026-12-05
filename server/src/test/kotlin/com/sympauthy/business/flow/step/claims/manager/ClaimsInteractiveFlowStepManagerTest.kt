@@ -9,9 +9,8 @@ import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.client.model.Client
 import com.sympauthy.business.flow.mfa.manager.InteractiveFlowSessionMfaManager
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
-import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
+import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
+import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.flow.type.oauth2authorize.model.SessionInvitationClaims
 import com.sympauthy.business.invitation.model.ProposedClaim
 import com.sympauthy.business.user.model.User
@@ -31,10 +30,10 @@ import org.junit.jupiter.api.extension.ExtendWith
 import java.util.*
 
 @ExtendWith(MockKExtension::class)
-class InteractiveFlowSessionClaimsManagerTest {
+class ClaimsInteractiveFlowStepManagerTest {
 
     @MockK
-    lateinit var oauth2Manager: InteractiveFlowSessionOAuth2Manager
+    lateinit var authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager
 
     @MockK
     lateinit var consentAwareClaimManager: ConsentAwareClaimManager
@@ -43,13 +42,10 @@ class InteractiveFlowSessionClaimsManagerTest {
     lateinit var consentAwareCollectedClaimManager: ConsentAwareCollectedClaimManager
 
     @MockK
-    lateinit var interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager
-
-    @MockK
     lateinit var mfaManager: InteractiveFlowSessionMfaManager
 
     @InjectMockKs
-    lateinit var manager: InteractiveFlowSessionClaimsManager
+    lateinit var manager: ClaimsInteractiveFlowStepManager
 
     private val session = mockk<OnGoingInteractiveFlowSession>()
     private val userId = UUID.randomUUID()
@@ -79,7 +75,7 @@ class InteractiveFlowSessionClaimsManagerTest {
             stubMissingIdentifierAndRequiredClaims(oauth2, emptyList())
 
             assertTrue(manager.listMissingClaims(session, userId, oauth2).isEmpty())
-            coVerify(exactly = 0) { interactiveAuthFlowSessionManager.listInvitationClaims(any(), any(), any()) }
+            coVerify(exactly = 0) { authorizationManager.listInvitationClaims(any(), any(), any()) }
         }
 
     @Test
@@ -136,9 +132,9 @@ class InteractiveFlowSessionClaimsManagerTest {
         val oauth2 = oauth2Of(invitationId = UUID.randomUUID())
         val claims = listOf(mockk<EnabledClaim>())
         val invitationClaims = SessionInvitationClaims(lockedClaims = emptyList(), proposedClaims = emptyList())
-        coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
+        coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
         coEvery {
-            interactiveAuthFlowSessionManager.listInvitationClaims(session, oauth2, claims)
+            authorizationManager.listInvitationClaims(session, oauth2, claims)
         } returns invitationClaims
 
         assertSame(invitationClaims, manager.listInvitationClaims(session, claims))
@@ -150,8 +146,8 @@ class InteractiveFlowSessionClaimsManagerTest {
         val updates = listOf(mockk<CollectedClaimUpdate>())
         val oauth2 = oauth2Of()
         coEvery { mfaManager.isMfaPending(session) } returns false
-        coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
-        coEvery { oauth2Manager.getClient(oauth2) } returns client
+        coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
+        coEvery { authorizationManager.getClient(oauth2) } returns client
         coEvery {
             consentAwareCollectedClaimManager.updateInFlow(user, client, updates, CONSENTED_SCOPES)
         } returns emptyList()
@@ -167,19 +163,22 @@ class InteractiveFlowSessionClaimsManagerTest {
 
         manager.updateClaims(session, mockk(), listOf(mockk()))
 
-        coVerify(exactly = 0) { oauth2Manager.fetchOAuth2(any()) }
+        coVerify(exactly = 0) { authorizationManager.fetchOAuth2(any()) }
         coVerify(exactly = 0) { consentAwareCollectedClaimManager.updateInFlow(any(), any(), any(), any()) }
     }
 
-    private fun stubCollectedInFlow(oauth2: InteractiveFlowSessionOAuth2, collectedInFlow: List<CollectedClaim>) {
-        coEvery { oauth2Manager.getClient(oauth2) } returns client
+    private fun stubCollectedInFlow(
+        oauth2: InteractiveFlowSessionTypeOAuth2Authorize,
+        collectedInFlow: List<CollectedClaim>
+    ) {
+        coEvery { authorizationManager.getClient(oauth2) } returns client
         coEvery {
             consentAwareCollectedClaimManager.findByUserIdAndCollectedInFlow(userId, client, CONSENTED_SCOPES)
         } returns collectedInFlow
     }
 
     private fun stubMissingIdentifierAndRequiredClaims(
-        oauth2: InteractiveFlowSessionOAuth2,
+        oauth2: InteractiveFlowSessionTypeOAuth2Authorize,
         missingClaims: List<EnabledClaim>
     ) {
         stubCollectedInFlow(oauth2, emptyList())
@@ -191,7 +190,7 @@ class InteractiveFlowSessionClaimsManagerTest {
     }
 
     private fun stubProposedClaims(
-        oauth2: InteractiveFlowSessionOAuth2,
+        oauth2: InteractiveFlowSessionTypeOAuth2Authorize,
         collectableClaims: List<EnabledClaim>,
         proposedClaims: List<EnabledClaim>
     ) {
@@ -199,14 +198,14 @@ class InteractiveFlowSessionClaimsManagerTest {
             consentAwareClaimManager.listClaimsCollectedInFlowWithScopes(client, CONSENTED_SCOPES)
         } returns collectableClaims
         coEvery {
-            interactiveAuthFlowSessionManager.listInvitationClaims(session, oauth2, collectableClaims)
+            authorizationManager.listInvitationClaims(session, oauth2, collectableClaims)
         } returns SessionInvitationClaims(
             lockedClaims = emptyList(),
             proposedClaims = proposedClaims.map { ProposedClaim(claim = it, value = "Jane") }
         )
     }
 
-    private fun oauth2Of(invitationId: UUID? = null) = InteractiveFlowSessionOAuth2(
+    private fun oauth2Of(invitationId: UUID? = null) = InteractiveFlowSessionTypeOAuth2Authorize(
         sessionId = UUID.randomUUID(),
         clientId = client.id,
         redirectUri = "https://example.com/callback",

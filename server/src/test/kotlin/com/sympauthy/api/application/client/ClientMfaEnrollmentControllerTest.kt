@@ -7,6 +7,7 @@ import com.sympauthy.business.client.manager.ClientRedirectUriManager
 import com.sympauthy.business.client.model.Client
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
+import com.sympauthy.business.flow.manager.AuthorizationFlowManager
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.model.InteractiveFlow
@@ -14,7 +15,6 @@ import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.InteractiveFlowStepResult
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.type.mfaenrollment.manager.MfaEnrollmentInteractiveFlowTypeManager
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
 import com.sympauthy.business.token.manager.TokenManager
 import com.sympauthy.business.token.model.AuthenticationToken
@@ -43,7 +43,7 @@ import java.util.*
 class ClientMfaEnrollmentControllerTest {
 
     @MockK
-    lateinit var interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager
+    lateinit var authorizationFlowManager: AuthorizationFlowManager
 
     @MockK
     lateinit var clientRedirectUriManager: ClientRedirectUriManager
@@ -72,7 +72,7 @@ class ClientMfaEnrollmentControllerTest {
     private val observed = observedRequestOf()
 
     private fun controller(mfaConfig: MfaConfig) = ClientMfaEnrollmentController(
-        interactiveAuthFlowSessionManager = interactiveAuthFlowSessionManager,
+        authorizationFlowManager = authorizationFlowManager,
         clientRedirectUriManager = clientRedirectUriManager,
         tokenManager = tokenManager,
         userManager = userManager,
@@ -114,7 +114,7 @@ class ClientMfaEnrollmentControllerTest {
                 clientRedirectUriManager.parseRequestedReturnUri(client, "https://client.example.com/done")
             } returns returnUri
             every { clientRedirectUriManager.parseRequestedReturnState(null) } returns null
-            coEvery { interactiveAuthFlowSessionManager.getDefaultInteractiveFlow() } returns flow
+            coEvery { authorizationFlowManager.getDefaultInteractiveFlow() } returns flow
             coEvery {
                 mfaEnrollmentManager.startMfaEnrollmentSession(user, returnUri, null, flow, "client-id")
             } returns session
@@ -159,7 +159,7 @@ class ClientMfaEnrollmentControllerTest {
         coEvery { userManager.findByIdOrNull(userId) } returns user
         every { clientRedirectUriManager.parseRequestedReturnUri(client, null) } returns returnUri
         every { clientRedirectUriManager.parseRequestedReturnState("xyz") } returns "xyz"
-        coEvery { interactiveAuthFlowSessionManager.getDefaultInteractiveFlow() } returns flow
+        coEvery { authorizationFlowManager.getDefaultInteractiveFlow() } returns flow
         // The stub only matches (and thus drives the redirect) when the return state is threaded through.
         coEvery {
             mfaEnrollmentManager.startMfaEnrollmentSession(user, returnUri, "xyz", flow, "client-id")

@@ -9,8 +9,8 @@ import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
-import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
+import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
+import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionTypeOAuth2Authorize
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs
@@ -28,21 +28,21 @@ import java.util.*
 class ClaimsInteractiveFlowStepHandlerTest {
 
     @MockK
-    lateinit var oauth2Manager: InteractiveFlowSessionOAuth2Manager
+    lateinit var authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager
 
     @MockK
-    lateinit var claimsManager: InteractiveFlowSessionClaimsManager
+    lateinit var claimsManager: ClaimsInteractiveFlowStepManager
 
     @InjectMockKs
     lateinit var handler: ClaimsInteractiveFlowStepHandler
 
     private val accountId = UUID.randomUUID()
-    private val oauth2 = mockk<InteractiveFlowSessionOAuth2>()
+    private val oauth2 = mockk<InteractiveFlowSessionTypeOAuth2Authorize>()
 
     @Test
     fun `nextPageOrNull - Returns CollectClaims while a claim is missing`() = runTest {
         val session = sessionHoldingAnAccount()
-        coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
+        coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
         coEvery { claimsManager.listMissingClaims(session, accountId, oauth2) } returns listOf(mockk<EnabledClaim>())
 
         assertEquals(InteractiveFlowStepPage.CollectClaims, handler.nextPageOrNull(session))
@@ -51,7 +51,7 @@ class ClaimsInteractiveFlowStepHandlerTest {
     @Test
     fun `nextPageOrNull - Returns null once no claim is missing`() = runTest {
         val session = sessionHoldingAnAccount()
-        coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
+        coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
         coEvery { claimsManager.listMissingClaims(session, accountId, oauth2) } returns emptyList()
 
         assertNull(handler.nextPageOrNull(session))
@@ -72,7 +72,7 @@ class ClaimsInteractiveFlowStepHandlerTest {
     @Test
     fun `debugInformation - Names the claims still missing`() = runTest {
         val session = authorizationSession()
-        coEvery { oauth2Manager.fetchOAuth2OrNull(session) } returns oauth2
+        coEvery { authorizationManager.fetchOAuth2OrNull(session) } returns oauth2
         coEvery { claimsManager.listMissingClaims(session, accountId, oauth2) } returns listOf(
             claimOf("email"),
             claimOf("given_name")
@@ -87,7 +87,7 @@ class ClaimsInteractiveFlowStepHandlerTest {
     @Test
     fun `debugInformation - Names no claim once none is missing`() = runTest {
         val session = authorizationSession()
-        coEvery { oauth2Manager.fetchOAuth2OrNull(session) } returns oauth2
+        coEvery { authorizationManager.fetchOAuth2OrNull(session) } returns oauth2
         coEvery { claimsManager.listMissingClaims(session, accountId, oauth2) } returns emptyList()
 
         assertEquals(
@@ -116,7 +116,7 @@ class ClaimsInteractiveFlowStepHandlerTest {
     @Test
     fun `debugInformation - Emits the code with no value for a session carrying no OAuth2 record`() = runTest {
         val session = authorizationSession()
-        coEvery { oauth2Manager.fetchOAuth2OrNull(session) } returns null
+        coEvery { authorizationManager.fetchOAuth2OrNull(session) } returns null
 
         assertEquals(UNSET, handler.debugInformation(session))
     }
@@ -124,8 +124,8 @@ class ClaimsInteractiveFlowStepHandlerTest {
     @Test
     fun `debugInformation - Emits the code with no value where the authorization cannot be read back`() = runTest {
         val session = authorizationSession()
-        coEvery { oauth2Manager.fetchOAuth2OrNull(session) } throws internalBusinessExceptionOf(
-            "mapper.interactive_flow_session_oauth2.invalid_property",
+        coEvery { authorizationManager.fetchOAuth2OrNull(session) } throws internalBusinessExceptionOf(
+            "mapper.interactive_flow_session_type_oauth2_authorize.invalid_property",
             "property" to "clientId"
         )
 
@@ -135,7 +135,7 @@ class ClaimsInteractiveFlowStepHandlerTest {
     @Test
     fun `debugInformation - Emits the code with no value where the client is no longer configured`() = runTest {
         val session = authorizationSession()
-        coEvery { oauth2Manager.fetchOAuth2OrNull(session) } returns oauth2
+        coEvery { authorizationManager.fetchOAuth2OrNull(session) } returns oauth2
         coEvery { claimsManager.listMissingClaims(session, accountId, oauth2) } throws businessExceptionOf(
             "client.invalid_client_id"
         )
@@ -145,8 +145,8 @@ class ClaimsInteractiveFlowStepHandlerTest {
 
     @Test
     fun `debugInformation - Answers without reading a record for a session running another type`() = runTest {
-        // oauth2Manager is left unstubbed: reaching the assertion proves the read the fetch would have refused was
-        // never made.
+        // authorizationManager is left unstubbed: reaching the assertion proves the read the fetch would have
+        // refused was never made.
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { userId } returns accountId
             every { flowType } returns InteractiveFlowType.MFA_ENROLLMENT

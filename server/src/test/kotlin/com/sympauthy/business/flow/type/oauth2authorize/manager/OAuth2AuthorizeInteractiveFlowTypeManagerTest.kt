@@ -15,10 +15,13 @@ import com.sympauthy.business.client.model.GrantType
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.flow.manager.AuthorizationFlowManager
+import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.model.InteractiveFlow
-import com.sympauthy.business.flow.model.NonInteractiveAuthorizationFlow
+import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
+import com.sympauthy.business.flow.type.oauth2authorize.mapper.InteractiveFlowSessionTypeOAuth2AuthorizeMapper
+import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.flow.type.oauth2authorize.model.SessionInvitationClaims
 import com.sympauthy.business.invitation.manager.InvitationManager
 import com.sympauthy.business.invitation.model.Invitation
@@ -27,33 +30,38 @@ import com.sympauthy.business.invitation.model.ProposedClaim
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode
 import com.sympauthy.business.scope.manager.ScopeManager
 import com.sympauthy.business.scope.model.EnabledScope
-import com.sympauthy.config.model.ClientTemplate
-import com.sympauthy.config.model.ClientTemplatesConfig
-import com.sympauthy.config.model.EnabledClientTemplatesConfig
+import com.sympauthy.data.model.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2AuthorizeEntity
+import com.sympauthy.data.repository.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2AuthorizeRepository
 import io.micronaut.http.HttpStatus
 import io.mockk.*
 import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK
 import io.mockk.impl.annotations.SpyK
 import io.mockk.junit5.MockKExtension
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
 import java.net.URI
+import java.time.Duration
+import java.time.LocalDateTime
 import java.util.*
 
 @ExtendWith(MockKExtension::class)
-class InteractiveAuthFlowSessionManagerTest {
+class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
+
+    @MockK
+    lateinit var sessionManager: InteractiveFlowSessionManager
 
     @MockK
     lateinit var authorizationFlowManager: AuthorizationFlowManager
 
     @MockK
-    lateinit var oauth2Manager: InteractiveFlowSessionOAuth2Manager
+    lateinit var oauth2Repository: InteractiveFlowSessionTypeOAuth2AuthorizeRepository
+
+    @MockK
+    lateinit var oauth2Mapper: InteractiveFlowSessionTypeOAuth2AuthorizeMapper
 
     @MockK
     lateinit var requestedClaimsManager: RequestedClaimsManager
@@ -73,81 +81,9 @@ class InteractiveAuthFlowSessionManagerTest {
     @MockK
     lateinit var clientRedirectUriManager: ClientRedirectUriManager
 
-    var uncheckedClientTemplatesConfig: Flow<ClientTemplatesConfig> = flowOf(
-        EnabledClientTemplatesConfig(emptyMap())
-    )
-
     @SpyK
     @InjectMockKs
-    lateinit var manager: InteractiveAuthFlowSessionManager
-
-    @Test
-    fun `findByIdOrNull - Returns InteractiveFlow when found`() {
-        val flowId = "test-flow-id"
-        val webFlow = mockk<InteractiveFlow>()
-
-        every { authorizationFlowManager.findByIdOrNull(flowId) } returns webFlow
-
-        val result = manager.findByIdOrNull(flowId)
-
-        assertEquals(webFlow, result)
-    }
-
-    @Test
-    fun `findByIdOrNull - Returns null when id is null`() {
-        val result = manager.findByIdOrNull(null)
-
-        assertNull(result)
-    }
-
-    @Test
-    fun `findByIdOrNull - Returns null when flow is not found`() {
-        val flowId = "non-existent-flow-id"
-
-        every { authorizationFlowManager.findByIdOrNull(flowId) } returns null
-
-        val result = manager.findByIdOrNull(flowId)
-
-        assertNull(result)
-    }
-
-    @Test
-    fun `findByIdOrNull - Returns null when flow is not a InteractiveFlow`() {
-        val flowId = "non-web-flow-id"
-        val nonWebFlow = mockk<NonInteractiveAuthorizationFlow>()
-
-        every { authorizationFlowManager.findByIdOrNull(flowId) } returns nonWebFlow
-
-        val result = manager.findByIdOrNull(flowId)
-
-        assertNull(result)
-    }
-
-    @Test
-    fun `findById - Returns InteractiveFlow when found`() {
-        val flowId = "test-flow-id"
-        val webFlow = mockk<InteractiveFlow>()
-
-        every { authorizationFlowManager.findByIdOrNull(flowId) } returns webFlow
-
-        val result = manager.findById(flowId)
-
-        assertEquals(webFlow, result)
-    }
-
-    @Test
-    fun `findById - Throws BusinessException when flow is not found or not a InteractiveFlow`() {
-        val flowId = "non-existent-flow-id"
-
-        every { authorizationFlowManager.findByIdOrNull(flowId) } returns null
-
-        val exception = assertThrows<BusinessException> {
-            manager.findById(flowId)
-        }
-
-        assertEquals("flow.web.invalid_flow", exception.detailsId)
-        assertFalse(exception.recoverable)
-    }
+    lateinit var manager: OAuth2AuthorizeInteractiveFlowTypeManager
 
     @Test
     fun `parseCodeChallenge - Returns challenge and S256 method when both provided`() {
@@ -293,119 +229,10 @@ class InteractiveAuthFlowSessionManagerTest {
         assertEquals(emptyList<String>(), manager.parseUiLocales(null))
     }
 
-    @Test
-    fun `getDefaultInteractiveFlow - Returns template flow when default template has a InteractiveFlow`() =
-        runTest {
-            val templateFlow = mockk<InteractiveFlow>()
-            val template = ClientTemplate(
-                id = "default",
-                audienceId = null,
-                public = null,
-                allowedGrantTypes = null,
-                authorizationFlow = templateFlow,
-                allowedRedirectUris = null,
-                returnUri = null,
-                allowedReturnUris = null,
-                allowedPostLogoutRedirectUris = null,
-                allowedScopes = null,
-                defaultScopes = null,
-                authorizationWebhook = null
-            )
-            val templatesConfig = EnabledClientTemplatesConfig(mapOf("default" to template))
-            val realManager = InteractiveAuthFlowSessionManager(
-                authorizationFlowManager, oauth2Manager, requestedClaimsManager, clientManager,
-                invitationManager, collectedClaimManager, scopeManager, clientRedirectUriManager,
-                flowOf(templatesConfig)
-            )
-
-            val result = realManager.getDefaultInteractiveFlow()
-
-            assertSame(templateFlow, result)
-        }
-
-    @Test
-    fun `getDefaultInteractiveFlow - Falls back to hardcoded flow when no default template`() = runTest {
-        val hardcodedFlow = mockk<InteractiveFlow>()
-        every { authorizationFlowManager.defaultInteractiveFlow } returns hardcodedFlow
-        val templatesConfig = EnabledClientTemplatesConfig(emptyMap())
-        val realManager = InteractiveAuthFlowSessionManager(
-            authorizationFlowManager, oauth2Manager, requestedClaimsManager, clientManager,
-            invitationManager, collectedClaimManager, scopeManager, clientRedirectUriManager,
-            flowOf(templatesConfig)
-        )
-
-        val result = realManager.getDefaultInteractiveFlow()
-
-        assertSame(hardcodedFlow, result)
-    }
-
-    @Test
-    fun `getDefaultInteractiveFlow - Falls back to hardcoded flow when template flow is not InteractiveFlow`() =
-        runTest {
-            val nonInteractiveFlow = mockk<NonInteractiveAuthorizationFlow>()
-            val hardcodedFlow = mockk<InteractiveFlow>()
-            every { authorizationFlowManager.defaultInteractiveFlow } returns hardcodedFlow
-            val template = ClientTemplate(
-                id = "default",
-                audienceId = null,
-                public = null,
-                allowedGrantTypes = null,
-                authorizationFlow = nonInteractiveFlow,
-                allowedRedirectUris = null,
-                returnUri = null,
-                allowedReturnUris = null,
-                allowedPostLogoutRedirectUris = null,
-                allowedScopes = null,
-                defaultScopes = null,
-                authorizationWebhook = null
-            )
-            val templatesConfig = EnabledClientTemplatesConfig(mapOf("default" to template))
-            val realManager = InteractiveAuthFlowSessionManager(
-                authorizationFlowManager, oauth2Manager, requestedClaimsManager, clientManager,
-                invitationManager, collectedClaimManager, scopeManager, clientRedirectUriManager,
-                flowOf(templatesConfig)
-            )
-
-            val result = realManager.getDefaultInteractiveFlow()
-
-            assertSame(hardcodedFlow, result)
-        }
-
-    @Test
-    fun `getDefaultInteractiveFlow - Falls back to hardcoded flow when template has no authorizationFlow`() =
-        runTest {
-            val hardcodedFlow = mockk<InteractiveFlow>()
-            every { authorizationFlowManager.defaultInteractiveFlow } returns hardcodedFlow
-            val template = ClientTemplate(
-                id = "default",
-                audienceId = null,
-                public = null,
-                allowedGrantTypes = null,
-                authorizationFlow = null,
-                allowedRedirectUris = null,
-                returnUri = null,
-                allowedReturnUris = null,
-                allowedPostLogoutRedirectUris = null,
-                allowedScopes = null,
-                defaultScopes = null,
-                authorizationWebhook = null
-            )
-            val templatesConfig = EnabledClientTemplatesConfig(mapOf("default" to template))
-            val realManager = InteractiveAuthFlowSessionManager(
-                authorizationFlowManager, oauth2Manager, requestedClaimsManager, clientManager,
-                invitationManager, collectedClaimManager, scopeManager, clientRedirectUriManager,
-                flowOf(templatesConfig)
-            )
-
-            val result = realManager.getDefaultInteractiveFlow()
-
-            assertSame(hardcodedFlow, result)
-        }
-
     private val defaultFlow = mockk<InteractiveFlow>()
 
     private fun setupDefaultFlow() {
-        coEvery { manager.getDefaultInteractiveFlow() } returns defaultFlow
+        coEvery { authorizationFlowManager.getDefaultInteractiveFlow() } returns defaultFlow
         setupNoRequestedClaims()
     }
 
@@ -434,7 +261,7 @@ class InteractiveAuthFlowSessionManagerTest {
         coEvery { clientManager.parseRequestedClient(null) } throws clientException
         val errorSlot = slot<BusinessException?>()
         coEvery {
-            oauth2Manager.startOAuth2Session(
+            manager.startOAuth2Session(
                 client = null,
                 clientState = any(),
                 clientNonce = any(),
@@ -477,7 +304,7 @@ class InteractiveAuthFlowSessionManagerTest {
         coEvery { clientManager.parseRequestedClient("unknown") } throws clientException
         val errorSlot = slot<BusinessException?>()
         coEvery {
-            oauth2Manager.startOAuth2Session(
+            manager.startOAuth2Session(
                 client = null,
                 clientState = any(),
                 clientNonce = any(),
@@ -520,7 +347,7 @@ class InteractiveAuthFlowSessionManagerTest {
             businessExceptionOf(detailsId = "client.invalid_client_id")
         val uiLocalesSlot = slot<List<String>>()
         coEvery {
-            oauth2Manager.startOAuth2Session(
+            manager.startOAuth2Session(
                 client = null,
                 clientState = any(),
                 clientNonce = any(),
@@ -567,7 +394,7 @@ class InteractiveAuthFlowSessionManagerTest {
         setupValidClient(client)
         val flowSlot = slot<InteractiveFlow>()
         coEvery {
-            oauth2Manager.startOAuth2Session(
+            manager.startOAuth2Session(
                 client = any(),
                 clientState = any(),
                 clientNonce = any(),
@@ -623,7 +450,7 @@ class InteractiveAuthFlowSessionManagerTest {
         val errorSlot = slot<BusinessException?>()
         val requestErrorSlot = slot<OAuth2ErrorCode?>()
         coEvery {
-            oauth2Manager.startOAuth2Session(
+            manager.startOAuth2Session(
                 client = any(),
                 clientState = any(),
                 clientNonce = any(),
@@ -676,7 +503,7 @@ class InteractiveAuthFlowSessionManagerTest {
             val errorSlot = slot<BusinessException?>()
             val requestErrorSlot = slot<OAuth2ErrorCode?>()
             coEvery {
-                oauth2Manager.startOAuth2Session(
+                manager.startOAuth2Session(
                     client = client,
                     clientState = any(),
                     clientNonce = any(),
@@ -720,7 +547,7 @@ class InteractiveAuthFlowSessionManagerTest {
             detailsId = "client.parse_requested.missing"
         )
         coEvery {
-            oauth2Manager.startOAuth2Session(
+            manager.startOAuth2Session(
                 client = any(),
                 clientState = any(),
                 clientNonce = any(),
@@ -770,7 +597,7 @@ class InteractiveAuthFlowSessionManagerTest {
         )
         val errorSlot = slot<BusinessException?>()
         coEvery {
-            oauth2Manager.startOAuth2Session(
+            manager.startOAuth2Session(
                 client = any(),
                 clientState = any(),
                 clientNonce = any(),
@@ -822,7 +649,7 @@ class InteractiveAuthFlowSessionManagerTest {
             val errorSlot = slot<BusinessException?>()
             val requestErrorSlot = slot<OAuth2ErrorCode?>()
             coEvery {
-                oauth2Manager.startOAuth2Session(
+                manager.startOAuth2Session(
                     client = any(),
                     clientState = any(),
                     clientNonce = any(),
@@ -866,7 +693,7 @@ class InteractiveAuthFlowSessionManagerTest {
             detailsId = "client.parse_requested.missing"
         )
         coEvery {
-            oauth2Manager.startOAuth2Session(
+            manager.startOAuth2Session(
                 client = any(),
                 clientState = any(),
                 clientNonce = any(),
@@ -916,7 +743,7 @@ class InteractiveAuthFlowSessionManagerTest {
         )
         val errorSlot = slot<BusinessException?>()
         coEvery {
-            oauth2Manager.startOAuth2Session(
+            manager.startOAuth2Session(
                 client = any(),
                 clientState = any(),
                 clientNonce = any(),
@@ -963,7 +790,7 @@ class InteractiveAuthFlowSessionManagerTest {
         val challengeSlot = slot<String?>()
         val methodSlot = slot<CodeChallengeMethod?>()
         coEvery {
-            oauth2Manager.startOAuth2Session(
+            manager.startOAuth2Session(
                 client = any(),
                 clientState = any(),
                 clientNonce = any(),
@@ -1008,7 +835,7 @@ class InteractiveAuthFlowSessionManagerTest {
         )
         val errorSlot = slot<BusinessException?>()
         coEvery {
-            oauth2Manager.startOAuth2Session(
+            manager.startOAuth2Session(
                 client = any(),
                 clientState = any(),
                 clientNonce = any(),
@@ -1063,7 +890,7 @@ class InteractiveAuthFlowSessionManagerTest {
         )
         val errorSlot = slot<BusinessException?>()
         coEvery {
-            oauth2Manager.startOAuth2Session(
+            manager.startOAuth2Session(
                 client = any(),
                 clientState = any(),
                 clientNonce = any(),
@@ -1110,7 +937,7 @@ class InteractiveAuthFlowSessionManagerTest {
         setupValidClient(client)
         val stateSlot = slot<String?>()
         coEvery {
-            oauth2Manager.startOAuth2Session(
+            manager.startOAuth2Session(
                 client = any(),
                 clientState = captureNullable(stateSlot),
                 clientNonce = any(),
@@ -1159,7 +986,7 @@ class InteractiveAuthFlowSessionManagerTest {
         every { requestedClaimsManager.parseRequestedClaims(any()) } returns requested
         val requestedSlot = slot<RequestedClaims>()
         coEvery {
-            oauth2Manager.startOAuth2Session(
+            manager.startOAuth2Session(
                 client = any(),
                 clientState = any(),
                 clientNonce = any(),
@@ -1209,7 +1036,7 @@ class InteractiveAuthFlowSessionManagerTest {
         )
         val errorSlot = slot<BusinessException?>()
         coEvery {
-            oauth2Manager.startOAuth2Session(
+            manager.startOAuth2Session(
                 client = any(),
                 clientState = any(),
                 clientNonce = any(),
@@ -1256,7 +1083,7 @@ class InteractiveAuthFlowSessionManagerTest {
         setupValidClient(client)
         val nonceSlot = slot<String?>()
         coEvery {
-            oauth2Manager.startOAuth2Session(
+            manager.startOAuth2Session(
                 client = any(),
                 clientState = any(),
                 clientNonce = captureNullable(nonceSlot),
@@ -1292,12 +1119,131 @@ class InteractiveAuthFlowSessionManagerTest {
         assertEquals("my-nonce-value", nonceSlot.captured)
     }
 
+    @Test
+    fun `startOAuth2Session - Starts an authorization with the sign-in, the claims and their validation`() = runTest {
+        val steps = stubNewSession()
+
+        manager.startOAuth2Session()
+
+        assertEquals(
+            listOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.CLAIMS, InteractiveFlowStep.CLAIMS_VALIDATION),
+            steps.captured
+        )
+    }
+
+    @Test
+    fun `startOAuth2Session - Starts with the sign-up where an invitation brought the end-user`() = runTest {
+        val steps = stubNewSession()
+
+        manager.startOAuth2Session(invitationId = UUID.randomUUID())
+
+        assertEquals(
+            listOf(InteractiveFlowStep.SIGN_UP, InteractiveFlowStep.CLAIMS, InteractiveFlowStep.CLAIMS_VALIDATION),
+            steps.captured
+        )
+    }
+
+    @Test
+    fun `setAuthenticationDate - Write the moment the credential was proven`() = runTest {
+        val sessionId = UUID.randomUUID()
+        val session = mockk<OnGoingInteractiveFlowSession> {
+            every { id } returns sessionId
+            every { flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
+        }
+        val passwordId = UUID.randomUUID()
+        val written = slot<LocalDateTime>()
+        coEvery {
+            oauth2Repository.updateAuthenticationDate(sessionId, capture(written), passwordId)
+        } returns 1
+
+        val before = LocalDateTime.now()
+        manager.setAuthenticationDate(session, passwordId)
+
+        assertTrue(written.isCaptured)
+        assertFalse(written.captured.isBefore(before.minus(TOLERANCE)))
+        assertFalse(written.captured.isAfter(LocalDateTime.now().plus(TOLERANCE)))
+    }
+
+    @Test
+    fun `setAuthenticationDate - Refuse a write that moved no row`() = runTest {
+        val sessionId = UUID.randomUUID()
+        val session = mockk<OnGoingInteractiveFlowSession> {
+            every { id } returns sessionId
+            every { flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
+        }
+        coEvery { oauth2Repository.updateAuthenticationDate(sessionId, any(), null) } returns 0
+
+        val exception = assertThrows<BusinessException> { manager.setAuthenticationDate(session, null) }
+
+        assertEquals("auth.interactive_flow_session.oauth2.missing", exception.detailsId)
+    }
+
+    @Test
+    fun `setAuthenticationDate - Refuse a session serving no authorization`() = runTest {
+        // The id is left unstubbed: a session serving no authorization must be refused before anything
+        // reaches for its record.
+        val session = mockk<OnGoingInteractiveFlowSession> {
+            every { flowType } returns InteractiveFlowType.LINK_PROVIDER
+        }
+
+        val exception = assertThrows<BusinessException> { manager.setAuthenticationDate(session, null) }
+
+        assertEquals("auth.interactive_flow_session.oauth2.wrong_type", exception.detailsId)
+        coVerify(exactly = 0) { oauth2Repository.updateAuthenticationDate(any(), any(), any()) }
+    }
+
+    @Test
+    fun `setPasswordId - Write the password the proven credential turned out to be`() = runTest {
+        val sessionId = UUID.randomUUID()
+        val passwordId = UUID.randomUUID()
+        val session = mockk<OnGoingInteractiveFlowSession> {
+            every { id } returns sessionId
+            every { flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
+        }
+        coEvery { oauth2Repository.updatePasswordId(sessionId, passwordId) } returns 1
+
+        manager.setPasswordId(session, passwordId)
+
+        coVerify { oauth2Repository.updatePasswordId(sessionId, passwordId) }
+    }
+
+    @Test
+    fun `setPasswordId - Refuse a write that moved no row`() = runTest {
+        val sessionId = UUID.randomUUID()
+        val session = mockk<OnGoingInteractiveFlowSession> {
+            every { id } returns sessionId
+            every { flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
+        }
+        coEvery { oauth2Repository.updatePasswordId(sessionId, any()) } returns 0
+
+        val exception = assertThrows<BusinessException> { manager.setPasswordId(session, UUID.randomUUID()) }
+
+        assertEquals("auth.interactive_flow_session.oauth2.missing", exception.detailsId)
+    }
+
+    /**
+     * Stub starting the session and writing its record, and capture the steps the session is started with.
+     */
+    private fun stubNewSession(): CapturingSlot<List<InteractiveFlowStep>> {
+        val steps = slot<List<InteractiveFlowStep>>()
+        val session = mockk<OnGoingInteractiveFlowSession> {
+            every { id } returns UUID.randomUUID()
+        }
+        coEvery {
+            sessionManager.newSession(
+                InteractiveFlowType.OAUTH2_AUTHORIZE, capture(steps), any(), any(), any(), any(), any()
+            )
+        } returns session
+        coEvery { oauth2Repository.save(any<InteractiveFlowSessionTypeOAuth2AuthorizeEntity>()) } answers { firstArg() }
+        return steps
+    }
+
     private fun oauth2AndClient(
         clientId: String = "test-client",
         invitationId: UUID? = null,
         signUpEnabled: Boolean = true,
         invitationEnabled: Boolean = false
-    ): InteractiveFlowSessionOAuth2 {
+    ): InteractiveFlowSessionTypeOAuth2Authorize {
         val audience = Audience(
             id = "test-audience",
             tokenAudience = "test-audience",
@@ -1385,7 +1331,7 @@ class InteractiveAuthFlowSessionManagerTest {
         clientId: String = "test-client",
         consentedScopes: List<String>? = null,
         invitationId: UUID? = null
-    ): InteractiveFlowSessionOAuth2 = InteractiveFlowSessionOAuth2(
+    ): InteractiveFlowSessionTypeOAuth2Authorize = InteractiveFlowSessionTypeOAuth2Authorize(
         sessionId = UUID.randomUUID(),
         clientId = clientId,
         redirectUri = "https://example.com/callback",
@@ -1406,7 +1352,7 @@ class InteractiveAuthFlowSessionManagerTest {
         proposedClaims: List<ProposedClaim>? = null
     ) {
         val oauth2 = invited(lockedClaims = listOf(lockedEmail), proposedClaims = proposedClaims)
-        coEvery { oauth2Manager.fetchOAuth2(session) } returns oauth2
+        coEvery { manager.fetchOAuth2(session) } returns oauth2
     }
 
     /**
@@ -1416,7 +1362,7 @@ class InteractiveAuthFlowSessionManagerTest {
     private fun invited(
         lockedClaims: List<LockedClaim>,
         proposedClaims: List<ProposedClaim>? = null
-    ): InteractiveFlowSessionOAuth2 {
+    ): InteractiveFlowSessionTypeOAuth2Authorize {
         val invitationId = UUID.randomUUID()
         val invitation = mockk<Invitation>()
         coEvery { invitationManager.findById(invitationId) } returns invitation
@@ -1489,7 +1435,7 @@ class InteractiveAuthFlowSessionManagerTest {
     @Test
     fun `listLockedClaims - Locks nothing on a session that signed in to an existing account`() = runTest {
         val session = session(userId = UUID.randomUUID(), signedUp = false)
-        coEvery { oauth2Manager.fetchOAuth2(session) } returns mockk()
+        coEvery { manager.fetchOAuth2(session) } returns mockk()
 
         assertEquals(emptyList<LockedClaim>(), manager.listLockedClaims(session, listOf(mockk())))
         coVerify(exactly = 0) { invitationManager.findById(any()) }
@@ -1498,8 +1444,8 @@ class InteractiveAuthFlowSessionManagerTest {
     @Test
     fun `listLockedClaims - Locks nothing on a session started without an invitation`() = runTest {
         val session = session(userId = null)
-        coEvery { oauth2Manager.fetchOAuth2(session) } returns
-            mockk<InteractiveFlowSessionOAuth2> { every { invitationId } returns null }
+        coEvery { manager.fetchOAuth2(session) } returns
+            mockk<InteractiveFlowSessionTypeOAuth2Authorize> { every { invitationId } returns null }
 
         assertEquals(emptyList<LockedClaim>(), manager.listLockedClaims(session, listOf(mockk())))
     }
@@ -1571,8 +1517,16 @@ class InteractiveAuthFlowSessionManagerTest {
     @Test
     fun `listInvitationClaims - Answers nothing on a session started without an invitation`() = runTest {
         val session = session(userId = UUID.randomUUID(), signedUp = true)
-        val oauth2 = mockk<InteractiveFlowSessionOAuth2> { every { invitationId } returns null }
+        val oauth2 = mockk<InteractiveFlowSessionTypeOAuth2Authorize> { every { invitationId } returns null }
 
         assertEquals(SessionInvitationClaims.NONE, manager.listInvitationClaims(session, oauth2, listOf(mockk())))
+    }
+
+    private companion object {
+        /**
+         * The clock moves between the assertion's own reading and the manager's, and on a slow runner it
+         * moves further than a millisecond.
+         */
+        val TOLERANCE: Duration = Duration.ofSeconds(5)
     }
 }

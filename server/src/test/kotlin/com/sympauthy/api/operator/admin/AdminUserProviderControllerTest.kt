@@ -16,13 +16,13 @@ import com.sympauthy.business.client.model.Client
 import com.sympauthy.business.collection.manager.UserProviderCollectionManager
 import com.sympauthy.business.collection.model.Page
 import com.sympauthy.business.collection.model.PageParams
+import com.sympauthy.business.flow.manager.AuthorizationFlowManager
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.InteractiveFlowStepResult
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.type.linkprovider.manager.LinkProviderInteractiveFlowTypeManager
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import com.sympauthy.business.provider.manager.ProviderManager
 import com.sympauthy.business.provider.model.EnabledProvider
@@ -63,7 +63,7 @@ class AdminUserProviderControllerTest {
     lateinit var userProviderCollectionManager: UserProviderCollectionManager
 
     @MockK
-    lateinit var interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager
+    lateinit var authorizationFlowManager: AuthorizationFlowManager
 
     @MockK
     lateinit var clientRedirectUriManager: ClientRedirectUriManager
@@ -220,7 +220,7 @@ class AdminUserProviderControllerTest {
             clientRedirectUriManager.parseRequestedReturnUri(client, "https://client.example.com/linked")
         } returns returnUri
         every { clientRedirectUriManager.parseRequestedReturnState(null) } returns null
-        coEvery { interactiveAuthFlowSessionManager.getDefaultInteractiveFlow() } returns flow
+        coEvery { authorizationFlowManager.getDefaultInteractiveFlow() } returns flow
         // Admin-initiated: initiatingClientId must be null (confirmation shows "an administrator").
         coEvery {
             linkProviderManager.startLinkProviderSession(user, "discord", returnUri, null, flow, null)

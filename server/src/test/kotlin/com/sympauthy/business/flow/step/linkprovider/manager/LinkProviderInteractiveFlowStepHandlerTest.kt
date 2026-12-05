@@ -6,7 +6,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.provider.manager.InteractiveFlowSessionProviderManager
 import com.sympauthy.business.flow.provider.model.InteractiveFlowSessionProvider
-import com.sympauthy.business.flow.step.linkprovider.model.InteractiveFlowSessionLinkProvider
+import com.sympauthy.business.flow.step.linkprovider.model.InteractiveFlowSessionStepLinkProvider
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import com.sympauthy.business.provider.model.ProviderUserInfo
 import io.mockk.coEvery
@@ -28,7 +28,7 @@ import java.util.*
 class LinkProviderInteractiveFlowStepHandlerTest {
 
     @MockK
-    lateinit var linkProviderManager: InteractiveFlowSessionLinkProviderManager
+    lateinit var linkProviderManager: LinkProviderInteractiveFlowStepManager
 
     @MockK
     lateinit var providerClaimsManager: ProviderClaimsManager
@@ -58,7 +58,7 @@ class LinkProviderInteractiveFlowStepHandlerTest {
         val userId = UUID.randomUUID()
         val session = session(userId)
         coEvery { linkProviderManager.fetchLinkProviderOrNull(session) } returns
-            InteractiveFlowSessionLinkProvider(sessionId = session.id, providerId = "target-provider")
+            InteractiveFlowSessionStepLinkProvider(sessionId = session.id, providerId = "target-provider")
         coEvery { providerClaimsManager.findByUserIdAndProviderIdOrNull(userId, "target-provider") } returns null
 
         val step = handler.nextPageOrNull(session)
@@ -71,7 +71,7 @@ class LinkProviderInteractiveFlowStepHandlerTest {
         val userId = UUID.randomUUID()
         val session = session(userId)
         coEvery { linkProviderManager.fetchLinkProviderOrNull(session) } returns
-            InteractiveFlowSessionLinkProvider(sessionId = session.id, providerId = "target-provider")
+            InteractiveFlowSessionStepLinkProvider(sessionId = session.id, providerId = "target-provider")
         coEvery { providerClaimsManager.findByUserIdAndProviderIdOrNull(userId, "target-provider") } returns
             mockk<ProviderUserInfo>()
 
@@ -83,7 +83,7 @@ class LinkProviderInteractiveFlowStepHandlerTest {
         val session = sessionWithoutUser()
         every { session.userId } returns null
         coEvery { linkProviderManager.fetchLinkProviderOrNull(session) } returns
-            InteractiveFlowSessionLinkProvider(sessionId = session.id, providerId = "target-provider")
+            InteractiveFlowSessionStepLinkProvider(sessionId = session.id, providerId = "target-provider")
 
         assertNull(handler.nextPageOrNull(session))
         coVerify(exactly = 0) { providerClaimsManager.findByUserIdAndProviderIdOrNull(any(), any()) }
@@ -93,7 +93,7 @@ class LinkProviderInteractiveFlowStepHandlerTest {
     fun `debugInformation - Names the target, the identity bound to it and the provider in flight`() = runTest {
         val session = sessionWithoutUser()
         coEvery { linkProviderManager.fetchLinkProviderOrNull(session) } returns
-            InteractiveFlowSessionLinkProvider(
+            InteractiveFlowSessionStepLinkProvider(
                 sessionId = session.id,
                 providerId = "target-provider",
                 subject = "subject"
@@ -115,7 +115,7 @@ class LinkProviderInteractiveFlowStepHandlerTest {
     fun `debugInformation - Emits no provider in flight while none is`() = runTest {
         val session = sessionWithoutUser()
         coEvery { linkProviderManager.fetchLinkProviderOrNull(session) } returns
-            InteractiveFlowSessionLinkProvider(sessionId = session.id, providerId = "target-provider")
+            InteractiveFlowSessionStepLinkProvider(sessionId = session.id, providerId = "target-provider")
         coEvery { providerManager.fetchProviderOrNull(session) } returns null
 
         val information = handler.debugInformation(session)

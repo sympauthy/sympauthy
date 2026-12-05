@@ -28,7 +28,7 @@ import java.util.UUID
 class LinkProviderCredentialApplierTest {
 
     @MockK
-    lateinit var linkProviderManager: InteractiveFlowSessionLinkProviderManager
+    lateinit var linkProviderManager: LinkProviderInteractiveFlowStepManager
 
     @MockK
     lateinit var providerClaimsManager: ProviderClaimsManager

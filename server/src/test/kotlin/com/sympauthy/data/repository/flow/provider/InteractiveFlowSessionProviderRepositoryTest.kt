@@ -1,8 +1,8 @@
-package com.sympauthy.data.repository
+package com.sympauthy.data.repository.flow.provider
 
 import com.sympauthy.data.Database
 import com.sympauthy.data.RepositoryFixture
-import com.sympauthy.data.model.InteractiveFlowSessionProviderEntity
+import com.sympauthy.data.model.flow.provider.InteractiveFlowSessionProviderEntity
 import com.sympauthy.data.withFixture
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull

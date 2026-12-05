@@ -7,6 +7,7 @@ import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.client.manager.ClientRedirectUriManager
 import com.sympauthy.business.client.model.Client
 import com.sympauthy.business.exception.BusinessException
+import com.sympauthy.business.flow.manager.AuthorizationFlowManager
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.model.InteractiveFlow
@@ -14,7 +15,6 @@ import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.InteractiveFlowStepResult
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.type.linkprovider.manager.LinkProviderInteractiveFlowTypeManager
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
 import com.sympauthy.business.provider.manager.ProviderManager
 import com.sympauthy.business.provider.model.EnabledProvider
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
@@ -44,7 +44,7 @@ import java.util.*
 class ClientProviderLinkControllerTest {
 
     @MockK
-    lateinit var interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager
+    lateinit var authorizationFlowManager: AuthorizationFlowManager
 
     @MockK
     lateinit var clientRedirectUriManager: ClientRedirectUriManager
@@ -105,7 +105,7 @@ class ClientProviderLinkControllerTest {
                 clientRedirectUriManager.parseRequestedReturnUri(client, "https://client.example.com/linked")
             } returns returnUri
             every { clientRedirectUriManager.parseRequestedReturnState(null) } returns null
-            coEvery { interactiveAuthFlowSessionManager.getDefaultInteractiveFlow() } returns flow
+            coEvery { authorizationFlowManager.getDefaultInteractiveFlow() } returns flow
             coEvery {
                 linkProviderManager.startLinkProviderSession(
                     user, "discord", returnUri, null, flow, "client-id"

@@ -29,7 +29,7 @@ import org.junit.jupiter.api.extension.ExtendWith
 import java.util.*
 
 @ExtendWith(MockKExtension::class)
-class InteractiveFlowSessionMfaEnrollmentManagerTest {
+class MfaEnrollmentInteractiveFlowStepManagerTest {
 
     @MockK
     lateinit var sessionManager: InteractiveFlowSessionManager
@@ -40,7 +40,7 @@ class InteractiveFlowSessionMfaEnrollmentManagerTest {
     private val userId = UUID.randomUUID()
     private val session = mockk<OnGoingInteractiveFlowSession>()
 
-    private fun managerWith(mfaConfig: MfaConfig) = InteractiveFlowSessionMfaEnrollmentManager(
+    private fun managerWith(mfaConfig: MfaConfig) = MfaEnrollmentInteractiveFlowStepManager(
         sessionManager = sessionManager,
         uncheckedMfaConfig = mfaConfig,
         totpManager = totpManager

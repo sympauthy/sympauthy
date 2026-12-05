@@ -4,9 +4,8 @@ import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.step.passwordreset.manager.InteractiveAuthFlowSessionPasswordResetManager
-import com.sympauthy.business.flow.step.passwordreset.manager.InteractiveFlowSessionPasswordResetManager
-import com.sympauthy.business.flow.step.passwordreset.model.InteractiveFlowSessionPasswordReset
+import com.sympauthy.business.flow.step.passwordreset.manager.PasswordResetInteractiveFlowStepManager
+import com.sympauthy.business.flow.step.passwordreset.model.InteractiveFlowSessionStepPasswordReset
 import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.password.model.HashedPassword
 import io.mockk.coEvery
@@ -28,19 +27,16 @@ import java.time.LocalDateTime
 import java.util.*
 
 @ExtendWith(MockKExtension::class)
-class InteractiveFlowSessionPasswordResetChoiceManagerTest {
+class PasswordResetChoiceInteractiveFlowStepManagerTest {
 
     @MockK
-    lateinit var resetManager: InteractiveAuthFlowSessionPasswordResetManager
-
-    @MockK
-    lateinit var passwordResetManager: InteractiveFlowSessionPasswordResetManager
+    lateinit var passwordResetManager: PasswordResetInteractiveFlowStepManager
 
     @MockK
     lateinit var passwordManager: PasswordManager
 
     @InjectMockKs
-    lateinit var manager: InteractiveFlowSessionPasswordResetChoiceManager
+    lateinit var manager: PasswordResetChoiceInteractiveFlowStepManager
 
     private val userId = UUID.randomUUID()
     private val flow = mockk<InteractiveFlow>()
@@ -48,10 +44,10 @@ class InteractiveFlowSessionPasswordResetChoiceManagerTest {
 
     @BeforeEach
     fun offerTheReset() {
-        justRun { resetManager.checkOffered(flow) }
+        justRun { passwordResetManager.checkOffered(flow) }
     }
 
-    private fun reset(codeProvenDate: LocalDateTime? = null) = InteractiveFlowSessionPasswordReset(
+    private fun reset(codeProvenDate: LocalDateTime? = null) = InteractiveFlowSessionStepPasswordReset(
         sessionId = UUID.randomUUID(),
         login = "person@example.com",
         userId = userId,

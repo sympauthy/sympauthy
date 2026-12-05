@@ -7,8 +7,9 @@ import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.ResetPasswordPages
-import com.sympauthy.business.flow.step.passwordreset.model.InteractiveFlowSessionPasswordReset
-import com.sympauthy.business.flow.step.signin.manager.InteractiveFlowSessionSignInManager
+import com.sympauthy.business.flow.step.passwordreset.mapper.InteractiveFlowSessionStepPasswordResetMapper
+import com.sympauthy.business.flow.step.passwordreset.model.InteractiveFlowSessionStepPasswordReset
+import com.sympauthy.business.flow.step.signin.manager.SignInInteractiveFlowStepManager
 import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.password.manager.PasswordResetMessageSender
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
@@ -24,12 +25,14 @@ import com.sympauthy.business.validationcode.model.ValidationCodeMedia
 import com.sympauthy.business.validationcode.model.ValidationCodeReason
 import com.sympauthy.config.model.EnabledAdvancedConfig
 import com.sympauthy.config.model.ValidationCodeConfig
+import com.sympauthy.data.repository.flow.step.passwordreset.InteractiveFlowSessionStepPasswordResetRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK
+import io.mockk.impl.annotations.SpyK
 import io.mockk.junit5.MockKExtension
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
@@ -47,16 +50,19 @@ import java.time.LocalDateTime
 import java.util.*
 
 @ExtendWith(MockKExtension::class)
-class InteractiveAuthFlowSessionPasswordResetManagerTest {
+class PasswordResetInteractiveFlowStepManagerTest {
 
     @MockK
     lateinit var sessionManager: InteractiveFlowSessionManager
 
     @MockK
-    lateinit var passwordResetManager: InteractiveFlowSessionPasswordResetManager
+    lateinit var passwordResetRepository: InteractiveFlowSessionStepPasswordResetRepository
 
     @MockK
-    lateinit var signInManager: InteractiveFlowSessionSignInManager
+    lateinit var passwordResetMapper: InteractiveFlowSessionStepPasswordResetMapper
+
+    @MockK
+    lateinit var signInManager: SignInInteractiveFlowStepManager
 
     @MockK
     lateinit var passwordManager: PasswordManager
@@ -82,8 +88,9 @@ class InteractiveAuthFlowSessionPasswordResetManagerTest {
     @MockK
     lateinit var uncheckedAdvancedConfig: EnabledAdvancedConfig
 
+    @SpyK
     @InjectMockKs
-    lateinit var manager: InteractiveAuthFlowSessionPasswordResetManager
+    lateinit var manager: PasswordResetInteractiveFlowStepManager
 
     private val sessionId = UUID.randomUUID()
     private val userId = UUID.randomUUID()
@@ -136,7 +143,7 @@ class InteractiveAuthFlowSessionPasswordResetManagerTest {
     private fun reset(
         userId: UUID? = this.userId,
         requestedDate: LocalDateTime = LocalDateTime.now()
-    ) = InteractiveFlowSessionPasswordReset(
+    ) = InteractiveFlowSessionStepPasswordReset(
         sessionId = sessionId,
         login = login,
         userId = userId,
@@ -172,8 +179,8 @@ class InteractiveAuthFlowSessionPasswordResetManagerTest {
 
     private fun expectGateAndRecord(sentTo: UUID?) {
         expectGate()
-        coEvery { passwordResetManager.fetchPasswordResetOrNull(gated) } returns null
-        coEvery { passwordResetManager.savePasswordReset(gated, login, sentTo, any()) } returns reset(sentTo)
+        coEvery { manager.fetchPasswordResetOrNull(gated) } returns null
+        coEvery { manager.savePasswordReset(gated, login, sentTo, any()) } returns reset(sentTo)
     }
 
     @Test
@@ -221,7 +228,7 @@ class InteractiveAuthFlowSessionPasswordResetManagerTest {
             validationCodeGenerator.generateValidationCode(
                 user, gated, ValidationCodeMedia.EMAIL, address, listOf(ValidationCodeReason.RESET_PASSWORD)
             )
-            passwordResetManager.savePasswordReset(gated, login, userId, any())
+            manager.savePasswordReset(gated, login, userId, any())
             messageSender.sendCode(address, sent)
         }
     }
@@ -240,8 +247,8 @@ class InteractiveAuthFlowSessionPasswordResetManagerTest {
             coEvery {
                 sessionManager.insertStepsBefore(session, resetSteps, InteractiveFlowStep.SIGN_UP)
             } returns gated
-            coEvery { passwordResetManager.fetchPasswordResetOrNull(gated) } returns null
-            coEvery { passwordResetManager.savePasswordReset(gated, login, null, any()) } returns reset(null)
+            coEvery { manager.fetchPasswordResetOrNull(gated) } returns null
+            coEvery { manager.savePasswordReset(gated, login, null, any()) } returns reset(null)
 
             assertSame(gated, manager.requestCode(session, flow, login))
         }
@@ -256,8 +263,8 @@ class InteractiveAuthFlowSessionPasswordResetManagerTest {
             validationCodeGenerator.generateValidationCode(any(), any(), any(), any(), any())
         } returns code("482913")
         expectGate()
-        coEvery { passwordResetManager.fetchPasswordResetOrNull(gated) } returns null
-        coEvery { passwordResetManager.savePasswordReset(gated, login, userId, any()) } throws IllegalStateException()
+        coEvery { manager.fetchPasswordResetOrNull(gated) } returns null
+        coEvery { manager.savePasswordReset(gated, login, userId, any()) } throws IllegalStateException()
 
         assertThrows<IllegalStateException> { manager.requestCode(session, flow, login) }
 
@@ -274,7 +281,7 @@ class InteractiveAuthFlowSessionPasswordResetManagerTest {
         manager.requestCode(session, flow, login)
 
         coVerify { messageSender.sendNoAccount("cleaned@example.com") }
-        coVerify { passwordResetManager.savePasswordReset(gated, login, null, any()) }
+        coVerify { manager.savePasswordReset(gated, login, null, any()) }
     }
 
     @Test
@@ -287,7 +294,7 @@ class InteractiveAuthFlowSessionPasswordResetManagerTest {
         manager.requestCode(session, flow, login)
 
         coVerify(exactly = 0) { messageSender.sendNoAccount(any()) }
-        coVerify { passwordResetManager.savePasswordReset(gated, login, null, any()) }
+        coVerify { manager.savePasswordReset(gated, login, null, any()) }
     }
 
     @Test
@@ -345,8 +352,8 @@ class InteractiveAuthFlowSessionPasswordResetManagerTest {
         )
         loginResolvesTo(null)
         every { collectedClaimManager.getIdentifierCleanedValueOrNull("email", login) } returns null
-        coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns null
-        coEvery { passwordResetManager.savePasswordReset(session, login, null, any()) } returns reset(null)
+        coEvery { manager.fetchPasswordResetOrNull(session) } returns null
+        coEvery { manager.savePasswordReset(session, login, null, any()) } returns reset(null)
 
         assertSame(session, manager.requestCode(session, flow, login))
 
@@ -358,11 +365,11 @@ class InteractiveAuthFlowSessionPasswordResetManagerTest {
         runTest {
             noProviderIsEnabled()
             expectGate()
-            coEvery { passwordResetManager.fetchPasswordResetOrNull(gated) } returns reset()
+            coEvery { manager.fetchPasswordResetOrNull(gated) } returns reset()
 
             assertSame(gated, manager.requestCode(session, flow, login))
 
-            coVerify(exactly = 0) { passwordResetManager.savePasswordReset(any(), any(), any(), any()) }
+            coVerify(exactly = 0) { manager.savePasswordReset(any(), any(), any(), any()) }
             coVerify(exactly = 0) { validationCodeGenerator.generateValidationCode(any(), any(), any(), any(), any()) }
             coVerify(exactly = 0) { messageSender.sendCode(any(), any()) }
         }
@@ -373,13 +380,13 @@ class InteractiveAuthFlowSessionPasswordResetManagerTest {
             noProviderIsEnabled()
             val requestedDate = LocalDateTime.now().minusSeconds(10)
             expectGate()
-            coEvery { passwordResetManager.fetchPasswordResetOrNull(gated) } returns
+            coEvery { manager.fetchPasswordResetOrNull(gated) } returns
                 reset(requestedDate = requestedDate).copy(login = "earlier@example.com")
-            coEvery { passwordResetManager.savePasswordReset(gated, login, null, requestedDate) } returns reset(null)
+            coEvery { manager.savePasswordReset(gated, login, null, requestedDate) } returns reset(null)
 
             manager.requestCode(session, flow, login)
 
-            coVerify(exactly = 1) { passwordResetManager.savePasswordReset(gated, login, null, requestedDate) }
+            coVerify(exactly = 1) { manager.savePasswordReset(gated, login, null, requestedDate) }
             coVerify(exactly = 0) { messageSender.sendNoAccount(any()) }
             coVerify(exactly = 0) { collectedClaimManager.getIdentifierFoldedValuesOf(any()) }
         }
@@ -410,7 +417,7 @@ class InteractiveAuthFlowSessionPasswordResetManagerTest {
 
         assertSame(session, manager.requestCode(session, flow, login))
 
-        coVerify(exactly = 0) { passwordResetManager.savePasswordReset(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { manager.savePasswordReset(any(), any(), any(), any()) }
     }
 
     @Test
@@ -421,7 +428,7 @@ class InteractiveAuthFlowSessionPasswordResetManagerTest {
         assertSame(session, manager.requestCode(session, flow, login))
 
         coVerify(exactly = 0) { sessionManager.insertStepsBefore(any(), any(), any()) }
-        coVerify(exactly = 0) { passwordResetManager.savePasswordReset(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { manager.savePasswordReset(any(), any(), any(), any()) }
     }
 
     @Test
@@ -436,47 +443,47 @@ class InteractiveAuthFlowSessionPasswordResetManagerTest {
         assertSame(session, manager.requestCode(session, flow, login))
 
         coVerify(exactly = 0) { sessionManager.insertStepsBefore(any(), any(), any()) }
-        coVerify(exactly = 0) { passwordResetManager.savePasswordReset(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { manager.savePasswordReset(any(), any(), any(), any()) }
     }
 
     @Test
     fun `resendCode - Asks for nothing before the resend delay has passed`() = runTest {
         noProviderIsEnabled()
-        coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset()
+        coEvery { manager.fetchPasswordResetOrNull(session) } returns reset()
 
         val result = manager.resendCode(session, flow)
 
         assertFalse(result.resent)
-        coVerify(exactly = 0) { passwordResetManager.savePasswordReset(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { manager.savePasswordReset(any(), any(), any(), any()) }
     }
 
     @Test
     fun `resendCode - Asks for nothing once the session signed in otherwise`() = runTest {
         noProviderIsEnabled()
         every { session.userId } returns userId
-        coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns
+        coEvery { manager.fetchPasswordResetOrNull(session) } returns
             reset(requestedDate = LocalDateTime.now().minusMinutes(2))
 
         val result = manager.resendCode(session, flow)
 
         assertFalse(result.resent)
-        coVerify(exactly = 0) { passwordResetManager.savePasswordReset(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { manager.savePasswordReset(any(), any(), any(), any()) }
     }
 
     @Test
     fun `resendCode - Asks again once the resend delay has passed, whoever holds the login`() = runTest {
         noProviderIsEnabled()
-        coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns
+        coEvery { manager.fetchPasswordResetOrNull(session) } returns
             reset(userId = null, requestedDate = LocalDateTime.now().minusMinutes(2))
         loginResolvesTo(null)
         every { collectedClaimManager.getIdentifierCleanedValueOrNull("email", login) } returns login
-        coEvery { passwordResetManager.savePasswordReset(session, login, null, any()) } returns reset(userId = null)
+        coEvery { manager.savePasswordReset(session, login, null, any()) } returns reset(userId = null)
 
         val result = manager.resendCode(session, flow)
 
         assertTrue(result.resent)
         coVerifyOrder {
-            passwordResetManager.savePasswordReset(session, login, null, any())
+            manager.savePasswordReset(session, login, null, any())
             messageSender.sendNoAccount(login)
         }
     }

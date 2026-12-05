@@ -17,13 +17,13 @@ import com.sympauthy.business.collection.manager.MfaEnrollmentCollectionManager
 import com.sympauthy.business.collection.model.Page
 import com.sympauthy.business.collection.model.PageParams
 import com.sympauthy.business.exception.BusinessException
+import com.sympauthy.business.flow.manager.AuthorizationFlowManager
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.InteractiveFlowStepResult
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.type.mfaenrollment.manager.MfaEnrollmentInteractiveFlowTypeManager
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
 import com.sympauthy.business.mfa.manager.TotpManager
 import com.sympauthy.business.mfa.model.TotpEnrollment
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
@@ -62,7 +62,7 @@ class AdminUserMfaControllerTest {
     lateinit var mfaMapper: AdminUserMfaMethodResourceMapper
 
     @MockK
-    lateinit var interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager
+    lateinit var authorizationFlowManager: AuthorizationFlowManager
 
     @MockK
     lateinit var clientRedirectUriManager: ClientRedirectUriManager
@@ -96,7 +96,7 @@ class AdminUserMfaControllerTest {
         mfaEnrollmentCollectionManager = mfaEnrollmentCollectionManager,
         mfaMapper = mfaMapper,
         capabilitiesMapper = capabilitiesMapper,
-        interactiveAuthFlowSessionManager = interactiveAuthFlowSessionManager,
+        authorizationFlowManager = authorizationFlowManager,
         clientRedirectUriManager = clientRedirectUriManager,
         clientManager = clientManager,
         mfaEnrollmentManager = mfaEnrollmentManager,
@@ -242,7 +242,7 @@ class AdminUserMfaControllerTest {
                 clientRedirectUriManager.parseRequestedReturnUri(client, "https://client.example.com/done")
             } returns returnUri
             every { clientRedirectUriManager.parseRequestedReturnState(null) } returns null
-            coEvery { interactiveAuthFlowSessionManager.getDefaultInteractiveFlow() } returns flow
+            coEvery { authorizationFlowManager.getDefaultInteractiveFlow() } returns flow
             // Admin-initiated: the initiating client id must be null (rendered as "an administrator"). Keying
             // the stub on null means the test only reaches the assertion when the controller passes null.
             coEvery {
@@ -280,7 +280,7 @@ class AdminUserMfaControllerTest {
         coEvery { clientManager.findClientByIdOrNull("client-id") } returns client
         every { clientRedirectUriManager.parseRequestedReturnUri(client, null) } returns returnUri
         every { clientRedirectUriManager.parseRequestedReturnState("xyz") } returns "xyz"
-        coEvery { interactiveAuthFlowSessionManager.getDefaultInteractiveFlow() } returns flow
+        coEvery { authorizationFlowManager.getDefaultInteractiveFlow() } returns flow
         // The stub only matches (and thus drives the redirect) when the return state is threaded through.
         coEvery {
             mfaEnrollmentManager.startMfaEnrollmentSession(user, returnUri, "xyz", flow, null)

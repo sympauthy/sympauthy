@@ -2,11 +2,11 @@ package com.sympauthy.business.flow.step.confirm.manager
 
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.step.confirm.mapper.InteractiveFlowSessionConfirmMapper
+import com.sympauthy.business.flow.step.confirm.mapper.InteractiveFlowSessionStepConfirmMapper
 import com.sympauthy.business.flow.step.confirm.model.ConfirmActionType
-import com.sympauthy.business.flow.step.confirm.model.InteractiveFlowSessionConfirm
-import com.sympauthy.data.model.InteractiveFlowSessionConfirmEntity
-import com.sympauthy.data.repository.InteractiveFlowSessionConfirmRepository
+import com.sympauthy.business.flow.step.confirm.model.InteractiveFlowSessionStepConfirm
+import com.sympauthy.data.model.flow.step.confirm.InteractiveFlowSessionStepConfirmEntity
+import com.sympauthy.data.repository.flow.step.confirm.InteractiveFlowSessionStepConfirmRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -25,26 +25,26 @@ import org.junit.jupiter.api.extension.ExtendWith
 import java.util.*
 
 @ExtendWith(MockKExtension::class)
-class InteractiveFlowSessionConfirmManagerTest {
+class ConfirmInteractiveFlowStepManagerTest {
 
     @MockK
-    lateinit var confirmRepository: InteractiveFlowSessionConfirmRepository
+    lateinit var confirmRepository: InteractiveFlowSessionStepConfirmRepository
 
     @MockK
-    lateinit var confirmMapper: InteractiveFlowSessionConfirmMapper
+    lateinit var confirmMapper: InteractiveFlowSessionStepConfirmMapper
 
     @InjectMockKs
-    lateinit var manager: InteractiveFlowSessionConfirmManager
+    lateinit var manager: ConfirmInteractiveFlowStepManager
 
     private val sessionId = UUID.randomUUID()
     private val session = mockk<OnGoingInteractiveFlowSession> { every { id } returns sessionId }
-    private val model = mockk<InteractiveFlowSessionConfirm>()
+    private val model = mockk<InteractiveFlowSessionStepConfirm>()
 
     @Test
     fun `setConfirm - Saves a new unconfirmed record when none exists`() = runTest {
         coEvery { confirmRepository.findBySessionId(sessionId) } returns null
         coEvery { confirmRepository.save(any()) } returns mockk()
-        every { confirmMapper.toInteractiveFlowSessionConfirm(any()) } returns model
+        every { confirmMapper.toInteractiveFlowSessionStepConfirm(any()) } returns model
 
         val result = manager.setConfirm(session, ConfirmActionType.ENROLL_MFA, "client-x")
 
@@ -66,7 +66,7 @@ class InteractiveFlowSessionConfirmManagerTest {
     fun `setConfirm - Updates the record when one already exists`() = runTest {
         coEvery { confirmRepository.findBySessionId(sessionId) } returns mockk()
         coEvery { confirmRepository.update(any()) } returns mockk()
-        every { confirmMapper.toInteractiveFlowSessionConfirm(any()) } returns model
+        every { confirmMapper.toInteractiveFlowSessionStepConfirm(any()) } returns model
 
         val result = manager.setConfirm(session, ConfirmActionType.ENROLL_MFA, null)
 
@@ -81,9 +81,9 @@ class InteractiveFlowSessionConfirmManagerTest {
 
     @Test
     fun `fetchConfirmOrNull - Maps the entity when present`() = runTest {
-        val entity = mockk<InteractiveFlowSessionConfirmEntity>()
+        val entity = mockk<InteractiveFlowSessionStepConfirmEntity>()
         coEvery { confirmRepository.findBySessionId(sessionId) } returns entity
-        every { confirmMapper.toInteractiveFlowSessionConfirm(entity) } returns model
+        every { confirmMapper.toInteractiveFlowSessionStepConfirm(entity) } returns model
 
         assertSame(model, manager.fetchConfirmOrNull(session))
     }
@@ -97,7 +97,7 @@ class InteractiveFlowSessionConfirmManagerTest {
 
     @Test
     fun `markConfirmed - Sets the confirmed date and updates the record`() = runTest {
-        val entity = InteractiveFlowSessionConfirmEntity(
+        val entity = InteractiveFlowSessionStepConfirmEntity(
             sessionId = sessionId,
             action = ConfirmActionType.ENROLL_MFA.name,
             clientId = "client-x",
@@ -105,14 +105,14 @@ class InteractiveFlowSessionConfirmManagerTest {
         )
         coEvery { confirmRepository.findBySessionId(sessionId) } returns entity
         coEvery { confirmRepository.update(any()) } returns mockk()
-        every { confirmMapper.toInteractiveFlowSessionConfirm(any()) } returns model
+        every { confirmMapper.toInteractiveFlowSessionStepConfirm(any()) } returns model
 
         val result = manager.markConfirmed(session)
 
         assertSame(model, result)
         coVerify {
             confirmRepository.update(
-                match<InteractiveFlowSessionConfirmEntity> { it.sessionId == sessionId && it.confirmedDate != null }
+                match<InteractiveFlowSessionStepConfirmEntity> { it.sessionId == sessionId && it.confirmedDate != null }
             )
         }
     }

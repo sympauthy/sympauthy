@@ -12,8 +12,8 @@ import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.step.signup.manager.InteractiveFlowSessionSignUpManager
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
+import com.sympauthy.business.flow.step.signup.manager.SignUpInteractiveFlowStepManager
+import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.password.model.PasswordRule
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
@@ -41,13 +41,13 @@ class SignUpControllerTest {
     lateinit var claimManager: ClaimManager
 
     @MockK
-    lateinit var signUpManager: InteractiveFlowSessionSignUpManager
+    lateinit var signUpManager: SignUpInteractiveFlowStepManager
 
     @MockK
     lateinit var passwordManager: PasswordManager
 
     @MockK
-    lateinit var interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager
+    lateinit var authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager
 
     @MockK
     lateinit var pageUriMapper: InteractiveFlowStepPageUriMapper
@@ -63,7 +63,7 @@ class SignUpControllerTest {
 
     private val controller by lazy {
         SignUpController(
-            claimManager, signUpManager, passwordManager, interactiveAuthFlowSessionManager, pageUriMapper,
+            claimManager, signUpManager, passwordManager, authorizationManager, pageUriMapper,
             collectedClaimUpdateMapper, collectableClaimResourceMapper, PasswordRuleResourceMapper(),
             interactiveAuthFlowSessionControllerUtil
         )
@@ -87,7 +87,7 @@ class SignUpControllerTest {
         every { session.steps } returns listOf(
             establishingStep, InteractiveFlowStep.CLAIMS, InteractiveFlowStep.CLAIMS_VALIDATION
         )
-        coEvery { interactiveAuthFlowSessionManager.isSignUpAllowed(session) } returns true
+        coEvery { authorizationManager.isSignUpAllowed(session) } returns true
         every { signUpManager.signUpEnabled } returns passwordEnabled
         if (establishingStep == InteractiveFlowStep.SIGN_IN) {
             coEvery { pageUriMapper.getSignInRedirectUri(session, flow) } returns signInUri
@@ -109,7 +109,7 @@ class SignUpControllerTest {
     fun `getSignUpConfiguration - Publishes the password rules beside the identifier claims`() = runTest {
         givenTheSignUpStep(passwordEnabled = true)
         every { claimManager.listIdentifierClaims() } returns emptyList()
-        coEvery { interactiveAuthFlowSessionManager.listLockedClaims(session, emptyList()) } returns emptyList()
+        coEvery { authorizationManager.listLockedClaims(session, emptyList()) } returns emptyList()
         every { collectableClaimResourceMapper.toResources(emptyList(), any(), emptyList()) } returns emptyList()
         every { passwordManager.getPasswordRules() } returns
             listOf(PasswordRule.MinLength(15), PasswordRule.MaxLength(128))
@@ -188,6 +188,6 @@ class SignUpControllerTest {
 
             controller.signUp(StateAuthentication("encoded-state"), observedRequest, input)
 
-            coVerify(exactly = 0) { interactiveAuthFlowSessionManager.listLockedClaims(any(), any()) }
+            coVerify(exactly = 0) { authorizationManager.listLockedClaims(any(), any()) }
         }
 }

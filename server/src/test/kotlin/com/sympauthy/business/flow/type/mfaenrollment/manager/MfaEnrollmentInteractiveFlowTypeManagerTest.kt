@@ -8,7 +8,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowRedirectType
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.step.confirm.manager.InteractiveFlowSessionConfirmManager
+import com.sympauthy.business.flow.step.confirm.manager.ConfirmInteractiveFlowStepManager
 import com.sympauthy.business.flow.step.confirm.model.ConfirmActionType
 import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.business.user.model.User
@@ -36,7 +36,7 @@ class MfaEnrollmentInteractiveFlowTypeManagerTest {
     lateinit var sessionManager: InteractiveFlowSessionManager
 
     @MockK
-    lateinit var confirmManager: InteractiveFlowSessionConfirmManager
+    lateinit var confirmManager: ConfirmInteractiveFlowStepManager
 
     @MockK
     lateinit var userManager: UserManager

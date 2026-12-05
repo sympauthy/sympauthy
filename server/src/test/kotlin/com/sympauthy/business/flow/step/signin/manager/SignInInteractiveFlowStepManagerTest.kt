@@ -10,10 +10,10 @@ import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
-import com.sympauthy.business.flow.step.reauthentication.manager.InteractiveFlowSessionReauthenticationManager
 import com.sympauthy.business.flow.step.reauthentication.manager.ReauthenticationCredentialApplier
-import com.sympauthy.business.flow.step.reauthentication.model.InteractiveFlowSessionReauthentication
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
+import com.sympauthy.business.flow.step.reauthentication.manager.ReauthenticationInteractiveFlowStepManager
+import com.sympauthy.business.flow.step.reauthentication.model.InteractiveFlowSessionStepReauthentication
+import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
@@ -48,13 +48,13 @@ import java.time.LocalDateTime
 import java.util.UUID
 
 @ExtendWith(MockKExtension::class)
-class InteractiveFlowSessionSignInManagerTest {
+class SignInInteractiveFlowStepManagerTest {
 
     @MockK
     lateinit var sessionManager: InteractiveFlowSessionManager
 
     @MockK
-    lateinit var oauth2Manager: InteractiveFlowSessionOAuth2Manager
+    lateinit var authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager
 
     @MockK
     lateinit var collectedClaimManager: CollectedClaimManager
@@ -63,7 +63,7 @@ class InteractiveFlowSessionSignInManagerTest {
     lateinit var passwordManager: PasswordManager
 
     @MockK
-    lateinit var reauthenticationManager: InteractiveFlowSessionReauthenticationManager
+    lateinit var reauthenticationManager: ReauthenticationInteractiveFlowStepManager
 
     @MockK
     lateinit var providerClaimsManager: ProviderClaimsManager
@@ -85,7 +85,7 @@ class InteractiveFlowSessionSignInManagerTest {
     @SpyK
     var authenticationMetrics = AuthenticationMetrics(metrics.openTelemetry)
 
-    lateinit var manager: InteractiveFlowSessionSignInManager
+    lateinit var manager: SignInInteractiveFlowStepManager
 
     /**
      * The manager over the real dispatch and the components applying a credential, built on the doubles above, so
@@ -100,7 +100,7 @@ class InteractiveFlowSessionSignInManagerTest {
                     ReauthenticationCredentialApplier(reauthenticationManager, providerClaimsManager),
                     AccountEstablishingCredentialApplier(
                         sessionManager = sessionManager,
-                        oauth2Manager = oauth2Manager,
+                        authorizationManager = authorizationManager,
                         userSecurityContextManager = userSecurityContextManager,
                         providerClaimsManager = providerClaimsManager,
                         establisher = providerEstablisher,
@@ -112,7 +112,7 @@ class InteractiveFlowSessionSignInManagerTest {
             providerClaimsManager = providerClaimsManager
         )
         manager = spyk(
-            InteractiveFlowSessionSignInManager(
+            SignInInteractiveFlowStepManager(
                 collectedClaimManager = collectedClaimManager,
                 passwordManager = passwordManager,
                 credentialDispatcher = credentialDispatcher,
@@ -169,7 +169,7 @@ class InteractiveFlowSessionSignInManagerTest {
      * stands.
      */
     private fun reauthenticating(session: OnGoingInteractiveFlowSession, accountId: UUID): InteractiveFlowCurrentStep {
-        val reauthentication = InteractiveFlowSessionReauthentication(sessionId = sessionId, userId = accountId)
+        val reauthentication = InteractiveFlowSessionStepReauthentication(sessionId = sessionId, userId = accountId)
         coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns reauthentication
         return InteractiveFlowCurrentStep(
             InteractiveFlowStep.REAUTHENTICATION,
@@ -179,7 +179,7 @@ class InteractiveFlowSessionSignInManagerTest {
 
     /** The record [reauthenticating] put on a session, naming [accountId]. */
     private fun reauthenticationOf(accountId: UUID) =
-        InteractiveFlowSessionReauthentication(sessionId = sessionId, userId = accountId)
+        InteractiveFlowSessionStepReauthentication(sessionId = sessionId, userId = accountId)
 
     /**
      * Stub the shared prelude of a successful credential check: sign-in enabled, the login resolves to [user]
@@ -195,7 +195,7 @@ class InteractiveFlowSessionSignInManagerTest {
     private fun stubSignedIn(session: OnGoingInteractiveFlowSession): OnGoingInteractiveFlowSession {
         val updated = mockk<OnGoingInteractiveFlowSession>()
         coEvery { sessionManager.setAuthenticatedUserId(session, userId, any()) } returns updated
-        coEvery { oauth2Manager.setAuthenticationDate(updated, passwordId) } returns Unit
+        coEvery { authorizationManager.setAuthenticationDate(updated, passwordId) } returns Unit
         return updated
     }
 
@@ -254,7 +254,7 @@ class InteractiveFlowSessionSignInManagerTest {
 
         assertSame(signedIn, result)
         coVerify(exactly = 0) { sessionManager.setAuthenticatedUserId(any(), any(), any()) }
-        coVerify(exactly = 0) { oauth2Manager.setAuthenticationDate(any(), any()) }
+        coVerify(exactly = 0) { authorizationManager.setAuthenticationDate(any(), any()) }
     }
 
     @Test
@@ -322,7 +322,7 @@ class InteractiveFlowSessionSignInManagerTest {
 
         assertSame(updated, result)
         coVerify { sessionManager.setAuthenticatedUserId(session, userId, any()) }
-        coVerify { oauth2Manager.setAuthenticationDate(updated, passwordId) }
+        coVerify { authorizationManager.setAuthenticationDate(updated, passwordId) }
         coVerify(exactly = 0) { reauthenticationManager.markAccountProven(any(), any(), any(), any()) }
     }
 
@@ -341,7 +341,7 @@ class InteractiveFlowSessionSignInManagerTest {
         )
 
         assertSame(updated, result)
-        coVerify { oauth2Manager.setAuthenticationDate(updated, passwordId) }
+        coVerify { authorizationManager.setAuthenticationDate(updated, passwordId) }
     }
 
     @Test
@@ -445,6 +445,6 @@ class InteractiveFlowSessionSignInManagerTest {
         // records neither itself, so neither is written twice.
         coVerify { reauthenticationManager.markAccountProven(session, reauthentication, passwordId, observedRequest) }
         coVerify(exactly = 0) { userSecurityContextManager.markProven(any(), any()) }
-        coVerify(exactly = 0) { oauth2Manager.setAuthenticationDate(any(), any()) }
+        coVerify(exactly = 0) { authorizationManager.setAuthenticationDate(any(), any()) }
     }
 }
