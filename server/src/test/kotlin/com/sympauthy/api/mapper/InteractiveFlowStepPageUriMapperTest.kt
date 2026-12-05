@@ -129,6 +129,7 @@ class InteractiveFlowStepPageUriMapperTest {
         val flow = mockk<InteractiveFlow> {
             every { signUpUri } returns null
             every { this@mockk.signInUri } returns signInUri
+            every { signUpStepUri } answers { callOriginal() }
         }
         coEvery { mapper.appendState(session, signInUri) } returns signInUri
 

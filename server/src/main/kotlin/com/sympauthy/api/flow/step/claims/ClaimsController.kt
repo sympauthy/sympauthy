@@ -5,9 +5,12 @@ import com.sympauthy.api.filter.ObservedRequestFilter.Companion.OBSERVED_REQUEST
 import com.sympauthy.api.flow.resource.SimpleFlowResource
 import com.sympauthy.api.flow.util.FLOW_FAILURE_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_HEADER_STATE_UNAUTHORIZED_DESCRIPTION
+import com.sympauthy.api.flow.util.FLOW_OFF_STEP_ACTION_DESCRIPTION
+import com.sympauthy.api.flow.util.FLOW_OFF_STEP_GET_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_QUERY_STATE_UNAUTHORIZED_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_REDIRECT_RESPONSE_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_STATE_BAD_REQUEST_DESCRIPTION
+import com.sympauthy.api.flow.util.InteractiveFlowRoute
 import com.sympauthy.api.mapper.CollectedClaimUpdateMapper
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
@@ -50,7 +53,7 @@ class ClaimsController(
         description = "Retrieve the claims step: the claims the flow collects from the end-user, each with the " +
             "value the user holds and one a provider or the invitation suggests. It leaves out identifier " +
             "claims, and claims outside the scopes the end-user consented to. When there is no claim to " +
-            "collect, and while the end-user has yet to pass MFA, the response carries only `redirect_url`. " +
+            "collect, the response carries only `redirect_url`. " + FLOW_OFF_STEP_GET_DESCRIPTION + " " +
             FLOW_FAILURE_DESCRIPTION,
         responses = [
             ApiResponse(
@@ -73,7 +76,8 @@ class ClaimsController(
         return interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionThenRunAndRedirect(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
-            run = { session, _ ->
+            route = InteractiveFlowRoute.CLAIMS,
+            run = { session, _, _ ->
                 val collectableClaims = claimsManager.listCollectableClaims(session)
                 if (collectableClaims.isEmpty()) {
                     null
@@ -103,7 +107,7 @@ class ClaimsController(
         description = "Save the claim values the end-user entered on the claims step. A value for a claim the " +
             "step does not collect is not saved. A `null` or empty value records that the end-user was asked " +
             "for the claim and gave none, and so does leaving out a claim the invitation the flow was " +
-            "started with proposes a value for. Nothing is saved while the end-user has yet to pass MFA. " +
+            "started with proposes a value for. " + FLOW_OFF_STEP_ACTION_DESCRIPTION + " " +
             FLOW_FAILURE_DESCRIPTION,
         responses = [
             ApiResponse(
@@ -133,6 +137,7 @@ class ClaimsController(
         interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithUserThenUpdateAndRedirect(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
+            route = InteractiveFlowRoute.CLAIMS,
             update = { session, _, user ->
                 claimsManager.collectClaims(session, user) { invitationClaims ->
                     collectedClaimUpdateMapper.toUpdates(

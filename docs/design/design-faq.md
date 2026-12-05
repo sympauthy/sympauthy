@@ -3558,10 +3558,10 @@ leaving one request deciding from two readings. The session is an immutable copy
 write, so a cache on it goes stale on the first insertion; a cache in the engine hides per-request
 state in a singleton. A parameter is local and visible.
 
-What it costs is a walk wherever a request's work branches on the step and none was taken before:
-on a session that may still take any account, where it stops at the sign-in, and on the sign-in page
-and a password's `POST` once the account is fixed, where it reads everything the steps after the
-sign-in depend on, and the walk that follows the work reads it again.
+What it costs is a walk on every request [the gate on a route's
+step](#is-a-route-answered-only-where-the-session-stands-on-its-step) answers, and on a provider's
+callback, before its work: it stops at the step the session stands on, and reads everything that
+step and the steps before it depend on; the walk that follows the work reads it again.
 
 ### Is a credential applied by its step's handler?
 
@@ -3601,24 +3601,34 @@ A re-authentication refuses an identity linked to no account, and a link's ident
 account yet. Created during verification, either would be left with a provisional account it never
 asked for, and an account nobody completes signing up is only collected once its session expires.
 
-### Is a page's `GET` served only where the current step presents it?
+### Is a route answered only where the session stands on its step?
 
-**Decision:** Not yet. A page's `GET` still decides for itself whether it applies, mirroring its
-handler, although its request reads the current step.
+**Decision:** Yes, or on a step it is served beside. A route of the flow surface answers a running
+session only where the step the session stands on is its own, or one listed once as served beside
+it; everywhere else it applies nothing and answers the redirect to that step.
 
 **Options considered:**
 
-- **Gating every page endpoint on the request's current step**, in the change that made the request
-  read it.
-- **Keeping each endpoint's own predicate.**
+- **Each route keeping its own predicate beside the handler's** — what the pages did, each `GET`
+  deciding again whether it applied and most actions deciding nothing.
+- **Refusing an action made off its step with an error code.**
+- **Serving a step on its own route only, with nothing beside it.**
+- **One gate reading where the session stands, with the routes served beside each step listed
+  once.**
 
 **Rationale:**
 
-Today's pages are served more widely than any step's answer names: the claims page while the
-session stands on sign-in, the TOTP pages on any session holding an account, sign-in while a reset
-waits for its code. Gating them would change what a person and the pages are answered, and settling
-each case is a feature's work rather than a part of reading the step once. It is left open, as
-[the interactive flow](interactive-flow.md#what-this-document-does-not-settle) says.
+Two answers to where a person stands drift, and a drift between them is a redirect loop, or worse
+a route applying where it never should: the TOTP enrollment answered a session standing on the
+second-factor challenge, handed out a new secret, and passed the challenge with the first factor
+alone. Refusing an action off its step treats a stale tab or a double submit as the caller's
+mistake, when nothing it sent was wrong, and leaves the person on an error rather than where they
+can go on. Serving a step on its own route only takes away every link a page offers — sign-up from
+sign-in, a sign-in while a reset waits for its code, correcting a claim while its code waits — so
+the routes beside each step are listed, and only those a page links to while the step is still to
+be settled. What it costs is a walk of the steps on every request a route under the gate answers,
+before its work: each handler reads the database, and the walk `advance` takes after the work reads
+it again.
 
 ---
 

@@ -20,7 +20,7 @@ data class ResendResetPasswordCodeResultResource(
         name = "resend_date",
         description = "Date and time at which a new code can be asked for, in UTC. Absent when " +
             "`advanced.validation-code.resend-delay` is not configured, and when the interactive flow session " +
-            "holds no reset.",
+            "stands on another step than the one entering the code.",
         example = "2026-01-01T10:43:30"
     )
     @get:JsonProperty("resend_date")

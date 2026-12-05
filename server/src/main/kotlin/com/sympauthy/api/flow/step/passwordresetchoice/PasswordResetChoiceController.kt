@@ -6,9 +6,12 @@ import com.sympauthy.api.flow.mapper.PasswordRuleResourceMapper
 import com.sympauthy.api.flow.resource.SimpleFlowResource
 import com.sympauthy.api.flow.util.FLOW_FAILURE_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_HEADER_STATE_UNAUTHORIZED_DESCRIPTION
+import com.sympauthy.api.flow.util.FLOW_OFF_STEP_ACTION_DESCRIPTION
+import com.sympauthy.api.flow.util.FLOW_OFF_STEP_GET_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_QUERY_STATE_UNAUTHORIZED_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_REDIRECT_RESPONSE_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_STATE_BAD_REQUEST_DESCRIPTION
+import com.sympauthy.api.flow.util.InteractiveFlowRoute
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
@@ -49,8 +52,7 @@ class PasswordResetChoiceController(
 
     @Operation(
         description = "Retrieve the step where the end-user chooses the new password of the user a code proved. " +
-            "Before the code is entered, or once a password is chosen, the response carries only `redirect_url`. " +
-            FLOW_FAILURE_DESCRIPTION,
+            FLOW_OFF_STEP_GET_DESCRIPTION + " " + FLOW_FAILURE_DESCRIPTION,
         responses = [
             ApiResponse(
                 responseCode = "200",
@@ -71,13 +73,10 @@ class PasswordResetChoiceController(
         return interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionThenRunAndRedirect(
             state = state,
             observedRequest = observedRequest,
-            run = { session, flow ->
+            route = InteractiveFlowRoute.PASSWORD_RESET_CHOICE,
+            run = { session, flow, _ ->
                 passwordResetManager.checkOffered(flow)
-                // Mirrors PasswordResetInteractiveFlowStepHandler: chosen once, for the user the code proved.
                 passwordResetManager.fetchPasswordResetOrNull(session)
-                    ?.takeIf {
-                        it.codeProvenDate != null && it.userId == session.userId && it.newPassword == null
-                    }
                     ?.let {
                         ResetPasswordChoiceFlowResource(
                             login = it.login,
@@ -94,7 +93,7 @@ class PasswordResetChoiceController(
     @Operation(
         description = "Choose the new password of the user a code proved. It replaces every other password of the " +
             "user, and the grants they were issued under are revoked, once the interactive flow session " +
-            "completes. " + FLOW_FAILURE_DESCRIPTION,
+            "completes. " + FLOW_OFF_STEP_ACTION_DESCRIPTION + " " + FLOW_FAILURE_DESCRIPTION,
         responses = [
             ApiResponse(
                 responseCode = "200",
@@ -127,7 +126,8 @@ class PasswordResetChoiceController(
         interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionThenUpdateAndRedirect(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
-            update = { session, flow ->
+            route = InteractiveFlowRoute.PASSWORD_RESET_CHOICE,
+            update = { session, flow, _ ->
                 choiceManager.choosePassword(session, flow, inputResource.password)
             },
             mapRedirectUriToResource = { SimpleFlowResource(it.toString()) }

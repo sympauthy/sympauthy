@@ -1,10 +1,13 @@
 package com.sympauthy.api.flow.step.confirm
 
 import com.sympauthy.api.flow.resource.SimpleFlowResource
+import com.sympauthy.api.flow.util.InteractiveFlowRoute
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.flow.model.InteractiveFlow
+import com.sympauthy.business.flow.model.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.step.confirm.manager.ConfirmInteractiveFlowStepManager
 import com.sympauthy.business.flow.step.confirm.model.ConfirmActionType
@@ -45,13 +48,13 @@ class ConfirmControllerTest {
 
     private val session = mockk<OnGoingInteractiveFlowSession>()
     private val flow = mockk<InteractiveFlow>()
+    private val current = InteractiveFlowCurrentStep(InteractiveFlowStep.CONFIRM, InteractiveFlowStepPage.Confirm)
 
     @Test
     fun `getConfirmation - Returns the action context (no re-auth ahead) while the confirmation is pending`() =
         runTest {
             val confirm = mockk<InteractiveFlowSessionStepConfirm> {
-                every { confirmed } returns false
-                every { action } returns ConfirmActionType.ENROLL_MFA
+                    every { action } returns ConfirmActionType.ENROLL_MFA
             }
             val cancelUri = URI.create("https://auth.example.com/api/v1/flow/cancel?state=encoded-state")
             coEvery { pageUriMapper.getCancelUriOrNull(session, "encoded-state") } returns cancelUri
@@ -61,12 +64,14 @@ class ConfirmControllerTest {
             coEvery {
                 interactiveAuthFlowSessionControllerUtil
                     .fetchOnGoingSessionThenRunAndRedirect<ConfirmFlowResource, ConfirmFlowResource>(
-                        eq("encoded-state"), any(), any(), any(), any()
+                        eq("encoded-state"), any(), eq(InteractiveFlowRoute.CONFIRM), any(), any(), any()
                     )
             } coAnswers {
-                val run = arg<suspend (OnGoingInteractiveFlowSession, InteractiveFlow) -> ConfirmFlowResource?>(2)
-                val mapResultToResource = arg<suspend (ConfirmFlowResource) -> ConfirmFlowResource>(4)
-                mapResultToResource(run(session, flow)!!)
+                val run =
+                    arg<suspend (OnGoingInteractiveFlowSession, InteractiveFlow, InteractiveFlowCurrentStep) ->
+                    ConfirmFlowResource?>(3)
+                val mapResultToResource = arg<suspend (ConfirmFlowResource) -> ConfirmFlowResource>(5)
+                mapResultToResource(run(session, flow, current)!!)
             }
 
             val result = controller.getConfirmation(StateAuthentication("encoded-state"), observedRequestOf())
@@ -80,7 +85,6 @@ class ConfirmControllerTest {
     @Test
     fun `getConfirmation - Flags requires_reauthentication when a re-auth step is still ahead`() = runTest {
         val confirm = mockk<InteractiveFlowSessionStepConfirm> {
-            every { confirmed } returns false
             every { action } returns ConfirmActionType.LINK_PROVIDER
         }
         coEvery { pageUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
@@ -94,12 +98,14 @@ class ConfirmControllerTest {
         coEvery {
             interactiveAuthFlowSessionControllerUtil
                 .fetchOnGoingSessionThenRunAndRedirect<ConfirmFlowResource, ConfirmFlowResource>(
-                    eq("encoded-state"), any(), any(), any(), any()
+                    eq("encoded-state"), any(), eq(InteractiveFlowRoute.CONFIRM), any(), any(), any()
                 )
         } coAnswers {
-            val run = arg<suspend (OnGoingInteractiveFlowSession, InteractiveFlow) -> ConfirmFlowResource?>(2)
-            val mapResultToResource = arg<suspend (ConfirmFlowResource) -> ConfirmFlowResource>(4)
-            mapResultToResource(run(session, flow)!!)
+            val run =
+                    arg<suspend (OnGoingInteractiveFlowSession, InteractiveFlow, InteractiveFlowCurrentStep) ->
+                    ConfirmFlowResource?>(3)
+            val mapResultToResource = arg<suspend (ConfirmFlowResource) -> ConfirmFlowResource>(5)
+            mapResultToResource(run(session, flow, current)!!)
         }
 
         val result = controller.getConfirmation(StateAuthentication("encoded-state"), observedRequestOf())
@@ -109,19 +115,20 @@ class ConfirmControllerTest {
     }
 
     @Test
-    fun `getConfirmation - Redirects once the confirmation was already given`() = runTest {
-        val confirm = mockk<InteractiveFlowSessionStepConfirm> { every { confirmed } returns true }
+    fun `getConfirmation - Redirects where the session holds no confirmation`() = runTest {
         val redirectUri = URI.create("https://auth.example.com/flow/mfa/enrollment?state=encoded-state")
-        coEvery { confirmManager.fetchConfirmOrNull(session) } returns confirm
+        coEvery { confirmManager.fetchConfirmOrNull(session) } returns null
         coEvery {
             interactiveAuthFlowSessionControllerUtil
                 .fetchOnGoingSessionThenRunAndRedirect<ConfirmFlowResource, ConfirmFlowResource>(
-                    eq("encoded-state"), any(), any(), any(), any()
+                    eq("encoded-state"), any(), eq(InteractiveFlowRoute.CONFIRM), any(), any(), any()
                 )
         } coAnswers {
-            val run = arg<suspend (OnGoingInteractiveFlowSession, InteractiveFlow) -> ConfirmFlowResource?>(2)
-            val mapRedirectUriToResource = arg<suspend (URI) -> ConfirmFlowResource>(3)
-            assertNull(run(session, flow))
+            val run =
+                    arg<suspend (OnGoingInteractiveFlowSession, InteractiveFlow, InteractiveFlowCurrentStep) ->
+                    ConfirmFlowResource?>(3)
+            val mapRedirectUriToResource = arg<suspend (URI) -> ConfirmFlowResource>(4)
+            assertNull(run(session, flow, current))
             mapRedirectUriToResource(redirectUri)
         }
 
@@ -137,12 +144,13 @@ class ConfirmControllerTest {
         coEvery { confirmManager.markConfirmed(session) } returns mockk()
         coEvery {
             interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionThenUpdateAndRedirect<SimpleFlowResource>(
-                eq("encoded-state"), any(), any(), any()
+                eq("encoded-state"), any(), eq(InteractiveFlowRoute.CONFIRM), any(), any()
             )
         } coAnswers {
-            val update = arg<suspend (OnGoingInteractiveFlowSession, InteractiveFlow) -> Any>(2)
-            val mapRedirectUriToResource = arg<suspend (URI) -> SimpleFlowResource>(3)
-            assertSame(session, update(session, flow))
+            val update =
+                arg<suspend (OnGoingInteractiveFlowSession, InteractiveFlow, InteractiveFlowCurrentStep) -> Any>(3)
+            val mapRedirectUriToResource = arg<suspend (URI) -> SimpleFlowResource>(4)
+            assertSame(session, update(session, flow, current))
             mapRedirectUriToResource(redirectUri)
         }
 

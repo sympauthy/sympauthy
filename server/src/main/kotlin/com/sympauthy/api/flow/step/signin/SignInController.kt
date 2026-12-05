@@ -9,9 +9,12 @@ import com.sympauthy.api.flow.resource.PasswordResource
 import com.sympauthy.api.flow.resource.SimpleFlowResource
 import com.sympauthy.api.flow.util.FLOW_FAILURE_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_HEADER_STATE_UNAUTHORIZED_DESCRIPTION
+import com.sympauthy.api.flow.util.FLOW_OFF_STEP_ACTION_DESCRIPTION
+import com.sympauthy.api.flow.util.FLOW_OFF_STEP_GET_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_QUERY_STATE_UNAUTHORIZED_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_REDIRECT_RESPONSE_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_STATE_BAD_REQUEST_DESCRIPTION
+import com.sympauthy.api.flow.util.InteractiveFlowRoute
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
@@ -20,14 +23,11 @@ import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.business.claim.manager.ClaimManager
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.flow.model.InteractiveFlow
-import com.sympauthy.business.flow.model.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
-import com.sympauthy.business.flow.model.acceptsAnyUser
-import com.sympauthy.business.flow.model.establishingStepOrNull
 import com.sympauthy.business.flow.step.linkprovider.manager.LinkProviderInteractiveFlowStepManager
 import com.sympauthy.business.flow.step.passwordreset.manager.PasswordResetInteractiveFlowStepManager
 import com.sympauthy.business.flow.step.signin.manager.SignInInteractiveFlowStepManager
@@ -80,9 +80,8 @@ class SignInController(
     @Operation(
         description = "Retrieve the sign-in step: the methods the end-user can sign in with. An end-user " +
             "re-authenticating is offered only the methods of the user they must prove, and is told which " +
-            "provider the session will then link to it, if any. When the end-user is not expected " +
-            "to sign in, for example once signed in or when an invitation sends them to sign up, the response " +
-            "carries only `redirect_url`. " + FLOW_FAILURE_DESCRIPTION,
+            "provider the session will then link to it, if any. " + FLOW_OFF_STEP_GET_DESCRIPTION + " " +
+            FLOW_FAILURE_DESCRIPTION,
         responses = [
             ApiResponse(
                 responseCode = "200",
@@ -102,42 +101,19 @@ class SignInController(
         httpRequest: HttpRequest<*>
     ): SignInFlowResource {
         val locale = httpRequest.locale.orDefault()
-        return interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithCurrentStepThenRunAndRedirect(
+        return interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionThenRunAndRedirect(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
+            route = InteractiveFlowRoute.SIGN_IN,
             run = { session, flow, current ->
-                servedSignInOrNull(session, flow, current)?.let { signIn ->
-                    buildSignInConfiguration(session, flow, signIn, locale, authentication.stateOrNull)
-                }
+                // A step served beside the sign-in, or the sign-up it serves where the flow has no sign-up page,
+                // presents no sign-in page of its own: the page is the one any account may go through.
+                val signIn = current.page as? InteractiveFlowStepPage.SignIn ?: SIGN_IN_ANY_ACCOUNT
+                buildSignInConfiguration(session, flow, signIn, locale, authentication.stateOrNull)
             },
             mapResultToResource = { it },
             mapRedirectUriToResource = { SignInFlowResource(redirectUrl = it.toString()) }
         )
-    }
-
-    /**
-     * The sign-in step [session] is served, or null where it is not and the end-user is redirected to the step
-     * [current] presents instead.
-     *
-     * It is served as [current] presents it, where that is a sign-in step: a re-authentication's, naming the
-     * account to prove, or a sign-in's.
-     *
-     * Otherwise it is served as a sign-in presents it while the [session] may still take any account, unless the
-     * session establishes its account by signing up and the flow has a sign-up page, which serves it instead. The
-     * predicate mirrors [com.sympauthy.business.flow.step.signin.manager.SignInInteractiveFlowStepHandler] and
-     * [com.sympauthy.business.flow.step.signup.manager.SignUpInteractiveFlowStepHandler], with the sign-up step
-     * mapped to this page where the flow has no sign-up page, so a not-applicable step never redirects to itself.
-     */
-    private fun servedSignInOrNull(
-        session: OnGoingInteractiveFlowSession,
-        flow: InteractiveFlow,
-        current: InteractiveFlowCurrentStep?
-    ): InteractiveFlowStepPage.SignIn? {
-        (current?.page as? InteractiveFlowStepPage.SignIn)?.let { return it }
-        if (!session.acceptsAnyUser) return null
-        val signUpServedElsewhere = session.establishingStepOrNull == InteractiveFlowStep.SIGN_UP &&
-                flow.signUpUri != null
-        return if (signUpServedElsewhere) null else SIGN_IN_ANY_ACCOUNT
     }
 
     private suspend fun buildSignInConfiguration(
@@ -242,7 +218,8 @@ class SignInController(
 
     @Operation(
         description = "Sign the end-user in with a login and a password. An end-user re-authenticating must " +
-            "sign in as the user they must prove. " + FLOW_FAILURE_DESCRIPTION,
+            "sign in as the user they must prove. " + FLOW_OFF_STEP_ACTION_DESCRIPTION + " " +
+            FLOW_FAILURE_DESCRIPTION,
         responses = [
             ApiResponse(
                 responseCode = "200",
@@ -269,9 +246,10 @@ class SignInController(
         @RequestAttribute(OBSERVED_REQUEST) observedRequest: ObservedRequest,
         @Body inputResource: SignInInputResource
     ): SimpleFlowResource =
-        interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithCurrentStepThenUpdateAndRedirect(
+        interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionThenUpdateAndRedirect(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
+            route = InteractiveFlowRoute.SIGN_IN,
             update = { session, _, current ->
                 signInManager.signInWithPassword(
                     session = session,

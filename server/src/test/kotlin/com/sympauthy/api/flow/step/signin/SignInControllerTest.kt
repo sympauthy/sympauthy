@@ -1,6 +1,7 @@
 package com.sympauthy.api.flow.step.signin
 
 import com.sympauthy.api.flow.mapper.CollectableClaimResourceMapper
+import com.sympauthy.api.flow.util.InteractiveFlowRoute
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.claim.manager.ClaimManager
@@ -34,7 +35,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import java.net.URI
@@ -108,14 +108,6 @@ class SignInControllerTest {
         InteractiveFlowStepPage.SignIn(userId = userId, signUpAllowed = false, passwordResetAllowed = false)
     )
 
-    /** [session] holds no account and no re-authentication, and establishes its account by [establishingStep]. */
-    private fun acceptingAnyUser(establishingStep: InteractiveFlowStep, vararg stepsInFront: InteractiveFlowStep) {
-        every { session.userId } returns null
-        every { session.steps } returns listOf(
-            *stepsInFront, establishingStep, InteractiveFlowStep.CLAIMS, InteractiveFlowStep.CLAIMS_VALIDATION
-        )
-    }
-
     @Test
     fun `getSignInConfiguration - Publishes no password rule, since none holds at sign-in`() = runTest {
         every { signInManager.signInEnabled } returns true
@@ -136,12 +128,6 @@ class SignInControllerTest {
     fun `getSignInConfiguration - Serves the plain sign-in while a password reset waits for its code`() = runTest {
         val signUpUri = URI.create("https://flow.example.com/sign-up?state=encoded-state")
         val resetUri = URI.create("https://flow.example.com/reset?state=encoded-state")
-        acceptingAnyUser(
-            InteractiveFlowStep.SIGN_IN,
-            InteractiveFlowStep.PASSWORD_RESET,
-            InteractiveFlowStep.PASSWORD_RESET_VALIDATION,
-            InteractiveFlowStep.PASSWORD_RESET_CHOICE
-        )
         every { signInManager.signInEnabled } returns false
         coEvery { providerManager.listEnabledProviders() } returns emptyList()
         coEvery { authorizationManager.isSignUpAllowed(session) } returns true
@@ -163,7 +149,6 @@ class SignInControllerTest {
 
     @Test
     fun `getSignInConfiguration - Serves the sign-up the flow declares no page for as the sign-in`() = runTest {
-        acceptingAnyUser(InteractiveFlowStep.SIGN_UP)
         every { flow.signUpUri } returns null
         every { signInManager.signInEnabled } returns false
         coEvery { providerManager.listEnabledProviders() } returns emptyList()
@@ -175,35 +160,6 @@ class SignInControllerTest {
         assertNull(result.redirectUrl)
         assertNull(result.signUpRedirectUrl, "no sign-up page is declared to link to")
     }
-
-    @Test
-    @Suppress("MaxLineLength")
-    fun `getSignInConfiguration - Redirects a session establishing its account by signing up to the sign-up page`() =
-        runTest {
-            val redirect = SignInFlowResource(redirectUrl = "https://flow.example.com/sign-up?state=encoded-state")
-            acceptingAnyUser(InteractiveFlowStep.SIGN_UP)
-            every { flow.signUpUri } returns URI.create("https://flow.example.com/sign-up")
-
-            val result = getSignInConfiguration(signingUp, redirect = redirect)
-
-            assertSame(redirect, result)
-        }
-
-    @Test
-    fun `getSignInConfiguration - Redirects where the session holds an account and no sign-in step is presented`() =
-        runTest {
-            val redirect = SignInFlowResource(redirectUrl = "https://flow.example.com/mfa?state=encoded-state")
-            every { session.userId } returns UUID.randomUUID()
-
-            val result = getSignInConfiguration(
-                InteractiveFlowCurrentStep(
-                    InteractiveFlowStep.MFA_CHALLENGE, InteractiveFlowStepPage.MfaSelectionForChallenge
-                ),
-                redirect = redirect
-            )
-
-            assertSame(redirect, result)
-        }
 
     @Test
     fun `getSignInConfiguration - Offers only the methods of the account a gate names, and the provider it links`() =
@@ -261,28 +217,23 @@ class SignInControllerTest {
     }
 
     /**
-     * Run the step's `GET` on [session] standing where [current] says, and answer the configuration it is served,
-     * or [redirect] where it is not served.
+     * Run the step's `GET` on [session] standing where [current] says, the route being served there, and answer the
+     * configuration it is served.
      */
-    private suspend fun getSignInConfiguration(
-        current: InteractiveFlowCurrentStep?,
-        redirect: SignInFlowResource? = null
-    ): SignInFlowResource {
-        if (redirect == null) {
-            coEvery { pageUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
-        }
+    private suspend fun getSignInConfiguration(current: InteractiveFlowCurrentStep): SignInFlowResource {
+        coEvery { pageUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
         coEvery {
             interactiveAuthFlowSessionControllerUtil
-                .fetchOnGoingSessionWithCurrentStepThenRunAndRedirect<SignInFlowResource, SignInFlowResource>(
-                    eq("encoded-state"), any(), any(), any(), any()
+                .fetchOnGoingSessionThenRunAndRedirect<SignInFlowResource, SignInFlowResource>(
+                    eq("encoded-state"), any(), eq(InteractiveFlowRoute.SIGN_IN), any(), any(), any()
                 )
         } coAnswers {
             val run = arg<
-                suspend (OnGoingInteractiveFlowSession, InteractiveFlow, InteractiveFlowCurrentStep?) ->
+                suspend (OnGoingInteractiveFlowSession, InteractiveFlow, InteractiveFlowCurrentStep) ->
                 SignInFlowResource?
-                >(2)
-            val mapResultToResource = arg<suspend (SignInFlowResource) -> SignInFlowResource>(4)
-            run(session, flow, current)?.let { mapResultToResource(it) } ?: redirect!!
+                >(3)
+            val mapResultToResource = arg<suspend (SignInFlowResource) -> SignInFlowResource>(5)
+            mapResultToResource(run(session, flow, current)!!)
         }
         return controller.getSignInConfiguration(StateAuthentication("encoded-state"), observedRequestOf(), httpRequest)
     }
