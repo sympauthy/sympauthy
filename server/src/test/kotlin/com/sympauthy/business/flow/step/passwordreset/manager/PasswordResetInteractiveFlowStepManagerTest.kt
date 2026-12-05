@@ -510,7 +510,7 @@ class PasswordResetInteractiveFlowStepManagerTest {
         val signedIn = mockk<OnGoingInteractiveFlowSession> {
             every { this@mockk.userId } returns this@PasswordResetInteractiveFlowStepManagerTest.userId
         }
-        val withoutSecondFactor = mockk<OnGoingInteractiveFlowSession>()
+        val unset = mockk<OnGoingInteractiveFlowSession>()
         val signedOut = mockk<OnGoingInteractiveFlowSession>()
         val withdrawn = mockk<OnGoingInteractiveFlowSession> { every { id } returns sessionId }
         val requestedDate = LocalDateTime.now().minusSeconds(30)
@@ -519,8 +519,8 @@ class PasswordResetInteractiveFlowStepManagerTest {
             newPassword = HashedPassword(byteArrayOf(1), byteArrayOf(2)),
             passwordChosenDate = LocalDateTime.now()
         )
-        coEvery { mfaManager.withdrawSecondFactor(signedIn) } returns withoutSecondFactor
-        coEvery { sessionManager.unsetAuthenticatedUserId(withoutSecondFactor) } returns signedOut
+        coEvery { sessionManager.unsetAuthenticatedUserId(signedIn) } returns unset
+        coEvery { mfaManager.withdrawSecondFactor(unset) } returns signedOut
         coEvery { sessionManager.removeSteps(signedOut, resetSteps) } returns withdrawn
         coEvery { passwordResetRepository.update(any()) } returns mockk()
 
@@ -546,6 +546,39 @@ class PasswordResetInteractiveFlowStepManagerTest {
         assertSame(withdrawn, manager.withdrawReset(session))
 
         coVerify(exactly = 0) { sessionManager.unsetAuthenticatedUserId(any()) }
+    }
+
+    @Test
+    fun `isAccountProvenByCode - Answers true where a code proved the account the session holds`() = runTest {
+        every { session.userId } returns userId
+        coEvery { manager.fetchPasswordResetOrNull(session) } returns
+            reset().copy(codeProvenDate = LocalDateTime.now())
+
+        assertTrue(manager.isAccountProvenByCode(session))
+    }
+
+    @Test
+    fun `isAccountProvenByCode - Answers false where a code proved another account than the session holds`() =
+        runTest {
+            every { session.userId } returns UUID.randomUUID()
+            coEvery { manager.fetchPasswordResetOrNull(session) } returns
+                reset().copy(codeProvenDate = LocalDateTime.now())
+
+            assertFalse(manager.isAccountProvenByCode(session))
+        }
+
+    @Test
+    fun `isAccountProvenByCode - Answers false where no code proved the account`() = runTest {
+        coEvery { manager.fetchPasswordResetOrNull(session) } returns reset()
+
+        assertFalse(manager.isAccountProvenByCode(session))
+    }
+
+    @Test
+    fun `isAccountProvenByCode - Answers false where the session carries no reset`() = runTest {
+        coEvery { manager.fetchPasswordResetOrNull(session) } returns null
+
+        assertFalse(manager.isAccountProvenByCode(session))
     }
 
     @Test

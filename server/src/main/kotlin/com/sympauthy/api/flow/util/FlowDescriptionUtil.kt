@@ -102,9 +102,11 @@ const val STEP_CANCEL_URL_DESCRIPTION = "URL leaving the flow, for the page to n
  */
 const val STEP_BACK_URL_DESCRIPTION = "URL taking the end-user back to the step before, for the page to send a " +
     "`POST` to, with the `state` as every flow `POST` sends it, when the end-user asks to go back, and never to " +
-    "offer as a link. The step before is shown with what the end-user did there undone. Absent when there is no " +
-    "step to go back to: the first step of the interactive flow session, a step reached by a link from the one " +
-    "before, or one after a change to the user, such as an MFA method enrolled or a provider linked."
+    "offer as a link. The step before is shown with what the end-user did there undone; from a page reached by a " +
+    "link from the step the session stands on, such as an MFA method from the choice of method, it is that step. " +
+    "Absent when there is no step to go back to: the first step of the interactive flow session, a sign-in or a " +
+    "password reset reached by a link from the page before, or a step after a change to the user, such as an MFA " +
+    "method enrolled or a provider linked."
 
 /**
  * What a step's response says of the URLs it holds.

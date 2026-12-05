@@ -67,10 +67,10 @@ class PasswordResetChoiceController(
         @RequestAttribute(OBSERVED_REQUEST) observedRequest: ObservedRequest
     ): ResetPasswordChoiceFlowResource {
         val state = authentication.stateOrNull
-        return interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionThenRunAndRedirect(
+        return interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithCurrentStepThenRunAndRedirect(
             state = state,
             observedRequest = observedRequest,
-            run = { session, flow ->
+            run = { session, flow, current ->
                 passwordResetManager.checkOffered(flow)
                 // Mirrors PasswordResetInteractiveFlowStepHandler: chosen once, for the user the code proved.
                 passwordResetManager.fetchPasswordResetOrNull(session)
@@ -83,7 +83,7 @@ class PasswordResetChoiceController(
                             passwordRules = passwordRuleMapper.toResources(passwordManager.getPasswordRules()),
                             cancelUrl = pageUriMapper.getCancelUriOrNull(session, state)?.toString(),
                             backUrl = interactiveAuthFlowSessionControllerUtil.getBackUrlOrNull(
-                                session, state, InteractiveFlowStep.PASSWORD_RESET_CHOICE
+                                session, current, state, InteractiveFlowStep.PASSWORD_RESET_CHOICE
                             )
                         )
                     }

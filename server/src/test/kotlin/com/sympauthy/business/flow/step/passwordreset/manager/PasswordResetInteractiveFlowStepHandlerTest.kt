@@ -75,18 +75,51 @@ class PasswordResetInteractiveFlowStepHandlerTest {
         runTest {
             coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset()
             every { session.reopenedStep } returns InteractiveFlowStep.PASSWORD_RESET
+            every { session.userId } returns null
+            every { session.steps } returns PasswordResetInteractiveFlowStepManager.RESET_STEPS
 
             assertEquals(InteractiveFlowStepPage.ResetPassword, handler.nextPageOrNull(session))
         }
 
     @Test
+    fun `nextPageOrNull - Is settled where the session gone back to the reset was given an account another way`() =
+        runTest {
+            coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset()
+            every { session.reopenedStep } returns InteractiveFlowStep.PASSWORD_RESET
+            every { session.userId } returns userId
+
+            assertNull(handler.nextPageOrNull(session))
+        }
+
+    @Test
     fun `prepareUndo - Has the reset wait for an identifier again`() = runTest {
+        every { session.userId } returns null
+        every { session.steps } returns PasswordResetInteractiveFlowStepManager.RESET_STEPS
         val reopened = mockk<OnGoingInteractiveFlowSession>()
         coEvery { sessionManager.setReopenedStep(session, InteractiveFlowStep.PASSWORD_RESET) } returns reopened
 
         val undo = handler.prepareUndo(session) as PreparedUndo.Apply
 
         assertSame(reopened, undo.apply(session))
+    }
+
+    @Test
+    fun `prepareUndo - Passes where the session was given an account another way`() = runTest {
+        every { session.userId } returns userId
+
+        assertEquals(PreparedUndo.Pass, handler.prepareUndo(session))
+    }
+
+    @Test
+    fun `prepareUndo - Passes where a re-authentication names the account the session is for`() = runTest {
+        every { session.userId } returns null
+        every { session.steps } returns listOf(
+            InteractiveFlowStep.REAUTHENTICATION,
+            InteractiveFlowStep.LINK_PROVIDER,
+            InteractiveFlowStep.PASSWORD_RESET
+        )
+
+        assertEquals(PreparedUndo.Pass, handler.prepareUndo(session))
     }
 
     @Test

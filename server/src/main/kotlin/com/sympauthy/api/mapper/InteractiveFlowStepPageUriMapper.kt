@@ -139,7 +139,7 @@ class InteractiveFlowStepPageUriMapper(
         val authorization = handBack.type == InteractiveFlowRedirectType.AUTHORIZATION_CODE
         if (authorization && session.status == InteractiveFlowSessionStatus.COMPLETED) return null
         val uri = uncheckedUrlsConfig.orThrow().getUri(CancelController.FLOW_CANCEL_ENDPOINT)
-        return if (state != null) appendState(state, uri) else appendState(session, uri)
+        return appendReceivedOrNewState(session, state, uri)
     }
 
     /**
@@ -154,7 +154,7 @@ class InteractiveFlowStepPageUriMapper(
             .let(UriBuilder::of)
             .queryParam(BackController.PAGE_PARAMETER, from.wireName)
             .build()
-        return if (state != null) appendState(state, uri) else appendState(session, uri)
+        return appendReceivedOrNewState(session, state, uri)
     }
 
     /**
@@ -309,6 +309,13 @@ class InteractiveFlowStepPageUriMapper(
      */
     suspend fun appendState(session: InteractiveFlowSession, uri: URI): URI =
         appendState(sessionManager.encodeState(session), uri)
+
+    /**
+     * Append [state], the state the request resolved [session] from, to [uri] as it was received, or a newly signed
+     * one where it is null.
+     */
+    private suspend fun appendReceivedOrNewState(session: InteractiveFlowSession, state: String?, uri: URI): URI =
+        if (state != null) appendState(state, uri) else appendState(session, uri)
 
     /**
      * Append the already signed [state] to [uri] as the `state` query parameter.

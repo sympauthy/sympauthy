@@ -5,8 +5,10 @@ import com.sympauthy.api.flow.resource.SimpleFlowResource
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.flow.model.InteractiveFlow
+import com.sympauthy.business.flow.model.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.step.claimsvalidation.manager.ClaimsValidationInteractiveFlowStepManager
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
@@ -62,6 +64,9 @@ class ClaimsValidationControllerTest {
 
     private val session = mockk<OnGoingInteractiveFlowSession>()
     private val flow = mockk<InteractiveFlow>()
+    private val current = InteractiveFlowCurrentStep(
+        InteractiveFlowStep.CLAIMS_VALIDATION, InteractiveFlowStepPage.ValidateClaims(ValidationCodeMedia.EMAIL)
+    )
     private val user = mockk<User>()
 
     @Test
@@ -78,7 +83,7 @@ class ClaimsValidationControllerTest {
             assertUnknownMedia(exception, media = "EMAIL")
             coVerify(exactly = 0) {
                 interactiveAuthFlowSessionControllerUtil
-                    .fetchOnGoingSessionWithUserThenRunAndRedirect<Any, ClaimsValidationFlowResource>(
+                    .fetchOnGoingSessionWithUserAndCurrentStepThenRunAndRedirect<Any, ClaimsValidationFlowResource>(
                         any(), any(), any(), any(), any()
                     )
             }
@@ -89,13 +94,13 @@ class ClaimsValidationControllerTest {
         val validationCode = mockk<ValidationCode>()
         val resource = ClaimsValidationFlowResource(media = "email")
         coEvery {
-            interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithUserThenRunAndRedirect<
+            interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithUserAndCurrentStepThenRunAndRedirect<
                 ClaimsValidationFlowResource, ClaimsValidationFlowResource
                 >(eq("encoded-state"), any(), any(), any(), any())
         } coAnswers {
-            val run = arg<suspend (OnGoingInteractiveFlowSession, InteractiveFlow, User) ->
+            val run = arg<suspend (OnGoingInteractiveFlowSession, InteractiveFlow, User, InteractiveFlowCurrentStep?) ->
             ClaimsValidationFlowResource?>(2)
-            run(session, flow, user)!!
+            run(session, flow, user, current)!!
         }
         coEvery {
             claimValidationManager.getOrSendValidationCode(session, user, ValidationCodeMedia.EMAIL)
@@ -104,7 +109,7 @@ class ClaimsValidationControllerTest {
         coEvery { pageUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
         coEvery {
             interactiveAuthFlowSessionControllerUtil.getBackUrlOrNull(
-                session, "encoded-state", InteractiveFlowStep.CLAIMS_VALIDATION
+                session, current, "encoded-state", InteractiveFlowStep.CLAIMS_VALIDATION
             )
         } returns null
         every {

@@ -79,10 +79,10 @@ class ClaimsValidationController(
         ) media: String,
     ): ClaimsValidationFlowResource {
         val validationCodeMedia = toMedia(media)
-        return interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithUserThenRunAndRedirect(
+        return interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithUserAndCurrentStepThenRunAndRedirect(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
-            run = { session, _, user ->
+            run = { session, _, user, current ->
                 claimValidationManager.getOrSendValidationCode(
                     session = session,
                     user = user,
@@ -93,7 +93,7 @@ class ClaimsValidationController(
                         codeLength = validationCodeManager.validationCodeLength,
                         cancelUrl = pageUriMapper.getCancelUriOrNull(session, authentication.stateOrNull)?.toString(),
                         backUrl = interactiveAuthFlowSessionControllerUtil.getBackUrlOrNull(
-                            session, authentication.stateOrNull, InteractiveFlowStep.CLAIMS_VALIDATION
+                            session, current, authentication.stateOrNull, InteractiveFlowStep.CLAIMS_VALIDATION
                         )
                     )
                 }

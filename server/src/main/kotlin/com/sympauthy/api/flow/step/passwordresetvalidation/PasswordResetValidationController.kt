@@ -66,10 +66,10 @@ class PasswordResetValidationController(
         @RequestAttribute(OBSERVED_REQUEST) observedRequest: ObservedRequest
     ): ResetPasswordValidationFlowResource {
         val state = authentication.stateOrNull
-        return interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionThenRunAndRedirect(
+        return interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithCurrentStepThenRunAndRedirect(
             state = state,
             observedRequest = observedRequest,
-            run = { session, flow ->
+            run = { session, flow, current ->
                 passwordResetManager.checkOffered(flow)
                 // Mirrors PasswordResetInteractiveFlowStepHandler: the code is entered until it proves the user.
                 passwordResetManager.fetchCarriedPasswordResetOrNull(session)
@@ -81,7 +81,7 @@ class PasswordResetValidationController(
                             codeLength = validationCodeManager.validationCodeLength,
                             cancelUrl = pageUriMapper.getCancelUriOrNull(session, state)?.toString(),
                             backUrl = interactiveAuthFlowSessionControllerUtil.getBackUrlOrNull(
-                                session, state, InteractiveFlowStep.PASSWORD_RESET_VALIDATION
+                                session, current, state, InteractiveFlowStep.PASSWORD_RESET_VALIDATION
                             )
                         )
                     }

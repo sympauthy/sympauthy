@@ -8,6 +8,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.PreparedUndo
+import com.sympauthy.business.flow.model.acceptsAnyUser
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 
@@ -32,11 +33,15 @@ class PasswordResetInteractiveFlowStepHandler(
 
     /**
      * The reset page until an identifier is submitted, and again while the end-user, having gone back to it, has not
-     * submitted one again.
+     * submitted one again and the session may still take any account.
+     *
+     * A session given an account another way meanwhile — a sign-in through the link the reset's pages offer, a code
+     * typed on a stale page — leaves the reset behind: its page would only send the end-user back to itself.
      */
     override suspend fun nextPageOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStepPage? {
         return if (
-            passwordResetManager.fetchPasswordResetOrNull(session) == null || session.reopenedStep == step
+            passwordResetManager.fetchPasswordResetOrNull(session) == null ||
+            (session.reopenedStep == step && session.acceptsAnyUser)
         ) {
             InteractiveFlowStepPage.ResetPassword
         } else {
@@ -45,9 +50,12 @@ class PasswordResetInteractiveFlowStepHandler(
     }
 
     /**
-     * The reset waits for an identifier again, keeping the one typed until another is.
+     * The reset waits for an identifier again, keeping the one typed until another is. [PreparedUndo.Pass] where the
+     * session no longer takes any account: the reset was left for another way in, and the end-user acted on it no
+     * more.
      */
     override suspend fun prepareUndo(session: OnGoingInteractiveFlowSession): PreparedUndo {
+        if (!session.acceptsAnyUser) return PreparedUndo.Pass
         return PreparedUndo.Apply { sessionManager.setReopenedStep(it, step) }
     }
 

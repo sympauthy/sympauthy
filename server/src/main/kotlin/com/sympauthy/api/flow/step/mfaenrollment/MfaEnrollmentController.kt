@@ -65,10 +65,10 @@ class MfaEnrollmentController(
         authentication: Authentication,
         @RequestAttribute(OBSERVED_REQUEST) observedRequest: ObservedRequest
     ): MfaFlowResource =
-        interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithUserThenRun(
+        interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithUserAndCurrentStepThenRun(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
-            run = { session, flow, _ ->
+            run = { session, flow, _, current ->
                 when (val result = mfaEnrollmentManager.getEnrollmentRoutingResult(session)) {
                     is MfaAutoRedirect -> MfaFlowResource(
                         redirectUrl = pageUriMapper.toRedirectUri(session, flow, result.page).toString()
@@ -82,7 +82,7 @@ class MfaEnrollmentController(
                         },
                         cancelUrl = pageUriMapper.getCancelUriOrNull(session, authentication.stateOrNull)?.toString(),
                         backUrl = interactiveAuthFlowSessionControllerUtil.getBackUrlOrNull(
-                            session, authentication.stateOrNull, InteractiveFlowStep.MFA_ENROLLMENT
+                            session, current, authentication.stateOrNull, InteractiveFlowStep.MFA_ENROLLMENT
                         ),
                         skipRedirectUrl = if (result.skippable) {
                             pageUriMapper.getMfaSkipUri(session, MFA_ENROLLMENT_SKIP_ENDPOINT).toString()

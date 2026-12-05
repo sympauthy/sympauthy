@@ -172,9 +172,8 @@ open class PasswordResetInteractiveFlowStepManager(
      */
     suspend fun withdrawReset(session: OnGoingInteractiveFlowSession): OnGoingInteractiveFlowSession {
         val passwordReset = fetchPasswordResetOrNull(session)
-        val provenUserId = passwordReset?.takeIf { it.codeProvenDate != null }?.userId
-        val signedOut = if (provenUserId != null && provenUserId == session.userId) {
-            sessionManager.unsetAuthenticatedUserId(mfaManager.withdrawSecondFactor(session))
+        val signedOut = if (provesAccountOf(passwordReset, session)) {
+            mfaManager.withdrawSecondFactor(sessionManager.unsetAuthenticatedUserId(session))
         } else {
             session
         }
@@ -261,6 +260,21 @@ open class PasswordResetInteractiveFlowStepManager(
         if (resendDate != null) return !now.isBefore(resendDate)
         val expiration = uncheckedAdvancedConfig.orThrow().validationCode.expiration
         return !now.isBefore(min(session.expirationDate, passwordReset.requestedDate.plus(expiration)))
+    }
+
+    /**
+     * Whether a code of the reset the end-user asked for in [session] proved the account the session holds.
+     */
+    suspend fun isAccountProvenByCode(session: OnGoingInteractiveFlowSession): Boolean {
+        return provesAccountOf(fetchPasswordResetOrNull(session), session)
+    }
+
+    private fun provesAccountOf(
+        passwordReset: InteractiveFlowSessionStepPasswordReset?,
+        session: OnGoingInteractiveFlowSession
+    ): Boolean {
+        val provenUserId = passwordReset?.takeIf { it.codeProvenDate != null }?.userId ?: return false
+        return provenUserId == session.userId
     }
 
     /**

@@ -21,6 +21,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.InteractiveFlowStepResult
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.PreparedBack
 import com.sympauthy.business.flow.model.interactiveFlowSessionAlreadyCompletedExceptionOf
 import com.sympauthy.business.securitycontext.manager.UserSecurityContextManager
 import com.sympauthy.business.securitycontext.model.ObservedRequest
@@ -119,6 +120,19 @@ class InteractiveAuthFlowSessionControllerUtil(
             val user = sessionManager.getUser(onGoingSession)
             run(onGoingSession, flow, user)
         }
+    }
+
+    /**
+     * What [fetchOnGoingSessionWithUserThenRun] does, for a [run] whose work branches on the step currently driving
+     * the session: it is handed where the session stands, read once before it and without advancing anything, or null
+     * where every step has resolved.
+     */
+    suspend fun <Resource> fetchOnGoingSessionWithUserAndCurrentStepThenRun(
+        state: String?,
+        observedRequest: ObservedRequest,
+        run: suspend (OnGoingInteractiveFlowSession, InteractiveFlow, User, InteractiveFlowCurrentStep?) -> Resource
+    ): Resource = fetchOnGoingSessionWithUserThenRun(state, observedRequest) { session, flow, user ->
+        run(session, flow, user, engine.currentStepOrNull(session))
     }
 
     /**
@@ -266,6 +280,27 @@ class InteractiveAuthFlowSessionControllerUtil(
     }
 
     /**
+     * What [fetchOnGoingSessionWithUserThenRunAndRedirect] does, for a [run] whose work branches on the step currently
+     * driving the session: it is handed where the session stands, read once before it and without advancing
+     * anything, or null where every step has resolved.
+     *
+     * A failure reading it is handled as one [run] threw.
+     */
+    suspend fun <Result, FlowResource> fetchOnGoingSessionWithUserAndCurrentStepThenRunAndRedirect(
+        state: String?,
+        observedRequest: ObservedRequest,
+        run: suspend (OnGoingInteractiveFlowSession, InteractiveFlow, User, InteractiveFlowCurrentStep?) -> Result?,
+        mapRedirectUriToResource: suspend (URI) -> FlowResource,
+        mapResultToResource: (suspend (Result) -> FlowResource)? = null,
+    ): FlowResource = fetchOnGoingSessionWithUserThenRunAndRedirect(
+        state = state,
+        observedRequest = observedRequest,
+        run = { session, flow, user -> run(session, flow, user, engine.currentStepOrNull(session)) },
+        mapRedirectUriToResource = mapRedirectUriToResource,
+        mapResultToResource = mapResultToResource
+    )
+
+    /**
      * Call the [update] function with the [OnGoingInteractiveFlowSession] and [InteractiveFlow] associated to the
      * [state]. Return the result of [mapRedirectUriToResource] containing the URI where the end-user must be redirected
      * to continue the authorization flow.
@@ -395,18 +430,9 @@ class InteractiveAuthFlowSessionControllerUtil(
     }
 
     /**
-     * Return the `back_url` of the page of [from] drawn for [session], carrying [state] as it was received, or null
-     * where the page offers no back: where the session stands now, a back from it would not be honoured, or would
-     * undo nothing the end-user did, as [InteractiveFlowBackManager.prepareBackOrNull] answers.
-     */
-    suspend fun getBackUrlOrNull(
-        session: OnGoingInteractiveFlowSession,
-        state: String?,
-        from: InteractiveFlowStep
-    ): String? = getBackUrlOrNull(session, engine.currentStepOrNull(session), state, from)
-
-    /**
-     * What [getBackUrlOrNull] answers, for a page that has already read where [session] stands, as [current].
+     * Return the `back_url` of the page of [from] drawn for [session], standing where [current] says, carrying [state]
+     * as it was received, or null where the page offers no back: a back from it would not be honoured, or would find
+     * no step to lead to, as [InteractiveFlowBackManager.prepareBack] answers.
      */
     suspend fun getBackUrlOrNull(
         session: OnGoingInteractiveFlowSession,
@@ -414,7 +440,7 @@ class InteractiveAuthFlowSessionControllerUtil(
         state: String?,
         from: InteractiveFlowStep
     ): String? {
-        backManager.prepareBackOrNull(session, current, from) ?: return null
+        if (backManager.prepareBack(session, current, from) == PreparedBack.None) return null
         return pageUriMapper.getBackUri(session, state, from).toString()
     }
 

@@ -61,17 +61,17 @@ class TotpEnrollmentController(
         authentication: Authentication,
         @RequestAttribute(OBSERVED_REQUEST) observedRequest: ObservedRequest
     ): TotpEnrollDataFlowResource =
-        interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithUserThenRun(
+        interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithUserAndCurrentStepThenRun(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
-            run = { session, _, user ->
+            run = { session, _, user, current ->
                 val data = enrollmentManager.getEnrollmentData(session, user)
                 TotpEnrollDataFlowResource(
                     uri = data.uri,
                     secret = data.secret,
                     cancelUrl = pageUriMapper.getCancelUriOrNull(session, authentication.stateOrNull)?.toString(),
                     backUrl = interactiveAuthFlowSessionControllerUtil.getBackUrlOrNull(
-                        session, authentication.stateOrNull, InteractiveFlowStep.TOTP_ENROLLMENT
+                        session, current, authentication.stateOrNull, InteractiveFlowStep.TOTP_ENROLLMENT
                     )
                 )
             }

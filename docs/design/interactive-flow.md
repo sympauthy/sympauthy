@@ -276,7 +276,8 @@ shape that lost.
 **A back is honoured only while the session stands on the step its page was served for.** Some
 pages are served beside the step the session stands on — a second factor's method page beside the
 choice of the method, the claims page beside their validation, the reset's first page beside its
-code page — and carry a `back_url` honoured while the session stands there. A page served while the
+code page — and carry a `back_url` honoured while the session stands there. One the session has not
+reached yet leads back to the step it was served beside, undoing nothing. A page served while the
 session stands on a later step carries none, since a back from it would not be honoured. A back that
 no longer applies — posted from a second tab, a stale page, or twice by a double click — undoes
 nothing, and is answered with where the session stands, as a step's `GET` that no longer applies is.
@@ -295,9 +296,10 @@ to after going back gets the second factor it calls for.
 password reset's first page, once an identifier was typed, or from its new password page, withdraws
 the reset, [keeping the wait](passwords.md#a-forgotten-password) before another code may be asked
 for. Going back from the re-authentication a provider sign-in met an existing account with takes
-it out with the link behind it, and the person is back on the sign-in. A reset page reached from the
-sign-in while the session carries no reset offers no back: nothing has been done, and the way back
-is the link its page offers.
+it out with the link behind it, and the person is back where the session stood before that
+sign-in: the sign-in itself, unless a reset left for it still waits for its code. A reset page
+reached from the sign-in while the session carries no reset offers no back: nothing has been done,
+and the way back is the link its page offers.
 
 **A step gone back to whose fact still holds presents its page until it is submitted again.** The
 claims collected stay on the account, and the reset keeps the identifier typed, so neither step
@@ -725,8 +727,8 @@ It is absent beside a redirect too, like every other field.
 **A page offering a way back carries a `back_url`, and the business layer decides whether it does.**
 The controller names the step its page is served for and asks
 `InteractiveAuthFlowSessionControllerUtil` for the URL, which is absent wherever [a back from
-it](#going-back-to-the-page-before) would not be honoured or would undo nothing — so a page never
-offers a way back the `POST` would refuse.
+it](#going-back-to-the-page-before) would not be honoured or would find no step to lead to — so a
+page never offers a way back the `POST` would refuse.
 
 **Every URL in a flow response carries the state.** They are built through the page URI mapper,
 never assembled by hand, because a link that loses the state is a page that cannot continue the flow

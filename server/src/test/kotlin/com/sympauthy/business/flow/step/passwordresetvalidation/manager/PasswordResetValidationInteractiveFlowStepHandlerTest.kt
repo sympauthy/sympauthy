@@ -50,9 +50,7 @@ class PasswordResetValidationInteractiveFlowStepHandlerTest {
     @Test
     fun `prepareUndo - Withdraws the reset whose code proved the account`() = runTest {
         val withdrawn = mockk<OnGoingInteractiveFlowSession>()
-        every { session.userId } returns userId
-        coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns
-            reset(codeProvenDate = requestedDate.plusMinutes(1))
+        coEvery { passwordResetManager.isAccountProvenByCode(session) } returns true
         coEvery { passwordResetManager.withdrawReset(session) } returns withdrawn
 
         val undo = handler.prepareUndo(session) as PreparedUndo.Apply
@@ -62,7 +60,7 @@ class PasswordResetValidationInteractiveFlowStepHandlerTest {
 
     @Test
     fun `prepareUndo - Passes where no code proved the account`() = runTest {
-        coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset()
+        coEvery { passwordResetManager.isAccountProvenByCode(session) } returns false
 
         assertEquals(PreparedUndo.Pass, handler.prepareUndo(session))
     }

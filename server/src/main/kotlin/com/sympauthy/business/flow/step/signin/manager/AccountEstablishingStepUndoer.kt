@@ -40,7 +40,7 @@ class AccountEstablishingStepUndoer(
         }
         return PreparedUndo.Apply { undone ->
             val signedUp = undone.signedUp
-            val signedOut = sessionManager.unsetAuthenticatedUserId(mfaManager.withdrawSecondFactor(undone))
+            val signedOut = mfaManager.withdrawSecondFactor(sessionManager.unsetAuthenticatedUserId(undone))
             // Once the session no longer names it, since the session refers to the account it holds.
             if (signedUp) provisionalAccountManager.discard(signedOut, userId)
             signedOut
@@ -49,8 +49,7 @@ class AccountEstablishingStepUndoer(
 
     private suspend fun isProvenByPasswordReset(session: OnGoingInteractiveFlowSession): Boolean {
         if (InteractiveFlowStep.PASSWORD_RESET !in session.steps) return false
-        val passwordReset = passwordResetManager.fetchPasswordResetOrNull(session) ?: return false
-        return passwordReset.codeProvenDate != null && passwordReset.userId == session.userId
+        return passwordResetManager.isAccountProvenByCode(session)
     }
 
     private suspend fun isProvenByReauthentication(session: OnGoingInteractiveFlowSession): Boolean {

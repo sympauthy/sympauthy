@@ -13,6 +13,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowStep.TOTP_CHALLENGE
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.PreparedBack
 import com.sympauthy.business.flow.model.PreparedUndo
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -20,8 +21,7 @@ import io.mockk.impl.annotations.MockK
 import io.mockk.junit5.MockKExtension
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
-import org.junit.jupiter.api.Assertions.assertNotNull
-import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -90,84 +90,88 @@ class InteractiveFlowBackManagerTest {
         InteractiveFlowCurrentStep(step, InteractiveFlowStepPage.MfaTotpChallenge)
 
     @Test
-    fun `prepareBackOrNull - Undoes the last step the end-user acted on, passing over those they did not`() =
+    fun `prepareBack - Undoes the last step the end-user acted on, passing over those they did not`() =
         runTest {
             val signOut = PreparedUndo.Apply { it }
             handlerOf(SIGN_IN, undo = signOut)
             handlerOf(MFA_CHALLENGE)
             handlerOf(TOTP_CHALLENGE)
 
-            val back = manager.prepareBackOrNull(
+            val back = manager.prepareBack(
                 session(SIGN_IN, MFA_CHALLENGE, TOTP_CHALLENGE),
                 currentOf(TOTP_CHALLENGE),
                 TOTP_CHALLENGE
             )
 
-            assertSame(signOut, back)
+            assertEquals(PreparedBack.Undo(signOut), back)
         }
 
     @Test
-    fun `prepareBackOrNull - Offers none across a step whose action changed the account`() = runTest {
+    fun `prepareBack - Offers none across a step whose action changed the account`() = runTest {
         handlerOf(SIGN_IN, undo = PreparedUndo.Apply { it })
         handlerOf(TOTP_CHALLENGE, undo = PreparedUndo.Stop)
         handlerOf(CLAIMS)
 
-        assertNull(manager.prepareBackOrNull(session(SIGN_IN, TOTP_CHALLENGE, CLAIMS), currentOf(CLAIMS), CLAIMS))
+        assertEquals(
+            PreparedBack.None,
+            manager.prepareBack(session(SIGN_IN, TOTP_CHALLENGE, CLAIMS), currentOf(CLAIMS), CLAIMS)
+        )
     }
 
     @Test
-    fun `prepareBackOrNull - Offers none from the first step of the session`() = runTest {
+    fun `prepareBack - Offers none from the first step of the session`() = runTest {
         handlerOf(SIGN_IN)
         handlerOf(CLAIMS)
 
-        assertNull(manager.prepareBackOrNull(session(SIGN_IN, CLAIMS), currentOf(SIGN_IN), SIGN_IN))
+        assertEquals(PreparedBack.None, manager.prepareBack(session(SIGN_IN, CLAIMS), currentOf(SIGN_IN), SIGN_IN))
     }
 
     @Test
-    fun `prepareBackOrNull - Offers none where every step before the current one passes`() = runTest {
+    fun `prepareBack - Offers none where every step before the current one passes`() = runTest {
         handlerOf(SIGN_IN)
         handlerOf(CLAIMS)
 
-        assertNull(manager.prepareBackOrNull(session(SIGN_IN, CLAIMS), currentOf(CLAIMS), CLAIMS))
+        assertEquals(PreparedBack.None, manager.prepareBack(session(SIGN_IN, CLAIMS), currentOf(CLAIMS), CLAIMS))
     }
 
     @Test
-    fun `prepareBackOrNull - Withdraws a gate the end-user's own action added rather than walking back`() =
+    fun `prepareBack - Withdraws a gate the end-user's own action added rather than walking back`() =
         runTest {
             val withdrawal = PreparedUndo.Apply { it }
             handlerOf(PASSWORD_RESET, withdrawal = withdrawal)
             handlerOf(SIGN_IN)
 
-            val back = manager.prepareBackOrNull(
+            val back = manager.prepareBack(
                 session(PASSWORD_RESET, SIGN_IN),
                 currentOf(PASSWORD_RESET),
                 PASSWORD_RESET
             )
 
-            assertSame(withdrawal, back)
+            assertEquals(PreparedBack.Undo(withdrawal), back)
         }
 
     @Test
-    fun `prepareBackOrNull - Offers none from a page the session no longer stands on`() = runTest {
+    fun `prepareBack - Offers none from a page the session no longer stands on`() = runTest {
         handlerOf(SIGN_IN, undo = PreparedUndo.Apply { it })
         handlerOf(TOTP_CHALLENGE, undo = PreparedUndo.Apply { it })
         handlerOf(CLAIMS)
 
-        assertNull(
-            manager.prepareBackOrNull(session(SIGN_IN, TOTP_CHALLENGE, CLAIMS), currentOf(CLAIMS), TOTP_CHALLENGE)
+        assertEquals(
+            PreparedBack.None,
+            manager.prepareBack(session(SIGN_IN, TOTP_CHALLENGE, CLAIMS), currentOf(CLAIMS), TOTP_CHALLENGE)
         )
     }
 
     @Test
-    fun `prepareBackOrNull - Offers none on a session where every step has resolved`() = runTest {
+    fun `prepareBack - Offers none on a session where every step has resolved`() = runTest {
         handlerOf(SIGN_IN, undo = PreparedUndo.Apply { it })
         handlerOf(CLAIMS)
 
-        assertNull(manager.prepareBackOrNull(session(SIGN_IN, CLAIMS), null, CLAIMS))
+        assertEquals(PreparedBack.None, manager.prepareBack(session(SIGN_IN, CLAIMS), null, CLAIMS))
     }
 
     @Test
-    fun `prepareBackOrNull - Walks back from a settled step whose page is served beside the current one`() =
+    fun `prepareBack - Walks back from a settled step whose page is served beside the current one`() =
         runTest {
             val reopen = PreparedUndo.Apply { it }
             handlerOf(SIGN_IN)
@@ -175,30 +179,30 @@ class InteractiveFlowBackManagerTest {
             handlerOf(CLAIMS, servedBeside = setOf(CLAIMS_VALIDATION))
             handlerOf(CLAIMS_VALIDATION, undo = PreparedUndo.Apply { it })
 
-            val back = manager.prepareBackOrNull(
+            val back = manager.prepareBack(
                 session(SIGN_IN, TOTP_CHALLENGE, CLAIMS, CLAIMS_VALIDATION),
                 currentOf(CLAIMS_VALIDATION),
                 CLAIMS
             )
 
-            assertSame(reopen, back)
+            assertEquals(PreparedBack.Undo(reopen), back)
         }
 
     @Test
-    fun `prepareBackOrNull - Offers a gate's withdrawal from its page served beside the current one`() =
+    fun `prepareBack - Offers a gate's withdrawal from its page served beside the current one`() =
         runTest {
             val withdrawal = PreparedUndo.Apply { it }
             handlerOf(PASSWORD_RESET, withdrawal = withdrawal, servedBeside = setOf(PASSWORD_RESET_VALIDATION))
             handlerOf(PASSWORD_RESET_VALIDATION)
             handlerOf(SIGN_IN)
 
-            val back = manager.prepareBackOrNull(
+            val back = manager.prepareBack(
                 session(PASSWORD_RESET, PASSWORD_RESET_VALIDATION, SIGN_IN),
                 currentOf(PASSWORD_RESET_VALIDATION),
                 PASSWORD_RESET
             )
 
-            assertSame(withdrawal, back)
+            assertEquals(PreparedBack.Undo(withdrawal), back)
         }
 
     @Test
@@ -209,7 +213,7 @@ class InteractiveFlowBackManagerTest {
             handlerOf(TOTP_CHALLENGE, servedBeside = setOf(MFA_CHALLENGE))
             val session = session(SIGN_IN, MFA_CHALLENGE)
 
-            assertNotNull(manager.prepareBackOrNull(session, currentOf(MFA_CHALLENGE), TOTP_CHALLENGE))
+            assertEquals(PreparedBack.Stay, manager.prepareBack(session, currentOf(MFA_CHALLENGE), TOTP_CHALLENGE))
             assertSame(session, manager.goBack(session, currentOf(MFA_CHALLENGE), TOTP_CHALLENGE))
             coVerify(exactly = 0) { sessionManager.setReopenedStep(any(), any()) }
         }

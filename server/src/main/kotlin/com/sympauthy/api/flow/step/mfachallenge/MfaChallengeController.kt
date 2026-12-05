@@ -57,10 +57,10 @@ class MfaChallengeController(
         authentication: Authentication,
         @RequestAttribute(OBSERVED_REQUEST) observedRequest: ObservedRequest
     ): MfaFlowResource =
-        interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithUserThenRun(
+        interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithUserAndCurrentStepThenRun(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
-            run = { session, flow, user ->
+            run = { session, flow, user, current ->
                 when (val result = mfaChallengeManager.getChallengeRoutingResult(user)) {
                     is MfaAutoRedirect -> MfaFlowResource(
                         redirectUrl = pageUriMapper.toRedirectUri(session, flow, result.page).toString()
@@ -74,7 +74,7 @@ class MfaChallengeController(
                         },
                         cancelUrl = pageUriMapper.getCancelUriOrNull(session, authentication.stateOrNull)?.toString(),
                         backUrl = interactiveAuthFlowSessionControllerUtil.getBackUrlOrNull(
-                            session, authentication.stateOrNull, InteractiveFlowStep.MFA_CHALLENGE
+                            session, current, authentication.stateOrNull, InteractiveFlowStep.MFA_CHALLENGE
                         )
                     )
                 }

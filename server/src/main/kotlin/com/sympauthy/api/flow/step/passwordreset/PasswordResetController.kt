@@ -70,10 +70,10 @@ class PasswordResetController(
     ): ResetPasswordFlowResource {
         val locale = httpRequest.locale.orDefault()
         val state = authentication.stateOrNull
-        return interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionThenRunAndRedirect(
+        return interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithCurrentStepThenRunAndRedirect(
             state = state,
             observedRequest = observedRequest,
-            run = { session, flow ->
+            run = { session, flow, current ->
                 passwordResetManager.checkOffered(flow)
                 // Asking for a code applies while the session may still take any account.
                 if (session.acceptsAnyUser) {
@@ -83,7 +83,7 @@ class PasswordResetController(
                         ),
                         cancelUrl = pageUriMapper.getCancelUriOrNull(session, state)?.toString(),
                         backUrl = interactiveAuthFlowSessionControllerUtil.getBackUrlOrNull(
-                            session, state, InteractiveFlowStep.PASSWORD_RESET
+                            session, current, state, InteractiveFlowStep.PASSWORD_RESET
                         )
                     )
                 } else null

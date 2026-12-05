@@ -3,7 +3,9 @@ package com.sympauthy.api.flow.step.passwordresetvalidation
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.flow.model.InteractiveFlow
+import com.sympauthy.business.flow.model.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.step.passwordreset.manager.PasswordResetInteractiveFlowStepManager
 import com.sympauthy.business.flow.step.passwordreset.model.InteractiveFlowSessionStepPasswordReset
@@ -53,18 +55,25 @@ class PasswordResetValidationControllerTest {
     private val userId = UUID.randomUUID()
     private val session = mockk<OnGoingInteractiveFlowSession>()
     private val flow = mockk<InteractiveFlow>()
+    private val current = InteractiveFlowCurrentStep(
+        InteractiveFlowStep.PASSWORD_RESET_VALIDATION, InteractiveFlowStepPage.ResetPasswordValidate
+    )
     private val redirectUri = URI.create("https://flow.example.com/reset/password?state=encoded-state")
 
     private inline fun <reified R : Any> givenTheStepAnswered() {
         every { passwordResetManager.checkOffered(flow) } returns Unit
         coEvery {
             interactiveAuthFlowSessionControllerUtil
-                .fetchOnGoingSessionThenRunAndRedirect<R, R>(eq("encoded-state"), any(), any(), any(), any())
+                .fetchOnGoingSessionWithCurrentStepThenRunAndRedirect<R, R>(
+                    eq("encoded-state"), any(), any(), any(), any()
+                )
         } coAnswers {
-            val run = arg<suspend (OnGoingInteractiveFlowSession, InteractiveFlow) -> R?>(2)
+            val run = arg<
+                suspend (OnGoingInteractiveFlowSession, InteractiveFlow, InteractiveFlowCurrentStep?) -> R?
+                >(2)
             val mapRedirectUriToResource = arg<suspend (URI) -> R>(3)
             val mapResultToResource = arg<suspend (R) -> R>(4)
-            run(session, flow)?.let { mapResultToResource(it) } ?: mapRedirectUriToResource(redirectUri)
+            run(session, flow, current)?.let { mapResultToResource(it) } ?: mapRedirectUriToResource(redirectUri)
         }
     }
 
@@ -88,7 +97,7 @@ class PasswordResetValidationControllerTest {
         coEvery { pageUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
         coEvery {
             interactiveAuthFlowSessionControllerUtil.getBackUrlOrNull(
-                session, "encoded-state", InteractiveFlowStep.PASSWORD_RESET_VALIDATION
+                session, current, "encoded-state", InteractiveFlowStep.PASSWORD_RESET_VALIDATION
             )
         } returns null
 

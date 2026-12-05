@@ -44,10 +44,7 @@ class PasswordResetValidationInteractiveFlowStepHandler(
      * session's account.
      */
     override suspend fun prepareUndo(session: OnGoingInteractiveFlowSession): PreparedUndo {
-        val passwordReset = passwordResetManager.fetchPasswordResetOrNull(session)
-        if (passwordReset?.codeProvenDate == null || passwordReset.userId != session.userId) {
-            return PreparedUndo.Pass
-        }
+        if (!passwordResetManager.isAccountProvenByCode(session)) return PreparedUndo.Pass
         return PreparedUndo.Apply(passwordResetManager::withdrawReset)
     }
 

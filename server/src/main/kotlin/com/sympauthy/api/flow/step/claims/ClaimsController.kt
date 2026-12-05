@@ -69,10 +69,10 @@ class ClaimsController(
         httpRequest: HttpRequest<*>
     ): ClaimsFlowResource {
         val locale = httpRequest.locale.orDefault()
-        return interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionThenRunAndRedirect(
+        return interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithCurrentStepThenRunAndRedirect(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
-            run = { session, _ ->
+            run = { session, _, current ->
                 val collectableClaims = claimsManager.listCollectableClaims(session)
                 if (collectableClaims.isEmpty()) {
                     null
@@ -88,7 +88,7 @@ class ClaimsController(
                         providerUserInfoList = providerUserInfoList,
                         cancelUrl = pageUriMapper.getCancelUriOrNull(session, authentication.stateOrNull)?.toString(),
                         backUrl = interactiveAuthFlowSessionControllerUtil.getBackUrlOrNull(
-                            session, authentication.stateOrNull, InteractiveFlowStep.CLAIMS
+                            session, current, authentication.stateOrNull, InteractiveFlowStep.CLAIMS
                         ),
                         locale = locale,
                         lockedClaims = invitationClaims.lockedClaims,

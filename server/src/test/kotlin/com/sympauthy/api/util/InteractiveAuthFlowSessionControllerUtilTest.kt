@@ -27,6 +27,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.InteractiveFlowStepResult
 import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.PreparedBack
 import com.sympauthy.business.flow.model.PreparedUndo
 import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
@@ -532,21 +533,39 @@ class InteractiveAuthFlowSessionControllerUtilTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
         val current = InteractiveFlowCurrentStep(InteractiveFlowStep.CLAIMS, InteractiveFlowStepPage.CollectClaims)
         val backUri = URI.create("https://auth.example.com/api/v1/flow/back?page=claims&state=state")
-        coEvery { engine.currentStepOrNull(session) } returns current
-        coEvery { backManager.prepareBackOrNull(session, current, InteractiveFlowStep.CLAIMS) } returns
-            PreparedUndo.Apply { it }
+        coEvery { backManager.prepareBack(session, current, InteractiveFlowStep.CLAIMS) } returns
+            PreparedBack.Undo(PreparedUndo.Apply { it })
         coEvery { pageUriMapper.getBackUri(session, "state", InteractiveFlowStep.CLAIMS) } returns backUri
 
-        assertEquals(backUri.toString(), util.getBackUrlOrNull(session, "state", InteractiveFlowStep.CLAIMS))
+        assertEquals(
+            backUri.toString(),
+            util.getBackUrlOrNull(session, current, "state", InteractiveFlowStep.CLAIMS)
+        )
+    }
+
+    @Test
+    fun `getBackUrlOrNull - Links back from a page served beside the step the session stands on`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        val current = InteractiveFlowCurrentStep(
+            InteractiveFlowStep.MFA_CHALLENGE, InteractiveFlowStepPage.MfaSelectionForChallenge
+        )
+        val backUri = URI.create("https://auth.example.com/api/v1/flow/back?page=totp_challenge&state=state")
+        coEvery { backManager.prepareBack(session, current, InteractiveFlowStep.TOTP_CHALLENGE) } returns
+            PreparedBack.Stay
+        coEvery { pageUriMapper.getBackUri(session, "state", InteractiveFlowStep.TOTP_CHALLENGE) } returns backUri
+
+        assertEquals(
+            backUri.toString(),
+            util.getBackUrlOrNull(session, current, "state", InteractiveFlowStep.TOTP_CHALLENGE)
+        )
     }
 
     @Test
     fun `getBackUrlOrNull - Links nowhere where the page offers no back`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
-        coEvery { engine.currentStepOrNull(session) } returns null
-        coEvery { backManager.prepareBackOrNull(session, null, InteractiveFlowStep.CLAIMS) } returns null
+        coEvery { backManager.prepareBack(session, null, InteractiveFlowStep.CLAIMS) } returns PreparedBack.None
 
-        assertNull(util.getBackUrlOrNull(session, "state", InteractiveFlowStep.CLAIMS))
+        assertNull(util.getBackUrlOrNull(session, null, "state", InteractiveFlowStep.CLAIMS))
         coVerify(exactly = 0) { pageUriMapper.getBackUri(any(), any(), any()) }
     }
 

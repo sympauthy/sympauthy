@@ -58,14 +58,14 @@ class TotpChallengeController(
         authentication: Authentication,
         @RequestAttribute(OBSERVED_REQUEST) observedRequest: ObservedRequest
     ): TotpChallengeFlowResource =
-        interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithUserThenRun(
+        interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithUserAndCurrentStepThenRun(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
-            run = { session, _, _ ->
+            run = { session, _, _, current ->
                 TotpChallengeFlowResource(
                     cancelUrl = pageUriMapper.getCancelUriOrNull(session, authentication.stateOrNull)?.toString(),
                     backUrl = interactiveAuthFlowSessionControllerUtil.getBackUrlOrNull(
-                        session, authentication.stateOrNull, InteractiveFlowStep.TOTP_CHALLENGE
+                        session, current, authentication.stateOrNull, InteractiveFlowStep.TOTP_CHALLENGE
                     )
                 )
             }
