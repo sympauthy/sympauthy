@@ -1,16 +1,16 @@
 package com.sympauthy.api.protocol.oauth2
 
 import com.sympauthy.api.exception.OAuth2Exception
-import com.sympauthy.api.mapper.InteractiveFlowStepUriMapper
+import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.authorization.model.UncheckedAuthorizationRequest
-import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionManager
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowSession
-import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.InteractiveFlowStepResult
 import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
+import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.UNSUPPORTED_RESPONSE_TYPE
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
 import io.micronaut.http.HttpStatus
@@ -31,13 +31,13 @@ import java.net.URI
 class AuthorizeControllerTest {
 
     @MockK
-    lateinit var interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager
+    lateinit var authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager
 
     @MockK
     lateinit var engine: InteractiveFlowEngine
 
     @MockK
-    lateinit var stepUriMapper: InteractiveFlowStepUriMapper
+    lateinit var pageUriMapper: InteractiveFlowStepPageUriMapper
 
     @MockK(relaxed = true)
     lateinit var interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil
@@ -164,7 +164,7 @@ class AuthorizeControllerTest {
         val signInUri = URI("https://auth.example.com/sign-in?state=abc")
 
         coEvery {
-            interactiveAuthFlowSessionManager.startAuthorizationWith(
+            authorizationManager.startAuthorizationWith(
                 UncheckedAuthorizationRequest(
                     clientId = "client",
                     redirectUri = "https://example.com/callback",
@@ -212,7 +212,7 @@ class AuthorizeControllerTest {
         val signInUri = URI("https://auth.example.com/sign-in?state=abc")
 
         coEvery {
-            interactiveAuthFlowSessionManager.startAuthorizationWith(
+            authorizationManager.startAuthorizationWith(
                 UncheckedAuthorizationRequest(
                     clientId = "my-client",
                     redirectUri = "https://example.com/cb",
@@ -249,7 +249,7 @@ class AuthorizeControllerTest {
         )
 
         coVerify(exactly = 1) {
-            interactiveAuthFlowSessionManager.startAuthorizationWith(
+            authorizationManager.startAuthorizationWith(
                 UncheckedAuthorizationRequest(
                     clientId = "my-client",
                     redirectUri = "https://example.com/cb",
@@ -276,7 +276,7 @@ class AuthorizeControllerTest {
         val signInUri = URI("https://auth.example.com/sign-in?state=abc")
 
         coEvery {
-            interactiveAuthFlowSessionManager.startAuthorizationWith(
+            authorizationManager.startAuthorizationWith(
                 UncheckedAuthorizationRequest(
                     clientId = "my-client",
                     redirectUri = null,
@@ -315,7 +315,7 @@ class AuthorizeControllerTest {
         )
 
         coVerify(exactly = 1) {
-            interactiveAuthFlowSessionManager.startAuthorizationWith(
+            authorizationManager.startAuthorizationWith(
                 UncheckedAuthorizationRequest(
                     clientId = "my-client",
                     redirectUri = null,
@@ -342,7 +342,7 @@ class AuthorizeControllerTest {
         val signInUri = URI("https://auth.example.com/sign-in?state=abc")
 
         coEvery {
-            interactiveAuthFlowSessionManager.startAuthorizationWith(
+            authorizationManager.startAuthorizationWith(
                 UncheckedAuthorizationRequest(
                     clientId = "client",
                     redirectUri = null,
@@ -379,7 +379,7 @@ class AuthorizeControllerTest {
         )
 
         coVerify(exactly = 1) {
-            interactiveAuthFlowSessionManager.startAuthorizationWith(
+            authorizationManager.startAuthorizationWith(
                 UncheckedAuthorizationRequest(
                     clientId = "client",
                     redirectUri = null,
@@ -402,10 +402,10 @@ class AuthorizeControllerTest {
     private fun stubCurrentStep(
         session: InteractiveFlowSession,
         flow: InteractiveFlow,
-        step: InteractiveFlowStep,
+        step: InteractiveFlowStepPage,
         redirectUri: URI
     ) {
         coEvery { engine.advance(session) } returns InteractiveFlowStepResult(session, step)
-        coEvery { stepUriMapper.toRedirectUri(session, flow, step) } returns redirectUri
+        coEvery { pageUriMapper.toRedirectUri(session, flow, step) } returns redirectUri
     }
 }

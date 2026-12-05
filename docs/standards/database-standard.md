@@ -37,6 +37,11 @@ looks at over one that depends on a YAML file.
 **A table is named in the plural.** A table attached to another by its lifetime is
 `<parent>_<concern>`, and carries the parent's key under the parent's name.
 
+**A table an interactive flow session's type or step owns is
+`interactive_flow_session_type_<type>` or `interactive_flow_session_step_<step>`**, the type or the
+step spelled as it is published, and holds one row per session keyed by `session_id`. A part
+several steps share without being one of them is `interactive_flow_session_<part>`.
+
 **An index is named `<table>__<columns>`**, the columns joined with a single `_` so that `__` marks
 the table off from them. Name every index and constraint rather than leaving one to the database.
 

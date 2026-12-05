@@ -3,7 +3,7 @@ package com.sympauthy.api.operator.admin
 import com.sympauthy.api.ADMIN_SURFACE
 import com.sympauthy.api.exception.httpExceptionOf
 import com.sympauthy.api.filter.ObservedRequestFilter.Companion.OBSERVED_REQUEST
-import com.sympauthy.api.mapper.InteractiveFlowStepUriMapper
+import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.operator.admin.mapper.AdminCollectionCapabilitiesResourceMapper
 import com.sympauthy.api.operator.admin.mapper.AdminUserMfaMethodResourceMapper
 import com.sympauthy.api.operator.admin.resource.AdminCollectionCapabilitiesResource
@@ -31,9 +31,9 @@ import com.sympauthy.business.client.manager.ClientManager
 import com.sympauthy.business.client.manager.ClientRedirectUriManager
 import com.sympauthy.business.collection.manager.MfaEnrollmentCollectionManager
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
-import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionManager
+import com.sympauthy.business.flow.manager.AuthorizationFlowManager
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
-import com.sympauthy.business.flow.mfa.manager.InteractiveFlowSessionMfaEnrollmentManager
+import com.sympauthy.business.flow.type.mfaenrollment.manager.MfaEnrollmentInteractiveFlowTypeManager
 import com.sympauthy.business.mfa.manager.TotpManager
 import com.sympauthy.business.scope.model.AdminScopeId
 import com.sympauthy.business.securitycontext.model.ObservedRequest
@@ -66,12 +66,12 @@ class AdminUserMfaController(
     @Inject private val mfaEnrollmentCollectionManager: MfaEnrollmentCollectionManager,
     @Inject private val mfaMapper: AdminUserMfaMethodResourceMapper,
     @Inject private val capabilitiesMapper: AdminCollectionCapabilitiesResourceMapper,
-    @Inject private val interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager,
+    @Inject private val authorizationFlowManager: AuthorizationFlowManager,
     @Inject private val clientRedirectUriManager: ClientRedirectUriManager,
     @Inject private val clientManager: ClientManager,
-    @Inject private val mfaEnrollmentManager: InteractiveFlowSessionMfaEnrollmentManager,
+    @Inject private val mfaEnrollmentManager: MfaEnrollmentInteractiveFlowTypeManager,
     @Inject private val engine: InteractiveFlowEngine,
-    @Inject private val stepUriMapper: InteractiveFlowStepUriMapper,
+    @Inject private val pageUriMapper: InteractiveFlowStepPageUriMapper,
     @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil,
     @Inject private val uncheckedMfaConfig: MfaConfig,
     @Inject private val paginationUtil: PaginationUtil,
@@ -258,7 +258,7 @@ class AdminUserMfaController(
         val returnUri = clientRedirectUriManager.parseRequestedReturnUri(client, resource.returnUri)
 
         // Admin-initiated: pass a null client id so the confirmation shows "an administrator".
-        val flow = interactiveAuthFlowSessionManager.getDefaultInteractiveFlow()
+        val flow = authorizationFlowManager.getDefaultInteractiveFlow()
         val session = mfaEnrollmentManager.startMfaEnrollmentSession(
             user = user,
             returnUri = returnUri,
@@ -269,8 +269,8 @@ class AdminUserMfaController(
         interactiveAuthFlowSessionControllerUtil.observeStartedSession(session, observedRequest)
 
         // The resulting redirect URI already carries the signed state as a query parameter.
-        val (steppedSession, step) = engine.advance(session)
-        val redirectUri = stepUriMapper.toRedirectUri(steppedSession, flow, step)
+        val (steppedSession, page) = engine.advance(session)
+        val redirectUri = pageUriMapper.toRedirectUri(steppedSession, flow, page)
         return AdminUserMfaEnrollmentResource(
             redirectUrl = redirectUri.toString()
         )

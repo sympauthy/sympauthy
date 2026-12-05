@@ -1,20 +1,20 @@
 package com.sympauthy.api.application.client
 
 import com.sympauthy.api.application.client.resource.ClientMfaEnrollmentInputResource
-import com.sympauthy.api.mapper.InteractiveFlowStepUriMapper
+import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.client.manager.ClientRedirectUriManager
 import com.sympauthy.business.client.model.Client
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
-import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionManager
+import com.sympauthy.business.flow.manager.AuthorizationFlowManager
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
-import com.sympauthy.business.flow.mfa.manager.InteractiveFlowSessionMfaEnrollmentManager
 import com.sympauthy.business.flow.model.InteractiveFlow
-import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.InteractiveFlowStepResult
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.type.mfaenrollment.manager.MfaEnrollmentInteractiveFlowTypeManager
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
 import com.sympauthy.business.token.manager.TokenManager
 import com.sympauthy.business.token.model.AuthenticationToken
@@ -43,7 +43,7 @@ import java.util.*
 class ClientMfaEnrollmentControllerTest {
 
     @MockK
-    lateinit var interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager
+    lateinit var authorizationFlowManager: AuthorizationFlowManager
 
     @MockK
     lateinit var clientRedirectUriManager: ClientRedirectUriManager
@@ -55,13 +55,13 @@ class ClientMfaEnrollmentControllerTest {
     lateinit var userManager: UserManager
 
     @MockK
-    lateinit var mfaEnrollmentManager: InteractiveFlowSessionMfaEnrollmentManager
+    lateinit var mfaEnrollmentManager: MfaEnrollmentInteractiveFlowTypeManager
 
     @MockK
     lateinit var engine: InteractiveFlowEngine
 
     @MockK
-    lateinit var stepUriMapper: InteractiveFlowStepUriMapper
+    lateinit var pageUriMapper: InteractiveFlowStepPageUriMapper
 
     @MockK
     lateinit var sessionManager: InteractiveFlowSessionManager
@@ -72,13 +72,13 @@ class ClientMfaEnrollmentControllerTest {
     private val observed = observedRequestOf()
 
     private fun controller(mfaConfig: MfaConfig) = ClientMfaEnrollmentController(
-        interactiveAuthFlowSessionManager = interactiveAuthFlowSessionManager,
+        authorizationFlowManager = authorizationFlowManager,
         clientRedirectUriManager = clientRedirectUriManager,
         tokenManager = tokenManager,
         userManager = userManager,
         mfaEnrollmentManager = mfaEnrollmentManager,
         engine = engine,
-        stepUriMapper = stepUriMapper,
+        pageUriMapper = pageUriMapper,
         interactiveAuthFlowSessionControllerUtil = interactiveAuthFlowSessionControllerUtil,
         sessionManager = sessionManager,
         uncheckedMfaConfig = mfaConfig,
@@ -114,14 +114,14 @@ class ClientMfaEnrollmentControllerTest {
                 clientRedirectUriManager.parseRequestedReturnUri(client, "https://client.example.com/done")
             } returns returnUri
             every { clientRedirectUriManager.parseRequestedReturnState(null) } returns null
-            coEvery { interactiveAuthFlowSessionManager.getDefaultInteractiveFlow() } returns flow
+            coEvery { authorizationFlowManager.getDefaultInteractiveFlow() } returns flow
             coEvery {
                 mfaEnrollmentManager.startMfaEnrollmentSession(user, returnUri, null, flow, "client-id")
             } returns session
             coEvery { engine.advance(session) } returns
-                InteractiveFlowStepResult(steppedSession, InteractiveFlowStep.MfaSelectionForEnrollment)
+                InteractiveFlowStepResult(steppedSession, InteractiveFlowStepPage.MfaSelectionForEnrollment)
             coEvery {
-                stepUriMapper.toRedirectUri(steppedSession, flow, InteractiveFlowStep.MfaSelectionForEnrollment)
+                pageUriMapper.toRedirectUri(steppedSession, flow, InteractiveFlowStepPage.MfaSelectionForEnrollment)
             } returns enrollUri
             coEvery { sessionManager.encodeState(steppedSession) } returns "encoded-state"
 
@@ -159,15 +159,15 @@ class ClientMfaEnrollmentControllerTest {
         coEvery { userManager.findByIdOrNull(userId) } returns user
         every { clientRedirectUriManager.parseRequestedReturnUri(client, null) } returns returnUri
         every { clientRedirectUriManager.parseRequestedReturnState("xyz") } returns "xyz"
-        coEvery { interactiveAuthFlowSessionManager.getDefaultInteractiveFlow() } returns flow
+        coEvery { authorizationFlowManager.getDefaultInteractiveFlow() } returns flow
         // The stub only matches (and thus drives the redirect) when the return state is threaded through.
         coEvery {
             mfaEnrollmentManager.startMfaEnrollmentSession(user, returnUri, "xyz", flow, "client-id")
         } returns session
         coEvery { engine.advance(session) } returns
-            InteractiveFlowStepResult(steppedSession, InteractiveFlowStep.MfaSelectionForEnrollment)
+            InteractiveFlowStepResult(steppedSession, InteractiveFlowStepPage.MfaSelectionForEnrollment)
         coEvery {
-            stepUriMapper.toRedirectUri(steppedSession, flow, InteractiveFlowStep.MfaSelectionForEnrollment)
+            pageUriMapper.toRedirectUri(steppedSession, flow, InteractiveFlowStepPage.MfaSelectionForEnrollment)
         } returns enrollUri
         coEvery { sessionManager.encodeState(steppedSession) } returns "encoded-state"
 

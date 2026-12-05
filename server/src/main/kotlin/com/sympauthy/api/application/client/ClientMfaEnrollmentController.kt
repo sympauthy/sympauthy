@@ -5,7 +5,7 @@ import com.sympauthy.api.application.client.resource.ClientMfaEnrollmentInputRes
 import com.sympauthy.api.application.client.resource.ClientMfaEnrollmentResource
 import com.sympauthy.api.application.client.util.CLIENT_TOKEN_UNAUTHORIZED_RESPONSE_DESCRIPTION
 import com.sympauthy.api.filter.ObservedRequestFilter.Companion.OBSERVED_REQUEST
-import com.sympauthy.api.mapper.InteractiveFlowStepUriMapper
+import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
@@ -13,10 +13,10 @@ import com.sympauthy.api.util.RETURN_URI_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.RETURN_URL_DESCRIPTION
 import com.sympauthy.business.client.manager.ClientRedirectUriManager
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
-import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionManager
+import com.sympauthy.business.flow.manager.AuthorizationFlowManager
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
-import com.sympauthy.business.flow.mfa.manager.InteractiveFlowSessionMfaEnrollmentManager
+import com.sympauthy.business.flow.type.mfaenrollment.manager.MfaEnrollmentInteractiveFlowTypeManager
 import com.sympauthy.business.scope.model.BuiltInClientScopeId
 import com.sympauthy.business.securitycontext.model.ObservedRequest
 import com.sympauthy.business.token.manager.TokenManager
@@ -46,7 +46,7 @@ import jakarta.inject.Inject
  * - the **end-user** is identified by their access token, passed in the request body and validated to have been
  *   issued to the calling client.
  *
- * It starts an [com.sympauthy.business.flow.model.InteractiveFlowPurpose.MFA_ENROLLMENT] session for that
+ * It starts an [com.sympauthy.business.flow.model.InteractiveFlowType.MFA_ENROLLMENT] session for that
  * end-user and hands the caller the initial signed `state` + the enrollment page URL to drive the browser to.
  * However the enrollment ends, the end-user is redirected back to the client's return URI. The
  * subsequent enrollment steps are driven through the state-secured flow API.
@@ -54,13 +54,13 @@ import jakarta.inject.Inject
 @Secured(CLIENT_USERS_MFA_WRITE)
 @Controller(ClientMfaEnrollmentController.CLIENT_MFA_ENROLLMENT_ENDPOINT)
 class ClientMfaEnrollmentController(
-    @Inject private val interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager,
+    @Inject private val authorizationFlowManager: AuthorizationFlowManager,
     @Inject private val clientRedirectUriManager: ClientRedirectUriManager,
     @Inject private val tokenManager: TokenManager,
     @Inject private val userManager: UserManager,
-    @Inject private val mfaEnrollmentManager: InteractiveFlowSessionMfaEnrollmentManager,
+    @Inject private val mfaEnrollmentManager: MfaEnrollmentInteractiveFlowTypeManager,
     @Inject private val engine: InteractiveFlowEngine,
-    @Inject private val stepUriMapper: InteractiveFlowStepUriMapper,
+    @Inject private val pageUriMapper: InteractiveFlowStepPageUriMapper,
     @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil,
     @Inject private val sessionManager: InteractiveFlowSessionManager,
     @Inject private val uncheckedMfaConfig: MfaConfig,
@@ -128,7 +128,7 @@ class ClientMfaEnrollmentController(
         // Checked against the return URIs the client declared, so the browser is never sent anywhere else.
         val returnUri = clientRedirectUriManager.parseRequestedReturnUri(client, resource.returnUri)
 
-        val flow = interactiveAuthFlowSessionManager.getDefaultInteractiveFlow()
+        val flow = authorizationFlowManager.getDefaultInteractiveFlow()
         val session = mfaEnrollmentManager.startMfaEnrollmentSession(
             user = user,
             returnUri = returnUri,
@@ -138,8 +138,8 @@ class ClientMfaEnrollmentController(
         )
         interactiveAuthFlowSessionControllerUtil.observeStartedSession(session, observedRequest)
 
-        val (steppedSession, step) = engine.advance(session)
-        val redirectUri = stepUriMapper.toRedirectUri(steppedSession, flow, step)
+        val (steppedSession, page) = engine.advance(session)
+        val redirectUri = pageUriMapper.toRedirectUri(steppedSession, flow, page)
         return ClientMfaEnrollmentResource(
             state = sessionManager.encodeState(steppedSession),
             redirectUrl = redirectUri.toString()

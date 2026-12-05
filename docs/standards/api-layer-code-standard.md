@@ -27,6 +27,11 @@ it:**
 in `mapper` and its utilities in `util`**, each where it has one. A filter applying to one surface
 sits at that surface's root.
 
+**The flow surface answers each step's page from a package of its own, `api.flow.step.<step>`**,
+holding the step's controller with its resources and mappers beside it. What frames every page, and
+what more than one step's page uses, stays in `api.flow` laid out as any surface is; a type has no
+package there, since its start is a route of the surface of whoever starts it.
+
 **What every surface shares stays at the root of `api`**: the error handlers with the error
 resources and their mappers, the exceptions, the filters every request passes, the definition of
 the OpenAPI document, and a resource, a mapper or a utility more than one surface uses. So does a
@@ -156,8 +161,8 @@ work runs, so a manager writing one too counts the same request twice. What a ma
 what only it knows — that a credential verified and resolved this session's user — by marking the
 place that is already there.
 
-**A flow controller and the managers it calls read the current purpose from the request's answer,
-and never ask the engine for it.** A step whose work branches on the purpose goes through a
+**A flow controller and the managers it calls read the current step from the request's answer,
+and never ask the engine for it.** A page whose work branches on the step goes through a
 `…WithCurrentStep…` entry point of `InteractiveAuthFlowSessionControllerUtil`, which reads it once
 before the work, and hands it down as a parameter to whatever branches on it. [The interactive
 flow](../design/interactive-flow.md#the-engine) holds why one reading.

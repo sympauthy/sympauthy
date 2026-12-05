@@ -5,7 +5,7 @@ import com.sympauthy.api.application.client.resource.ClientProviderLinkInputReso
 import com.sympauthy.api.application.client.resource.ClientProviderLinkResource
 import com.sympauthy.api.application.client.util.CLIENT_TOKEN_UNAUTHORIZED_RESPONSE_DESCRIPTION
 import com.sympauthy.api.filter.ObservedRequestFilter.Companion.OBSERVED_REQUEST
-import com.sympauthy.api.mapper.InteractiveFlowStepUriMapper
+import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
@@ -14,10 +14,10 @@ import com.sympauthy.api.util.RETURN_URL_DESCRIPTION
 import com.sympauthy.api.util.orNotFound
 import com.sympauthy.business.client.manager.ClientRedirectUriManager
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
-import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionManager
-import com.sympauthy.business.flow.link.manager.InteractiveFlowSessionLinkProviderManager
+import com.sympauthy.business.flow.manager.AuthorizationFlowManager
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
+import com.sympauthy.business.flow.type.linkprovider.manager.LinkProviderInteractiveFlowTypeManager
 import com.sympauthy.business.provider.manager.ProviderManager
 import com.sympauthy.business.scope.model.BuiltInClientScopeId
 import com.sympauthy.business.securitycontext.model.ObservedRequest
@@ -49,7 +49,7 @@ import jakarta.inject.Inject
  * - the **end-user** is identified by their access token, passed in the request body and validated to have
  *   been issued to the calling client.
  *
- * It starts an [com.sympauthy.business.flow.model.InteractiveFlowPurpose.LINK_PROVIDER] session for that
+ * It starts an [com.sympauthy.business.flow.model.InteractiveFlowType.LINK_PROVIDER] session for that
  * end-user (gated by a confirmation and — because linking a provider mints a durable login credential — a
  * forced re-authentication) and hands the caller the initial signed `state` + the page URL to drive the
  * browser to. However the link ends, the end-user is redirected back to the client's return URI.
@@ -57,14 +57,14 @@ import jakarta.inject.Inject
 @Secured(CLIENT_USERS_PROVIDERS_WRITE)
 @Controller(ClientProviderLinkController.CLIENT_PROVIDER_LINK_ENDPOINT)
 class ClientProviderLinkController(
-    @Inject private val interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager,
+    @Inject private val authorizationFlowManager: AuthorizationFlowManager,
     @Inject private val clientRedirectUriManager: ClientRedirectUriManager,
     @Inject private val tokenManager: TokenManager,
     @Inject private val userManager: UserManager,
     @Inject private val providerManager: ProviderManager,
-    @Inject private val linkProviderManager: InteractiveFlowSessionLinkProviderManager,
+    @Inject private val linkProviderManager: LinkProviderInteractiveFlowTypeManager,
     @Inject private val engine: InteractiveFlowEngine,
-    @Inject private val stepUriMapper: InteractiveFlowStepUriMapper,
+    @Inject private val pageUriMapper: InteractiveFlowStepPageUriMapper,
     @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil,
     @Inject private val sessionManager: InteractiveFlowSessionManager,
 ) {
@@ -131,7 +131,7 @@ class ClientProviderLinkController(
         // Checked against the return URIs the client declared, so the browser is never sent anywhere else.
         val returnUri = clientRedirectUriManager.parseRequestedReturnUri(client, resource.returnUri)
 
-        val flow = interactiveAuthFlowSessionManager.getDefaultInteractiveFlow()
+        val flow = authorizationFlowManager.getDefaultInteractiveFlow()
         val session = linkProviderManager.startLinkProviderSession(
             user = user,
             providerId = providerId,
@@ -142,8 +142,8 @@ class ClientProviderLinkController(
         )
         interactiveAuthFlowSessionControllerUtil.observeStartedSession(session, observedRequest)
 
-        val (steppedSession, step) = engine.advance(session)
-        val redirectUri = stepUriMapper.toRedirectUri(steppedSession, flow, step)
+        val (steppedSession, page) = engine.advance(session)
+        val redirectUri = pageUriMapper.toRedirectUri(steppedSession, flow, page)
         return ClientProviderLinkResource(
             state = sessionManager.encodeState(steppedSession),
             redirectUrl = redirectUri.toString()

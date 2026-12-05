@@ -1,16 +1,16 @@
 package com.sympauthy.business.flow.manager
 
-import com.sympauthy.data.model.InteractiveFlowSessionEntity
-import com.sympauthy.data.repository.InteractiveFlowSessionConfirmRepository
-import com.sympauthy.data.repository.InteractiveFlowSessionLinkProviderRepository
-import com.sympauthy.data.repository.InteractiveFlowSessionOAuth2Repository
-import com.sympauthy.data.repository.InteractiveFlowSessionPasswordResetRepository
-import com.sympauthy.data.repository.InteractiveFlowSessionProviderRepository
-import com.sympauthy.data.repository.InteractiveFlowSessionReauthenticationRepository
-import com.sympauthy.data.repository.InteractiveFlowSessionRepository
-import com.sympauthy.data.repository.InteractiveFlowSessionSecurityContextRepository
+import com.sympauthy.data.model.flow.InteractiveFlowSessionEntity
 import com.sympauthy.data.repository.TotpEnrollmentRepository
 import com.sympauthy.data.repository.ValidationCodeRepository
+import com.sympauthy.data.repository.flow.InteractiveFlowSessionRepository
+import com.sympauthy.data.repository.flow.InteractiveFlowSessionSecurityContextRepository
+import com.sympauthy.data.repository.flow.provider.InteractiveFlowSessionProviderRepository
+import com.sympauthy.data.repository.flow.step.confirm.InteractiveFlowSessionStepConfirmRepository
+import com.sympauthy.data.repository.flow.step.linkprovider.InteractiveFlowSessionStepLinkProviderRepository
+import com.sympauthy.data.repository.flow.step.passwordreset.InteractiveFlowSessionStepPasswordResetRepository
+import com.sympauthy.data.repository.flow.step.reauthentication.InteractiveFlowSessionStepReauthenticationRepository
+import com.sympauthy.data.repository.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2AuthorizeRepository
 import com.sympauthy.platform.lock.LeasedJob.CLEAN_EXPIRED_INTERACTIVE_FLOW_SESSIONS
 import com.sympauthy.platform.monitoring.telemetry.manager.FlowMetrics
 import com.sympauthy.platform.monitoring.telemetry.manager.JobMetrics
@@ -34,12 +34,12 @@ import kotlinx.coroutines.coroutineScope
 @Singleton
 open class InteractiveFlowSessionCleaner(
     @Inject private val sessionRepository: InteractiveFlowSessionRepository,
-    @Inject private val oauth2Repository: InteractiveFlowSessionOAuth2Repository,
+    @Inject private val oauth2Repository: InteractiveFlowSessionTypeOAuth2AuthorizeRepository,
     @Inject private val providerRepository: InteractiveFlowSessionProviderRepository,
-    @Inject private val confirmRepository: InteractiveFlowSessionConfirmRepository,
-    @Inject private val reauthenticationRepository: InteractiveFlowSessionReauthenticationRepository,
-    @Inject private val passwordResetRepository: InteractiveFlowSessionPasswordResetRepository,
-    @Inject private val linkProviderRepository: InteractiveFlowSessionLinkProviderRepository,
+    @Inject private val confirmRepository: InteractiveFlowSessionStepConfirmRepository,
+    @Inject private val reauthenticationRepository: InteractiveFlowSessionStepReauthenticationRepository,
+    @Inject private val passwordResetRepository: InteractiveFlowSessionStepPasswordResetRepository,
+    @Inject private val linkProviderRepository: InteractiveFlowSessionStepLinkProviderRepository,
     @Inject private val securityContextRepository: InteractiveFlowSessionSecurityContextRepository,
     @Inject private val validationCodeRepository: ValidationCodeRepository,
     @Inject private val totpEnrollmentRepository: TotpEnrollmentRepository,
@@ -117,15 +117,15 @@ open class InteractiveFlowSessionCleaner(
 
     /**
      * Record the expired [session] on `sympauthy.flow.sessions.expired` if it expired unfinished, under the first
-     * of its purposes it had not finished. A session that completed, failed or was cancelled stays until it
+     * of its steps it had not finished. A session that completed, failed or was cancelled stays until it
      * expires too, and was recorded when it ended.
      */
     private fun recordIfUnfinished(session: InteractiveFlowSessionEntity) {
         if (session.completeDate != null || session.cancelDate != null || session.errorDate != null) return
-        val stalledPurpose = session.purposes.firstOrNull { it !in session.completedPurposes }
+        val stalledStep = session.steps.firstOrNull { it !in session.completedSteps }
         flowMetrics.recordExpired(
-            purpose = session.initiatingPurpose.lowercase(),
-            stalledPurpose = stalledPurpose?.lowercase(),
+            flowType = session.flowType.lowercase(),
+            stalledStep = stalledStep?.lowercase(),
             clientId = session.initiatingClientId
         )
     }

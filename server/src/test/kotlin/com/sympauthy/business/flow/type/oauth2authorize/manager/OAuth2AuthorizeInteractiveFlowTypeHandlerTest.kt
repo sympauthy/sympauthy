@@ -1,0 +1,553 @@
+package com.sympauthy.business.flow.type.oauth2authorize.manager
+
+import com.sympauthy.business.audience.model.Audience
+import com.sympauthy.business.authorization.manager.AuthorizationCodeManager
+import com.sympauthy.business.authorization.model.CodeChallengeMethod
+import com.sympauthy.business.claim.manager.CollectedClaimManager
+import com.sympauthy.business.claim.model.CollectedClaim
+import com.sympauthy.business.consent.manager.ConsentManager
+import com.sympauthy.business.consent.model.ConsentedBy
+import com.sympauthy.business.exception.BusinessException
+import com.sympauthy.business.flow.model.CompletedInteractiveFlowSession
+import com.sympauthy.business.flow.model.DebugInformation
+import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowType
+import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.PreparedTerminalEffect
+import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionTypeOAuth2Authorize
+import com.sympauthy.business.grant.manager.GrantManager
+import com.sympauthy.business.grant.model.Grant
+import com.sympauthy.business.invitation.manager.InvitationManager
+import com.sympauthy.business.invitation.model.Invitation
+import com.sympauthy.business.password.manager.PasswordManager
+import com.sympauthy.business.scope.granting.manager.UserGrantScopesResult
+import com.sympauthy.business.scope.granting.manager.UserScopeGrantingManager
+import com.sympauthy.business.scope.granting.model.ScopeGrantingMethodResult
+import com.sympauthy.business.scope.model.EnabledScope
+import com.sympauthy.business.user.manager.UserManager
+import com.sympauthy.business.user.model.User
+import com.sympauthy.config.model.EnabledFeaturesConfig
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.coVerifyOrder
+import io.mockk.every
+import io.mockk.impl.annotations.InjectMockKs
+import io.mockk.impl.annotations.MockK
+import io.mockk.junit5.MockKExtension
+import io.mockk.just
+import io.mockk.mockk
+import io.mockk.runs
+import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.api.extension.ExtendWith
+import java.time.LocalDateTime
+import java.util.*
+
+@ExtendWith(MockKExtension::class)
+class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
+
+    @MockK
+    lateinit var authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager
+
+    @MockK
+    lateinit var collectedClaimManager: CollectedClaimManager
+
+    @MockK
+    lateinit var scopeGrantingManager: UserScopeGrantingManager
+
+    @MockK
+    lateinit var consentManager: ConsentManager
+
+    @MockK
+    lateinit var invitationManager: InvitationManager
+
+    @MockK
+    lateinit var authorizationCodeManager: AuthorizationCodeManager
+
+    @MockK
+    lateinit var grantManager: GrantManager
+
+    @MockK
+    lateinit var userManager: UserManager
+
+    @MockK
+    lateinit var passwordManager: PasswordManager
+
+    @MockK
+    lateinit var uncheckedFeaturesConfig: EnabledFeaturesConfig
+
+    @InjectMockKs
+    lateinit var handler: OAuth2AuthorizeInteractiveFlowTypeHandler
+
+    private val testAudience = Audience(id = "test-audience", tokenAudience = "test-audience")
+    private val testUser = mockk<User>()
+
+    /** Stubs opening the grant of [userId] for the audience and generating the code of [session] under it. */
+    private fun stubCodeIssuance(session: OnGoingInteractiveFlowSession, userId: UUID) {
+        val grant = mockk<Grant>()
+        coEvery { grantManager.createAuthorizationCodeGrant(session, any(), userId, testAudience.id) } returns grant
+        coEvery { authorizationCodeManager.generateCode(any(), grant) } returns mockk()
+    }
+
+    @Test
+    fun `handsOffOnce - Hands the authorization code to the request that completed the session only`() {
+        assertTrue(handler.handsOffOnce)
+    }
+
+    @Test
+    fun `prepareTerminalEffect - Decides without writing, then records the authorization when applied`() = runTest {
+        val userId = UUID.randomUUID()
+        val grantedScopeObjects = listOf(mockk<EnabledScope>())
+        val session = createOnGoingSession(userId = userId)
+        val oauth2AfterGranted = oauth2Of(clientId = "client-id", grantedScopes = listOf("read"))
+
+        coEvery { userManager.findById(userId) } returns testUser
+        val oauth2 = stubAudienceClaims(session, userId, emptyList())
+        coEvery { scopeGrantingManager.grantScopes(session, oauth2, emptyList()) } returns grantScopesResultOf(
+            grantedScopeObjects
+        )
+        coEvery {
+            authorizationManager.setGrantedScopes(session, grantedScopeObjects, any())
+        } returns oauth2AfterGranted
+        coEvery { consentManager.saveConsent(testUser, testAudience, "client-id", any()) } returns mockk()
+        val grant = mockk<Grant>()
+        coEvery {
+            grantManager.createAuthorizationCodeGrant(session, oauth2AfterGranted, userId, testAudience.id)
+        } returns grant
+        coEvery { authorizationCodeManager.generateCode(oauth2AfterGranted, grant) } returns mockk()
+
+        val effect = assertInstanceOf(PreparedTerminalEffect.Apply::class.java, handler.prepareTerminalEffect(session))
+
+        // Deciding runs outside the completion transaction, so it writes nothing of its own.
+        coVerify(exactly = 0) { authorizationManager.setGrantedScopes(any(), any(), any()) }
+        coVerify(exactly = 0) { consentManager.saveConsent(any(), any(), any(), any()) }
+
+        effect.apply()
+
+        coVerifyOrder {
+            scopeGrantingManager.grantScopes(session, oauth2, emptyList())
+            authorizationManager.setGrantedScopes(session, grantedScopeObjects, any())
+            consentManager.saveConsent(testUser, testAudience, "client-id", any())
+            grantManager.createAuthorizationCodeGrant(session, oauth2AfterGranted, userId, testAudience.id)
+            authorizationCodeManager.generateCode(oauth2AfterGranted, grant)
+        }
+    }
+
+    @Test
+    fun `prepareTerminalEffect - Refuses the authorization where the password it proved was replaced since`() =
+        runTest {
+            val userId = UUID.randomUUID()
+            val passwordId = UUID.randomUUID()
+            val grantedScopeObjects = listOf(mockk<EnabledScope>())
+            val session = createOnGoingSession(userId = userId)
+            val oauth2AfterGranted = oauth2Of(clientId = "client-id", grantedScopes = listOf("read"))
+                .copy(passwordId = passwordId)
+
+            coEvery { userManager.findById(userId) } returns testUser
+            val oauth2 = stubAudienceClaims(session, userId, emptyList())
+            coEvery { scopeGrantingManager.grantScopes(session, oauth2, emptyList()) } returns grantScopesResultOf(
+                grantedScopeObjects
+            )
+            coEvery {
+            authorizationManager.setGrantedScopes(session, grantedScopeObjects, any())
+        } returns oauth2AfterGranted
+            coEvery { passwordManager.isPasswordStored(testUser, passwordId) } returns false
+
+            val effect = assertInstanceOf(
+                PreparedTerminalEffect.Apply::class.java,
+                handler.prepareTerminalEffect(session)
+            )
+            val exception = assertThrows<BusinessException> { effect.apply() }
+
+            assertEquals("flow.authorization_flow.complete.password_replaced", exception.detailsId)
+            assertFalse(exception.recoverable)
+            coVerify(exactly = 0) { consentManager.saveConsent(any(), any(), any(), any()) }
+            coVerify(exactly = 0) { grantManager.createAuthorizationCodeGrant(any(), any(), any(), any()) }
+        }
+
+    @Test
+    fun `prepareTerminalEffect - Opens the grant where the password it proved is still stored`() = runTest {
+        val userId = UUID.randomUUID()
+        val passwordId = UUID.randomUUID()
+        val grantedScopeObjects = listOf(mockk<EnabledScope>())
+        val session = createOnGoingSession(userId = userId)
+        val oauth2AfterGranted = oauth2Of(clientId = "client-id", grantedScopes = listOf("read"))
+            .copy(passwordId = passwordId)
+
+        coEvery { userManager.findById(userId) } returns testUser
+        val oauth2 = stubAudienceClaims(session, userId, emptyList())
+        coEvery { scopeGrantingManager.grantScopes(session, oauth2, emptyList()) } returns grantScopesResultOf(
+            grantedScopeObjects
+        )
+        coEvery {
+            authorizationManager.setGrantedScopes(session, grantedScopeObjects, any())
+        } returns oauth2AfterGranted
+        coEvery { passwordManager.isPasswordStored(testUser, passwordId) } returns true
+        coEvery { consentManager.saveConsent(testUser, testAudience, "client-id", any()) } returns mockk()
+        val grant = mockk<Grant>()
+        coEvery {
+            grantManager.createAuthorizationCodeGrant(session, oauth2AfterGranted, userId, testAudience.id)
+        } returns grant
+        coEvery { authorizationCodeManager.generateCode(oauth2AfterGranted, grant) } returns mockk()
+
+        val effect = assertInstanceOf(PreparedTerminalEffect.Apply::class.java, handler.prepareTerminalEffect(session))
+        effect.apply()
+
+        coVerifyOrder {
+            passwordManager.isPasswordStored(testUser, passwordId)
+            grantManager.createAuthorizationCodeGrant(session, oauth2AfterGranted, userId, testAudience.id)
+        }
+    }
+
+    @Test
+    fun `prepareTerminalEffect - Moves the last authentication to the date the grant states, after the lock`() =
+        runTest {
+            val userId = UUID.randomUUID()
+            val authenticationDate = LocalDateTime.of(2026, 11, 5, 10, 0)
+            val grantedScopeObjects = listOf(mockk<EnabledScope>())
+            val session = createOnGoingSession(userId = userId)
+            val oauth2AfterGranted = oauth2Of(clientId = "client-id", grantedScopes = listOf("read"))
+                .copy(authenticationDate = authenticationDate)
+
+            coEvery { userManager.findById(userId) } returns testUser
+            val oauth2 = stubAudienceClaims(session, userId, emptyList())
+            coEvery { scopeGrantingManager.grantScopes(session, oauth2, emptyList()) } returns grantScopesResultOf(
+                grantedScopeObjects
+            )
+            coEvery {
+            authorizationManager.setGrantedScopes(session, grantedScopeObjects, any())
+        } returns oauth2AfterGranted
+            coEvery { consentManager.saveConsent(testUser, testAudience, "client-id", any()) } returns mockk()
+            val grant = mockk<Grant>()
+            coEvery {
+                grantManager.createAuthorizationCodeGrant(session, oauth2AfterGranted, userId, testAudience.id)
+            } returns grant
+            coEvery { authorizationCodeManager.generateCode(oauth2AfterGranted, grant) } returns mockk()
+            coEvery { userManager.markAuthenticated(userId, authenticationDate) } just runs
+
+            val effect = assertInstanceOf(
+                PreparedTerminalEffect.Apply::class.java,
+                handler.prepareTerminalEffect(session)
+            )
+            coVerify(exactly = 0) { userManager.markAuthenticated(any(), any()) }
+
+            effect.apply()
+
+            coVerifyOrder {
+                consentManager.saveConsent(testUser, testAudience, "client-id", any())
+                userManager.markAuthenticated(userId, authenticationDate)
+            }
+        }
+
+    @Test
+    fun `prepareTerminalEffect - Consumes the invitation that brought the end-user here`() = runTest {
+        val userId = UUID.randomUUID()
+        val invitationId = UUID.randomUUID()
+        val grantedScopeObjects = listOf(mockk<EnabledScope>())
+        val session = createOnGoingSession(userId = userId)
+        val oauth2AfterGranted = oauth2Of(
+            clientId = "client-id",
+            grantedScopes = listOf("read"),
+            invitationId = invitationId
+        )
+
+        coEvery { userManager.findById(userId) } returns testUser
+        val oauth2 = stubAudienceClaims(session, userId, emptyList())
+        coEvery { scopeGrantingManager.grantScopes(session, oauth2, emptyList()) } returns grantScopesResultOf(
+            grantedScopeObjects
+        )
+        coEvery {
+            authorizationManager.setGrantedScopes(session, grantedScopeObjects, any())
+        } returns oauth2AfterGranted
+        coEvery { consentManager.saveConsent(testUser, testAudience, "client-id", any()) } returns mockk()
+        val invitation = mockk<Invitation>()
+        coEvery { invitationManager.findById(invitationId) } returns invitation
+        coEvery { invitationManager.consumeInvitation(invitation, testUser) } returns mockk()
+
+        stubCodeIssuance(session, userId)
+
+        val effect = assertInstanceOf(PreparedTerminalEffect.Apply::class.java, handler.prepareTerminalEffect(session))
+        effect.apply()
+
+        coVerify { invitationManager.consumeInvitation(invitation, testUser) }
+    }
+
+    @Test
+    fun `prepareTerminalEffect - Fails when no scope granted and access without scope is disallowed`() = runTest {
+        val userId = UUID.randomUUID()
+        val session = createOnGoingSession(userId = userId)
+
+        every { uncheckedFeaturesConfig.allowAccessToClientWithoutScope } returns false
+        val oauth2 = stubAudienceClaims(session, userId, emptyList())
+        coEvery { scopeGrantingManager.grantScopes(session, oauth2, emptyList()) } returns
+            grantScopesResultOf(emptyList())
+
+        val result = handler.prepareTerminalEffect(session)
+
+        val fail = assertInstanceOf(PreparedTerminalEffect.Fail::class.java, result)
+        assertEquals("flow.authorization_flow.complete.no_scope", fail.error.detailsId)
+        coVerify(exactly = 0) { authorizationManager.setGrantedScopes(any(), any(), any()) }
+        coVerify(exactly = 0) { grantManager.createAuthorizationCodeGrant(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { authorizationCodeManager.generateCode(any(), any()) }
+    }
+
+    @Test
+    fun `prepareTerminalEffect - Proceeds when no scope granted but access without scope is allowed`() = runTest {
+        val userId = UUID.randomUUID()
+        val session = createOnGoingSession(userId = userId)
+        val oauth2AfterGranted = oauth2Of(
+            clientId = "client-id",
+            grantedScopes = emptyList(),
+            consentedScopes = emptyList()
+        )
+
+        every { uncheckedFeaturesConfig.allowAccessToClientWithoutScope } returns true
+        coEvery { userManager.findById(userId) } returns testUser
+        val oauth2 = stubAudienceClaims(session, userId, emptyList())
+        coEvery { scopeGrantingManager.grantScopes(session, oauth2, emptyList()) } returns
+            grantScopesResultOf(emptyList())
+        coEvery { authorizationManager.setGrantedScopes(session, emptyList(), any()) } returns oauth2AfterGranted
+        coEvery { consentManager.saveConsent(testUser, any(), "client-id", any()) } returns mockk()
+
+        stubCodeIssuance(session, userId)
+
+        val effect = assertInstanceOf(PreparedTerminalEffect.Apply::class.java, handler.prepareTerminalEffect(session))
+        effect.apply()
+
+        coVerify { authorizationCodeManager.generateCode(oauth2AfterGranted, any()) }
+    }
+
+    @Test
+    fun `prepareTerminalEffect - Proceeds on a consented scope when the granting pipeline granted none`() = runTest {
+        val userId = UUID.randomUUID()
+        val session = createOnGoingSession(userId = userId)
+
+        val oauth2 = stubAudienceClaims(session, userId, emptyList(), consentedScopes = listOf("profile"))
+        coEvery { scopeGrantingManager.grantScopes(session, oauth2, emptyList()) } returns
+            grantScopesResultOf(emptyList())
+
+        assertInstanceOf(PreparedTerminalEffect.Apply::class.java, handler.prepareTerminalEffect(session))
+    }
+
+    @Test
+    fun `prepareTerminalEffect - Read the claims of the audience the authorization is for`() = runTest {
+        val userId = UUID.randomUUID()
+        val session = createOnGoingSession(userId = userId)
+        val audienceClaims = listOf(mockk<CollectedClaim>())
+
+        val oauth2 = stubAudienceClaims(session, userId, audienceClaims)
+        coEvery { scopeGrantingManager.grantScopes(session, oauth2, audienceClaims) } returns
+            grantScopesResultOf(listOf(mockk<EnabledScope>()))
+
+        assertInstanceOf(PreparedTerminalEffect.Apply::class.java, handler.prepareTerminalEffect(session))
+        coVerify { scopeGrantingManager.grantScopes(session, oauth2, audienceClaims) }
+    }
+
+    @Test
+    fun `debugInformation - Names the client, the request and the decisions taken on it`() = runTest {
+        val session = oauth2SessionMock()
+        coEvery { authorizationManager.fetchReadableOAuth2OrNull(session) } returns oauth2Of(
+            clientId = "web-app",
+            requestedScopes = listOf("openid", "profile"),
+            consentedScopes = listOf("openid")
+        )
+
+        val information = handler.debugInformation(session).associateBy { it.code }
+
+        assertEquals(DebugInformation.Text("client_id", "web-app"), information["client_id"])
+        assertEquals("https://example.com/callback", information["redirect_uri"]?.value)
+        assertEquals(
+            DebugInformation.TextList("requested_scopes", listOf("openid", "profile")),
+            information["requested_scopes"]
+        )
+        assertEquals(listOf("openid"), information["consented_scopes"]?.value)
+        assertInstanceOf(LocalDateTime::class.java, information["consented_at"]?.value)
+        assertEquals("auto", information["consented_by"]?.value)
+    }
+
+    @Test
+    fun `debugInformation - Describes a session holding no account from its record`() = runTest {
+        val session = createOnGoingSession(userId = null)
+        coEvery { authorizationManager.fetchReadableOAuth2OrNull(session) } returns oauth2Of(clientId = "web-app")
+
+        val information = handler.debugInformation(session)
+
+        assertEquals(OAUTH2_CODES, information.map { it.code })
+        assertEquals("web-app", information.first { it.code == "client_id" }.value)
+    }
+
+    @Test
+    fun `debugInformation - Describes a completed authorization from its record`() = runTest {
+        val session = mockk<CompletedInteractiveFlowSession>()
+        coEvery { authorizationManager.fetchReadableOAuth2OrNull(session) } returns oauth2Of(
+            clientId = "web-app",
+            grantedScopes = listOf("openid")
+        )
+
+        val information = handler.debugInformation(session)
+
+        assertEquals(OAUTH2_CODES, information.map { it.code })
+        assertEquals(listOf("openid"), information.first { it.code == "granted_scopes" }.value)
+    }
+
+    @Test
+    fun `debugInformation - Reports the state and the nonce as present rather than publishing them`() = runTest {
+        val session = oauth2SessionMock()
+        coEvery { authorizationManager.fetchReadableOAuth2OrNull(session) } returns oauth2Of(
+            state = "a-state-only-the-client-holds",
+            nonce = "a-nonce-only-the-browser-holds"
+        )
+
+        val information = handler.debugInformation(session)
+        val emitted = information.mapNotNull { it.value?.toString() }
+
+        assertEquals(DebugInformation.Presence("state", true), information.first { it.code == "state" })
+        assertEquals(DebugInformation.Presence("nonce", true), information.first { it.code == "nonce" })
+        assertFalse(emitted.any { it.contains("a-state-only-the-client-holds") })
+        assertFalse(emitted.any { it.contains("a-nonce-only-the-browser-holds") })
+    }
+
+    @Test
+    fun `debugInformation - Reports an absent state and nonce as absent`() = runTest {
+        val session = oauth2SessionMock()
+        coEvery { authorizationManager.fetchReadableOAuth2OrNull(session) } returns oauth2Of(state = null, nonce = null)
+
+        val information = handler.debugInformation(session)
+
+        assertEquals(false, information.first { it.code == "state" }.value)
+        assertEquals(false, information.first { it.code == "nonce" }.value)
+    }
+
+    @Test
+    fun `debugInformation - Reports the code challenge as present, beside its method`() = runTest {
+        val session = oauth2SessionMock()
+        coEvery { authorizationManager.fetchReadableOAuth2OrNull(session) } returns oauth2Of(
+            codeChallenge = "a-challenge-nobody-needs-to-read",
+            codeChallengeMethod = CodeChallengeMethod.S256
+        )
+
+        val information = handler.debugInformation(session)
+
+        assertEquals(true, information.first { it.code == "code_challenge" }.value)
+        assertEquals("S256", information.first { it.code == "code_challenge_method" }.value)
+        assertFalse(
+            information.mapNotNull { it.value?.toString() }.any { it.contains("a-challenge-nobody-needs-to-read") }
+        )
+    }
+
+    @Test
+    fun `debugInformation - Reports no method where the request carried no code challenge`() = runTest {
+        val session = oauth2SessionMock()
+        coEvery { authorizationManager.fetchReadableOAuth2OrNull(session) } returns oauth2Of(codeChallenge = null)
+
+        val information = handler.debugInformation(session)
+
+        assertEquals(false, information.first { it.code == "code_challenge" }.value)
+        assertNull(information.first { it.code == "code_challenge_method" }.value)
+    }
+
+    @Test
+    fun `debugInformation - Emits every code with no value when the session carries no OAuth2 record`() =
+        runTest {
+            val session = oauth2SessionMock()
+            coEvery { authorizationManager.fetchReadableOAuth2OrNull(session) } returns null
+
+            val information = handler.debugInformation(session)
+
+            assertEquals(OAUTH2_CODES, information.map { it.code })
+            assertTrue(information.all { it.value == null })
+        }
+
+    /**
+     * The record the audience is resolved from before anything is granted, and the read made with it. Nothing
+     * stubs `findByUserId`, so a handler reading the claims unnarrowed reaches no stub at all.
+     */
+    private fun stubAudienceClaims(
+        session: OnGoingInteractiveFlowSession,
+        userId: UUID,
+        audienceClaims: List<CollectedClaim>,
+        consentedScopes: List<String>? = null,
+    ): InteractiveFlowSessionTypeOAuth2Authorize {
+        val oauth2 = oauth2Of(clientId = "client-id", consentedScopes = consentedScopes)
+        coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
+        coEvery { authorizationManager.getAudience(oauth2) } returns testAudience
+        coEvery { collectedClaimManager.findByUserIdAndAudience(userId, testAudience.id) } returns audienceClaims
+        return oauth2
+    }
+
+    private fun oauth2Of(
+        clientId: String = "client-id",
+        consentedScopes: List<String>? = null,
+        grantedScopes: List<String>? = null,
+        invitationId: UUID? = null,
+        requestedScopes: List<String> = emptyList(),
+        state: String? = "state",
+        nonce: String? = "nonce",
+        codeChallenge: String? = null,
+        codeChallengeMethod: CodeChallengeMethod? = null,
+    ): InteractiveFlowSessionTypeOAuth2Authorize {
+        return InteractiveFlowSessionTypeOAuth2Authorize(
+            sessionId = UUID.randomUUID(),
+            clientId = clientId,
+            redirectUri = "https://example.com/callback",
+            requestedScopes = requestedScopes,
+            state = state,
+            nonce = nonce,
+            codeChallenge = codeChallenge,
+            codeChallengeMethod = codeChallengeMethod,
+            consentedScopes = consentedScopes,
+            consentedAt = consentedScopes?.let { LocalDateTime.now() },
+            consentedBy = consentedScopes?.let { ConsentedBy.AUTO },
+            grantedScopes = grantedScopes,
+            invitationId = invitationId,
+        )
+    }
+
+    private fun grantScopesResultOf(grantedScopes: List<EnabledScope>): UserGrantScopesResult {
+        return UserGrantScopesResult(
+            requestedScopes = grantedScopes,
+            results = listOf(
+                ScopeGrantingMethodResult(
+                    grantedScopes = grantedScopes,
+                    declinedScopes = emptyList()
+                )
+            )
+        )
+    }
+
+    private fun oauth2SessionMock() = mockk<OnGoingInteractiveFlowSession>()
+
+    private fun createOnGoingSession(userId: UUID?): OnGoingInteractiveFlowSession {
+        return OnGoingInteractiveFlowSession(
+            id = UUID.randomUUID(),
+            steps = listOf(
+                InteractiveFlowStep.SIGN_IN,
+                InteractiveFlowStep.CLAIMS,
+                InteractiveFlowStep.CLAIMS_VALIDATION
+            ),
+            flowType = InteractiveFlowType.OAUTH2_AUTHORIZE,
+            initiatingClientId = null,
+            uiLocales = emptyList(),
+            flowId = "flow-id",
+            expirationDate = LocalDateTime.now().plusHours(1),
+            startedBy = null,
+            handBack = null,
+            sessionDate = LocalDateTime.now(),
+            userId = userId
+        )
+    }
+
+    private companion object {
+        val OAUTH2_CODES = listOf(
+            "client_id", "redirect_uri", "requested_scopes", "consented_scopes", "consented_at", "consented_by",
+            "granted_scopes", "granted_at", "granted_by", "invitation_id", "state", "nonce", "code_challenge",
+            "code_challenge_method"
+        )
+    }
+}

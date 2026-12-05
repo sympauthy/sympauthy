@@ -7,7 +7,7 @@ import com.sympauthy.business.authorization.model.CodeChallengeMethod
 import com.sympauthy.business.client.model.Client
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.flow.model.InteractiveFlowSession
-import com.sympauthy.business.flow.model.InteractiveFlowSessionOAuth2
+import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.grant.manager.GrantManager
 import com.sympauthy.business.grant.model.Grant
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.INVALID_GRANT
@@ -72,7 +72,7 @@ class AuthorizationCodeManagerTest {
 
     private fun sessionById(): InteractiveFlowSession = mockk { every { id } returns SESSION_ID }
 
-    private fun oauth2(): InteractiveFlowSessionOAuth2 = mockk {
+    private fun oauth2(): InteractiveFlowSessionTypeOAuth2Authorize = mockk {
         every { codeChallenge } returns CODE_CHALLENGE
         every { codeChallengeMethod } returns CodeChallengeMethod.S256
         every { nonce } returns NONCE
@@ -128,7 +128,7 @@ class AuthorizationCodeManagerTest {
 
     @Test
     fun `generateCode - Refuses an authorization request holding no challenge as the server failing`() = runTest {
-        val oauth2 = mockk<InteractiveFlowSessionOAuth2> {
+        val oauth2 = mockk<InteractiveFlowSessionTypeOAuth2Authorize> {
             every { sessionId } returns SESSION_ID
             every { codeChallenge } returns null
             every { codeChallengeMethod } returns null

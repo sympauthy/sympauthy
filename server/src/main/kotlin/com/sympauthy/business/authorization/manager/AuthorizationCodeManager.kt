@@ -6,7 +6,7 @@ import com.sympauthy.business.authorization.model.AuthorizationCode
 import com.sympauthy.business.client.model.Client
 import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.flow.model.InteractiveFlowSession
-import com.sympauthy.business.flow.model.InteractiveFlowSessionOAuth2
+import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.grant.manager.GrantManager
 import com.sympauthy.business.grant.model.Grant
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.INVALID_GRANT
@@ -49,7 +49,7 @@ class AuthorizationCodeManager(
      * request without one is refused before its session starts, so one completing is this server's failure.
      */
     suspend fun generateCode(
-        oauth2: InteractiveFlowSessionOAuth2,
+        oauth2: InteractiveFlowSessionTypeOAuth2Authorize,
         grant: Grant
     ): AuthorizationCode {
         val codeChallenge = oauth2.codeChallenge

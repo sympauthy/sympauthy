@@ -1,0 +1,670 @@
+package com.sympauthy.business.flow.type.oauth2authorize.manager
+
+import com.sympauthy.business.audience.model.Audience
+import com.sympauthy.business.authorization.manager.RequestedClaimsManager
+import com.sympauthy.business.authorization.model.CodeChallengeMethod
+import com.sympauthy.business.authorization.model.RequestedClaims
+import com.sympauthy.business.authorization.model.UncheckedAuthorizationRequest
+import com.sympauthy.business.claim.manager.CollectedClaimManager
+import com.sympauthy.business.claim.model.EnabledClaim
+import com.sympauthy.business.client.manager.ClientManager
+import com.sympauthy.business.client.manager.ClientRedirectUriManager
+import com.sympauthy.business.client.model.Client
+import com.sympauthy.business.client.model.GrantType
+import com.sympauthy.business.consent.model.ConsentedBy
+import com.sympauthy.business.exception.BusinessException
+import com.sympauthy.business.exception.businessExceptionOf
+import com.sympauthy.business.exception.internalBusinessExceptionOf
+import com.sympauthy.business.flow.manager.AuthorizationFlowManager
+import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
+import com.sympauthy.business.flow.model.AuthorizationFlow
+import com.sympauthy.business.flow.model.InteractiveFlow
+import com.sympauthy.business.flow.model.InteractiveFlowHandBack
+import com.sympauthy.business.flow.model.InteractiveFlowRedirectType
+import com.sympauthy.business.flow.model.InteractiveFlowSession
+import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowType
+import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.type.oauth2authorize.mapper.InteractiveFlowSessionTypeOAuth2AuthorizeMapper
+import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionTypeOAuth2Authorize
+import com.sympauthy.business.flow.type.oauth2authorize.model.SessionInvitationClaims
+import com.sympauthy.business.invitation.manager.InvitationManager
+import com.sympauthy.business.invitation.model.LockedClaim
+import com.sympauthy.business.oauth2.model.OAuth2ErrorCode
+import com.sympauthy.business.scope.granting.model.GrantedBy
+import com.sympauthy.business.scope.manager.ScopeManager
+import com.sympauthy.business.scope.model.ConsentableUserScope
+import com.sympauthy.business.scope.model.EnabledScope
+import com.sympauthy.business.scope.model.Scope
+import com.sympauthy.data.model.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2AuthorizeEntity
+import com.sympauthy.data.repository.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2AuthorizeRepository
+import com.sympauthy.platform.util.parseLanguageTagOrNull
+import io.micronaut.http.HttpStatus.BAD_REQUEST
+import io.micronaut.transaction.annotation.Transactional
+import jakarta.inject.Inject
+import jakarta.inject.Singleton
+import java.net.URI
+import java.time.LocalDateTime
+import java.util.*
+
+/**
+ * Manager of the [InteractiveFlowType.OAUTH2_AUTHORIZE] type: an authorization request validated and its session
+ * started, the OAuth2 record that start writes, read and written by this manager alone, and what the steps of an
+ * authorization read of it — the client, the audience, the invitation that brought the end-user and whether it lets
+ * them sign up.
+ *
+ * It answers the flows described in OAuth 2:
+ * - [Authorization Code Grant](https://datatracker.ietf.org/doc/html/rfc6749#section-4.1)
+ * - [Implicit Grant](https://datatracker.ietf.org/doc/html/rfc6749#section-4.2)
+ */
+@Singleton
+open class OAuth2AuthorizeInteractiveFlowTypeManager(
+    @Inject private val sessionManager: InteractiveFlowSessionManager,
+    @Inject private val authorizationFlowManager: AuthorizationFlowManager,
+    @Inject private val oauth2Repository: InteractiveFlowSessionTypeOAuth2AuthorizeRepository,
+    @Inject private val oauth2Mapper: InteractiveFlowSessionTypeOAuth2AuthorizeMapper,
+    @Inject private val requestedClaimsManager: RequestedClaimsManager,
+    @Inject private val clientManager: ClientManager,
+    @Inject private val invitationManager: InvitationManager,
+    @Inject private val collectedClaimManager: CollectedClaimManager,
+    @Inject private val scopeManager: ScopeManager,
+    @Inject private val clientRedirectUriManager: ClientRedirectUriManager,
+) {
+
+    /**
+     * Create a new [InteractiveFlowSession] for the end-user, answering [authorizationRequest], and return it
+     * with the [InteractiveFlow] it runs in: the one the [Client] is configured with, or the default one where
+     * there is no client or its flow cannot be found.
+     *
+     * Every parameter is checked, and the first refusal, in the order `docs/design/oauth2-authorization.md`
+     * gives, is recorded on a session created already failed rather than thrown, with the OAuth2 error
+     * answering it. The invitation, checked pending and of the client's audience, and the claims the `claims`
+     * parameter names, as claim ids, are stored on the session's OAuth2 record. The languages `ui_locales` names
+     * are kept on the session itself, a failed one included, since they frame its error page too.
+     *
+     * The parameters of [authorizationRequest] are expected to be non-validated as this method will perform the
+     * validation and assign default values if necessary.
+     */
+    suspend fun startAuthorizationWith(
+        authorizationRequest: UncheckedAuthorizationRequest
+    ): Pair<InteractiveFlowSession, InteractiveFlow> {
+        val (client, clientException) = try {
+            clientManager.parseRequestedClient(authorizationRequest.clientId) to null
+        } catch (e: BusinessException) {
+            null to e
+        }
+        // The client is kept when it may not use this grant: the redirect URI it declares is where that refusal
+        // is answered.
+        val grantException = if (client != null && !client.supportsGrantType(GrantType.AUTHORIZATION_CODE)) {
+            businessExceptionOf(
+                detailsId = "authorize.unauthorized_grant_type",
+                descriptionId = "description.authorize.unauthorized_grant_type"
+            )
+        } else {
+            null
+        }
+
+        val authorizationFlowId = client?.authorizationFlow?.id
+        val defaultFlow = authorizationFlowManager.getDefaultInteractiveFlow()
+        val (flow, flowException) = if (authorizationFlowId != null) {
+            try {
+                authorizationFlowManager.findInteractiveFlowById(authorizationFlowId) to null
+            } catch (e: BusinessException) {
+                defaultFlow to e
+            }
+        } else {
+            defaultFlow to null
+        }
+
+        val requestObjectException = checkRequestObject(
+            uncheckedRequest = authorizationRequest.requestObject,
+            uncheckedRequestUri = authorizationRequest.requestObjectUri
+        )
+
+        val (scopes, scopeException) = if (client != null) {
+            try {
+                scopeManager.parseRequestedScopes(
+                    client = client,
+                    uncheckedScopes = authorizationRequest.scopes
+                ) to null
+            } catch (e: BusinessException) {
+                emptyList<EnabledScope>() to e
+            }
+        } else {
+            emptyList<EnabledScope>() to null
+        }
+
+        val (redirectUri, redirectUriException) = if (client != null) {
+            try {
+                clientRedirectUriManager.parseRequestedRedirectUri(
+                    client = client,
+                    uncheckedRedirectUri = authorizationRequest.redirectUri
+                ) to null
+            } catch (e: BusinessException) {
+                null to e
+            }
+        } else {
+            null to null
+        }
+
+        val (requestedClaims, requestedClaimsException) = try {
+            requestedClaimsManager.parseRequestedClaims(authorizationRequest.claims) to null
+        } catch (e: BusinessException) {
+            RequestedClaims.NONE to e
+        }
+
+        val (codeChallenge, codeChallengeMethod, pkceException) = parseCodeChallenge(
+            uncheckedCodeChallenge = authorizationRequest.codeChallenge,
+            uncheckedCodeChallengeMethod = authorizationRequest.codeChallengeMethod
+        )
+
+        val maxAgeException = checkMaxAge(authorizationRequest.maxAge)
+
+        val invitationToken = authorizationRequest.invitationToken
+        val (invitation, invitationException) = if (!invitationToken.isNullOrBlank() && client != null) {
+            try {
+                invitationManager.validateToken(invitationToken, client.audience) to null
+            } catch (e: BusinessException) {
+                null to e
+            }
+        } else {
+            null to null
+        }
+
+        // The first refusal is the one reported, with the error RFC 6749 §4.1.2.1 or OpenID Connect Core §3.1.2.6
+        // names for the parameter it refuses.
+        val requestObjectError = if (authorizationRequest.requestObject.isNullOrBlank()) {
+            OAuth2ErrorCode.REQUEST_URI_NOT_SUPPORTED
+        } else {
+            OAuth2ErrorCode.REQUEST_NOT_SUPPORTED
+        }
+        val refusal = listOf(
+            clientException to OAuth2ErrorCode.INVALID_REQUEST,
+            grantException to OAuth2ErrorCode.UNAUTHORIZED_CLIENT,
+            flowException to OAuth2ErrorCode.SERVER_ERROR,
+            requestObjectException to requestObjectError,
+            scopeException to OAuth2ErrorCode.INVALID_SCOPE,
+            redirectUriException to OAuth2ErrorCode.INVALID_REQUEST,
+            pkceException to OAuth2ErrorCode.INVALID_REQUEST,
+            invitationException to OAuth2ErrorCode.INVALID_REQUEST,
+            maxAgeException to OAuth2ErrorCode.INVALID_REQUEST,
+            requestedClaimsException to OAuth2ErrorCode.INVALID_REQUEST
+        ).firstNotNullOfOrNull { (exception, error) -> exception?.let { it to error } }
+
+        val session = startOAuth2Session(
+            client = client,
+            clientState = authorizationRequest.state,
+            clientNonce = authorizationRequest.nonce,
+            flow = flow,
+            scopes = scopes,
+            requestedClaims = requestedClaims,
+            redirectUri = redirectUri,
+            codeChallenge = codeChallenge,
+            codeChallengeMethod = codeChallengeMethod,
+            invitationId = invitation?.id,
+            uiLocales = parseUiLocales(authorizationRequest.uiLocales),
+            error = refusal?.first,
+            requestError = refusal?.second
+        )
+        return session to flow
+    }
+
+    /**
+     * Parses and validates PKCE parameters (RFC 7636).
+     *
+     * - If `code_challenge` is present with no method, defaults to `S256`.
+     * - If the method is provided but not recognized, returns an error.
+     * - If `code_challenge` is missing, returns an error (PKCE is required for all clients per OAuth 2.1).
+     */
+    internal fun parseCodeChallenge(
+        uncheckedCodeChallenge: String?,
+        uncheckedCodeChallengeMethod: String?
+    ): Triple<String?, CodeChallengeMethod?, BusinessException?> {
+        if (uncheckedCodeChallenge.isNullOrBlank()) {
+            return Triple(
+                null, null, businessExceptionOf(
+                    detailsId = "authorize.pkce.missing_code_challenge",
+                    descriptionId = "description.authorize.pkce.missing_code_challenge"
+                )
+            )
+        }
+
+        val method = if (uncheckedCodeChallengeMethod.isNullOrBlank()) {
+            CodeChallengeMethod.S256
+        } else {
+            CodeChallengeMethod.fromValueOrNull(uncheckedCodeChallengeMethod)
+                ?: return Triple(
+                    null, null, businessExceptionOf(
+                        detailsId = "authorize.pkce.unsupported_method",
+                        descriptionId = "description.authorize.pkce.unsupported_method",
+                        values = arrayOf("method" to uncheckedCodeChallengeMethod)
+                    )
+                )
+        }
+
+        return Triple(uncheckedCodeChallenge, method, null)
+    }
+
+    /**
+     * Return the refusal of an authorization request carrying a request object, in [uncheckedRequest] or behind
+     * [uncheckedRequestUri], or null where it carries neither. A value sent with nothing after the `=` is treated
+     * as not sent.
+     *
+     * This server reads no request object, and OpenID Connect Core §6.1 and §6.2 require a server that does not to
+     * refuse one rather than ignore it; why, and why it is ordered before every parameter the object may have
+     * carried, is `docs/design/oauth2-authorization.md`.
+     */
+    internal fun checkRequestObject(uncheckedRequest: String?, uncheckedRequestUri: String?): BusinessException? {
+        if (!uncheckedRequest.isNullOrBlank()) {
+            return businessExceptionOf(
+                detailsId = "authorize.request.unsupported",
+                descriptionId = "description.authorize.request_object.unsupported"
+            )
+        }
+        if (!uncheckedRequestUri.isNullOrBlank()) {
+            return businessExceptionOf(
+                detailsId = "authorize.request_uri.unsupported",
+                descriptionId = "description.authorize.request_object.unsupported"
+            )
+        }
+        return null
+    }
+
+    /**
+     * Return the refusal [uncheckedMaxAge] earns, or null where the client sent an acceptable value or none
+     * at all. It is answered rather than thrown because the authorize endpoint collects what it refuses and
+     * reports the first of them on the session it creates, the way every other parameter here is refused.
+     *
+     * `max_age` asks, per OpenID Connect Core §3.1.2.1, for an authentication no older than that many
+     * seconds, so anything but a non-negative integer is malformed. A value sent with nothing after the `=`
+     * is treated as not sent, which RFC 6749 §3.1 requires of every parameter of this endpoint.
+     *
+     * **An acceptable value is checked and not kept, deliberately**, for the reason `docs/design/security.md`
+     * gives.
+     */
+    internal fun checkMaxAge(uncheckedMaxAge: String?): BusinessException? {
+        if (uncheckedMaxAge.isNullOrBlank()) return null
+        val maxAge = uncheckedMaxAge.toLongOrNull()
+        if (maxAge == null || maxAge < 0) {
+            return businessExceptionOf(
+                detailsId = "authorize.max_age.invalid",
+                descriptionId = "description.authorize.max_age.invalid",
+                values = arrayOf("maxAge" to uncheckedMaxAge)
+            )
+        }
+        return null
+    }
+
+    /**
+     * Return the languages [uncheckedUiLocales] names for the pages, OpenID Connect Core §3.1.2.1: each
+     * space-separated tag that is well-formed by RFC 5646 §2.1, as the client wrote it and in its order, a
+     * repeated one each time. Empty where it names none.
+     *
+     * **A malformed tag is dropped rather than refused**, `*` included, unlike every other parameter of the
+     * request: a language is a preference, and refusing one would stop the end-user from signing in over the
+     * wording of the pages. Whether a tag names a registered language, or one the pages translate, is not
+     * checked here.
+     */
+    internal fun parseUiLocales(uncheckedUiLocales: String?): List<String> {
+        if (uncheckedUiLocales.isNullOrBlank()) return emptyList()
+        return uncheckedUiLocales.split(' ')
+            .filter { parseLanguageTagOrNull(it) != null }
+    }
+
+    /**
+     * The claims among [claims] the invitation bound to the [session] locks, each with the value the account it
+     * brings receives for it, as [listInvitationClaims] answers them.
+     */
+    suspend fun listLockedClaims(
+        session: OnGoingInteractiveFlowSession,
+        claims: List<EnabledClaim>
+    ): List<LockedClaim> {
+        return listInvitationClaims(session, fetchOAuth2(session), claims).lockedClaims
+    }
+
+    /**
+     * What the invitation [oauth2] binds to the [session] does to the claims among [claims]: the ones it locks,
+     * each with the value the account it brings receives for it, as [InvitationManager.getLockedClaims] answers
+     * them, and the ones it proposes that the person has not answered yet, each with the value they are offered,
+     * as [InvitationManager.getProposedClaims] answers them.
+     *
+     * Both reach only the account the session signs up, the one the invitation's values are written to, so the
+     * answer is [SessionInvitationClaims.NONE] on a session holding another account, and on one no invitation is
+     * bound to.
+     *
+     * A claim is locked while no account is on the [session] yet, and once the account is the one this session
+     * signed up and holds the locked value. A claim is proposed once that account is on the [session], until it
+     * holds a row for the claim, with a value or without one: the person has answered the proposal then.
+     */
+    suspend fun listInvitationClaims(
+        session: OnGoingInteractiveFlowSession,
+        oauth2: InteractiveFlowSessionTypeOAuth2Authorize,
+        claims: List<EnabledClaim>
+    ): SessionInvitationClaims {
+        val userId = session.userId
+        if (userId != null && !session.signedUp) return SessionInvitationClaims.NONE
+        val invitationId = oauth2.invitationId ?: return SessionInvitationClaims.NONE
+        val invitation = invitationManager.findById(invitationId)
+        val claimIds = claims.map { it.id }.toSet()
+        val lockedClaims = invitationManager.getLockedClaims(invitation).filter { it.claim.id in claimIds }
+        if (userId == null) return SessionInvitationClaims(lockedClaims = lockedClaims, proposedClaims = emptyList())
+        val proposedClaims = invitationManager.getProposedClaims(invitation).filter { it.claim.id in claimIds }
+        if (lockedClaims.isEmpty() && proposedClaims.isEmpty()) return SessionInvitationClaims.NONE
+        val heldClaims = collectedClaimManager.findByUserIdAndClaims(
+            userId, lockedClaims.map { it.claim } + proposedClaims.map { it.claim }
+        ).associateBy { it.claim.id }
+        return SessionInvitationClaims(
+            lockedClaims = lockedClaims.filter { lockedClaim ->
+                val heldValue = heldClaims[lockedClaim.claim.id]?.value ?: return@filter false
+                collectedClaimManager.areOneValue(lockedClaim.claim, heldValue, lockedClaim.value)
+            },
+            proposedClaims = proposedClaims.filter { it.claim.id !in heldClaims }
+        )
+    }
+
+    /**
+     * Return true if sign-up is allowed for the audience of the client that initiated the [session].
+     *
+     * Sign-up is allowed when the audience enables open registration, or when it enables invitation-based
+     * registration and an invitation is bound to the session. Non-throwing counterpart of [checkSignUpAllowed].
+     */
+    suspend fun isSignUpAllowed(
+        session: OnGoingInteractiveFlowSession
+    ): Boolean {
+        val oauth2 = fetchOAuth2(session)
+        val audience = clientManager.findClientById(oauth2.clientId).audience
+        return isSignUpAllowed(audience, oauth2)
+    }
+
+    private fun isSignUpAllowed(audience: Audience, oauth2: InteractiveFlowSessionTypeOAuth2Authorize): Boolean {
+        return audience.signUpEnabled || (audience.invitationEnabled && oauth2.invitationId != null)
+    }
+
+    /**
+     * Check that sign-up is allowed for the audience of the client that initiated the session's [oauth2]
+     * request.
+     *
+     * Throws a [BusinessException] if:
+     * - Both `signUpEnabled` and `invitationEnabled` are false on the audience.
+     * - `signUpEnabled` is false and `invitationEnabled` is true but no invitation is bound to the request.
+     *
+     * Takes the already-fetched [oauth2] record (rather than the session) so a caller that also needs it —
+     * e.g. for the invitation id — fetches it once.
+     *
+     * [recoverable] is the flag that exception carries, and it decides where the rejection goes. Pass `true`
+     * where the person is in front of the page and can supply something else, so the failure is rethrown to
+     * them; pass `false` on a leg of the flow that is non-interactive, where there is nothing for anyone to
+     * retry and the session is failed instead.
+     *
+     * The exception is built with the constructor rather than a factory because the flag is a parameter
+     * here, and no factory takes it as one.
+     */
+    suspend fun checkSignUpAllowed(
+        oauth2: InteractiveFlowSessionTypeOAuth2Authorize,
+        recoverable: Boolean
+    ) {
+        // Resolve the audience once, reused for the check and the error below.
+        val audience = clientManager.findClientById(oauth2.clientId).audience
+        if (isSignUpAllowed(audience, oauth2)) {
+            return
+        }
+        if (!audience.signUpEnabled && !audience.invitationEnabled) {
+            throw BusinessException(
+                recoverable = recoverable,
+                detailsId = "flow.sign_up.disabled",
+                descriptionId = "description.flow.sign_up.disabled",
+                recommendedStatus = BAD_REQUEST
+            )
+        }
+        throw BusinessException(
+            recoverable = recoverable,
+            detailsId = "flow.sign_up.invitation_required",
+            descriptionId = "description.flow.sign_up.invitation_required",
+            recommendedStatus = BAD_REQUEST
+        )
+    }
+
+    /**
+     * Create a new OAuth2 [InteractiveFlowSession] for the end-user and save it in the database, together
+     * with its attached [InteractiveFlowSessionTypeOAuth2AuthorizeEntity] record, in a single transaction.
+     *
+     * The session is saved even if the validation of some parameters failed (i.e. [error] is non-null), and
+     * [requestError] is then the error answering that refusal on the client's redirect URI.
+     *
+     * The session and its OAuth2 record are written together, so a failure saving the record leaves no session
+     * behind naming an initiating client that no record backs — one no state was ever handed out for, which the
+     * admin surface would list until it expired.
+     */
+    @Transactional
+    open suspend fun startOAuth2Session(
+        client: Client? = null,
+        clientState: String? = null,
+        clientNonce: String? = null,
+        flow: AuthorizationFlow? = null,
+        scopes: List<EnabledScope>? = null,
+        requestedClaims: RequestedClaims = RequestedClaims.NONE,
+        redirectUri: URI? = null,
+        codeChallenge: String? = null,
+        codeChallengeMethod: CodeChallengeMethod? = null,
+        invitationId: UUID? = null,
+        uiLocales: List<String> = emptyList(),
+        error: BusinessException? = null,
+        requestError: OAuth2ErrorCode? = null
+    ): InteractiveFlowSession {
+        val now = LocalDateTime.now()
+        // The client redirect URI is where every ending goes: the code on completion, the OAuth2 error otherwise.
+        val session = sessionManager.newSession(
+            flowType = InteractiveFlowType.OAUTH2_AUTHORIZE,
+            // An invitation is what sends the end-user to sign up rather than sign in.
+            steps = listOf(
+                if (invitationId != null) InteractiveFlowStep.SIGN_UP else InteractiveFlowStep.SIGN_IN,
+                InteractiveFlowStep.CLAIMS,
+                InteractiveFlowStep.CLAIMS_VALIDATION
+            ),
+            initiatingClientId = client?.id,
+            uiLocales = uiLocales,
+            flow = flow,
+            handBack = redirectUri?.let { InteractiveFlowHandBack(it, InteractiveFlowRedirectType.AUTHORIZATION_CODE) },
+            error = error,
+        )
+
+        // When no error, auto-consent consentable scopes at creation time.
+        val consentableScopes = if (error == null) {
+            (scopes ?: emptyList()).filterIsInstance<ConsentableUserScope>()
+        } else null
+
+        val entity = InteractiveFlowSessionTypeOAuth2AuthorizeEntity(
+            sessionId = session.id,
+            clientId = client?.id,
+            redirectUri = redirectUri?.toString(),
+            requestedScopes = (scopes ?: emptyList()).map(Scope::scope).toTypedArray(),
+            requestedIdTokenClaims = requestedClaims.idTokenClaimIds.toTypedArray(),
+            requestedUserinfoClaims = requestedClaims.userInfoClaimIds.toTypedArray(),
+            state = clientState,
+            nonce = clientNonce,
+            codeChallenge = codeChallenge,
+            codeChallengeMethod = codeChallengeMethod?.value,
+
+            invitationId = invitationId,
+            requestError = requestError?.errorCode,
+
+            consentedScopes = consentableScopes?.map(Scope::scope)?.toTypedArray(),
+            consentedAt = consentableScopes?.let { now },
+            consentedBy = consentableScopes?.let { ConsentedBy.AUTO.name },
+        )
+        oauth2Repository.save(entity)
+
+        return session
+    }
+
+    /**
+     * Return the [InteractiveFlowSessionTypeOAuth2Authorize] record attached to the [session], or throw an
+     * unrecoverable [BusinessException] if the session has no attached OAuth2 record.
+     *
+     * Throws an internal [BusinessException] if the [session] is not an OAuth2 session (see [fetchOAuth2OrNull]).
+     */
+    suspend fun fetchOAuth2(session: InteractiveFlowSession): InteractiveFlowSessionTypeOAuth2Authorize {
+        return fetchOAuth2OrNull(session) ?: throw businessExceptionOf(
+            detailsId = "auth.interactive_flow_session.oauth2.missing"
+        )
+    }
+
+    /**
+     * Return the [InteractiveFlowSessionTypeOAuth2Authorize] record attached to the [session], or null if the session
+     * has no attached OAuth2 record.
+     *
+     * Throws an internal [BusinessException] if the [session] does not run [InteractiveFlowType.OAUTH2_AUTHORIZE]
+     * — asking for the OAuth2 request record of a non-OAuth2 session is a programming error.
+     */
+    suspend fun fetchOAuth2OrNull(session: InteractiveFlowSession): InteractiveFlowSessionTypeOAuth2Authorize? {
+        checkAuthorization(session)
+        return oauth2Repository.findBySessionId(session.id)
+            ?.let(oauth2Mapper::toInteractiveFlowSessionTypeOAuth2Authorize)
+    }
+
+    /**
+     * Return the [InteractiveFlowSessionTypeOAuth2Authorize] record attached to the [session], or null where the
+     * session runs another type, carries no record, or carries one that cannot be read back. Unlike
+     * [fetchOAuth2OrNull] it refuses nothing, for a reader describing a session rather than driving it.
+     *
+     * A request that failed validation has a record whose client and redirect URI were never known — the row is
+     * written anyway, so the session can carry the error that explains itself — and
+     * [InteractiveFlowSessionTypeOAuth2Authorize] admits neither as null, so reading it back is an internal failure.
+     * What went wrong is on the session's own error keys, which is where a reader describing it would look.
+     */
+    suspend fun fetchReadableOAuth2OrNull(
+        session: InteractiveFlowSession
+    ): InteractiveFlowSessionTypeOAuth2Authorize? {
+        if (session.flowType != InteractiveFlowType.OAUTH2_AUTHORIZE) return null
+        return try {
+            fetchOAuth2OrNull(session)
+        } catch (_: BusinessException) {
+            null
+        }
+    }
+
+    /**
+     * Return the client that started the [oauth2] request, which the flow's door of a claim's ACL may ask
+     * about.
+     *
+     * Throws an unrecoverable [BusinessException] carrying ```client.invalid_client_id``` where the client the
+     * authorization named is no longer configured.
+     */
+    suspend fun getClient(oauth2: InteractiveFlowSessionTypeOAuth2Authorize): Client {
+        return clientManager.findClientById(oauth2.clientId)
+    }
+
+    /**
+     * Return the audience the [oauth2] request is for — the audience of the client that started it.
+     *
+     * Consent is recorded per audience, so this is the audience [InteractiveFlowSessionTypeOAuth2Authorize.consentedScopes]
+     * were consented for, and the one every consent-scoped read of that session's claims is made for.
+     *
+     * Throws an unrecoverable [BusinessException] carrying ```client.invalid_client_id``` where the client the
+     * authorization named is no longer configured.
+     */
+    suspend fun getAudience(oauth2: InteractiveFlowSessionTypeOAuth2Authorize): Audience {
+        return getClient(oauth2).audience
+    }
+
+    /**
+     * Record on this [session]'s OAuth2 record that the end-user has just proven a credential of the
+     * account the authorization is for — a password checked, a third-party provider's callback resolved
+     * to that account, the account created at sign-up, or a code proving a password reset — and that the
+     * credential was the password identified by [passwordId], or none where [passwordId] is null.
+     *
+     * The date it writes is what every token issued out of this authorization states as `auth_time`, so
+     * **call it only where a credential has verified *and* resolved this session's user**, which is the
+     * condition
+     * [UserSecurityContextManager.markProven][com.sympauthy.business.securitycontext.manager.UserSecurityContextManager.markProven]
+     * is called under and for the same reason: a credential answers for whatever account matches it, and
+     * a session whose user is fixed as somebody else must not be stamped by one proving a different
+     * account.
+     *
+     * Writing it twice overwrites both, which is what a flow proving a credential a second time is owed:
+     * the later proof is the one a token answers for, and the grant is tied to the password it proved.
+     *
+     * Throws an internal [BusinessException] where the [session] serves no authorization, as every
+     * reader of this record does — a flow issuing no token has no authentication time to state — and
+     * where the write moved no row. The second is why it does not answer best-effort the way the place a
+     * credential was proven at does: a lost stamp here ships an authorization whose every token states
+     * no `auth_time`, which a resource server reads as a token issued before the claim existed.
+     */
+    suspend fun setAuthenticationDate(session: OnGoingInteractiveFlowSession, passwordId: UUID?) {
+        checkAuthorization(session)
+        val updated = oauth2Repository.updateAuthenticationDate(
+            sessionId = session.id,
+            authenticationDate = LocalDateTime.now(),
+            passwordId = passwordId
+        )
+        checkUpdated(session, updated)
+    }
+
+    /**
+     * Record that the credential proven at the authorization's authentication date was the password identified by
+     * [passwordId], for a credential that only became a password once it was proven: a reset's new password is
+     * written as the session completes, after the code that proved the account set the date.
+     *
+     * Throws as [setAuthenticationDate] does, and for the same reasons.
+     */
+    suspend fun setPasswordId(session: OnGoingInteractiveFlowSession, passwordId: UUID) {
+        checkAuthorization(session)
+        checkUpdated(session, oauth2Repository.updatePasswordId(sessionId = session.id, passwordId = passwordId))
+    }
+
+    private fun checkAuthorization(session: InteractiveFlowSession) {
+        if (session.flowType != InteractiveFlowType.OAUTH2_AUTHORIZE) {
+            throw internalBusinessExceptionOf(
+                "auth.interactive_flow_session.oauth2.wrong_type",
+                "type" to session.flowType.name
+            )
+        }
+    }
+
+    private fun checkUpdated(session: OnGoingInteractiveFlowSession, updated: Int) {
+        if (updated == 0) {
+            throw internalBusinessExceptionOf(
+                "auth.interactive_flow_session.oauth2.missing",
+                "sessionId" to session.id.toString()
+            )
+        }
+    }
+
+    /**
+     * Set and save the consentable scopes obtained through user consent for this session's OAuth2 record.
+     */
+    suspend fun setConsentedScopes(
+        session: OnGoingInteractiveFlowSession,
+        consentedScopes: List<EnabledScope>,
+        consentedBy: ConsentedBy
+    ): InteractiveFlowSessionTypeOAuth2Authorize {
+        val consentedScopeIds = consentedScopes.map(Scope::scope)
+        val consentedAt = LocalDateTime.now()
+        oauth2Repository.updateConsentedScopes(
+            sessionId = session.id,
+            consentedScopes = consentedScopeIds,
+            consentedAt = consentedAt,
+            consentedBy = consentedBy.name
+        )
+        return fetchOAuth2(session)
+    }
+
+    /**
+     * Set and save the grantable scopes granted through granting rules for this session's OAuth2 record.
+     */
+    suspend fun setGrantedScopes(
+        session: OnGoingInteractiveFlowSession,
+        grantedScopes: List<EnabledScope>,
+        grantedBy: GrantedBy
+    ): InteractiveFlowSessionTypeOAuth2Authorize {
+        val grantedScopeIds = grantedScopes.map(Scope::scope)
+        val grantedAt = LocalDateTime.now()
+        oauth2Repository.updateGrantedScopes(
+            sessionId = session.id,
+            grantedScopes = grantedScopeIds,
+            grantedAt = grantedAt,
+            grantedBy = grantedBy.name
+        )
+        return fetchOAuth2(session)
+    }
+}

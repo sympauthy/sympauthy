@@ -267,9 +267,9 @@ flow of its own.
 
 The second is right where the *new value* has to be proven as well as the person — changing the
 address an account signs in with is that, and it stays a flow. For a claim write there is no new
-value to prove: the question is only whether the person is there, and a redirect already answers
-it. An edit session would cost a browser round trip through a purpose of its own on every write,
-to obtain what one redirect obtains.
+value to prove: the question is only whether the person is there, and a redirect already answers it.
+An edit session would cost a browser round trip through a type of flow of its own on every write, to
+obtain what one redirect obtains.
 
 The third is what a bare `403` would be. A client cannot tell a permission it will never have from
 one it could have by sending the person through a redirect it already knows how to make, so the
@@ -589,7 +589,7 @@ without one is refused, and the id token is the only proof asked for.
 
 **Options considered:**
 
-- **Confirm every logout** — a purpose of the interactive flow, and a page of the flow asking the
+- **Confirm every logout** — a type of interactive flow, and a page of the flow asking the
   person to approve signing out.
 - **Confirm only a logout without `id_token_hint`**, and end one with a valid hint at once — what
   Keycloak and Auth0 do.
@@ -630,7 +630,7 @@ The specification makes the parameter optional and has the provider show a page 
 is absent. This server has no page of its own: [the sign-in pages are a separate
 application](../index.md#goals) driven by a flow, and a logout asks the person nothing, so there is
 no step for a flow to run. Making every logout a session for the sake of an error page and a
-closing page would build a purpose with no step, a page in that application, and a session per
+closing page would build a type of flow with no step, a page in that application, and a session per
 logout, to serve a client's integration mistakes and a URL it chose not to send. A `200` with no
 page would leave the person in front of a blank one.
 
@@ -1139,16 +1139,16 @@ normally refreshes about once per access-token lifetime.
 
 ### Where does a person's last authentication read its moment from?
 
-**Decision:** From the record each purpose already keeps of its proof: the authentication date of an
-authorization and the proven date of a re-authentication, written in the transaction completing the
-flow.
+**Decision:** From the record each type or step already keeps of its proof: the authentication date
+of an authorization and the proven date of a re-authentication, written in the transaction
+completing the flow.
 
 **Options considered:**
 
 - **The stamp on the place a credential was proven at**, in the fold that records a person's places
   — one rule in one place, and already blind to everything nothing was proven at.
 - **A new date on the session**, written at every proof — one column to read, beside the records.
-- **The records the purposes already keep** — a date per purpose, read by that purpose's terminal
+- **The records the types and steps already keep** — a date per record, read by its owner's terminal
   effect.
 
 **Rationale:**
@@ -1315,7 +1315,7 @@ neither list is read for the other. The person returns there whether the flow co
 **Options considered:**
 
 - **One list for every destination**, as `allowed-redirect-uris` was.
-- **A destination per purpose** — `mfa-enrollment-return-uri`, and one more per flow.
+- **A destination per type** — `mfa-enrollment-return-uri`, and one more per type of flow.
 - **One `redirect-uris` root with `authorization` and `return` under it.**
 - **`default-return-uri`** beside the allowed list.
 - **A single list whose first entry is the default.**
@@ -1327,7 +1327,7 @@ neither list is read for the other. The person returns there whether the flow co
 One list cannot tell a page that receives a code from one that must never receive one, and a page
 not built to exchange a code leaves it in its URL. Splitting the list is the point of the change.
 
-A key per purpose is one more every client has to consider each time a purpose is added, where one
+A key per type is one more every client has to consider each time a type is added, where one
 page branching on `sympauthy_flow` covers it. A nested root would make a template override a second
 rule to learn — a client writing `redirect-uris.return` could replace its template's `authorization`
 list without anything saying so — would call account pages redirect URIs, which is the confusion the
@@ -1346,7 +1346,7 @@ in to none.
 
 ### What does a return destination receive?
 
-**Decision:** `sympauthy_flow`, the value the purpose that started the session is published under;
+**Decision:** `sympauthy_flow`, the value the type of flow the session runs is published under;
 `sympauthy_flow_error`, the code the error page publishes for the same failure, where the flow did
 not complete; and `sympauthy_return_state`, the `return_state` the start request carried, unchanged.
 An authorization's redirect carries none of them.
@@ -2401,9 +2401,9 @@ every page has to learn, where a list takes one without changing its shape.
 
 ### Is a password reset a flow of its own?
 
-**Decision:** No. It is a gate, `PASSWORD_RESET`, put in front of the authorization the person is
-already in when they ask for it from the sign-in step, and the authorization carries on signed in
-once it is through.
+**Decision:** No. It is three gates — `PASSWORD_RESET`, `PASSWORD_RESET_VALIDATION` and
+`PASSWORD_RESET_CHOICE` — put in front of the sign-in the person is already in when they ask for it
+from the sign-in page, and the session carries on signed in once they are through.
 
 **Options considered:**
 
@@ -2417,9 +2417,9 @@ A flow of its own drops the person out of the client they came from, and needs a
 starts a flow for no client, which the engine deliberately does not have. A link opened on another
 device arrives without the flow's signed state, so it would need a second credential carried in a
 URL; a code typed in the flow keeps the proof in the browser that holds the state, and reuses the
-validation codes there are. Inside the authorization, the code is one more way of proving a
-credential, and everything after it — claims, a second factor, the code handed back — is what a
-password sign-in already leads to.
+validation codes there are. Inside the session, the code is one more way of proving a credential,
+and everything after it — a second factor, the claims, the code handed back — is what a password
+sign-in already leads to.
 
 ### What does a reset answer for an identifier no account holds?
 
@@ -2828,9 +2828,9 @@ authentication attempts — each with the attributes that event has.
 
 **Rationale:**
 
-A token request carries a grant type, a sign-in a method and a session a purpose. In one metric,
-each of those attributes would mean nothing for most of its series, and a duration could not be
-recorded at all, since a counter and a histogram are different instruments.
+A token request carries a grant type, a sign-in a method and a session a type of flow. In one
+metric, each of those attributes would mean nothing for most of its series, and a duration could not
+be recorded at all, since a counter and a histogram are different instruments.
 
 ### Does a metric count its failures beside its successes, or under an attribute?
 
@@ -3233,17 +3233,17 @@ code to the client, and OAuth2 defines no second answer that would not contradic
 ### Is a provider sign-in asserting an existing account's identifier merged into it?
 
 **Decision:** No. With `auth.user-merging-enabled`, the session gains `REAUTHENTICATION` and then
-`LINK_PROVIDER` in front of the authorization: the person signs in to the existing account with one
-of its own credentials, and the provider is linked to it only then. Without it, the sign-in is
-refused with `user.create_with_provider.existing_user`, as before.
+`LINK_PROVIDER` in front of every step of the authorization: the person signs in to the existing
+account with one of its own credentials, and the provider is linked to it only then. Without it, the
+sign-in is refused with `user.create_with_provider.existing_user`, as before.
 
 **Options considered:**
 
 - **A silent merge**, linking the provider to the account the asserted identifier values resolve
   to — what the setting did before.
-- **A purpose of its own** for the attach, entered with no account fixed on the session and settling
+- **A step of its own** for the attach, entered with no account fixed on the session and settling
   one before it links.
-- **The purposes a client-initiated link already runs**, put in front of the authorization.
+- **The steps a client-initiated link already runs**, put in front of the authorization's.
 - **A second account for a person who declines.**
 
 **Rationale:**
@@ -3253,7 +3253,7 @@ asserts, or an attacker registering one under somebody else's address, gets that
 which is why Keycloak, Zitadel and Ory Kratos all make the person sign in to the account before
 linking.
 
-A purpose of its own would be a second purpose linking a provider, and two paths to keep in step.
+A step of its own would be a second step linking a provider, and two paths to keep in step.
 What set this case apart is that no account is fixed when the collision is found, and fixing one is
 exactly what a re-authentication proves: once it has, `LINK_PROVIDER` runs on a fixed account as it
 always has.
@@ -3275,12 +3275,12 @@ credential proves it the session has no account at all.
 
 **Rationale:**
 
-An account set when the collision is found is one the authorization reads as signed in before
-anybody proved it, so a gate skipped, reordered or refactored away lets the flow run on to claims, a
-second factor and an authorization code on it — the takeover the attach exists to close. Held back,
-the same mistake strands the person on the authorization's sign-in step. Completion is too late:
-terminal effects wait for every purpose to resolve, and the authorization never resolves without an
-account. The password reset's code sets its account at the same moment, for the same reason.
+An account set when the collision is found is one the sign-in reads as settled before anybody proved
+it, so a gate skipped, reordered or refactored away lets the flow run on to a second factor, the
+claims and an authorization code on it — the takeover the attach exists to close. Held back, the
+same mistake strands the person on the sign-in. Completion is too late: terminal effects wait for
+every step to settle, and the sign-in never settles without an account. The password reset's code
+sets its account at the same moment, for the same reason.
 
 ### Is the identity a sign-in found the collision with linked from what it asserted then?
 
@@ -3324,67 +3324,212 @@ sign-in that asks the same question.
 
 ---
 
+## Types and steps of a flow
+
+### Is a session's type one of its steps?
+
+**Decision:** No. A session runs one type of flow, decided when it starts — an authorization, an
+enrollment, a provider link — and goes through steps, each one page. The type owns how the session
+starts, where it hands the person back and what completing does for whoever started it; a step owns
+a page and what settles it.
+
+**Options considered:**
+
+- **An initiating purpose**, the reason a session exists published among its purposes — what the
+  authorization was, holding sign-in, sign-up, the claims and their validation as steps of its own.
+- **Separating the type from the purposes, the authorization keeping its steps**, so it would be
+  both a type and a purpose.
+- **A type, and steps any type puts in its list.**
+
+**Rationale:**
+
+The authorization was the one initiating purpose that also had pages of its own, so an operator read
+`oauth2_authorize` both as what a session was started for and as where a person stopped, and nothing
+but an authorization could sign a person in or collect a claim: a profile update, or a sign-up an
+invitation sends a person to on its own, would have had to start an authorization or copy its steps.
+Separating the type while the authorization kept its pages would have left the second reading, and
+the copies. With the type apart and the pages as steps, any type puts the steps it needs in its
+list, and where a person stopped is always a step.
+
+### Are signing in and signing up one step?
+
+**Decision:** No. `sign_in` and `sign_up` are two steps, each settled once the session holds an
+account, however it came to hold it, and told apart by the page each serves.
+
+**Options considered:**
+
+- **One step identifying the person**, serving the sign-in or the sign-up page.
+- **Two steps settled by the same fact.**
+
+**Rationale:**
+
+One step could not be put in a type alone: a type that must sign an existing account in carries
+`sign_in` without `sign_up`, and a sign-up an invitation sends a person to carries `sign_up` without
+`sign_in`. Settled by the same fact, either still lets the person take the other way from its page —
+sign up from the sign-in page, sign in from a sign-up served on the sign-in page — without the
+session having to change which step it carries.
+
+### May a step span several pages?
+
+**Decision:** No. A step has one page; work that spans two pages is two steps.
+
+**Options considered:**
+
+- **Several pages per step** — the claims step serving the claims page and the claim validation
+  page, the second factor its selection page and its method's, the password reset its three pages.
+- **One page per step.**
+
+**Rationale:**
+
+A step spanning pages has to say which of them it presents, so a person stopped on it is stopped on
+one of several pages the session does not name, and an operator reads the step rather than the page.
+With one page per step the step a person stopped at is the page they stopped on, a step is one
+handler, one controller and one manager, and the vocabulary is one word per thing. What a step
+spanning two pages kept together — that a value changed on the claims page is the one the
+validation page proves — holds as well with two steps in a row, since the second reads the value the
+first wrote.
+
+### Does the second factor come before or after the claims?
+
+**Decision:** Before. It is a follow-up of the sign-in and of the sign-up, inserted right after the
+one that settled the session's account, and the claims steps act on nothing until it is passed.
+
+**Options considered:**
+
+- **After the claims**, as the last thing a person passes before the code is issued.
+- **Before the claims**, right after the account is established.
+
+**Rationale:**
+
+The claims page shows the values the account already holds, and the claim validation page sends a
+code to one of them. After the claims, a person who knows an account's password reads its email, its
+name and the rest, changes them, and has a code sent to its address, all before the server checks
+the second factor the account was enrolled with. Before them, the second factor belongs to the
+account just established, as a re-authentication already challenges it right after itself. No code
+is issued before it is passed either way, since the code is issued once every step is settled. The
+claims steps also refuse to act while it is pending, because a request reaching them in the moment
+between the sign-in and the insertion of its follow-up would otherwise find no second factor in its
+way.
+
+### Is following a link between two pages a write?
+
+**Decision:** No. A page reached by a link — the sign-up page from the sign-in page, the password
+reset's from it, a method's page from the second factor's selection — is served beside the step the
+session stands on, and submitting it is what records its step.
+
+**Options considered:**
+
+- **A `POST` that swaps or inserts the step on the session**, before the page is shown.
+- **A plain link, and the step recorded on submit.**
+
+**Rationale:**
+
+Nothing is done on the page before the person submits it, so a write on the way there is a write for
+no gain, and it breaks the browser's Back: the page before would no longer apply, and an optional
+second factor could no longer be skipped once its method's page had been looked at. An operator
+reading a session whose person followed the link and has not submitted reads the step the session
+started with, and its `signed_up` field is what says a sign-up happened.
+
+### Does a step keep its record in a manager of its own?
+
+**Decision:** No. A type and a step have one manager each, and it alone reads and writes the record
+the type or the step keeps; another step needing that record asks the owner's manager for it.
+
+**Options considered:**
+
+- **A manager for the record beside the step's own** — what the authorization and the password
+  reset had, the record kept apart so the handler could read it without depending on what sends a
+  code.
+- **One manager owning the record and the step's work.**
+
+**Rationale:**
+
+Two managers per step split one thing the step owns, and a reader looking for who writes a table
+had two classes to read, neither of them named for the step. With one, "only the owner's manager
+touches its repository" is a rule a reader checks by looking at one class. The handler reading
+through the manager that also sends codes depends on more than it reads, which is the price, and
+reads no less purely for it.
+
+### Is a flow table named for what it holds or for who owns it?
+
+**Decision:** For who owns it: `interactive_flow_session_type_<type>`,
+`interactive_flow_session_step_<step>`, and `interactive_flow_session_<part>` for a part several
+steps share.
+
+**Options considered:**
+
+- **For what it holds** — `interactive_flow_session_oauth2`, `interactive_flow_session_confirm`.
+- **For the type or the step owning it.**
+
+**Rationale:**
+
+Named for what it holds, a table left whose it was to the reader, and two steps could each have
+reached for it. Named for its owner, the table, its entity, its repository, its package and the
+manager allowed to write it all carry one name, and a step's record is found from the step.
+
+---
+
 ## Applying a credential
 
-### Is the current purpose read where each branch asks, or once per request?
+### Is the current step read where each branch asks, or once per request?
 
 **Decision:** Once, before the request's work, by the controller helper, in one read-only walk
-answering the purpose and the step it presents. It is handed as a parameter to the controller, the
+answering the step and the page it presents. It is handed as a parameter to the controller, the
 manager it calls and the component applying a credential.
 
 **Options considered:**
 
 - **Each branch asking the engine**, through `isCurrentPurpose` and `currentPurposeOrNull` — what
-  the password manager, the provider manager and the sign-in step did.
+  the password manager, the provider manager and the sign-in page did.
 - **A cache on the session.**
 - **A cache in the engine**, held for the request.
 - **One read before the work, handed down.**
 
 **Rationale:**
 
-Asking where each branch needs it walked the purposes as often as a request branched — twice on the
-sign-in step and on a provider's callback — and every walk asks each handler, which reads the
+Asking where each branch needs it walked the steps as often as a request branched — twice on the
+sign-in page and on a provider's callback — and every walk asks each handler, which reads the
 database. Two walks of one session can also disagree if another request moves it between them,
 leaving one request deciding from two readings. The session is an immutable copy replaced on every
 write, so a cache on it goes stale on the first insertion; a cache in the engine hides per-request
 state in a singleton. A parameter is local and visible.
 
-What it costs is a walk wherever a request's work branches on the purpose and none was taken before:
-on a session that may still take any account, where it stops at the authorization's first read, and
-on the sign-in step and a password's `POST` once the account is fixed, where it reads everything the
-authorization's step depends on, and the walk that follows the work reads it again.
+What it costs is a walk wherever a request's work branches on the step and none was taken before:
+on a session that may still take any account, where it stops at the sign-in, and on the sign-in page
+and a password's `POST` once the account is fixed, where it reads everything the steps after the
+sign-in depend on, and the walk that follows the work reads it again.
 
-### Is a credential applied by its purpose's handler?
+### Is a credential applied by its step's handler?
 
-**Decision:** No. Each purpose a credential can be applied under has a component of its own beside
-its handler, resolved by the registry as the handler is, and one dispatch picks which applies.
+**Decision:** No. Each step a credential can be applied under has a component of its own beside its
+handler, resolved by the registry as the handler is, and one dispatch picks which applies.
 
 **Options considered:**
 
-- **A branch per purpose in each manager a credential goes through** — what the password manager,
-  the provider manager and the sign-in controller each held, with its own copy of the order.
+- **A branch per step in each manager a credential goes through** — what the password manager, the
+  provider manager and the sign-in controller each held, with its own copy of the order.
 - **The handler**, gaining a member that applies a credential.
-- **A component per purpose, beside the handler**, picked by one dispatch.
+- **A component per step, beside the handler**, picked by one dispatch.
 
 **Rationale:**
 
-The meaning of a credential belongs to the purpose: a password proves a re-authentication's account
-and establishes an authorization's. Written in each manager, it was a branch per purpose in each, in
-an order each had to keep the same. The handler is where the purpose already lives, but it is asked
-whenever the purposes are walked, by whichever request walks them, and a write from it would happen
-even where a purpose earlier in the list still needs a step — the rule [a pure
-handler](interactive-flow.md#a-purpose-handler-is-pure) keeps. A component is asked only for the
-purpose the dispatch picked, on the request carrying the credential.
+The meaning of a credential belongs to the step: a password proves a re-authentication's account
+and establishes a sign-in's. Written in each manager, it was a branch per step in each, in an order
+each had to keep the same. The handler is where the step already lives, but it is asked whenever the
+steps are walked, by whichever request walks them, and a write from it would happen even where a
+step earlier in the list still needs its page — the rule [a pure
+handler](interactive-flow.md#a-handler-is-pure) keeps. A component is asked only for the step the
+dispatch picked, on the request carrying the credential.
 
 ### Does verifying a provider's identity create the account it belongs to?
 
 **Decision:** No. Verifying answers the identity and the account already linked to it, and creating
-one is the authorization's, when the dispatch picks it.
+one is the sign-in's or the sign-up's, when the dispatch picks it.
 
 **Options considered:**
 
-- **Verifying creating the account**, so every purpose receives one.
-- **The purpose applying the identity creating it**, where it establishes one.
+- **Verifying creating the account**, so every step receives one.
+- **The step applying the identity creating it**, where it establishes one.
 
 **Rationale:**
 
@@ -3392,30 +3537,30 @@ A re-authentication refuses an identity linked to no account, and a link's ident
 account yet. Created during verification, either would be left with a provisional account it never
 asked for, and an account nobody completes signing up is only collected once its session expires.
 
-### Is a step's `GET` served only where the current purpose presents its page?
+### Is a page's `GET` served only where the current step presents it?
 
-**Decision:** Not yet. A step's `GET` still decides for itself whether it applies, mirroring its
-handler, although its request reads the current purpose.
+**Decision:** Not yet. A page's `GET` still decides for itself whether it applies, mirroring its
+handler, although its request reads the current step.
 
 **Options considered:**
 
-- **Gating every step endpoint on the request's current purpose**, in the change that made the
-  request read it.
+- **Gating every page endpoint on the request's current step**, in the change that made the request
+  read it.
 - **Keeping each endpoint's own predicate.**
 
 **Rationale:**
 
-Today's steps are served more widely than any purpose's answer names: the claims page while the
+Today's pages are served more widely than any step's answer names: the claims page while the
 session stands on sign-in, the TOTP pages on any session holding an account, sign-in while a reset
 waits for its code. Gating them would change what a person and the pages are answered, and settling
-each case is a feature's work rather than a part of reading the purpose once. It is left open, as
+each case is a feature's work rather than a part of reading the step once. It is left open, as
 [the interactive flow](interactive-flow.md#what-this-document-does-not-settle) says.
 
 ---
 
-## What a session's purposes say
+## What a session's steps say
 
-### Is a purpose's debug entry named by a label, a typed field, or a code?
+### Is a step's debug entry named by a label, a typed field, or a code?
 
 **Decision:** By a code, with the type its value is rendered as and the value in that type. The
 interface reading the session owns the label.
@@ -3423,27 +3568,27 @@ interface reading the session owns the label.
 **Options considered:**
 
 - **An English label and a string**, which nothing may switch on — what the entries were first.
-- **A typed description per purpose beside the labels** — an `oauth2` object on the authorization
-  purpose, a field for each value.
-- **One polymorphic `details` object keyed by the purpose.**
+- **A typed description per step beside the labels** — an `oauth2` object on the authorization, a
+  field for each value.
+- **One polymorphic `details` object keyed by the step.**
 - **A code alone**, the interface choosing how to render each from the code.
 - **A code, a type and a typed value.**
 
 **Rationale:**
 
-The administration panel draws a purpose with structure — scopes as tags, dates, the presence of a
+The administration panel draws a step with structure — scopes as tags, dates, the presence of a
 `state` as a check — and translates what it shows, and a label is neither: it is a sentence the
-panel would have to recognise before it could draw or translate what it names. A typed
-description per purpose gives one purpose structure and leaves every other on labels, says each
-value twice, and grows the published schema by a shape for every purpose that gains one — the
-polymorphic object costs the same, and a generated client reads a variant poorly. A code with no
-type would make every new code wait for a release of the panel before it rendered as more than a
-string. With the type beside it the list stays one shape whatever purposes it describes, and a code
-the panel does not know yet is still drawn properly under its own name. A label beside the code was
-not kept: it would be a second name the panel ignores, and a reason to switch on it. The purpose
-itself followed: its label was an English constant on the enum, a second copy of the name the
-session collection's capability document already reads from a bundle, so a purpose is published as
-its value and named there.
+panel would have to recognise before it could draw or translate what it names. A typed description
+per step gives one step structure and leaves every other on labels, says each value twice, and grows
+the published schema by a shape for every step that gains one — the polymorphic object costs the
+same, and a generated client reads a variant poorly. A code with no type would make every new code
+wait for a release of the panel before it rendered as more than a string. With the type beside it
+the list stays one shape whatever it describes — a step, or the type of flow the session runs — and
+a code the panel does not know yet is still drawn properly under its own name. A label beside the
+code was not kept: it would be a second name the panel ignores, and a reason to switch on it. The
+step itself followed: its label was an English constant on the enum, a second copy of the name the
+session collection's capability document already reads from a bundle, so a step is published as its
+value and named there.
 
 ---
 

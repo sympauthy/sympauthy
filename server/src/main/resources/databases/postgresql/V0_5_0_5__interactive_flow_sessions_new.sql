@@ -2,8 +2,8 @@ CREATE TABLE interactive_flow_sessions
 (
     id                   uuid      NOT NULL DEFAULT gen_random_uuid(),
     version              bigint    NOT NULL DEFAULT 0,
-    purposes             text[]    NOT NULL,
-    initiating_purpose   text      NOT NULL,
+    steps                text[]    NOT NULL,
+    flow_type            text      NOT NULL,
     session_date         timestamp NOT NULL,
     flow_id              text,
     initiating_client_id text,
@@ -20,7 +20,7 @@ CREATE TABLE interactive_flow_sessions
 
     ui_locales           text[]    NOT NULL DEFAULT '{}',
 
-    completed_purposes   text[]    NOT NULL DEFAULT '{}',
+    completed_steps      text[]    NOT NULL DEFAULT '{}',
     complete_date        timestamp,
 
     cancel_date          timestamp,

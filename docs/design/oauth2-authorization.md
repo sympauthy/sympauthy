@@ -1,10 +1,10 @@
 # The OAuth2 authorization
 
 A client sending a person to `/api/oauth2/authorize` is asking for an authorization code it can
-exchange for tokens. The request starts an interactive flow session whose initiating purpose is
-`OAUTH2_AUTHORIZE`, and this document is that purpose: what a request becomes, what the person is
-put through for it, how the session hands them back to the client, and what the code is then good
-for. The engine sequencing it is [the interactive flow](interactive-flow.md); the tokens the code is
+exchange for tokens. The request starts an interactive flow session running the `oauth2_authorize`
+type, and this document is that type: what a request becomes, the steps the person is put through
+for it, how the session hands them back to the client, and what the code is then good for. The
+engine sequencing it is [the interactive flow](interactive-flow.md); the tokens the code is
 exchanged for are [security's](security.md#tokens), the claims they carry are [the
 claims'](claims.md), and the account a sign-up creates along the way is [the provisional
 user](provisional-user.md).
@@ -36,35 +36,47 @@ with `request_parameter_supported` and `request_uri_parameter_supported` both fa
 
 **What the client asked for is the session's OAuth2 record**, keyed by the session id and read
 through its own manager, the way [the interactive flow](interactive-flow.md#the-session) has every
-purpose keep its state. It holds the request as it was validated — the client, the redirect URI, the
-scopes and claims asked for, the client's `state` and `nonce`, the PKCE challenge, the invitation —
-and the consent and grant decisions the flow takes on it.
+type and step keep its state. It holds the request as it was validated — the client, the redirect
+URI, the scopes and claims asked for, the client's `state` and `nonce`, the PKCE challenge, the
+invitation — and the consent and grant decisions the flow takes on it.
 
 ## What the person goes through
 
-**The steps are what the account still lacks for the client's audience.** A person not yet signed
-in is sent to sign in, or to sign up where an invitation brought them; an account missing a claim
-the audience requires is asked for it; a claim that must be validated is validated. The handler's
-`nextStepOrNull` is the authority on which steps there are and in what order.
+**The session starts with the steps that give the client's audience what it needs of the
+account.** The person signs in, or signs up where an invitation brought them; an account missing a
+claim the audience requires is asked for it on the claims step; a claim that must be validated is
+validated on the claim validation step. Each step's handler is the authority on when it is settled,
+and `OAuth2AuthorizeInteractiveFlowTypeManager` on which steps an authorization starts with.
 
-**A second factor follows them, where the deployment enables one**, as a purpose the authorization
-inserts right after itself: a challenge for an account already enrolled, an enrolment for one that
-signed up in this session or that the deployment requires to have one. It is the last thing the
-person passes, so no code exists for an authorization whose second factor has not.
+**A second factor comes right after the sign-in or the sign-up, before the claims**, where the
+deployment enables one: a challenge for an account already enrolled, an enrollment for one that
+signed up in this session or that the deployment requires to have one. It follows [the step that
+established the account](interactive-flow.md#the-roles-a-step-plays), so the claims step, which
+shows the values the account holds, shows them only to a person who passed the second factor that
+account calls for. No code is issued before it is passed: the code is issued once every step is
+settled.
+
+**Until the second factor is passed, the claims steps act on nothing.** A `GET` or a `POST` of the
+claims step, of the claim validation step, or of its resend, on a session whose second factor is
+still to be passed, writes no value and sends no code: each answers with a redirect to the step the
+session stands on, except the resend, which answers that it resent nothing. A person holding an
+account's password, and not its second factor, can no more change its claims or have a code sent to
+its address than read them.
 
 ## How the session ends
 
 **Completing grants the scopes, records the consent, opens the grant and generates the code, in one
-transaction.** The authorization's terminal effect runs the scopes through the granting pipeline
-first, before [the completion transaction](interactive-flow.md#the-engine) opens, because the
-pipeline asks the client's authorization webhook where one is configured and that transaction holds
-the promotion's locks. Inside it, the effect records the granted scopes and the consent for the
-client's audience, consumes the invitation where one brought the person here, opens the grant every
-token of the authorization will be issued under, and generates the authorization code naming that
-grant — so a session never completes without a code, and a code never outlives a completion that
-failed. It then moves the person's [last authentication](security.md#when-a-person-was-last-active)
-to the moment their credential was proven. Where no scope was granted and the deployment does not
-allow access to a client without one, the session fails before that transaction opens instead.
+transaction.** The type's terminal effect, prepared and applied after every step's, runs the scopes
+through the granting pipeline first, before [the completion
+transaction](interactive-flow.md#the-engine) opens, because the pipeline asks the client's
+authorization webhook where one is configured and that transaction holds the promotion's locks.
+Inside it, the effect records the granted scopes and the consent for the client's audience, consumes
+the invitation where one brought the person here, opens the grant every token of the authorization
+will be issued under, and generates the authorization code naming that grant — so a session never
+completes without a code, and a code never outlives a completion that failed. It then moves the
+person's [last authentication](security.md#when-a-person-was-last-active) to the moment their
+credential was proven. Where no scope was granted and the deployment does not allow access to a
+client without one, the session fails before that transaction opens instead.
 
 **The code is handed out once.** It goes to the client's redirect, answered to the request that
 completed the session. A later request with the same state to a step that answers with where the
@@ -153,9 +165,9 @@ grant came from, which is collected long before most grants end.
 
 **Only an exchange that passes every other check is a second one.** Client authentication and the
 PKCE verifier are checked before the code is spent, and a request failing either is refused for that
-reason and revokes nothing. A code alone is what leaks — into a log, a
-browser's history, a `Referer` — and a party holding only that is not handed a way to sign a person
-out of the client that exchanged it. [The design
+reason and revokes nothing. A code alone is what leaks — into a log, a browser's history, a
+`Referer` — and a party holding only that is not handed a way to sign a person out of the client
+that exchanged it. [The design
 FAQ](design-faq.md#does-any-presentation-of-a-spent-authorization-code-revoke-what-it-was-exchanged-for)
 argues the alternative.
 
@@ -173,11 +185,13 @@ retention that lost.
 
 ## What implements it
 
-**`OAuth2AuthorizeInteractiveFlowPurposeHandler` is the purpose**: the steps, the second factor it
-adds, the terminal effect, and that it hands off once — the member [the
-engine](interactive-flow.md#the-engine) asks of an initiating purpose.
-`InteractiveAuthFlowSessionManager.startAuthorizationWith` is where a request is validated and its
-session created, and `InteractiveFlowSessionOAuth2Manager` reads and writes the record.
+**`OAuth2AuthorizeInteractiveFlowTypeHandler` is the type**: the terminal effect, the entries an
+operator reads of the request, and that it hands off once — the member [the
+engine](interactive-flow.md#the-engine) asks of a type.
+**`OAuth2AuthorizeInteractiveFlowTypeManager` is its manager**: `startAuthorizationWith` validates a
+request and starts its session with its steps, and the manager alone reads and writes the OAuth2
+record, kept in `interactive_flow_session_type_oauth2_authorize`. The steps themselves are packages
+of their own under `business.flow.step`.
 
 **`AuthorizationCodeManager` owns the code, one per grant.** The primary key over `grant_id` is what
 makes a second impossible, and a session opens one grant, so a completion that lost the race is

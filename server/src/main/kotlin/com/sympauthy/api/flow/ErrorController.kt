@@ -5,7 +5,7 @@ import com.sympauthy.api.filter.ObservedRequestFilter.Companion.OBSERVED_REQUEST
 import com.sympauthy.api.flow.mapper.FlowErrorResourceMapper
 import com.sympauthy.api.flow.resource.FlowErrorResource
 import com.sympauthy.api.flow.util.FLOW_QUERY_STATE_UNAUTHORIZED_DESCRIPTION
-import com.sympauthy.api.mapper.InteractiveFlowStepUriMapper
+import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.securitycontext.model.ObservedRequest
 import com.sympauthy.platform.util.orDefault
@@ -26,7 +26,7 @@ import jakarta.inject.Inject
 class ErrorController(
     @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil,
     @Inject private val flowErrorResourceMapper: FlowErrorResourceMapper,
-    @Inject private val stepUriMapper: InteractiveFlowStepUriMapper,
+    @Inject private val pageUriMapper: InteractiveFlowStepPageUriMapper,
 ) {
 
     @Operation(
@@ -61,7 +61,7 @@ class ErrorController(
                     exception = failure,
                     locale = request.locale.orDefault(),
                     cancelUrl = session
-                        ?.let { stepUriMapper.getCancelUriOrNull(it, authentication.stateOrNull) }
+                        ?.let { pageUriMapper.getCancelUriOrNull(it, authentication.stateOrNull) }
                         ?.toString()
                 )
             },

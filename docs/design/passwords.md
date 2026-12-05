@@ -106,7 +106,7 @@ on the step.** `flow.password.too_short` and `flow.password.too_long` are the sa
 the reset, and recoverable, as [the exception
 standard](../standards/exception-code-standard.md#the-question-that-tells-the-business-failures-apart)
 has it for something the caller can send differently. Both steps publish the rules in force as
-`password_rules`, [as codes a page words](interactive-flow.md#writing-a-step-endpoint), so a page
+`password_rules`, [as codes a page words](interactive-flow.md#writing-a-page-endpoint), so a page
 can check a password before it is sent, putting it into NFC first; the sign-in step publishes none,
 since a page holding a sign-in password to them would refuse one the server still accepts.
 
@@ -182,9 +182,9 @@ normalisation reaches none of them. Sign-up
 hashes before it looks the identifier up, so a taken identifier takes as long to answer as a free
 one. The configuration builds the list of rules once, in the order a password is checked against it.
 
-**`InteractiveAuthFlowSessionPasswordResetManager` decides what each identifier is sent, and
-`PasswordResetInteractiveFlowPurposeHandler` applies the reset.** The new password waits, hashed, on
-the session's own reset record until then, and the mails go through `PasswordResetMessageSender`,
+**`PasswordResetInteractiveFlowStepManager` decides what each identifier is sent, and
+`PasswordResetChoiceInteractiveFlowStepHandler` applies the reset.** The new password waits, hashed,
+on the session's own reset record until then, and the mails go through `PasswordResetMessageSender`,
 which the `mail` package implements.
 
 ## What this document does not settle

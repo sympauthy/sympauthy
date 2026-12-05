@@ -1,7 +1,7 @@
 package com.sympauthy.api.operator.admin
 
 import com.sympauthy.api.exception.LocalizedHttpException
-import com.sympauthy.api.mapper.InteractiveFlowStepUriMapper
+import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.operator.admin.mapper.AdminCollectionCapabilitiesResourceMapper
 import com.sympauthy.api.operator.admin.mapper.AdminUserProviderResourceMapper
 import com.sympauthy.api.operator.admin.resource.AdminUserProviderLinkInputResource
@@ -16,13 +16,13 @@ import com.sympauthy.business.client.model.Client
 import com.sympauthy.business.collection.manager.UserProviderCollectionManager
 import com.sympauthy.business.collection.model.Page
 import com.sympauthy.business.collection.model.PageParams
-import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionManager
-import com.sympauthy.business.flow.link.manager.InteractiveFlowSessionLinkProviderManager
+import com.sympauthy.business.flow.manager.AuthorizationFlowManager
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
 import com.sympauthy.business.flow.model.InteractiveFlow
-import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.InteractiveFlowStepResult
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.type.linkprovider.manager.LinkProviderInteractiveFlowTypeManager
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import com.sympauthy.business.provider.manager.ProviderManager
 import com.sympauthy.business.provider.model.EnabledProvider
@@ -63,7 +63,7 @@ class AdminUserProviderControllerTest {
     lateinit var userProviderCollectionManager: UserProviderCollectionManager
 
     @MockK
-    lateinit var interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager
+    lateinit var authorizationFlowManager: AuthorizationFlowManager
 
     @MockK
     lateinit var clientRedirectUriManager: ClientRedirectUriManager
@@ -75,13 +75,13 @@ class AdminUserProviderControllerTest {
     lateinit var providerManager: ProviderManager
 
     @MockK
-    lateinit var linkProviderManager: InteractiveFlowSessionLinkProviderManager
+    lateinit var linkProviderManager: LinkProviderInteractiveFlowTypeManager
 
     @MockK
     lateinit var engine: InteractiveFlowEngine
 
     @MockK
-    lateinit var stepUriMapper: InteractiveFlowStepUriMapper
+    lateinit var pageUriMapper: InteractiveFlowStepPageUriMapper
 
     @MockK
     lateinit var userProviderMapper: AdminUserProviderResourceMapper
@@ -220,14 +220,14 @@ class AdminUserProviderControllerTest {
             clientRedirectUriManager.parseRequestedReturnUri(client, "https://client.example.com/linked")
         } returns returnUri
         every { clientRedirectUriManager.parseRequestedReturnState(null) } returns null
-        coEvery { interactiveAuthFlowSessionManager.getDefaultInteractiveFlow() } returns flow
+        coEvery { authorizationFlowManager.getDefaultInteractiveFlow() } returns flow
         // Admin-initiated: initiatingClientId must be null (confirmation shows "an administrator").
         coEvery {
             linkProviderManager.startLinkProviderSession(user, "discord", returnUri, null, flow, null)
         } returns session
         coEvery { engine.advance(session) } returns
-            InteractiveFlowStepResult(steppedSession, InteractiveFlowStep.Confirm)
-        coEvery { stepUriMapper.toRedirectUri(steppedSession, flow, InteractiveFlowStep.Confirm) } returns nextUri
+            InteractiveFlowStepResult(steppedSession, InteractiveFlowStepPage.Confirm)
+        coEvery { pageUriMapper.toRedirectUri(steppedSession, flow, InteractiveFlowStepPage.Confirm) } returns nextUri
 
         val result = controller.startLink(
             userId,

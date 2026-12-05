@@ -22,22 +22,24 @@ data class AdminInteractiveFlowSessionSummaryResource(
     @get:JsonProperty("status")
     val status: String,
     @get:Schema(
-        description = "Purpose the interactive flow session was started for, as the `purpose` criterion of " +
-                "this collection takes it.",
+        description = "Type of flow the interactive flow session runs, decided when it started, as the `flow_type` " +
+                "criterion of this collection takes it.",
         allowableValues = ["oauth2_authorize", "mfa_enrollment", "link_provider"]
     )
-    @get:JsonProperty("initiating_purpose")
-    val initiatingPurpose: String,
+    @get:JsonProperty("flow_type")
+    val flowType: String,
     @get:Schema(
-        description = "Purpose the end-user is at. Absent when the session completed, failed or was " +
-                "cancelled, when every purpose is completed, and when it cannot be determined.",
+        description = "Step the end-user is at, as the `step` criterion of this collection takes it. Absent " +
+                "when the session completed, failed or was cancelled, when every step is completed, and when " +
+                "it cannot be determined.",
         allowableValues = [
-            "confirm", "oauth2_authorize", "mfa_enrollment", "mfa_challenge", "reauthentication", "link_provider",
-            "password_reset"
+            "confirm", "sign_in", "sign_up", "claims", "claims_validation", "mfa_enrollment", "totp_enrollment",
+            "mfa_challenge", "totp_challenge", "reauthentication", "link_provider", "password_reset",
+            "password_reset_validation", "password_reset_choice"
         ]
     )
-    @get:JsonProperty("current_purpose")
-    val currentPurpose: String?,
+    @get:JsonProperty("current_step")
+    val currentStep: String?,
     @get:Schema(
         description = "Client the interactive flow session was started for, which the configuration may no " +
                 "longer declare. Absent when an administrator started it, and when the authorization request " +

@@ -2,6 +2,7 @@ package com.sympauthy.data.repository
 
 import com.sympauthy.data.BASE_DATE
 import com.sympauthy.data.Database
+import com.sympauthy.data.repository.flow.InteractiveFlowSessionRepository
 import com.sympauthy.data.withFixture
 import kotlinx.coroutines.flow.toList
 import org.junit.jupiter.api.Assertions.assertEquals

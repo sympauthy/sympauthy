@@ -5,21 +5,21 @@ import com.sympauthy.data.model.AuthenticationTokenEntity
 import com.sympauthy.data.model.AuthorizationCodeEntity
 import com.sympauthy.data.model.CollectedClaimEntity
 import com.sympauthy.data.model.GrantEntity
-import com.sympauthy.data.model.InteractiveFlowSessionEntity
 import com.sympauthy.data.model.PasswordEntity
 import com.sympauthy.data.model.ProviderUserInfoEntity
 import com.sympauthy.data.model.ProviderUserInfoEntityId
 import com.sympauthy.data.model.TotpEnrollmentEntity
 import com.sympauthy.data.model.UserEntity
+import com.sympauthy.data.model.flow.InteractiveFlowSessionEntity
 import com.sympauthy.data.repository.AuthenticationTokenRepository
 import com.sympauthy.data.repository.AuthorizationCodeRepository
 import com.sympauthy.data.repository.CollectedClaimRepository
 import com.sympauthy.data.repository.GrantRepository
-import com.sympauthy.data.repository.InteractiveFlowSessionRepository
 import com.sympauthy.data.repository.PasswordRepository
 import com.sympauthy.data.repository.ProviderUserInfoRepository
 import com.sympauthy.data.repository.TotpEnrollmentRepository
 import com.sympauthy.data.repository.UserRepository
+import com.sympauthy.data.repository.flow.InteractiveFlowSessionRepository
 import kotlinx.coroutines.test.runTest
 import java.time.LocalDateTime
 import java.util.*
@@ -88,7 +88,8 @@ class RepositoryFixture(val database: Database) {
      * and any query gated on one still being valid would be handed the opposite of what it asked for.
      */
     suspend fun newSession(
-        purposes: Array<String> = arrayOf("OAUTH2_AUTHORIZE"),
+        steps: Array<String> = arrayOf("SIGN_IN"),
+        flowType: String = "OAUTH2_AUTHORIZE",
         expirationDate: LocalDateTime = LocalDateTime.now().plusHours(1),
         userId: UUID? = null,
         initiatingClientId: String? = null,
@@ -97,8 +98,8 @@ class RepositoryFixture(val database: Database) {
         val sessions = database.bean<InteractiveFlowSessionRepository>()
         return sessions.save(
             InteractiveFlowSessionEntity(
-                purposes = purposes,
-                initiatingPurpose = purposes.first(),
+                steps = steps,
+                flowType = flowType,
                 sessionDate = BASE_DATE,
                 flowId = "flow",
                 expirationDate = expirationDate,

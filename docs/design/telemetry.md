@@ -134,7 +134,8 @@ What an attribute may carry is [the telemetry standard](../standards/telemetry-s
 never a value a request sent, and `client_id` only once the client has been found.
 
 **A flow session ends `completed`, `failed` or `cancelled`; an expired one is counted apart**, once
-it is collected, under `stalled_purpose`, the first purpose it had not finished.
+it is collected, under `stalled_step`, the first step it had not finished. Each of the three carries
+the type of flow the session ran as `flow_type`.
 
 **A password sign-in's refusals stay one code.** An unknown identifier, an account that is not
 enabled and a wrong password are answered alike so that a response does not say which accounts
@@ -335,7 +336,7 @@ of a request. The database's condition is reported alike, telemetry on or off.
 
 **A span of the server's own names a wait no other span measures, or a stage its route cannot tell,
 and nothing else.** Between a request's queries and calls are gaps where most of its time can go,
-and a run of twenty queries under one route says nothing of which purpose made which. A span per
+and a run of twenty queries under one route says nothing of which step made which. A span per
 method would bury those under a tree of spans taking no time, each costing about what its method
 does — see [the design
 FAQ](design-faq.md#is-a-span-opened-per-method-or-where-a-request-waits). Work that is always short
@@ -370,7 +371,7 @@ URL's is. A request finding its signing key already held opens no span for it.
 | `validate access_token` | the check before every route of `/api/v1/client`, `/api/v1/user` and `/api/v1/admin`, carrying `scheme`, `outcome`, `error.type`, and `client_id` once found |
 | `validate state` | the check every `/api/v1/flow` request and a provider's callback make of the signed state: the session it names read, and where the request came from recorded, carrying `outcome` and `error.type` |
 | `advance flow` | the walk every `/api/v1/flow` request ends with |
-| `resolve <purpose>` | under it, each purpose the walk reaches, carrying `purpose` as the flow metrics spell it |
+| `resolve <step>` | under it, each step the walk reaches, carrying `step` as `stalled_step` spells it |
 | `complete flow` | the completion that ends the walk, so an authorization webhook reads as what it waited on |
 | `establish account` | deciding which account a provider's new identity is, carrying `provider_id` and `kind` |
 | `issue access_token`, `issue refresh_token`, `issue id_token` | one per token issued, whatever the grant, the id token's holding the claim reads it needs and its wait for the access token it names in `at_hash` |

@@ -1,7 +1,7 @@
 package com.sympauthy.api.operator.admin
 
 import com.sympauthy.api.exception.LocalizedHttpException
-import com.sympauthy.api.mapper.InteractiveFlowStepUriMapper
+import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.operator.admin.mapper.AdminCollectionCapabilitiesResourceMapper
 import com.sympauthy.api.operator.admin.mapper.AdminUserMfaMethodResourceMapper
 import com.sympauthy.api.operator.admin.resource.AdminUserMfaEnrollmentInputResource
@@ -17,13 +17,13 @@ import com.sympauthy.business.collection.manager.MfaEnrollmentCollectionManager
 import com.sympauthy.business.collection.model.Page
 import com.sympauthy.business.collection.model.PageParams
 import com.sympauthy.business.exception.BusinessException
-import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionManager
+import com.sympauthy.business.flow.manager.AuthorizationFlowManager
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
-import com.sympauthy.business.flow.mfa.manager.InteractiveFlowSessionMfaEnrollmentManager
 import com.sympauthy.business.flow.model.InteractiveFlow
-import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.InteractiveFlowStepResult
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.type.mfaenrollment.manager.MfaEnrollmentInteractiveFlowTypeManager
 import com.sympauthy.business.mfa.manager.TotpManager
 import com.sympauthy.business.mfa.model.TotpEnrollment
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
@@ -62,7 +62,7 @@ class AdminUserMfaControllerTest {
     lateinit var mfaMapper: AdminUserMfaMethodResourceMapper
 
     @MockK
-    lateinit var interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager
+    lateinit var authorizationFlowManager: AuthorizationFlowManager
 
     @MockK
     lateinit var clientRedirectUriManager: ClientRedirectUriManager
@@ -77,13 +77,13 @@ class AdminUserMfaControllerTest {
     lateinit var capabilitiesMapper: AdminCollectionCapabilitiesResourceMapper
 
     @MockK
-    lateinit var mfaEnrollmentManager: InteractiveFlowSessionMfaEnrollmentManager
+    lateinit var mfaEnrollmentManager: MfaEnrollmentInteractiveFlowTypeManager
 
     @MockK
     lateinit var engine: InteractiveFlowEngine
 
     @MockK
-    lateinit var stepUriMapper: InteractiveFlowStepUriMapper
+    lateinit var pageUriMapper: InteractiveFlowStepPageUriMapper
 
     @MockK(relaxed = true)
     lateinit var interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil
@@ -96,12 +96,12 @@ class AdminUserMfaControllerTest {
         mfaEnrollmentCollectionManager = mfaEnrollmentCollectionManager,
         mfaMapper = mfaMapper,
         capabilitiesMapper = capabilitiesMapper,
-        interactiveAuthFlowSessionManager = interactiveAuthFlowSessionManager,
+        authorizationFlowManager = authorizationFlowManager,
         clientRedirectUriManager = clientRedirectUriManager,
         clientManager = clientManager,
         mfaEnrollmentManager = mfaEnrollmentManager,
         engine = engine,
-        stepUriMapper = stepUriMapper,
+        pageUriMapper = pageUriMapper,
         interactiveAuthFlowSessionControllerUtil = interactiveAuthFlowSessionControllerUtil,
         uncheckedMfaConfig = mfaConfig,
         paginationUtil = defaultPaginationUtil(),
@@ -242,16 +242,16 @@ class AdminUserMfaControllerTest {
                 clientRedirectUriManager.parseRequestedReturnUri(client, "https://client.example.com/done")
             } returns returnUri
             every { clientRedirectUriManager.parseRequestedReturnState(null) } returns null
-            coEvery { interactiveAuthFlowSessionManager.getDefaultInteractiveFlow() } returns flow
+            coEvery { authorizationFlowManager.getDefaultInteractiveFlow() } returns flow
             // Admin-initiated: the initiating client id must be null (rendered as "an administrator"). Keying
             // the stub on null means the test only reaches the assertion when the controller passes null.
             coEvery {
                 mfaEnrollmentManager.startMfaEnrollmentSession(user, returnUri, null, flow, null)
             } returns session
             coEvery { engine.advance(session) } returns
-                InteractiveFlowStepResult(steppedSession, InteractiveFlowStep.Confirm)
+                InteractiveFlowStepResult(steppedSession, InteractiveFlowStepPage.Confirm)
             coEvery {
-                stepUriMapper.toRedirectUri(steppedSession, flow, InteractiveFlowStep.Confirm)
+                pageUriMapper.toRedirectUri(steppedSession, flow, InteractiveFlowStepPage.Confirm)
             } returns redirectUri
 
             val result = controller().startEnrollment(
@@ -280,15 +280,15 @@ class AdminUserMfaControllerTest {
         coEvery { clientManager.findClientByIdOrNull("client-id") } returns client
         every { clientRedirectUriManager.parseRequestedReturnUri(client, null) } returns returnUri
         every { clientRedirectUriManager.parseRequestedReturnState("xyz") } returns "xyz"
-        coEvery { interactiveAuthFlowSessionManager.getDefaultInteractiveFlow() } returns flow
+        coEvery { authorizationFlowManager.getDefaultInteractiveFlow() } returns flow
         // The stub only matches (and thus drives the redirect) when the return state is threaded through.
         coEvery {
             mfaEnrollmentManager.startMfaEnrollmentSession(user, returnUri, "xyz", flow, null)
         } returns session
         coEvery { engine.advance(session) } returns
-            InteractiveFlowStepResult(steppedSession, InteractiveFlowStep.Confirm)
+            InteractiveFlowStepResult(steppedSession, InteractiveFlowStepPage.Confirm)
         coEvery {
-            stepUriMapper.toRedirectUri(steppedSession, flow, InteractiveFlowStep.Confirm)
+            pageUriMapper.toRedirectUri(steppedSession, flow, InteractiveFlowStepPage.Confirm)
         } returns redirectUri
 
         val result = controller().startEnrollment(

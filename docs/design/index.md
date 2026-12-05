@@ -10,8 +10,9 @@ to change it, and why it was settled that way. The rules a change is held to are
   carry a version, the layers and what cuts across them, and the project layout on disk.
 - **[Technology](technology.md)** — the frameworks and runtime the server is built on, and why each
   was picked.
-- **[The interactive flow](interactive-flow.md)** — the purposes a person is put through, the
-  session an engine sequences them over, and how a purpose or a step is added.
+- **[The interactive flow](interactive-flow.md)** — the types of flow a session runs, the steps a
+  person goes through one page at a time, the engine sequencing them over one session, and how a
+  type or a step is added.
 - **[The OAuth2 authorization](oauth2-authorization.md)** — the session a client's authorization
   request starts: what the request becomes, what a person goes through for it, how it hands them
   back with a code given out once, and what that code is good for.

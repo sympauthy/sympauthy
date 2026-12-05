@@ -1,16 +1,16 @@
 package com.sympauthy.business.flow.manager
 
-import com.sympauthy.data.model.InteractiveFlowSessionEntity
-import com.sympauthy.data.repository.InteractiveFlowSessionConfirmRepository
-import com.sympauthy.data.repository.InteractiveFlowSessionLinkProviderRepository
-import com.sympauthy.data.repository.InteractiveFlowSessionOAuth2Repository
-import com.sympauthy.data.repository.InteractiveFlowSessionPasswordResetRepository
-import com.sympauthy.data.repository.InteractiveFlowSessionProviderRepository
-import com.sympauthy.data.repository.InteractiveFlowSessionReauthenticationRepository
-import com.sympauthy.data.repository.InteractiveFlowSessionRepository
-import com.sympauthy.data.repository.InteractiveFlowSessionSecurityContextRepository
+import com.sympauthy.data.model.flow.InteractiveFlowSessionEntity
 import com.sympauthy.data.repository.TotpEnrollmentRepository
 import com.sympauthy.data.repository.ValidationCodeRepository
+import com.sympauthy.data.repository.flow.InteractiveFlowSessionRepository
+import com.sympauthy.data.repository.flow.InteractiveFlowSessionSecurityContextRepository
+import com.sympauthy.data.repository.flow.provider.InteractiveFlowSessionProviderRepository
+import com.sympauthy.data.repository.flow.step.confirm.InteractiveFlowSessionStepConfirmRepository
+import com.sympauthy.data.repository.flow.step.linkprovider.InteractiveFlowSessionStepLinkProviderRepository
+import com.sympauthy.data.repository.flow.step.passwordreset.InteractiveFlowSessionStepPasswordResetRepository
+import com.sympauthy.data.repository.flow.step.reauthentication.InteractiveFlowSessionStepReauthenticationRepository
+import com.sympauthy.data.repository.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2AuthorizeRepository
 import com.sympauthy.platform.monitoring.telemetry.manager.FlowMetrics
 import com.sympauthy.platform.monitoring.telemetry.manager.JobMetrics
 import io.mockk.coEvery
@@ -35,22 +35,22 @@ class InteractiveFlowSessionCleanerTest {
     lateinit var sessionRepository: InteractiveFlowSessionRepository
 
     @MockK
-    lateinit var oauth2Repository: InteractiveFlowSessionOAuth2Repository
+    lateinit var oauth2Repository: InteractiveFlowSessionTypeOAuth2AuthorizeRepository
 
     @MockK
     lateinit var providerRepository: InteractiveFlowSessionProviderRepository
 
     @MockK
-    lateinit var confirmRepository: InteractiveFlowSessionConfirmRepository
+    lateinit var confirmRepository: InteractiveFlowSessionStepConfirmRepository
 
     @MockK
-    lateinit var reauthenticationRepository: InteractiveFlowSessionReauthenticationRepository
+    lateinit var reauthenticationRepository: InteractiveFlowSessionStepReauthenticationRepository
 
     @MockK
-    lateinit var passwordResetRepository: InteractiveFlowSessionPasswordResetRepository
+    lateinit var passwordResetRepository: InteractiveFlowSessionStepPasswordResetRepository
 
     @MockK
-    lateinit var linkProviderRepository: InteractiveFlowSessionLinkProviderRepository
+    lateinit var linkProviderRepository: InteractiveFlowSessionStepLinkProviderRepository
 
     @MockK
     lateinit var securityContextRepository: InteractiveFlowSessionSecurityContextRepository
@@ -100,13 +100,13 @@ class InteractiveFlowSessionCleanerTest {
     }
 
     @Test
-    fun `clean - Counts a session that expired unfinished under the first purpose it had not finished`() = runTest {
+    fun `clean - Counts a session that expired unfinished under its type and the step it stalled on`() = runTest {
         expiredSessions(expiredSessionId) {
             InteractiveFlowSessionEntity(
-                purposes = arrayOf("CONFIRM", "MFA_ENROLLMENT"),
-                initiatingPurpose = "MFA_ENROLLMENT",
+                steps = arrayOf("CONFIRM", "REAUTHENTICATION", "MFA_ENROLLMENT"),
+                flowType = "MFA_ENROLLMENT",
                 initiatingClientId = "app",
-                completedPurposes = arrayOf("CONFIRM"),
+                completedSteps = arrayOf("CONFIRM"),
                 sessionDate = LocalDateTime.now(),
                 expirationDate = LocalDateTime.now().minusHours(1)
             )
@@ -114,15 +114,15 @@ class InteractiveFlowSessionCleanerTest {
 
         cleaner.clean()
 
-        verify { flowMetrics.recordExpired("mfa_enrollment", "mfa_enrollment", "app") }
+        verify { flowMetrics.recordExpired("mfa_enrollment", "reauthentication", "app") }
     }
 
     @Test
     fun `clean - Does not count a session that ended before it expired`() = runTest {
         expiredSessions(expiredSessionId) {
             InteractiveFlowSessionEntity(
-                purposes = arrayOf("OAUTH2_AUTHORIZE"),
-                initiatingPurpose = "OAUTH2_AUTHORIZE",
+                steps = arrayOf("SIGN_IN"),
+                flowType = "OAUTH2_AUTHORIZE",
                 sessionDate = LocalDateTime.now(),
                 expirationDate = LocalDateTime.now().minusHours(1),
                 cancelDate = LocalDateTime.now().minusHours(2)
@@ -150,8 +150,8 @@ class InteractiveFlowSessionCleanerTest {
         vararg ids: UUID,
         session: () -> InteractiveFlowSessionEntity = {
             InteractiveFlowSessionEntity(
-                purposes = arrayOf("OAUTH2_AUTHORIZE"),
-                initiatingPurpose = "OAUTH2_AUTHORIZE",
+                steps = arrayOf("SIGN_IN"),
+                flowType = "OAUTH2_AUTHORIZE",
                 sessionDate = LocalDateTime.now(),
                 expirationDate = LocalDateTime.now().minusHours(1)
             )

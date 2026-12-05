@@ -362,9 +362,9 @@ Where the deployment validates the claim, the flow asks for that code exactly as
 typed value, so the guarantee that only the holder of an address completes its sign-up is the
 claim's validation and not the lock.
 
-**`InteractiveAuthFlowSessionManager.listInvitationClaims` is what decides which claims a step draws
-locked**, from what `InvitationManager.getLockedClaims` answers for the session's invitation; the
-sign-up's own substitution and the refusal of a submitted value both start from it.
+**`OAuth2AuthorizeInteractiveFlowTypeManager.listInvitationClaims` is what decides which claims a
+step draws locked**, from what `InvitationManager.getLockedClaims` answers for the session's
+invitation; the sign-up's own substitution and the refusal of a submitted value both start from it.
 
 ## A value an invitation proposes
 
@@ -741,7 +741,7 @@ is issued under. A request held on the session alone would be honoured by the fi
 silently dropped by the refresh, which is a shape that changes on a schedule nobody chose.
 
 **It is stored as a claim id per channel, sanitized at the endpoint**, the way
-`InteractiveFlowSessionOAuth2.requestedScopes` is. `RequestedClaimsManager` is the one reader of the
+`InteractiveFlowSessionTypeOAuth2Authorize.requestedScopes` is. `RequestedClaimsManager` is the one reader of the
 parameter, and a name matching no enabled claim is dropped there, so nothing downstream re-reads a
 document or carries a row that can fail to read back.
 

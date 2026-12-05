@@ -8,6 +8,7 @@ import com.sympauthy.business.collection.model.CollectionCapabilities
 import com.sympauthy.business.collection.model.CollectionCriteria
 import com.sympauthy.business.collection.model.CollectionFieldType.BOOLEAN
 import com.sympauthy.business.collection.model.CollectionFieldType.DATE_TIME
+import com.sympauthy.business.collection.model.CollectionFieldType.ENUM
 import com.sympauthy.business.collection.model.CollectionFieldType.NUMBER
 import com.sympauthy.business.collection.model.CollectionFieldType.STRING
 import com.sympauthy.business.collection.model.CollectionFieldType.TIMEZONE
@@ -15,24 +16,28 @@ import com.sympauthy.business.collection.model.CollectionFields
 import com.sympauthy.business.collection.model.Page
 import com.sympauthy.business.collection.model.PageParams
 import com.sympauthy.business.collection.model.collectionFields
+import com.sympauthy.business.collection.model.enumFieldValues
 import com.sympauthy.business.collection.model.map
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
-import com.sympauthy.business.flow.manager.InteractiveFlowPurposeRegistry
+import com.sympauthy.business.flow.manager.InteractiveFlowHandlerRegistry
 import com.sympauthy.business.flow.mapper.InteractiveFlowSessionMapper
 import com.sympauthy.business.flow.mapper.InteractiveFlowSessionSecurityContextMapper
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
-import com.sympauthy.business.flow.model.InteractiveFlowPurposeProgress
-import com.sympauthy.business.flow.model.InteractiveFlowPurposeStatus
+import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowSessionSecurityContext
 import com.sympauthy.business.flow.model.InteractiveFlowSessionStatus
+import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowStepProgress
+import com.sympauthy.business.flow.model.InteractiveFlowStepStatus
+import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.interactiveFlowSessionExpiredExceptionOf
 import com.sympauthy.business.user.model.UserWithIdentifierClaims
-import com.sympauthy.data.repository.InteractiveFlowSessionRepository
-import com.sympauthy.data.repository.InteractiveFlowSessionSecurityContextRepository
+import com.sympauthy.data.repository.flow.InteractiveFlowSessionRepository
+import com.sympauthy.data.repository.flow.InteractiveFlowSessionSecurityContextRepository
 import com.sympauthy.platform.monitoring.loggerForClass
 import com.sympauthy.platform.monitoring.manager.ConditionMonitor
+import com.sympauthy.platform.util.wireName
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -61,7 +66,7 @@ import com.sympauthy.business.collection.model.CollectionFieldType.UUID as UUID_
  * once the order has decided which rows are published — the users of that page and their identifier claims.
  * A session the criteria kept but the page left off costs nothing beyond the rows it was read from.
  *
- * **What is published costs more, per row, and deliberately.** Answering which purpose a session is stopped
+ * **What is published costs more, per row, and deliberately.** Answering which step a session is stopped
  * at is the engine's walk, and the walk asks every handler in turn — so a page of twenty costs twenty walks,
  * not one read. That is the question the endpoint exists to answer and it is not stored anywhere; keeping it
  * on the page rather than on everything the criteria kept is what bounds it.
@@ -81,7 +86,7 @@ class InteractiveFlowSessionCollectionManager(
     @Inject private val sessionMapper: InteractiveFlowSessionMapper,
     @Inject private val securityContextMapper: InteractiveFlowSessionSecurityContextMapper,
     @Inject private val engine: InteractiveFlowEngine,
-    @Inject private val purposeRegistry: InteractiveFlowPurposeRegistry,
+    @Inject private val handlerRegistry: InteractiveFlowHandlerRegistry,
     @Inject private val clientManager: ClientManager,
     @Inject private val conditionMonitor: ConditionMonitor
 ) {
@@ -118,7 +123,8 @@ class InteractiveFlowSessionCollectionManager(
             InteractiveFlowSessionRow(
                 id = id,
                 status = sessionMapper.toStatus(entity),
-                initiatingPurpose = sessionMapper.toInitiatingPurpose(entity),
+                flowType = sessionMapper.toFlowType(entity),
+                steps = sessionMapper.toSteps(entity),
                 initiatingClientId = entity.initiatingClientId,
                 sessionDate = entity.sessionDate,
                 expirationDate = entity.expirationDate,
@@ -136,9 +142,10 @@ class InteractiveFlowSessionCollectionManager(
             page.items.mapNotNull(InteractiveFlowSessionRow::initiatingClientId)
         )
         // The sealed model is built for the page and not beside every row: it is read only to walk the
-        // purposes of what is published, so a session the criteria kept but the order left off pays for
-        // neither the mapping nor the walk — and a row that cannot be read back cannot take down a page it
-        // does not appear on.
+        // steps of what is published, so a session the criteria kept but the order left off pays for
+        // neither the mapping nor the walk — and a row the full model cannot read back, such as one whose
+        // hand-back is malformed, cannot take down a page it does not appear on. The columns the criteria read
+        // are mapped for every row.
         return page.map { row ->
             val session = sessionMapper.toInteractiveFlowSessionAs(
                 entitiesById.getValue(row.id),
@@ -149,18 +156,20 @@ class InteractiveFlowSessionCollectionManager(
     }
 
     /**
-     * Read the session [id], every purpose it carries and where each one stands, or null where no session
-     * holds that identifier — which, past the expiry window, is every session this server ever ran.
+     * Read the session [id], what its flow holds of its own, every step it carries and where each one stands,
+     * or null where no session holds that identifier — which, past the expiry window, is every session this server
+     * ever ran.
      *
-     * Each purpose is described by the handler that owns it. Nothing catches around those calls: a handler
-     * that cannot describe a session is a bug to see rather than a purpose that quietly says nothing.
+     * The flow and each step are described by the handler that owns them. Nothing catches around those calls: a
+     * handler that cannot describe a session is a bug to see rather than a type or a step that quietly says
+     * nothing.
      */
     suspend fun findSessionOrNull(id: UUID): InteractiveFlowSessionDetail? {
         val entity = sessionRepository.findById(id) ?: return null
         val status = sessionMapper.toStatus(entity)
         val session = sessionMapper.toInteractiveFlowSessionAs(entity, status)
-        val completedPurposes = sessionMapper.toCompletedPurposes(entity).toSet()
-        val currentPurpose = currentPurposeOrNull(session)
+        val completedSteps = sessionMapper.toCompletedSteps(entity).toSet()
+        val currentStep = currentStepOrNull(session)
         // An expired session carries no error columns — nothing failed, the person stopped — so the
         // failure it ended with is the one the flow synthesises to route them, read from where that
         // one is named rather than from a row nothing wrote.
@@ -171,7 +180,7 @@ class InteractiveFlowSessionCollectionManager(
         return InteractiveFlowSessionDetail(
             id = session.id,
             status = status,
-            initiatingPurpose = session.initiatingPurpose,
+            flowType = session.flowType,
             initiatingClient = session.initiatingClientId?.let { clientManager.getClientReference(it) },
             flowId = session.flowId,
             user = entity.userId?.let { collectedClaimManager.findUserWithIdentifierClaimsOrNull(it) },
@@ -181,15 +190,16 @@ class InteractiveFlowSessionCollectionManager(
             errorDetailsId = expired?.detailsId ?: entity.errorDetailsId,
             errorDescriptionId = expired?.descriptionId ?: entity.errorDescriptionId,
             errorValues = expired?.values ?: entity.errorValues,
-            purposes = session.purposes.map { purpose ->
-                InteractiveFlowPurposeProgress(
-                    purpose = purpose,
+            debugInformation = handlerRegistry.getForFlowType(session.flowType).debugInformation(session),
+            steps = session.steps.map { step ->
+                InteractiveFlowStepProgress(
+                    step = step,
                     status = when {
-                        purpose in completedPurposes -> InteractiveFlowPurposeStatus.COMPLETED
-                        purpose == currentPurpose -> InteractiveFlowPurposeStatus.CURRENT
-                        else -> InteractiveFlowPurposeStatus.PENDING
+                        step == currentStep -> InteractiveFlowStepStatus.CURRENT
+                        step in completedSteps -> InteractiveFlowStepStatus.COMPLETED
+                        else -> InteractiveFlowStepStatus.PENDING
                     },
-                    debugInformation = purposeRegistry.getForPurpose(purpose).debugInformation(session)
+                    debugInformation = handlerRegistry.getForStep(step).debugInformation(session)
                 )
             }
         )
@@ -214,14 +224,14 @@ class InteractiveFlowSessionCollectionManager(
     }
 
     /**
-     * The purpose driving [session], or null where none does — which is every terminal session, since the
+     * The step driving [session], or null where none does — which is every terminal session, since the
      * engine's walk is over an ongoing one — and where the walk could not answer.
      *
-     * A session that was ongoing when it expired is built as ongoing and does have one: which purpose it
+     * A session that was ongoing when it expired is built as ongoing and does have one: which step it
      * stalled on is the question an operator opened it with.
      *
      * **The walk's failure is caught here, unlike a handler's refusal to describe a session.** The two look
-     * alike and are not. `nextStepOrNull` answers to the engine, which drives a live flow where a missing
+     * alike and are not. `nextPageOrNull` answers to the engine, which drives a live flow where a missing
      * attached record, a client the configuration has dropped and a configuration that stopped parsing are
      * each a genuine failure that must stop the person — whereas this collection only asks it a question, about
      * somebody else's session, and one row the engine would refuse to advance must not take down the page
@@ -236,15 +246,15 @@ class InteractiveFlowSessionCollectionManager(
      * the second one was already missing. What is not caught is a cancellation, which says the request this
      * was answering for is gone, and the log is what keeps a swallowed failure from being invisible.
      */
-    internal suspend fun currentPurposeOrNull(session: InteractiveFlowSession): InteractiveFlowPurpose? {
+    internal suspend fun currentStepOrNull(session: InteractiveFlowSession): InteractiveFlowStep? {
         val ongoing = session as? OnGoingInteractiveFlowSession ?: return null
         return try {
-            engine.currentPurposeOrNull(ongoing)
+            engine.currentStepOrNull(ongoing)?.step
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
             if (!conditionMonitor.absorb(failure)) {
-                logger.warn(failure) { "Could not tell which purpose session ${ongoing.id} is stopped at." }
+                logger.warn(failure) { "Could not tell which step session ${ongoing.id} is stopped at." }
             }
             null
         }
@@ -256,7 +266,8 @@ class InteractiveFlowSessionCollectionManager(
      *
      * **`ip` and `user_agent` read every place the session was driven from**, so a criterion on either is
      * satisfied by any of them: an operator searching for an address finds the session it appeared in
-     * whether or not it is the latest one.
+     * whether or not it is the latest one. **`step` reads every step the session carries** the same way, so
+     * it matches a session any of whose steps is the one asked for.
      */
     private suspend fun sessionFields(): CollectionFields<InteractiveFlowSessionRow> = collectionFields(
         uniqueKey = compareBy(InteractiveFlowSessionRow::id)
@@ -268,12 +279,18 @@ class InteractiveFlowSessionCollectionManager(
             sortable = true,
             read = InteractiveFlowSessionRow::status
         )
-        enumeration<InteractiveFlowPurpose>(
-            name = "purpose",
-            key = "fields.interactive_flow_purpose",
+        enumeration<InteractiveFlowType>(
+            name = "flow_type",
+            key = "fields.interactive_flow_type",
             sortable = true,
-            read = InteractiveFlowSessionRow::initiatingPurpose
+            read = InteractiveFlowSessionRow::flowType
         )
+        field(
+            name = "step",
+            type = ENUM,
+            key = "fields.interactive_flow_step",
+            values = enumFieldValues<InteractiveFlowStep>("fields.interactive_flow_step")
+        ) { row -> row.steps.map { it.wireName } }
         enumeration(
             name = "client",
             key = CLIENT_FIELD_KEY,
@@ -379,11 +396,11 @@ class InteractiveFlowSessionCollectionManager(
         }
 
     /**
-     * The row [row] is published as, with the purpose driving it, the account it belongs to and the client it was
+     * The row [row] is published as, with the step driving it, the account it belongs to and the client it was
      * started for.
      *
      * Called on the sessions of one page rather than on everything the criteria kept: the walk that answers
-     * the current purpose asks every handler, so a session the order left off costs none of those reads.
+     * the current step asks every handler, so a session the order left off costs none of those reads.
      */
     private suspend fun toSummary(
         row: InteractiveFlowSessionRow,
@@ -393,8 +410,8 @@ class InteractiveFlowSessionCollectionManager(
     ) = InteractiveFlowSessionSummary(
         id = row.id,
         status = row.status,
-        initiatingPurpose = row.initiatingPurpose,
-        currentPurpose = currentPurposeOrNull(session),
+        flowType = row.flowType,
+        currentStep = currentStepOrNull(session),
         initiatingClient = row.initiatingClientId?.let(clients::getValue),
         signedUp = row.signedUp,
         user = row.userId?.let(users::get),
@@ -417,7 +434,8 @@ class InteractiveFlowSessionCollectionManager(
     internal data class InteractiveFlowSessionRow(
         val id: UUID,
         val status: InteractiveFlowSessionStatus,
-        val initiatingPurpose: InteractiveFlowPurpose,
+        val flowType: InteractiveFlowType,
+        val steps: List<InteractiveFlowStep>,
         val initiatingClientId: String?,
         val sessionDate: LocalDateTime,
         val expirationDate: LocalDateTime,
@@ -440,8 +458,8 @@ class InteractiveFlowSessionCollectionManager(
     data class InteractiveFlowSessionSummary(
         val id: UUID,
         val status: InteractiveFlowSessionStatus,
-        val initiatingPurpose: InteractiveFlowPurpose,
-        val currentPurpose: InteractiveFlowPurpose?,
+        val flowType: InteractiveFlowType,
+        val currentStep: InteractiveFlowStep?,
         val initiatingClient: ClientReference?,
         val signedUp: Boolean,
         val user: UserWithIdentifierClaims?,
@@ -451,7 +469,7 @@ class InteractiveFlowSessionCollectionManager(
     )
 
     /**
-     * One session, every purpose it carries and where each one stands.
+     * One session, what its flow holds of its own, every step it carries and where each one stands.
      *
      * The three error fields are the keys the session ended with and the values they interpolate, carried
      * unrendered as `docs/standards/i18n-standard.md` has every message. A session that ran out of time ended with a
@@ -462,7 +480,7 @@ class InteractiveFlowSessionCollectionManager(
     data class InteractiveFlowSessionDetail(
         val id: UUID,
         val status: InteractiveFlowSessionStatus,
-        val initiatingPurpose: InteractiveFlowPurpose,
+        val flowType: InteractiveFlowType,
         val initiatingClient: ClientReference?,
         val flowId: String?,
         val user: UserWithIdentifierClaims?,
@@ -472,6 +490,7 @@ class InteractiveFlowSessionCollectionManager(
         val errorDetailsId: String?,
         val errorDescriptionId: String?,
         val errorValues: Map<String, String>?,
-        val purposes: List<InteractiveFlowPurposeProgress>
+        val debugInformation: List<DebugInformation>,
+        val steps: List<InteractiveFlowStepProgress>
     )
 }

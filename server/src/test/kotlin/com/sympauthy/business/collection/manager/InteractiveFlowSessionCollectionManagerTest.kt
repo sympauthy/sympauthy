@@ -11,24 +11,28 @@ import com.sympauthy.business.collection.model.CollectionFieldValue
 import com.sympauthy.business.collection.model.PageParams
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
-import com.sympauthy.business.flow.manager.InteractiveFlowPurposeHandler
-import com.sympauthy.business.flow.manager.InteractiveFlowPurposeRegistry
+import com.sympauthy.business.flow.manager.InteractiveFlowHandlerRegistry
+import com.sympauthy.business.flow.manager.InteractiveFlowStepHandler
+import com.sympauthy.business.flow.manager.InteractiveFlowTypeHandler
 import com.sympauthy.business.flow.mapper.InteractiveFlowSessionMapper
 import com.sympauthy.business.flow.mapper.InteractiveFlowSessionSecurityContextMapper
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
-import com.sympauthy.business.flow.model.InteractiveFlowPurposeStatus
+import com.sympauthy.business.flow.model.DebugInformation
+import com.sympauthy.business.flow.model.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowSessionStatus
+import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowStepStatus
+import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.model.PurposeDebugInformation
+import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
 import com.sympauthy.business.user.model.User
 import com.sympauthy.business.user.model.UserStatus
 import com.sympauthy.business.user.model.UserWithIdentifierClaims
 import com.sympauthy.config.exception.configExceptionOf
-import com.sympauthy.data.model.InteractiveFlowSessionEntity
-import com.sympauthy.data.model.InteractiveFlowSessionSecurityContextEntity
-import com.sympauthy.data.repository.InteractiveFlowSessionRepository
-import com.sympauthy.data.repository.InteractiveFlowSessionSecurityContextRepository
+import com.sympauthy.data.model.flow.InteractiveFlowSessionEntity
+import com.sympauthy.data.model.flow.InteractiveFlowSessionSecurityContextEntity
+import com.sympauthy.data.repository.flow.InteractiveFlowSessionRepository
+import com.sympauthy.data.repository.flow.InteractiveFlowSessionSecurityContextRepository
 import com.sympauthy.platform.monitoring.manager.ConditionMonitor
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -70,7 +74,7 @@ class InteractiveFlowSessionCollectionManagerTest {
     lateinit var engine: InteractiveFlowEngine
 
     @MockK
-    lateinit var purposeRegistry: InteractiveFlowPurposeRegistry
+    lateinit var handlerRegistry: InteractiveFlowHandlerRegistry
 
     @MockK
     lateinit var clientManager: ClientManager
@@ -88,6 +92,8 @@ class InteractiveFlowSessionCollectionManagerTest {
     lateinit var manager: InteractiveFlowSessionCollectionManager
 
     private val handedToHandlers = mutableListOf<InteractiveFlowSession>()
+
+    private val handedToTypeHandler = mutableListOf<InteractiveFlowSession>()
 
     private val knownUsers = mutableMapOf<UUID, UserWithIdentifierClaims>()
 
@@ -111,7 +117,7 @@ class InteractiveFlowSessionCollectionManagerTest {
     fun `listSessions - Reports a session that was ongoing at its expiration as expired`() = runTest {
         givenSessions(entity(expirationDate = NOW.minusMinutes(10)))
         givenNoObservation()
-        coEvery { engine.currentPurposeOrNull(any()) } returns InteractiveFlowPurpose.OAUTH2_AUTHORIZE
+        coEvery { engine.currentStepOrNull(any()) } returns currentAt(InteractiveFlowStep.SIGN_IN)
 
         val page = manager.listSessions(criteriaOf(), PageParams(0, 20))
 
@@ -119,36 +125,36 @@ class InteractiveFlowSessionCollectionManagerTest {
     }
 
     @Test
-    fun `listSessions - Answers which purpose an expired session stalled on`() = runTest {
+    fun `listSessions - Answers which step an expired session stalled on`() = runTest {
         givenSessions(entity(expirationDate = NOW.minusMinutes(10)))
         givenNoObservation()
-        coEvery { engine.currentPurposeOrNull(any()) } returns InteractiveFlowPurpose.OAUTH2_AUTHORIZE
+        coEvery { engine.currentStepOrNull(any()) } returns currentAt(InteractiveFlowStep.SIGN_IN)
 
         val page = manager.listSessions(criteriaOf(), PageParams(0, 20))
 
-        assertEquals(InteractiveFlowPurpose.OAUTH2_AUTHORIZE, page.items.single().currentPurpose)
+        assertEquals(InteractiveFlowStep.SIGN_IN, page.items.single().currentStep)
     }
 
     @Test
-    fun `listSessions - Walks no purpose for a terminal session`() = runTest {
+    fun `listSessions - Walks no step for a terminal session`() = runTest {
         // engine is left unstubbed: reaching the assertion proves the walk was never run.
         givenSessions(entity(cancelDate = NOW.minusMinutes(1), redirectType = "PLAIN"))
         givenNoObservation()
 
         val page = manager.listSessions(criteriaOf(), PageParams(0, 20))
 
-        assertNull(page.items.single().currentPurpose)
+        assertNull(page.items.single().currentStep)
     }
 
     @Test
-    fun `listSessions - Reports no current purpose for a row whose walk refuses to answer`() = runTest {
+    fun `listSessions - Reports no current step for a row whose walk refuses to answer`() = runTest {
         // A session whose client the configuration has since dropped, or whose attached record is gone: the
         // engine refuses to advance it, and one such row must not take down the page the others are on.
         assertOneRefusedWalkLeavesThePageStanding(businessExceptionOf("client.invalid_client_id"))
     }
 
     @Test
-    fun `listSessions - Reports no current purpose when the walk reaches a configuration that will not parse`() =
+    fun `listSessions - Reports no current step when the walk reaches a configuration that will not parse`() =
         runTest {
             // Not a BusinessException, and not sharing a supertype with one: the walk reads the clients and
             // the claims through the configuration, and enumerating what it can throw is what gets this wrong.
@@ -160,22 +166,22 @@ class InteractiveFlowSessionCollectionManagerTest {
         val walkable = entity(sessionDate = NOW.minusMinutes(1))
         givenSessions(refused, walkable)
         givenNoObservation()
-        coEvery { engine.currentPurposeOrNull(match { it.id == refused.id }) } throws failure
-        coEvery { engine.currentPurposeOrNull(match { it.id == walkable.id }) } returns
-            InteractiveFlowPurpose.OAUTH2_AUTHORIZE
+        coEvery { engine.currentStepOrNull(match { it.id == refused.id }) } throws failure
+        coEvery { engine.currentStepOrNull(match { it.id == walkable.id }) } returns
+            currentAt(InteractiveFlowStep.SIGN_IN)
 
         val page = manager.listSessions(criteriaOf(), PageParams(0, 20))
 
         assertEquals(listOf(refused.id, walkable.id), page.items.map { it.id })
-        assertNull(page.items.first().currentPurpose)
-        assertEquals(InteractiveFlowPurpose.OAUTH2_AUTHORIZE, page.items.last().currentPurpose)
+        assertNull(page.items.first().currentStep)
+        assertEquals(InteractiveFlowStep.SIGN_IN, page.items.last().currentStep)
     }
 
     @Test
-    fun `listSessions - Lets a cancellation travel on rather than reporting no current purpose`() = runTest {
+    fun `listSessions - Lets a cancellation travel on rather than reporting no current step`() = runTest {
         givenSessions(entity())
         givenNoObservation()
-        coEvery { engine.currentPurposeOrNull(any()) } throws CancellationException("the caller went away")
+        coEvery { engine.currentStepOrNull(any()) } throws CancellationException("the caller went away")
 
         assertThrows<CancellationException> {
             manager.listSessions(criteriaOf(), PageParams(0, 20))
@@ -185,13 +191,14 @@ class InteractiveFlowSessionCollectionManagerTest {
     @Test
     fun `listSessions - Builds the sealed session for the page and not for everything the criteria kept`() =
         runTest {
-            // The off-page row carries a purpose the enum does not name, so mapping it would throw. Reaching
-            // the assertion is proof that only the page's row was mapped.
+            // The off-page row was cancelled with nowhere to hand the person back to, which only the sealed
+            // session reads, so building it would throw. Reaching the assertion is proof that only the page's
+            // row was built.
             val onPage = entity(sessionDate = NOW.minusMinutes(5))
-            val offPage = entity(sessionDate = NOW.minusMinutes(1), purposes = arrayOf("NOT_A_PURPOSE"))
+            val offPage = entity(sessionDate = NOW.minusMinutes(1), cancelDate = NOW.minusMinutes(1))
             givenSessions(onPage, offPage)
             givenNoObservation()
-            coEvery { engine.currentPurposeOrNull(any()) } returns null
+            coEvery { engine.currentStepOrNull(any()) } returns null
 
             val page = manager.listSessions(criteriaOf(), PageParams(0, 1))
 
@@ -204,7 +211,7 @@ class InteractiveFlowSessionCollectionManagerTest {
         val other = entity(sessionDate = NOW.minusMinutes(2))
         givenSessions(matching, other)
         givenObservations(observation(matching.id!!, ip = "203.0.113.9"))
-        coEvery { engine.currentPurposeOrNull(any()) } returns null
+        coEvery { engine.currentStepOrNull(any()) } returns null
 
         val page = manager.listSessions(criteriaOf(query = "113."), PageParams(0, 20))
 
@@ -216,7 +223,7 @@ class InteractiveFlowSessionCollectionManagerTest {
         val matching = entity()
         givenSessions(matching, entity())
         givenObservations(observation(matching.id!!, userAgent = "Mozilla/5.0 Mobile Safari"))
-        coEvery { engine.currentPurposeOrNull(any()) } returns null
+        coEvery { engine.currentStepOrNull(any()) } returns null
 
         val page = manager.listSessions(criteriaOf(query = "mobile safari"), PageParams(0, 20))
 
@@ -228,7 +235,7 @@ class InteractiveFlowSessionCollectionManagerTest {
         val matching = entity(initiatingClientId = "web-app")
         givenSessions(matching, entity(initiatingClientId = "mobile-app"))
         givenNoObservation()
-        coEvery { engine.currentPurposeOrNull(any()) } returns null
+        coEvery { engine.currentStepOrNull(any()) } returns null
 
         val page = manager.listSessions(criteriaOf(query = "web"), PageParams(0, 20))
 
@@ -242,7 +249,7 @@ class InteractiveFlowSessionCollectionManagerTest {
         val noClient = entity(initiatingClientId = null, sessionDate = NOW.minusMinutes(1))
         givenSessions(webApp, mobileApp, noClient)
         givenNoObservation()
-        coEvery { engine.currentPurposeOrNull(any()) } returns null
+        coEvery { engine.currentStepOrNull(any()) } returns null
 
         val page = manager.listSessions(criteriaOf(), PageParams(0, 20))
 
@@ -269,7 +276,7 @@ class InteractiveFlowSessionCollectionManagerTest {
         val matching = entity(initiatingClientId = "web-app")
         givenSessions(matching, entity(initiatingClientId = null))
         givenNoObservation()
-        coEvery { engine.currentPurposeOrNull(any()) } returns null
+        coEvery { engine.currentStepOrNull(any()) } returns null
 
         val page = manager.listSessions(criteriaOf("client" to "web-app"), PageParams(0, 20))
 
@@ -281,7 +288,7 @@ class InteractiveFlowSessionCollectionManagerTest {
         val matching = entity(initiatingClientId = "legacy")
         givenSessions(matching, entity(initiatingClientId = "web-app"))
         givenNoObservation()
-        coEvery { engine.currentPurposeOrNull(any()) } returns null
+        coEvery { engine.currentStepOrNull(any()) } returns null
 
         val page = manager.listSessions(criteriaOf("client" to "legacy"), PageParams(0, 20))
 
@@ -294,7 +301,7 @@ class InteractiveFlowSessionCollectionManagerTest {
         val newer = entity(sessionDate = NOW.minusMinutes(1))
         givenSessions(newer, older)
         givenNoObservation()
-        coEvery { engine.currentPurposeOrNull(any()) } returns null
+        coEvery { engine.currentStepOrNull(any()) } returns null
 
         val page = manager.listSessions(criteriaOf(), PageParams(0, 20))
 
@@ -309,7 +316,7 @@ class InteractiveFlowSessionCollectionManagerTest {
         val newer = entity(sessionDate = NOW.minusMinutes(1))
         givenSessions(first, second, newer)
         givenNoObservation()
-        coEvery { engine.currentPurposeOrNull(any()) } returns null
+        coEvery { engine.currentStepOrNull(any()) } returns null
 
         val page = manager.listSessions(criteriaOf(sort = "-session_date"), PageParams(0, 20))
 
@@ -323,7 +330,7 @@ class InteractiveFlowSessionCollectionManagerTest {
             val offPage = entity(userId = UUID.randomUUID(), sessionDate = NOW.minusMinutes(1))
             givenSessions(onPage, offPage)
             givenNoObservation()
-            coEvery { engine.currentPurposeOrNull(any()) } returns null
+            coEvery { engine.currentStepOrNull(any()) } returns null
 
             manager.listSessions(criteriaOf(), PageParams(0, 1))
 
@@ -334,7 +341,7 @@ class InteractiveFlowSessionCollectionManagerTest {
     fun `listSessions - Keeps signed up on a session whose account the read does not answer`() = runTest {
         givenSessions(entity(userId = UUID.randomUUID(), signedUp = true))
         givenNoObservation()
-        coEvery { engine.currentPurposeOrNull(any()) } returns null
+        coEvery { engine.currentStepOrNull(any()) } returns null
 
         val row = manager.listSessions(criteriaOf(), PageParams(0, 20)).items.single()
 
@@ -347,7 +354,7 @@ class InteractiveFlowSessionCollectionManagerTest {
         val userId = UUID.randomUUID()
         givenSessions(entity(userId = userId))
         givenNoObservation()
-        coEvery { engine.currentPurposeOrNull(any()) } returns null
+        coEvery { engine.currentStepOrNull(any()) } returns null
         givenUser(userId, "someone@example.com")
 
         val row = manager.listSessions(criteriaOf(), PageParams(0, 20)).items.single()
@@ -361,7 +368,7 @@ class InteractiveFlowSessionCollectionManagerTest {
         val session = entity()
         givenSessions(session)
         givenObservations(observation(session.id!!, ip = "203.0.113.9", userAgent = "Mozilla/5.0"))
-        coEvery { engine.currentPurposeOrNull(any()) } returns null
+        coEvery { engine.currentStepOrNull(any()) } returns null
 
         val row = manager.listSessions(criteriaOf(), PageParams(0, 20)).items.single()
 
@@ -378,7 +385,7 @@ class InteractiveFlowSessionCollectionManagerTest {
             observation(session.id!!, ip = "203.0.113.9", lastSeenDate = NOW.minusMinutes(5)),
             observation(session.id!!, ip = "198.51.100.4", lastSeenDate = NOW)
         )
-        coEvery { engine.currentPurposeOrNull(any()) } returns null
+        coEvery { engine.currentStepOrNull(any()) } returns null
 
         val row = manager.listSessions(criteriaOf(), PageParams(0, 20)).items.single()
 
@@ -394,7 +401,7 @@ class InteractiveFlowSessionCollectionManagerTest {
             observation(matching.id!!, ip = "203.0.113.9", lastSeenDate = NOW.minusMinutes(5)),
             observation(matching.id!!, ip = "198.51.100.4", lastSeenDate = NOW)
         )
-        coEvery { engine.currentPurposeOrNull(any()) } returns null
+        coEvery { engine.currentStepOrNull(any()) } returns null
 
         val page = manager.listSessions(criteriaOf(query = "203.0.113.9"), PageParams(0, 20))
 
@@ -414,7 +421,7 @@ class InteractiveFlowSessionCollectionManagerTest {
         val session = entity(initiatingClientId = "web-app")
         givenDetailReads(session)
         coEvery { clientManager.getClientReference("web-app") } returns ClientReference("web-app", "Web app")
-        coEvery { engine.currentPurposeOrNull(any()) } returns null
+        coEvery { engine.currentStepOrNull(any()) } returns null
 
         val detail = manager.findSessionOrNull(session.id!!)
 
@@ -422,24 +429,45 @@ class InteractiveFlowSessionCollectionManagerTest {
     }
 
     @Test
-    fun `findSessionOrNull - Marks each purpose completed, current or pending`() = runTest {
+    fun `findSessionOrNull - Marks each step completed, current or pending`() = runTest {
         val session = entity(
-            purposes = arrayOf("CONFIRM", "REAUTHENTICATION", "LINK_PROVIDER"),
-            completedPurposes = arrayOf("CONFIRM"),
-            initiatingPurpose = "LINK_PROVIDER"
+            steps = arrayOf("CONFIRM", "REAUTHENTICATION", "LINK_PROVIDER"),
+            completedSteps = arrayOf("CONFIRM"),
+            flowType = "LINK_PROVIDER"
         )
         givenDetailReads(session)
-        coEvery { engine.currentPurposeOrNull(any()) } returns InteractiveFlowPurpose.REAUTHENTICATION
+        coEvery { engine.currentStepOrNull(any()) } returns currentAt(InteractiveFlowStep.REAUTHENTICATION)
 
         val detail = manager.findSessionOrNull(session.id!!)
 
         assertEquals(
             listOf(
-                InteractiveFlowPurposeStatus.COMPLETED,
-                InteractiveFlowPurposeStatus.CURRENT,
-                InteractiveFlowPurposeStatus.PENDING
+                InteractiveFlowStepStatus.COMPLETED,
+                InteractiveFlowStepStatus.CURRENT,
+                InteractiveFlowStepStatus.PENDING
             ),
-            detail?.purposes?.map { it.status }
+            detail?.steps?.map { it.status }
+        )
+    }
+
+    @Test
+    fun `findSessionOrNull - Marks current a step recorded completed that needs its page again`() = runTest {
+        val session = entity(
+            steps = arrayOf("SIGN_IN", "CLAIMS", "CLAIMS_VALIDATION"),
+            completedSteps = arrayOf("SIGN_IN", "CLAIMS")
+        )
+        givenDetailReads(session)
+        coEvery { engine.currentStepOrNull(any()) } returns currentAt(InteractiveFlowStep.CLAIMS)
+
+        val detail = manager.findSessionOrNull(session.id!!)
+
+        assertEquals(
+            listOf(
+                InteractiveFlowStepStatus.COMPLETED,
+                InteractiveFlowStepStatus.CURRENT,
+                InteractiveFlowStepStatus.PENDING
+            ),
+            detail?.steps?.map { it.status }
         )
     }
 
@@ -510,11 +538,11 @@ class InteractiveFlowSessionCollectionManagerTest {
     }
 
     @Test
-    fun `findSessionOrNull - Reads the completed purposes of a failed session from its row`() = runTest {
+    fun `findSessionOrNull - Reads the completed steps of a failed session from its row`() = runTest {
         val session = entity(
-            purposes = arrayOf("CONFIRM", "MFA_ENROLLMENT"),
-            completedPurposes = arrayOf("CONFIRM"),
-            initiatingPurpose = "MFA_ENROLLMENT",
+            steps = arrayOf("CONFIRM", "MFA_ENROLLMENT"),
+            completedSteps = arrayOf("CONFIRM"),
+            flowType = "MFA_ENROLLMENT",
             errorDate = NOW.minusMinutes(1),
             errorDetailsId = "some.error"
         )
@@ -524,26 +552,26 @@ class InteractiveFlowSessionCollectionManagerTest {
 
         assertEquals(InteractiveFlowSessionStatus.FAILED, detail?.status)
         assertEquals(
-            listOf(InteractiveFlowPurposeStatus.COMPLETED, InteractiveFlowPurposeStatus.PENDING),
-            detail?.purposes?.map { it.status }
+            listOf(InteractiveFlowStepStatus.COMPLETED, InteractiveFlowStepStatus.PENDING),
+            detail?.steps?.map { it.status }
         )
         assertEquals("some.error", detail?.errorDetailsId)
     }
 
     @Test
-    fun `findSessionOrNull - Asks each purpose's handler what it has to say`() = runTest {
-        val session = entity(purposes = arrayOf("CONFIRM", "MFA_ENROLLMENT"), initiatingPurpose = "MFA_ENROLLMENT")
+    fun `findSessionOrNull - Asks each step's handler what it has to say`() = runTest {
+        val session = entity(steps = arrayOf("CONFIRM", "MFA_ENROLLMENT"), flowType = "MFA_ENROLLMENT")
         givenDetailReads(session)
-        coEvery { engine.currentPurposeOrNull(any()) } returns InteractiveFlowPurpose.CONFIRM
+        coEvery { engine.currentStepOrNull(any()) } returns currentAt(InteractiveFlowStep.CONFIRM)
 
         val detail = manager.findSessionOrNull(session.id!!)
 
         assertEquals(
             listOf(
-                listOf(PurposeDebugInformation.Text("said_by_confirm", "yes")),
-                listOf(PurposeDebugInformation.Text("said_by_mfa_enrollment", "yes"))
+                listOf(DebugInformation.Text("said_by_confirm", "yes")),
+                listOf(DebugInformation.Text("said_by_mfa_enrollment", "yes"))
             ),
-            detail?.purposes?.map { it.debugInformation }
+            detail?.steps?.map { it.debugInformation }
         )
     }
 
@@ -551,20 +579,21 @@ class InteractiveFlowSessionCollectionManagerTest {
     fun `findSessionOrNull - Hands an expired session to the handlers as an ongoing one`() = runTest {
         val session = entity(userId = UUID.randomUUID(), expirationDate = NOW.minusMinutes(10))
         givenDetailReads(session)
-        coEvery { engine.currentPurposeOrNull(any()) } returns null
+        coEvery { engine.currentStepOrNull(any()) } returns null
 
         manager.findSessionOrNull(session.id!!)
 
         val handed = handedToHandlers.single()
         assertTrue(handed is OnGoingInteractiveFlowSession, "an expired session is walked as an ongoing one")
         assertEquals(session.userId, (handed as OnGoingInteractiveFlowSession).userId)
+        assertTrue(handedToTypeHandler.single() is OnGoingInteractiveFlowSession, "and described as one by its type")
     }
 
     @Test
     fun `findSessionOrNull - Answers an expired session with the failure it was routed on`() = runTest {
         val session = entity(expirationDate = NOW.minusMinutes(10))
         givenDetailReads(session)
-        coEvery { engine.currentPurposeOrNull(any()) } returns null
+        coEvery { engine.currentStepOrNull(any()) } returns null
 
         val detail = manager.findSessionOrNull(session.id!!)
 
@@ -597,7 +626,7 @@ class InteractiveFlowSessionCollectionManagerTest {
     fun `findSessionOrNull - Carries no failure for a session that is still ongoing`() = runTest {
         val session = entity()
         givenDetailReads(session)
-        coEvery { engine.currentPurposeOrNull(any()) } returns InteractiveFlowPurpose.OAUTH2_AUTHORIZE
+        coEvery { engine.currentStepOrNull(any()) } returns currentAt(InteractiveFlowStep.SIGN_IN)
 
         val detail = manager.findSessionOrNull(session.id!!)
 
@@ -606,6 +635,67 @@ class InteractiveFlowSessionCollectionManagerTest {
         assertNull(detail?.errorDescriptionId)
         assertNull(detail?.errorValues)
     }
+    @Test
+    fun `listSessions - Publishes the type of flow each session runs`() = runTest {
+        val authorization = entity(flowType = "OAUTH2_AUTHORIZE", sessionDate = NOW.minusMinutes(3))
+        val enrollment = entity(
+            steps = arrayOf("CONFIRM", "MFA_ENROLLMENT"),
+            flowType = "MFA_ENROLLMENT",
+            sessionDate = NOW.minusMinutes(2)
+        )
+        givenSessions(authorization, enrollment)
+        givenNoObservation()
+        coEvery { engine.currentStepOrNull(any()) } returns null
+
+        val page = manager.listSessions(criteriaOf(), PageParams(0, 20))
+
+        assertEquals(
+            listOf(InteractiveFlowType.OAUTH2_AUTHORIZE, InteractiveFlowType.MFA_ENROLLMENT),
+            page.items.map { it.flowType }
+        )
+    }
+
+    @Test
+    fun `listSessions - Keeps only the sessions running the type of flow named`() = runTest {
+        val matching = entity(steps = arrayOf("CONFIRM", "LINK_PROVIDER"), flowType = "LINK_PROVIDER")
+        givenSessions(matching, entity(flowType = "OAUTH2_AUTHORIZE"))
+        givenNoObservation()
+        coEvery { engine.currentStepOrNull(any()) } returns null
+
+        val page = manager.listSessions(criteriaOf("flow_type" to "link_provider"), PageParams(0, 20))
+
+        assertEquals(listOf(matching.id), page.items.map { it.id })
+    }
+
+    /** The step named is neither the first of the matching session nor the one it stands at. */
+    @Test
+    fun `listSessions - Keeps the sessions any of whose steps is the step named`() = runTest {
+        val matching = entity(steps = arrayOf("SIGN_IN", "MFA_CHALLENGE", "CLAIMS"), sessionDate = NOW.minusMinutes(3))
+        val other = entity(steps = arrayOf("SIGN_IN", "CLAIMS"), sessionDate = NOW.minusMinutes(2))
+        givenSessions(matching, other)
+        givenNoObservation()
+        coEvery { engine.currentStepOrNull(any()) } returns currentAt(InteractiveFlowStep.SIGN_IN)
+
+        val page = manager.listSessions(criteriaOf("step" to "mfa_challenge"), PageParams(0, 20))
+
+        assertEquals(listOf(matching.id), page.items.map { it.id })
+    }
+
+    @Test
+    fun `findSessionOrNull - Carries the type of flow and what its handler has to say`() = runTest {
+        val session = entity(steps = arrayOf("CONFIRM", "MFA_ENROLLMENT"), flowType = "MFA_ENROLLMENT")
+        givenDetailReads(session)
+        coEvery { engine.currentStepOrNull(any()) } returns currentAt(InteractiveFlowStep.CONFIRM)
+
+        val detail = manager.findSessionOrNull(session.id!!)
+
+        assertEquals(InteractiveFlowType.MFA_ENROLLMENT, detail?.flowType)
+        assertEquals(listOf(DebugInformation.Text("said_by_type", "MFA_ENROLLMENT")), detail?.debugInformation)
+    }
+
+    /** What the session stands at, as the engine answers it; the page it presents is not read here. */
+    private fun currentAt(step: InteractiveFlowStep) = InteractiveFlowCurrentStep(step, SIGN_IN_ANY_ACCOUNT)
+
 
     private suspend fun criteriaOf(
         vararg filters: Pair<String, String>,
@@ -673,11 +763,15 @@ class InteractiveFlowSessionCollectionManagerTest {
         session.userId?.let { userId ->
             coEvery { collectedClaimManager.findUserWithIdentifierClaimsOrNull(userId) } answers { knownUsers[userId] }
         }
-        session.purposes.forEach { purpose ->
-            val handler = mockk<InteractiveFlowPurposeHandler>()
+        val typeHandler = mockk<InteractiveFlowTypeHandler>()
+        coEvery { typeHandler.debugInformation(capture(handedToTypeHandler)) } returns
+            listOf(DebugInformation.Text("said_by_type", session.flowType))
+        every { handlerRegistry.getForFlowType(InteractiveFlowType.valueOf(session.flowType)) } returns typeHandler
+        session.steps.forEach { step ->
+            val handler = mockk<InteractiveFlowStepHandler>()
             coEvery { handler.debugInformation(capture(handedToHandlers)) } returns
-                listOf(PurposeDebugInformation.Text("said_by_${purpose.lowercase()}", "yes"))
-            every { purposeRegistry.getForPurpose(InteractiveFlowPurpose.valueOf(purpose)) } returns handler
+                listOf(DebugInformation.Text("said_by_${step.lowercase()}", "yes"))
+            every { handlerRegistry.getForStep(InteractiveFlowStep.valueOf(step)) } returns handler
         }
     }
 
@@ -700,9 +794,9 @@ class InteractiveFlowSessionCollectionManagerTest {
 
     private fun entity(
         id: UUID = UUID.randomUUID(),
-        purposes: Array<String> = arrayOf("OAUTH2_AUTHORIZE"),
-        completedPurposes: Array<String> = emptyArray(),
-        initiatingPurpose: String = "OAUTH2_AUTHORIZE",
+        steps: Array<String> = arrayOf("SIGN_IN"),
+        completedSteps: Array<String> = emptyArray(),
+        flowType: String = "OAUTH2_AUTHORIZE",
         initiatingClientId: String? = null,
         sessionDate: LocalDateTime = NOW.minusMinutes(2),
         expirationDate: LocalDateTime = NOW.plusMinutes(10),
@@ -714,9 +808,9 @@ class InteractiveFlowSessionCollectionManagerTest {
         errorDate: LocalDateTime? = null,
         errorDetailsId: String? = null,
     ) = InteractiveFlowSessionEntity(
-        purposes = purposes,
-        completedPurposes = completedPurposes,
-        initiatingPurpose = initiatingPurpose,
+        steps = steps,
+        completedSteps = completedSteps,
+        flowType = flowType,
         initiatingClientId = initiatingClientId,
         sessionDate = sessionDate,
         flowId = "flow",

@@ -13,7 +13,7 @@ import com.sympauthy.business.flow.model.CompletedInteractiveFlowSession
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
+import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.user.model.User
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
@@ -39,7 +39,7 @@ class ConsentAwareCollectedClaimManager(
     @Inject private val claimManager: ClaimManager,
     @Inject private val consentAwareClaimManager: ConsentAwareClaimManager,
     @Inject private val collectedClaimManager: CollectedClaimManager,
-    @Inject private val oauth2Manager: InteractiveFlowSessionOAuth2Manager,
+    @Inject private val authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager,
     @Inject private val claimAclManager: ClaimAclManager
 ) {
 
@@ -157,21 +157,21 @@ class ConsentAwareCollectedClaimManager(
             is FailedInteractiveFlowSession, is CancelledInteractiveFlowSession -> emptyList()
             is OnGoingInteractiveFlowSession -> {
                 val userId = session.userId ?: return emptyList()
-                val oauth2 = oauth2Manager.fetchOAuth2(session)
+                val oauth2 = authorizationManager.fetchOAuth2(session)
                 val consentedScopes = oauth2.consentedScopes ?: return emptyList()
                 findByUserIdAndCollectedInFlow(
                     userId = userId,
-                    client = oauth2Manager.getClient(oauth2),
+                    client = authorizationManager.getClient(oauth2),
                     consentedScopes = consentedScopes
                 )
             }
 
             is CompletedInteractiveFlowSession -> {
-                val oauth2 = oauth2Manager.fetchOAuth2(session)
+                val oauth2 = authorizationManager.fetchOAuth2(session)
                 val consentedScopes = oauth2.consentedScopes ?: return emptyList()
                 findByUserIdAndCollectedInFlow(
                     userId = session.userId,
-                    client = oauth2Manager.getClient(oauth2),
+                    client = authorizationManager.getClient(oauth2),
                     consentedScopes = consentedScopes
                 )
             }
@@ -179,9 +179,10 @@ class ConsentAwareCollectedClaimManager(
     }
 
     /**
-     * Return true if every claim this flow holds the end-user to has been collected, in a flow the [client]
-     * started and given the [consentedScopes]. There are two kinds of them, and each
-     * arrives by a rule of its own.
+     * Return the claims this flow holds the end-user to that have not been collected yet, in a flow the [client]
+     * started and given the [consentedScopes] — the identifier claims first, then the required ones, each in the
+     * order the configuration declares it, and none once every one is collected. There are two kinds of them, and
+     * each arrives by a rule of its own.
      *
      * **An identifier claim is held to whatever its file says**: neither `required`, nor the flow's own door,
      * nor the consented scopes are asked of one.
@@ -191,18 +192,18 @@ class ConsentAwareCollectedClaimManager(
      * audience, is not considered. `docs/design/claims.md` holds why of both.
      *
      * [collectedClaims] holds at least the claims the flow collects, per [findByUserIdAndCollectedInFlow].
-     * A caller handing over a narrower list answers false for a claim it was never given, and the step this
+     * A caller handing over a narrower list answers a claim it was never given as missing, and the step this
      * gates is then served again however many times the person submits the value. It may hold more than this
      * answer turns on, which makes no claim look collected that is not.
      *
      * **A claim is collected where it holds a value, not where it holds a row**: a blank submission writes a
      * row holding null — see [CollectedClaimUpdate] — and an identifier claim cleared so is a missing one.
      */
-    fun areAllIdentifierAndRequiredClaimsCollectedInFlow(
+    fun listMissingIdentifierAndRequiredClaimsInFlow(
         collectedClaims: List<CollectedClaim>,
         client: Client,
         consentedScopes: List<String>
-    ): Boolean {
+    ): List<EnabledClaim> {
         val identifierClaims = claimManager.listIdentifierClaims().toSet()
         val doors = claimAclManager.getFlowDoors(client, consentedScopes)
         // The required half leaves identifier claims to the first term rather than answering them twice. It
@@ -212,7 +213,7 @@ class ConsentAwareCollectedClaimManager(
             .filter { it !in identifierClaims }
             .filter { it.belongsToAudience(client.audience.id) && doors.isCollectedInFlow(it) }
         val claimsHoldingAValue = collectedClaims.filter { it.value != null }.map { it.claim }.toSet()
-        return heldToClaims.all { it in claimsHoldingAValue }
+        return heldToClaims.filter { it !in claimsHoldingAValue }
     }
 
     /**

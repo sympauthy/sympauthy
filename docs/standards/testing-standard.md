@@ -16,7 +16,7 @@ expected to prove, and how little of that a comment has left to say. The compone
 | --- | --- | --- |
 | a mapper, a parser, a validator | JUnit, no doubles | `server/src/test` |
 | a manager | JUnit and MockK doubles | `server/src/test` |
-| a flow purpose handler | JUnit and MockK doubles | `server/src/test` |
+| a flow step or type handler | JUnit and MockK doubles | `server/src/test` |
 | a repository, a migration | a real database per dialect, started by the test | `server/src/test` |
 | a rule holding two files to each other | JUnit, reading both | `server/src/test` |
 | a controller, a filter | JUnit and MockK doubles | `server/src/test` |
@@ -56,8 +56,8 @@ refused caller never reached the write, that a failure short-circuited before th
 once, in the constant the code publishes it from, and assert what the code does with the value.
 
 **Test the order as much as the result.** Prove that validation ran before the write, that a corrupt
-row failed before anything acted on it, that a session was left untouched when the purpose was not
-satisfied.
+row failed before anything acted on it, that a session was left untouched when the step was not
+settled.
 
 **A bundle message is not rendered in a test.** Assert the code and the values at the throw site; a
 bundle is content, edited for editorial reasons, so a test reading one fails on a rewrite that broke

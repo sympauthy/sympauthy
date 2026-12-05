@@ -65,18 +65,18 @@ class CustomSpanTracer(
         inSpan(VALIDATE_STATE) { block(it) }
 
     /**
-     * Run [block] as the walk of an interactive flow session's purposes a flow request ends with.
+     * Run [block] as the walk of an interactive flow session's steps a flow request ends with.
      */
     suspend fun <T> advanceFlow(block: suspend () -> T): T = inSpan(ADVANCE_FLOW) { block() }
 
     /**
-     * Run [block] as the walk reaching [purpose], spelled as the flow metrics spell it.
+     * Run [block] as the walk reaching [step], spelled as the flow metrics spell it.
      */
-    suspend fun <T> resolvePurpose(purpose: String, block: suspend () -> T): T =
-        inSpan("resolve $purpose", Attributes.of(PURPOSE, purpose)) { block() }
+    suspend fun <T> resolveStep(step: String, block: suspend () -> T): T =
+        inSpan("resolve $step", Attributes.of(STEP, step)) { block() }
 
     /**
-     * Run [block] as the completion that ends the walk of an interactive flow session's purposes.
+     * Run [block] as the completion that ends the walk of an interactive flow session's steps.
      */
     suspend fun <T> completeFlow(block: suspend () -> T): T = inSpan(COMPLETE_FLOW) { block() }
 
@@ -199,7 +199,7 @@ class CustomSpanTracer(
         private val OPERATION = AttributeKey.stringKey("operation")
         private val KEY = AttributeKey.stringKey("key")
         private val SCHEME = AttributeKey.stringKey("scheme")
-        private val PURPOSE = AttributeKey.stringKey("purpose")
+        private val STEP = AttributeKey.stringKey("step")
         private val PROVIDER_ID = AttributeKey.stringKey("provider_id")
         private val KIND = AttributeKey.stringKey("kind")
     }

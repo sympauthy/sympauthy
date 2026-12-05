@@ -8,7 +8,7 @@ import com.sympauthy.business.flow.model.CompletedInteractiveFlowSession
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
+import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 
@@ -26,7 +26,7 @@ import jakarta.inject.Singleton
 @Singleton
 class ConsentAwareClaimManager(
     @Inject private val claimManager: ClaimManager,
-    @Inject private val oauth2Manager: InteractiveFlowSessionOAuth2Manager,
+    @Inject private val authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager,
     @Inject private val claimAclManager: ClaimAclManager,
 ) {
 
@@ -44,9 +44,9 @@ class ConsentAwareClaimManager(
         return when (session) {
             is FailedInteractiveFlowSession, is CancelledInteractiveFlowSession -> emptyList()
             is OnGoingInteractiveFlowSession, is CompletedInteractiveFlowSession -> {
-                val oauth2 = oauth2Manager.fetchOAuth2(session)
+                val oauth2 = authorizationManager.fetchOAuth2(session)
                 val consentedScopes = oauth2.consentedScopes ?: return emptyList()
-                listClaimsCollectedInFlowWithScopes(oauth2Manager.getClient(oauth2), consentedScopes)
+                listClaimsCollectedInFlowWithScopes(authorizationManager.getClient(oauth2), consentedScopes)
             }
         }
     }

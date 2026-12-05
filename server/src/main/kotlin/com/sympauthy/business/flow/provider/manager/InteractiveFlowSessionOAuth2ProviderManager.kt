@@ -41,8 +41,8 @@ import java.net.URI
  * flow session: it drives the end-user through the provider's authorization, handles the callback, exchanges
  * the code for tokens and resolves the identity the provider vouches for.
  *
- * It is purpose-agnostic: what the identity does to the session, and which provider a session may be sent to, are
- * the current purpose's, which [InteractiveFlowCredentialDispatcher] picks from the request's
+ * It is step-agnostic: what the identity does to the session, and which provider a session may be sent to, are
+ * the current step's, which [InteractiveFlowCredentialDispatcher] picks from the request's
  * [InteractiveFlowCurrentStep].
  */
 @Singleton
@@ -111,7 +111,7 @@ open class InteractiveFlowSessionOAuth2ProviderManager(
 
     /**
      * Verify the identity the end-user authenticated with at the [Provider] identified by [providerId], then apply
-     * it to [session] as the purpose [current] and the session pick, and return the session as it now stands.
+     * it to [session] as the step [current] and the session pick, and return the session as it now stands.
      *
      * Verifying exchanges the code for the provider's tokens and resolves the claims they vouch for, and finds the
      * account already linked to that identity, if any. What applying it does — sign in, sign up, prove an account a

@@ -2,8 +2,8 @@ package com.sympauthy.business.scope.granting.manager
 
 import com.sympauthy.business.claim.model.CollectedClaim
 import com.sympauthy.business.flow.model.InteractiveFlowSession
-import com.sympauthy.business.flow.model.InteractiveFlowSessionOAuth2
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.scope.granting.model.GrantedBy
 import com.sympauthy.business.scope.granting.model.ScopeGrantingMethodResult
 import com.sympauthy.business.scope.manager.ScopeManager
@@ -53,7 +53,7 @@ class UserScopeGrantingManager(
      */
     suspend fun grantScopes(
         session: OnGoingInteractiveFlowSession,
-        oauth2: InteractiveFlowSessionOAuth2,
+        oauth2: InteractiveFlowSessionTypeOAuth2Authorize,
         audienceClaims: List<CollectedClaim>
     ): UserGrantScopesResult {
         val allRequestedScopes = oauth2.requestedScopes.map {

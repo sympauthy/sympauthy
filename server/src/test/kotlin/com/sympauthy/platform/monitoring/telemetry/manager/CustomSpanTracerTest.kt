@@ -81,15 +81,15 @@ class CustomSpanTracerTest {
     fun `inSpan - Opens a span under the span of the request, and the next one under it`() {
         val request = underRequest {
             customSpanTracer.advanceFlow {
-                customSpanTracer.resolvePurpose("oauth2_authorize") {}
+                customSpanTracer.resolveStep("sign_in") {}
             }
         }
 
         val advance = span(CustomSpanTracer.ADVANCE_FLOW)
-        val resolve = span("resolve oauth2_authorize")
+        val resolve = span("resolve sign_in")
         assertEquals(request.spanContext.spanId, advance.parentSpanId)
         assertEquals(advance.spanContext.spanId, resolve.parentSpanId)
-        assertEquals("oauth2_authorize", resolve.attributes.get(AttributeKey.stringKey("purpose")))
+        assertEquals("sign_in", resolve.attributes.get(AttributeKey.stringKey("step")))
     }
 
     @Test

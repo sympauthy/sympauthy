@@ -102,11 +102,12 @@ chain them together and force a bump on one surface for another's benefit.
 
 ## The interactive flow is an engine, not a script
 
-Signing in, enrolling a second factor, confirming an action, re-proving who you are, linking an
-identity provider: these are not separate flows. Each is a **purpose**, and a single engine
-sequences purposes over one `InteractiveFlowSession` — which is why a session can carry several at
-once, why the list grows as the server learns what else is needed, and why the server, never the
-client, decides which step comes next.
+Signing in to a client, enrolling a second factor, linking an identity provider: each is a
+**type** of flow, what a session is for. Signing in, confirming an action, re-proving who you are,
+giving claims: each is a **step**, one page a person goes through, and any type puts the steps it
+needs in its list. A single engine sequences the steps over one `InteractiveFlowSession` — which is
+why a session can carry several, why the list grows as the server learns what else is needed, and
+why the server, never the client, decides which page comes next.
 
 This is the one subsystem where reading the code in file order does not explain it, so it has its
 own document: [the interactive flow](interactive-flow.md).

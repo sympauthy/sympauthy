@@ -22,9 +22,10 @@ import com.sympauthy.business.collection.model.Page
 import com.sympauthy.business.collection.model.PageParams
 import com.sympauthy.business.collection.model.enumFieldValues
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowSessionSecurityContext
+import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.platform.util.DEFAULT_LOCALE
 import io.micronaut.http.HttpHeaders.ACCEPT_LANGUAGE
 import io.micronaut.http.HttpRequest
@@ -76,16 +77,24 @@ class AdminInteractiveFlowSessionControllerTest {
         searchable = true
     )
 
-    private val purposeField = CollectionField(
-        name = "purpose",
+    private val flowTypeField = CollectionField(
+        name = "flow_type",
         type = CollectionFieldType.ENUM,
-        key = "fields.interactive_flow_purpose",
+        key = "fields.interactive_flow_type",
         operators = setOf(CollectionOperator.EQ),
-        values = enumFieldValues<InteractiveFlowPurpose>("fields.interactive_flow_purpose"),
+        values = enumFieldValues<InteractiveFlowType>("fields.interactive_flow_type"),
         sortable = true
     )
 
-    private val capabilities = CollectionCapabilities(listOf(clientField, purposeField), emptyList())
+    private val stepField = CollectionField(
+        name = "step",
+        type = CollectionFieldType.ENUM,
+        key = "fields.interactive_flow_step",
+        operators = setOf(CollectionOperator.EQ),
+        values = enumFieldValues<InteractiveFlowStep>("fields.interactive_flow_step")
+    )
+
+    private val capabilities = CollectionCapabilities(listOf(clientField, flowTypeField, stepField), emptyList())
 
     /**
      * A `GET` asking for [locale], which is the header the controller reads a locale off.
@@ -121,16 +130,20 @@ class AdminInteractiveFlowSessionControllerTest {
         } returns Page(items = emptyList(), page = 0, size = 20, total = 0)
 
         val result = controller.listInteractiveFlowSessions(
-            collectionRequest("client=web-app&purpose=oauth2_authorize"),
-            null, null, "-purpose", "203.0.113."
+            collectionRequest("client=web-app&flow_type=oauth2_authorize&step=sign_in"),
+            null, null, "-flow_type", "203.0.113."
         )
 
         assertEquals(0, result.total)
         assertEquals(
-            listOf("client" to listOf("web-app"), "purpose" to listOf("oauth2_authorize")),
+            listOf(
+                "client" to listOf("web-app"),
+                "flow_type" to listOf("oauth2_authorize"),
+                "step" to listOf("sign_in")
+            ),
             criteria.captured.filters.map { it.field.name to it.values }
         )
-        assertEquals("-purpose", criteria.captured.sort.single().spelling)
+        assertEquals("-flow_type", criteria.captured.sort.single().spelling)
         assertEquals("203.0.113.", criteria.captured.query)
     }
 
@@ -149,11 +162,11 @@ class AdminInteractiveFlowSessionControllerTest {
     }
 
     @Test
-    fun `listInteractiveFlowSessions - Refuse a purpose the set does not hold`() = runTest {
+    fun `listInteractiveFlowSessions - Refuse a step the set does not hold`() = runTest {
         coEvery { sessionCollectionManager.capabilities() } returns capabilities
 
         val exception = assertThrows<LocalizedHttpException> {
-            controller.listInteractiveFlowSessions(collectionRequest("purpose=sign_in"), null, null, null, null)
+            controller.listInteractiveFlowSessions(collectionRequest("step=oauth2_authorize"), null, null, null, null)
         }
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.status)

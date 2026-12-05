@@ -128,8 +128,8 @@ class AdminInteractiveFlowSessionController(
         capabilitiesMapper.toResource(sessionCollectionManager.capabilities(), request.locale.orDefault())
 
     @Operation(
-        description = "Retrieve an interactive flow session, with each of its purposes and how far the " +
-                "session got with it. Its security contexts are listed at " +
+        description = "Retrieve an interactive flow session, with what its type of flow holds, each of its steps and " +
+                "how far the session got with it. Its security contexts are listed at " +
                 "$ADMIN_SURFACE/interactive-flow-sessions/{sessionId}/security-contexts.",
         tags = ["admin"],
         responses = [

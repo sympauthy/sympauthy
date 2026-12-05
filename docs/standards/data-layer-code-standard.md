@@ -54,6 +54,15 @@ interface …Repository : CoroutineCrudRepository<…Entity, UUID> {
 **Validation, authorization, transactions, defaulting and derived fields live above this layer.** A
 rule written here is one no reader of the `business` layer can see.
 
+**The entity and the repository of a table are named for the table**, in `PascalCase` and singular:
+`interactive_flow_session_step_confirm` is `InteractiveFlowSessionStepConfirmEntity` and
+`InteractiveFlowSessionStepConfirmRepository`, and each dialect's twin prefixes the dialect.
+
+**A table an interactive flow session's type or step owns sits in a package named for its owner,
+under each component.** `…step.confirm` is the subpackage in `data.model.flow`,
+`data.repository.flow` and each dialect's `repository.flow`, as `business.flow` names the step; the
+session's own table sits in `flow` itself, and a part several steps share in `flow.<part>`.
+
 **A repository has an empty implementation in every dialect package.** Each extends the shared
 interface and carries the dialect annotation and the condition that selects it from the configured
 datasource.

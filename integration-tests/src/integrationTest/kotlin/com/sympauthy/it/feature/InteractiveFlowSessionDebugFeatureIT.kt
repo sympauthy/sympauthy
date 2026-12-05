@@ -3,7 +3,6 @@ package com.sympauthy.it.feature
 import com.sympauthy.api.client.api.AdminApi
 import com.sympauthy.api.client.model.AdminInteractiveFlowSessionDebugInformationResource
 import com.sympauthy.api.client.model.AdminInteractiveFlowSessionDebugInformationResourceType
-import com.sympauthy.api.client.model.AdminInteractiveFlowSessionPurposeProgressResourcePurpose
 import com.sympauthy.it.AbstractSympauthyIT
 import com.sympauthy.it.Database
 import com.sympauthy.it.DatabaseFixture
@@ -21,8 +20,8 @@ import java.time.LocalDateTime
 import java.util.UUID
 
 /**
- * Feature scenario — **what an authorization's purpose says about the session it ran in, as the admin API
- * publishes it.**
+ * Feature scenario — **what an authorization says about the session it ran in, as the admin API publishes it
+ * in the session's own `debug` list.**
  *
  * Each entry names its value by a code and says the type it is rendered as, and the value is published in
  * that type: a string, an array, a date and time, a boolean. The value is held untyped on its way to the
@@ -30,7 +29,7 @@ import java.util.UUID
  * has, and a unit test cannot reach.
  *
  * Source: [sympauthy#687](https://github.com/sympauthy/sympauthy/issues/687) — describing an authorization
- * purpose's request with codes the interface labels.
+ * step's request with codes the interface labels.
  */
 @Tag("feature")
 class InteractiveFlowSessionDebugFeatureIT : AbstractSympauthyIT() {
@@ -83,9 +82,10 @@ class InteractiveFlowSessionDebugFeatureIT : AbstractSympauthyIT() {
     }
 
     private fun List<AdminInteractiveFlowSessionDebugInformationResource>.entry(code: String) =
-        singleOrNull { it.code == code } ?: fail("the purpose should publish $code, published: ${map { it.code }}")
+        singleOrNull { it.code == code }
+            ?: fail("the authorization should publish $code, published: ${map { it.code }}")
 
-    /** The entries of the session's authorization purpose, as the session's own page publishes them. */
+    /** The entries the session's authorization holds of its own, as the session's page publishes them. */
     private fun oauth2Debug(
         sympauthy: SympauthyContainer,
         token: String,
@@ -94,10 +94,7 @@ class InteractiveFlowSessionDebugFeatureIT : AbstractSympauthyIT() {
         val detail = withApiClient(sympauthy, token = token) { ctx ->
             ctx.getBean(AdminApi::class.java).getInteractiveFlowSession(sessionId).block()
         } ?: fail("session $sessionId should be readable")
-        return detail.purposes
-            .singleOrNull { it.purpose == AdminInteractiveFlowSessionPurposeProgressResourcePurpose.OAUTH2_AUTHORIZE }
-            ?.debug
-            ?: fail("the session should carry its authorization purpose: ${detail.purposes.map { it.purpose }}")
+        return detail.debug
     }
 
     /**

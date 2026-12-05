@@ -9,19 +9,20 @@ import com.sympauthy.business.flow.model.CancelledInteractiveFlowSession
 import com.sympauthy.business.flow.model.CompletedInteractiveFlowSession
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowHandBack
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
 import com.sympauthy.business.flow.model.InteractiveFlowSession
+import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.interactiveFlowSessionConcurrentModificationExceptionOf
-import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.flow.provider.manager.InteractiveFlowSessionProviderManager
+import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.jwt.manager.JwtManager
 import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.business.user.model.User
 import com.sympauthy.config.model.AuthConfig
 import com.sympauthy.config.model.orThrow
-import com.sympauthy.data.model.InteractiveFlowSessionEntity
-import com.sympauthy.data.repository.InteractiveFlowSessionRepository
+import com.sympauthy.data.model.flow.InteractiveFlowSessionEntity
+import com.sympauthy.data.repository.flow.InteractiveFlowSessionRepository
 import com.sympauthy.exception.LocalizedException
 import com.sympauthy.exception.toOutcome
 import com.sympauthy.platform.monitoring.model.Outcome
@@ -43,7 +44,7 @@ import java.util.*
  * - modify the session: user id, MFA, error, completion.
  *
  * Concern-specific state (the OAuth2 request, the third-party provider authorization) is handled by the
- * dedicated [InteractiveFlowSessionOAuth2Manager] / [InteractiveFlowSessionProviderManager], which build
+ * dedicated [OAuth2AuthorizeInteractiveFlowTypeManager] / [InteractiveFlowSessionProviderManager], which build
  * on top of this manager.
  *
  * Note: For separation of concerns, this manager does not handle any logic of the interactive flow itself.
@@ -66,10 +67,12 @@ open class InteractiveFlowSessionManager(
      * The session is saved even if it is created in error (i.e. [error] is non-null), in which case a
      * [FailedInteractiveFlowSession] is returned.
      *
+     * [flowType] is the type of flow the session runs, and [steps] the ones it starts with, in order.
+     *
      * [initiatingClientId] names the client this session was started for, and is null where an administrator
      * started it or where nothing named a client. It takes no default: a session-creating path added later
      * should not compile until somebody has decided what its client is, and a default of null would make "no
-     * client" the silent answer for every purpose after this one. It is set here and never updated — see
+     * client" the silent answer for every flow after this one. It is set here and never updated — see
      * [InteractiveFlowSession.initiatingClientId].
      *
      * [uiLocales] are the languages the start request named for the pages, already reduced to the well-formed
@@ -82,8 +85,8 @@ open class InteractiveFlowSessionManager(
      * acting on it to link to.
      */
     suspend fun newSession(
-        purposes: List<InteractiveFlowPurpose>,
-        initiatingPurpose: InteractiveFlowPurpose,
+        flowType: InteractiveFlowType,
+        steps: List<InteractiveFlowStep>,
         initiatingClientId: String?,
         uiLocales: List<String> = emptyList(),
         flow: AuthorizationFlow? = null,
@@ -93,8 +96,8 @@ open class InteractiveFlowSessionManager(
         val now = LocalDateTime.now()
         val startedBy = customSpanTracer.requestSpanReferenceOrNull()
         val entity = InteractiveFlowSessionEntity(
-            purposes = purposes.map(InteractiveFlowPurpose::name).toTypedArray(),
-            initiatingPurpose = initiatingPurpose.name,
+            steps = steps.map(InteractiveFlowStep::name).toTypedArray(),
+            flowType = flowType.name,
             initiatingClientId = initiatingClientId,
             flowId = flow?.id,
             sessionDate = now,
@@ -117,7 +120,7 @@ open class InteractiveFlowSessionManager(
         sessionRepository.save(entity)
         entity.id?.let { customSpanTracer.markFlowSession(it, startedBy = null) }
         flowMetrics.recordStarted(
-            initiatingPurpose.metricName, initiatingClientId, error?.toOutcome() ?: Outcome.Success
+            flowType.metricName, initiatingClientId, error?.toOutcome() ?: Outcome.Success
         )
 
         return sessionMapper.toInteractiveFlowSession(entity)
@@ -177,7 +180,7 @@ open class InteractiveFlowSessionManager(
      * Associate the user that has been authenticated to its [InteractiveFlowSession].
      *
      * [signedUp] records whether the user was created (signed up) during this session, so a later step (e.g.
-     * the MFA-purpose selection) can branch on sign-up vs sign-in.
+     * the MFA-step selection) can branch on sign-up vs sign-in.
      */
     suspend fun setAuthenticatedUserId(
         session: OnGoingInteractiveFlowSession,
@@ -216,70 +219,87 @@ open class InteractiveFlowSessionManager(
     }
 
     /**
-     * Insert [purpose] into the ordered purpose list of the [session] immediately after [afterPurpose],
-     * persist it, and return the updated session. Falls back to appending at the end when [afterPurpose] is
-     * not present (which never happens for the engine's use — the resolving purpose is always in the list).
+     * Insert [step] into the ordered step list of the [session] immediately after [afterStep],
+     * persist it, and return the updated session. Falls back to appending at the end when [afterStep] is
+     * not present (which never happens for the engine's use — the resolving step is always in the list).
      */
-    suspend fun insertPurposeAfter(
+    suspend fun insertStepAfter(
         session: OnGoingInteractiveFlowSession,
-        purpose: InteractiveFlowPurpose,
-        afterPurpose: InteractiveFlowPurpose
+        step: InteractiveFlowStep,
+        afterStep: InteractiveFlowStep
     ): OnGoingInteractiveFlowSession {
-        val afterIndex = session.purposes.indexOf(afterPurpose)
-        val insertAt = if (afterIndex >= 0) afterIndex + 1 else session.purposes.size
-        val purposes = session.purposes.toMutableList().apply { add(insertAt, purpose) }.toList()
-        val updated = sessionRepository.updatePurposes(
+        val afterIndex = session.steps.indexOf(afterStep)
+        val insertAt = if (afterIndex >= 0) afterIndex + 1 else session.steps.size
+        val steps = session.steps.toMutableList().apply { add(insertAt, step) }.toList()
+        val updated = sessionRepository.updateSteps(
             id = session.id,
-            purposes = purposes.map(InteractiveFlowPurpose::name).toTypedArray(),
+            steps = steps.map(InteractiveFlowStep::name).toTypedArray(),
             expectedVersion = session.version
         )
         if (updated == 0) throw interactiveFlowSessionConcurrentModificationExceptionOf(session)
-        return session.copy(purposes = purposes, version = session.version + 1)
+        return session.copy(steps = steps, version = session.version + 1)
     }
 
     /**
-     * Insert [purpose] into the ordered purpose list of the [session] immediately before [beforePurpose],
-     * persist it, and return the updated session. Falls back to prepending it when [beforePurpose] is not
-     * present.
+     * Insert [step] into the ordered step list of the [session] immediately after [afterStep], persist it, and
+     * return the updated session — where [afterStep] is on the session and [step] is not. Otherwise, return
+     * [session] as it is, writing nothing.
      *
-     * The case for it is a gate a step adds at the end-user's request, which must run before the purpose it
-     * stands in front of rather than after whatever the session already carries.
+     * The case for it is a page reached by a link from the page of [afterStep], whose submission records the step
+     * it belongs to: the session carried no such step while the end-user was only looking at it.
      */
-    suspend fun insertPurposeBefore(
+    suspend fun insertStepIfMissingAfter(
         session: OnGoingInteractiveFlowSession,
-        purpose: InteractiveFlowPurpose,
-        beforePurpose: InteractiveFlowPurpose
+        step: InteractiveFlowStep,
+        afterStep: InteractiveFlowStep
     ): OnGoingInteractiveFlowSession {
-        val insertAt = session.purposes.indexOf(beforePurpose).coerceAtLeast(0)
-        val purposes = session.purposes.toMutableList().apply { add(insertAt, purpose) }.toList()
-        val updated = sessionRepository.updatePurposes(
-            id = session.id,
-            purposes = purposes.map(InteractiveFlowPurpose::name).toTypedArray(),
-            expectedVersion = session.version
-        )
-        if (updated == 0) throw interactiveFlowSessionConcurrentModificationExceptionOf(session)
-        return session.copy(purposes = purposes, version = session.version + 1)
+        if (afterStep !in session.steps || step in session.steps) return session
+        return insertStepAfter(session, step, afterStep)
     }
 
     /**
-     * Put [purposes], in the order given, at the head of the ordered purpose list of the [session], persist it in one
+     * Insert [steps], in the order given, into the ordered step list of the [session] immediately before
+     * [beforeStep], persist it in one write, and return the updated session. Falls back to prepending them when
+     * [beforeStep] is not present.
+     *
+     * The case for it is gates a page adds at the end-user's request, which must run before the step they stand in
+     * front of rather than after whatever the session already carries.
+     */
+    suspend fun insertStepsBefore(
+        session: OnGoingInteractiveFlowSession,
+        steps: List<InteractiveFlowStep>,
+        beforeStep: InteractiveFlowStep
+    ): OnGoingInteractiveFlowSession {
+        val insertAt = session.steps.indexOf(beforeStep).coerceAtLeast(0)
+        val updatedSteps = session.steps.toMutableList().apply { addAll(insertAt, steps) }.toList()
+        val updated = sessionRepository.updateSteps(
+            id = session.id,
+            steps = updatedSteps.map(InteractiveFlowStep::name).toTypedArray(),
+            expectedVersion = session.version
+        )
+        if (updated == 0) throw interactiveFlowSessionConcurrentModificationExceptionOf(session)
+        return session.copy(steps = updatedSteps, version = session.version + 1)
+    }
+
+    /**
+     * Put [steps], in the order given, at the head of the ordered step list of the [session], persist it in one
      * write, and return the updated session.
      *
      * The case for it is gates that must run before anything the session already carries, a gate the end-user
-     * asked for included, so that the first of them is the purpose driving the session.
+     * asked for included, so that the first of them is the step driving the session.
      */
-    suspend fun prependPurposes(
+    suspend fun prependSteps(
         session: OnGoingInteractiveFlowSession,
-        purposes: List<InteractiveFlowPurpose>
+        steps: List<InteractiveFlowStep>
     ): OnGoingInteractiveFlowSession {
-        val prepended = purposes + session.purposes
-        val updated = sessionRepository.updatePurposes(
+        val prepended = steps + session.steps
+        val updated = sessionRepository.updateSteps(
             id = session.id,
-            purposes = prepended.map(InteractiveFlowPurpose::name).toTypedArray(),
+            steps = prepended.map(InteractiveFlowStep::name).toTypedArray(),
             expectedVersion = session.version
         )
         if (updated == 0) throw interactiveFlowSessionConcurrentModificationExceptionOf(session)
-        return session.copy(purposes = prepended, version = session.version + 1)
+        return session.copy(steps = prepended, version = session.version + 1)
     }
 
     /**
@@ -318,8 +338,8 @@ open class InteractiveFlowSessionManager(
         }
         return FailedInteractiveFlowSession(
             id = session.id,
-            purposes = session.purposes,
-            initiatingPurpose = session.initiatingPurpose,
+            steps = session.steps,
+            flowType = session.flowType,
             initiatingClientId = session.initiatingClientId,
             uiLocales = session.uiLocales,
             flowId = session.flowId,
@@ -356,8 +376,8 @@ open class InteractiveFlowSessionManager(
         recordEnded(session, cancelDate, FlowMetrics.SessionEnding.CANCELLED)
         return CancelledInteractiveFlowSession(
             id = session.id,
-            purposes = session.purposes,
-            initiatingPurpose = session.initiatingPurpose,
+            steps = session.steps,
+            flowType = session.flowType,
             initiatingClientId = session.initiatingClientId,
             uiLocales = session.uiLocales,
             flowId = session.flowId,
@@ -370,30 +390,53 @@ open class InteractiveFlowSessionManager(
     }
 
     /**
-     * Record [purpose] as completed on the ongoing [session] as the engine hands off to the next purpose,
-     * persist the updated completed-purpose list, and return the still-[OnGoingInteractiveFlowSession].
+     * Record [step] as completed on the ongoing [session] as the engine hands off to the next step,
+     * persist the updated completed-step list, and return the still-[OnGoingInteractiveFlowSession].
      *
      * This is pure progress bookkeeping: it never transitions the session to completed — that is
-     * [markAsCompleted], run by the engine once every purpose has resolved, before the terminal effects are
+     * [markAsCompleted], run by the engine once every step has resolved, before the terminal effects are
      * applied.
      *
-     * Marking an already-completed [purpose] writes nothing and answers [session] as it is. The engine marks
-     * every resolved purpose on every advance, so a write there would be one two requests on the same session
+     * Marking an already-completed [step] writes nothing and answers [session] as it is. The engine marks
+     * every resolved step on every advance, so a write there would be one two requests on the same session
      * always race for, and the one losing it would fail the session over a list neither of them changed.
      */
-    suspend fun markPurposeAsCompleted(
+    suspend fun markStepAsCompleted(
         session: OnGoingInteractiveFlowSession,
-        purpose: InteractiveFlowPurpose
+        step: InteractiveFlowStep
     ): OnGoingInteractiveFlowSession {
-        if (purpose in session.completedPurposes) return session
-        val completedPurposes = session.completedPurposes + purpose
-        val updated = sessionRepository.updateCompletedPurposes(
+        if (step in session.completedSteps) return session
+        val completedSteps = session.completedSteps + step
+        val updated = sessionRepository.updateCompletedSteps(
             id = session.id,
-            completedPurposes = completedPurposes.map(InteractiveFlowPurpose::name).toTypedArray(),
+            completedSteps = completedSteps.map(InteractiveFlowStep::name).toTypedArray(),
             expectedVersion = session.version
         )
         if (updated == 0) throw interactiveFlowSessionConcurrentModificationExceptionOf(session)
-        return session.copy(completedPurposes = completedPurposes, version = session.version + 1)
+        return session.copy(completedSteps = completedSteps, version = session.version + 1)
+    }
+
+    /**
+     * Take [step] out of the steps the ongoing [session] records as completed, persist the updated list, and return
+     * the still-[OnGoingInteractiveFlowSession]. Call it for a [step] the session records as completed.
+     *
+     * The engine walks every step on every advance, so a step it recorded as completed can need its page again: a
+     * claim cleared from a later page leaves the claims step with something to ask. The step the session stands on
+     * is then the one the record names as the first not completed, which is what the session's progress and its
+     * expiry are read from.
+     */
+    suspend fun markStepAsIncomplete(
+        session: OnGoingInteractiveFlowSession,
+        step: InteractiveFlowStep
+    ): OnGoingInteractiveFlowSession {
+        val completedSteps = session.completedSteps - step
+        val updated = sessionRepository.updateCompletedSteps(
+            id = session.id,
+            completedSteps = completedSteps.map(InteractiveFlowStep::name).toTypedArray(),
+            expectedVersion = session.version
+        )
+        if (updated == 0) throw interactiveFlowSessionConcurrentModificationExceptionOf(session)
+        return session.copy(completedSteps = completedSteps, version = session.version + 1)
     }
 
     /**
@@ -412,7 +455,7 @@ open class InteractiveFlowSessionManager(
             else -> return
         }
         flowMetrics.recordEnded(
-            purpose = session.initiatingPurpose.metricName,
+            flowType = session.flowType.metricName,
             clientId = session.initiatingClientId,
             elapsedSeconds = Duration.between(sessionDate, endDate).toNanos().nanosToSeconds(),
             ending = ending,
@@ -424,9 +467,9 @@ open class InteractiveFlowSessionManager(
      * Transition the ongoing [session] to completed: persist the completion date and return the resulting
      * [CompletedInteractiveFlowSession].
      *
-     * Call once every purpose the session carries has resolved (and been marked complete via
-     * [markPurposeAsCompleted]), inside the transaction applying the terminal effects. The concern-specific
-     * completion invariants (e.g. consent / grant for an OAuth2 session) are enforced by the matching purpose's
+     * Call once every step the session carries has resolved (and been marked complete via
+     * [markStepAsCompleted]), inside the transaction applying the terminal effects. The concern-specific
+     * completion invariants (e.g. consent / grant for an OAuth2 session) are enforced by its type handler's
      * terminal effect, committed with this transition.
      */
     suspend fun markAsCompleted(
@@ -446,8 +489,8 @@ open class InteractiveFlowSessionManager(
         if (updated == 0) throw interactiveFlowSessionConcurrentModificationExceptionOf(session)
         return CompletedInteractiveFlowSession(
             id = session.id,
-            purposes = session.purposes,
-            initiatingPurpose = session.initiatingPurpose,
+            steps = session.steps,
+            flowType = session.flowType,
             initiatingClientId = session.initiatingClientId,
             uiLocales = session.uiLocales,
             flowId = session.flowId,
@@ -457,7 +500,7 @@ open class InteractiveFlowSessionManager(
             sessionDate = session.sessionDate,
             userId = userId,
             signedUp = session.signedUp,
-            completedPurposes = session.completedPurposes,
+            completedSteps = session.completedSteps,
             mfaPassedDate = session.mfaPassedDate,
             completeDate = completeDate,
         )
@@ -528,7 +571,13 @@ class FailedVerifyEncodedStateResult(
 ) : VerifyEncodedStateResult()
 
 /**
- * What a purpose is recorded under on a metric's `purpose`.
+ * What a step is recorded under on a span's `step` and a metric's `stalled_step`.
  */
-internal val InteractiveFlowPurpose.metricName: String
+internal val InteractiveFlowStep.metricName: String
+    get() = name.lowercase()
+
+/**
+ * What a type is recorded under on a metric's `flow_type`.
+ */
+internal val InteractiveFlowType.metricName: String
     get() = name.lowercase()

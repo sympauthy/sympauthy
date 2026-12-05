@@ -2,15 +2,15 @@ package com.sympauthy.api.operator.admin.mapper
 
 import com.sympauthy.api.operator.admin.resource.AdminInteractiveFlowSessionDebugInformationResource
 import com.sympauthy.api.operator.admin.resource.AdminInteractiveFlowSessionDetailResource
-import com.sympauthy.api.operator.admin.resource.AdminInteractiveFlowSessionPurposeProgressResource
 import com.sympauthy.api.operator.admin.resource.AdminInteractiveFlowSessionSecurityContextResource
+import com.sympauthy.api.operator.admin.resource.AdminInteractiveFlowSessionStepProgressResource
 import com.sympauthy.api.operator.admin.resource.AdminInteractiveFlowSessionSummaryResource
 import com.sympauthy.business.collection.manager.InteractiveFlowSessionCollectionManager.InteractiveFlowSessionDetail
 import com.sympauthy.business.collection.manager.InteractiveFlowSessionCollectionManager.InteractiveFlowSessionSummary
 import com.sympauthy.business.exception.BusinessException
-import com.sympauthy.business.flow.model.InteractiveFlowPurposeProgress
+import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.flow.model.InteractiveFlowSessionSecurityContext
-import com.sympauthy.business.flow.model.PurposeDebugInformation
+import com.sympauthy.business.flow.model.InteractiveFlowStepProgress
 import com.sympauthy.exception.mapper.LocalizedErrorMapper
 import com.sympauthy.platform.util.wireName
 import jakarta.inject.Inject
@@ -40,8 +40,8 @@ class AdminInteractiveFlowSessionResourceMapper(
     fun toResource(summary: InteractiveFlowSessionSummary) = AdminInteractiveFlowSessionSummaryResource(
         id = summary.id,
         status = summary.status.wireName,
-        initiatingPurpose = summary.initiatingPurpose.wireName,
-        currentPurpose = summary.currentPurpose?.wireName,
+        flowType = summary.flowType.wireName,
+        currentStep = summary.currentStep?.wireName,
         client = summary.initiatingClient?.let(clientMapper::toReferenceResource),
         signedUp = summary.signedUp,
         user = summary.user?.let(userMapper::toResource),
@@ -82,7 +82,7 @@ class AdminInteractiveFlowSessionResourceMapper(
         return AdminInteractiveFlowSessionDetailResource(
             id = detail.id,
             status = detail.status.wireName,
-            initiatingPurpose = detail.initiatingPurpose.wireName,
+            flowType = detail.flowType.wireName,
             client = detail.initiatingClient?.let(clientMapper::toReferenceResource),
             flowId = detail.flowId,
             user = detail.user?.let(userMapper::toResource),
@@ -94,7 +94,8 @@ class AdminInteractiveFlowSessionResourceMapper(
             errorDescriptionId = failure?.descriptionId,
             errorDescription = failure?.description,
             errorValues = detail.errorValues,
-            purposes = detail.purposes.map(::toPurposeProgressResource)
+            debug = detail.debugInformation.map(::toDebugInformationResource),
+            steps = detail.steps.map(::toStepProgressResource)
         )
     }
 
@@ -139,16 +140,16 @@ class AdminInteractiveFlowSessionResourceMapper(
         provenDate = securityContext.provenDate
     )
 
-    private fun toPurposeProgressResource(
-        progress: InteractiveFlowPurposeProgress
-    ) = AdminInteractiveFlowSessionPurposeProgressResource(
-        purpose = progress.purpose.wireName,
+    private fun toStepProgressResource(
+        progress: InteractiveFlowStepProgress
+    ) = AdminInteractiveFlowSessionStepProgressResource(
+        step = progress.step.wireName,
         status = progress.status.wireName,
         debug = progress.debugInformation.map(::toDebugInformationResource)
     )
 
     private fun toDebugInformationResource(
-        information: PurposeDebugInformation
+        information: DebugInformation
     ) = AdminInteractiveFlowSessionDebugInformationResource(
         code = information.code,
         type = information.type.wireName,

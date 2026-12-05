@@ -5,9 +5,9 @@ import com.sympauthy.business.flow.model.CancelledInteractiveFlowSession
 import com.sympauthy.business.flow.model.CompletedInteractiveFlowSession
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowCurrentStep
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.InteractiveFlowStepResult
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.PreparedTerminalEffect
@@ -20,17 +20,17 @@ import jakarta.inject.Inject
 import jakarta.inject.Singleton
 
 /**
- * Advances the purposes of an [InteractiveFlowSession] to the single abstract step the end-user must go
+ * Advances the steps of an [InteractiveFlowSession] to the single abstract page the end-user must go
  * through next.
  *
- * It is the only thing that mutates the session — inserting, completing and failing purposes — while each
- * [InteractiveFlowPurposeHandler] only reads it and describes what its purpose needs. How it walks the
- * purposes, and why completing is one transaction while preparing the terminal effects is not, is
+ * It is the only thing that mutates the session — inserting, completing and failing steps — while each
+ * [InteractiveFlowStepHandler] only reads it and describes what its step needs. How it walks the
+ * steps, and why completing is one transaction while preparing the terminal effects is not, is
  * `docs/design/interactive-flow.md`.
  */
 @Singleton
 open class InteractiveFlowEngine(
-    @Inject private val purposeRegistry: InteractiveFlowPurposeRegistry,
+    @Inject private val handlerRegistry: InteractiveFlowHandlerRegistry,
     @Inject private val sessionManager: InteractiveFlowSessionManager,
     @Inject private val provisionalAccountManager: ProvisionalAccountManager,
     @Inject private val userSecurityContextManager: UserSecurityContextManager,
@@ -38,67 +38,59 @@ open class InteractiveFlowEngine(
 ) {
 
     /**
-     * Advance [session] to the next [InteractiveFlowStep] the end-user must go through, running any insertion
+     * Advance [session] to the next [InteractiveFlowStepPage] the end-user must go through, running any insertion
      * or completion it entails, and return it together with the possibly-transitioned session.
      *
-     * **[InteractiveFlowStep.Complete] is answered to the call that completes the session**, and that call is
+     * **[InteractiveFlowStepPage.Complete] is answered to the call that completes the session**, and that call is
      * the one handing the end-user back. A session that was already completed when passed here is a later
-     * request on it, and its initiating purpose decides what it gets: handed back again, or
-     * [InteractiveFlowStep.AlreadyCompleted] where that purpose
-     * [hands off once][InteractiveFlowPurposeHandler.handsOffOnce]. So a caller asks here once per request,
+     * request on it, and the type it runs decides what it gets: handed back again, or
+     * [InteractiveFlowStepPage.AlreadyCompleted] where that type
+     * [hands off once][InteractiveFlowTypeHandler.handsOffOnce]. So a caller asks here once per request,
      * after the work that may have moved the flow forward, and maps that answer.
      *
-     * A failed session maps to [InteractiveFlowStep.Error] and a cancelled one to [InteractiveFlowStep.Cancel].
+     * A failed session maps to [InteractiveFlowStepPage.Error] and a cancelled one to [InteractiveFlowStepPage.Cancel].
      * No terminal session re-runs any effect.
      */
     suspend fun advance(session: InteractiveFlowSession): InteractiveFlowStepResult = customSpanTracer.advanceFlow {
         when (session) {
-            is FailedInteractiveFlowSession -> InteractiveFlowStepResult(session, InteractiveFlowStep.Error)
+            is FailedInteractiveFlowSession -> InteractiveFlowStepResult(session, InteractiveFlowStepPage.Error)
             is CompletedInteractiveFlowSession -> InteractiveFlowStepResult(session, stepAfterCompletion(session))
-            is CancelledInteractiveFlowSession -> InteractiveFlowStepResult(session, InteractiveFlowStep.Cancel)
+            is CancelledInteractiveFlowSession -> InteractiveFlowStepResult(session, InteractiveFlowStepPage.Cancel)
             is OnGoingInteractiveFlowSession -> advanceOnGoing(session)
         }
     }
 
-    private fun stepAfterCompletion(session: CompletedInteractiveFlowSession): InteractiveFlowStep {
-        return if (purposeRegistry.getForPurpose(session.initiatingPurpose).handsOffOnce) {
-            InteractiveFlowStep.AlreadyCompleted
+    private fun stepAfterCompletion(session: CompletedInteractiveFlowSession): InteractiveFlowStepPage {
+        return if (handlerRegistry.getForFlowType(session.flowType).handsOffOnce) {
+            InteractiveFlowStepPage.AlreadyCompleted
         } else {
-            InteractiveFlowStep.Complete
+            InteractiveFlowStepPage.Complete
         }
     }
 
     /**
-     * Return where [session] stands — the first purpose, in order, whose handler still needs a step, and that
-     * step — or null when every purpose has resolved.
+     * Return where [session] stands — the first step, in order, whose handler still needs its page, and that
+     * page — or null when every step has resolved.
      *
-     * Read-only counterpart of the [advanceOnGoing] walk: it neither records a purpose complete, nor inserts a
+     * Read-only counterpart of the [advanceOnGoing] walk: it neither records a step complete, nor inserts a
      * follow-up, nor completes the session, so a request can read it before its work without advancing the flow.
      */
     suspend fun currentStepOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowCurrentStep? {
-        return session.purposes.firstNotNullOfOrNull { purpose ->
-            purposeRegistry.getForPurpose(purpose).nextStepOrNull(session)
-                ?.let { InteractiveFlowCurrentStep(purpose, it) }
+        return session.steps.firstNotNullOfOrNull { step ->
+            handlerRegistry.getForStep(step).nextPageOrNull(session)
+                ?.let { InteractiveFlowCurrentStep(step, it) }
         }
     }
 
-    /**
-     * Return the purpose currently driving [session], as [currentStepOrNull] answers it, or null when every purpose
-     * has resolved.
-     */
-    suspend fun currentPurposeOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowPurpose? {
-        return currentStepOrNull(session)?.purpose
-    }
-
     private suspend fun advanceOnGoing(session: OnGoingInteractiveFlowSession): InteractiveFlowStepResult {
-        // Walk the purposes in order; the first one that still needs a step yields it. `purposes` is re-read
-        // every iteration so follow-up purposes inserted while resolving are visited too.
+        // Walk the steps in order; the first one that still needs its page yields it. `steps` is re-read
+        // every iteration so follow-up steps inserted while resolving are visited too.
         var current = session
         var index = 0
-        while (index < current.purposes.size) {
-            when (val resolution = resolve(current, current.purposes[index])) {
-                is PurposeResolution.Step -> return InteractiveFlowStepResult(current, resolution.step)
-                is PurposeResolution.Resolved -> current = resolution.session
+        while (index < current.steps.size) {
+            when (val resolution = resolve(current, current.steps[index])) {
+                is StepResolution.Page -> return InteractiveFlowStepResult(resolution.session, resolution.page)
+                is StepResolution.Resolved -> current = resolution.session
             }
             index++
         }
@@ -106,75 +98,85 @@ open class InteractiveFlowEngine(
     }
 
     /**
-     * Ask the handler of [purpose] for the step it still needs in [session], or, once it needs none, mark it
-     * complete and insert the follow-up purposes it declares right after it.
+     * Ask the handler of [step] for the page it still needs in [session], or, once it needs none, mark it
+     * complete and insert the follow-up steps it declares right after it.
      *
-     * Completion is recorded one purpose at a time as the engine hands off, even when a later purpose still yields
-     * a step and the session as a whole is not yet complete.
+     * Completion is recorded one step at a time as the engine hands off, even when a later step still yields
+     * a page and the session as a whole is not yet complete. A step recorded as completed that needs its page
+     * again is taken back out of the record, so the record always names the step the session stands on as its
+     * first step not completed.
      */
     private suspend fun resolve(
         session: OnGoingInteractiveFlowSession,
-        purpose: InteractiveFlowPurpose
-    ): PurposeResolution = customSpanTracer.resolvePurpose(purpose.metricName) {
-        val handler = purposeRegistry.getForPurpose(purpose)
-        val step = handler.nextStepOrNull(session)
-        if (step != null) {
-            PurposeResolution.Step(step)
+        step: InteractiveFlowStep
+    ): StepResolution = customSpanTracer.resolveStep(step.metricName) {
+        val handler = handlerRegistry.getForStep(step)
+        val page = handler.nextPageOrNull(session)
+        if (page != null) {
+            val current = if (step in session.completedSteps) {
+                sessionManager.markStepAsIncomplete(session, step)
+            } else {
+                session
+            }
+            StepResolution.Page(current, page)
         } else {
-            val completed = sessionManager.markPurposeAsCompleted(session, purpose)
-            PurposeResolution.Resolved(insertFollowUpsAfter(completed, purpose, handler))
+            val completed = sessionManager.markStepAsCompleted(session, step)
+            StepResolution.Resolved(insertFollowUpsAfter(completed, step, handler))
         }
     }
 
     /**
-     * What resolving a purpose came to: the [Step] it still needs, or the session it [Resolved] into.
+     * What resolving a step came to: the [Page] it still needs, or the session it [Resolved] into.
      */
-    private sealed interface PurposeResolution {
-        class Step(val step: InteractiveFlowStep) : PurposeResolution
-        class Resolved(val session: OnGoingInteractiveFlowSession) : PurposeResolution
+    private sealed interface StepResolution {
+        class Page(val session: OnGoingInteractiveFlowSession, val page: InteractiveFlowStepPage) : StepResolution
+        class Resolved(val session: OnGoingInteractiveFlowSession) : StepResolution
     }
 
     /**
-     * Insert the follow-up purposes [handler] declares for [session] — that are not already present —
-     * immediately after the just-resolved [afterPurpose], in declared order, persisting each, and return the
+     * Insert the follow-up steps [handler] declares for [session] — that are not already present —
+     * immediately after the just-resolved [afterStep], in declared order, persisting each, and return the
      * possibly-grown session. Why right after it rather than at the end is `docs/design/interactive-flow.md`.
      */
     private suspend fun insertFollowUpsAfter(
         session: OnGoingInteractiveFlowSession,
-        afterPurpose: InteractiveFlowPurpose,
-        handler: InteractiveFlowPurposeHandler
+        afterStep: InteractiveFlowStep,
+        handler: InteractiveFlowStepHandler
     ): OnGoingInteractiveFlowSession {
         var current = session
-        var previous = afterPurpose
-        for (purpose in handler.followUpPurposes(current)) {
-            if (purpose !in current.purposes) {
-                current = sessionManager.insertPurposeAfter(current, purpose, previous)
+        var previous = afterStep
+        for (step in handler.followUpSteps(current)) {
+            if (step !in current.steps) {
+                current = sessionManager.insertStepAfter(current, step, previous)
             }
-            // Advance the anchor to `purpose` whether or not it was inserted, so several follow-ups keep their
-            // declared order after the resolving purpose — a later new follow-up lands after an already-present
-            // earlier sibling, not back at the resolving purpose.
-            previous = purpose
+            // Advance the anchor to `step` whether or not it was inserted, so several follow-ups keep their
+            // declared order after the resolving step — a later new follow-up lands after an already-present
+            // earlier sibling, not back at the resolving step.
+            previous = step
         }
         return current
     }
 
     /**
-     * Every purpose has resolved and been marked complete: prepare each purpose's terminal effect, then commit
-     * the completion, or fail the session on a terminal effect that refused it.
+     * Every step has resolved and been marked complete: prepare each step's terminal effect, then the
+     * type's, then commit the completion, or fail the session on a terminal effect that refused it.
      *
      * The effects are prepared before the completion transaction opens, for the reason
      * `docs/design/interactive-flow.md` gives, so a refusal comes before anything is written and the session
-     * is failed in a transaction of its own.
+     * is failed in a transaction of its own. The type's comes last, both prepared and applied, so what completing
+     * does for whoever started the session is decided and written over every step's writes.
      */
     private suspend fun complete(session: OnGoingInteractiveFlowSession): InteractiveFlowStepResult {
+        val preparers = session.steps.map { handlerRegistry.getForStep(it)::prepareTerminalEffect } +
+                handlerRegistry.getForFlowType(session.flowType)::prepareTerminalEffect
         val effects = mutableListOf<PreparedTerminalEffect.Apply>()
-        for (purpose in session.purposes) {
-            when (val effect = purposeRegistry.getForPurpose(purpose).prepareTerminalEffect(session)) {
+        for (prepare in preparers) {
+            when (val effect = prepare(session)) {
                 is PreparedTerminalEffect.Apply -> effects.add(effect)
                 PreparedTerminalEffect.None -> Unit
                 is PreparedTerminalEffect.Fail -> return InteractiveFlowStepResult(
                     sessionManager.markAsFailedIfNotRecoverable(session, effect.error),
-                    InteractiveFlowStep.Error
+                    InteractiveFlowStepPage.Error
                 )
             }
         }
@@ -185,12 +187,12 @@ open class InteractiveFlowEngine(
         // that can violate a unique index is kept out of a transaction whose rollback would answer a
         // person whose sign-in succeeded with a failure. It fails quietly for the same reason.
         userSecurityContextManager.fold(completed)
-        return InteractiveFlowStepResult(completed, InteractiveFlowStep.Complete)
+        return InteractiveFlowStepResult(completed, InteractiveFlowStepPage.Complete)
     }
 
     /**
      * Promote whatever the session signed up, transition it to completed, and apply each of the [effects]
-     * prepared for its purposes in order — all in one transaction.
+     * prepared for its steps and its type in order — all in one transaction.
      *
      * The transaction is what makes "the account exists" and "the flow succeeded" the same fact. Without it,
      * a process dying between the two leaves rows owned by an account that will never be promoted — and the

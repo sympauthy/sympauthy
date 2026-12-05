@@ -1,0 +1,35 @@
+CREATE TABLE interactive_flow_session_type_oauth2_authorize
+(
+    session_id                uuid NOT NULL,
+
+    client_id                 text,
+    redirect_uri              text,
+    requested_scopes          text[],
+    state                     text,
+    nonce                     text,
+    code_challenge            text,
+    code_challenge_method     text,
+
+    requested_id_token_claims text[]    NOT NULL DEFAULT '{}',
+    requested_userinfo_claims text[]    NOT NULL DEFAULT '{}',
+
+    invitation_id             uuid,
+
+    request_error             text,
+
+    authentication_date       timestamp,
+    password_id               uuid,
+
+    consented_scopes          text[],
+    consented_at              timestamp,
+    consented_by              text,
+
+    granted_scopes            text[],
+    granted_at                timestamp,
+    granted_by                text,
+
+    PRIMARY KEY (session_id),
+    FOREIGN KEY (session_id) REFERENCES interactive_flow_sessions (id)
+);
+
+CREATE INDEX interactive_flow_session_type_oauth2_authorize__state ON interactive_flow_session_type_oauth2_authorize (state);

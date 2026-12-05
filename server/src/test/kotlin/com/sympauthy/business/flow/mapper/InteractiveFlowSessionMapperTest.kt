@@ -5,11 +5,12 @@ import com.sympauthy.business.flow.model.CancelledInteractiveFlowSession
 import com.sympauthy.business.flow.model.CompletedInteractiveFlowSession
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowHandBack
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
 import com.sympauthy.business.flow.model.InteractiveFlowRedirectType
 import com.sympauthy.business.flow.model.InteractiveFlowSessionStatus
+import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.data.model.InteractiveFlowSessionEntity
+import com.sympauthy.data.model.flow.InteractiveFlowSessionEntity
 import io.micronaut.http.HttpStatus.INTERNAL_SERVER_ERROR
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
@@ -136,6 +137,7 @@ class InteractiveFlowSessionMapperTest {
             userId = userId,
             mfaPassedDate = mfaPassedDate,
             version = 7,
+            flowType = InteractiveFlowType.LINK_PROVIDER.name,
         )
 
         val session = mapper.toInteractiveFlowSession(entity)
@@ -143,7 +145,8 @@ class InteractiveFlowSessionMapperTest {
         assertTrue(session is OnGoingInteractiveFlowSession)
         session as OnGoingInteractiveFlowSession
         assertEquals(id, session.id)
-        assertEquals(listOf(InteractiveFlowPurpose.OAUTH2_AUTHORIZE), session.purposes)
+        assertEquals(listOf(InteractiveFlowStep.SIGN_IN), session.steps)
+        assertEquals(InteractiveFlowType.LINK_PROVIDER, session.flowType)
         assertEquals(userId, session.userId)
         assertEquals(mfaPassedDate, session.mfaPassedDate)
         assertEquals(7L, session.version)
@@ -231,8 +234,8 @@ class InteractiveFlowSessionMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSession - throws when a purpose is unknown`() {
-        val entity = entity(rawPurposes = arrayOf("UNKNOWN"))
+    fun `toInteractiveFlowSession - throws when a step is unknown`() {
+        val entity = entity(rawSteps = arrayOf("UNKNOWN"))
 
         val exception = assertThrows<BusinessException> {
             mapper.toInteractiveFlowSession(entity)
@@ -242,8 +245,8 @@ class InteractiveFlowSessionMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSession - throws when a completed purpose is unknown`() {
-        val entity = entity(completedPurposes = arrayOf("UNKNOWN"))
+    fun `toInteractiveFlowSession - throws when a completed step is unknown`() {
+        val entity = entity(completedSteps = arrayOf("UNKNOWN"))
 
         val exception = assertThrows<BusinessException> {
             mapper.toInteractiveFlowSession(entity)
@@ -372,7 +375,7 @@ class InteractiveFlowSessionMapperTest {
         val entity = entity(
             userId = userId,
             expirationDate = LocalDateTime.now().minusMinutes(1),
-            completedPurposes = arrayOf(InteractiveFlowPurpose.CONFIRM.name)
+            completedSteps = arrayOf(InteractiveFlowStep.CONFIRM.name)
         )
 
         val session = mapper.toInteractiveFlowSessionAs(entity, InteractiveFlowSessionStatus.EXPIRED)
@@ -380,7 +383,7 @@ class InteractiveFlowSessionMapperTest {
         assertTrue(session is OnGoingInteractiveFlowSession)
         session as OnGoingInteractiveFlowSession
         assertEquals(userId, session.userId)
-        assertEquals(listOf(InteractiveFlowPurpose.CONFIRM), session.completedPurposes)
+        assertEquals(listOf(InteractiveFlowStep.CONFIRM), session.completedSteps)
     }
 
     @Test
@@ -399,30 +402,108 @@ class InteractiveFlowSessionMapperTest {
     }
 
     @Test
-    fun `toCompletedPurposes - Reads the column whatever the status of the session`() {
+    fun `toInteractiveFlowSession - Carries the flow type and the steps whatever the status of the session`() {
+        val steps = arrayOf(InteractiveFlowStep.CONFIRM.name, InteractiveFlowStep.MFA_ENROLLMENT.name)
+        val flowType = InteractiveFlowType.MFA_ENROLLMENT.name
+        val sessions = listOf(
+            entity(rawSteps = steps, flowType = flowType),
+            entity(
+                rawSteps = steps,
+                flowType = flowType,
+                userId = UUID.randomUUID(),
+                completeDate = LocalDateTime.now(),
+                redirectUri = "https://client.example.com/account",
+                redirectType = InteractiveFlowRedirectType.PLAIN.name
+            ),
+            entity(
+                rawSteps = steps,
+                flowType = flowType,
+                cancelDate = LocalDateTime.now(),
+                redirectUri = "https://client.example.com/account",
+                redirectType = InteractiveFlowRedirectType.PLAIN.name
+            ),
+            entity(rawSteps = steps, flowType = flowType, errorDate = LocalDateTime.now(), errorDetailsId = "e"),
+            entity(rawSteps = steps, flowType = flowType, expirationDate = LocalDateTime.now().minusMinutes(1))
+        ).map(mapper::toInteractiveFlowSession)
+
+        sessions.forEach { session ->
+            assertEquals(InteractiveFlowType.MFA_ENROLLMENT, session.flowType, session::class.simpleName)
+            assertEquals(
+                listOf(InteractiveFlowStep.CONFIRM, InteractiveFlowStep.MFA_ENROLLMENT),
+                session.steps,
+                session::class.simpleName
+            )
+        }
+    }
+
+    @Test
+    fun `toInteractiveFlowSession - throws when the flow type is unknown`() {
+        val entity = entity(flowType = "NOT_A_FLOW_TYPE")
+
+        val exception = assertThrows<BusinessException> {
+            mapper.toInteractiveFlowSession(entity)
+        }
+        assertEquals("mapper.interactive_flow_session.invalid_property", exception.detailsId)
+        assertEquals("flowType", exception.values["property"])
+    }
+
+    @Test
+    fun `toFlowType - Reads the column whatever the status of the session`() {
         val entity = entity(
-            completedPurposes = arrayOf(InteractiveFlowPurpose.CONFIRM.name),
+            flowType = InteractiveFlowType.LINK_PROVIDER.name,
             errorDate = LocalDateTime.now().minusMinutes(1),
             errorDetailsId = "some.error"
         )
 
-        assertEquals(listOf(InteractiveFlowPurpose.CONFIRM), mapper.toCompletedPurposes(entity))
+        assertEquals(InteractiveFlowType.LINK_PROVIDER, mapper.toFlowType(entity))
     }
 
     @Test
-    fun `toCompletedPurposes - Throws when a completed purpose is unknown`() {
-        val entity = entity(completedPurposes = arrayOf("NOT_A_PURPOSE"))
+    fun `toSteps - Reads the column whatever the status of the session`() {
+        val entity = entity(
+            rawSteps = arrayOf(InteractiveFlowStep.SIGN_UP.name, InteractiveFlowStep.CLAIMS.name),
+            cancelDate = LocalDateTime.now().minusMinutes(1)
+        )
 
-        val exception = assertThrows<BusinessException> { mapper.toCompletedPurposes(entity) }
+        assertEquals(listOf(InteractiveFlowStep.SIGN_UP, InteractiveFlowStep.CLAIMS), mapper.toSteps(entity))
+    }
+
+    @Test
+    fun `toSteps - Throws when a step is unknown`() {
+        val entity = entity(rawSteps = arrayOf("NOT_A_STEP"))
+
+        val exception = assertThrows<BusinessException> { mapper.toSteps(entity) }
+
+        assertEquals("mapper.interactive_flow_session.invalid_property", exception.detailsId)
+        assertEquals("steps", exception.values["property"])
+    }
+
+    @Test
+    fun `toCompletedSteps - Reads the column whatever the status of the session`() {
+        val entity = entity(
+            completedSteps = arrayOf(InteractiveFlowStep.CONFIRM.name),
+            errorDate = LocalDateTime.now().minusMinutes(1),
+            errorDetailsId = "some.error"
+        )
+
+        assertEquals(listOf(InteractiveFlowStep.CONFIRM), mapper.toCompletedSteps(entity))
+    }
+
+    @Test
+    fun `toCompletedSteps - Throws when a completed step is unknown`() {
+        val entity = entity(completedSteps = arrayOf("NOT_A_STEP"))
+
+        val exception = assertThrows<BusinessException> { mapper.toCompletedSteps(entity) }
 
         assertEquals("mapper.interactive_flow_session.invalid_property", exception.detailsId)
     }
 
     private fun entity(
         id: UUID? = UUID.randomUUID(),
-        rawPurposes: Array<String>? = null,
-        completedPurposes: Array<String> = emptyArray(),
-        purpose: InteractiveFlowPurpose = InteractiveFlowPurpose.OAUTH2_AUTHORIZE,
+        rawSteps: Array<String>? = null,
+        completedSteps: Array<String> = emptyArray(),
+        step: InteractiveFlowStep = InteractiveFlowStep.SIGN_IN,
+        flowType: String = InteractiveFlowType.OAUTH2_AUTHORIZE.name,
         flowId: String? = "flow",
         initiatingClientId: String? = null,
         sessionDate: LocalDateTime = LocalDateTime.now().minusMinutes(2),
@@ -443,10 +524,10 @@ class InteractiveFlowSessionMapperTest {
     ): InteractiveFlowSessionEntity {
         return InteractiveFlowSessionEntity(
             version = version,
-            purposes = rawPurposes ?: arrayOf(purpose.name),
-            initiatingPurpose = purpose.name,
+            steps = rawSteps ?: arrayOf(step.name),
+            flowType = flowType,
             initiatingClientId = initiatingClientId,
-            completedPurposes = completedPurposes,
+            completedSteps = completedSteps,
             sessionDate = sessionDate,
             flowId = flowId,
             expirationDate = expirationDate,

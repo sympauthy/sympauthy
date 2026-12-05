@@ -3,9 +3,9 @@ package com.sympauthy.api.util
 import com.sympauthy.api.errorhandler.LocalizedExceptionHandler
 import com.sympauthy.api.exception.LocalizedHttpException
 import com.sympauthy.api.exception.httpExceptionOf
-import com.sympauthy.api.mapper.InteractiveFlowStepUriMapper
+import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.business.exception.BusinessException
-import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionManager
+import com.sympauthy.business.flow.manager.AuthorizationFlowManager
 import com.sympauthy.business.flow.manager.FailedVerifyEncodedStateResult
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
@@ -16,7 +16,7 @@ import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.model.InteractiveFlowSession
-import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.InteractiveFlowStepResult
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.interactiveFlowSessionAlreadyCompletedExceptionOf
@@ -49,28 +49,28 @@ import java.net.URI
 @Singleton
 class InteractiveAuthFlowSessionControllerUtil(
     @Inject private val sessionManager: InteractiveFlowSessionManager,
-    @Inject private val interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager,
+    @Inject private val authorizationFlowManager: AuthorizationFlowManager,
     @Inject private val engine: InteractiveFlowEngine,
-    @Inject private val stepUriMapper: InteractiveFlowStepUriMapper,
+    @Inject private val pageUriMapper: InteractiveFlowStepPageUriMapper,
     @Inject private val userSecurityContextManager: UserSecurityContextManager,
     @Inject private val customSpanTracer: CustomSpanTracer,
     @Inject private val exceptionHandler: LocalizedExceptionHandler
 ) {
 
     /**
-     * Resolve the current [InteractiveFlowStep] of the [session] (running any completion transition), then map
+     * Resolve the current [InteractiveFlowStepPage] of the [session] (running any completion transition), then map
      * it to the [URI] where the end-user must be redirected within the [flow].
      */
     private suspend fun redirectToCurrentStep(
         session: InteractiveFlowSession,
         flow: InteractiveFlow
     ): URI {
-        val (steppedSession, step) = advance(session)
-        return stepUriMapper.toRedirectUri(steppedSession, flow, step)
+        val (steppedSession, page) = advance(session)
+        return pageUriMapper.toRedirectUri(steppedSession, flow, page)
     }
 
     /**
-     * Resolve the current [InteractiveFlowStep] of the [session], running any completion transition.
+     * Resolve the current [InteractiveFlowStepPage] of the [session], running any completion transition.
      *
      * A [LocalizedException] moving the flow forward is handled as one thrown by the work before it, because
      * completing the session is the last part of that work: a promotion finding an identifier taken fails the
@@ -94,7 +94,7 @@ class InteractiveAuthFlowSessionControllerUtil(
         run: suspend (OnGoingInteractiveFlowSession, InteractiveFlow) -> Resource
     ): Resource {
         val session = fetchSessionAndObserveRequest(state, observedRequest)
-        val flow = interactiveAuthFlowSessionManager.findById(session.flowId)
+        val flow = authorizationFlowManager.findInteractiveFlowById(session.flowId)
         val onGoingSession = (session as? OnGoingInteractiveFlowSession) ?: throw httpExceptionOf(
             status = HttpStatus.BAD_REQUEST,
             detailsId = "ctrl.flow.not_ongoing",
@@ -146,12 +146,12 @@ class InteractiveAuthFlowSessionControllerUtil(
         val onGoingSession = session as? OnGoingInteractiveFlowSession
 
         val flow = try {
-            interactiveAuthFlowSessionManager.findById(session.flowId)
+            authorizationFlowManager.findInteractiveFlowById(session.flowId)
         } catch (_: BusinessException) {
             // Redirect to the error page of the default flow since the information on the exact flow is missing.
-            val redirectUri = stepUriMapper.getErrorUri(
+            val redirectUri = pageUriMapper.getErrorUri(
                 session = session,
-                flow = interactiveAuthFlowSessionManager.getDefaultInteractiveFlow(),
+                flow = authorizationFlowManager.getDefaultInteractiveFlow(),
             )
             return mapRedirectUriToResource(redirectUri)
         }
@@ -180,9 +180,9 @@ class InteractiveAuthFlowSessionControllerUtil(
     }
 
     /**
-     * What [fetchOnGoingSessionThenRunAndRedirect] does, for a [run] whose work branches on the purpose currently
+     * What [fetchOnGoingSessionThenRunAndRedirect] does, for a [run] whose work branches on the step currently
      * driving the session: it is handed where the session stands, read once before it and without advancing
-     * anything, or null where every purpose has resolved.
+     * anything, or null where every step has resolved.
      *
      * A failure reading it is handled as one [run] threw.
      */
@@ -226,12 +226,12 @@ class InteractiveAuthFlowSessionControllerUtil(
     ): FlowResource {
         val session = fetchSessionAndObserveRequest(state, observedRequest)
         val flow = try {
-            interactiveAuthFlowSessionManager.findById(session.flowId)
+            authorizationFlowManager.findInteractiveFlowById(session.flowId)
         } catch (_: BusinessException) {
             // Redirect to the error page of the default flow since the information on the exact flow is missing.
-            val redirectUri = stepUriMapper.getErrorUri(
+            val redirectUri = pageUriMapper.getErrorUri(
                 session = session,
-                flow = interactiveAuthFlowSessionManager.getDefaultInteractiveFlow(),
+                flow = authorizationFlowManager.getDefaultInteractiveFlow(),
             )
             return mapRedirectUriToResource(redirectUri)
         }
@@ -284,12 +284,12 @@ class InteractiveAuthFlowSessionControllerUtil(
         val session = fetchSessionAndObserveRequest(state, observedRequest)
 
         val flow = try {
-            interactiveAuthFlowSessionManager.findById(session.flowId)
+            authorizationFlowManager.findInteractiveFlowById(session.flowId)
         } catch (_: BusinessException) {
             // Redirect to the error page of the default flow since the information on the exact flow is missing.
-            val redirectUri = stepUriMapper.getErrorUri(
+            val redirectUri = pageUriMapper.getErrorUri(
                 session = session,
-                flow = interactiveAuthFlowSessionManager.getDefaultInteractiveFlow(),
+                flow = authorizationFlowManager.getDefaultInteractiveFlow(),
             )
             return mapRedirectUriToResource(redirectUri)
         }
@@ -316,9 +316,9 @@ class InteractiveAuthFlowSessionControllerUtil(
     }
 
     /**
-     * What [fetchOnGoingSessionThenUpdateAndRedirect] does, for an [update] whose work branches on the purpose
+     * What [fetchOnGoingSessionThenUpdateAndRedirect] does, for an [update] whose work branches on the step
      * currently driving the session: it is handed where the session stands, read once before it and without
-     * advancing anything, or null where every purpose has resolved.
+     * advancing anything, or null where every step has resolved.
      *
      * A failure reading it is handled as one [update] threw.
      */
@@ -357,12 +357,12 @@ class InteractiveAuthFlowSessionControllerUtil(
         val session = fetchSessionAndObserveRequest(state, observedRequest)
 
         val flow = try {
-            interactiveAuthFlowSessionManager.findById(session.flowId)
+            authorizationFlowManager.findInteractiveFlowById(session.flowId)
         } catch (_: BusinessException) {
             // Redirect to the error page of the default flow since the information on the exact flow is missing.
-            val redirectUri = stepUriMapper.getErrorUri(
+            val redirectUri = pageUriMapper.getErrorUri(
                 session = session,
-                flow = interactiveAuthFlowSessionManager.getDefaultInteractiveFlow(),
+                flow = authorizationFlowManager.getDefaultInteractiveFlow(),
             )
             return mapRedirectUriToResource(redirectUri)
         }
@@ -425,16 +425,16 @@ class InteractiveAuthFlowSessionControllerUtil(
         var resolvedSession = session
         val flow = if (session is OnGoingInteractiveFlowSession) {
             try {
-                interactiveAuthFlowSessionManager.findById(session.flowId)
+                authorizationFlowManager.findInteractiveFlowById(session.flowId)
             } catch (e: BusinessException) {
                 resolvedSession = handleException(session, e)
                 null
             }
         } else null
 
-        val (steppedSession, step) = advance(resolvedSession)
+        val (steppedSession, page) = advance(resolvedSession)
         return when {
-            step == InteractiveFlowStep.AlreadyCompleted ->
+            page == InteractiveFlowStepPage.AlreadyCompleted ->
                 mapFailureToResource(interactiveFlowSessionAlreadyCompletedExceptionOf(), steppedSession)
 
             steppedSession is FailedInteractiveFlowSession -> mapFailureToResource(
@@ -447,8 +447,8 @@ class InteractiveAuthFlowSessionControllerUtil(
             )
 
             else -> {
-                val redirectFlow = flow ?: interactiveAuthFlowSessionManager.findById(steppedSession.flowId)
-                mapRedirectUriToResource(stepUriMapper.toRedirectUri(steppedSession, redirectFlow, step))
+                val redirectFlow = flow ?: authorizationFlowManager.findInteractiveFlowById(steppedSession.flowId)
+                mapRedirectUriToResource(pageUriMapper.toRedirectUri(steppedSession, redirectFlow, page))
             }
         }
     }
@@ -470,7 +470,7 @@ class InteractiveAuthFlowSessionControllerUtil(
 
     /**
      * Resolve the session associated to the [state], end it as cancelled where it is still running, and return
-     * the [URI] the end-user leaving it is sent to — where [InteractiveFlowStepUriMapper.getLeaveUriOrNull] sends
+     * the [URI] the end-user leaving it is sent to — where [InteractiveFlowStepPageUriMapper.getLeaveUriOrNull] sends
      * them from where the session now stands.
      *
      * A session already over keeps its outcome, and the end-user is only sent away. One that offers no way out —
@@ -488,9 +488,9 @@ class InteractiveAuthFlowSessionControllerUtil(
     ): URI {
         val session = when (val verifyResult = verifyStateAndObserveRequest(state, observedRequest)) {
             is SuccessVerifyEncodedStateResult -> verifyResult.session
-            is FailedVerifyEncodedStateResult -> return stepUriMapper.getErrorUri(
+            is FailedVerifyEncodedStateResult -> return pageUriMapper.getErrorUri(
                 state = state.orEmpty(),
-                flow = interactiveAuthFlowSessionManager.getDefaultInteractiveFlow()
+                flow = authorizationFlowManager.getDefaultInteractiveFlow()
             )
         }
 
@@ -502,18 +502,18 @@ class InteractiveAuthFlowSessionControllerUtil(
             }
         } else session
 
-        stepUriMapper.getLeaveUriOrNull(leftSession)?.let { return it }
+        pageUriMapper.getLeaveUriOrNull(leftSession)?.let { return it }
         val flow = try {
-            interactiveAuthFlowSessionManager.findById(leftSession.flowId)
+            authorizationFlowManager.findInteractiveFlowById(leftSession.flowId)
         } catch (_: BusinessException) {
-            interactiveAuthFlowSessionManager.getDefaultInteractiveFlow()
+            authorizationFlowManager.getDefaultInteractiveFlow()
         }
         // A link that cannot leave changes nothing: a running session is shown the step it stands on, and never
         // advanced into its completion.
         return when (leftSession) {
             is OnGoingInteractiveFlowSession -> engine.currentStepOrNull(leftSession)
-                ?.let { stepUriMapper.toRedirectUri(leftSession, flow, it.step) }
-                ?: stepUriMapper.getErrorUri(leftSession, flow)
+                ?.let { pageUriMapper.toRedirectUri(leftSession, flow, it.page) }
+                ?: pageUriMapper.getErrorUri(leftSession, flow)
             else -> redirectToCurrentStep(leftSession, flow)
         }
     }

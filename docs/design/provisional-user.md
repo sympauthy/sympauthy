@@ -48,8 +48,8 @@ configured identifier claim rather than each one in turn, is
 committed rows only. Two sign-ups may therefore hold one email address
 at the same time, and neither blocks the other, which is what stops an abandoned flow squatting an
 address until the cleaner runs. The check runs again inside the promotion, and the first flow to
-complete wins; the second fails non-recoverably, because at that point every purpose has resolved
-and no step is left to retry.
+complete wins; the second fails non-recoverably, because at that point every step has settled
+and no page is left to retry.
 
 **What makes the first of them the only one is a lock over the values themselves.** The promotion
 names every identifier value and every provider subject it is about to make committed as a
@@ -76,7 +76,7 @@ each other, which is the thing the provisional row exists to avoid, and it would
 in transactions that already hold one.
 
 **The loser of one of these races is answered where it can still act on it.** A promotion that finds
-a value or a subject taken fails non-recoverably: every purpose has resolved, and no step is left
+a value or a subject taken fails non-recoverably: every step has settled, and no page is left
 for the person to retry. A writer that loses earlier in a flow still has one, and is answered
 recoverably where going through that step again reaches the outcome the person came for. Which
 failure each of them raises is written at the writer.
@@ -102,7 +102,7 @@ race over and takes no key, and the rest of the transaction then takes the accou
 is promoted, and its claims are rows it owns, which a read by that id sees while it is still
 provisional — so the decision can be taken first. The consent and the consumed invitation attach to
 the account, so they are written after the promotion, inside. [The interactive
-flow](interactive-flow.md#the-engine) owns that split for every purpose.
+flow](interactive-flow.md#the-engine) owns that split for every step and every type.
 
 **An invitation is consumed at completion rather than at sign-up**, for the same reason the
 promotion is there. An invitation is spent on an account that comes to exist, so an abandoned

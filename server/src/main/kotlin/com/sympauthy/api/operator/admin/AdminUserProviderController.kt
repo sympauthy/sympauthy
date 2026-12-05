@@ -2,7 +2,7 @@ package com.sympauthy.api.operator.admin
 
 import com.sympauthy.api.ADMIN_SURFACE
 import com.sympauthy.api.filter.ObservedRequestFilter.Companion.OBSERVED_REQUEST
-import com.sympauthy.api.mapper.InteractiveFlowStepUriMapper
+import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.operator.admin.mapper.AdminCollectionCapabilitiesResourceMapper
 import com.sympauthy.api.operator.admin.mapper.AdminUserProviderResourceMapper
 import com.sympauthy.api.operator.admin.resource.AdminCollectionCapabilitiesResource
@@ -29,9 +29,9 @@ import com.sympauthy.api.util.orNotFound
 import com.sympauthy.business.client.manager.ClientManager
 import com.sympauthy.business.client.manager.ClientRedirectUriManager
 import com.sympauthy.business.collection.manager.UserProviderCollectionManager
-import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionManager
-import com.sympauthy.business.flow.link.manager.InteractiveFlowSessionLinkProviderManager
+import com.sympauthy.business.flow.manager.AuthorizationFlowManager
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
+import com.sympauthy.business.flow.type.linkprovider.manager.LinkProviderInteractiveFlowTypeManager
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import com.sympauthy.business.provider.manager.ProviderManager
 import com.sympauthy.business.scope.model.AdminScopeId
@@ -60,13 +60,13 @@ class AdminUserProviderController(
     @Inject private val userManager: UserManager,
     @Inject private val providerClaimsManager: ProviderClaimsManager,
     @Inject private val userProviderCollectionManager: UserProviderCollectionManager,
-    @Inject private val interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager,
+    @Inject private val authorizationFlowManager: AuthorizationFlowManager,
     @Inject private val clientRedirectUriManager: ClientRedirectUriManager,
     @Inject private val clientManager: ClientManager,
     @Inject private val providerManager: ProviderManager,
-    @Inject private val linkProviderManager: InteractiveFlowSessionLinkProviderManager,
+    @Inject private val linkProviderManager: LinkProviderInteractiveFlowTypeManager,
     @Inject private val engine: InteractiveFlowEngine,
-    @Inject private val stepUriMapper: InteractiveFlowStepUriMapper,
+    @Inject private val pageUriMapper: InteractiveFlowStepPageUriMapper,
     @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil,
     @Inject private val userProviderMapper: AdminUserProviderResourceMapper,
     @Inject private val capabilitiesMapper: AdminCollectionCapabilitiesResourceMapper,
@@ -244,7 +244,7 @@ class AdminUserProviderController(
         val returnUri = clientRedirectUriManager.parseRequestedReturnUri(client, resource.returnUri)
 
         // Admin-initiated: pass a null client id so the confirmation shows "an administrator".
-        val flow = interactiveAuthFlowSessionManager.getDefaultInteractiveFlow()
+        val flow = authorizationFlowManager.getDefaultInteractiveFlow()
         val session = linkProviderManager.startLinkProviderSession(
             user = user,
             providerId = providerId,
@@ -256,8 +256,8 @@ class AdminUserProviderController(
         interactiveAuthFlowSessionControllerUtil.observeStartedSession(session, observedRequest)
 
         // The resulting redirect URI already carries the signed state as a query parameter.
-        val (steppedSession, step) = engine.advance(session)
-        val redirectUri = stepUriMapper.toRedirectUri(steppedSession, flow, step)
+        val (steppedSession, page) = engine.advance(session)
+        val redirectUri = pageUriMapper.toRedirectUri(steppedSession, flow, page)
         return AdminUserProviderLinkResource(
             redirectUrl = redirectUri.toString()
         )

@@ -157,9 +157,19 @@ spanning two injects the other rather than reaching into its repository.
 package in the word the design documents use for it — `grant`, `claim`, `securitycontext` — and
 split one a sentence can only describe with *and*.
 
-**A concept's subpackage holds a part of it**: a purpose of the flow, a way a scope is granted, a
-step several purposes share. It holds a `manager` and a `model` package of its own, as
-`business.flow.auth` does.
+**A concept's subpackage holds a part of it**: a type or a step of the flow, a way a scope is
+granted, a part several steps share. It holds a `manager` and a `model` package of its own, as
+`business.flow.step.passwordreset` does.
+
+**The flow gives each type a package under `business.flow.type` and each step one under
+`business.flow.step`.** A type's holds its handler, its manager and its record where it keeps one; a
+step's the same, and the component applying a credential where it takes one. What several steps
+share without being any one of them is a part of its own under `business.flow`, and the engine stays
+in `business.flow`'s own packages.
+
+**A type and a step have one manager each, `<Type>InteractiveFlowTypeManager` or
+`<Step>InteractiveFlowStepManager`, and it alone reads and writes the record.** Another step needing
+that record asks the owner's manager for it, never the repository.
 
 **A mapper sits in the `mapper` package of the concept whose model it builds**, beside that model
 rather than beside the entity it reads.

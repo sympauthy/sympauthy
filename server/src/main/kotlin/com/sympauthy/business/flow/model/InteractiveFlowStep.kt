@@ -1,122 +1,161 @@
 package com.sympauthy.business.flow.model
 
-import com.sympauthy.business.validationcode.model.ValidationCodeMedia
-import java.util.UUID
+import com.sympauthy.business.flow.step.confirm.model.InteractiveFlowSessionStepConfirm
+import com.sympauthy.business.flow.step.linkprovider.model.InteractiveFlowSessionStepLinkProvider
+import com.sympauthy.business.flow.step.passwordreset.model.InteractiveFlowSessionStepPasswordReset
+import com.sympauthy.business.flow.step.reauthentication.model.InteractiveFlowSessionStepReauthentication
 
 /**
- * The abstract, transport-agnostic step an interactive flow session must present next.
+ * A step an [InteractiveFlowSession] goes through: one page the end-user is sent to on the way to what the
+ * [InteractiveFlowType] the session runs is for.
  *
- * A step is produced by the session's [InteractiveFlowPurpose] handler purely from the session state; it never
- * carries a URI. Mapping a step to a concrete redirect URL — or to another transport later — happens at
- * the API boundary, so the business engine stays free of any transport concern.
+ * A session carries an ordered list of steps; each value selects the handler that tells the engine whether the step
+ * still needs its page ([InteractiveFlowStepPage]) and the writes it makes on completion, where it makes any. Which
+ * role a step plays in a session — a gate in front of another, a follow-up right after another — is
+ * `docs/design/interactive-flow.md`.
  */
-sealed interface InteractiveFlowStep {
+enum class InteractiveFlowStep {
     /**
-     * The end-user must authenticate (sign in) to identify itself — as the account [userId] names where it is
-     * not null, offered only that account's own methods, and as any account otherwise.
+     * A gate the signed-in end-user must clear before the rest of the session runs: they must explicitly approve an
+     * action a client (or an administrator) initiated on their behalf, on the confirm page
+     * ([InteractiveFlowStepPage.Confirm]). Put first in the session of a type started on their behalf (e.g.
+     * [InteractiveFlowType.MFA_ENROLLMENT]). What is being confirmed is described by the session's attached confirm
+     * record ([InteractiveFlowSessionStepConfirm]).
+     */
+    CONFIRM,
+
+    /**
+     * The end-user must sign in, on the sign-in page ([InteractiveFlowStepPage.SignIn]). Settled once the session
+     * holds an account, however it came to hold it: a password signed in or signed up with, a provider's callback
+     * that found an account or created one, a password reset's code, a re-authentication's proof.
      *
-     * [signUpAllowed] and [passwordResetAllowed] say whether the purpose presenting the step lets the end-user
-     * leave it to sign up or to reset a password. Whether the page then offers either also depends on the
-     * client and the flow, which the API boundary reads.
+     * Its follow-up is the second factor the account it settled calls for ([MFA_CHALLENGE] or [MFA_ENROLLMENT]),
+     * inserted right after it.
      */
-    data class SignIn(
-        val userId: UUID?,
-        val signUpAllowed: Boolean,
-        val passwordResetAllowed: Boolean
-    ) : InteractiveFlowStep
+    SIGN_IN,
 
     /**
-     * The end-user must register (sign up) a new account.
+     * The end-user must sign up, on the sign-up page ([InteractiveFlowStepPage.SignUp]) — the sign-in page where the
+     * configured flow declares no sign-up page. Settled as [SIGN_IN] is, once the session holds an account, so an
+     * end-user signing in to an existing account settles it too.
+     *
+     * Its follow-up is the second factor the account it settled calls for, as [SIGN_IN]'s is.
      */
-    data object SignUp : InteractiveFlowStep
+    SIGN_UP,
 
     /**
-     * The end-user must explicitly approve (confirm) an action a client initiated on their behalf before the
-     * flow proceeds. The confirmation page describes the action and the initiating party from the session's
-     * attached confirm record.
+     * The end-user must give the claims the audience of the client still lacks, on the claims page
+     * ([InteractiveFlowStepPage.CollectClaims]). Settled once every identifier claim and every claim the audience
+     * requires within the scopes consented holds a value, and every claim the invitation proposes is answered.
+     *
+     * It acts on nothing while the session's account still has to pass its second factor, since the page shows and
+     * changes the values the account holds.
      */
-    data object Confirm : InteractiveFlowStep
+    CLAIMS,
 
     /**
-     * The end-user must authorize with the specific third-party identity provider [providerId] — used to link
-     * that provider to the session's fixed user. Unlike [SignIn], which presents a choice of methods, this
-     * drives the browser straight to the target provider's authorization endpoint.
+     * The end-user must validate the claims to validate, on the claim validation page
+     * ([InteractiveFlowStepPage.ValidateClaims]), one media at a time. Settled once no claim holding a value waits to
+     * be validated. Right after [CLAIMS], so a value changed there is the one this validates.
+     *
+     * It acts on nothing while the session's account still has to pass its second factor, as [CLAIMS] does.
      */
-    data class AuthorizeProvider(val providerId: String) : InteractiveFlowStep
+    CLAIMS_VALIDATION,
 
     /**
-     * The end-user must choose which multi-factor authentication method to enroll (and may skip when the
-     * enrollment is optional). The selection page auto-redirects to the method's enrollment step when there is
-     * a single method to enroll and no skip is offered.
+     * The end-user must pick the multi-factor authentication method to enroll, or skip the enrollment where it is
+     * optional, on the enrollment selection page ([InteractiveFlowStepPage.MfaSelectionForEnrollment]). Inserted
+     * right after [SIGN_IN] or [SIGN_UP] where the account signed up in this session or the deployment requires one,
+     * or started by an [InteractiveFlowType.MFA_ENROLLMENT] type.
+     *
+     * Settled once a method's step follows it, or the enrollment is skipped. Where there is nothing to pick between,
+     * it presents no page and its follow-up is the one method's step ([TOTP_ENROLLMENT]).
      */
-    data object MfaSelectionForEnrollment : InteractiveFlowStep
+    MFA_ENROLLMENT,
 
     /**
-     * The end-user must choose which enrolled multi-factor authentication method to challenge. The selection
-     * page auto-redirects to the method's challenge step when a single method is enrolled.
+     * The end-user must enroll a TOTP authenticator, on the TOTP enrollment page
+     * ([InteractiveFlowStepPage.MfaTotpEnroll]). Settled once the enrollment is confirmed, which passes the session's
+     * second factor. Put right after [MFA_ENROLLMENT] as its follow-up, or when the end-user confirms a TOTP
+     * enrollment from the selection page.
      */
-    data object MfaSelectionForChallenge : InteractiveFlowStep
+    TOTP_ENROLLMENT,
 
     /**
-     * The end-user must enroll a TOTP authenticator.
+     * The end-user must pick the enrolled multi-factor authentication method to answer, on the challenge selection
+     * page ([InteractiveFlowStepPage.MfaSelectionForChallenge]). Inserted right after the step that established an
+     * enrolled account ([SIGN_IN], [SIGN_UP] or [REAUTHENTICATION]).
+     *
+     * Settled once a method's step follows it. Where there is nothing to pick between, it presents no page and its
+     * follow-up is the one method's step ([TOTP_CHALLENGE]).
      */
-    data object MfaTotpEnroll : InteractiveFlowStep
+    MFA_CHALLENGE,
 
     /**
-     * The end-user must complete a TOTP challenge.
+     * The end-user must answer a TOTP challenge, on the TOTP challenge page
+     * ([InteractiveFlowStepPage.MfaTotpChallenge]). Settled once a code is accepted, which passes the session's second
+     * factor. Put right after [MFA_CHALLENGE] as its follow-up, or when the end-user answers a TOTP challenge from the
+     * selection page.
      */
-    data object MfaTotpChallenge : InteractiveFlowStep
+    TOTP_CHALLENGE,
 
     /**
-     * The end-user must provide the claims required to continue the flow.
+     * A gate that makes the end-user prove they control the account its re-authentication record
+     * ([InteractiveFlowSessionStepReauthentication]) names, before a sensitive step proceeds. It shares the sign-in
+     * page ([InteractiveFlowStepPage.SignIn]), which names the account to prove on it.
+     *
+     * It applies a credential with **prove, never establish another** semantics: the authenticated credential must
+     * resolve to the named account (fail on mismatch). Where the session already has that account as its
+     * [OnGoingInteractiveFlowSession.userId], it is left as it is; where the session has no user yet, proving the
+     * account is what signs it in, and nothing else can. Only the credentials the account already has are offered
+     * (password if set, providers already linked to it). When the account is MFA-enrolled, a fresh [MFA_CHALLENGE] is
+     * inserted right after it so re-authentication is at least as strong as the account's own login.
+     *
+     * Put in front of the sensitive step it guards, on a session that may or may not have a user yet.
      */
-    data object CollectClaims : InteractiveFlowStep
+    REAUTHENTICATION,
 
     /**
-     * The end-user must validate a claim through the given [media], or through any available media if
-     * [media] is null.
+     * Link a third-party identity provider to the end-user's account, fixed as the session's
+     * [OnGoingInteractiveFlowSession.userId] by the time this step runs. Its page is the target provider's own
+     * authorization page ([InteractiveFlowStepPage.AuthorizeProvider]), which no configured flow declares — the
+     * provider's id, and the only subject it may link where there is one, are stored on the session's attached link
+     * record ([InteractiveFlowSessionStepLinkProvider]) — and on the provider callback the resolved subject is linked
+     * to that user, subject to hard-fail conflict checks (the subject, or an identifier claim, already owned by another
+     * account).
+     *
+     * Always gated by a [REAUTHENTICATION] step: linking a provider mints a durable login credential, so the
+     * browser must prove it genuinely owns the account before the link commits. It is started by an
+     * [InteractiveFlowType.LINK_PROVIDER] type, driven behind a [CONFIRM] gate, or stands as a gate in front of the
+     * steps of another type. Where its record binds a subject, only that identity is linked.
      */
-    data class ValidateClaims(val media: ValidationCodeMedia?) : InteractiveFlowStep
+    LINK_PROVIDER,
 
     /**
-     * The end-user must enter the code sent to reset the password of whichever account holds the identifier
-     * they typed. The step is the same whether or not an account does, and whether or not a code went to it.
+     * The end-user asks to reset a password they forgot rather than sign in with it, on the reset page
+     * ([InteractiveFlowStepPage.ResetPassword]) the sign-in page links to. Settled once an identifier is submitted,
+     * which puts it, then [PASSWORD_RESET_VALIDATION] and [PASSWORD_RESET_CHOICE], in front of the step the sign-in
+     * page is serving ([SIGN_IN], or [SIGN_UP] where the sign-in page serves an invitation's sign-up): a gate the
+     * end-user's request adds, rather than something the session or the configuration implies.
+     *
+     * The three share the session's attached password reset record ([InteractiveFlowSessionStepPasswordReset]).
      */
-    data object ResetPasswordValidate : InteractiveFlowStep
+    PASSWORD_RESET,
 
     /**
-     * The end-user, whose account a reset code proved, must choose its new password.
+     * The end-user types the code sent to the proven email address of the account holding the identifier they asked
+     * a reset for, on the reset code page ([InteractiveFlowStepPage.ResetPasswordValidate]). The code establishes
+     * [OnGoingInteractiveFlowSession.userId] as a password sign-in does, so the session then continues as after one,
+     * a second factor included. Settled once a code proves the account, and on a session whose user is established
+     * otherwise, by a sign-in before any code was proven.
      */
-    data object ResetPasswordChoose : InteractiveFlowStep
+    PASSWORD_RESET_VALIDATION,
 
     /**
-     * The flow has failed; the end-user must be presented with the error.
+     * The end-user chooses the new password of the account a reset code proved, on the new password page
+     * ([InteractiveFlowStepPage.ResetPasswordChoose]). Settled once one is chosen, or where no code proved the
+     * session's account. The new password replaces the account's others, and the grants they opened are revoked,
+     * only once the session completes.
      */
-    data object Error : InteractiveFlowStep
-
-    /**
-     * Terminal step: the flow has completed and the end-user must be handed back to the flow's initiator.
-     */
-    data object Complete : InteractiveFlowStep
-
-    /**
-     * Terminal step: the flow has already completed, its initiator hands the end-user back once, and that
-     * hand-off went to the request that completed it. The end-user must be told the flow is over, which
-     * [interactiveFlowSessionAlreadyCompletedExceptionOf] names.
-     */
-    data object AlreadyCompleted : InteractiveFlowStep
-
-    /**
-     * Terminal step: the end-user cancelled the flow and must be handed back to the flow's initiator on the
-     * cancellation redirect (e.g. the OAuth2 `error=access_denied` response, or a caller-provided cancel URL).
-     */
-    data object Cancel : InteractiveFlowStep
+    PASSWORD_RESET_CHOICE
 }
-
-/**
- * The sign-in any account may go through, from which the end-user may sign up or reset a password.
- *
- * Declared outside [InteractiveFlowStep.SignIn] rather than on a companion, so that `InteractiveFlowStep.SignIn`
- * names the type alone: a step compared to it does not compile, where it would otherwise never match.
- */
-val SIGN_IN_ANY_ACCOUNT = InteractiveFlowStep.SignIn(userId = null, signUpAllowed = true, passwordResetAllowed = true)

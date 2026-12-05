@@ -3,12 +3,14 @@ package com.sympauthy.business.flow.model
 import com.sympauthy.business.exception.BusinessException
 
 /**
- * A purpose's terminal effect as its handler prepared it, by
- * [com.sympauthy.business.flow.manager.InteractiveFlowPurposeHandler.prepareTerminalEffect] once every purpose of
- * a session has resolved.
+ * A step's or a flow's terminal effect as its handler prepared it, by
+ * [com.sympauthy.business.flow.manager.InteractiveFlowStepHandler.prepareTerminalEffect] or
+ * [com.sympauthy.business.flow.manager.InteractiveFlowTypeHandler.prepareTerminalEffect], once every step of a
+ * session has resolved.
  *
- * The effect is the purpose's own concern-specific work (e.g. the OAuth2 purpose granting scopes and recording
- * consent); marking the purpose complete and completing the session is the engine's job, not the handler's.
+ * The effect is the handler's own concern-specific work (e.g. a password reset applying the password chosen, an
+ * authorization granting scopes and recording consent); marking a step complete and completing the session is
+ * the engine's job, not the handler's.
  */
 sealed interface PreparedTerminalEffect {
 
@@ -24,7 +26,7 @@ sealed interface PreparedTerminalEffect {
     }
 
     /**
-     * The purpose has no terminal effect, and the flow completes without one.
+     * The step or the flow has no terminal effect, and the session completes without one.
      */
     data object None : PreparedTerminalEffect
 

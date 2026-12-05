@@ -9,10 +9,10 @@ import jakarta.inject.Singleton
 /**
  * The interactive flow sessions started, how long each took to end and how, and the ones that expired.
  *
- * `purpose` is the purpose a session was started for, and `client_id` the client it was started for where it
- * was started for a client the configuration declares. A session that expired has no duration of its own,
- * since it would be the expiry every time: it is counted once collected, under the first purpose it had not
- * finished, which is where its person stopped.
+ * `flow_type` is the type of flow a session runs, and `client_id` the client it was started for where it was
+ * started for a client the configuration declares. A session that expired has no duration of its own, since it
+ * would be the expiry every time: it is counted once collected, under the first step it had not finished, which
+ * is where its person stopped.
  */
 @Singleton
 class FlowMetrics(
@@ -38,14 +38,14 @@ class FlowMetrics(
         .build()
 
     /**
-     * Record a session started for [purpose], for the client [clientId] names, which ended its start as
+     * Record a session started to run [flowType], for the client [clientId] names, which ended its start as
      * [outcome]: a refusal is a session that was failed as it was created, or a request refused before one was.
      */
-    fun recordStarted(purpose: String, clientId: String?, outcome: Outcome) {
+    fun recordStarted(flowType: String, clientId: String?, outcome: Outcome) {
         started.add(
             1,
             Attributes.builder()
-                .put(PURPOSE, purpose)
+                .put(FLOW_TYPE, flowType)
                 .putIfNotNull(CLIENT_ID, clientId)
                 .putOutcome(outcome)
                 .build()
@@ -53,11 +53,11 @@ class FlowMetrics(
     }
 
     /**
-     * Record a session started for [purpose], for the client [clientId] names, that ended as [ending] after
+     * Record a session started to run [flowType], for the client [clientId] names, that ended as [ending] after
      * [elapsedSeconds], failed with the error code [errorType] if it failed.
      */
     fun recordEnded(
-        purpose: String,
+        flowType: String,
         clientId: String?,
         elapsedSeconds: Double,
         ending: SessionEnding,
@@ -66,7 +66,7 @@ class FlowMetrics(
         duration.record(
             elapsedSeconds,
             Attributes.builder()
-                .put(PURPOSE, purpose)
+                .put(FLOW_TYPE, flowType)
                 .putIfNotNull(CLIENT_ID, clientId)
                 .put(OUTCOME, ending.value)
                 .putIfNotNull(ERROR_TYPE, errorType)
@@ -75,15 +75,15 @@ class FlowMetrics(
     }
 
     /**
-     * Record a session started for [purpose], for the client [clientId] names, that expired before finishing
-     * [stalledPurpose].
+     * Record a session started to run [flowType], for the client [clientId] names, that expired before finishing
+     * [stalledStep].
      */
-    fun recordExpired(purpose: String, stalledPurpose: String?, clientId: String?) {
+    fun recordExpired(flowType: String, stalledStep: String?, clientId: String?) {
         expired.add(
             1,
             Attributes.builder()
-                .put(PURPOSE, purpose)
-                .putIfNotNull(STALLED_PURPOSE, stalledPurpose)
+                .put(FLOW_TYPE, flowType)
+                .putIfNotNull(STALLED_STEP, stalledStep)
                 .putIfNotNull(CLIENT_ID, clientId)
                 .build()
         )
@@ -105,8 +105,8 @@ class FlowMetrics(
 
         private const val INSTRUMENTATION_SCOPE = "com.sympauthy.flow"
 
-        private val PURPOSE = AttributeKey.stringKey("purpose")
-        private val STALLED_PURPOSE = AttributeKey.stringKey("stalled_purpose")
+        private val FLOW_TYPE = AttributeKey.stringKey("flow_type")
+        private val STALLED_STEP = AttributeKey.stringKey("stalled_step")
 
         /**
          * From a person whose sign-in the browser completed alone to one reading their mail for a code.
