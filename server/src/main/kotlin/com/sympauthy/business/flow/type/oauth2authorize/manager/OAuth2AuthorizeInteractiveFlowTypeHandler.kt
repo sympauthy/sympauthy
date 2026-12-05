@@ -13,7 +13,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.PreparedTerminalEffect
-import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
+import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.grant.manager.GrantManager
 import com.sympauthy.business.invitation.manager.InvitationManager
 import com.sympauthy.business.password.manager.PasswordManager
@@ -38,7 +38,7 @@ import java.util.UUID
  */
 @Singleton
 class OAuth2AuthorizeInteractiveFlowTypeHandler(
-    @Inject private val oauth2Manager: InteractiveFlowSessionOAuth2Manager,
+    @Inject private val authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager,
     @Inject private val collectedClaimManager: CollectedClaimManager,
     @Inject private val scopeGrantingManager: UserScopeGrantingManager,
     @Inject private val consentManager: ConsentManager,
@@ -96,14 +96,14 @@ class OAuth2AuthorizeInteractiveFlowTypeHandler(
      * A session running another type has no such record, and the fetch refuses to go looking for one. A
      * request that failed validation has a record whose client and redirect URI were never known — the row is
      * written anyway, so the session can carry the error that explains itself — and
-     * [InteractiveFlowSessionOAuth2] admits neither as null, so reading it back is an internal failure. That
+     * [InteractiveFlowSessionTypeOAuth2Authorize] admits neither as null, so reading it back is an internal failure. That
      * session is the one an operator opens this endpoint for, so it answers with the codes unset; what went
      * wrong is on the session's own error keys, which is where they would look for it.
      */
-    private suspend fun readOAuth2OrNull(session: InteractiveFlowSession): InteractiveFlowSessionOAuth2? {
+    private suspend fun readOAuth2OrNull(session: InteractiveFlowSession): InteractiveFlowSessionTypeOAuth2Authorize? {
         if (session.flowType != InteractiveFlowType.OAUTH2_AUTHORIZE) return null
         return try {
-            oauth2Manager.fetchOAuth2OrNull(session)
+            authorizationManager.fetchOAuth2OrNull(session)
         } catch (_: BusinessException) {
             null
         }
@@ -128,8 +128,8 @@ class OAuth2AuthorizeInteractiveFlowTypeHandler(
             ?: throw internalBusinessExceptionOf("flow.authorization_flow.complete.missing_user")
         // The audience is resolved once here and threaded downward: the granting pipeline and the consent
         // recorded after it both answer for it, and neither resolves it again.
-        val oauth2 = oauth2Manager.fetchOAuth2(session)
-        val audience = oauth2Manager.getAudience(oauth2)
+        val oauth2 = authorizationManager.fetchOAuth2(session)
+        val audience = authorizationManager.getAudience(oauth2)
         val audienceClaims = collectedClaimManager.findByUserIdAndAudience(userId, audience.id)
 
         // Grant only grantable scopes through the granting pipeline
@@ -188,7 +188,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandler(
         // The account was promoted, and the session completed, before any terminal effect is applied, so it is
         // read as a committed one.
         val user = userManager.findById(userId)
-        val oauth2 = oauth2Manager.setGrantedScopes(
+        val oauth2 = authorizationManager.setGrantedScopes(
             session = session,
             grantedScopes = grantScopesResult.grantedScopes,
             grantedBy = grantScopesResult.grantedBy

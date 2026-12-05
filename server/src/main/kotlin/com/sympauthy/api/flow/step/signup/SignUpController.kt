@@ -22,8 +22,8 @@ import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.acceptsAnyUser
 import com.sympauthy.business.flow.model.establishingStepOrNull
-import com.sympauthy.business.flow.step.signup.manager.InteractiveFlowSessionSignUpManager
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
+import com.sympauthy.business.flow.step.signup.manager.SignUpInteractiveFlowStepManager
+import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.password.model.NormalizedPassword
 import com.sympauthy.business.securitycontext.model.ObservedRequest
@@ -47,9 +47,9 @@ import java.util.Locale
 @Controller("$FLOW_SURFACE/sign-up")
 class SignUpController(
     @Inject private val claimManager: ClaimManager,
-    @Inject private val signUpManager: InteractiveFlowSessionSignUpManager,
+    @Inject private val signUpManager: SignUpInteractiveFlowStepManager,
     @Inject private val passwordManager: PasswordManager,
-    @Inject private val interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager,
+    @Inject private val authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager,
     @Inject private val pageUriMapper: InteractiveFlowStepPageUriMapper,
     @Inject private val collectedClaimUpdateMapper: CollectedClaimUpdateMapper,
     @Inject private val collectableClaimResourceMapper: CollectableClaimResourceMapper,
@@ -107,7 +107,7 @@ class SignUpController(
         if (!session.acceptsAnyUser) {
             return false
         }
-        return interactiveAuthFlowSessionManager.isSignUpAllowed(session)
+        return authorizationManager.isSignUpAllowed(session)
     }
 
     private suspend fun buildSignUpConfiguration(
@@ -122,7 +122,7 @@ class SignUpController(
                 identifierClaims = collectableClaimResourceMapper.toResources(
                     claims = identifierClaims,
                     locale = locale,
-                    lockedClaims = interactiveAuthFlowSessionManager.listLockedClaims(session, identifierClaims)
+                    lockedClaims = authorizationManager.listLockedClaims(session, identifierClaims)
                 ),
                 passwordRules = passwordRuleMapper.toResources(passwordManager.getPasswordRules())
             )
@@ -191,7 +191,7 @@ class SignUpController(
                 // A session that can no longer take an account is answered by the sign-up's own no-op, so a
                 // repeated post is not refused over a lock that only holds the account it already created.
                 val lockedClaims = if (session.acceptsAnyUser) {
-                    interactiveAuthFlowSessionManager.listLockedClaims(session, claimManager.listIdentifierClaims())
+                    authorizationManager.listLockedClaims(session, claimManager.listIdentifierClaims())
                 } else {
                     emptyList()
                 }

@@ -19,7 +19,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.InteractiveFlowStepResult
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.interactiveFlowSessionAlreadyCompletedExceptionOf
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
+import com.sympauthy.business.flow.manager.AuthorizationFlowManager
 import com.sympauthy.business.securitycontext.manager.UserSecurityContextManager
 import com.sympauthy.business.securitycontext.model.ObservedRequest
 import com.sympauthy.business.user.model.User
@@ -49,7 +49,7 @@ import java.net.URI
 @Singleton
 class InteractiveAuthFlowSessionControllerUtil(
     @Inject private val sessionManager: InteractiveFlowSessionManager,
-    @Inject private val interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager,
+    @Inject private val authorizationFlowManager: AuthorizationFlowManager,
     @Inject private val engine: InteractiveFlowEngine,
     @Inject private val pageUriMapper: InteractiveFlowStepPageUriMapper,
     @Inject private val userSecurityContextManager: UserSecurityContextManager,
@@ -94,7 +94,7 @@ class InteractiveAuthFlowSessionControllerUtil(
         run: suspend (OnGoingInteractiveFlowSession, InteractiveFlow) -> Resource
     ): Resource {
         val session = fetchSessionAndObserveRequest(state, observedRequest)
-        val flow = interactiveAuthFlowSessionManager.findById(session.flowId)
+        val flow = authorizationFlowManager.findInteractiveFlowById(session.flowId)
         val onGoingSession = (session as? OnGoingInteractiveFlowSession) ?: throw httpExceptionOf(
             status = HttpStatus.BAD_REQUEST,
             detailsId = "ctrl.flow.not_ongoing",
@@ -146,12 +146,12 @@ class InteractiveAuthFlowSessionControllerUtil(
         val onGoingSession = session as? OnGoingInteractiveFlowSession
 
         val flow = try {
-            interactiveAuthFlowSessionManager.findById(session.flowId)
+            authorizationFlowManager.findInteractiveFlowById(session.flowId)
         } catch (_: BusinessException) {
             // Redirect to the error page of the default flow since the information on the exact flow is missing.
             val redirectUri = pageUriMapper.getErrorUri(
                 session = session,
-                flow = interactiveAuthFlowSessionManager.getDefaultInteractiveFlow(),
+                flow = authorizationFlowManager.getDefaultInteractiveFlow(),
             )
             return mapRedirectUriToResource(redirectUri)
         }
@@ -226,12 +226,12 @@ class InteractiveAuthFlowSessionControllerUtil(
     ): FlowResource {
         val session = fetchSessionAndObserveRequest(state, observedRequest)
         val flow = try {
-            interactiveAuthFlowSessionManager.findById(session.flowId)
+            authorizationFlowManager.findInteractiveFlowById(session.flowId)
         } catch (_: BusinessException) {
             // Redirect to the error page of the default flow since the information on the exact flow is missing.
             val redirectUri = pageUriMapper.getErrorUri(
                 session = session,
-                flow = interactiveAuthFlowSessionManager.getDefaultInteractiveFlow(),
+                flow = authorizationFlowManager.getDefaultInteractiveFlow(),
             )
             return mapRedirectUriToResource(redirectUri)
         }
@@ -284,12 +284,12 @@ class InteractiveAuthFlowSessionControllerUtil(
         val session = fetchSessionAndObserveRequest(state, observedRequest)
 
         val flow = try {
-            interactiveAuthFlowSessionManager.findById(session.flowId)
+            authorizationFlowManager.findInteractiveFlowById(session.flowId)
         } catch (_: BusinessException) {
             // Redirect to the error page of the default flow since the information on the exact flow is missing.
             val redirectUri = pageUriMapper.getErrorUri(
                 session = session,
-                flow = interactiveAuthFlowSessionManager.getDefaultInteractiveFlow(),
+                flow = authorizationFlowManager.getDefaultInteractiveFlow(),
             )
             return mapRedirectUriToResource(redirectUri)
         }
@@ -357,12 +357,12 @@ class InteractiveAuthFlowSessionControllerUtil(
         val session = fetchSessionAndObserveRequest(state, observedRequest)
 
         val flow = try {
-            interactiveAuthFlowSessionManager.findById(session.flowId)
+            authorizationFlowManager.findInteractiveFlowById(session.flowId)
         } catch (_: BusinessException) {
             // Redirect to the error page of the default flow since the information on the exact flow is missing.
             val redirectUri = pageUriMapper.getErrorUri(
                 session = session,
-                flow = interactiveAuthFlowSessionManager.getDefaultInteractiveFlow(),
+                flow = authorizationFlowManager.getDefaultInteractiveFlow(),
             )
             return mapRedirectUriToResource(redirectUri)
         }
@@ -425,7 +425,7 @@ class InteractiveAuthFlowSessionControllerUtil(
         var resolvedSession = session
         val flow = if (session is OnGoingInteractiveFlowSession) {
             try {
-                interactiveAuthFlowSessionManager.findById(session.flowId)
+                authorizationFlowManager.findInteractiveFlowById(session.flowId)
             } catch (e: BusinessException) {
                 resolvedSession = handleException(session, e)
                 null
@@ -447,7 +447,7 @@ class InteractiveAuthFlowSessionControllerUtil(
             )
 
             else -> {
-                val redirectFlow = flow ?: interactiveAuthFlowSessionManager.findById(steppedSession.flowId)
+                val redirectFlow = flow ?: authorizationFlowManager.findInteractiveFlowById(steppedSession.flowId)
                 mapRedirectUriToResource(pageUriMapper.toRedirectUri(steppedSession, redirectFlow, page))
             }
         }
@@ -490,7 +490,7 @@ class InteractiveAuthFlowSessionControllerUtil(
             is SuccessVerifyEncodedStateResult -> verifyResult.session
             is FailedVerifyEncodedStateResult -> return pageUriMapper.getErrorUri(
                 state = state.orEmpty(),
-                flow = interactiveAuthFlowSessionManager.getDefaultInteractiveFlow()
+                flow = authorizationFlowManager.getDefaultInteractiveFlow()
             )
         }
 
@@ -504,9 +504,9 @@ class InteractiveAuthFlowSessionControllerUtil(
 
         pageUriMapper.getLeaveUriOrNull(leftSession)?.let { return it }
         val flow = try {
-            interactiveAuthFlowSessionManager.findById(leftSession.flowId)
+            authorizationFlowManager.findInteractiveFlowById(leftSession.flowId)
         } catch (_: BusinessException) {
-            interactiveAuthFlowSessionManager.getDefaultInteractiveFlow()
+            authorizationFlowManager.getDefaultInteractiveFlow()
         }
         // A link that cannot leave changes nothing: a running session is shown the step it stands on, and never
         // advanced into its completion.

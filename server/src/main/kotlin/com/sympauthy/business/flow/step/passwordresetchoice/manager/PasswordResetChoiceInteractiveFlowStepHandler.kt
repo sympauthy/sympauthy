@@ -8,8 +8,8 @@ import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.PreparedTerminalEffect
-import com.sympauthy.business.flow.step.passwordreset.manager.InteractiveFlowSessionPasswordResetManager
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
+import com.sympauthy.business.flow.step.passwordreset.manager.PasswordResetInteractiveFlowStepManager
+import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.grant.manager.GrantManager
 import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.password.manager.PasswordResetMessageSender
@@ -27,9 +27,9 @@ import java.time.LocalDateTime
  */
 @Singleton
 class PasswordResetChoiceInteractiveFlowStepHandler(
-    @Inject private val passwordResetManager: InteractiveFlowSessionPasswordResetManager,
+    @Inject private val passwordResetManager: PasswordResetInteractiveFlowStepManager,
     @Inject private val collectedClaimManager: CollectedClaimManager,
-    @Inject private val oauth2Manager: InteractiveFlowSessionOAuth2Manager,
+    @Inject private val authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager,
     @Inject private val passwordManager: PasswordManager,
     @Inject private val grantManager: GrantManager,
     @Inject private val userManager: UserManager,
@@ -83,7 +83,7 @@ class PasswordResetChoiceInteractiveFlowStepHandler(
         val changedAt = LocalDateTime.now()
         return PreparedTerminalEffect.Apply {
             val replacement = passwordManager.replacePasswords(user, newPassword)
-            oauth2Manager.setPasswordId(session, replacement.passwordId)
+            authorizationManager.setPasswordId(session, replacement.passwordId)
             grantManager.revokeGrantsByPasswords(user.id, replacement.replacedPasswordIds, changedAt)
             address?.let { messageSender.sendPasswordChanged(it, changedAt) }
         }

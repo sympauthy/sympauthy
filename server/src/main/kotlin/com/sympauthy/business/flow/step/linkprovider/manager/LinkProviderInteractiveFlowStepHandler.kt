@@ -26,7 +26,7 @@ import jakarta.inject.Singleton
  */
 @Singleton
 class LinkProviderInteractiveFlowStepHandler(
-    @Inject private val linkProviderManager: InteractiveFlowSessionLinkProviderManager,
+    @Inject private val linkProviderManager: LinkProviderInteractiveFlowStepManager,
     @Inject private val providerClaimsManager: ProviderClaimsManager,
     @Inject private val providerManager: InteractiveFlowSessionProviderManager,
 ) : InteractiveFlowStepHandler {

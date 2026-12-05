@@ -13,7 +13,7 @@ import com.sympauthy.business.flow.model.CompletedInteractiveFlowSession
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
+import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.user.model.User
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
@@ -39,7 +39,7 @@ class ConsentAwareCollectedClaimManager(
     @Inject private val claimManager: ClaimManager,
     @Inject private val consentAwareClaimManager: ConsentAwareClaimManager,
     @Inject private val collectedClaimManager: CollectedClaimManager,
-    @Inject private val oauth2Manager: InteractiveFlowSessionOAuth2Manager,
+    @Inject private val authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager,
     @Inject private val claimAclManager: ClaimAclManager
 ) {
 
@@ -157,21 +157,21 @@ class ConsentAwareCollectedClaimManager(
             is FailedInteractiveFlowSession, is CancelledInteractiveFlowSession -> emptyList()
             is OnGoingInteractiveFlowSession -> {
                 val userId = session.userId ?: return emptyList()
-                val oauth2 = oauth2Manager.fetchOAuth2(session)
+                val oauth2 = authorizationManager.fetchOAuth2(session)
                 val consentedScopes = oauth2.consentedScopes ?: return emptyList()
                 findByUserIdAndCollectedInFlow(
                     userId = userId,
-                    client = oauth2Manager.getClient(oauth2),
+                    client = authorizationManager.getClient(oauth2),
                     consentedScopes = consentedScopes
                 )
             }
 
             is CompletedInteractiveFlowSession -> {
-                val oauth2 = oauth2Manager.fetchOAuth2(session)
+                val oauth2 = authorizationManager.fetchOAuth2(session)
                 val consentedScopes = oauth2.consentedScopes ?: return emptyList()
                 findByUserIdAndCollectedInFlow(
                     userId = session.userId,
-                    client = oauth2Manager.getClient(oauth2),
+                    client = authorizationManager.getClient(oauth2),
                     consentedScopes = consentedScopes
                 )
             }

@@ -32,7 +32,7 @@ import jakarta.inject.Singleton
  */
 @Singleton
 class ReauthenticationInteractiveFlowStepHandler(
-    @Inject private val reauthenticationManager: InteractiveFlowSessionReauthenticationManager,
+    @Inject private val reauthenticationManager: ReauthenticationInteractiveFlowStepManager,
     @Inject private val uncheckedMfaConfig: MfaConfig,
     @Inject private val totpManager: TotpManager,
     @Inject private val sessionManager: InteractiveFlowSessionManager,

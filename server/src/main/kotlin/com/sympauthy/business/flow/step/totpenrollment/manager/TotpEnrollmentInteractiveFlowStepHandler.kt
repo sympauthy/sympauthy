@@ -14,7 +14,7 @@ import jakarta.inject.Singleton
  * on the TOTP enrollment page ([InteractiveFlowStepPage.MfaTotpEnroll]).
  *
  * The step is settled once the session's second factor is passed, which confirming the enrollment does, through
- * [InteractiveFlowSessionTotpEnrollmentManager]. It has no terminal effect.
+ * [TotpEnrollmentInteractiveFlowStepManager]. It has no terminal effect.
  */
 @Singleton
 class TotpEnrollmentInteractiveFlowStepHandler : InteractiveFlowStepHandler {

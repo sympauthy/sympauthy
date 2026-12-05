@@ -9,7 +9,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.step.confirm.manager.InteractiveFlowSessionConfirmManager
+import com.sympauthy.business.flow.step.confirm.manager.ConfirmInteractiveFlowStepManager
 import com.sympauthy.business.flow.step.confirm.model.ConfirmActionType
 import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.business.user.model.User
@@ -25,7 +25,7 @@ import java.net.URI
 @Singleton
 open class MfaEnrollmentInteractiveFlowTypeManager(
     @Inject private val sessionManager: InteractiveFlowSessionManager,
-    @Inject private val confirmManager: InteractiveFlowSessionConfirmManager,
+    @Inject private val confirmManager: ConfirmInteractiveFlowStepManager,
     @Inject private val userManager: UserManager,
 ) {
 

@@ -9,7 +9,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
+import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.validationcode.model.ValidationCodeMedia
 import com.sympauthy.platform.util.wireName
 import jakarta.inject.Inject
@@ -19,13 +19,13 @@ import jakarta.inject.Singleton
  * [InteractiveFlowStepHandler] for [InteractiveFlowStep.CLAIMS_VALIDATION]: the end-user validates, on the claim
  * validation page, the claims of the account that hold a value and wait to be validated, one media at a time.
  *
- * Which media are left is [InteractiveAuthFlowSessionClaimValidationManager.listMediaToValidate]'s, and the codes are
+ * Which media are left is [ClaimsValidationInteractiveFlowStepManager.listMediaToValidate]'s, and the codes are
  * sent and checked by the page through the same manager, only once the account has passed its second factor.
  */
 @Singleton
 class ClaimsValidationInteractiveFlowStepHandler(
-    @Inject private val oauth2Manager: InteractiveFlowSessionOAuth2Manager,
-    @Inject private val claimValidationManager: InteractiveAuthFlowSessionClaimValidationManager,
+    @Inject private val authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager,
+    @Inject private val claimValidationManager: ClaimsValidationInteractiveFlowStepManager,
 ) : InteractiveFlowStepHandler {
 
     override val step = InteractiveFlowStep.CLAIMS_VALIDATION
@@ -38,7 +38,7 @@ class ClaimsValidationInteractiveFlowStepHandler(
      */
     override suspend fun nextPageOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStepPage? {
         val userId = session.userId ?: throw internalBusinessExceptionOf("flow.claims.missing_user")
-        val media = claimValidationManager.listMediaToValidate(userId, oauth2Manager.fetchOAuth2(session))
+        val media = claimValidationManager.listMediaToValidate(userId, authorizationManager.fetchOAuth2(session))
         return media.firstOrNull()?.let { InteractiveFlowStepPage.ValidateClaims(it) }
     }
 
@@ -58,7 +58,7 @@ class ClaimsValidationInteractiveFlowStepHandler(
         val userId = session.userId ?: return null
         if (session.flowType != InteractiveFlowType.OAUTH2_AUTHORIZE) return null
         return try {
-            val oauth2 = oauth2Manager.fetchOAuth2OrNull(session) ?: return null
+            val oauth2 = authorizationManager.fetchOAuth2OrNull(session) ?: return null
             claimValidationManager.listMediaToValidate(userId, oauth2)
         } catch (_: BusinessException) {
             null

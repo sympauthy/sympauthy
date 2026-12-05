@@ -22,8 +22,8 @@ import com.sympauthy.business.flow.model.InteractiveFlowSessionStatus.ONGOING
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.ResetPasswordPages
 import com.sympauthy.business.flow.model.status
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
-import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
+import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
+import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.ACCESS_DENIED
 import com.sympauthy.business.validationcode.model.ValidationCodeMedia
@@ -47,7 +47,7 @@ import java.net.URI
 @Singleton
 class InteractiveFlowStepPageUriMapper(
     @Inject private val sessionManager: InteractiveFlowSessionManager,
-    @Inject private val oauth2Manager: InteractiveFlowSessionOAuth2Manager,
+    @Inject private val authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager,
     @Inject private val authorizationCodeManager: AuthorizationCodeManager,
     @Inject private val uncheckedUrlsConfig: UrlsConfig
 ) {
@@ -201,9 +201,9 @@ class InteractiveFlowStepPageUriMapper(
     private suspend fun buildClientErrorUri(
         session: InteractiveFlowSession,
         handBack: InteractiveFlowHandBack,
-        error: (InteractiveFlowSessionOAuth2) -> OAuth2ErrorCode
+        error: (InteractiveFlowSessionTypeOAuth2Authorize) -> OAuth2ErrorCode
     ): URI {
-        val oauth2 = oauth2Manager.fetchOAuth2(session)
+        val oauth2 = authorizationManager.fetchOAuth2(session)
         val builder = UriBuilder.of(handBack.uri)
             .queryParam("error", error(oauth2).errorCode)
         oauth2.state?.let { builder.queryParam("state", it) }
@@ -278,7 +278,7 @@ class InteractiveFlowStepPageUriMapper(
         handBack: InteractiveFlowHandBack
     ): URI {
         val builder = UriBuilder.of(handBack.uri)
-        oauth2Manager.fetchOAuth2(session).state
+        authorizationManager.fetchOAuth2(session).state
             ?.let { builder.queryParam("state", it) }
         authorizationCodeManager.fetchCode(session)
             .let { builder.queryParam("code", it.code) }

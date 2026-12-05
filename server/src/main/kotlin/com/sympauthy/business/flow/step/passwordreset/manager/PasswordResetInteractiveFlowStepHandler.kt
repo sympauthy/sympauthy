@@ -15,12 +15,12 @@ import jakarta.inject.Singleton
  * ([InteractiveFlowStepPage.ResetPassword]).
  *
  * The step is put on the session, with the two after it, only once an identifier is submitted, which
- * [InteractiveAuthFlowSessionPasswordResetManager] records — so it is settled from the moment it is there, and the
+ * [PasswordResetInteractiveFlowStepManager] records — so it is settled from the moment it is there, and the
  * page is otherwise served beside the sign-in it was reached from.
  */
 @Singleton
 class PasswordResetInteractiveFlowStepHandler(
-    @Inject private val passwordResetManager: InteractiveFlowSessionPasswordResetManager,
+    @Inject private val passwordResetManager: PasswordResetInteractiveFlowStepManager,
 ) : InteractiveFlowStepHandler {
 
     override val step = InteractiveFlowStep.PASSWORD_RESET

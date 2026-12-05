@@ -9,7 +9,7 @@ import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.authorization.model.ResponseType
 import com.sympauthy.business.authorization.model.UncheckedAuthorizationRequest
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
+import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.UNSUPPORTED_RESPONSE_TYPE
 import com.sympauthy.business.securitycontext.model.ObservedRequest
 import com.sympauthy.platform.util.enumValueOfWireNameOrNull
@@ -31,7 +31,7 @@ import jakarta.inject.Inject
 @Controller(OAUTH2_AUTHORIZE_ENDPOINT)
 @Secured(IS_ANONYMOUS)
 open class AuthorizeController(
-    @Inject private val interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager,
+    @Inject private val authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager,
     @Inject private val engine: InteractiveFlowEngine,
     @Inject private val pageUriMapper: InteractiveFlowStepPageUriMapper,
     @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil
@@ -277,7 +277,7 @@ open class AuthorizeController(
         observedRequest: ObservedRequest,
         authorizationRequest: UncheckedAuthorizationRequest
     ): HttpResponse<*> {
-        val (session, flow) = interactiveAuthFlowSessionManager.startAuthorizationWith(authorizationRequest)
+        val (session, flow) = authorizationManager.startAuthorizationWith(authorizationRequest)
         interactiveAuthFlowSessionControllerUtil.observeStartedSession(session, observedRequest)
 
         val (steppedSession, page) = engine.advance(session)

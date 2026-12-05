@@ -3,8 +3,8 @@ package com.sympauthy.business.flow.mfa.manager
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.step.mfachallenge.manager.InteractiveFlowSessionMfaChallengeManager
-import com.sympauthy.business.flow.step.mfaenrollment.manager.InteractiveFlowSessionMfaEnrollmentManager
+import com.sympauthy.business.flow.step.mfachallenge.manager.MfaChallengeInteractiveFlowStepManager
+import com.sympauthy.business.flow.step.mfaenrollment.manager.MfaEnrollmentInteractiveFlowStepManager
 import com.sympauthy.business.mfa.manager.TotpManager
 import com.sympauthy.config.model.MfaConfig
 import com.sympauthy.config.model.orThrow
@@ -16,7 +16,7 @@ import jakarta.inject.Singleton
  * the session has passed it.
  *
  * Passing the second factor is the enrollment's and the challenge's, owned by
- * [InteractiveFlowSessionMfaEnrollmentManager] and [InteractiveFlowSessionMfaChallengeManager]; this only says which
+ * [MfaEnrollmentInteractiveFlowStepManager] and [MfaChallengeInteractiveFlowStepManager]; this only says which
  * of them the session goes through, as the follow-up of the step that established its account.
  */
 @Singleton

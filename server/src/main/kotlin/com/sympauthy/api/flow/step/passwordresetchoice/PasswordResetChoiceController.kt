@@ -13,9 +13,8 @@ import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
-import com.sympauthy.business.flow.step.passwordreset.manager.InteractiveAuthFlowSessionPasswordResetManager
-import com.sympauthy.business.flow.step.passwordreset.manager.InteractiveFlowSessionPasswordResetManager
-import com.sympauthy.business.flow.step.passwordresetchoice.manager.InteractiveFlowSessionPasswordResetChoiceManager
+import com.sympauthy.business.flow.step.passwordreset.manager.PasswordResetInteractiveFlowStepManager
+import com.sympauthy.business.flow.step.passwordresetchoice.manager.PasswordResetChoiceInteractiveFlowStepManager
 import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.password.model.NormalizedPassword
 import com.sympauthy.business.securitycontext.model.ObservedRequest
@@ -38,9 +37,8 @@ import jakarta.inject.Inject
 @Controller("$FLOW_SURFACE/password-reset/password")
 @Secured(HAS_STATE)
 class PasswordResetChoiceController(
-    @Inject private val passwordResetFlowManager: InteractiveAuthFlowSessionPasswordResetManager,
-    @Inject private val choiceManager: InteractiveFlowSessionPasswordResetChoiceManager,
-    @Inject private val passwordResetManager: InteractiveFlowSessionPasswordResetManager,
+    @Inject private val passwordResetManager: PasswordResetInteractiveFlowStepManager,
+    @Inject private val choiceManager: PasswordResetChoiceInteractiveFlowStepManager,
     @Inject private val passwordManager: PasswordManager,
     @Inject private val passwordRuleMapper: PasswordRuleResourceMapper,
     @Inject private val pageUriMapper: InteractiveFlowStepPageUriMapper,
@@ -72,7 +70,7 @@ class PasswordResetChoiceController(
             state = state,
             observedRequest = observedRequest,
             run = { session, flow ->
-                passwordResetFlowManager.checkOffered(flow)
+                passwordResetManager.checkOffered(flow)
                 // Mirrors PasswordResetInteractiveFlowStepHandler: chosen once, for the user the code proved.
                 passwordResetManager.fetchPasswordResetOrNull(session)
                     ?.takeIf {

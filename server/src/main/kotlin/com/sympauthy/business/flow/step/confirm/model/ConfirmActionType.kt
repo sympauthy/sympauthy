@@ -7,7 +7,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowStep
  *
  * Exposed to the custom confirmation UI (via the confirm flow controller) so it can render the localized copy
  * describing what the end-user is about to approve. Stored on the session's attached confirm record
- * ([InteractiveFlowSessionConfirm]).
+ * ([InteractiveFlowSessionStepConfirm]).
  */
 enum class ConfirmActionType {
     /**

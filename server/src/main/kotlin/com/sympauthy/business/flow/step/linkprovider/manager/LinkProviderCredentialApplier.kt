@@ -33,7 +33,7 @@ import java.util.UUID
  */
 @Singleton
 class LinkProviderCredentialApplier(
-    @Inject private val linkProviderManager: InteractiveFlowSessionLinkProviderManager,
+    @Inject private val linkProviderManager: LinkProviderInteractiveFlowStepManager,
     @Inject private val providerClaimsManager: ProviderClaimsManager,
     @Inject private val userManager: UserManager,
     @Inject private val claimManager: ClaimManager,
@@ -165,7 +165,7 @@ class LinkProviderCredentialApplier(
             }
 
             // A permanent link, never a provisional one: the account was checked promoted when the link was put
-            // on the session (InteractiveFlowSessionLinkProviderManager), and promotion is one-way, so its
+            // on the session (LinkProviderInteractiveFlowStepManager), and promotion is one-way, so its
             // session id is null and reading it back would only re-answer that.
             providerClaimsManager.saveUserInfo(provider, userId, sessionId = null, rawUserInfo)
             logger.debug { "Linked provider ${provider.id} (subject ${rawUserInfo.subject}) to user $userId." }

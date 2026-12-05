@@ -13,7 +13,7 @@ import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
-import com.sympauthy.business.flow.step.totpenrollment.manager.InteractiveFlowSessionTotpEnrollmentManager
+import com.sympauthy.business.flow.step.totpenrollment.manager.TotpEnrollmentInteractiveFlowStepManager
 import com.sympauthy.business.securitycontext.model.ObservedRequest
 import com.sympauthy.security.SecurityRule.HAS_STATE
 import com.sympauthy.security.stateOrNull
@@ -31,7 +31,7 @@ import jakarta.inject.Inject
 @Secured(HAS_STATE)
 @Controller("$FLOW_SURFACE/mfa/totp/enroll")
 class TotpEnrollmentController(
-    @Inject private val enrollmentManager: InteractiveFlowSessionTotpEnrollmentManager,
+    @Inject private val enrollmentManager: TotpEnrollmentInteractiveFlowStepManager,
     @Inject private val pageUriMapper: InteractiveFlowStepPageUriMapper,
     @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil
 ) {

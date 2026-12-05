@@ -16,7 +16,7 @@ import jakarta.inject.Singleton
  * Gates the rest of the session on the signed-in end-user explicitly approving the action a client (or an
  * administrator) initiated on their behalf. While not approved, it presents the confirmation page
  * ([InteractiveFlowStepPage.Confirm]); the step resolves once the session's confirm record is marked confirmed
- * (the persisted [com.sympauthy.business.flow.step.confirm.model.InteractiveFlowSessionConfirm.confirmed] marker).
+ * (the persisted [com.sympauthy.business.flow.step.confirm.model.InteractiveFlowSessionStepConfirm.confirmed] marker).
  *
  * The step has no terminal effect: the approval is recorded during its step, so the engine simply marks it
  * complete once resolved. Cancellation (denial) is an explicit flow-API action that marks the session
@@ -24,7 +24,7 @@ import jakarta.inject.Singleton
  */
 @Singleton
 class ConfirmInteractiveFlowStepHandler(
-    @Inject private val confirmManager: InteractiveFlowSessionConfirmManager,
+    @Inject private val confirmManager: ConfirmInteractiveFlowStepManager,
 ) : InteractiveFlowStepHandler {
 
     override val step = InteractiveFlowStep.CONFIRM

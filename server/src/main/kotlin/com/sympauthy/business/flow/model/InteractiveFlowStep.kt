@@ -1,9 +1,9 @@
 package com.sympauthy.business.flow.model
 
-import com.sympauthy.business.flow.step.confirm.model.InteractiveFlowSessionConfirm
-import com.sympauthy.business.flow.step.linkprovider.model.InteractiveFlowSessionLinkProvider
-import com.sympauthy.business.flow.step.passwordreset.model.InteractiveFlowSessionPasswordReset
-import com.sympauthy.business.flow.step.reauthentication.model.InteractiveFlowSessionReauthentication
+import com.sympauthy.business.flow.step.confirm.model.InteractiveFlowSessionStepConfirm
+import com.sympauthy.business.flow.step.linkprovider.model.InteractiveFlowSessionStepLinkProvider
+import com.sympauthy.business.flow.step.passwordreset.model.InteractiveFlowSessionStepPasswordReset
+import com.sympauthy.business.flow.step.reauthentication.model.InteractiveFlowSessionStepReauthentication
 
 /**
  * A step an [InteractiveFlowSession] goes through: one page the end-user is sent to on the way to what the
@@ -20,7 +20,7 @@ enum class InteractiveFlowStep {
      * action a client (or an administrator) initiated on their behalf, on the confirm page
      * ([InteractiveFlowStepPage.Confirm]). Put first in the session of a type started on their behalf (e.g.
      * [InteractiveFlowType.MFA_ENROLLMENT]). What is being confirmed is described by the session's attached confirm
-     * record ([InteractiveFlowSessionConfirm]).
+     * record ([InteractiveFlowSessionStepConfirm]).
      */
     CONFIRM,
 
@@ -101,7 +101,7 @@ enum class InteractiveFlowStep {
 
     /**
      * A gate that makes the end-user prove they control the account its re-authentication record
-     * ([InteractiveFlowSessionReauthentication]) names, before a sensitive step proceeds. It shares the sign-in page
+     * ([InteractiveFlowSessionStepReauthentication]) names, before a sensitive step proceeds. It shares the sign-in page
      * ([InteractiveFlowStepPage.SignIn]), which names the account to prove on it.
      *
      * It applies a credential with **prove, never establish another** semantics: the authenticated credential must
@@ -120,7 +120,7 @@ enum class InteractiveFlowStep {
      * [OnGoingInteractiveFlowSession.userId] by the time this step runs. Its page is the target provider's own
      * authorization page ([InteractiveFlowStepPage.AuthorizeProvider]), which no configured flow declares — the
      * provider's id, and the only subject it may link where there is one, are stored on the session's attached link
-     * record ([InteractiveFlowSessionLinkProvider]) — and on the provider callback the resolved subject is linked to
+     * record ([InteractiveFlowSessionStepLinkProvider]) — and on the provider callback the resolved subject is linked to
      * that user, subject to hard-fail conflict checks (the subject, or an identifier claim, already owned by another
      * account).
      *
@@ -138,7 +138,7 @@ enum class InteractiveFlowStep {
      * page is serving ([SIGN_IN], or [SIGN_UP] where the sign-in page serves an invitation's sign-up): a gate the
      * end-user's request adds, rather than something the session or the configuration implies.
      *
-     * The three share the session's attached password reset record ([InteractiveFlowSessionPasswordReset]).
+     * The three share the session's attached password reset record ([InteractiveFlowSessionStepPasswordReset]).
      */
     PASSWORD_RESET,
 

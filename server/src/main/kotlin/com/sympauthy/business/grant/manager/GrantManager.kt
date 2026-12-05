@@ -7,7 +7,7 @@ import com.sympauthy.business.client.model.Client
 import com.sympauthy.business.client.model.GrantType
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.interactiveFlowSessionConcurrentModificationExceptionOf
-import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
+import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.grant.mapper.GrantMapper
 import com.sympauthy.business.grant.model.Grant
 import com.sympauthy.business.grant.model.GrantOpenedForResult
@@ -191,7 +191,7 @@ open class GrantManager(
      */
     suspend fun createAuthorizationCodeGrant(
         session: InteractiveFlowSession,
-        oauth2: InteractiveFlowSessionOAuth2,
+        oauth2: InteractiveFlowSessionTypeOAuth2Authorize,
         userId: UUID,
         audienceId: String
     ): Grant = try {

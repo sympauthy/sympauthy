@@ -6,7 +6,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.VerifiedCredential
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
+import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import com.sympauthy.business.securitycontext.manager.UserSecurityContextManager
 import com.sympauthy.business.securitycontext.model.ObservedRequest
@@ -33,7 +33,7 @@ import jakarta.inject.Singleton
 @Singleton
 class AccountEstablishingCredentialApplier(
     @Inject private val sessionManager: InteractiveFlowSessionManager,
-    @Inject private val oauth2Manager: InteractiveFlowSessionOAuth2Manager,
+    @Inject private val authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager,
     @Inject private val userSecurityContextManager: UserSecurityContextManager,
     @Inject private val providerClaimsManager: ProviderClaimsManager,
     @Inject private val establisher: InteractiveAuthFlowSessionProviderEstablisher,
@@ -66,7 +66,7 @@ class AccountEstablishingCredentialApplier(
             val authenticated = sessionManager.setAuthenticatedUserId(session, credential.user.id)
             // Stamped once the session's user is this person's, which is the condition the authentication date is
             // written under.
-            oauth2Manager.setAuthenticationDate(authenticated, credential.passwordId)
+            authorizationManager.setAuthenticationDate(authenticated, credential.passwordId)
             authenticated
         }
 
@@ -106,7 +106,7 @@ class AccountEstablishingCredentialApplier(
         // record. The provider round-trip landed in their own browser, so this is their address.
         userSecurityContextManager.markProven(updatedSession.id, observedRequest)
         // The callback resolving to the account is the moment the credential was proven.
-        oauth2Manager.setAuthenticationDate(updatedSession, passwordId = null)
+        authorizationManager.setAuthenticationDate(updatedSession, passwordId = null)
         return updatedSession
     }
 }

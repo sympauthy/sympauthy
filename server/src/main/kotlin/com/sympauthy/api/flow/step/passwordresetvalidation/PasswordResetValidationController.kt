@@ -14,9 +14,8 @@ import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.flow.model.acceptsAnyUser
-import com.sympauthy.business.flow.step.passwordreset.manager.InteractiveAuthFlowSessionPasswordResetManager
-import com.sympauthy.business.flow.step.passwordreset.manager.InteractiveFlowSessionPasswordResetManager
-import com.sympauthy.business.flow.step.passwordresetvalidation.manager.InteractiveFlowSessionPasswordResetValidationManager
+import com.sympauthy.business.flow.step.passwordreset.manager.PasswordResetInteractiveFlowStepManager
+import com.sympauthy.business.flow.step.passwordresetvalidation.manager.PasswordResetValidationInteractiveFlowStepManager
 import com.sympauthy.business.securitycontext.model.ObservedRequest
 import com.sympauthy.business.validationcode.manager.ValidationCodeManager
 import com.sympauthy.security.SecurityRule.HAS_STATE
@@ -38,9 +37,8 @@ import jakarta.inject.Inject
 @Controller("$FLOW_SURFACE/password-reset/validation")
 @Secured(HAS_STATE)
 class PasswordResetValidationController(
-    @Inject private val passwordResetFlowManager: InteractiveAuthFlowSessionPasswordResetManager,
-    @Inject private val validationManager: InteractiveFlowSessionPasswordResetValidationManager,
-    @Inject private val passwordResetManager: InteractiveFlowSessionPasswordResetManager,
+    @Inject private val passwordResetManager: PasswordResetInteractiveFlowStepManager,
+    @Inject private val validationManager: PasswordResetValidationInteractiveFlowStepManager,
     @Inject private val validationCodeManager: ValidationCodeManager,
     @Inject private val pageUriMapper: InteractiveFlowStepPageUriMapper,
     @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil
@@ -71,14 +69,14 @@ class PasswordResetValidationController(
             state = state,
             observedRequest = observedRequest,
             run = { session, flow ->
-                passwordResetFlowManager.checkOffered(flow)
+                passwordResetManager.checkOffered(flow)
                 // Mirrors PasswordResetInteractiveFlowStepHandler: the code is entered until it proves the user.
                 passwordResetManager.fetchPasswordResetOrNull(session)
                     ?.takeIf { it.codeProvenDate == null && session.acceptsAnyUser }
                     ?.let {
                         ResetPasswordValidationFlowResource(
                             login = it.login,
-                            resendDate = passwordResetFlowManager.getResendDate(it),
+                            resendDate = passwordResetManager.getResendDate(it),
                             codeLength = validationCodeManager.validationCodeLength,
                             cancelUrl = pageUriMapper.getCancelUriOrNull(session, state)?.toString()
                         )
@@ -154,10 +152,10 @@ class PasswordResetValidationController(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
             run = { session, flow ->
-                val result = passwordResetFlowManager.resendCode(session, flow)
+                val result = passwordResetManager.resendCode(session, flow)
                 ResendResetPasswordCodeResultResource(
                     resent = result.resent,
-                    resendDate = result.passwordReset?.let(passwordResetFlowManager::getResendDate)
+                    resendDate = result.passwordReset?.let(passwordResetManager::getResendDate)
                 )
             }
         )

@@ -163,9 +163,14 @@ account's, and drops the secret any other session was showing. [The design
 FAQ](design-faq.md#whose-is-a-totp-secret-waiting-to-be-confirmed) holds the shapes that lost.
 
 **Concern-specific state is not on the session.** Each type or step that needs to remember something
-has its **own record, keyed by the session id**, in its own table, fetched on demand through its own
-manager — the OAuth2 request an authorization was started with is one such record, what a confirm
-was for is another.
+has its **own record, keyed by the session id**, in a table of its own named for it, read and
+written only through its own manager — the OAuth2 request an authorization was started with is one
+such record, what a confirm was for is another. A step that needs another's record asks that step's
+manager. What several steps share without being one of them — the provider a session is away
+authorizing with, the places it was driven from — is a record of its own too. [The database
+standard](../standards/database-standard.md#naming) names the tables, and [the `data` layer
+standard](../standards/data-layer-code-standard.md#the-repository) places their entities and
+repositories.
 
 The alternative — one session row that grows a column per step — fails on the first step that is
 optional, because every other step then carries columns that are null for it and the row stops
@@ -521,11 +526,12 @@ below.
 
 1. Add the value to `InteractiveFlowType`, with a KDoc saying what it is for and which steps its
    session starts with, and to the allowed values of every admin API field publishing a type.
-2. Make a package for it under `business.flow.type`, and write its handler there as a bean,
+2. Make a package for it under `business.flow.type`, and write there its handler as a bean,
    implementing the members `InteractiveFlowTypeHandler` requires and whichever of the defaulted
-   ones it needs.
-3. If it has state of its own, add a record keyed by the session id, its table in every dialect,
-   and a manager that reads and writes it.
+   ones it needs, and its manager.
+3. If it has state of its own, add its record, keyed by the session id: its table in every dialect,
+   its entity and repository, read and written by its manager alone, collected with the session by
+   `InteractiveFlowSessionCleaner`, and covered by a repository test in every dialect.
 4. Give it an entry point. There is no generic "start a flow" endpoint: each type is started by
    whatever asks for it, which creates the session with its type and its ordered steps, names the
    client it is for and [where it hands the person back](#how-a-session-hands-the-person-back), and
@@ -548,8 +554,7 @@ below.
 3. Make a package for it under `business.flow.step`, and write its handler there as a bean,
    implementing the members `InteractiveFlowStepHandler` requires and whichever of the defaulted
    ones it needs, and the manager applying what its page submits.
-4. If it has state of its own, add a record keyed by the session id, its table in every dialect,
-   and a manager that reads and writes it.
+4. If it has state of its own, add its record as a type does.
 5. Map its page to a redirect, from the page address the configured flow names.
 6. Serve its page from a package under `api.flow.step`, gated on the session token, going through
    `InteractiveAuthFlowSessionControllerUtil` rather than decoding the state itself, with a

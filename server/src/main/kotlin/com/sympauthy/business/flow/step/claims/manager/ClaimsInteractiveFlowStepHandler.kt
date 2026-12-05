@@ -10,7 +10,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
+import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 
@@ -18,14 +18,14 @@ import jakarta.inject.Singleton
  * [InteractiveFlowStepHandler] for [InteractiveFlowStep.CLAIMS]: the end-user gives, on the claims page, the claims
  * the audience of the client still lacks from the account.
  *
- * What the account still owes is [InteractiveFlowSessionClaimsManager.listMissingClaims]'s, and the values are written
+ * What the account still owes is [ClaimsInteractiveFlowStepManager.listMissingClaims]'s, and the values are written
  * by the page through the same manager, only once the account has passed its second factor, which stands in front of
  * this step as the follow-up of the one that established the account.
  */
 @Singleton
 class ClaimsInteractiveFlowStepHandler(
-    @Inject private val oauth2Manager: InteractiveFlowSessionOAuth2Manager,
-    @Inject private val claimsManager: InteractiveFlowSessionClaimsManager,
+    @Inject private val authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager,
+    @Inject private val claimsManager: ClaimsInteractiveFlowStepManager,
 ) : InteractiveFlowStepHandler {
 
     override val step = InteractiveFlowStep.CLAIMS
@@ -38,7 +38,7 @@ class ClaimsInteractiveFlowStepHandler(
      */
     override suspend fun nextPageOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStepPage? {
         val userId = session.userId ?: throw internalBusinessExceptionOf("flow.claims.missing_user")
-        val missingClaims = claimsManager.listMissingClaims(session, userId, oauth2Manager.fetchOAuth2(session))
+        val missingClaims = claimsManager.listMissingClaims(session, userId, authorizationManager.fetchOAuth2(session))
         return if (missingClaims.isNotEmpty()) InteractiveFlowStepPage.CollectClaims else null
     }
 
@@ -58,7 +58,7 @@ class ClaimsInteractiveFlowStepHandler(
         val userId = session.userId ?: return null
         if (session.flowType != InteractiveFlowType.OAUTH2_AUTHORIZE) return null
         return try {
-            val oauth2 = oauth2Manager.fetchOAuth2OrNull(session) ?: return null
+            val oauth2 = authorizationManager.fetchOAuth2OrNull(session) ?: return null
             claimsManager.listMissingClaims(session, userId, oauth2)
         } catch (_: BusinessException) {
             null

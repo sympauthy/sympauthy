@@ -11,7 +11,7 @@ import com.sympauthy.api.flow.util.FLOW_STATE_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.flow.model.InteractiveFlowStep
-import com.sympauthy.business.flow.step.confirm.manager.InteractiveFlowSessionConfirmManager
+import com.sympauthy.business.flow.step.confirm.manager.ConfirmInteractiveFlowStepManager
 import com.sympauthy.business.securitycontext.model.ObservedRequest
 import com.sympauthy.platform.util.wireName
 import com.sympauthy.security.SecurityRule.HAS_STATE
@@ -35,7 +35,7 @@ import jakarta.inject.Inject
 @Controller("$FLOW_SURFACE/confirm")
 @Secured(HAS_STATE)
 class ConfirmController(
-    @Inject private val confirmManager: InteractiveFlowSessionConfirmManager,
+    @Inject private val confirmManager: ConfirmInteractiveFlowStepManager,
     @Inject private val pageUriMapper: InteractiveFlowStepPageUriMapper,
     @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil
 ) {

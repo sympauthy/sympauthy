@@ -14,7 +14,7 @@ import jakarta.inject.Singleton
  * TOTP challenge page ([InteractiveFlowStepPage.MfaTotpChallenge]).
  *
  * The step is settled once the session's second factor is passed, which a code accepted by
- * [InteractiveFlowSessionTotpChallengeManager] does. It has no terminal effect.
+ * [TotpChallengeInteractiveFlowStepManager] does. It has no terminal effect.
  */
 @Singleton
 class TotpChallengeInteractiveFlowStepHandler : InteractiveFlowStepHandler {

@@ -741,7 +741,7 @@ is issued under. A request held on the session alone would be honoured by the fi
 silently dropped by the refresh, which is a shape that changes on a schedule nobody chose.
 
 **It is stored as a claim id per channel, sanitized at the endpoint**, the way
-`InteractiveFlowSessionOAuth2.requestedScopes` is. `RequestedClaimsManager` is the one reader of the
+`InteractiveFlowSessionTypeOAuth2Authorize.requestedScopes` is. `RequestedClaimsManager` is the one reader of the
 parameter, and a name matching no enabled claim is dropped there, so nothing downstream re-reads a
 document or carries a row that can fail to read back.
 

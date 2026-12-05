@@ -11,7 +11,7 @@ import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.flow.mfa.model.MfaAutoRedirect
 import com.sympauthy.business.flow.mfa.model.MfaMethodSelection
-import com.sympauthy.business.flow.step.mfachallenge.manager.InteractiveFlowSessionMfaChallengeManager
+import com.sympauthy.business.flow.step.mfachallenge.manager.MfaChallengeInteractiveFlowStepManager
 import com.sympauthy.business.securitycontext.model.ObservedRequest
 import com.sympauthy.platform.util.wireName
 import com.sympauthy.security.SecurityRule.HAS_STATE
@@ -28,7 +28,7 @@ import jakarta.inject.Inject
 @Secured(HAS_STATE)
 @Controller("$FLOW_SURFACE/mfa/challenge")
 class MfaChallengeController(
-    @Inject private val mfaChallengeManager: InteractiveFlowSessionMfaChallengeManager,
+    @Inject private val mfaChallengeManager: MfaChallengeInteractiveFlowStepManager,
     @Inject private val pageUriMapper: InteractiveFlowStepPageUriMapper,
     @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil
 ) {

@@ -15,14 +15,14 @@ import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.interactiveFlowSessionConcurrentModificationExceptionOf
 import com.sympauthy.business.flow.provider.manager.InteractiveFlowSessionProviderManager
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
+import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.jwt.manager.JwtManager
 import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.business.user.model.User
 import com.sympauthy.config.model.AuthConfig
 import com.sympauthy.config.model.orThrow
-import com.sympauthy.data.model.InteractiveFlowSessionEntity
-import com.sympauthy.data.repository.InteractiveFlowSessionRepository
+import com.sympauthy.data.model.flow.InteractiveFlowSessionEntity
+import com.sympauthy.data.repository.flow.InteractiveFlowSessionRepository
 import com.sympauthy.exception.LocalizedException
 import com.sympauthy.exception.toOutcome
 import com.sympauthy.platform.monitoring.model.Outcome
@@ -44,7 +44,7 @@ import java.util.*
  * - modify the session: user id, MFA, error, completion.
  *
  * Concern-specific state (the OAuth2 request, the third-party provider authorization) is handled by the
- * dedicated [InteractiveFlowSessionOAuth2Manager] / [InteractiveFlowSessionProviderManager], which build
+ * dedicated [OAuth2AuthorizeInteractiveFlowTypeManager] / [InteractiveFlowSessionProviderManager], which build
  * on top of this manager.
  *
  * Note: For separation of concerns, this manager does not handle any logic of the interactive flow itself.

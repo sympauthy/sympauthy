@@ -5,7 +5,7 @@ import com.sympauthy.business.client.manager.ClientManager
 import com.sympauthy.business.client.model.AuthorizationWebhookOnFailure
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
+import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.scope.granting.model.GrantedBy
 import com.sympauthy.business.scope.granting.model.ScopeGrantingMethodResult
 import com.sympauthy.business.scope.manager.ScopeManager
@@ -44,7 +44,7 @@ class AuthorizationWebhookUserScopeGrantingManager(
     @Inject private val clientManagerProvider: Provider<ClientManager>,
     @Inject private val scopeManager: ScopeManager,
     @Inject private val authorizationWebhookClient: AuthorizationWebhookClient,
-    @Inject private val oauth2Manager: InteractiveFlowSessionOAuth2Manager,
+    @Inject private val authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager,
     @Inject private val remoteCallMonitor: RemoteCallMonitor
 ) {
 
@@ -64,7 +64,7 @@ class AuthorizationWebhookUserScopeGrantingManager(
         collectedClaims: List<CollectedClaim>
     ): ScopeGrantingMethodResult {
         val onGoingSession = session as OnGoingInteractiveFlowSession
-        val clientId = oauth2Manager.fetchOAuth2(session).clientId
+        val clientId = authorizationManager.fetchOAuth2(session).clientId
         val client = clientManagerProvider.get().findClientById(clientId)
         val authorizationWebhook = client.authorizationWebhook
             ?: return ScopeGrantingMethodResult()

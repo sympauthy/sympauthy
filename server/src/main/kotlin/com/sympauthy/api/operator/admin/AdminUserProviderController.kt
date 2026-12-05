@@ -31,7 +31,7 @@ import com.sympauthy.business.client.manager.ClientRedirectUriManager
 import com.sympauthy.business.collection.manager.UserProviderCollectionManager
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
 import com.sympauthy.business.flow.type.linkprovider.manager.LinkProviderInteractiveFlowTypeManager
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
+import com.sympauthy.business.flow.manager.AuthorizationFlowManager
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import com.sympauthy.business.provider.manager.ProviderManager
 import com.sympauthy.business.scope.model.AdminScopeId
@@ -60,7 +60,7 @@ class AdminUserProviderController(
     @Inject private val userManager: UserManager,
     @Inject private val providerClaimsManager: ProviderClaimsManager,
     @Inject private val userProviderCollectionManager: UserProviderCollectionManager,
-    @Inject private val interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager,
+    @Inject private val authorizationFlowManager: AuthorizationFlowManager,
     @Inject private val clientRedirectUriManager: ClientRedirectUriManager,
     @Inject private val clientManager: ClientManager,
     @Inject private val providerManager: ProviderManager,
@@ -244,7 +244,7 @@ class AdminUserProviderController(
         val returnUri = clientRedirectUriManager.parseRequestedReturnUri(client, resource.returnUri)
 
         // Admin-initiated: pass a null client id so the confirmation shows "an administrator".
-        val flow = interactiveAuthFlowSessionManager.getDefaultInteractiveFlow()
+        val flow = authorizationFlowManager.getDefaultInteractiveFlow()
         val session = linkProviderManager.startLinkProviderSession(
             user = user,
             providerId = providerId,

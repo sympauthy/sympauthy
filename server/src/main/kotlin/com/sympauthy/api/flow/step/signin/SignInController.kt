@@ -27,10 +27,10 @@ import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
 import com.sympauthy.business.flow.model.acceptsAnyUser
 import com.sympauthy.business.flow.model.establishingStepOrNull
-import com.sympauthy.business.flow.step.linkprovider.manager.InteractiveFlowSessionLinkProviderManager
-import com.sympauthy.business.flow.step.passwordreset.manager.InteractiveAuthFlowSessionPasswordResetManager
-import com.sympauthy.business.flow.step.signin.manager.InteractiveFlowSessionSignInManager
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
+import com.sympauthy.business.flow.step.linkprovider.manager.LinkProviderInteractiveFlowStepManager
+import com.sympauthy.business.flow.step.passwordreset.manager.PasswordResetInteractiveFlowStepManager
+import com.sympauthy.business.flow.step.signin.manager.SignInInteractiveFlowStepManager
+import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import com.sympauthy.business.provider.manager.ProviderManager
@@ -61,13 +61,13 @@ import java.util.Locale
 @Secured(HAS_STATE)
 class SignInController(
     @Inject private val claimManager: ClaimManager,
-    @Inject private val signInManager: InteractiveFlowSessionSignInManager,
-    @Inject private val passwordResetManager: InteractiveAuthFlowSessionPasswordResetManager,
+    @Inject private val signInManager: SignInInteractiveFlowStepManager,
+    @Inject private val passwordResetManager: PasswordResetInteractiveFlowStepManager,
     @Inject private val passwordManager: PasswordManager,
     @Inject private val providerManager: ProviderManager,
     @Inject private val providerClaimsManager: ProviderClaimsManager,
-    @Inject private val interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager,
-    @Inject private val linkProviderManager: InteractiveFlowSessionLinkProviderManager,
+    @Inject private val authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager,
+    @Inject private val linkProviderManager: LinkProviderInteractiveFlowStepManager,
     @Inject private val userManager: UserManager,
     @Inject private val pageUriMapper: InteractiveFlowStepPageUriMapper,
     @Inject private val collectableClaimResourceMapper: CollectableClaimResourceMapper,
@@ -176,7 +176,7 @@ class SignInController(
 
         val signUpRedirectUrl = if (
             signIn.signUpAllowed &&
-            interactiveAuthFlowSessionManager.isSignUpAllowed(session) && flow.signUpUri != null
+            authorizationManager.isSignUpAllowed(session) && flow.signUpUri != null
         ) {
             pageUriMapper.getSignUpRedirectUri(session, flow)?.toString()
         } else null

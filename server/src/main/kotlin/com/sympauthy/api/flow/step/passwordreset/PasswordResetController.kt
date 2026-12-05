@@ -15,7 +15,7 @@ import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.claim.manager.ClaimManager
 import com.sympauthy.business.flow.model.acceptsAnyUser
-import com.sympauthy.business.flow.step.passwordreset.manager.InteractiveAuthFlowSessionPasswordResetManager
+import com.sympauthy.business.flow.step.passwordreset.manager.PasswordResetInteractiveFlowStepManager
 import com.sympauthy.business.securitycontext.model.ObservedRequest
 import com.sympauthy.platform.util.orDefault
 import com.sympauthy.security.SecurityRule.HAS_STATE
@@ -40,7 +40,7 @@ import jakarta.inject.Inject
 @Secured(HAS_STATE)
 class PasswordResetController(
     @Inject private val claimManager: ClaimManager,
-    @Inject private val passwordResetFlowManager: InteractiveAuthFlowSessionPasswordResetManager,
+    @Inject private val passwordResetManager: PasswordResetInteractiveFlowStepManager,
     @Inject private val collectableClaimResourceMapper: CollectableClaimResourceMapper,
     @Inject private val pageUriMapper: InteractiveFlowStepPageUriMapper,
     @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil
@@ -73,7 +73,7 @@ class PasswordResetController(
             state = state,
             observedRequest = observedRequest,
             run = { session, flow ->
-                passwordResetFlowManager.checkOffered(flow)
+                passwordResetManager.checkOffered(flow)
                 // Asking for a code applies while the session may still take any account.
                 if (session.acceptsAnyUser) {
                     ResetPasswordFlowResource(
@@ -119,7 +119,7 @@ class PasswordResetController(
         interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionThenUpdateAndRedirect(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
-            update = { session, flow -> passwordResetFlowManager.requestCode(session, flow, inputResource.login) },
+            update = { session, flow -> passwordResetManager.requestCode(session, flow, inputResource.login) },
             mapRedirectUriToResource = { SimpleFlowResource(it.toString()) }
         )
 }

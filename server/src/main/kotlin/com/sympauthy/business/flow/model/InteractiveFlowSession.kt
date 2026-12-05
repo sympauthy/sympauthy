@@ -2,8 +2,8 @@ package com.sympauthy.business.flow.model
 
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.flow.provider.model.InteractiveFlowSessionProvider
-import com.sympauthy.business.flow.step.confirm.model.InteractiveFlowSessionConfirm
-import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
+import com.sympauthy.business.flow.step.confirm.model.InteractiveFlowSessionStepConfirm
+import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.model.Expirable
 import com.sympauthy.platform.monitoring.telemetry.manager.SpanReference
 import java.time.LocalDateTime
@@ -12,7 +12,7 @@ import java.util.*
 /**
  * Hold the flow-generic state of an end-user's journey through an interactive flow. Concern-specific state
  * lives in its own record attached by [id] and fetched via the matching manager, never here — such as
- * [InteractiveFlowSessionOAuth2] and [InteractiveFlowSessionProvider]. See `docs/design/interactive-flow.md`.
+ * [InteractiveFlowSessionTypeOAuth2Authorize] and [InteractiveFlowSessionProvider]. See `docs/design/interactive-flow.md`.
  */
 sealed class InteractiveFlowSession(
     /**
@@ -40,7 +40,7 @@ sealed class InteractiveFlowSession(
      * and where the flow has no client at all.
      *
      * Set once when the session is created, in the same transaction as the attached record it duplicates
-     * ([InteractiveFlowSessionOAuth2] for an authorization, [InteractiveFlowSessionConfirm] for a gated one),
+     * ([InteractiveFlowSessionTypeOAuth2Authorize] for an authorization, [InteractiveFlowSessionStepConfirm] for a gated one),
      * and never updated; see `docs/design/interactive-flow.md`.
      *
      * It names a client this deployment configured at the moment the session started. Configuration is not a

@@ -14,7 +14,7 @@ import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.claim.manager.ConsentAwareCollectedClaimManager
-import com.sympauthy.business.flow.step.claims.manager.InteractiveFlowSessionClaimsManager
+import com.sympauthy.business.flow.step.claims.manager.ClaimsInteractiveFlowStepManager
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import com.sympauthy.business.securitycontext.model.ObservedRequest
 import com.sympauthy.platform.util.orDefault
@@ -35,7 +35,7 @@ import jakarta.inject.Inject
 @Secured(HAS_STATE)
 @Controller("$FLOW_SURFACE/claims")
 class ClaimsController(
-    @Inject private val claimsManager: InteractiveFlowSessionClaimsManager,
+    @Inject private val claimsManager: ClaimsInteractiveFlowStepManager,
     @Inject private val consentAwareCollectedClaimManager: ConsentAwareCollectedClaimManager,
     @Inject private val providerClaimsManager: ProviderClaimsManager,
     @Inject private val claimsMapper: ClaimsResourceMapper,

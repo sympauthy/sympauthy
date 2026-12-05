@@ -8,9 +8,8 @@ import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.step.linkprovider.manager.InteractiveFlowSessionLinkProviderManager
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
+import com.sympauthy.business.flow.step.linkprovider.manager.LinkProviderInteractiveFlowStepManager
+import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.invitation.manager.InvitationManager
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import com.sympauthy.business.provider.model.EnabledProvider
@@ -37,9 +36,8 @@ import kotlin.jvm.optionals.getOrNull
  */
 @Singleton
 open class InteractiveAuthFlowSessionProviderEstablisher(
-    @Inject private val oauth2Manager: InteractiveFlowSessionOAuth2Manager,
-    @Inject private val interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager,
-    @Inject private val linkProviderManager: InteractiveFlowSessionLinkProviderManager,
+    @Inject private val authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager,
+    @Inject private val linkProviderManager: LinkProviderInteractiveFlowStepManager,
     @Inject private val invitationManager: InvitationManager,
     @Inject private val userManager: UserManager,
     @Inject private val providerClaimsManager: ProviderClaimsManager,
@@ -64,7 +62,7 @@ open class InteractiveAuthFlowSessionProviderEstablisher(
      * is about to be created.
      *
      * An identifier claim the session's invitation locks is created holding the invitation's value, as
-     * [InteractiveAuthFlowSessionManager.listLockedClaims] answers it, whatever the provider asserts for it —
+     * [OAuth2AuthorizeInteractiveFlowTypeManager.listLockedClaims] answers it, whatever the provider asserts for it —
      * another value, one the claim refuses, or none. The look-up for an existing account is given only what the
      * provider asserted, never the invitation's value.
      */
@@ -74,7 +72,7 @@ open class InteractiveAuthFlowSessionProviderEstablisher(
         rawUserInfo: RawProviderClaims
     ): ProviderUserEstablishment {
         val authConfig = uncheckedAuthConfig.orThrow()
-        val lockedClaims = interactiveAuthFlowSessionManager.listLockedClaims(
+        val lockedClaims = authorizationManager.listLockedClaims(
             session = session,
             claims = claimManager.listIdentifierClaims()
         )
@@ -100,8 +98,8 @@ open class InteractiveAuthFlowSessionProviderEstablisher(
         } else {
             null
         }
-        val oauth2 = oauth2Manager.fetchOAuth2(session)
-        interactiveAuthFlowSessionManager.checkSignUpAllowed(oauth2, recoverable = false)
+        val oauth2 = authorizationManager.fetchOAuth2(session)
+        authorizationManager.checkSignUpAllowed(oauth2, recoverable = false)
         val assertedIdentifierClaims = matchedIdentifierClaims
             ?: resolveIdentifierClaims(authConfig, provider, rawUserInfo, lockedClaimIds)
         val identifierClaims = assertedIdentifierClaims + lockedClaims.associate {

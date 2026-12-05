@@ -6,7 +6,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.step.passwordreset.manager.InteractiveFlowSessionPasswordResetManager
+import com.sympauthy.business.flow.step.passwordreset.manager.PasswordResetInteractiveFlowStepManager
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 
@@ -14,12 +14,12 @@ import jakarta.inject.Singleton
  * [InteractiveFlowStepHandler] for the [InteractiveFlowStep.PASSWORD_RESET_VALIDATION] gate: the end-user proves,
  * on the reset code page ([InteractiveFlowStepPage.ResetPasswordValidate]), the account a reset sent a code to.
  *
- * Proving it establishes the session's user, through [InteractiveFlowSessionPasswordResetValidationManager], so the
+ * Proving it establishes the session's user, through [PasswordResetValidationInteractiveFlowStepManager], so the
  * flow then goes on as after a password sign-in, its second factor included.
  */
 @Singleton
 class PasswordResetValidationInteractiveFlowStepHandler(
-    @Inject private val passwordResetManager: InteractiveFlowSessionPasswordResetManager,
+    @Inject private val passwordResetManager: PasswordResetInteractiveFlowStepManager,
 ) : InteractiveFlowStepHandler {
 
     override val step = InteractiveFlowStep.PASSWORD_RESET_VALIDATION

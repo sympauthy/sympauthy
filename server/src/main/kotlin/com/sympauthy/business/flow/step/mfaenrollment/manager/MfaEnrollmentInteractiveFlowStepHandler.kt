@@ -28,7 +28,7 @@ import jakarta.inject.Singleton
  */
 @Singleton
 class MfaEnrollmentInteractiveFlowStepHandler(
-    @Inject private val enrollmentManager: InteractiveFlowSessionMfaEnrollmentManager,
+    @Inject private val enrollmentManager: MfaEnrollmentInteractiveFlowStepManager,
     @Inject private val totpManager: TotpManager,
 ) : InteractiveFlowStepHandler {
 

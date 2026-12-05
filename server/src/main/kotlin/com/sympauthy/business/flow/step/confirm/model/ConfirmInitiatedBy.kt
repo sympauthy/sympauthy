@@ -7,7 +7,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowStep
  */
 enum class ConfirmInitiatedBy {
     /**
-     * A client, named by [InteractiveFlowSessionConfirm.clientId].
+     * A client, named by [InteractiveFlowSessionStepConfirm.clientId].
      */
     CLIENT,
 

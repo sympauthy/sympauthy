@@ -16,7 +16,7 @@ import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.type.mfaenrollment.manager.MfaEnrollmentInteractiveFlowTypeManager
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
+import com.sympauthy.business.flow.manager.AuthorizationFlowManager
 import com.sympauthy.business.scope.model.BuiltInClientScopeId
 import com.sympauthy.business.securitycontext.model.ObservedRequest
 import com.sympauthy.business.token.manager.TokenManager
@@ -54,7 +54,7 @@ import jakarta.inject.Inject
 @Secured(CLIENT_USERS_MFA_WRITE)
 @Controller(ClientMfaEnrollmentController.CLIENT_MFA_ENROLLMENT_ENDPOINT)
 class ClientMfaEnrollmentController(
-    @Inject private val interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager,
+    @Inject private val authorizationFlowManager: AuthorizationFlowManager,
     @Inject private val clientRedirectUriManager: ClientRedirectUriManager,
     @Inject private val tokenManager: TokenManager,
     @Inject private val userManager: UserManager,
@@ -128,7 +128,7 @@ class ClientMfaEnrollmentController(
         // Checked against the return URIs the client declared, so the browser is never sent anywhere else.
         val returnUri = clientRedirectUriManager.parseRequestedReturnUri(client, resource.returnUri)
 
-        val flow = interactiveAuthFlowSessionManager.getDefaultInteractiveFlow()
+        val flow = authorizationFlowManager.getDefaultInteractiveFlow()
         val session = mfaEnrollmentManager.startMfaEnrollmentSession(
             user = user,
             returnUri = returnUri,

@@ -8,10 +8,10 @@ import com.sympauthy.business.flow.model.InteractiveFlowRedirectType
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.step.confirm.manager.InteractiveFlowSessionConfirmManager
+import com.sympauthy.business.flow.step.confirm.manager.ConfirmInteractiveFlowStepManager
 import com.sympauthy.business.flow.step.confirm.model.ConfirmActionType
-import com.sympauthy.business.flow.step.linkprovider.manager.InteractiveFlowSessionLinkProviderManager
-import com.sympauthy.business.flow.step.reauthentication.manager.InteractiveFlowSessionReauthenticationManager
+import com.sympauthy.business.flow.step.linkprovider.manager.LinkProviderInteractiveFlowStepManager
+import com.sympauthy.business.flow.step.reauthentication.manager.ReauthenticationInteractiveFlowStepManager
 import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.business.user.model.User
 import io.micronaut.transaction.annotation.Transactional
@@ -26,9 +26,9 @@ import java.net.URI
 @Singleton
 open class LinkProviderInteractiveFlowTypeManager(
     @Inject private val sessionManager: InteractiveFlowSessionManager,
-    @Inject private val confirmManager: InteractiveFlowSessionConfirmManager,
-    @Inject private val reauthenticationManager: InteractiveFlowSessionReauthenticationManager,
-    @Inject private val linkProviderManager: InteractiveFlowSessionLinkProviderManager,
+    @Inject private val confirmManager: ConfirmInteractiveFlowStepManager,
+    @Inject private val reauthenticationManager: ReauthenticationInteractiveFlowStepManager,
+    @Inject private val linkProviderManager: LinkProviderInteractiveFlowStepManager,
     @Inject private val userManager: UserManager,
 ) {
 

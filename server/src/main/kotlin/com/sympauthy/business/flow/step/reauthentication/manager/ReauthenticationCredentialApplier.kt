@@ -21,7 +21,7 @@ import jakarta.inject.Singleton
  */
 @Singleton
 class ReauthenticationCredentialApplier(
-    @Inject private val reauthenticationManager: InteractiveFlowSessionReauthenticationManager,
+    @Inject private val reauthenticationManager: ReauthenticationInteractiveFlowStepManager,
     @Inject private val providerClaimsManager: ProviderClaimsManager
 ) : InteractiveFlowCredentialApplier {
 

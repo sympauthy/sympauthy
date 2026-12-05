@@ -1,7 +1,7 @@
 package com.sympauthy.business.flow.provider.mapper
 
 import com.sympauthy.business.flow.provider.model.InteractiveFlowSessionProvider
-import com.sympauthy.data.model.InteractiveFlowSessionProviderEntity
+import com.sympauthy.data.model.flow.provider.InteractiveFlowSessionProviderEntity
 import jakarta.inject.Singleton
 
 /**
