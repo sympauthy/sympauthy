@@ -36,7 +36,8 @@ import kotlin.jvm.optionals.getOrNull
  * - **OPTIONS preflight, unknown origin** — short-circuited with a bare `200` and no CORS headers;
  *   the browser receives no permission and blocks the subsequent request.
  * - **Regular request, allowed origin** — proceeds through the chain normally, then
- *   `Access-Control-Allow-Origin` and `Vary: Origin` are appended to the response.
+ *   `Access-Control-Allow-Origin` and `Vary: Origin` are appended to the response, and `Retry-After` is exposed so
+ *   that a page reads when to send a request the database's circuit breaker cut again.
  * - **Regular request, unknown origin** — passed through unchanged; no CORS headers are added.
  */
 @Filter("$FLOW_SURFACE/**")
@@ -103,6 +104,8 @@ class FlowCorsFilter(
         response.headers.add(HttpHeaders.VARY, HttpHeaders.ORIGIN)
         if (preflight) {
             corsPreflightHeaders.addTo(response, ALLOWED_METHODS)
+        } else {
+            response.headers.add(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, HttpHeaders.RETRY_AFTER)
         }
     }
 

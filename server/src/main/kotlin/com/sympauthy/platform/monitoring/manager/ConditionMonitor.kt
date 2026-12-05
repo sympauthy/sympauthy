@@ -1,21 +1,36 @@
 package com.sympauthy.platform.monitoring.manager
 
+import com.sympauthy.config.model.AdvancedConfig
+import com.sympauthy.config.model.CircuitBreakerConfig
+import com.sympauthy.config.model.CircuitBreakersConfig
+import com.sympauthy.config.model.circuitBreakersOrShipped
 import com.sympauthy.platform.monitoring.loggerForClass
 import com.sympauthy.platform.monitoring.model.Condition
+import com.sympauthy.platform.monitoring.model.RefusedCallException
+import com.sympauthy.platform.monitoring.model.refusedCallOrNull
+import jakarta.inject.Inject
+import jakarta.inject.Provider
 import jakarta.inject.Singleton
 import java.time.Duration
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 import java.util.*
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.toKotlinDuration
 
 /**
- * Whether each [Condition] is operational or degraded, as this instance observed it.
+ * Whether each [Condition] is operational, degraded or open, as this instance observed it.
  *
  * **The first failure degrades a condition and writes the ERROR**, synchronously, on the thread that
  * reported it. A failure while it is degraded is only counted.
+ *
+ * **A condition with a circuit breaker opens once its threshold of failures has come in a row**, and [admit] refuses
+ * every call to it until its open duration has passed. The first call after lets itself through as the one test
+ * call: its failure opens the breaker again, and its success returns it to degraded. A condition without a breaker
+ * never opens. Only a call [admit] let through moves the breaker, and only while the breaker is still where it was
+ * when it let the call through.
  *
  * **A condition recovers on a success followed by [QUIET_PERIOD] without a failure**, and says so in one
  * line at INFO, with how long it was degraded and what it absorbed. The quiet period runs out when
@@ -28,9 +43,31 @@ import kotlin.time.toKotlinDuration
  * `docs/design/logging.md` is the design this implements.
  */
 @Singleton
-class ConditionMonitor {
+class ConditionMonitor private constructor(
+    circuitBreakers: () -> CircuitBreakersConfig
+) {
+
+    /**
+     * A monitor whose breakers open on the values [uncheckedAdvancedConfig] holds, or on the shipped ones while it is
+     * refused.
+     */
+    @Inject
+    constructor(uncheckedAdvancedConfig: Provider<AdvancedConfig>) : this({
+        uncheckedAdvancedConfig.get().circuitBreakersOrShipped
+    })
+
+    /**
+     * A monitor whose breakers open on [circuitBreakers].
+     */
+    constructor(circuitBreakers: CircuitBreakersConfig = CircuitBreakersConfig.SHIPPED) : this({ circuitBreakers })
 
     private val logger = loggerForClass()
+
+    /**
+     * Read once the first call is admitted rather than when the monitor is built: the monitor is built with the first
+     * connection factory, before the configuration needs to be.
+     */
+    private val circuitBreakers by lazy(circuitBreakers)
 
     private val states = ConcurrentHashMap<Condition, AtomicReference<State>>()
 
@@ -43,7 +80,112 @@ class ConditionMonitor {
     )
 
     /**
-     * Report that [condition] failed, with the [failure] that says how, if there is one.
+     * Let a call to [condition] through, or throw a [RefusedCallException] where its breaker is open.
+     *
+     * The call is reported once it ends, with [reportCallFailure], [reportCallAnswered] or, where what made it was
+     * cancelled before it ended either way, [abandonCall]. A call left unreported while it is the test call holds
+     * every other call refused.
+     */
+    fun admit(condition: Condition, now: Instant = Instant.now()): ConditionCall {
+        if (condition.circuitBreakerOf(circuitBreakers) == null) return ConditionCall(condition, null, false)
+        val state = stateOf(condition)
+        while (true) {
+            val current = state.get()
+            if (current !is Open) return ConditionCall(condition, current.generation, false)
+            if (current.isTesting) throw RefusedCallException(condition, Duration.ZERO)
+            if (now.isBefore(current.until)) throw RefusedCallException(condition, Duration.between(now, current.until))
+            if (state.compareAndSet(current, current.copy(isTesting = true))) {
+                return ConditionCall(condition, current.generation, true)
+            }
+        }
+    }
+
+    /**
+     * Report that [call] failed with [failure], if there is one, which lost what [lost] counts.
+     *
+     * A call ended twice is reported the first time only.
+     */
+    fun reportCallFailure(
+        call: ConditionCall,
+        failure: Throwable? = null,
+        now: Instant = Instant.now(),
+        lost: Map<String, Long> = emptyMap()
+    ) {
+        if (!call.end()) return
+        val breaker = call.condition.circuitBreakerOf(circuitBreakers)
+        if (breaker == null || call.generation == null) {
+            reportFailures(call.condition, 1, failure, now, lost)
+            return
+        }
+        failure?.let(reported::add)
+        val state = stateOf(call.condition)
+        while (true) {
+            val current = state.get()
+            val isCurrent = current.generation == call.generation
+            val next = when (current) {
+                is Operational -> {
+                    val run = if (isCurrent) 1 else 0
+                    openedOrDegraded(breaker, now, Degraded(now, 1, lost, null, run, current.generation))
+                }
+
+                is Degraded -> {
+                    val counted = current.counted(1, lost)
+                    if (isCurrent) openedOrDegraded(breaker, now, counted.copy(run = current.run + 1)) else counted
+                }
+
+                is Open -> when {
+                    isCurrent && call.isTest && current.isTesting -> current.reopened(breaker, now).counted(1, lost)
+                    else -> current.counted(1, lost)
+                }
+            }
+            if (state.compareAndSet(current, next)) {
+                if (current is Operational) writeFailing(call.condition, failure)
+                return
+            }
+        }
+    }
+
+    /**
+     * Report that [call] was answered: with what it asked for, or with a refusal of what it sent.
+     *
+     * A call ended twice is reported the first time only.
+     */
+    fun reportCallAnswered(call: ConditionCall, now: Instant = Instant.now()) {
+        if (!call.end()) return
+        if (call.generation == null) {
+            reportSuccess(call.condition, now)
+            return
+        }
+        val state = stateOf(call.condition)
+        while (true) {
+            val current = state.get()
+            if (current.generation != call.generation) return
+            val next = when (current) {
+                is Operational -> return
+                is Degraded -> current.copy(run = 0, quietSince = current.quietSince ?: now)
+                is Open -> if (call.isTest && current.isTesting) current.closed(now) else return
+            }
+            if (state.compareAndSet(current, next)) return
+        }
+    }
+
+    /**
+     * Report that [call] ended neither answered nor failed, because what made it was cancelled. Where it was the test
+     * call, the next call makes the test instead.
+     */
+    fun abandonCall(call: ConditionCall) {
+        if (!call.end() || !call.isTest) return
+        val state = stateOf(call.condition)
+        while (true) {
+            val current = state.get()
+            if (current !is Open || !current.isTesting || current.generation != call.generation) return
+            if (state.compareAndSet(current, current.copy(isTesting = false))) return
+        }
+    }
+
+    /**
+     * Report that [condition] failed, with the [failure] that says how, if there is one, outside any call [admit] let
+     * through: its breaker does not move.
      *
      * Only a failure saying the dependency is unwell is reported; one the caller provoked by what it sent
      * is not.
@@ -54,7 +196,7 @@ class ConditionMonitor {
 
     /**
      * Report that [condition] failed [count] times, the last of them with [failure] if there is one, and that
-     * the failures lost what [lost] counts, under the keys [condition] declares.
+     * the failures lost what [lost] counts, under the keys [condition] declares. Its breaker does not move.
      */
     fun reportFailures(
         condition: Condition,
@@ -64,35 +206,27 @@ class ConditionMonitor {
         lost: Map<String, Long> = emptyMap()
     ) {
         failure?.let(reported::add)
-        val state = states.computeIfAbsent(condition) { AtomicReference(Operational) }
+        val state = stateOf(condition)
         while (true) {
             val current = state.get()
             val next = when (current) {
-                Operational -> Degraded(since = now, failures = count, lost = lost, quietSince = null)
-                is Degraded -> current.copy(
-                    failures = current.failures + count,
-                    lost = current.lost.plusCounts(lost),
-                    quietSince = null
-                )
+                is Operational -> Degraded(now, count, lost, null, 0, current.generation)
+                is Degraded -> current.counted(count, lost)
+                is Open -> current.counted(count, lost)
             }
             if (state.compareAndSet(current, next)) {
-                if (current == Operational) {
-                    logger.error(failure) {
-                        "${condition.failingMessage}: the server is not fully operational. Every failure " +
-                            "until it recovers is counted rather than written."
-                    }
-                }
+                if (current is Operational) writeFailing(condition, failure)
                 return
             }
         }
     }
 
     /**
-     * Report that [condition] answered. While it is degraded, the first success after a failure starts
-     * its quiet period.
+     * Report that [condition] answered, outside any call [admit] let through. While it is degraded, the first
+     * success after a failure starts its quiet period.
      */
     fun reportSuccess(condition: Condition, now: Instant = Instant.now()) {
-        val state = states.computeIfAbsent(condition) { AtomicReference(Operational) }
+        val state = stateOf(condition)
         while (true) {
             val current = state.get()
             if (current !is Degraded || current.quietSince != null) return
@@ -106,10 +240,11 @@ class ConditionMonitor {
      *
      * A caller about to write [failure] to the log writes nothing when this answers true. A failure a condition
      * was reported with, or one it caused, answers true and is not counted again: a remote call's failure
-     * reaches whoever surfaces it after [RemoteCallMonitor] has reported it. A condition already degraded is
-     * not reported to again.
+     * reaches whoever surfaces it after [RemoteCallMonitor] has reported it. So does a call a breaker refused, which
+     * is no failure at all. A condition already degraded is not reported to again.
      */
     fun absorb(failure: Throwable, now: Instant = Instant.now()): Boolean {
+        if (failure.refusedCallOrNull() != null) return true
         if (generateSequence(failure) { it.cause }.any(reported::contains)) return true
         val condition = ABSORBING_CONDITIONS.firstOrNull { it.isFailedBy(failure) } ?: return false
         if (!isDegraded(condition)) {
@@ -119,9 +254,9 @@ class ConditionMonitor {
     }
 
     /**
-     * Every condition this instance has observed, each with whether it is degraded now.
+     * Every condition this instance has observed, each with whether it is degraded now, an open one included.
      */
-    fun listObserved(): Map<Condition, Boolean> = states.mapValues { (_, state) -> state.get() is Degraded }
+    fun listObserved(): Map<Condition, Boolean> = states.mapValues { (_, state) -> state.get().isDegraded }
 
     /**
      * Recover every condition whose quiet period started [QUIET_PERIOD] or more before [now] without a
@@ -133,7 +268,7 @@ class ConditionMonitor {
             if (current !is Degraded) return@forEach
             val quietSince = current.quietSince ?: return@forEach
             if (Duration.between(quietSince, now) < QUIET_PERIOD) return@forEach
-            if (state.compareAndSet(current, Operational)) {
+            if (state.compareAndSet(current, Operational(current.generation))) {
                 val degradedFor = Duration.between(current.since, now).truncatedTo(ChronoUnit.SECONDS)
                 logger.info {
                     "${condition.subject} recovered after ${degradedFor.toKotlinDuration()} degraded, having " +
@@ -144,37 +279,102 @@ class ConditionMonitor {
     }
 
     /**
-     * Whether [condition] is degraded now.
+     * Whether [condition] is degraded now, an open one included.
      */
-    fun isDegraded(condition: Condition): Boolean = states[condition]?.get() is Degraded
+    fun isDegraded(condition: Condition): Boolean = states[condition]?.get()?.isDegraded == true
 
     /**
-     * The conditions degraded now, each with the moment it degraded.
+     * The conditions degraded now, each with the moment it degraded and whether its breaker is open.
      */
     fun listDegraded(): List<DegradedCondition> = states.mapNotNull { (condition, state) ->
-        (state.get() as? Degraded)?.let { DegradedCondition(condition, it.since) }
+        when (val current = state.get()) {
+            is Operational -> null
+            is Degraded -> DegradedCondition(condition, current.since)
+            is Open -> DegradedCondition(condition, current.since, isOpen = true)
+        }
     }
 
-    private sealed interface State
+    private fun stateOf(condition: Condition): AtomicReference<State> =
+        states.computeIfAbsent(condition) { AtomicReference(Operational(0)) }
 
-    private data object Operational : State
+    private fun writeFailing(condition: Condition, failure: Throwable?) {
+        logger.error(failure) {
+            "${condition.failingMessage}: the server is not fully operational. Every failure " +
+                "until it recovers is counted rather than written."
+        }
+    }
 
     /**
-     * A condition degraded [since] that moment, having absorbed [failures] that lost what [lost] counts, and
-     * quiet since [quietSince] if it has answered since its last failure.
+     * [degraded] opened for [CircuitBreakerConfig.openDuration] where its run has reached the threshold of
+     * [breaker], and [degraded] itself otherwise.
+     */
+    private fun openedOrDegraded(breaker: CircuitBreakerConfig, now: Instant, degraded: Degraded): State =
+        if (degraded.run < breaker.failureThreshold) {
+            degraded
+        } else {
+            Open(
+                since = degraded.since,
+                failures = degraded.failures,
+                lost = degraded.lost,
+                until = now.plus(breaker.openDuration),
+                isTesting = false,
+                generation = degraded.generation + 1
+            )
+        }
+
+    /**
+     * Where a condition stands. Its [generation] changes each time its breaker opens, so that a call let through
+     * before can tell it no longer moves the breaker.
+     */
+    private sealed interface State {
+        val generation: Long
+        val isDegraded: Boolean
+    }
+
+    private data class Operational(override val generation: Long) : State {
+        override val isDegraded get() = false
+    }
+
+    /**
+     * A condition degraded [since] that moment, having absorbed [failures] that lost what [lost] counts, quiet since
+     * [quietSince] if it has answered since its last failure, and failed the last [run] calls in a row.
      */
     private data class Degraded(
         val since: Instant,
         val failures: Long,
         val lost: Map<String, Long>,
-        val quietSince: Instant?
-    ) : State
+        val quietSince: Instant?,
+        val run: Int,
+        override val generation: Long
+    ) : State {
+        override val isDegraded get() = true
+
+        fun counted(count: Long, other: Map<String, Long>) =
+            copy(failures = failures + count, lost = lost.plusCounts(other), quietSince = null)
+    }
 
     /**
-     * These counts and [other]'s, summed key by key.
+     * A condition degraded [since] that moment whose breaker refuses every call until [until], and every call but
+     * the test while [isTesting].
      */
-    private fun Map<String, Long>.plusCounts(other: Map<String, Long>): Map<String, Long> =
-        if (other.isEmpty()) this else (keys + other.keys).associateWith { (this[it] ?: 0) + (other[it] ?: 0) }
+    private data class Open(
+        val since: Instant,
+        val failures: Long,
+        val lost: Map<String, Long>,
+        val until: Instant,
+        val isTesting: Boolean,
+        override val generation: Long
+    ) : State {
+        override val isDegraded get() = true
+
+        fun counted(count: Long, other: Map<String, Long>) =
+            copy(failures = failures + count, lost = lost.plusCounts(other))
+
+        fun reopened(breaker: CircuitBreakerConfig, now: Instant) =
+            copy(until = now.plus(breaker.openDuration), isTesting = false, generation = generation + 1)
+
+        fun closed(now: Instant) = Degraded(since, failures, lost, quietSince = now, run = 0, generation)
+    }
 
     companion object {
         /**
@@ -190,11 +390,34 @@ class ConditionMonitor {
     }
 }
 
+/**
+ * These counts and [other]'s, summed key by key.
+ */
+private fun Map<String, Long>.plusCounts(other: Map<String, Long>): Map<String, Long> =
+    if (other.isEmpty()) this else (keys + other.keys).associateWith { (this[it] ?: 0) + (other[it] ?: 0) }
 
 /**
- * A [condition] degraded [since] that moment.
+ * A call [ConditionMonitor.admit] let through to [condition], while its breaker stood at [generation], as its test
+ * call where [isTest]. A condition without a breaker has no [generation].
+ */
+class ConditionCall internal constructor(
+    val condition: Condition,
+    internal val generation: Long?,
+    internal val isTest: Boolean
+) {
+    private val ended = AtomicBoolean(false)
+
+    /**
+     * Mark the call ended, and answer whether this is the first time it is.
+     */
+    internal fun end(): Boolean = ended.compareAndSet(false, true)
+}
+
+/**
+ * A [condition] degraded [since] that moment, whose breaker refuses calls where [isOpen].
  */
 data class DegradedCondition(
     val condition: Condition,
-    val since: Instant
+    val since: Instant,
+    val isOpen: Boolean = false
 )

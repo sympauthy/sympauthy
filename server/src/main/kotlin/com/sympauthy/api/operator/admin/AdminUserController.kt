@@ -13,9 +13,11 @@ import com.sympauthy.api.util.FILTER_PARAMETER_NAME
 import com.sympauthy.api.util.PAGE_PARAMETER_DESCRIPTION
 import com.sympauthy.api.util.PARAMETER_MALFORMED_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.PaginationUtil
+import com.sympauthy.api.util.RETRY_AFTER_HEADER_DESCRIPTION
 import com.sympauthy.api.util.SEARCH_PARAMETER_DESCRIPTION
 import com.sympauthy.api.util.SIZE_PARAMETER_DESCRIPTION
 import com.sympauthy.api.util.SORT_PARAMETER_DESCRIPTION
+import com.sympauthy.api.util.TEMPORARILY_UNAVAILABLE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.UNAUTHORIZED_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.collectionCriteriaOf
 import com.sympauthy.api.util.orNotFound
@@ -25,6 +27,7 @@ import com.sympauthy.business.scope.model.AdminScopeId
 import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.platform.util.orDefault
 import com.sympauthy.security.SecurityRule.ADMIN_USERS_READ
+import io.micronaut.http.HttpHeaders.RETRY_AFTER
 import io.micronaut.http.HttpRequest
 import io.micronaut.http.annotation.Controller
 import io.micronaut.http.annotation.Get
@@ -36,12 +39,20 @@ import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.enums.Explode
 import io.swagger.v3.oas.annotations.enums.ParameterIn
 import io.swagger.v3.oas.annotations.enums.ParameterStyle
+import io.swagger.v3.oas.annotations.headers.Header
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.security.SecurityRequirement
 import jakarta.inject.Inject
 import java.util.*
 
+@ApiResponse(
+    responseCode = "503",
+    description = TEMPORARILY_UNAVAILABLE_RESPONSE_DESCRIPTION,
+    headers = [
+        Header(name = RETRY_AFTER, description = RETRY_AFTER_HEADER_DESCRIPTION, schema = Schema(type = "integer"))
+    ]
+)
 @Controller("$ADMIN_SURFACE/users")
 @Secured(ADMIN_USERS_READ)
 @SecurityRequirement(name = "admin", scopes = [AdminScopeId.USERS_READ])

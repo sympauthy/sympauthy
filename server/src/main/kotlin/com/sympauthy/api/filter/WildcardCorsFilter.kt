@@ -68,14 +68,18 @@ class WildcardCorsFilter(
 
     /**
      * A preflight advertises [allowedMethods]. A response that is not one, where they are null, exposes
-     * `WWW-Authenticate`, so a page reads the challenge a refusal carries.
+     * `WWW-Authenticate` and `Retry-After`, so a page reads the challenge a refusal carries and when to send a request
+     * the database's circuit breaker cut again.
      */
     private fun addCorsHeaders(response: MutableHttpResponse<*>, allowedMethods: String?) {
         response.headers.add(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "*")
         if (allowedMethods != null) {
             corsPreflightHeaders.addTo(response, allowedMethods)
         } else {
-            response.headers.add(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, HttpHeaders.WWW_AUTHENTICATE)
+            response.headers.add(
+                HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS,
+                "${HttpHeaders.WWW_AUTHENTICATE}, ${HttpHeaders.RETRY_AFTER}"
+            )
         }
     }
 

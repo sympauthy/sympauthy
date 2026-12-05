@@ -4,18 +4,23 @@ import com.sympauthy.api.OPENID_SURFACE
 import com.sympauthy.api.protocol.openid.OpenIdUserInfoController.Companion.OPENID_USERINFO_ENDPOINT
 import com.sympauthy.api.protocol.openid.mapper.UserInfoResourceMapper
 import com.sympauthy.api.protocol.openid.resource.UserInfoResource
+import com.sympauthy.api.util.RETRY_AFTER_HEADER_DESCRIPTION
+import com.sympauthy.api.util.TEMPORARILY_UNAVAILABLE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.UNAUTHORIZED_RESPONSE_DESCRIPTION
 import com.sympauthy.business.claim.manager.ClaimAclManager
 import com.sympauthy.business.claim.manager.ConsentAwareCollectedClaimManager
 import com.sympauthy.security.SecurityRule.IS_USER
 import com.sympauthy.security.userAuthentication
 import com.sympauthy.security.userId
+import io.micronaut.http.HttpHeaders.RETRY_AFTER
 import io.micronaut.http.annotation.Controller
 import io.micronaut.http.annotation.Get
 import io.micronaut.security.annotation.Secured
 import io.micronaut.security.authentication.Authentication
 import io.swagger.v3.oas.annotations.ExternalDocumentation
 import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.headers.Header
+import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import jakarta.inject.Inject
 
@@ -23,6 +28,13 @@ import jakarta.inject.Inject
  * Gated on a user's access token rather than left anonymous like the rest of the protocol surface, because
  * OpenID Connect Core §5.3 has the endpoint called with the access token whose claims it returns.
  */
+@ApiResponse(
+    responseCode = "503",
+    description = TEMPORARILY_UNAVAILABLE_RESPONSE_DESCRIPTION,
+    headers = [
+        Header(name = RETRY_AFTER, description = RETRY_AFTER_HEADER_DESCRIPTION, schema = Schema(type = "integer"))
+    ]
+)
 @Controller(OPENID_USERINFO_ENDPOINT)
 @Secured(IS_USER)
 class OpenIdUserInfoController(

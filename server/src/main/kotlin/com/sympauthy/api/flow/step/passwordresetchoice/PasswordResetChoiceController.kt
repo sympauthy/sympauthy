@@ -13,6 +13,8 @@ import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
+import com.sympauthy.api.util.RETRY_AFTER_HEADER_DESCRIPTION
+import com.sympauthy.api.util.TEMPORARILY_UNAVAILABLE_RESPONSE_DESCRIPTION
 import com.sympauthy.business.flow.step.passwordreset.manager.PasswordResetInteractiveFlowStepManager
 import com.sympauthy.business.flow.step.passwordresetchoice.manager.PasswordResetChoiceInteractiveFlowStepManager
 import com.sympauthy.business.password.manager.PasswordManager
@@ -20,6 +22,7 @@ import com.sympauthy.business.password.model.NormalizedPassword
 import com.sympauthy.business.securitycontext.model.ObservedRequest
 import com.sympauthy.security.SecurityRule.HAS_STATE
 import com.sympauthy.security.stateOrNull
+import io.micronaut.http.HttpHeaders.RETRY_AFTER
 import io.micronaut.http.annotation.Body
 import io.micronaut.http.annotation.Controller
 import io.micronaut.http.annotation.Get
@@ -28,12 +31,21 @@ import io.micronaut.http.annotation.RequestAttribute
 import io.micronaut.security.annotation.Secured
 import io.micronaut.security.authentication.Authentication
 import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.headers.Header
+import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import jakarta.inject.Inject
 
 /**
  * The new password page: the end-user, whose account a reset code proved, chooses its new password.
  */
+@ApiResponse(
+    responseCode = "503",
+    description = TEMPORARILY_UNAVAILABLE_RESPONSE_DESCRIPTION,
+    headers = [
+        Header(name = RETRY_AFTER, description = RETRY_AFTER_HEADER_DESCRIPTION, schema = Schema(type = "integer"))
+    ]
+)
 @Controller("$FLOW_SURFACE/password-reset/password")
 @Secured(HAS_STATE)
 class PasswordResetChoiceController(

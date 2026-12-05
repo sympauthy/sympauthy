@@ -11,6 +11,8 @@ import com.sympauthy.api.protocol.oauth2.util.INVALID_REQUEST_BODY_TOO_LARGE_DES
 import com.sympauthy.api.protocol.oauth2.util.TOKEN_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.protocol.oauth2.util.TOKEN_TYPE_HINT_PARAMETER_DESCRIPTION
 import com.sympauthy.api.protocol.oauth2.util.getRequiredParam
+import com.sympauthy.api.util.RETRY_AFTER_HEADER_DESCRIPTION
+import com.sympauthy.api.util.TEMPORARILY_UNAVAILABLE_RESPONSE_DESCRIPTION
 import com.sympauthy.business.claim.manager.ClaimAclManager
 import com.sympauthy.business.claim.manager.ConsentAwareCollectedClaimManager
 import com.sympauthy.business.claim.model.ClaimAclContext
@@ -21,6 +23,7 @@ import com.sympauthy.business.token.manager.TokenManager
 import com.sympauthy.business.token.model.AuthenticationToken
 import com.sympauthy.config.model.AuthConfig
 import com.sympauthy.config.model.orThrow
+import io.micronaut.http.HttpHeaders.RETRY_AFTER
 import io.micronaut.http.HttpRequest
 import io.micronaut.http.MediaType.APPLICATION_FORM_URLENCODED
 import io.micronaut.http.annotation.Controller
@@ -30,11 +33,19 @@ import io.micronaut.security.annotation.Secured
 import io.micronaut.security.rules.SecurityRule
 import io.swagger.v3.oas.annotations.ExternalDocumentation
 import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.headers.Header
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import jakarta.inject.Inject
 import java.time.ZoneOffset
 
+@ApiResponse(
+    responseCode = "503",
+    description = TEMPORARILY_UNAVAILABLE_RESPONSE_DESCRIPTION,
+    headers = [
+        Header(name = RETRY_AFTER, description = RETRY_AFTER_HEADER_DESCRIPTION, schema = Schema(type = "integer"))
+    ]
+)
 @Controller(OAUTH2_INTROSPECTION_ENDPOINT)
 class IntrospectionController(
     @Inject private val tokenManager: TokenManager,

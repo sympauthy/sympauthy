@@ -4,6 +4,19 @@
 # Activate this environment by adding "default" to MICRONAUT_ENVIRONMENTS (e.g. "default,admin").
 
 advanced:
+  # Five failures in a row rather than one, so a blip does not cut the database or a provider for
+  # everybody, and thirty seconds open, the conditions' quiet period, so an outage is tested about as
+  # often as a recovery is confirmed.
+  circuit-breakers:
+    database:
+      failure-threshold: 5
+      open-duration: 30s
+    providers:
+      failure-threshold: 5
+      open-duration: 30s
+    authorization-webhooks:
+      failure-threshold: 5
+      open-duration: 30s
   hash:
     block-size: 8
     cost-parameter: 16_384

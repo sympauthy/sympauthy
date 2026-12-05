@@ -16,12 +16,14 @@ import com.sympauthy.client.authorization.webhook.AuthorizationWebhookClient
 import com.sympauthy.client.authorization.webhook.model.AuthorizationWebhookRequest
 import com.sympauthy.client.authorization.webhook.model.AuthorizationWebhookResponse
 import com.sympauthy.client.authorization.webhook.model.AuthorizationWebhookResult
+import com.sympauthy.config.model.CircuitBreakersConfig
 import com.sympauthy.platform.monitoring.manager.ConditionMonitor
 import com.sympauthy.platform.monitoring.manager.RemoteCallMonitor
 import com.sympauthy.platform.monitoring.model.Condition
 import io.micronaut.http.HttpResponse
 import io.micronaut.http.client.exceptions.HttpClientResponseException
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.impl.annotations.MockK
 import io.mockk.junit5.MockKExtension
@@ -208,6 +210,28 @@ class AuthorizationWebhookUserScopeGrantingManagerTest {
 
         assertTrue(conditionMonitor.isDegraded(Condition.AuthorizationWebhook("test-client")))
     }
+
+    @Test
+    fun `applyAuthorizationWebhookScopeGranting - Follows onFailure without calling a webhook whose breaker is open`() =
+        runTest {
+            val session = mockSession()
+            coEvery { clientManager.findClientById("test-client") } returns mockClient(
+                authorizationWebhook = mockWebhookConfig(onFailure = AuthorizationWebhookOnFailure.DENY_ALL)
+            )
+            coEvery {
+                authorizationWebhookClient.callWebhook(any(), any<AuthorizationWebhookRequest>())
+            } returns AuthorizationWebhookResult.Failure(message = "Service Unavailable")
+            repeat(CircuitBreakersConfig.SHIPPED.authorizationWebhooks.failureThreshold) {
+                manager.applyAuthorizationWebhookScopeGranting(session, listOf(scope1), emptyList())
+            }
+
+            val result = manager.applyAuthorizationWebhookScopeGranting(session, listOf(scope1), emptyList())
+
+            assertEquals(listOf(scope1), result.declinedScopes)
+            coVerify(exactly = CircuitBreakersConfig.SHIPPED.authorizationWebhooks.failureThreshold) {
+                authorizationWebhookClient.callWebhook(any(), any<AuthorizationWebhookRequest>())
+            }
+        }
 
     @Test
     @Suppress("MaxLineLength")

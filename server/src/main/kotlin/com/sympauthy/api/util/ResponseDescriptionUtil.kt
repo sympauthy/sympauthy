@@ -114,3 +114,16 @@ const val CLAIM_VALUE_BAD_REQUEST_DESCRIPTION =
         "- `user.claim_value_validator.invalid_value`: a value is not one its claim allows.\n" +
         "- `user.claim_value_validator.too_large`: a value takes more bytes once serialized than its claim's " +
         "`claims.<id>.max-size`."
+
+/**
+ * What the published specification says about the `503` every operation that can reach the database answers with
+ * while this server does not call it.
+ */
+const val TEMPORARILY_UNAVAILABLE_RESPONSE_DESCRIPTION =
+    "- `temporarily_unavailable`: this server cannot serve the request for now. The `Retry-After` header gives the " +
+        "number of seconds to wait before sending it again."
+
+/**
+ * What the published specification says about the `Retry-After` header of that `503`.
+ */
+const val RETRY_AFTER_HEADER_DESCRIPTION = "Number of seconds to wait before sending the request again."

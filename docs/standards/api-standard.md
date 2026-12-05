@@ -66,6 +66,7 @@ a client changes one field, so two concurrent edits of different fields both sur
 | a method, a `Content-Type` or an `Accept` the route does not answer | `405`, `415`, `406` |
 | a body larger than the server accepts | `413` |
 | the server could not complete the operation | `500` |
+| the database is not called for now, and the request needed it | `503`, with `Retry-After` |
 
 **Choose between `403` and `404` per endpoint.** Answer `404` where the caller may not know the row
 exists, and `403` where its existence is already public and only the action is refused.
@@ -167,9 +168,10 @@ there authenticates from a header, never from a cookie.
 
 **A new flow step served from a new origin is a configuration change as well as a controller.**
 
-**A surface answering with a challenge exposes `WWW-Authenticate`.** A page on another origin reads
-only the response headers `Access-Control-Expose-Headers` lists, and a challenge it cannot read
-tells it nothing a server-side client is told.
+**A surface answering with a challenge exposes `WWW-Authenticate`, and every surface exposes
+`Retry-After`.** A page on another origin reads only the response headers
+`Access-Control-Expose-Headers` lists, and a challenge or a delay it cannot read tells it nothing a
+server-side client is told.
 
 ## Breaking a contract
 

@@ -6,6 +6,7 @@ import com.sympauthy.mail.model.Mail
 import com.sympauthy.mail.model.MailFailure
 import com.sympauthy.mail.model.QueuedMail
 import com.sympauthy.platform.monitoring.loggerForClass
+import com.sympauthy.platform.monitoring.manager.ConditionDeclarer
 import com.sympauthy.platform.monitoring.manager.ConditionMonitor
 import com.sympauthy.platform.monitoring.manager.RemoteCallMonitor
 import com.sympauthy.platform.monitoring.model.Condition
@@ -31,7 +32,7 @@ class MailDeliverer(
     @Inject private val conditionMonitor: ConditionMonitor,
     @Inject private val remoteCallMonitor: RemoteCallMonitor,
     @Inject private val mailMetrics: MailMetrics
-) : QueueItemDeliverer {
+) : QueueItemDeliverer, ConditionDeclarer {
 
     private val logger = loggerForClass()
 
@@ -43,6 +44,11 @@ class MailDeliverer(
      * Whether mails are delivered at all, which needs a mail server configured.
      */
     override val enabled: Boolean get() = mailSender != null
+
+    /**
+     * The mail server, where one is configured.
+     */
+    override suspend fun listDeclared(): List<Condition> = if (enabled) listOf(Condition.Mail) else emptyList()
 
     /**
      * Draw and send the mail [item] carries.

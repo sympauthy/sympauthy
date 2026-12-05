@@ -3,7 +3,10 @@ package com.sympauthy.api.protocol.openid
 import com.sympauthy.api.OPENID_SURFACE
 import com.sympauthy.api.protocol.oauth2.util.INVALID_REQUEST_BODY_TOO_LARGE_DESCRIPTION
 import com.sympauthy.api.protocol.openid.OpenIdLogoutController.Companion.OPENID_LOGOUT_ENDPOINT
+import com.sympauthy.api.util.RETRY_AFTER_HEADER_DESCRIPTION
+import com.sympauthy.api.util.TEMPORARILY_UNAVAILABLE_RESPONSE_DESCRIPTION
 import com.sympauthy.business.token.manager.LogoutManager
+import io.micronaut.http.HttpHeaders.RETRY_AFTER
 import io.micronaut.http.HttpResponse
 import io.micronaut.http.MediaType.APPLICATION_FORM_URLENCODED
 import io.micronaut.http.annotation.Controller
@@ -16,10 +19,18 @@ import io.micronaut.security.rules.SecurityRule.IS_ANONYMOUS
 import io.swagger.v3.oas.annotations.ExternalDocumentation
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
+import io.swagger.v3.oas.annotations.headers.Header
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import jakarta.inject.Inject
 
+@ApiResponse(
+    responseCode = "503",
+    description = TEMPORARILY_UNAVAILABLE_RESPONSE_DESCRIPTION,
+    headers = [
+        Header(name = RETRY_AFTER, description = RETRY_AFTER_HEADER_DESCRIPTION, schema = Schema(type = "integer"))
+    ]
+)
 @Controller(OPENID_LOGOUT_ENDPOINT)
 @Secured(IS_ANONYMOUS)
 class OpenIdLogoutController(

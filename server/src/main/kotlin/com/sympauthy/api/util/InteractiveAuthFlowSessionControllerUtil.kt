@@ -2,6 +2,7 @@ package com.sympauthy.api.util
 
 import com.sympauthy.api.errorhandler.LocalizedExceptionHandler
 import com.sympauthy.api.exception.LocalizedHttpException
+import com.sympauthy.api.exception.databaseRefusalOrNull
 import com.sympauthy.api.exception.httpExceptionOf
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.business.exception.BusinessException
@@ -623,7 +624,9 @@ class InteractiveAuthFlowSessionControllerUtil(
     /**
      * Handles a business exception that occurred during the business logic of the authorization flow.
      *
-     * If the exception is recoverable, it is thrown to be handled by the caller.
+     * If the exception is recoverable, it is thrown to be handled by the caller, and so is one caused by a call the
+     * database's circuit breaker refused: the request is answered `temporarily_unavailable`, and the session stays
+     * where the work before that call left it, for the step to be sent again.
      * If the exception is not recoverable and the session is ongoing, the session is marked as failed
      * with the specific error.
      *
@@ -642,7 +645,7 @@ class InteractiveAuthFlowSessionControllerUtil(
         if (exception == null) {
             return session
         }
-        if (exception.recoverable) {
+        if (exception.recoverable || exception.databaseRefusalOrNull() != null) {
             throw exception
         }
         // A concurrent-modification conflict means another request advanced this shared session. If that

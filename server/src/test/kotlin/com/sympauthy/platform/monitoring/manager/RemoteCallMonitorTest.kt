@@ -1,8 +1,11 @@
 package com.sympauthy.platform.monitoring.manager
 
+import com.sympauthy.config.model.CircuitBreakerConfig
+import com.sympauthy.config.model.CircuitBreakersConfig
 import com.sympauthy.platform.monitoring.manager.RemoteCallMonitor.Companion.REMOTE_CALL_DURATION
 import com.sympauthy.platform.monitoring.model.Condition
 import com.sympauthy.platform.monitoring.model.Outcome
+import com.sympauthy.platform.monitoring.model.RefusedCallException
 import com.sympauthy.platform.monitoring.telemetry.manager.InMemoryMetrics
 import com.sympauthy.platform.monitoring.telemetry.manager.attributes
 import kotlinx.coroutines.test.runTest
@@ -13,6 +16,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.io.IOException
+import java.time.Duration
 import java.time.Instant
 
 class RemoteCallMonitorTest {
@@ -65,8 +69,10 @@ class RemoteCallMonitorTest {
     }
 
     @Test
-    fun `reportCall - Times the call under the condition it was made to, with how it ended`() {
-        remoteCallMonitor.reportCall(Condition.AuthorizationWebhook("app"), "authorize", 1_000, Outcome.Error("401"))
+    fun `end - Times the call under the condition it was made to, with how it ended`() {
+        val call = remoteCallMonitor.begin(Condition.AuthorizationWebhook("app"), "authorize")
+
+        remoteCallMonitor.end(call, Outcome.Error("401"))
 
         assertTrue(conditionMonitor.isDegraded(Condition.AuthorizationWebhook("app")))
         assertEquals(
@@ -82,4 +88,33 @@ class RemoteCallMonitorTest {
             )
         )
     }
+
+    @Test
+    fun `observe - Records a call the breaker refused as rejected, without running the block`() =
+        runTest {
+            val breaker = ConditionMonitor(
+                CircuitBreakerConfig(failureThreshold = 1, openDuration = Duration.ofSeconds(30)).let {
+                    CircuitBreakersConfig(database = it, providers = it, authorizationWebhooks = it)
+                }
+            )
+            val monitor = RemoteCallMonitor(breaker, metrics.openTelemetry)
+            val google = Condition.Provider("google")
+            assertThrows<IOException> {
+                monitor.observe(google, "token", { Outcome.Error("connection") }) { throw IOException("refused") }
+            }
+            var called = false
+
+            assertThrows<RefusedCallException> {
+                monitor.observe(google, "token", { Outcome.Error("connection") }) { called = true }
+            }
+
+            assertFalse(called)
+            assertEquals(
+                1,
+                metrics.count(
+                    REMOTE_CALL_DURATION,
+                    attributes("condition" to "provider:google", "operation" to "token", "outcome" to "rejected")
+                )
+            )
+        }
 }

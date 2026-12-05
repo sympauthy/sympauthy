@@ -73,7 +73,7 @@ class AdminCorsFilterTest {
     }
 
     @Test
-    fun `doFilter - Add the origin, Vary and the exposed challenge to a response to the root origin`() {
+    fun `doFilter - Add the origin, Vary and the exposed challenge and Retry-After to a response to the root origin`() {
         val request = HttpRequest.GET<Any>(PATH).header(HttpHeaders.ORIGIN, ROOT_ORIGIN)
         every { chain.proceed(request) } returns Flowable.just(chainResponse)
 
@@ -82,7 +82,7 @@ class AdminCorsFilterTest {
         assertSame(chainResponse, response)
         assertEquals(ROOT_ORIGIN, response.header(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN))
         assertEquals(listOf(HttpHeaders.ORIGIN), response.headers.getAll(HttpHeaders.VARY))
-        assertEquals(HttpHeaders.WWW_AUTHENTICATE, response.header(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS))
+        assertEquals("WWW-Authenticate, Retry-After", response.header(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS))
     }
 
     @Test
@@ -110,7 +110,7 @@ class AdminCorsFilterTest {
     }
 
     @Test
-    fun `doFilter - Add every origin and the exposed challenge to a response to an external interface`() {
+    fun `doFilter - Expose the challenge and Retry-After to every origin on a response to an external interface`() {
         val request = HttpRequest.GET<Any>(PATH).header(HttpHeaders.ORIGIN, UNKNOWN_ORIGIN)
         every { chain.proceed(request) } returns Flowable.just(chainResponse)
 
@@ -119,7 +119,7 @@ class AdminCorsFilterTest {
         assertSame(chainResponse, response)
         assertEquals("*", response.header(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN))
         assertNull(response.header(HttpHeaders.VARY))
-        assertEquals(HttpHeaders.WWW_AUTHENTICATE, response.header(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS))
+        assertEquals("WWW-Authenticate, Retry-After", response.header(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS))
     }
 
     @Test

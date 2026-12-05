@@ -166,7 +166,10 @@ which holds in every bundle.
 
 ## What this standard does not cover
 
-**Retryability as a wire signal.** The status is the only signal; no header says how long to wait.
+**Retryability as a wire signal, but for one answer.** The status is the only signal, and no
+header says how long to wait, except on `temporarily_unavailable`: a request the database's circuit
+breaker cut is answered `503` with a `Retry-After`, because the server knows when it will next try
+the database — see [logging](../design/logging.md#a-request-that-needs-the-database-while-it-is-not-called).
 
 **A generic description that varies by status.** A failure with nothing of its own to say falls back
 to one sentence, and `description.bad_request` holds the same sentence as

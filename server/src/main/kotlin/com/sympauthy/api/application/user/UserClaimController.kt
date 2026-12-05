@@ -7,6 +7,8 @@ import com.sympauthy.api.exception.accessTokenChallengeExceptionOf
 import com.sympauthy.api.mapper.CollectedClaimUpdateMapper
 import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
+import com.sympauthy.api.util.RETRY_AFTER_HEADER_DESCRIPTION
+import com.sympauthy.api.util.TEMPORARILY_UNAVAILABLE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.UNAUTHORIZED_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.orNotFound
 import com.sympauthy.business.claim.manager.ClaimAclManager
@@ -20,6 +22,7 @@ import com.sympauthy.security.SecurityRule.IS_USER
 import com.sympauthy.security.accessTokenScheme
 import com.sympauthy.security.userAuthentication
 import com.sympauthy.security.userId
+import io.micronaut.http.HttpHeaders.RETRY_AFTER
 import io.micronaut.http.annotation.Body
 import io.micronaut.http.annotation.Controller
 import io.micronaut.http.annotation.Get
@@ -27,11 +30,20 @@ import io.micronaut.http.annotation.Patch
 import io.micronaut.security.annotation.Secured
 import io.micronaut.security.authentication.Authentication
 import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.headers.Header
+import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.security.SecurityRequirement
 import jakarta.inject.Inject
 import java.time.LocalDateTime
 
+@ApiResponse(
+    responseCode = "503",
+    description = TEMPORARILY_UNAVAILABLE_RESPONSE_DESCRIPTION,
+    headers = [
+        Header(name = RETRY_AFTER, description = RETRY_AFTER_HEADER_DESCRIPTION, schema = Schema(type = "integer"))
+    ]
+)
 @Controller("$USER_SURFACE/claims")
 @Secured(IS_USER)
 @SecurityRequirement(name = "user")

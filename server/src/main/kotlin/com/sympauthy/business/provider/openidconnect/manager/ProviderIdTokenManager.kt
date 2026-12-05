@@ -17,11 +17,13 @@ import com.sympauthy.client.remoteOutcome
 import com.sympauthy.platform.monitoring.manager.RemoteCallMonitor
 import com.sympauthy.platform.monitoring.model.Condition
 import com.sympauthy.platform.monitoring.model.Outcome
+import com.sympauthy.platform.monitoring.model.RefusedCallException
 import com.sympauthy.platform.monitoring.telemetry.manager.LibraryHttpCallTracer
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -137,21 +139,27 @@ class ProviderIdTokenManager(
     /**
      * What fetches the key set of the provider [providerId] names for the JWT library, reporting each fetch as a
      * call to that provider's condition and tracing it as a client span under the request validating the id token.
+     *
+     * A fetch the provider's circuit breaker refuses throws the [IOException] a fetch that cannot connect throws, so
+     * that the id token fails as it does when the provider cannot be reached.
      */
     private fun keySetRetriever(providerId: String): ResourceRetriever {
         val condition = Condition.Provider(providerId)
         return ResourceRetriever { url ->
+            val call = try {
+                remoteCallMonitor.begin(condition, JWKS_OPERATION)
+            } catch (refused: RefusedCallException) {
+                throw IOException(refused.message, refused)
+            }
             val delegate = StatusKeepingResourceRetriever()
             libraryHttpCallTracer.get(url, delegate::responseStatusOrNull) {
-                val start = System.nanoTime()
                 val resource = try {
                     delegate.retrieveResource(url)
                 } catch (failure: Exception) {
-                    val outcome = failure.remoteOutcome()
-                    remoteCallMonitor.reportCall(condition, JWKS_OPERATION, System.nanoTime() - start, outcome, failure)
+                    remoteCallMonitor.end(call, failure.remoteOutcome(), failure)
                     throw failure
                 }
-                remoteCallMonitor.reportCall(condition, JWKS_OPERATION, System.nanoTime() - start, Outcome.Success)
+                remoteCallMonitor.end(call, Outcome.Success)
                 resource
             }
         }

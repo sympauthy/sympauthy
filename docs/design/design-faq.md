@@ -2260,12 +2260,16 @@ one thing none of the servers surveyed does.
 
 ### Does a degraded dependency take readiness down?
 
-**Decision:** No. A degraded condition makes `/health` and readiness report `DEGRADED`, and both
-still answer `200`; liveness does not report it.
+**Decision:** No. A degraded condition makes `/health` and readiness report `DEGRADED`, the
+database cutting requests makes them report `UNAVAILABLE`, and both still answer `200`; liveness
+does not report a condition. A deployment may map `UNAVAILABLE` to a `503` through the framework's
+own `endpoints.health.status.http-mapping`, and the server ships no such mapping.
 
 **Options considered:**
 
 - **Readiness down while a condition is degraded.**
+- **Readiness down while the database's breaker is open.**
+- **`UNAVAILABLE` answered `503` by default.**
 - **Liveness down while a condition is degraded.**
 - **`/health` degraded, readiness and liveness untouched** — which takes replacing the framework's
   health endpoint, since it builds readiness from every indicator not marked for liveness.
@@ -2282,6 +2286,66 @@ condition.
 
 Keeping the condition out of readiness altogether would mean owning a copy of a framework class for
 a difference no probe reading the status code can see: a degraded readiness still answers `200`.
+
+The database is no exception, though its outage cuts requests rather than a feature. Every instance
+sees the same database, so readiness down pulls every instance out at once, and discovery and the
+key set, which need no database, stop answering with them. Answering `503` by default would make
+that choice for every deployment; a status of its own lets the one that wants it map it.
+
+### Is a circuit breaker a state of its condition, or one of its own?
+
+**Decision:** A state of its condition. A dependency with a breaker goes operational, degraded on
+its first failure, open after `failure-threshold` failures in a row, then degraded again after a
+test call succeeds, and operational after the quiet period.
+
+**Options considered:**
+
+- **A breaker and a condition as two states**, each read on its own.
+- **A condition degraded only once its breaker opens.**
+- **A state of the condition.**
+
+**Rationale:**
+
+Two states give an operator two answers to whether a dependency is failing. Degrading only on
+opening loses what the condition already says: a dependency failing one call in two never fails
+five times in a row, so it would write no ERROR and never appear on `/health`, which it does from
+its first failure. As a state of the condition, the ERROR, the recovery line, `/health` and the
+gauge all read one answer, and an open breaker is told from a degraded one by the calls recorded as
+`rejected`.
+
+### Is a circuit breaker Micronaut's, or the server's own?
+
+**Decision:** The server's own, inside `ConditionMonitor`, with its threshold and its open duration
+in `advanced.circuit-breakers`.
+
+**Options considered:**
+
+- **Micronaut's `@CircuitBreaker` as it ships.**
+- **The server's own, with numbers fixed as the quiet period is.**
+- **The server's own, with numbers the operator sets.**
+
+**Rationale:**
+
+Micronaut's opens as soon as one call has used up its attempts, with no threshold, so one blip
+would cut the database or a provider for everybody; and it retries every call three times by
+default, which a provider's token call, sending a code that is used once, must not be. Fixed numbers
+fail the other way: a breaker that opens too readily cuts the database for every request, and only
+the operator knows the dependencies they run.
+
+### Is a request cut at the door, or where it first needs the database?
+
+**Decision:** Where it first needs the database. A request is answered `temporarily_unavailable` at
+its first call the breaker refuses, and what it did before that call it has done.
+
+**Options considered:**
+
+- **A declaration, on each endpoint, of the dependencies it does not need.**
+- **The first call the breaker refuses.**
+
+**Rationale:**
+
+A declaration gives the caller the same answer the refusal at the first call does, and is a list
+that falls out of step with the code the day a route starts or stops reading the database.
 
 ---
 

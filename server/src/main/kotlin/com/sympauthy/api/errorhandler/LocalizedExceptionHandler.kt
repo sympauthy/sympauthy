@@ -2,6 +2,8 @@ package com.sympauthy.api.errorhandler
 
 import com.sympauthy.api.exception.AccessTokenChallengeException
 import com.sympauthy.api.exception.LocalizedHttpException
+import com.sympauthy.api.exception.TemporarilyUnavailableException
+import com.sympauthy.api.exception.databaseRefusalOrNull
 import com.sympauthy.api.exception.toOAuth2Exception
 import com.sympauthy.api.mapper.ErrorResourceMapper
 import com.sympauthy.api.mapper.OAuth2ErrorResourceMapper
@@ -13,6 +15,7 @@ import com.sympauthy.business.oauth2.model.OAuth2ErrorCode
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.INVALID_CLIENT
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.INVALID_REQUEST
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.SERVER_ERROR
+import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.TEMPORARILY_UNAVAILABLE
 import com.sympauthy.config.model.isInvalidConfig
 import com.sympauthy.exception.LocalizedException
 import com.sympauthy.exception.mapper.LocalizedErrorMapper
@@ -60,6 +63,11 @@ class LocalizedExceptionHandler(
      * The [failure] is what the server failed with, and the [exception] the form it is answered in: the two
      * are one, unless the [exception] was normalized from the [failure].
      *
+     * A [failure] caused by a call the database's circuit breaker refused is answered as a
+     * [TemporarilyUnavailableException] whatever form it reached here in, wrapped by a repository, a manager or the
+     * framework: the request was cut where it first needed the database, and nothing it did before that call is
+     * what it is answered for.
+     *
      * Every `5xx` is logged and not only the uncoded one: a failure telling the caller the server broke
      * says nothing else on the wire, so the row, the column and the cause reach nobody unless they reach
      * the log. A `4xx` is the caller's to read and is not logged.
@@ -74,10 +82,11 @@ class LocalizedExceptionHandler(
      * `docs/design/logging.md` argues.
      */
     fun handle(request: HttpRequest<*>, exception: LocalizedException, failure: Throwable): HttpResponse<*> {
-        val answered = if (exception is AccessTokenChallengeException && !acceptsAccessToken(request)) {
-            exception.withoutChallenge()
-        } else {
-            exception
+        val databaseRefusal = failure.databaseRefusalOrNull()
+        val answered = when {
+            databaseRefusal != null -> TemporarilyUnavailableException(databaseRefusal)
+            exception is AccessTokenChallengeException && !acceptsAccessToken(request) -> exception.withoutChallenge()
+            else -> exception
         }
         val locale = request.locale.orDefault()
         val status = localizedErrorMapper.toHttpStatus(answered)
@@ -145,9 +154,11 @@ class LocalizedExceptionHandler(
      * An endpoint names its own refusals as an `OAuth2Exception`, which another handler answers, so a failure
      * reaching this one there names no protocol code: a `401` is a client that did not authenticate, which is
      * `invalid_client`, any other `4xx` is a request refused before the endpoint read it, which is
-     * `invalid_request`, and a `5xx` is `server_error`.
+     * `invalid_request`, a `503` is a request the database's breaker cut, which is `temporarily_unavailable`, and any
+     * other `5xx` is `server_error`.
      */
     private fun oAuth2ErrorCodeOf(status: HttpStatus): OAuth2ErrorCode = when {
+        status == HttpStatus.SERVICE_UNAVAILABLE -> TEMPORARILY_UNAVAILABLE
         status.code >= 500 -> SERVER_ERROR
         status == HttpStatus.UNAUTHORIZED -> INVALID_CLIENT
         else -> INVALID_REQUEST

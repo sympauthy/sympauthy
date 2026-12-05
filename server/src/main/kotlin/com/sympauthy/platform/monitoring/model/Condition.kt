@@ -1,5 +1,7 @@
 package com.sympauthy.platform.monitoring.model
 
+import com.sympauthy.config.model.CircuitBreakerConfig
+import com.sympauthy.config.model.CircuitBreakersConfig
 import com.sympauthy.platform.monitoring.manager.ConditionMonitor
 import com.sympauthy.platform.util.pluralize
 import io.r2dbc.spi.R2dbcNonTransientResourceException
@@ -8,7 +10,8 @@ import io.r2dbc.spi.R2dbcTimeoutException
 import io.r2dbc.spi.R2dbcTransientResourceException
 
 /**
- * A dependency the server cannot fully work without, reported operational or degraded by [ConditionMonitor].
+ * A dependency the server cannot fully work without, reported operational or degraded by [ConditionMonitor], and
+ * open where its circuit breaker stopped calling it.
  *
  * Its subclasses are the conditions that exist, and each is published on `/health` by its [name] alone.
  * `docs/design/logging.md` says what makes a dependency one, and what a name may say.
@@ -49,9 +52,17 @@ sealed class Condition {
      */
     internal open fun isFailedBy(failure: Throwable): Boolean = false
 
+    /**
+     * The values of this dependency's circuit breaker among [circuitBreakers], or null where it has none: no request
+     * waits on it. See `docs/standards/general-code-standard.md`.
+     */
+    internal open fun circuitBreakerOf(circuitBreakers: CircuitBreakersConfig): CircuitBreakerConfig? = null
+
     data object Database : Condition() {
         override val name = "database"
         override val subject = "The database"
+
+        override fun circuitBreakerOf(circuitBreakers: CircuitBreakersConfig) = circuitBreakers.database
 
         /**
          * The database could not be reached, did not answer in time, refused this server's credentials, or
@@ -111,12 +122,16 @@ sealed class Condition {
         override val name get() = providerId
         override val subject get() = "Provider '$providerId'"
         override val metricName get() = "provider:$providerId"
+
+        override fun circuitBreakerOf(circuitBreakers: CircuitBreakersConfig) = circuitBreakers.providers
     }
 
     data class AuthorizationWebhook(val clientId: String) : Condition() {
         override val name get() = clientId
         override val subject get() = "The authorization webhook of client '$clientId'"
         override val metricName get() = "webhook:$clientId"
+
+        override fun circuitBreakerOf(circuitBreakers: CircuitBreakersConfig) = circuitBreakers.authorizationWebhooks
     }
 
     /**

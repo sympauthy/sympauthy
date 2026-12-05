@@ -179,8 +179,9 @@ FAQ](design-faq.md#is-a-use-case-counted-by-its-controller-or-by-its-manager). A
 check is the exception, counted by the validator in `security`, which makes it before any route.
 
 **A condition is published by its state, and a remote call by its report.**
-`sympauthy.condition.degraded` is `1` exactly while `/health` lists the condition, under its name
-there — a provider's as `provider:<id>`, a webhook's as `webhook:<client id>`. A call made outside
+`sympauthy.condition.degraded` is `1` exactly while `/health` reports the condition degraded, its
+breaker open or not, under its name there — a provider's as `provider:<id>`, a webhook's as
+`webhook:<client id>`. A call made outside
 the process goes through `RemoteCallMonitor`, which times it and reports how it ended to its
 condition: a remote call is always a condition's, and a condition such as the console's queue is not
 always reached by a call — see [the design
@@ -188,12 +189,20 @@ FAQ](design-faq.md#are-a-condition-and-the-calls-reported-to-it-one-metric). `er
 call that degraded its condition, and `refused` an answer to what was sent, which recovers it as a
 success does. `error` is typed by the status, `timeout` or `connection`; `refused` by the `4xx`, or
 by the error code of an answer that could not be used; either by the failure's class where none of
-these applies. The collector's exports report to its condition alone, since it recovers only once
+these applies. A call a provider's or a webhook's [circuit
+breaker](logging.md#when-a-dependency-keeps-failing) refused is recorded under `rejected`, with the
+condition and the operation it would have carried, no `error.type`, and the time the refusal took:
+those calls appearing is what tells an open breaker from a degraded one, and no metric family is
+added for the breakers. The collector's exports report to its condition alone, since it recovers only once
 every signal has. A provider's id token is checked locally, and only the fetch of its key set is a
 call, `jwks`, which the JWT library makes outside the HTTP client the framework instruments.
 
 **The database is only a condition, and no metric times a query.** A query's span says how long it
 took, once traces are on; whether a histogram over every query earns its series is left open below.
+A call its breaker refused is therefore on no metric of its own: a request it cut is counted by
+`http.server.request.duration` as the `503` it is answered with, an authorization request sent back
+to its client as the `303`, and every cut authorization request by `sympauthy.flow.sessions.started`
+under `error.type` `temporarily_unavailable`.
 
 **A scheduled job's run ends `success`, `error`, or `skipped` where another instance holds its
 lease, and a failing run is reported rather than thrown.** Thrown, it would reach the scope the job
