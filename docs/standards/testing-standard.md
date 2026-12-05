@@ -20,7 +20,7 @@ expected to prove, and how little of that a comment has left to say. The compone
 | a repository, a migration | a real database per dialect, started by the test | `server/src/test` |
 | a rule holding two files to each other | JUnit, reading both | `server/src/test` |
 | a controller, a filter | JUnit and MockK doubles | `server/src/test` |
-| a whole flow, a protocol rule | the server in a container | `integration-tests` |
+| a whole flow, a protocol rule, an outage | the server in a container | `integration-tests` |
 
 ## Unit tests
 
@@ -134,6 +134,10 @@ is its parser's and its validator's, and tested there.
 
 **Every scenario runs against every database**, as a parameterized test over them.
 
+**A scenario stopping the database runs on each database outside the server's process.** H2 runs
+inside it, where nothing can stop it under a running server, so the scenario names the dialects it
+can stop.
+
 **A parameterized display name is written without an apostrophe.** Say *another client* rather than
 *the other client's*: the name is a `MessageFormat` pattern, so a `'` opens a quoted literal and
 swallows the `{0}` naming the database. Every case then prints the same name, and a failing run does
@@ -146,13 +150,21 @@ rejection of an endpoint already covered.
 **A class says what it is protecting, and cites it.** Name the RFC section or the issue in its own
 documentation.
 
-**A scenario sits in one of three categories, by what requires the behaviour it asserts.**
+**A scenario sits in one category**, sorted by what requires the behaviour it asserts, or for
+`condition` by what it does to the server.
 
-| Category     | What requires the behaviour                          |
-|--------------|------------------------------------------------------|
-| `compliance` | a section of a specification                         |
-| `security`   | a rule this server sets itself                       |
-| `feature`    | nothing beyond this server offering it               |
+| Category     | A scenario sits there when                              |
+|--------------|---------------------------------------------------------|
+| `compliance` | a section of a specification requires the behaviour     |
+| `security`   | a rule this server sets itself requires it              |
+| `feature`    | nothing requires it beyond this server offering it      |
+| `condition`  | it makes a dependency of the server fail                |
+
+**A scenario making a dependency fail is `condition`, whatever requires what it asserts.** Stopping
+a database or a host under a running server is what no unit test can do, and what such a scenario
+proves is one sequence: the dependency's condition degrading, its breaker opening where it has one,
+what `/health` reports along the way, and the recovery. A reader asking how the server lives through
+an outage reads for them in one package.
 
 **A behaviour a specification requires is `compliance`, whatever failing it would cost.** A code
 redeemed twice, a PKCE verifier left unchecked and a token introspected by another client are each a
@@ -166,10 +178,11 @@ specification defines, so it is `security`.
 specification's and half this server's is two classes.
 
 **A class lives in the package its category names, and carries that name as its one JUnit tag.** Its
-documentation opens with *Compliance scenario —*, *Security scenario —* or *Feature scenario —*.
+documentation opens with *Compliance scenario —*, *Security scenario —*, *Feature scenario —* or
+*Condition scenario —*.
 
 **A `compliance` scenario's source names the section requiring what it asserts.** That section is
-why the scenario is in the category; a `security` or `feature` one may cite an issue instead.
+why the scenario is in the category; a scenario of another category may cite an issue instead.
 
 **Drive the server through the generated client.** A call through it proves the published document
 describes the request as the endpoint reads it, which a request built by hand never does. Keep raw

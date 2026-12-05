@@ -15,6 +15,8 @@ import com.nimbusds.jose.util.JSONObjectUtils
 import com.nimbusds.jwt.JWTClaimsSet
 import com.nimbusds.jwt.SignedJWT
 import com.nimbusds.jwt.proc.DefaultJWTProcessor
+import com.sun.net.httpserver.HttpHandler
+import com.sun.net.httpserver.HttpServer
 import com.sympauthy.api.client.api.Oauth2Api
 import com.sympauthy.api.client.api.OpeniddiscoveryApi
 import com.sympauthy.api.client.model.GetTokensRequestGrantType
@@ -33,7 +35,10 @@ import com.sympauthy.testcontainers.flow.InteractiveFlowRegistry
 import io.micronaut.context.ApplicationContext
 import io.micronaut.http.client.exceptions.HttpClientResponseException
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.assertThrows
+import org.testcontainers.Testcontainers
+import java.net.InetSocketAddress
 import java.net.URI
 import java.net.URLEncoder
 import java.net.http.HttpClient
@@ -42,6 +47,7 @@ import java.net.http.HttpResponse
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.time.Duration
 import java.util.Base64
 import java.util.Date
 import java.util.UUID
@@ -417,6 +423,33 @@ abstract class AbstractSympauthyIT {
     private fun stateOf(location: String?): String {
         val redirect = location ?: error("authorize 303 had no Location")
         return queryParam(redirect, "state") ?: error("authorize redirect did not carry a state: $redirect")
+    }
+
+    // --- A host the server calls, and waiting on what it does -------------------------------------
+
+    /**
+     * Runs [block] with the address of [path] on a host on this machine, reachable from the containers started in
+     * it, which answers each request there with [handler].
+     */
+    protected fun withHost(path: String, handler: HttpHandler, block: (String) -> Unit) {
+        val server = HttpServer.create(InetSocketAddress(0), 0)
+        server.createContext(path, handler)
+        server.start()
+        try {
+            Testcontainers.exposeHostPorts(server.address.port)
+            block("http://host.testcontainers.internal:${server.address.port}$path")
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    /** Waits until [condition] holds, failing after [AWAIT_LIMIT]. */
+    protected fun await(condition: () -> Boolean) {
+        val deadline = System.nanoTime() + AWAIT_LIMIT.toNanos()
+        while (!condition()) {
+            assertTrue(System.nanoTime() < deadline, "not reached within $AWAIT_LIMIT")
+            Thread.sleep(AWAIT_INTERVAL.toMillis())
+        }
     }
 
     // --- HTTP / JWT helpers -------------------------------------------------------------------------
@@ -941,6 +974,21 @@ abstract class AbstractSympauthyIT {
 
         /** The `state` [authorizeUrl] sends, which the server echoes back on the redirect it ends at. */
         const val CLIENT_STATE = "integration-test-state"
+
+        /**
+         * A deployment whose configuration is otherwise whole, so that `/health` says what the server's dependencies
+         * did rather than the admin it was left without.
+         */
+        val ADMIN_TURNED_OFF: Map<String, Any> = mapOf(
+            "admin" to mapOf("enabled" to false, "integrated-ui" to false, "audience" to "none"),
+        )
+
+        /**
+         * A retry and a quiet period, each thirty seconds, a second for the job ending the quiet period, and a
+         * breaker refusing calls on the way.
+         */
+        val AWAIT_LIMIT: Duration = Duration.ofSeconds(90)
+        val AWAIT_INTERVAL: Duration = Duration.ofMillis(500)
 
         /** The media type of a JSON Web Key Set, RFC 7517 §8.5. */
         private const val JWK_SET_MEDIA_TYPE = "application/jwk-set+json"
