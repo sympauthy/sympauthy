@@ -16,7 +16,7 @@ sealed interface InteractiveFlowStepPage {
      * The end-user must authenticate (sign in) to identify itself — as the account [userId] names where it is
      * not null, offered only that account's own methods, and as any account otherwise.
      *
-     * [signUpAllowed] and [passwordResetAllowed] say whether the step presenting the step lets the end-user
+     * [signUpAllowed] and [passwordResetAllowed] say whether the step presenting the page lets the end-user
      * leave it to sign up or to reset a password. Whether the page then offers either also depends on the
      * client and the flow, which the API boundary reads.
      */

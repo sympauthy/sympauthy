@@ -14,7 +14,7 @@ import jakarta.inject.Singleton
  * [InteractiveFlowStepHandler] for [InteractiveFlowStep.CONFIRM].
  *
  * Gates the rest of the session on the signed-in end-user explicitly approving the action a client (or an
- * administrator) initiated on their behalf. While not approved, it presents the confirmation step
+ * administrator) initiated on their behalf. While not approved, it presents the confirmation page
  * ([InteractiveFlowStepPage.Confirm]); the step resolves once the session's confirm record is marked confirmed
  * (the persisted [com.sympauthy.business.flow.step.confirm.model.InteractiveFlowSessionConfirm.confirmed] marker).
  *

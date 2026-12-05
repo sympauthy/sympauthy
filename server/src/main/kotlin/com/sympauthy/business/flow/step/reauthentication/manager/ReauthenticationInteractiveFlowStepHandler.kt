@@ -19,7 +19,7 @@ import jakarta.inject.Singleton
  * [InteractiveFlowStepHandler] for the [InteractiveFlowStep.REAUTHENTICATION] gate: it makes the end-user
  * prove they control the account its re-authentication record names, before a sensitive step proceeds.
  *
- * It reuses the sign-in step ([InteractiveFlowStepPage.SignIn]), naming the account to prove on it. A credential
+ * It shares the sign-in page ([InteractiveFlowStepPage.SignIn]), naming the account to prove on it. A credential
  * verified there is applied with **prove, never establish another** semantics by
  * [ReauthenticationCredentialApplier], which records the proof on the session's re-authentication record and so
  * signs the account in where the session has no user yet. This handler reads that record to decide whether the
@@ -42,7 +42,7 @@ class ReauthenticationInteractiveFlowStepHandler(
     override val step = InteractiveFlowStep.REAUTHENTICATION
 
     /**
-     * The sign-in step, as the account the gate names, until a credential proves it. Nothing lets the end-user
+     * The sign-in page, as the account the gate names, until a credential proves it. Nothing lets the end-user
      * leave it to sign up or reset a password: either would give the session an account other than the one named.
      */
     override suspend fun nextPageOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStepPage? {
