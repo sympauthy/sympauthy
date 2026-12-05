@@ -163,6 +163,10 @@ tasks.register<Test>("integrationTest") {
     classpath = integrationTest.runtimeClasspath
     // Forward the image override to the test JVM so `-Dsympauthy.image=…` on the Gradle command line works.
     systemProperty("sympauthy.image", System.getProperty("sympauthy.image", ""))
+    // The flow driver walks a flow as a browser does, one navigation following every redirect through the
+    // mock pages, and the JDK's HttpClient gives up after five. A sign-up offered an optional second factor
+    // before its claims takes more hops than that between the authorize request and the client's callback.
+    systemProperty("jdk.httpclient.redirects.retrylimit", "20")
     // Never up to date: what these scenarios run against is an image tag, which is not one of this task's
     // inputs, so a rebuilt image under an unchanged tag would otherwise be reported as already tested —
     // BUILD SUCCESSFUL in a second, having executed nothing, which reads exactly like a suite that passed.
