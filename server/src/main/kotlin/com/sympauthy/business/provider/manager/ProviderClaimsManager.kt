@@ -1,5 +1,6 @@
 package com.sympauthy.business.provider.manager
 
+import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.provider.mapper.ProviderUserInfoMapper
 import com.sympauthy.business.provider.model.EnabledProvider
 import com.sympauthy.business.provider.model.ProviderUserInfo
@@ -53,6 +54,22 @@ class ProviderClaimsManager(
     suspend fun findByUserIdAndProviderIdOrNull(userId: UUID, providerId: String): ProviderUserInfo? {
         return userInfoRepository.findByProviderIdAndUserId(providerId, userId)
             ?.let(userInfoMapper::toProviderUserInfo)
+    }
+
+    /**
+     * Throw the recoverable `provider.not_linked` unless the provider [providerId] names is linked to the account
+     * [userId] names. A caller holding no account passes null, and is refused the same way.
+     *
+     * It is what holds a provider to proving an account it already belongs to, rather than signing in another.
+     */
+    suspend fun checkLinkedTo(userId: UUID?, providerId: String) {
+        if (userId == null || findByUserIdAndProviderIdOrNull(userId, providerId) == null) {
+            throw recoverableBusinessExceptionOf(
+                detailsId = "provider.not_linked",
+                descriptionId = "description.provider.not_linked",
+                "providerId" to providerId
+            )
+        }
     }
 
     suspend fun deleteProviderLink(link: ProviderUserInfo): Int {

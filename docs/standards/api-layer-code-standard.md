@@ -156,6 +156,12 @@ work runs, so a manager writing one too counts the same request twice. What a ma
 what only it knows — that a credential verified and resolved this session's user — by marking the
 place that is already there.
 
+**A flow controller and the managers it calls read the current purpose from the request's answer,
+and never ask the engine for it.** A step whose work branches on the purpose goes through a
+`…WithCurrentStep…` entry point of `InteractiveAuthFlowSessionControllerUtil`, which reads it once
+before the work, and hands it down as a parameter to whatever branches on it. [The interactive
+flow](../design/interactive-flow.md#the-engine) holds why one reading.
+
 **A controller that starts an interactive flow session hands it to
 `InteractiveAuthFlowSessionControllerUtil.observeStartedSession`**, before it asks the engine what
 comes next. That call is what records where the session was started from, and the managers that

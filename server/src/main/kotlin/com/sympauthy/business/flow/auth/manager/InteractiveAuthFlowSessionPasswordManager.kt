@@ -9,15 +9,15 @@ import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
-import com.sympauthy.business.flow.manager.InteractiveFlowEngine
+import com.sympauthy.business.flow.manager.InteractiveFlowCredentialDispatcher
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.manager.recordAttemptOfDeclaredKind
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
+import com.sympauthy.business.flow.model.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.VerifiedCredential
 import com.sympauthy.business.flow.model.acceptsAnyUser
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
-import com.sympauthy.business.flow.reauth.manager.InteractiveFlowSessionReauthenticationManager
 import com.sympauthy.business.invitation.manager.InvitationManager
 import com.sympauthy.business.invitation.model.LockedClaim
 import com.sympauthy.business.password.manager.PasswordManager
@@ -56,8 +56,7 @@ open class InteractiveAuthFlowSessionPasswordManager(
     @Inject private val invitationManager: InvitationManager,
     @Inject private val passwordManager: PasswordManager,
     @Inject private val interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager,
-    @Inject private val engine: InteractiveFlowEngine,
-    @Inject private val reauthenticationManager: InteractiveFlowSessionReauthenticationManager,
+    @Inject private val credentialDispatcher: InteractiveFlowCredentialDispatcher,
     @Inject private val userManager: UserManager,
     @Inject private val uncheckedAuthConfig: AuthConfig,
     @Inject private val authenticationMetrics: AuthenticationMetrics
@@ -94,102 +93,64 @@ open class InteractiveAuthFlowSessionPasswordManager(
     }
 
     /**
-     * Sign in the end-user using a [login] and a [password] and associate the [InteractiveFlowSession] with the [User]
-     * associated to the [login]. Finally, return the updated session.
+     * Verify the [login] and [password] the end-user of [session] signed in with, then apply them to [session] as
+     * the purpose [current] and the session pick, and return the session as it now stands.
      *
-     * [observedRequest] names the place this request came from, which the controller helper has already
-     * recorded against the session; it is marked as one a credential was proven at only on the two branches
-     * below that establish or prove **this session's** user. The password is verified against whatever
-     * account matches [login], which is not necessarily the session's, so marking it any earlier would let
-     * anybody holding the session's state write their own address into somebody else's history.
+     * What applying them does — sign in, prove the account a re-authentication names, or nothing — is
+     * [InteractiveFlowCredentialDispatcher.apply]'s. [observedRequest] names the place this request came from,
+     * which the controller helper has already recorded against the session; it is marked as one a credential was
+     * proven at only where applying the password establishes or proves **this session's** user. The password is
+     * verified against whatever account matches [login], which is not necessarily the session's, so marking it any
+     * earlier would let anybody holding the session's state write their own address into somebody else's history.
      *
-     * Recorded as a sign-in attempt, a re-authentication included since it proves a credential, unless it
-     * reached a step where signing in no longer applies: that authenticates nobody, and is not an attempt.
+     * Recorded as a sign-in attempt, a re-authentication included since it proves a credential, unless no purpose
+     * applies it: that authenticates nobody, and is not an attempt.
      */
     suspend fun signInWithPassword(
         session: OnGoingInteractiveFlowSession,
+        current: InteractiveFlowCurrentStep?,
         login: String?,
         password: String?,
         observedRequest: ObservedRequest
     ): InteractiveFlowSession =
         authenticationMetrics.recordAttemptOfDeclaredKind(PASSWORD, null, SIGN_IN) { declareKind ->
-            if (!signInEnabled) {
-                throw internalBusinessExceptionOf("flow.password.sign_in.disabled")
-            }
-            if (login.isNullOrBlank() || password.isNullOrBlank()) {
-                throw recoverableBusinessExceptionOf(
-                    detailsId = "flow.password.sign_in.invalid",
-                    descriptionId = "description.flow.password.sign_in.invalid"
-                )
-            }
-
-            val user = findByAnyIdentifierClaimValue(login)
-            // The user does not exist or has been created using a third-party provider.
-            if (user == null || user.status != UserStatus.ENABLED) {
-                throw recoverableBusinessExceptionOf(
-                    detailsId = "flow.password.sign_in.invalid",
-                    descriptionId = "description.flow.password.sign_in.invalid"
-                )
-            }
-
-            val passwordId = passwordManager.findMatchingPasswordIdOrNull(user, password)
-                ?: throw recoverableBusinessExceptionOf(
-                    detailsId = "flow.password.sign_in.invalid",
-                    descriptionId = "description.flow.password.sign_in.invalid"
-                )
-
-            // Bind the authenticated user to the session — but NEVER establish an account a gate did not name:
-            // - under a re-authentication gate -> PROVE the account it names. It signs that account in where the
-            //   session has no user yet (a gate in front of a sign-in), and confirms it where the user is fixed.
-            // - the session may take any account -> normal sign-in ESTABLISHES identity.
-            // - otherwise, e.g. a user already fixed while a later purpose is active (an MFA challenge appended
-            //   after the primary credential was proven, or a CONFIRM gate still pending) -> sign-in no longer applies;
-            //   return the session unchanged so the flow redirects to its current step, without switching identity.
-            // The gate is asked first because it applies with or without a user, and asking it walks the
-            // purposes only on a session carrying one.
-            return@recordAttemptOfDeclaredKind when {
-                engine.isCurrentPurpose(session, InteractiveFlowPurpose.REAUTHENTICATION) ->
-                    proveReauthenticatedUser(session, user, passwordId, observedRequest)
-
-                session.acceptsAnyUser -> {
-                    // Stamped before the flow advances, because completing it is what folds the observation
-                    // into the person's record — one stamped afterwards would arrive a completion too late.
-                    userSecurityContextManager.markProven(session.id, observedRequest)
-                    val authenticated = sessionManager.setAuthenticatedUserId(session, user.id)
-                    // Stamped once the session's user is this person's, which is the condition the
-                    // authentication date is written under.
-                    oauth2Manager.setAuthenticationDate(authenticated, passwordId)
-                    authenticated
-                }
-
-                // A credential that verified for an account this session's user is already fixed as somebody
-                // else, or at a step where signing in no longer applies. Nothing is recorded: it proves who the
-                // poster is, not who this flow belongs to.
-                else -> session.also { declareKind(null) }
-            }
+            val credential = verifyPassword(login, password)
+            credentialDispatcher.apply(session, current, credential, observedRequest, declareKind)
         }
 
     /**
-     * Re-authentication path: the [user] just authenticated with the password [passwordId] must be the account the
-     * re-authentication gate of [session] names — **prove, never establish another**. On a match, the proof is
-     * recorded, which signs that account in where the session has no user yet. A mismatch (someone proving a
-     * *different* account) is a recoverable `flow.reauthentication.wrong_account` so the end-user retries on the
-     * same sign-in step; no account is established.
+     * Return the enabled account [login] identifies and the one of its passwords [password] matches.
+     *
+     * Throws the recoverable `flow.password.sign_in.invalid` where either is absent, where no enabled account holds
+     * [login], and where [password] matches none of its passwords alike, and the internal
+     * `flow.password.sign_in.disabled` while [signInEnabled] is false. Nothing is bound on any session.
      */
-    private suspend fun proveReauthenticatedUser(
-        session: OnGoingInteractiveFlowSession,
-        user: User,
-        passwordId: UUID,
-        observedRequest: ObservedRequest
-    ): InteractiveFlowSession {
-        val reauthentication = reauthenticationManager.fetchReauthenticationOrNull(session)
-        if (reauthentication == null || user.id != reauthentication.userId) {
+    private suspend fun verifyPassword(login: String?, password: String?): VerifiedCredential.Password {
+        if (!signInEnabled) {
+            throw internalBusinessExceptionOf("flow.password.sign_in.disabled")
+        }
+        if (login.isNullOrBlank() || password.isNullOrBlank()) {
             throw recoverableBusinessExceptionOf(
-                detailsId = "flow.reauthentication.wrong_account",
-                descriptionId = "description.flow.reauthentication.wrong_account"
+                detailsId = "flow.password.sign_in.invalid",
+                descriptionId = "description.flow.password.sign_in.invalid"
             )
         }
-        return reauthenticationManager.markAccountProven(session, reauthentication, passwordId, observedRequest)
+
+        val user = findByAnyIdentifierClaimValue(login)
+        // The user does not exist or has been created using a third-party provider.
+        if (user == null || user.status != UserStatus.ENABLED) {
+            throw recoverableBusinessExceptionOf(
+                detailsId = "flow.password.sign_in.invalid",
+                descriptionId = "description.flow.password.sign_in.invalid"
+            )
+        }
+
+        val passwordId = passwordManager.findMatchingPasswordIdOrNull(user, password)
+            ?: throw recoverableBusinessExceptionOf(
+                detailsId = "flow.password.sign_in.invalid",
+                descriptionId = "description.flow.password.sign_in.invalid"
+            )
+        return VerifiedCredential.Password(user = user, passwordId = passwordId)
     }
 
     /**
@@ -220,8 +181,8 @@ open class InteractiveAuthFlowSessionPasswordManager(
         // Signing up ESTABLISHES identity, so it only runs while the session may still take any account. A second
         // post — a back button, a retry, a duplicated request — would otherwise create a second account and switch
         // the session to it, orphaning the first with its password and identifier claims; and under a
-        // re-authentication it would sign the session in as somebody other than the account it names. The provider
-        // path guards the same way in signInOrSignUpUsingProvider.
+        // re-authentication it would sign the session in as somebody other than the account it names. A provider's
+        // identity is held to the same rule, by InteractiveFlowCredentialDispatcher.
         if (!session.acceptsAnyUser) return session
         return authenticationMetrics.recordAttempt(PASSWORD, null, SIGN_UP, Throwable::toOutcome) {
             if (!signUpEnabled) {

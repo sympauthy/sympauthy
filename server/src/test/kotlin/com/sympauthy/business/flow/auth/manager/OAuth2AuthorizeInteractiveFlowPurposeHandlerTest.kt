@@ -24,6 +24,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.PreparedTerminalEffect
 import com.sympauthy.business.flow.model.PurposeDebugInformation
+import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.grant.manager.GrantManager
 import com.sympauthy.business.grant.model.Grant
@@ -154,7 +155,7 @@ class OAuth2AuthorizeInteractiveFlowPurposeHandlerTest {
             missingUser = true
         )
 
-        assertEquals(InteractiveFlowStep.SignIn, handler.nextStepOrNull(session))
+        assertEquals(SIGN_IN_ANY_ACCOUNT, handler.nextStepOrNull(session))
     }
 
     @Test

@@ -26,14 +26,15 @@ import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionManage
 import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionPasswordManager
 import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionPasswordResetManager
 import com.sympauthy.business.flow.link.manager.InteractiveFlowSessionLinkProviderManager
-import com.sympauthy.business.flow.manager.InteractiveFlowEngine
 import com.sympauthy.business.flow.model.InteractiveFlow
+import com.sympauthy.business.flow.model.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.model.InteractiveFlowPurpose
 import com.sympauthy.business.flow.model.InteractiveFlowSession
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
 import com.sympauthy.business.flow.model.acceptsAnyUser
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
-import com.sympauthy.business.flow.reauth.manager.InteractiveFlowSessionReauthenticationManager
 import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import com.sympauthy.business.provider.manager.ProviderManager
@@ -69,10 +70,8 @@ class SignInController(
     @Inject private val passwordManager: PasswordManager,
     @Inject private val providerManager: ProviderManager,
     @Inject private val providerClaimsManager: ProviderClaimsManager,
-    @Inject private val engine: InteractiveFlowEngine,
     @Inject private val interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager,
     @Inject private val oauth2Manager: InteractiveFlowSessionOAuth2Manager,
-    @Inject private val reauthenticationManager: InteractiveFlowSessionReauthenticationManager,
     @Inject private val linkProviderManager: InteractiveFlowSessionLinkProviderManager,
     @Inject private val userManager: UserManager,
     @Inject private val stepUriMapper: InteractiveFlowStepUriMapper,
@@ -106,14 +105,12 @@ class SignInController(
         httpRequest: HttpRequest<*>
     ): SignInFlowResource {
         val locale = httpRequest.locale.orDefault()
-        return interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionThenRunAndRedirect(
+        return interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithCurrentStepThenRunAndRedirect(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
-            run = { session, flow ->
-                if (signInApplies(session, flow)) {
-                    buildSignInConfiguration(session, flow, locale, authentication.stateOrNull)
-                } else {
-                    null
+            run = { session, flow, current ->
+                servedSignInOrNull(session, flow, current)?.let { signIn ->
+                    buildSignInConfiguration(session, flow, signIn, locale, authentication.stateOrNull)
                 }
             },
             mapResultToResource = { it },
@@ -122,37 +119,39 @@ class SignInController(
     }
 
     /**
-     * The sign-in step applies under a [InteractiveFlowPurpose.REAUTHENTICATION] gate, which reuses it to make the
-     * end-user prove the account the gate names, whether or not the session has a user yet. The predicate mirrors
-     * that purpose's handler.
+     * The sign-in step [session] is served, or null where it is not and the end-user is redirected to the step
+     * [current] presents instead.
      *
-     * Otherwise it applies while the [session] may still take any account, unless the flow is an invitation flow
-     * with a sign-up page (in which case the end-user must be redirected to sign-up). The predicate mirrors
-     * [OAuth2AuthorizeInteractiveFlowPurposeHandler] so a not-applicable step never redirects to itself.
+     * It is served as [current] presents it, where that is a sign-in step: a re-authentication's, naming the
+     * account to prove, or the authorization's.
+     *
+     * Otherwise it is served as the authorization presents it while the [session] may still take any account,
+     * unless the flow is an invitation flow with a sign-up page (in which case the end-user must be redirected to
+     * sign-up). The predicate mirrors [OAuth2AuthorizeInteractiveFlowPurposeHandler] so a not-applicable step never
+     * redirects to itself.
      */
-    private suspend fun signInApplies(
+    private suspend fun servedSignInOrNull(
         session: OnGoingInteractiveFlowSession,
-        flow: InteractiveFlow
-    ): Boolean {
-        if (engine.isCurrentPurpose(session, InteractiveFlowPurpose.REAUTHENTICATION)) return true
-        if (!session.acceptsAnyUser) return false
+        flow: InteractiveFlow,
+        current: InteractiveFlowCurrentStep?
+    ): InteractiveFlowStep.SignIn? {
+        (current?.step as? InteractiveFlowStep.SignIn)?.let { return it }
+        if (!session.acceptsAnyUser) return null
         val invitationId = oauth2Manager.fetchOAuth2(session).invitationId
-        return invitationId == null || flow.signUpUri == null
+        return if (invitationId == null || flow.signUpUri == null) SIGN_IN_ANY_ACCOUNT else null
     }
 
     private suspend fun buildSignInConfiguration(
         session: OnGoingInteractiveFlowSession,
         flow: InteractiveFlow,
+        signIn: InteractiveFlowStep.SignIn,
         locale: Locale,
         state: String?
     ): SignInFlowResource {
         val urlsConfig = uncheckedUrlsConfig.orThrow()
-        // When re-authenticating, only the methods of the account the gate names are offered — password if it
-        // has one, providers already linked to it — and there is no sign-up. Otherwise this is a normal sign-in
-        // and every configured method is offered.
-        val reauthUser = if (engine.isCurrentPurpose(session, InteractiveFlowPurpose.REAUTHENTICATION)) {
-            reauthenticationManager.fetchReauthenticationOrNull(session)?.let { userManager.findById(it.userId) }
-        } else null
+        // When the step names the account to prove, only that account's methods are offered — password if it has
+        // one, providers already linked to it. Otherwise every configured method is offered.
+        val reauthUser = signIn.userId?.let { userManager.findById(it) }
 
         val password = if (
             passwordFlowManager.signInEnabled &&
@@ -179,13 +178,13 @@ class SignInController(
             ?.map { getProvider(it, session, urlsConfig) }
 
         val signUpRedirectUrl = if (
-            reauthUser == null &&
+            signIn.signUpAllowed &&
             interactiveAuthFlowSessionManager.isSignUpAllowed(session) && flow.signUpUri != null
         ) {
             stepUriMapper.getSignUpRedirectUri(session, flow)?.toString()
         } else null
 
-        val resetPasswordRedirectUrl = if (reauthUser == null && passwordResetManager.isOffered(flow)) {
+        val resetPasswordRedirectUrl = if (signIn.passwordResetAllowed && passwordResetManager.isOffered(flow)) {
             stepUriMapper.getResetPasswordRedirectUriOrNull(session, flow)?.toString()
         } else null
 
@@ -271,12 +270,13 @@ class SignInController(
         @RequestAttribute(OBSERVED_REQUEST) observedRequest: ObservedRequest,
         @Body inputResource: SignInInputResource
     ): SimpleFlowResource =
-        interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionThenUpdateAndRedirect(
+        interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithCurrentStepThenUpdateAndRedirect(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
-            update = { session, _ ->
+            update = { session, _, current ->
                 passwordFlowManager.signInWithPassword(
                     session = session,
+                    current = current,
                     login = inputResource.login,
                     password = inputResource.password,
                     observedRequest = observedRequest

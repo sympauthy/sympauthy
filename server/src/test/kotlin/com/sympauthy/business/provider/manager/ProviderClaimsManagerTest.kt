@@ -1,5 +1,6 @@
 package com.sympauthy.business.provider.manager
 
+import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.provider.mapper.ProviderUserInfoMapper
 import com.sympauthy.business.provider.model.EnabledProvider
 import com.sympauthy.business.provider.model.ProviderUserInfo
@@ -7,6 +8,7 @@ import com.sympauthy.business.provider.model.RawProviderClaims
 import com.sympauthy.data.model.ProviderUserInfoEntity
 import com.sympauthy.data.repository.ProviderUserInfoRepository
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK
@@ -17,6 +19,8 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertDoesNotThrow
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
 import java.time.LocalDateTime
 import java.util.*
@@ -106,5 +110,33 @@ class ProviderClaimsManagerTest {
 
         manager.refreshUserInfo(existingUserInfo, claims.copy(nickname = "renamed"))
         assertTrue(changeDateSlot.captured > existingUserInfo.changeDate)
+    }
+
+    @Test
+    fun `checkLinkedTo - Lets a provider linked to the account through`() = runTest {
+        val entity = mockk<ProviderUserInfoEntity>()
+        coEvery { userInfoRepository.findByProviderIdAndUserId("discord", userId) } returns entity
+        every { userInfoMapper.toProviderUserInfo(entity) } returns mockExistingUserInfo()
+
+        assertDoesNotThrow { manager.checkLinkedTo(userId, "discord") }
+    }
+
+    @Test
+    fun `checkLinkedTo - Refuses a provider not linked to the account`() = runTest {
+        coEvery { userInfoRepository.findByProviderIdAndUserId("discord", userId) } returns null
+
+        val exception = assertThrows<BusinessException> { manager.checkLinkedTo(userId, "discord") }
+
+        assertEquals("provider.not_linked", exception.detailsId)
+        assertTrue(exception.recoverable)
+        assertEquals("discord", exception.values["providerId"])
+    }
+
+    @Test
+    fun `checkLinkedTo - Refuses every provider where there is no account, reading nothing`() = runTest {
+        val exception = assertThrows<BusinessException> { manager.checkLinkedTo(null, "discord") }
+
+        assertEquals("provider.not_linked", exception.detailsId)
+        coVerify(exactly = 0) { userInfoRepository.findByProviderIdAndUserId(any(), any()) }
     }
 }

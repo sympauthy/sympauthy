@@ -5,16 +5,26 @@ import com.sympauthy.business.claim.manager.CollectedClaimManager
 import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.claim.model.OpenIdConnectClaimId
 import com.sympauthy.business.exception.BusinessException
+import com.sympauthy.business.exception.recoverableBusinessExceptionOf
+import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionProviderEstablisher
+import com.sympauthy.business.flow.auth.manager.OAuth2AuthorizeCredentialApplier
+import com.sympauthy.business.flow.auth.manager.ProviderUserEstablishment
 import com.sympauthy.business.flow.link.manager.InteractiveFlowSessionLinkProviderManager
-import com.sympauthy.business.flow.manager.InteractiveFlowEngine
+import com.sympauthy.business.flow.link.manager.LinkProviderCredentialApplier
+import com.sympauthy.business.flow.manager.InteractiveFlowCredentialDispatcher
+import com.sympauthy.business.flow.manager.InteractiveFlowPurposeRegistry
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
+import com.sympauthy.business.flow.model.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.model.InteractiveFlowPurpose
 import com.sympauthy.business.flow.model.InteractiveFlowSessionLinkProvider
 import com.sympauthy.business.flow.model.InteractiveFlowSessionProvider
 import com.sympauthy.business.flow.model.InteractiveFlowSessionReauthentication
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.flow.reauth.manager.InteractiveFlowSessionReauthenticationManager
+import com.sympauthy.business.flow.reauth.manager.ReauthenticationCredentialApplier
 import com.sympauthy.business.provider.config.model.ProviderOAuth2Config
 import com.sympauthy.business.provider.config.model.ProviderUserInfoConfig
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
@@ -49,13 +59,13 @@ import io.micronaut.http.client.exceptions.HttpClientResponseException
 import io.micronaut.http.client.exceptions.ReadTimeoutException
 import io.mockk.*
 import io.mockk.coJustRun
-import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK
 import io.mockk.impl.annotations.SpyK
 import io.mockk.junit5.MockKExtension
 import io.opentelemetry.api.OpenTelemetry
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
@@ -90,13 +100,10 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
     lateinit var providerClaimsResolver: ProviderClaimsResolver
 
     @MockK
-    lateinit var engine: InteractiveFlowEngine
-
-    @MockK
     lateinit var tokenEndpointClient: TokenEndpointClient
 
     @MockK
-    lateinit var establisher: ProviderUserEstablisher
+    lateinit var establisher: InteractiveAuthFlowSessionProviderEstablisher
 
     @MockK
     lateinit var linkProviderManager: InteractiveFlowSessionLinkProviderManager
@@ -134,9 +141,54 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
     @SpyK
     var customSpanTracer = CustomSpanTracer(OpenTelemetry.noop())
 
-    @SpyK
-    @InjectMockKs
     lateinit var manager: InteractiveFlowSessionOAuth2ProviderManager
+
+    /**
+     * The manager over the real dispatch and the components applying a credential, built on the doubles above, so
+     * a callback is asserted by what it does to the session whichever purpose applies it.
+     */
+    @BeforeEach
+    fun createManager() {
+        val credentialDispatcher = InteractiveFlowCredentialDispatcher(
+            purposeRegistry = InteractiveFlowPurposeRegistry(
+                handlers = emptyList(),
+                credentialAppliers = listOf(
+                    ReauthenticationCredentialApplier(reauthenticationManager, providerClaimsManager),
+                    OAuth2AuthorizeCredentialApplier(
+                        sessionManager = sessionManager,
+                        oauth2Manager = oauth2Manager,
+                        userSecurityContextManager = userSecurityContextManager,
+                        providerClaimsManager = providerClaimsManager,
+                        establisher = establisher,
+                        customSpanTracer = customSpanTracer
+                    ),
+                    LinkProviderCredentialApplier(
+                        linkProviderManager = linkProviderManager,
+                        providerClaimsManager = providerClaimsManager,
+                        userManager = userManager,
+                        claimManager = claimManager,
+                        collectedClaimManager = collectedClaimManager,
+                        lockManager = lockManager,
+                        uncheckedAuthConfig = uncheckedAuthConfig
+                    )
+                )
+            ),
+            providerClaimsManager = providerClaimsManager
+        )
+        manager = spyk(
+            InteractiveFlowSessionOAuth2ProviderManager(
+                sessionManager = sessionManager,
+                providerManager = providerManager,
+                providerConfigManager = providerConfigManager,
+                providerClaimsManager = providerClaimsManager,
+                providerClaimsResolver = providerClaimsResolver,
+                credentialDispatcher = credentialDispatcher,
+                tokenEndpointClient = tokenEndpointClient,
+                remoteCallMonitor = remoteCallMonitor,
+                authenticationMetrics = authenticationMetrics
+            )
+        )
+    }
 
     private val redirectUri = URI.create("https://auth.example.com/api/v1/flow/providers/test-provider/callback")
 
@@ -147,10 +199,23 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
     private val ownerId = UUID.randomUUID()
 
 
-    /** No re-authentication gate drives [session]. */
-    private fun notReauthenticating(session: OnGoingInteractiveFlowSession) {
-        coEvery { engine.isCurrentPurpose(session, InteractiveFlowPurpose.REAUTHENTICATION) } returns false
-    }
+    /**
+     * Where a session stands while [purpose] drives it, with a step that purpose presents: only the purpose is
+     * what picks which applies a credential.
+     */
+    private fun currentOf(purpose: InteractiveFlowPurpose) = InteractiveFlowCurrentStep(
+        purpose,
+        when (purpose) {
+            InteractiveFlowPurpose.OAUTH2_AUTHORIZE -> SIGN_IN_ANY_ACCOUNT
+            InteractiveFlowPurpose.REAUTHENTICATION ->
+                InteractiveFlowStep.SignIn(userId = null, signUpAllowed = false, passwordResetAllowed = false)
+            InteractiveFlowPurpose.LINK_PROVIDER -> InteractiveFlowStep.AuthorizeProvider("test-provider")
+            InteractiveFlowPurpose.MFA_CHALLENGE -> InteractiveFlowStep.MfaSelectionForChallenge
+            InteractiveFlowPurpose.MFA_ENROLLMENT -> InteractiveFlowStep.MfaSelectionForEnrollment
+            InteractiveFlowPurpose.CONFIRM -> InteractiveFlowStep.Confirm
+            InteractiveFlowPurpose.PASSWORD_RESET -> InteractiveFlowStep.ResetPasswordValidate
+        }
+    )
 
     /** The link [session] makes names its provider and no subject, as one a client started does. */
     private fun linkingAnyIdentity(session: OnGoingInteractiveFlowSession) {
@@ -165,10 +230,16 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
         accountId: UUID
     ): InteractiveFlowSessionReauthentication {
         val reauthentication = InteractiveFlowSessionReauthentication(sessionId = UUID.randomUUID(), userId = accountId)
-        coEvery { engine.isCurrentPurpose(session, InteractiveFlowPurpose.REAUTHENTICATION) } returns true
         coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns reauthentication
         return reauthentication
     }
+
+    /** The refusal [ProviderClaimsManager.checkLinkedTo] answers for [provider], which its own test holds. */
+    private fun notLinked(provider: EnabledProvider) = recoverableBusinessExceptionOf(
+        detailsId = "provider.not_linked",
+        descriptionId = "description.provider.not_linked",
+        "providerId" to provider.id
+    )
 
     private fun createProvider(): EnabledProvider {
         return EnabledProvider(
@@ -310,16 +381,16 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
         val provider = createProvider()
         val session = mockk<OnGoingInteractiveFlowSession> { every { this@mockk.userId } returns userId }
         coEvery { providerConfigManager.findByIdAndCheckEnabled(provider.id) } returns provider
-        coEvery { engine.currentPurposeOrNull(session) } returns InteractiveFlowPurpose.REAUTHENTICATION
+        val current = currentOf(InteractiveFlowPurpose.REAUTHENTICATION)
         coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns
             InteractiveFlowSessionReauthentication(sessionId = UUID.randomUUID(), userId = userId)
-        coEvery { providerClaimsManager.findByUserIdAndProviderIdOrNull(userId, provider.id) } returns null
+        coEvery { providerClaimsManager.checkLinkedTo(userId, provider.id) } throws notLinked(provider)
 
         val exception = assertThrows<BusinessException> {
-            manager.authorizeWithProvider(session, provider.id, redirectUri)
+            manager.authorizeWithProvider(session, current, provider.id, redirectUri)
         }
 
-        assertEquals("flow.reauthentication.provider_not_linked", exception.detailsId)
+        assertEquals("provider.not_linked", exception.detailsId)
         assertTrue(exception.recoverable)
         coVerify(exactly = 0) { providerManager.setProvider(any(), any(), any()) }
     }
@@ -377,13 +448,14 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
             val existingUserInfo = mockk<ProviderUserInfo> { every { this@mockk.userId } returns userId }
             val rawUserInfo = stubProviderCallbackChain(session, provider, "sub-123", existingUserInfo)
             val reauthentication = reauthenticating(session, userId)
+            val current = currentOf(InteractiveFlowPurpose.REAUTHENTICATION)
             coJustRun { providerClaimsManager.refreshUserInfo(existingUserInfo, rawUserInfo) }
             coEvery {
                 reauthenticationManager.markAccountProven(session, reauthentication, null, observedRequest)
             } returns session
 
             val result = manager.signInOrSignUpUsingProvider(
-                session, provider.id, redirectUri, authorizeCode = "code",
+                session, current, provider.id, redirectUri, authorizeCode = "code",
                 observedRequest = observedRequest
             )
 
@@ -404,13 +476,14 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
             val existingUserInfo = mockk<ProviderUserInfo> { every { userId } returns accountId }
             val rawUserInfo = stubProviderCallbackChain(session, provider, "sub-123", existingUserInfo)
             val reauthentication = reauthenticating(session, accountId)
+            val current = currentOf(InteractiveFlowPurpose.REAUTHENTICATION)
             coJustRun { providerClaimsManager.refreshUserInfo(existingUserInfo, rawUserInfo) }
             coEvery {
                 reauthenticationManager.markAccountProven(session, reauthentication, null, observedRequest)
             } returns signedIn
 
             val result = manager.signInOrSignUpUsingProvider(
-                session, provider.id, redirectUri, authorizeCode = "code",
+                session, current, provider.id, redirectUri, authorizeCode = "code",
                 observedRequest = observedRequest
             )
 
@@ -430,16 +503,17 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
             val session = mockk<OnGoingInteractiveFlowSession> { every { userId } returns null }
             stubProviderCallbackChain(session, provider, "sub-123", existingUserInfo = null)
             reauthenticating(session, UUID.randomUUID())
+            val current = currentOf(InteractiveFlowPurpose.REAUTHENTICATION)
 
             val exception = assertThrows<BusinessException> {
                 manager.signInOrSignUpUsingProvider(
-                    session, provider.id, redirectUri, authorizeCode = "code",
+                    session, current, provider.id, redirectUri, authorizeCode = "code",
                     observedRequest = observedRequestOf()
                 )
             }
 
             // Not the sign-up it would be without the gate: no account is created for the identity.
-            assertEquals("flow.reauthentication.provider_not_linked", exception.detailsId)
+            assertEquals("provider.not_linked", exception.detailsId)
             assertTrue(exception.recoverable)
             coVerify(exactly = 0) { establisher.establishNewProviderUser(any(), any(), any()) }
             coVerify(exactly = 0) { reauthenticationManager.markAccountProven(any(), any(), any(), any()) }
@@ -454,15 +528,16 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
             val existingUserInfo = mockk<ProviderUserInfo> { every { this@mockk.userId } returns UUID.randomUUID() }
             stubProviderCallbackChain(session, provider, "sub-123", existingUserInfo)
             reauthenticating(session, userId)
+            val current = currentOf(InteractiveFlowPurpose.REAUTHENTICATION)
 
             val exception = assertThrows<BusinessException> {
                 manager.signInOrSignUpUsingProvider(
-                session, provider.id, redirectUri, authorizeCode = "code",
+                session, current, provider.id, redirectUri, authorizeCode = "code",
                 observedRequest = observedRequestOf()
             )
             }
 
-            assertEquals("flow.reauthentication.provider_not_linked", exception.detailsId)
+            assertEquals("provider.not_linked", exception.detailsId)
             assertTrue(exception.recoverable)
             coVerify(exactly = 0) { reauthenticationManager.markAccountProven(any(), any(), any(), any()) }
             coVerify(exactly = 0) { sessionManager.setAuthenticatedUserId(any(), any(), any()) }
@@ -481,11 +556,10 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
             val session = mockk<OnGoingInteractiveFlowSession> { every { this@mockk.userId } returns userId }
             val existingUserInfo = mockk<ProviderUserInfo>()
             stubProviderCallbackChain(session, provider, "sub-123", existingUserInfo)
-            notReauthenticating(session)
-            coEvery { engine.currentPurposeOrNull(session) } returns InteractiveFlowPurpose.MFA_CHALLENGE
+            val current = currentOf(InteractiveFlowPurpose.MFA_CHALLENGE)
 
             val result = manager.signInOrSignUpUsingProvider(
-                session, provider.id, redirectUri, authorizeCode = "code",
+                session, current, provider.id, redirectUri, authorizeCode = "code",
                 observedRequest = observedRequestOf()
             )
 
@@ -510,10 +584,10 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
                 )
             }
             stubProviderCallbackChain(session, provider, "sub-123", null)
-            notReauthenticating(session)
+            val current = currentOf(InteractiveFlowPurpose.PASSWORD_RESET)
 
             val result = manager.signInOrSignUpUsingProvider(
-                session, provider.id, redirectUri, authorizeCode = "code",
+                session, current, provider.id, redirectUri, authorizeCode = "code",
                 observedRequest = observedRequestOf()
             )
 
@@ -528,12 +602,12 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
         val provider = createProvider()
         val session = mockk<OnGoingInteractiveFlowSession> { every { this@mockk.userId } returns userId }
         coEvery { providerConfigManager.findByIdAndCheckEnabled(provider.id) } returns provider
-        coEvery { engine.currentPurposeOrNull(session) } returns InteractiveFlowPurpose.LINK_PROVIDER
+        val current = currentOf(InteractiveFlowPurpose.LINK_PROVIDER)
         coEvery { linkProviderManager.fetchLinkProviderOrNull(session) } returns
             InteractiveFlowSessionLinkProvider(sessionId = UUID.randomUUID(), providerId = "other-provider")
 
         val exception = assertThrows<BusinessException> {
-            manager.authorizeWithProvider(session, provider.id, redirectUri)
+            manager.authorizeWithProvider(session, current, provider.id, redirectUri)
         }
 
         assertEquals("flow.link_provider.wrong_provider", exception.detailsId)
@@ -556,17 +630,17 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
                 )
             }
             coEvery { providerConfigManager.findByIdAndCheckEnabled(provider.id) } returns provider
-            coEvery { engine.currentPurposeOrNull(session) } returns InteractiveFlowPurpose.REAUTHENTICATION
+            val current = currentOf(InteractiveFlowPurpose.REAUTHENTICATION)
             coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns
                 InteractiveFlowSessionReauthentication(sessionId = UUID.randomUUID(), userId = accountId)
-            coEvery { providerClaimsManager.findByUserIdAndProviderIdOrNull(accountId, provider.id) } returns null
+            coEvery { providerClaimsManager.checkLinkedTo(accountId, provider.id) } throws notLinked(provider)
 
             val exception = assertThrows<BusinessException> {
-                manager.authorizeWithProvider(session, provider.id, redirectUri)
+                manager.authorizeWithProvider(session, current, provider.id, redirectUri)
             }
 
             // With nobody signed in, the round trip would otherwise be a plain sign-in where any provider goes.
-            assertEquals("flow.reauthentication.provider_not_linked", exception.detailsId)
+            assertEquals("provider.not_linked", exception.detailsId)
             assertTrue(exception.recoverable)
             coVerify(exactly = 0) { providerManager.setProvider(any(), any(), any()) }
         }
@@ -577,14 +651,13 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
         val provider = createProvider()
         val session = mockk<OnGoingInteractiveFlowSession> { every { this@mockk.userId } returns userId }
         val rawUserInfo = stubProviderCallbackChain(session, provider, "sub-123", existingUserInfo = null)
-        notReauthenticating(session)
         linkingAnyIdentity(session)
-        coEvery { engine.currentPurposeOrNull(session) } returns InteractiveFlowPurpose.LINK_PROVIDER
+        val current = currentOf(InteractiveFlowPurpose.LINK_PROVIDER)
         every { claimManager.listIdentifierClaims() } returns emptyList()
         coEvery { providerClaimsManager.saveUserInfo(provider, userId, null, rawUserInfo) } returns mockk()
 
         val result = manager.signInOrSignUpUsingProvider(
-                session, provider.id, redirectUri, authorizeCode = "code",
+                session, current, provider.id, redirectUri, authorizeCode = "code",
                 observedRequest = observedRequestOf()
             )
 
@@ -601,7 +674,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
             every { purposes } returns listOf(InteractiveFlowPurpose.OAUTH2_AUTHORIZE)
         }
         val rawUserInfo = stubProviderCallbackChain(session, provider, "sub-123", existingUserInfo = null)
-        notReauthenticating(session)
+        val current = currentOf(InteractiveFlowPurpose.OAUTH2_AUTHORIZE)
         val createdId = UUID.randomUUID()
         coEvery { establisher.establishNewProviderUser(session, provider, rawUserInfo) } returns
             ProviderUserEstablishment.Established(userId = createdId)
@@ -611,7 +684,8 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
         coJustRun { oauth2Manager.setAuthenticationDate(updatedSession, passwordId = null) }
 
         manager.signInOrSignUpUsingProvider(
-            session, provider.id, redirectUri, authorizeCode = "code", observedRequest = observedRequestOf()
+            session, current, provider.id, redirectUri, authorizeCode = "code",
+            observedRequest = observedRequestOf()
         )
 
         assertEquals(
@@ -638,12 +712,13 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
             }
             val gated = mockk<OnGoingInteractiveFlowSession>()
             val rawUserInfo = stubProviderCallbackChain(session, provider, "sub-123", existingUserInfo = null)
-            notReauthenticating(session)
+            val current = currentOf(InteractiveFlowPurpose.OAUTH2_AUTHORIZE)
             coEvery { establisher.establishNewProviderUser(session, provider, rawUserInfo) } returns
                 ProviderUserEstablishment.Gated(gated)
 
             val result = manager.signInOrSignUpUsingProvider(
-                session, provider.id, redirectUri, authorizeCode = "code", observedRequest = observedRequestOf()
+                session, current, provider.id, redirectUri, authorizeCode = "code",
+                observedRequest = observedRequestOf()
             )
 
             // The gates the establisher put in front of the authorization are what the person goes to next;
@@ -673,8 +748,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
             val provider = createProvider()
             val session = mockk<OnGoingInteractiveFlowSession> { every { this@mockk.userId } returns userId }
             stubProviderCallbackChain(session, provider, "sub-other", existingUserInfo = null)
-            notReauthenticating(session)
-            coEvery { engine.currentPurposeOrNull(session) } returns InteractiveFlowPurpose.LINK_PROVIDER
+            val current = currentOf(InteractiveFlowPurpose.LINK_PROVIDER)
             coEvery { linkProviderManager.fetchLinkProviderOrNull(session) } returns InteractiveFlowSessionLinkProvider(
                 sessionId = UUID.randomUUID(),
                 providerId = provider.id,
@@ -683,7 +757,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
 
             val exception = assertThrows<BusinessException> {
                 manager.signInOrSignUpUsingProvider(
-                    session, provider.id, redirectUri, authorizeCode = "code",
+                    session, current, provider.id, redirectUri, authorizeCode = "code",
                     observedRequest = observedRequestOf()
                 )
             }
@@ -701,8 +775,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
         val provider = createProvider()
         val session = mockk<OnGoingInteractiveFlowSession> { every { this@mockk.userId } returns userId }
         val rawUserInfo = stubProviderCallbackChain(session, provider, "sub-123", existingUserInfo = null)
-        notReauthenticating(session)
-        coEvery { engine.currentPurposeOrNull(session) } returns InteractiveFlowPurpose.LINK_PROVIDER
+        val current = currentOf(InteractiveFlowPurpose.LINK_PROVIDER)
         coEvery { linkProviderManager.fetchLinkProviderOrNull(session) } returns InteractiveFlowSessionLinkProvider(
             sessionId = UUID.randomUUID(),
             providerId = provider.id,
@@ -712,7 +785,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
         coEvery { providerClaimsManager.saveUserInfo(provider, userId, null, rawUserInfo) } returns mockk()
 
         val result = manager.signInOrSignUpUsingProvider(
-            session, provider.id, redirectUri, authorizeCode = "code",
+            session, current, provider.id, redirectUri, authorizeCode = "code",
             observedRequest = observedRequestOf()
         )
 
@@ -728,14 +801,13 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
             val session = mockk<OnGoingInteractiveFlowSession> { every { this@mockk.userId } returns userId }
             val existingUserInfo = mockk<ProviderUserInfo> { every { this@mockk.userId } returns userId }
             val rawUserInfo = stubProviderCallbackChain(session, provider, "sub-123", existingUserInfo)
-            notReauthenticating(session)
             linkingAnyIdentity(session)
-            coEvery { engine.currentPurposeOrNull(session) } returns InteractiveFlowPurpose.LINK_PROVIDER
+            val current = currentOf(InteractiveFlowPurpose.LINK_PROVIDER)
             every { claimManager.listIdentifierClaims() } returns emptyList()
             coJustRun { providerClaimsManager.refreshUserInfo(existingUserInfo, rawUserInfo) }
 
             val result = manager.signInOrSignUpUsingProvider(
-                session, provider.id, redirectUri, authorizeCode = "code",
+                session, current, provider.id, redirectUri, authorizeCode = "code",
                 observedRequest = observedRequestOf()
             )
 
@@ -751,14 +823,13 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
         val session = mockk<OnGoingInteractiveFlowSession> { every { this@mockk.userId } returns userId }
         val existingUserInfo = mockk<ProviderUserInfo> { every { this@mockk.userId } returns UUID.randomUUID() }
         stubProviderCallbackChain(session, provider, "sub-123", existingUserInfo)
-        notReauthenticating(session)
         linkingAnyIdentity(session)
-        coEvery { engine.currentPurposeOrNull(session) } returns InteractiveFlowPurpose.LINK_PROVIDER
+        val current = currentOf(InteractiveFlowPurpose.LINK_PROVIDER)
         every { claimManager.listIdentifierClaims() } returns emptyList()
 
         val exception = assertThrows<BusinessException> {
             manager.signInOrSignUpUsingProvider(
-                session, provider.id, redirectUri, authorizeCode = "code",
+                session, current, provider.id, redirectUri, authorizeCode = "code",
                 observedRequest = observedRequestOf()
             )
         }
@@ -775,9 +846,8 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
             val provider = createProvider()
             val session = mockk<OnGoingInteractiveFlowSession> { every { this@mockk.userId } returns userId }
             stubProviderCallbackChain(session, provider, "sub-123", existingUserInfo = null)
-            notReauthenticating(session)
             linkingAnyIdentity(session)
-            coEvery { engine.currentPurposeOrNull(session) } returns InteractiveFlowPurpose.LINK_PROVIDER
+            val current = currentOf(InteractiveFlowPurpose.LINK_PROVIDER)
             assertedIdentifierClaims(OpenIdConnectClaimId.EMAIL)
             coEvery {
                 userManager.findTakenIdentifierOrNull(
@@ -789,7 +859,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
 
             val exception = assertThrows<BusinessException> {
                 manager.signInOrSignUpUsingProvider(
-                    session, provider.id, redirectUri, authorizeCode = "code",
+                    session, current, provider.id, redirectUri, authorizeCode = "code",
                     observedRequest = observedRequestOf()
                 )
             }
@@ -811,10 +881,9 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
             stubProviderCallbackChain(
                 session, provider, "sub-123", existingUserInfo = null, assertedEmail = "User@Example.COM"
             )
-            notReauthenticating(session)
             linkingAnyIdentity(session)
             val emailClaim = mockk<EnabledClaim> { every { id } returns OpenIdConnectClaimId.EMAIL }
-            coEvery { engine.currentPurposeOrNull(session) } returns InteractiveFlowPurpose.LINK_PROVIDER
+            val current = currentOf(InteractiveFlowPurpose.LINK_PROVIDER)
             every { uncheckedAuthConfig.identifierClaims } returns listOf(OpenIdConnectClaimId.EMAIL)
             every { claimManager.listIdentifierClaims() } returns listOf(emailClaim)
             every { collectedClaimManager.getFoldedValueOf(emailClaim, "User@Example.COM") } returns foldedEmail
@@ -828,7 +897,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
 
             val exception = assertThrows<BusinessException> {
                 manager.signInOrSignUpUsingProvider(
-                    session, provider.id, redirectUri, authorizeCode = "code",
+                    session, current, provider.id, redirectUri, authorizeCode = "code",
                     observedRequest = observedRequestOf()
                 )
             }
@@ -847,15 +916,14 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
             val provider = createProvider()
             val session = mockk<OnGoingInteractiveFlowSession> { every { this@mockk.userId } returns userId }
             val rawUserInfo = stubProviderCallbackChain(session, provider, "sub-123", existingUserInfo = null)
-            notReauthenticating(session)
             linkingAnyIdentity(session)
-            coEvery { engine.currentPurposeOrNull(session) } returns InteractiveFlowPurpose.LINK_PROVIDER
+            val current = currentOf(InteractiveFlowPurpose.LINK_PROVIDER)
             assertedIdentifierClaims(OpenIdConnectClaimId.EMAIL)
             coEvery { userManager.findTakenIdentifierOrNull(userId, any(), any()) } returns null
             coEvery { providerClaimsManager.saveUserInfo(provider, userId, null, rawUserInfo) } returns mockk()
 
             val result = manager.signInOrSignUpUsingProvider(
-                session, provider.id, redirectUri, authorizeCode = "code",
+                session, current, provider.id, redirectUri, authorizeCode = "code",
                 observedRequest = observedRequestOf()
             )
 
@@ -880,9 +948,8 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
             val provider = createProvider()
             val session = mockk<OnGoingInteractiveFlowSession> { every { this@mockk.userId } returns userId }
             stubProviderCallbackChain(session, provider, "sub-123", existingUserInfo = null)
-            notReauthenticating(session)
             linkingAnyIdentity(session)
-            coEvery { engine.currentPurposeOrNull(session) } returns InteractiveFlowPurpose.LINK_PROVIDER
+            val current = currentOf(InteractiveFlowPurpose.LINK_PROVIDER)
             assertedIdentifierClaims(OpenIdConnectClaimId.EMAIL, OpenIdConnectClaimId.PHONE_NUMBER)
             coEvery {
                 userManager.findTakenIdentifierOrNull(userId, any(), any())
@@ -890,7 +957,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
 
             val exception = assertThrows<BusinessException> {
                 manager.signInOrSignUpUsingProvider(
-                    session, provider.id, redirectUri, authorizeCode = "code",
+                    session, current, provider.id, redirectUri, authorizeCode = "code",
                     observedRequest = observedRequestOf()
                 )
             }
@@ -920,14 +987,13 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
             stubProviderCallbackChain(
                 session, provider, "sub-123", existingUserInfo = null, committedSince = takenSince
             )
-            notReauthenticating(session)
             linkingAnyIdentity(session)
-            coEvery { engine.currentPurposeOrNull(session) } returns InteractiveFlowPurpose.LINK_PROVIDER
+            val current = currentOf(InteractiveFlowPurpose.LINK_PROVIDER)
             every { claimManager.listIdentifierClaims() } returns emptyList()
 
             val exception = assertThrows<BusinessException> {
                 manager.signInOrSignUpUsingProvider(
-                    session, provider.id, redirectUri, authorizeCode = "code",
+                    session, current, provider.id, redirectUri, authorizeCode = "code",
                     observedRequest = observedRequestOf()
                 )
             }
@@ -946,14 +1012,13 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
             val rawUserInfo = stubProviderCallbackChain(
                 session, provider, "sub-123", existingUserInfo = null, committedSince = linkedSince
             )
-            notReauthenticating(session)
             linkingAnyIdentity(session)
-            coEvery { engine.currentPurposeOrNull(session) } returns InteractiveFlowPurpose.LINK_PROVIDER
+            val current = currentOf(InteractiveFlowPurpose.LINK_PROVIDER)
             every { claimManager.listIdentifierClaims() } returns emptyList()
             coJustRun { providerClaimsManager.refreshUserInfo(linkedSince, rawUserInfo) }
 
             val result = manager.signInOrSignUpUsingProvider(
-                session, provider.id, redirectUri, authorizeCode = "code",
+                session, current, provider.id, redirectUri, authorizeCode = "code",
                 observedRequest = observedRequestOf()
             )
 
@@ -969,15 +1034,14 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
             val provider = createProvider()
             val session = mockk<OnGoingInteractiveFlowSession> { every { this@mockk.userId } returns userId }
             val rawUserInfo = stubProviderCallbackChain(session, provider, "sub-123", existingUserInfo = null)
-            notReauthenticating(session)
             linkingAnyIdentity(session)
-            coEvery { engine.currentPurposeOrNull(session) } returns InteractiveFlowPurpose.LINK_PROVIDER
+            val current = currentOf(InteractiveFlowPurpose.LINK_PROVIDER)
             assertedIdentifierClaims(OpenIdConnectClaimId.EMAIL)
             coEvery { userManager.findTakenIdentifierOrNull(userId, any(), any()) } returns null
             coEvery { providerClaimsManager.saveUserInfo(provider, userId, null, rawUserInfo) } returns mockk()
 
             val result = manager.signInOrSignUpUsingProvider(
-                session, provider.id, redirectUri, authorizeCode = "code",
+                session, current, provider.id, redirectUri, authorizeCode = "code",
                 observedRequest = observedRequestOf()
             )
 
@@ -997,16 +1061,15 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
             val rawUserInfo = stubProviderCallbackChain(
                 session, provider, "sub-123", existingUserInfo = null, assertedEmail = null
             )
-            notReauthenticating(session)
             linkingAnyIdentity(session)
-            coEvery { engine.currentPurposeOrNull(session) } returns InteractiveFlowPurpose.LINK_PROVIDER
+            val current = currentOf(InteractiveFlowPurpose.LINK_PROVIDER)
             every { claimManager.listIdentifierClaims() } returns listOf(
                 mockk { every { id } returns OpenIdConnectClaimId.EMAIL }
             )
             coEvery { providerClaimsManager.saveUserInfo(provider, userId, null, rawUserInfo) } returns mockk()
 
             val result = manager.signInOrSignUpUsingProvider(
-                session, provider.id, redirectUri, authorizeCode = "code",
+                session, current, provider.id, redirectUri, authorizeCode = "code",
                 observedRequest = observedRequestOf()
             )
 

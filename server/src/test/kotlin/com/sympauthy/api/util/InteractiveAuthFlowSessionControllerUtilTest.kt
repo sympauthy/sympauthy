@@ -17,6 +17,7 @@ import com.sympauthy.business.flow.model.CancelledInteractiveFlowSession
 import com.sympauthy.business.flow.model.CompletedInteractiveFlowSession
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlow
+import com.sympauthy.business.flow.model.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.model.InteractiveFlowHandBack
 import com.sympauthy.business.flow.model.InteractiveFlowPurpose
 import com.sympauthy.business.flow.model.InteractiveFlowRedirectType
@@ -24,6 +25,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepResult
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
 import com.sympauthy.business.securitycontext.manager.UserSecurityContextManager
 import com.sympauthy.business.user.manager.UserManager
@@ -214,6 +216,59 @@ class InteractiveAuthFlowSessionControllerUtilTest {
         }
 
     @Test
+    fun `fetchOnGoingSessionWithCurrentStepThenUpdateAndRedirect - Hands the update where the session stands`() =
+        runTest {
+            val stepUri = URI.create("https://flow.example.com/mfa?state=encoded-state")
+            val session = ongoingInFlow(UUID.randomUUID())
+            val updated = mockk<OnGoingInteractiveFlowSession>()
+            val flow = mockk<InteractiveFlow>()
+            val current = InteractiveFlowCurrentStep(
+                InteractiveFlowPurpose.OAUTH2_AUTHORIZE, SIGN_IN_ANY_ACCOUNT
+            )
+            stubFlowOf(session, flow)
+            coEvery { engine.currentStepOrNull(session) } returns current
+            coEvery { engine.advance(updated) } returns
+                InteractiveFlowStepResult(updated, InteractiveFlowStep.MfaSelectionForChallenge)
+            coEvery {
+                stepUriMapper.toRedirectUri(updated, flow, InteractiveFlowStep.MfaSelectionForChallenge)
+            } returns stepUri
+
+            val result = util.fetchOnGoingSessionWithCurrentStepThenUpdateAndRedirect(
+                state = "encoded-state",
+                observedRequest = observed,
+                update = { _, _, handed -> updated.also { assertSame(current, handed) } },
+                mapRedirectUriToResource = { it }
+            )
+
+            assertEquals(stepUri, result)
+            coVerify(exactly = 1) { engine.currentStepOrNull(any()) }
+        }
+
+    @Test
+    fun `fetchOnGoingSessionWithCurrentStepThenRunAndRedirect - Fails the session where its step cannot be read`() =
+        runTest {
+            val errorUri = URI.create("https://flow.example.com/error?state=encoded-state")
+            val session = ongoingInFlow(UUID.randomUUID())
+            val failed = mockk<FailedInteractiveFlowSession>()
+            val flow = mockk<InteractiveFlow>()
+            val failure = businessExceptionOf("flow.purpose.unsupported", "purpose" to "OAUTH2_AUTHORIZE")
+            stubFlowOf(session, flow)
+            coEvery { engine.currentStepOrNull(session) } throws failure
+            coEvery { sessionManager.markAsFailedIfNotRecoverable(session, failure) } returns failed
+            coEvery { engine.advance(failed) } returns InteractiveFlowStepResult(failed, InteractiveFlowStep.Error)
+            coEvery { stepUriMapper.toRedirectUri(failed, flow, InteractiveFlowStep.Error) } returns errorUri
+
+            val result = util.fetchOnGoingSessionWithCurrentStepThenRunAndRedirect<Unit, URI>(
+                state = "encoded-state",
+                observedRequest = observed,
+                run = { _, _, _ -> fail("Ran without knowing where the session stands") },
+                mapRedirectUriToResource = { it }
+            )
+
+            assertEquals(errorUri, result)
+        }
+
+    @Test
     fun `fetchOnGoingSessionWithUserThenUpdateAndRedirect - Fails the session where its user cannot be read`() =
         runTest {
             val errorUri = URI.create("https://flow.example.com/error?state=encoded-state")
@@ -250,8 +305,11 @@ class InteractiveAuthFlowSessionControllerUtilTest {
             val flow = mockk<InteractiveFlow>()
             stubFlowOf(session, flow)
             coEvery { sessionManager.getUserOrNull(session) } returns null
-            coEvery { engine.advance(session) } returns InteractiveFlowStepResult(session, InteractiveFlowStep.SignIn)
-            coEvery { stepUriMapper.toRedirectUri(session, flow, InteractiveFlowStep.SignIn) } returns stepUri
+            coEvery { engine.advance(session) } returns
+                InteractiveFlowStepResult(session, SIGN_IN_ANY_ACCOUNT)
+            coEvery {
+                stepUriMapper.toRedirectUri(session, flow, SIGN_IN_ANY_ACCOUNT)
+            } returns stepUri
 
             val result = util.fetchOnGoingSessionWithUserThenUpdateAndRedirect(
                 state = "encoded-state",
@@ -300,8 +358,11 @@ class InteractiveAuthFlowSessionControllerUtilTest {
             val flow = mockk<InteractiveFlow>()
             stubFlowOf(session, flow)
             coEvery { sessionManager.getUserOrNull(session) } returns null
-            coEvery { engine.advance(session) } returns InteractiveFlowStepResult(session, InteractiveFlowStep.SignIn)
-            coEvery { stepUriMapper.toRedirectUri(session, flow, InteractiveFlowStep.SignIn) } returns stepUri
+            coEvery { engine.advance(session) } returns
+                InteractiveFlowStepResult(session, SIGN_IN_ANY_ACCOUNT)
+            coEvery {
+                stepUriMapper.toRedirectUri(session, flow, SIGN_IN_ANY_ACCOUNT)
+            } returns stepUri
 
             val result = util.fetchOnGoingSessionWithUserThenRunAndRedirect<Unit, URI>(
                 state = "encoded-state",
@@ -405,8 +466,10 @@ class InteractiveAuthFlowSessionControllerUtilTest {
             val flow = mockk<InteractiveFlow>()
             stubFlowOf(session, flow)
             coEvery { engine.advance(session) } returns
-                InteractiveFlowStepResult(steppedSession, InteractiveFlowStep.SignIn)
-            coEvery { stepUriMapper.toRedirectUri(steppedSession, flow, InteractiveFlowStep.SignIn) } returns
+                InteractiveFlowStepResult(steppedSession, SIGN_IN_ANY_ACCOUNT)
+            coEvery {
+                stepUriMapper.toRedirectUri(steppedSession, flow, SIGN_IN_ANY_ACCOUNT)
+            } returns
                 redirectUri
 
             val result = util.fetchSessionThenAnswerFailureOrRedirect(
@@ -513,8 +576,13 @@ class InteractiveAuthFlowSessionControllerUtilTest {
                 SuccessVerifyEncodedStateResult(session)
             coEvery { stepUriMapper.getLeaveUriOrNull(session) } returns null
             coEvery { interactiveAuthFlowSessionManager.findById("flow-id") } returns flow
-            coEvery { engine.currentStepOrNull(session) } returns InteractiveFlowStep.SignIn
-            coEvery { stepUriMapper.toRedirectUri(session, flow, InteractiveFlowStep.SignIn) } returns stepUri
+            coEvery { engine.currentStepOrNull(session) } returns
+                InteractiveFlowCurrentStep(
+                    InteractiveFlowPurpose.OAUTH2_AUTHORIZE, SIGN_IN_ANY_ACCOUNT
+                )
+            coEvery {
+                stepUriMapper.toRedirectUri(session, flow, SIGN_IN_ANY_ACCOUNT)
+            } returns stepUri
 
             assertEquals(stepUri, util.fetchSessionThenLeave("encoded-state", observed))
 

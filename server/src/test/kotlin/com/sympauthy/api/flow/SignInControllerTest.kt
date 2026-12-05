@@ -10,15 +10,15 @@ import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionManage
 import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionPasswordManager
 import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionPasswordResetManager
 import com.sympauthy.business.flow.link.manager.InteractiveFlowSessionLinkProviderManager
-import com.sympauthy.business.flow.manager.InteractiveFlowEngine
 import com.sympauthy.business.flow.model.InteractiveFlow
+import com.sympauthy.business.flow.model.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.model.InteractiveFlowPurpose
 import com.sympauthy.business.flow.model.InteractiveFlowSessionLinkProvider
 import com.sympauthy.business.flow.model.InteractiveFlowSessionOAuth2
-import com.sympauthy.business.flow.model.InteractiveFlowSessionReauthentication
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
-import com.sympauthy.business.flow.reauth.manager.InteractiveFlowSessionReauthenticationManager
 import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import com.sympauthy.business.provider.manager.ProviderManager
@@ -30,6 +30,7 @@ import com.sympauthy.config.model.EnabledUrlsConfig
 import com.sympauthy.security.StateAuthentication
 import io.micronaut.http.HttpRequest
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.impl.annotations.MockK
 import io.mockk.junit5.MockKExtension
@@ -38,8 +39,10 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import java.net.URI
 import java.util.*
 
 @ExtendWith(MockKExtension::class)
@@ -64,16 +67,10 @@ class SignInControllerTest {
     lateinit var providerClaimsManager: ProviderClaimsManager
 
     @MockK
-    lateinit var engine: InteractiveFlowEngine
-
-    @MockK
     lateinit var interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager
 
     @MockK
     lateinit var oauth2Manager: InteractiveFlowSessionOAuth2Manager
-
-    @MockK
-    lateinit var reauthenticationManager: InteractiveFlowSessionReauthenticationManager
 
     @MockK
     lateinit var linkProviderManager: InteractiveFlowSessionLinkProviderManager
@@ -96,8 +93,8 @@ class SignInControllerTest {
     private val controller by lazy {
         SignInController(
             claimManager, passwordFlowManager, passwordResetManager, passwordManager, providerManager,
-            providerClaimsManager, engine, interactiveAuthFlowSessionManager, oauth2Manager, reauthenticationManager,
-            linkProviderManager, userManager, stepUriMapper, collectableClaimResourceMapper,
+            providerClaimsManager, interactiveAuthFlowSessionManager, oauth2Manager, linkProviderManager, userManager,
+            stepUriMapper, collectableClaimResourceMapper,
             interactiveAuthFlowSessionControllerUtil, uncheckedUrlsConfig
         )
     }
@@ -106,13 +103,18 @@ class SignInControllerTest {
     private val flow = mockk<InteractiveFlow>()
     private val httpRequest = mockk<HttpRequest<*>> { every { locale } returns Optional.empty() }
 
+    /** Where a session the authorization drives stands while nobody is signed in to it. */
+    private val signingIn =
+        InteractiveFlowCurrentStep(InteractiveFlowPurpose.OAUTH2_AUTHORIZE, SIGN_IN_ANY_ACCOUNT)
+
+    /** Where a session stands while a re-authentication names [userId] as the account to prove. */
+    private fun reauthenticating(userId: UUID) = InteractiveFlowCurrentStep(
+        InteractiveFlowPurpose.REAUTHENTICATION,
+        InteractiveFlowStep.SignIn(userId = userId, signUpAllowed = false, passwordResetAllowed = false)
+    )
+
     @Test
     fun `getSignInConfiguration - Publishes no password rule, since none holds at sign-in`() = runTest {
-        coEvery { engine.isCurrentPurpose(session, InteractiveFlowPurpose.REAUTHENTICATION) } returns false
-        every { session.userId } returns null
-        every { session.purposes } returns listOf(InteractiveFlowPurpose.OAUTH2_AUTHORIZE)
-        coEvery { oauth2Manager.fetchOAuth2(session) } returns
-            mockk<InteractiveFlowSessionOAuth2> { every { invitationId } returns null }
         every { passwordFlowManager.signInEnabled } returns true
         every { claimManager.listIdentifierClaims() } returns emptyList()
         every { collectableClaimResourceMapper.toResources(emptyList(), any()) } returns emptyList()
@@ -120,12 +122,55 @@ class SignInControllerTest {
         coEvery { interactiveAuthFlowSessionManager.isSignUpAllowed(session) } returns false
         every { passwordResetManager.isOffered(flow) } returns false
 
-        val result = getSignInConfiguration()
+        val result = getSignInConfiguration(signingIn)
 
         assertNotNull(result.password, "signing in with a password is offered")
         assertNull(result.password?.passwordRules)
         assertNull(result.linkProvider)
+        coVerify(exactly = 0) { oauth2Manager.fetchOAuth2(any()) }
     }
+
+    @Test
+    fun `getSignInConfiguration - Serves the plain sign-in while a password reset waits for its code`() = runTest {
+        val signUpUri = URI.create("https://flow.example.com/sign-up?state=encoded-state")
+        val resetUri = URI.create("https://flow.example.com/reset?state=encoded-state")
+        every { session.userId } returns null
+        every { session.purposes } returns
+            listOf(InteractiveFlowPurpose.PASSWORD_RESET, InteractiveFlowPurpose.OAUTH2_AUTHORIZE)
+        coEvery { oauth2Manager.fetchOAuth2(session) } returns
+            mockk<InteractiveFlowSessionOAuth2> { every { invitationId } returns null }
+        every { passwordFlowManager.signInEnabled } returns false
+        coEvery { providerManager.listEnabledProviders() } returns emptyList()
+        coEvery { interactiveAuthFlowSessionManager.isSignUpAllowed(session) } returns true
+        every { flow.signUpUri } returns signUpUri
+        coEvery { stepUriMapper.getSignUpRedirectUri(session, flow) } returns signUpUri
+        every { passwordResetManager.isOffered(flow) } returns true
+        coEvery { stepUriMapper.getResetPasswordRedirectUriOrNull(session, flow) } returns resetUri
+
+        val result = getSignInConfiguration(
+            InteractiveFlowCurrentStep(InteractiveFlowPurpose.PASSWORD_RESET, InteractiveFlowStep.ResetPasswordValidate)
+        )
+
+        assertEquals(signUpUri.toString(), result.signUpRedirectUrl)
+        assertEquals(resetUri.toString(), result.resetPasswordRedirectUrl)
+        assertNull(result.linkProvider)
+    }
+
+    @Test
+    fun `getSignInConfiguration - Redirects where the session holds an account and no sign-in step is presented`() =
+        runTest {
+            val redirect = SignInFlowResource(redirectUrl = "https://flow.example.com/mfa?state=encoded-state")
+            every { session.userId } returns UUID.randomUUID()
+
+            val result = getSignInConfiguration(
+                InteractiveFlowCurrentStep(
+                    InteractiveFlowPurpose.MFA_CHALLENGE, InteractiveFlowStep.MfaSelectionForChallenge
+                ),
+                redirect = redirect
+            )
+
+            assertSame(redirect, result)
+        }
 
     @Test
     fun `getSignInConfiguration - Offers only the methods of the account a gate names, and the provider it links`() =
@@ -136,9 +181,6 @@ class SignInControllerTest {
                 every { id } returns "target"
                 every { name } returns "Target"
             }
-            coEvery { engine.isCurrentPurpose(session, InteractiveFlowPurpose.REAUTHENTICATION) } returns true
-            coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns
-                InteractiveFlowSessionReauthentication(sessionId = UUID.randomUUID(), userId = userId)
             coEvery { userManager.findById(userId) } returns user
             every { passwordFlowManager.signInEnabled } returns true
             coEvery { passwordManager.hasPassword(user) } returns true
@@ -155,7 +197,7 @@ class SignInControllerTest {
             coEvery { linkProviderManager.fetchLinkProviderOrNull(session) } returns
                 InteractiveFlowSessionLinkProvider(UUID.randomUUID(), providerId = "target", subject = "subject")
 
-            val result = getSignInConfiguration()
+            val result = getSignInConfiguration(reauthenticating(userId))
 
             assertNotNull(result.password, "the account's password is offered")
             assertNull(result.providers, "no provider is linked to the account")
@@ -168,9 +210,6 @@ class SignInControllerTest {
     fun `getSignInConfiguration - Names no provider once the link ahead has resolved`() = runTest {
         val userId = UUID.randomUUID()
         val user = mockk<User> { every { id } returns userId }
-        coEvery { engine.isCurrentPurpose(session, InteractiveFlowPurpose.REAUTHENTICATION) } returns true
-        coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns
-            InteractiveFlowSessionReauthentication(sessionId = UUID.randomUUID(), userId = userId)
         coEvery { userManager.findById(userId) } returns user
         every { passwordFlowManager.signInEnabled } returns true
         coEvery { passwordManager.hasPassword(user) } returns true
@@ -181,22 +220,34 @@ class SignInControllerTest {
         every { session.purposes } returns
             listOf(InteractiveFlowPurpose.CONFIRM, InteractiveFlowPurpose.REAUTHENTICATION)
 
-        val result = getSignInConfiguration()
+        val result = getSignInConfiguration(reauthenticating(userId))
 
         assertNull(result.linkProvider)
     }
 
-    private suspend fun getSignInConfiguration(): SignInFlowResource {
-        coEvery { stepUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
+    /**
+     * Run the step's `GET` on [session] standing where [current] says, and answer the configuration it is served,
+     * or [redirect] where it is not served.
+     */
+    private suspend fun getSignInConfiguration(
+        current: InteractiveFlowCurrentStep?,
+        redirect: SignInFlowResource? = null
+    ): SignInFlowResource {
+        if (redirect == null) {
+            coEvery { stepUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
+        }
         coEvery {
             interactiveAuthFlowSessionControllerUtil
-                .fetchOnGoingSessionThenRunAndRedirect<SignInFlowResource, SignInFlowResource>(
+                .fetchOnGoingSessionWithCurrentStepThenRunAndRedirect<SignInFlowResource, SignInFlowResource>(
                     eq("encoded-state"), any(), any(), any(), any()
                 )
         } coAnswers {
-            val run = arg<suspend (OnGoingInteractiveFlowSession, InteractiveFlow) -> SignInFlowResource?>(2)
+            val run = arg<
+                suspend (OnGoingInteractiveFlowSession, InteractiveFlow, InteractiveFlowCurrentStep?) ->
+                SignInFlowResource?
+                >(2)
             val mapResultToResource = arg<suspend (SignInFlowResource) -> SignInFlowResource>(4)
-            mapResultToResource(run(session, flow)!!)
+            run(session, flow, current)?.let { mapResultToResource(it) } ?: redirect!!
         }
         return controller.getSignInConfiguration(StateAuthentication("encoded-state"), observedRequestOf(), httpRequest)
     }

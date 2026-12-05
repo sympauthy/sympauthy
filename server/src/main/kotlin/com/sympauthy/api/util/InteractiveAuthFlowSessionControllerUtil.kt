@@ -14,6 +14,7 @@ import com.sympauthy.business.flow.manager.VerifyEncodedStateResult
 import com.sympauthy.business.flow.model.CONCURRENT_MODIFICATION_DETAILS_ID
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlow
+import com.sympauthy.business.flow.model.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepResult
@@ -179,6 +180,27 @@ class InteractiveAuthFlowSessionControllerUtil(
     }
 
     /**
+     * What [fetchOnGoingSessionThenRunAndRedirect] does, for a [run] whose work branches on the purpose currently
+     * driving the session: it is handed where the session stands, read once before it and without advancing
+     * anything, or null where every purpose has resolved.
+     *
+     * A failure reading it is handled as one [run] threw.
+     */
+    suspend fun <Result, FlowResource> fetchOnGoingSessionWithCurrentStepThenRunAndRedirect(
+        state: String?,
+        observedRequest: ObservedRequest,
+        run: suspend (OnGoingInteractiveFlowSession, InteractiveFlow, InteractiveFlowCurrentStep?) -> Result?,
+        mapRedirectUriToResource: suspend (URI) -> FlowResource,
+        mapResultToResource: (suspend (Result) -> FlowResource)? = null
+    ): FlowResource = fetchOnGoingSessionThenRunAndRedirect(
+        state = state,
+        observedRequest = observedRequest,
+        run = { session, flow -> run(session, flow, engine.currentStepOrNull(session)) },
+        mapRedirectUriToResource = mapRedirectUriToResource,
+        mapResultToResource = mapResultToResource
+    )
+
+    /**
      * Call the [run] function with the [OnGoingInteractiveFlowSession], [InteractiveFlow] and [User] associated to the
      * [state]. Then run and return the result of:
      * - [mapResultToResource] if the [User] is expected to perform an action to complete the step.
@@ -292,6 +314,26 @@ class InteractiveAuthFlowSessionControllerUtil(
         val redirectUri = redirectToCurrentStep(afterExceptionHandlingSession, flow)
         return mapRedirectUriToResource(redirectUri)
     }
+
+    /**
+     * What [fetchOnGoingSessionThenUpdateAndRedirect] does, for an [update] whose work branches on the purpose
+     * currently driving the session: it is handed where the session stands, read once before it and without
+     * advancing anything, or null where every purpose has resolved.
+     *
+     * A failure reading it is handled as one [update] threw.
+     */
+    suspend fun <FlowResource> fetchOnGoingSessionWithCurrentStepThenUpdateAndRedirect(
+        state: String?,
+        observedRequest: ObservedRequest,
+        update: suspend (OnGoingInteractiveFlowSession, InteractiveFlow, InteractiveFlowCurrentStep?) ->
+        InteractiveFlowSession,
+        mapRedirectUriToResource: suspend (URI) -> FlowResource,
+    ): FlowResource = fetchOnGoingSessionThenUpdateAndRedirect(
+        state = state,
+        observedRequest = observedRequest,
+        update = { session, flow -> update(session, flow, engine.currentStepOrNull(session)) },
+        mapRedirectUriToResource = mapRedirectUriToResource
+    )
 
     /**
      * Call the [update] function with the [OnGoingInteractiveFlowSession], [InteractiveFlow] and [User] associated to
@@ -470,7 +512,7 @@ class InteractiveAuthFlowSessionControllerUtil(
         // advanced into its completion.
         return when (leftSession) {
             is OnGoingInteractiveFlowSession -> engine.currentStepOrNull(leftSession)
-                ?.let { stepUriMapper.toRedirectUri(leftSession, flow, it) }
+                ?.let { stepUriMapper.toRedirectUri(leftSession, flow, it.step) }
                 ?: stepUriMapper.getErrorUri(leftSession, flow)
             else -> redirectToCurrentStep(leftSession, flow)
         }

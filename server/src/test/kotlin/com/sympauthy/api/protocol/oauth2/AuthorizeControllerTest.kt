@@ -10,6 +10,7 @@ import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepResult
+import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.UNSUPPORTED_RESPONSE_TYPE
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
 import io.micronaut.http.HttpStatus
@@ -182,7 +183,7 @@ class AuthorizeControllerTest {
             )
         } returns (session to flow)
 
-        stubCurrentStep(session, flow, InteractiveFlowStep.SignIn, signInUri)
+        stubCurrentStep(session, flow, SIGN_IN_ANY_ACCOUNT, signInUri)
 
         val result = controller.authorize(
             observedRequest = observed,
@@ -230,7 +231,7 @@ class AuthorizeControllerTest {
             )
         } returns (session to flow)
 
-        stubCurrentStep(session, flow, InteractiveFlowStep.SignIn, signInUri)
+        stubCurrentStep(session, flow, SIGN_IN_ANY_ACCOUNT, signInUri)
 
         controller.authorize(
             observedRequest = observed,
@@ -294,7 +295,7 @@ class AuthorizeControllerTest {
             )
         } returns (session to flow)
 
-        stubCurrentStep(session, flow, InteractiveFlowStep.SignIn, signInUri)
+        stubCurrentStep(session, flow, SIGN_IN_ANY_ACCOUNT, signInUri)
 
         controller.authorize(
             observedRequest = observed,
@@ -360,7 +361,7 @@ class AuthorizeControllerTest {
             )
         } returns (session to flow)
 
-        stubCurrentStep(session, flow, InteractiveFlowStep.SignIn, signInUri)
+        stubCurrentStep(session, flow, SIGN_IN_ANY_ACCOUNT, signInUri)
 
         controller.authorize(
             observedRequest = observed,
