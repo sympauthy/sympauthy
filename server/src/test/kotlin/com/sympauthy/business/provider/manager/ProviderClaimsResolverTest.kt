@@ -8,8 +8,8 @@ import com.sympauthy.business.provider.oauth2.model.ProviderOAuth2Tokens
 import com.sympauthy.business.provider.openidconnect.manager.ProviderIdTokenClaimsExtractor
 import com.sympauthy.business.provider.openidconnect.manager.ProviderIdTokenManager
 import com.sympauthy.client.UserInfoEndpointClient
-import com.sympauthy.platform.monitoring.manager.RemoteCallMonitor
-import com.sympauthy.platform.monitoring.model.Outcome
+import com.sympauthy.platform.health.RemoteCallMonitor
+import com.sympauthy.platform.telemetry.Outcome
 import io.micronaut.http.HttpResponse
 import io.micronaut.http.HttpStatus
 import io.micronaut.http.client.exceptions.HttpClientResponseException

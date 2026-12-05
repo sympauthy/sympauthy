@@ -8,9 +8,9 @@ import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.mfa.manager.TotpManager
 import com.sympauthy.business.user.model.User
 import com.sympauthy.exception.toOutcome
-import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics
-import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics.Companion.SECOND_FACTOR
-import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics.Companion.TOTP
+import com.sympauthy.platform.telemetry.AuthenticationMetrics
+import com.sympauthy.platform.telemetry.AuthenticationMetrics.Companion.SECOND_FACTOR
+import com.sympauthy.platform.telemetry.AuthenticationMetrics.Companion.TOTP
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 

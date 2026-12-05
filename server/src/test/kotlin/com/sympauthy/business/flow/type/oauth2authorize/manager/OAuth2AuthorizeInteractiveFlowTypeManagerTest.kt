@@ -34,8 +34,8 @@ import com.sympauthy.business.scope.manager.ScopeManager
 import com.sympauthy.business.scope.model.EnabledScope
 import com.sympauthy.data.model.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2AuthorizeEntity
 import com.sympauthy.data.repository.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2AuthorizeRepository
-import com.sympauthy.platform.monitoring.model.Outcome
-import com.sympauthy.platform.monitoring.telemetry.manager.FlowMetrics
+import com.sympauthy.platform.telemetry.FlowMetrics
+import com.sympauthy.platform.telemetry.Outcome
 import io.micronaut.http.HttpStatus
 import io.mockk.*
 import io.mockk.coEvery

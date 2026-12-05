@@ -12,8 +12,8 @@ import com.sympauthy.data.repository.flow.step.passwordreset.InteractiveFlowSess
 import com.sympauthy.data.repository.flow.step.reauthentication.InteractiveFlowSessionStepReauthenticationRepository
 import com.sympauthy.data.repository.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2AuthorizeRepository
 import com.sympauthy.platform.lock.LeasedJob.CLEAN_EXPIRED_INTERACTIVE_FLOW_SESSIONS
-import com.sympauthy.platform.monitoring.telemetry.manager.FlowMetrics
-import com.sympauthy.platform.monitoring.telemetry.manager.JobMetrics
+import com.sympauthy.platform.telemetry.FlowMetrics
+import com.sympauthy.platform.telemetry.JobMetrics
 import io.micronaut.transaction.annotation.Transactional
 import jakarta.inject.Inject
 import jakarta.inject.Singleton

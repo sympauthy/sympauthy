@@ -5,7 +5,7 @@ import com.sympauthy.business.client.model.GrantType
 import com.sympauthy.business.consent.model.ConsentedBy
 import com.sympauthy.business.model.MaybeExpirable
 import com.sympauthy.business.scope.granting.model.GrantedBy
-import com.sympauthy.platform.monitoring.telemetry.manager.SpanReference
+import com.sympauthy.platform.telemetry.SpanReference
 import java.time.LocalDateTime
 import java.util.*
 

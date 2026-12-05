@@ -20,9 +20,9 @@ import com.sympauthy.config.model.CircuitBreakersConfig
 import com.sympauthy.config.model.ClientsConfig
 import com.sympauthy.config.model.DisabledClientsConfig
 import com.sympauthy.config.model.EnabledClientsConfig
-import com.sympauthy.platform.monitoring.manager.ConditionMonitor
-import com.sympauthy.platform.monitoring.manager.RemoteCallMonitor
-import com.sympauthy.platform.monitoring.model.Condition
+import com.sympauthy.platform.health.Condition
+import com.sympauthy.platform.health.ConditionMonitor
+import com.sympauthy.platform.health.RemoteCallMonitor
 import io.micronaut.http.HttpResponse
 import io.micronaut.http.client.exceptions.HttpClientResponseException
 import io.mockk.coEvery

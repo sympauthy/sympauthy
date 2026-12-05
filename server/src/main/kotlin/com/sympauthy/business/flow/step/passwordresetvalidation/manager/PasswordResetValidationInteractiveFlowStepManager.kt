@@ -17,9 +17,9 @@ import com.sympauthy.business.user.model.User
 import com.sympauthy.business.user.model.UserStatus
 import com.sympauthy.business.validationcode.manager.ValidationCodeManager
 import com.sympauthy.business.validationcode.model.ValidationCodeReason
-import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics
-import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics.Companion.PASSWORD
-import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics.Companion.RESET
+import com.sympauthy.platform.telemetry.AuthenticationMetrics
+import com.sympauthy.platform.telemetry.AuthenticationMetrics.Companion.PASSWORD
+import com.sympauthy.platform.telemetry.AuthenticationMetrics.Companion.RESET
 import io.micronaut.transaction.annotation.Transactional
 import jakarta.inject.Inject
 import jakarta.inject.Singleton

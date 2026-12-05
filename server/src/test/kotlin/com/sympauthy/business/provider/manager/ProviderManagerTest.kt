@@ -6,9 +6,9 @@ import com.sympauthy.config.model.EnabledProvidersConfig
 import com.sympauthy.config.model.ProviderConfig
 import com.sympauthy.config.model.ProviderOpenIdConnectInputConfig
 import com.sympauthy.exception.LocalizedException
-import com.sympauthy.platform.monitoring.manager.ConditionMonitor
-import com.sympauthy.platform.monitoring.manager.RemoteCallMonitor
-import com.sympauthy.platform.monitoring.model.Condition
+import com.sympauthy.platform.health.Condition
+import com.sympauthy.platform.health.ConditionMonitor
+import com.sympauthy.platform.health.RemoteCallMonitor
 import io.micronaut.http.HttpResponse
 import io.micronaut.http.client.exceptions.HttpClientResponseException
 import io.mockk.coEvery

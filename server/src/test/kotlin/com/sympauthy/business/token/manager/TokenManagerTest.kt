@@ -21,7 +21,7 @@ import com.sympauthy.business.token.model.AuthenticationTokenType.ACCESS
 import com.sympauthy.business.token.model.AuthenticationTokenType.REFRESH
 import com.sympauthy.data.model.AuthenticationTokenEntity
 import com.sympauthy.data.repository.AuthenticationTokenRepository
-import com.sympauthy.platform.monitoring.telemetry.manager.TokenMetrics
+import com.sympauthy.platform.telemetry.TokenMetrics
 import io.mockk.coEvery
 import io.mockk.coJustRun
 import io.mockk.coVerify

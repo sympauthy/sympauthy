@@ -6,10 +6,10 @@ import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.mfa.manager.TotpManager
 import com.sympauthy.business.user.model.User
-import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics
-import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics.Companion.AUTHENTICATION_ATTEMPTS
-import com.sympauthy.platform.monitoring.telemetry.manager.InMemoryMetrics
-import com.sympauthy.platform.monitoring.telemetry.manager.attributes
+import com.sympauthy.platform.telemetry.AuthenticationMetrics
+import com.sympauthy.platform.telemetry.AuthenticationMetrics.Companion.AUTHENTICATION_ATTEMPTS
+import com.sympauthy.platform.telemetry.InMemoryMetrics
+import com.sympauthy.platform.telemetry.attributes
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every

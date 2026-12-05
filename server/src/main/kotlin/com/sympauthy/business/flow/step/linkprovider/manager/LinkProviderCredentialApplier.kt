@@ -18,7 +18,7 @@ import com.sympauthy.config.model.AuthConfig
 import com.sympauthy.config.model.orThrow
 import com.sympauthy.platform.lock.LockKey
 import com.sympauthy.platform.lock.LockManager
-import com.sympauthy.platform.monitoring.loggerForClass
+import com.sympauthy.platform.log.loggerForClass
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.util.UUID

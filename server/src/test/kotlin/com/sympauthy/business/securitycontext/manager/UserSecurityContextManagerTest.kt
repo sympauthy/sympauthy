@@ -9,7 +9,7 @@ import com.sympauthy.data.model.UserSecurityContextEntity
 import com.sympauthy.data.model.flow.InteractiveFlowSessionSecurityContextEntity
 import com.sympauthy.data.repository.UserSecurityContextRepository
 import com.sympauthy.data.repository.flow.InteractiveFlowSessionSecurityContextRepository
-import com.sympauthy.platform.monitoring.manager.ConditionMonitor
+import com.sympauthy.platform.health.ConditionMonitor
 import io.micronaut.data.exceptions.EntityExistsException
 import io.mockk.CapturingSlot
 import io.mockk.coEvery

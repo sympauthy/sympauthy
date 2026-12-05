@@ -1,6 +1,6 @@
 package com.sympauthy.data
 
-import com.sympauthy.platform.monitoring.manager.DatabaseCallMonitor
+import com.sympauthy.platform.health.DatabaseCallMonitor
 import io.micronaut.context.event.BeanCreatedEvent
 import io.micronaut.context.event.BeanCreatedEventListener
 import io.r2dbc.spi.Connection

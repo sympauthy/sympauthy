@@ -17,10 +17,10 @@ import com.sympauthy.business.validationcode.manager.ValidationCodeManager
 import com.sympauthy.business.validationcode.model.ValidationCode
 import com.sympauthy.business.validationcode.model.ValidationCodeMedia
 import com.sympauthy.business.validationcode.model.ValidationCodeReason
-import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics
-import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics.Companion.AUTHENTICATION_ATTEMPTS
-import com.sympauthy.platform.monitoring.telemetry.manager.InMemoryMetrics
-import com.sympauthy.platform.monitoring.telemetry.manager.attributes
+import com.sympauthy.platform.telemetry.AuthenticationMetrics
+import com.sympauthy.platform.telemetry.AuthenticationMetrics.Companion.AUTHENTICATION_ATTEMPTS
+import com.sympauthy.platform.telemetry.InMemoryMetrics
+import com.sympauthy.platform.telemetry.attributes
 import io.mockk.coEvery
 import io.mockk.coJustRun
 import io.mockk.coVerify

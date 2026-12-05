@@ -9,8 +9,8 @@ import com.sympauthy.data.model.UserSecurityContextEntity
 import com.sympauthy.data.model.flow.InteractiveFlowSessionSecurityContextEntity
 import com.sympauthy.data.repository.UserSecurityContextRepository
 import com.sympauthy.data.repository.flow.InteractiveFlowSessionSecurityContextRepository
-import com.sympauthy.platform.monitoring.loggerForClass
-import com.sympauthy.platform.monitoring.manager.ConditionMonitor
+import com.sympauthy.platform.health.ConditionMonitor
+import com.sympauthy.platform.log.loggerForClass
 import com.sympauthy.platform.util.isRowAlreadyThere
 import io.micronaut.transaction.annotation.Transactional
 import jakarta.inject.Inject

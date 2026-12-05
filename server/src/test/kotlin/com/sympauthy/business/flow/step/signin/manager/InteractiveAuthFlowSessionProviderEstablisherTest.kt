@@ -28,7 +28,7 @@ import com.sympauthy.config.model.EnabledAuthConfig
 import com.sympauthy.data.repository.ObjectLockRepository
 import com.sympauthy.platform.lock.HeldStripes
 import com.sympauthy.platform.lock.LockManager
-import com.sympauthy.platform.monitoring.telemetry.manager.LockMetrics
+import com.sympauthy.platform.telemetry.LockMetrics
 import io.mockk.*
 import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK

@@ -9,9 +9,9 @@ import com.sympauthy.business.token.model.IssuedTokens
 import com.sympauthy.business.token.model.TokenIssuance
 import com.sympauthy.business.token.model.TokenRequest
 import com.sympauthy.exception.toOutcome
-import com.sympauthy.platform.monitoring.model.Outcome
-import com.sympauthy.platform.monitoring.telemetry.manager.TokenMetrics
-import com.sympauthy.platform.monitoring.telemetry.manager.measureOutcome
+import com.sympauthy.platform.telemetry.Outcome
+import com.sympauthy.platform.telemetry.TokenMetrics
+import com.sympauthy.platform.telemetry.measureOutcome
 import com.sympauthy.platform.util.wireName
 import jakarta.inject.Inject
 import jakarta.inject.Singleton

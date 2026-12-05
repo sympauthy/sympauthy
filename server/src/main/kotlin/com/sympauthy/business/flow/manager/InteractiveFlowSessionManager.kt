@@ -25,10 +25,10 @@ import com.sympauthy.data.model.flow.InteractiveFlowSessionEntity
 import com.sympauthy.data.repository.flow.InteractiveFlowSessionRepository
 import com.sympauthy.exception.LocalizedException
 import com.sympauthy.exception.toOutcome
-import com.sympauthy.platform.monitoring.model.Outcome
-import com.sympauthy.platform.monitoring.telemetry.manager.CustomSpanTracer
-import com.sympauthy.platform.monitoring.telemetry.manager.FlowMetrics
-import com.sympauthy.platform.monitoring.telemetry.manager.nanosToSeconds
+import com.sympauthy.platform.telemetry.CustomSpanTracer
+import com.sympauthy.platform.telemetry.FlowMetrics
+import com.sympauthy.platform.telemetry.Outcome
+import com.sympauthy.platform.telemetry.nanosToSeconds
 import io.micronaut.transaction.annotation.Transactional
 import jakarta.inject.Inject
 import jakarta.inject.Singleton

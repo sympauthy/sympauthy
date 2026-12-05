@@ -22,10 +22,10 @@ import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.business.user.model.User
 import com.sympauthy.business.user.model.UserStatus
 import com.sympauthy.config.model.AuthConfig
-import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics
-import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics.Companion.AUTHENTICATION_ATTEMPTS
-import com.sympauthy.platform.monitoring.telemetry.manager.CustomSpanTracer
-import com.sympauthy.platform.monitoring.telemetry.manager.InMemoryMetrics
+import com.sympauthy.platform.telemetry.AuthenticationMetrics
+import com.sympauthy.platform.telemetry.AuthenticationMetrics.Companion.AUTHENTICATION_ATTEMPTS
+import com.sympauthy.platform.telemetry.CustomSpanTracer
+import com.sympauthy.platform.telemetry.InMemoryMetrics
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every

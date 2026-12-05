@@ -10,9 +10,9 @@ import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeI
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import com.sympauthy.business.securitycontext.manager.UserSecurityContextManager
 import com.sympauthy.business.securitycontext.model.ObservedRequest
-import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics.Companion.SIGN_IN
-import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics.Companion.SIGN_UP
-import com.sympauthy.platform.monitoring.telemetry.manager.CustomSpanTracer
+import com.sympauthy.platform.telemetry.AuthenticationMetrics.Companion.SIGN_IN
+import com.sympauthy.platform.telemetry.AuthenticationMetrics.Companion.SIGN_UP
+import com.sympauthy.platform.telemetry.CustomSpanTracer
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 

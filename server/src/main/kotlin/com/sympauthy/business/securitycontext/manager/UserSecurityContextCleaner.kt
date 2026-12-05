@@ -5,8 +5,8 @@ import com.sympauthy.config.model.EnabledAdvancedConfig
 import com.sympauthy.data.model.UserSecurityContextEntity
 import com.sympauthy.data.repository.UserSecurityContextRepository
 import com.sympauthy.platform.lock.LeasedJob.CLEAN_EXPIRED_USER_SECURITY_CONTEXTS
-import com.sympauthy.platform.monitoring.loggerForClass
-import com.sympauthy.platform.monitoring.telemetry.manager.JobMetrics
+import com.sympauthy.platform.log.loggerForClass
+import com.sympauthy.platform.telemetry.JobMetrics
 import io.micronaut.transaction.annotation.Transactional
 import jakarta.inject.Inject
 import jakarta.inject.Singleton

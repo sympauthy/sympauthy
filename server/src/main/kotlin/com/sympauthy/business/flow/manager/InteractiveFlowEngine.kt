@@ -13,8 +13,8 @@ import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.PreparedTerminalEffect
 import com.sympauthy.business.securitycontext.manager.UserSecurityContextManager
 import com.sympauthy.business.user.manager.ProvisionalAccountManager
-import com.sympauthy.platform.monitoring.telemetry.manager.CustomSpanTracer
-import com.sympauthy.platform.monitoring.telemetry.manager.FlowMetrics
+import com.sympauthy.platform.telemetry.CustomSpanTracer
+import com.sympauthy.platform.telemetry.FlowMetrics
 import io.micronaut.transaction.annotation.Transactional
 import jakarta.inject.Inject
 import jakarta.inject.Singleton

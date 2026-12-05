@@ -5,7 +5,7 @@ import com.sympauthy.business.flow.provider.model.InteractiveFlowSessionProvider
 import com.sympauthy.business.flow.step.confirm.model.InteractiveFlowSessionStepConfirm
 import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.model.Expirable
-import com.sympauthy.platform.monitoring.telemetry.manager.SpanReference
+import com.sympauthy.platform.telemetry.SpanReference
 import java.time.LocalDateTime
 import java.util.*
 

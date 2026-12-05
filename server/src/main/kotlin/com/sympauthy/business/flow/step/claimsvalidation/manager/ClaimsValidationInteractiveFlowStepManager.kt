@@ -20,7 +20,7 @@ import com.sympauthy.business.validationcode.model.ValidationCodeReason
 import com.sympauthy.business.validationcode.model.ValidationCodeReason.EMAIL_CLAIM
 import com.sympauthy.business.validationcode.model.ValidationCodeReason.PHONE_NUMBER_CLAIM
 import com.sympauthy.exception.toOutcome
-import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics
+import com.sympauthy.platform.telemetry.AuthenticationMetrics
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.util.UUID

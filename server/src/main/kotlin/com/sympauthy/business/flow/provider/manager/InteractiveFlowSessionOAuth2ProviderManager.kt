@@ -26,11 +26,11 @@ import com.sympauthy.client.oauth2.INVALID_GRANT
 import com.sympauthy.client.oauth2.TokenEndpointClient
 import com.sympauthy.client.oauth2.tokenEndpointErrorOrNull
 import com.sympauthy.client.remoteOutcome
-import com.sympauthy.platform.monitoring.manager.RemoteCallMonitor
-import com.sympauthy.platform.monitoring.model.Condition
-import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics
-import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics.Companion.PROVIDER
-import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics.Companion.SIGN_IN
+import com.sympauthy.platform.health.Condition
+import com.sympauthy.platform.health.RemoteCallMonitor
+import com.sympauthy.platform.telemetry.AuthenticationMetrics
+import com.sympauthy.platform.telemetry.AuthenticationMetrics.Companion.PROVIDER
+import com.sympauthy.platform.telemetry.AuthenticationMetrics.Companion.SIGN_IN
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import kotlinx.coroutines.CancellationException

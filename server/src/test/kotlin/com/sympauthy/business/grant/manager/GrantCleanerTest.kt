@@ -3,10 +3,10 @@ package com.sympauthy.business.grant.manager
 import com.sympauthy.data.repository.AuthenticationTokenRepository
 import com.sympauthy.data.repository.AuthorizationCodeRepository
 import com.sympauthy.data.repository.GrantRepository
-import com.sympauthy.platform.monitoring.telemetry.manager.InMemoryMetrics
-import com.sympauthy.platform.monitoring.telemetry.manager.JobMetrics
-import com.sympauthy.platform.monitoring.telemetry.manager.JobMetrics.Companion.JOB_DELETIONS
-import com.sympauthy.platform.monitoring.telemetry.manager.attributes
+import com.sympauthy.platform.telemetry.InMemoryMetrics
+import com.sympauthy.platform.telemetry.JobMetrics
+import com.sympauthy.platform.telemetry.JobMetrics.Companion.JOB_DELETIONS
+import com.sympauthy.platform.telemetry.attributes
 import io.mockk.coEvery
 import io.mockk.coVerifyOrder
 import io.mockk.impl.annotations.InjectMockKs

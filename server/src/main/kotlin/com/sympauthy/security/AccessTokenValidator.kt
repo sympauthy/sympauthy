@@ -18,11 +18,11 @@ import com.sympauthy.business.token.model.DpopBoundRequest
 import com.sympauthy.business.token.model.WwwAuthenticateChallenge.InvalidDpopProof
 import com.sympauthy.business.token.model.WwwAuthenticateChallenge.InvalidToken
 import com.sympauthy.exception.toOutcome
-import com.sympauthy.platform.monitoring.model.Outcome
-import com.sympauthy.platform.monitoring.telemetry.manager.CustomSpanTracer
-import com.sympauthy.platform.monitoring.telemetry.manager.TokenMetrics
-import com.sympauthy.platform.monitoring.telemetry.manager.measureOutcome
-import com.sympauthy.platform.monitoring.telemetry.traceCoroutineContext
+import com.sympauthy.platform.telemetry.CustomSpanTracer
+import com.sympauthy.platform.telemetry.Outcome
+import com.sympauthy.platform.telemetry.TokenMetrics
+import com.sympauthy.platform.telemetry.measureOutcome
+import com.sympauthy.platform.telemetry.traceCoroutineContext
 import com.sympauthy.security.AccessTokenScheme.BEARER
 import com.sympauthy.security.AccessTokenScheme.DPOP
 import io.micronaut.http.HttpRequest

@@ -167,8 +167,9 @@ show what the test looks like.
   item with the change it reports, and delivering it through the deliverer its destination's
   package implements, as [delivery](delivery.md) describes. It knows no destination: `mail` hands it
   a payload and reads it back.
-- **`platform/monitoring/`** — the conditions `/health` reports and what is exported to a
-  collector, as [logging](logging.md) and [telemetry](telemetry.md) describe.
+- **`platform/health/`** — the conditions `/health` reports, as [logging](logging.md) describes,
+  beside `platform/telemetry/`, which exports them to a collector as [telemetry](telemetry.md)
+  describes.
 
 **A package owning no layer's model is a subject when it knows authentication, and `platform` when
 it does not.** The test is read off the package itself, so it settles where a package goes before a
@@ -200,7 +201,7 @@ them.
 The same test puts the failure root and its mapper beside the layers — `business` and `api` both
 throw and neither may depend on the other, which [the exception
 standard](../standards/exception-code-standard.md) holds — and it puts the health indicators in
-`platform/monitoring/`, since configuration must not depend on the thing that publishes its
+`platform/health/`, since configuration must not depend on the thing that publishes its
 verdict.
 
 ## One schema, more than one database
@@ -249,7 +250,7 @@ sympauthy/
 │   │   ├── exception/          LocalizedException and its mapper
 │   │   ├── expression/         manager/ model/ exception/ — the rule language
 │   │   ├── mail/               manager/ model/ mapper/ — the mails a manager sends
-│   │   ├── platform/           lock/ queue/ monitoring/ server/ … — what no audience sees
+│   │   ├── platform/           lock/ queue/ health/ server/ … — what no audience sees
 │   │   ├── cron/               the sweeps of a domain's rows
 │   │   └── Application.kt
 │   └── src/main/resources/

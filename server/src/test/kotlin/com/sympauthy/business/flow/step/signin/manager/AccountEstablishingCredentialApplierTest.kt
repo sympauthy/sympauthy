@@ -11,9 +11,9 @@ import com.sympauthy.business.provider.model.RawProviderClaims
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
 import com.sympauthy.business.securitycontext.manager.UserSecurityContextManager
 import com.sympauthy.business.user.model.User
-import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics.Companion.SIGN_IN
-import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics.Companion.SIGN_UP
-import com.sympauthy.platform.monitoring.telemetry.manager.CustomSpanTracer
+import com.sympauthy.platform.telemetry.AuthenticationMetrics.Companion.SIGN_IN
+import com.sympauthy.platform.telemetry.AuthenticationMetrics.Companion.SIGN_UP
+import com.sympauthy.platform.telemetry.CustomSpanTracer
 import io.mockk.coEvery
 import io.mockk.coJustRun
 import io.mockk.coVerify

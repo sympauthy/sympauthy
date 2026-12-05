@@ -3,9 +3,9 @@ package com.sympauthy.business.password.manager
 import com.sympauthy.business.password.model.NormalizedPassword
 import com.sympauthy.config.model.AdvancedConfig
 import com.sympauthy.config.model.orThrow
-import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics
-import com.sympauthy.platform.monitoring.telemetry.manager.CustomSpanTracer
 import com.sympauthy.platform.server.Computation
+import com.sympauthy.platform.telemetry.AuthenticationMetrics
+import com.sympauthy.platform.telemetry.CustomSpanTracer
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import kotlinx.coroutines.asCoroutineDispatcher

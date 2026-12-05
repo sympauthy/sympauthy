@@ -6,15 +6,17 @@ paths:
   - "server/src/main/kotlin/com/sympauthy/mail/**"
   - "server/src/main/kotlin/com/sympauthy/expression/**"
   - "server/src/main/kotlin/com/sympauthy/platform/lock/**"
-  - "server/src/main/kotlin/com/sympauthy/platform/monitoring/**"
+  - "server/src/main/kotlin/com/sympauthy/platform/health/**"
+  - "server/src/main/kotlin/com/sympauthy/platform/telemetry/**"
   - "server/src/main/kotlin/com/sympauthy/platform/queue/**"
 ---
 
 # The `business` layer code standard
 
 One of the [code standards](general-code-standard.md). This one covers the components the
-`business` layer contributes: the model, the mapper, and the manager. A package [laid out as
-`business` is](general-code-standard.md#where-a-package-goes) is held to it too.
+`business` layer contributes: the model, the mapper, and the manager. A subject's package is held
+to it too, and so is a model, a mapper or a manager in [a package of
+`platform`](general-code-standard.md#where-a-package-goes), all but where it puts them.
 
 ## The model
 

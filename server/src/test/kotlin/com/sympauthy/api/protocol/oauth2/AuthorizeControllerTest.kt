@@ -13,8 +13,8 @@ import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
 import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.UNSUPPORTED_RESPONSE_TYPE
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
-import com.sympauthy.platform.monitoring.model.Condition
-import com.sympauthy.platform.monitoring.model.RefusedCallException
+import com.sympauthy.platform.health.Condition
+import com.sympauthy.platform.health.RefusedCallException
 import io.micronaut.http.HttpStatus
 import io.mockk.Runs
 import io.mockk.coEvery

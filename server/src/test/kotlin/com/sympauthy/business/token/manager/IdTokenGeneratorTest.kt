@@ -38,7 +38,7 @@ import com.sympauthy.config.model.EnabledAuthConfig
 import com.sympauthy.config.model.TokenConfig
 import com.sympauthy.data.model.AuthenticationTokenEntity
 import com.sympauthy.data.repository.AuthenticationTokenRepository
-import com.sympauthy.platform.monitoring.telemetry.manager.CustomSpanTracer
+import com.sympauthy.platform.telemetry.CustomSpanTracer
 import io.micronaut.serde.ObjectMapper
 import io.mockk.coEvery
 import io.mockk.coVerifyOrder

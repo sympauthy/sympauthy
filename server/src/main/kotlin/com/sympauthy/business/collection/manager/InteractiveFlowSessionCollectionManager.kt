@@ -35,8 +35,8 @@ import com.sympauthy.business.flow.model.interactiveFlowSessionExpiredExceptionO
 import com.sympauthy.business.user.model.UserWithIdentifierClaims
 import com.sympauthy.data.repository.flow.InteractiveFlowSessionRepository
 import com.sympauthy.data.repository.flow.InteractiveFlowSessionSecurityContextRepository
-import com.sympauthy.platform.monitoring.loggerForClass
-import com.sympauthy.platform.monitoring.manager.ConditionMonitor
+import com.sympauthy.platform.health.ConditionMonitor
+import com.sympauthy.platform.log.loggerForClass
 import com.sympauthy.platform.util.wireName
 import jakarta.inject.Inject
 import jakarta.inject.Singleton

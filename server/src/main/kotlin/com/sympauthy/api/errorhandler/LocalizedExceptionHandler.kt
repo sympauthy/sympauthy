@@ -19,8 +19,8 @@ import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.TEMPORARILY_UNAVAILAB
 import com.sympauthy.config.model.isInvalidConfig
 import com.sympauthy.exception.LocalizedException
 import com.sympauthy.exception.mapper.LocalizedErrorMapper
-import com.sympauthy.platform.monitoring.loggerForClass
-import com.sympauthy.platform.monitoring.manager.ConditionMonitor
+import com.sympauthy.platform.health.ConditionMonitor
+import com.sympauthy.platform.log.loggerForClass
 import com.sympauthy.platform.util.orDefault
 import com.sympauthy.security.SecurityRule
 import io.micronaut.http.HttpRequest

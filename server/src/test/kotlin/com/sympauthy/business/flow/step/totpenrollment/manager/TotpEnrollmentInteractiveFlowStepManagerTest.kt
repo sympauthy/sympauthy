@@ -12,7 +12,7 @@ import com.sympauthy.business.mfa.manager.TotpManager
 import com.sympauthy.business.mfa.model.TotpEnrollment
 import com.sympauthy.business.user.model.User
 import com.sympauthy.config.model.EnabledAuthConfig
-import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics
+import com.sympauthy.platform.telemetry.AuthenticationMetrics
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every

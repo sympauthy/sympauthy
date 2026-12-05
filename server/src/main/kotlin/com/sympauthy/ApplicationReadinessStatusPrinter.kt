@@ -13,7 +13,7 @@ import com.sympauthy.business.scope.manager.ScopeManager
 import com.sympauthy.business.scope.model.isAdmin
 import com.sympauthy.config.ConfigReadiness
 import com.sympauthy.config.model.*
-import com.sympauthy.platform.monitoring.loggerForClass
+import com.sympauthy.platform.log.loggerForClass
 import com.sympauthy.platform.server.ErrorMessages
 import com.sympauthy.platform.util.DEFAULT_ENVIRONMENT
 import com.sympauthy.platform.util.getKeyAndLocalizedMessage

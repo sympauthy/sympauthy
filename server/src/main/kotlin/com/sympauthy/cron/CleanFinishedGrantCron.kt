@@ -3,7 +3,7 @@ package com.sympauthy.cron
 import com.sympauthy.business.grant.manager.GrantCleaner
 import com.sympauthy.platform.lock.JobLeaseManager
 import com.sympauthy.platform.lock.LeasedJob.CLEAN_FINISHED_GRANTS
-import com.sympauthy.platform.monitoring.loggerForClass
+import com.sympauthy.platform.log.loggerForClass
 import com.sympauthy.platform.server.BackgroundScope
 import io.micronaut.scheduling.annotation.Scheduled
 import jakarta.inject.Inject

@@ -26,8 +26,8 @@ import com.sympauthy.data.repository.GrantRepository
 import com.sympauthy.data.repository.findMatching
 import com.sympauthy.platform.lock.LockKey
 import com.sympauthy.platform.lock.LockManager
-import com.sympauthy.platform.monitoring.telemetry.manager.SpanReference
-import com.sympauthy.platform.monitoring.telemetry.manager.TokenMetrics
+import com.sympauthy.platform.telemetry.SpanReference
+import com.sympauthy.platform.telemetry.TokenMetrics
 import com.sympauthy.platform.util.isRowAlreadyThere
 import com.sympauthy.platform.util.wireName
 import io.micronaut.transaction.TransactionDefinition

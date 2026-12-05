@@ -1,10 +1,10 @@
 package com.sympauthy.platform.lock
 
 import com.sympauthy.data.repository.JobLeaseRepository
-import com.sympauthy.platform.monitoring.loggerForClass
-import com.sympauthy.platform.monitoring.manager.ConditionMonitor
-import com.sympauthy.platform.monitoring.telemetry.manager.JobMetrics
-import com.sympauthy.platform.monitoring.telemetry.manager.JobMetrics.JobRunOutcome
+import com.sympauthy.platform.health.ConditionMonitor
+import com.sympauthy.platform.log.loggerForClass
+import com.sympauthy.platform.telemetry.JobMetrics
+import com.sympauthy.platform.telemetry.JobMetrics.JobRunOutcome
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import kotlinx.coroutines.CancellationException

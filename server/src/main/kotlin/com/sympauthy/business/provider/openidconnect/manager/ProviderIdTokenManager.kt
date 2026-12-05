@@ -14,10 +14,10 @@ import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.jwt.model.HashAlgorithm
 import com.sympauthy.business.provider.config.model.ProviderOpenIdConnectConfig
 import com.sympauthy.client.remoteOutcome
-import com.sympauthy.platform.monitoring.manager.RemoteCallMonitor
-import com.sympauthy.platform.monitoring.model.Condition
-import com.sympauthy.platform.monitoring.model.RefusedCallException
-import com.sympauthy.platform.monitoring.telemetry.manager.LibraryHttpCallTracer
+import com.sympauthy.platform.health.Condition
+import com.sympauthy.platform.health.RefusedCallException
+import com.sympauthy.platform.health.RemoteCallMonitor
+import com.sympauthy.platform.telemetry.LibraryHttpCallTracer
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import kotlinx.coroutines.Dispatchers

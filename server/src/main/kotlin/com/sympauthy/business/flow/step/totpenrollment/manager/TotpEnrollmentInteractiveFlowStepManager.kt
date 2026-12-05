@@ -12,9 +12,9 @@ import com.sympauthy.business.user.model.User
 import com.sympauthy.config.model.AuthConfig
 import com.sympauthy.config.model.orThrow
 import com.sympauthy.exception.toOutcome
-import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics
-import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics.Companion.ENROLLMENT
-import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics.Companion.TOTP
+import com.sympauthy.platform.telemetry.AuthenticationMetrics
+import com.sympauthy.platform.telemetry.AuthenticationMetrics.Companion.ENROLLMENT
+import com.sympauthy.platform.telemetry.AuthenticationMetrics.Companion.TOTP
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.net.URI

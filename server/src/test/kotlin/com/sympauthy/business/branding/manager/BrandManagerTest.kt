@@ -14,9 +14,9 @@ import com.sympauthy.config.model.LocalBrandImage
 import com.sympauthy.config.model.RemoteBrandImage
 import com.sympauthy.config.model.ThemeConfig
 import com.sympauthy.config.model.UIConfig
-import com.sympauthy.platform.monitoring.manager.ConditionMonitor
-import com.sympauthy.platform.monitoring.manager.RemoteCallMonitor
-import com.sympauthy.platform.monitoring.model.Condition
+import com.sympauthy.platform.health.Condition
+import com.sympauthy.platform.health.ConditionMonitor
+import com.sympauthy.platform.health.RemoteCallMonitor
 import io.micronaut.core.io.ResourceResolver
 import io.micronaut.http.HttpResponse
 import io.micronaut.http.HttpStatus
