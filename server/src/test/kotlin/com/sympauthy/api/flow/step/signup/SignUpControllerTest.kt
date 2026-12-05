@@ -4,16 +4,22 @@ import com.sympauthy.api.flow.mapper.CollectableClaimResourceMapper
 import com.sympauthy.api.flow.mapper.PasswordRuleResourceMapper
 import com.sympauthy.api.flow.resource.PasswordRuleResource
 import com.sympauthy.api.flow.resource.SimpleFlowResource
+import com.sympauthy.api.flow.util.InteractiveFlowRoute
 import com.sympauthy.api.mapper.CollectedClaimUpdateMapper
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.claim.manager.ClaimManager
+import com.sympauthy.business.claim.model.CollectedClaimUpdate
+import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.flow.model.InteractiveFlow
+import com.sympauthy.business.flow.model.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
 import com.sympauthy.business.flow.step.signup.manager.SignUpInteractiveFlowStepManager
 import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
+import com.sympauthy.business.invitation.model.LockedClaim
 import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.password.model.PasswordRule
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
@@ -28,11 +34,11 @@ import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import java.net.URI
 import java.util.Optional
-import java.util.UUID
 
 @ExtendWith(MockKExtension::class)
 class SignUpControllerTest {
@@ -71,6 +77,7 @@ class SignUpControllerTest {
 
     private val session = mockk<OnGoingInteractiveFlowSession>()
     private val flow = mockk<InteractiveFlow>()
+    private val current = InteractiveFlowCurrentStep(InteractiveFlowStep.SIGN_IN, SIGN_IN_ANY_ACCOUNT)
     private val httpRequest = mockk<HttpRequest<*>> { every { locale } returns Optional.empty() }
 
     private val signInUri = URI.create("https://flow.example.com/sign-in?state=encoded-state")
@@ -83,7 +90,6 @@ class SignUpControllerTest {
         passwordEnabled: Boolean,
         establishingStep: InteractiveFlowStep = InteractiveFlowStep.SIGN_IN
     ) {
-        every { session.userId } returns null
         every { session.steps } returns listOf(
             establishingStep, InteractiveFlowStep.CLAIMS, InteractiveFlowStep.CLAIMS_VALIDATION
         )
@@ -96,12 +102,13 @@ class SignUpControllerTest {
         coEvery {
             interactiveAuthFlowSessionControllerUtil
                 .fetchOnGoingSessionThenRunAndRedirect<SignUpFlowResource, SignUpFlowResource>(
-                    eq("encoded-state"), any(), any(), any(), any()
+                    eq("encoded-state"), any(), eq(InteractiveFlowRoute.SIGN_UP), any(), any(), any()
                 )
         } coAnswers {
-            val run = arg<suspend (OnGoingInteractiveFlowSession, InteractiveFlow) -> SignUpFlowResource?>(2)
-            val mapResultToResource = arg<suspend (SignUpFlowResource) -> SignUpFlowResource>(4)
-            mapResultToResource(run(session, flow)!!)
+            val run = arg<suspend (OnGoingInteractiveFlowSession, InteractiveFlow, InteractiveFlowCurrentStep) ->
+            SignUpFlowResource?>(3)
+            val mapResultToResource = arg<suspend (SignUpFlowResource) -> SignUpFlowResource>(5)
+            mapResultToResource(run(session, flow, current)!!)
         }
     }
 
@@ -165,29 +172,30 @@ class SignUpControllerTest {
         }
 
     @Test
-    fun `signUp - Asks no lock of a session already signed up, and leaves a repeated post to the sign-up`() =
-        runTest {
-            val signedUp = mockk<OnGoingInteractiveFlowSession> { every { userId } returns UUID.randomUUID() }
-            val observedRequest = observedRequestOf()
-            val input = SignUpInputResource(password = "s3cret").apply {
-                claims = mapOf("email" to "other@example.com")
-            }
-            every { collectedClaimUpdateMapper.toUpdates(input.claims, emptyList()) } returns emptyList()
-            coEvery {
-                signUpManager.signUpWithClaimsAndPassword(signedUp, emptyList(), "s3cret", observedRequest)
-            } returns signedUp
-            coEvery {
-                interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionThenUpdateAndRedirect<SimpleFlowResource>(
-                    eq("encoded-state"), observedRequest, any(), any()
-                )
-            } coAnswers {
-                val update = arg<suspend (OnGoingInteractiveFlowSession, InteractiveFlow) -> InteractiveFlowSession>(2)
-                update(signedUp, flow)
-                SimpleFlowResource("https://client.example.com/callback")
-            }
-
-            controller.signUp(StateAuthentication("encoded-state"), observedRequest, input)
-
-            coVerify(exactly = 0) { authorizationManager.listLockedClaims(any(), any()) }
+    fun `signUp - Holds the identifier claims to the values the invitation locks`() = runTest {
+        val observedRequest = observedRequestOf()
+        val input = SignUpInputResource(password = "s3cret").apply {
+            claims = mapOf("email" to "other@example.com")
         }
+        val identifierClaims = listOf(mockk<EnabledClaim>())
+        val lockedClaims = listOf(mockk<LockedClaim>())
+        val updates = listOf(mockk<CollectedClaimUpdate>())
+        every { claimManager.listIdentifierClaims() } returns identifierClaims
+        coEvery { authorizationManager.listLockedClaims(session, identifierClaims) } returns lockedClaims
+        every { collectedClaimUpdateMapper.toUpdates(input.claims, lockedClaims) } returns updates
+        coEvery { signUpManager.signUpWithClaimsAndPassword(session, updates, "s3cret", observedRequest) } returns
+            session
+        coEvery {
+            interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionThenUpdateAndRedirect<SimpleFlowResource>(
+                eq("encoded-state"), observedRequest, eq(InteractiveFlowRoute.SIGN_UP), any(), any()
+            )
+        } coAnswers {
+            val update = arg<suspend (OnGoingInteractiveFlowSession, InteractiveFlow, InteractiveFlowCurrentStep) ->
+            InteractiveFlowSession>(3)
+            assertSame(session, update(session, flow, current))
+            SimpleFlowResource("https://client.example.com/callback")
+        }
+
+        controller.signUp(StateAuthentication("encoded-state"), observedRequest, input)
+    }
 }

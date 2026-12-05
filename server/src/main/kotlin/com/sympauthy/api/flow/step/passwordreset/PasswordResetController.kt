@@ -6,15 +6,17 @@ import com.sympauthy.api.flow.mapper.CollectableClaimResourceMapper
 import com.sympauthy.api.flow.resource.SimpleFlowResource
 import com.sympauthy.api.flow.util.FLOW_FAILURE_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_HEADER_STATE_UNAUTHORIZED_DESCRIPTION
+import com.sympauthy.api.flow.util.FLOW_OFF_STEP_ACTION_DESCRIPTION
+import com.sympauthy.api.flow.util.FLOW_OFF_STEP_GET_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_QUERY_STATE_UNAUTHORIZED_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_REDIRECT_RESPONSE_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_STATE_BAD_REQUEST_DESCRIPTION
+import com.sympauthy.api.flow.util.InteractiveFlowRoute
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.claim.manager.ClaimManager
-import com.sympauthy.business.flow.model.acceptsAnyUser
 import com.sympauthy.business.flow.step.passwordreset.manager.PasswordResetInteractiveFlowStepManager
 import com.sympauthy.business.securitycontext.model.ObservedRequest
 import com.sympauthy.platform.util.orDefault
@@ -48,8 +50,7 @@ class PasswordResetController(
 
     @Operation(
         description = "Retrieve the step where the end-user asks to reset a forgotten password: the identifier " +
-            "claims whose value is a login. Once the end-user is signed in, the response carries only " +
-            "`redirect_url`. " + FLOW_FAILURE_DESCRIPTION,
+            "claims whose value is a login. " + FLOW_OFF_STEP_GET_DESCRIPTION + " " + FLOW_FAILURE_DESCRIPTION,
         responses = [
             ApiResponse(
                 responseCode = "200",
@@ -72,17 +73,15 @@ class PasswordResetController(
         return interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionThenRunAndRedirect(
             state = state,
             observedRequest = observedRequest,
-            run = { session, flow ->
+            route = InteractiveFlowRoute.PASSWORD_RESET,
+            run = { session, flow, _ ->
                 passwordResetManager.checkOffered(flow)
-                // Asking for a code applies while the session may still take any account.
-                if (session.acceptsAnyUser) {
-                    ResetPasswordFlowResource(
-                        identifierClaims = collectableClaimResourceMapper.toResources(
-                            claimManager.listIdentifierClaims(), locale
-                        ),
-                        cancelUrl = pageUriMapper.getCancelUriOrNull(session, state)?.toString()
-                    )
-                } else null
+                ResetPasswordFlowResource(
+                    identifierClaims = collectableClaimResourceMapper.toResources(
+                        claimManager.listIdentifierClaims(), locale
+                    ),
+                    cancelUrl = pageUriMapper.getCancelUriOrNull(session, state)?.toString()
+                )
             },
             mapResultToResource = { it },
             mapRedirectUriToResource = { ResetPasswordFlowResource(redirectUrl = it.toString()) }
@@ -92,7 +91,8 @@ class PasswordResetController(
     @Operation(
         description = "Ask to reset the password of the user holding a login. The end-user is sent to the step " +
             "entering a code whether or not a user holds the login: a code is sent only to the verified email " +
-            "address of an enabled user holding a password. " + FLOW_FAILURE_DESCRIPTION,
+            "address of an enabled user holding a password. " + FLOW_OFF_STEP_ACTION_DESCRIPTION + " " +
+            FLOW_FAILURE_DESCRIPTION,
         responses = [
             ApiResponse(
                 responseCode = "200",
@@ -119,7 +119,8 @@ class PasswordResetController(
         interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionThenUpdateAndRedirect(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
-            update = { session, flow -> passwordResetManager.requestCode(session, flow, inputResource.login) },
+            route = InteractiveFlowRoute.PASSWORD_RESET,
+            update = { session, flow, _ -> passwordResetManager.requestCode(session, flow, inputResource.login) },
             mapRedirectUriToResource = { SimpleFlowResource(it.toString()) }
         )
 }

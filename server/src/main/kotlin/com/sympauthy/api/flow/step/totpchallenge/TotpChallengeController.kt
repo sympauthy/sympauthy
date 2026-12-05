@@ -5,10 +5,13 @@ import com.sympauthy.api.filter.ObservedRequestFilter.Companion.OBSERVED_REQUEST
 import com.sympauthy.api.flow.resource.SimpleFlowResource
 import com.sympauthy.api.flow.util.FLOW_FAILURE_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_HEADER_STATE_UNAUTHORIZED_DESCRIPTION
+import com.sympauthy.api.flow.util.FLOW_OFF_STEP_ACTION_DESCRIPTION
+import com.sympauthy.api.flow.util.FLOW_OFF_STEP_GET_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_QUERY_STATE_UNAUTHORIZED_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_REDIRECT_RESPONSE_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_SIGNED_IN_SESSION_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_STATE_BAD_REQUEST_DESCRIPTION
+import com.sympauthy.api.flow.util.InteractiveFlowRoute
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
@@ -37,11 +40,13 @@ class TotpChallengeController(
 ) {
 
     @Operation(
-        description = "Retrieve the MFA challenge step asking the end-user for a TOTP code.",
+        description = "Retrieve the MFA challenge step asking the end-user for a TOTP code. " +
+            FLOW_OFF_STEP_GET_DESCRIPTION,
         responses = [
             ApiResponse(
                 responseCode = "200",
-                description = "The URL leaving the interactive flow session.",
+                description = "The URL leaving the interactive flow session, or the `redirect_url` to send the " +
+                    "browser to instead.",
                 useReturnTypeSchema = true
             ),
             ApiResponse(
@@ -57,19 +62,21 @@ class TotpChallengeController(
         authentication: Authentication,
         @RequestAttribute(OBSERVED_REQUEST) observedRequest: ObservedRequest
     ): TotpChallengeFlowResource =
-        interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithUserThenRun(
+        interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithUserThenRunOrRedirect(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
+            route = InteractiveFlowRoute.TOTP_CHALLENGE,
             run = { session, _, _ ->
                 TotpChallengeFlowResource(
                     cancelUrl = pageUriMapper.getCancelUriOrNull(session, authentication.stateOrNull)?.toString()
                 )
-            }
+            },
+            mapRedirectUriToResource = { TotpChallengeFlowResource(redirectUrl = it.toString()) }
         )
 
     @Operation(
         description = "Pass the MFA challenge with the TOTP code the end-user's authenticator shows. " +
-            FLOW_FAILURE_DESCRIPTION,
+            FLOW_OFF_STEP_ACTION_DESCRIPTION + " " + FLOW_FAILURE_DESCRIPTION,
         responses = [
             ApiResponse(
                 responseCode = "200",
@@ -97,6 +104,7 @@ class TotpChallengeController(
         interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithUserThenUpdateAndRedirect(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
+            route = InteractiveFlowRoute.TOTP_CHALLENGE,
             update = { session, _, user ->
                 challengeManager.validateTotpChallenge(session, user, inputResource.code)
             },

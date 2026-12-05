@@ -4,9 +4,11 @@ import com.sympauthy.api.FLOW_SURFACE
 import com.sympauthy.api.filter.ObservedRequestFilter.Companion.OBSERVED_REQUEST
 import com.sympauthy.api.flow.resource.MfaFlowResource
 import com.sympauthy.api.flow.resource.MfaMethodResource
+import com.sympauthy.api.flow.util.FLOW_OFF_STEP_GET_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_QUERY_STATE_UNAUTHORIZED_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_SIGNED_IN_SESSION_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_STATE_BAD_REQUEST_DESCRIPTION
+import com.sympauthy.api.flow.util.InteractiveFlowRoute
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.flow.mfa.model.MfaAutoRedirect
@@ -36,7 +38,7 @@ class MfaChallengeController(
     @Operation(
         description = "Retrieve the MFA challenge step: the MFA methods the end-user can prove themselves with. " +
             "Unless the user has enrolled more than one, the response carries only `redirect_url`, leading to " +
-            "the challenge of the one they hold. The challenge cannot be skipped.",
+            "the challenge of the one they hold. The challenge cannot be skipped. " + FLOW_OFF_STEP_GET_DESCRIPTION,
         responses = [
             ApiResponse(
                 responseCode = "200",
@@ -56,9 +58,10 @@ class MfaChallengeController(
         authentication: Authentication,
         @RequestAttribute(OBSERVED_REQUEST) observedRequest: ObservedRequest
     ): MfaFlowResource =
-        interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithUserThenRun(
+        interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithUserThenRunOrRedirect(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
+            route = InteractiveFlowRoute.MFA_CHALLENGE,
             run = { session, flow, user ->
                 when (val result = mfaChallengeManager.getChallengeRoutingResult(user)) {
                     is MfaAutoRedirect -> MfaFlowResource(
@@ -74,6 +77,7 @@ class MfaChallengeController(
                         cancelUrl = pageUriMapper.getCancelUriOrNull(session, authentication.stateOrNull)?.toString()
                     )
                 }
-            }
+            },
+            mapRedirectUriToResource = { MfaFlowResource(redirectUrl = it.toString()) }
         )
 }
