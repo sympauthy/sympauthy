@@ -28,9 +28,9 @@ import kotlin.time.toKotlinDuration
  *
  * **A condition with a circuit breaker opens once its threshold of failures has come in a row**, and [admit] refuses
  * every call to it until its open duration has passed. The first call after lets itself through as the one test
- * call: its failure opens the breaker again, and its success returns it to degraded. A condition without a breaker
- * never opens. Only a call [admit] let through moves the breaker, and only while the breaker is still where it was
- * when it let the call through.
+ * call: its failure opens the breaker again, and its success returns it to degraded. A test call left unreported
+ * for an open duration is replaced by the next call. A condition without a breaker never opens. Only a call [admit]
+ * let through moves the breaker, and only while the breaker is still where it was when it let the call through.
  *
  * **A condition recovers on a success followed by [QUIET_PERIOD] without a failure**, and says so in one
  * line at INFO, with how long it was degraded and what it absorbed. The quiet period runs out when
@@ -83,20 +83,28 @@ class ConditionMonitor private constructor(
      * Let a call to [condition] through, or throw a [RefusedCallException] where its breaker is open.
      *
      * The call is reported once it ends, with [reportCallFailure], [reportCallAnswered] or, where what made it was
-     * cancelled before it ended either way, [abandonCall]. A call left unreported while it is the test call holds
-     * every other call refused.
+     * cancelled before it ended either way, [abandonCall]. A test call holds every other call refused until it is
+     * reported, or for an open duration at most: the next call then makes the test in its place, and the late report
+     * of the one it replaced no longer moves the breaker.
      */
     fun admit(condition: Condition, now: Instant = Instant.now()): ConditionCall {
-        if (condition.circuitBreakerOf(circuitBreakers) == null) return ConditionCall(condition, null, false)
+        val breaker = condition.circuitBreakerOf(circuitBreakers) ?: return ConditionCall(condition, null, false)
         val state = stateOf(condition)
         while (true) {
             val current = state.get()
             if (current !is Open) return ConditionCall(condition, current.generation, false)
-            if (current.isTesting) throw RefusedCallException(condition, Duration.ZERO)
-            if (now.isBefore(current.until)) throw RefusedCallException(condition, Duration.between(now, current.until))
-            if (state.compareAndSet(current, current.copy(isTesting = true))) {
-                return ConditionCall(condition, current.generation, true)
+            val testingSince = current.testingSince
+            if (testingSince == null && now.isBefore(current.until)) {
+                throw RefusedCallException(condition, Duration.between(now, current.until))
             }
+            if (testingSince != null && now.isBefore(testingSince.plus(breaker.openDuration))) {
+                throw RefusedCallException(condition, Duration.ZERO)
+            }
+            val next = current.copy(
+                testingSince = now,
+                generation = if (testingSince == null) current.generation else current.generation + 1
+            )
+            if (state.compareAndSet(current, next)) return ConditionCall(condition, next.generation, true)
         }
     }
 
@@ -179,7 +187,7 @@ class ConditionMonitor private constructor(
         while (true) {
             val current = state.get()
             if (current !is Open || !current.isTesting || current.generation != call.generation) return
-            if (state.compareAndSet(current, current.copy(isTesting = false))) return
+            if (state.compareAndSet(current, current.copy(testingSince = null))) return
         }
     }
 
@@ -317,7 +325,7 @@ class ConditionMonitor private constructor(
                 failures = degraded.failures,
                 lost = degraded.lost,
                 until = now.plus(breaker.openDuration),
-                isTesting = false,
+                testingSince = null,
                 generation = degraded.generation + 1
             )
         }
@@ -355,23 +363,25 @@ class ConditionMonitor private constructor(
 
     /**
      * A condition degraded [since] that moment whose breaker refuses every call until [until], and every call but
-     * the test while [isTesting].
+     * the test while one is in flight, made [testingSince] that moment.
      */
     private data class Open(
         val since: Instant,
         val failures: Long,
         val lost: Map<String, Long>,
         val until: Instant,
-        val isTesting: Boolean,
+        val testingSince: Instant?,
         override val generation: Long
     ) : State {
         override val isDegraded get() = true
+
+        val isTesting get() = testingSince != null
 
         fun counted(count: Long, other: Map<String, Long>) =
             copy(failures = failures + count, lost = lost.plusCounts(other))
 
         fun reopened(breaker: CircuitBreakerConfig, now: Instant) =
-            copy(until = now.plus(breaker.openDuration), isTesting = false, generation = generation + 1)
+            copy(until = now.plus(breaker.openDuration), testingSince = null, generation = generation + 1)
 
         fun closed(now: Instant) = Degraded(since, failures, lost, quietSince = now, run = 0, generation)
     }

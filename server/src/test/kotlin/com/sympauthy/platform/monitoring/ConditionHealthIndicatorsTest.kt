@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import java.time.Duration
 import java.time.Instant
+import kotlin.reflect.full.primaryConstructor
 
 class ConditionHealthIndicatorsTest {
 
@@ -100,6 +101,50 @@ class ConditionHealthIndicatorsTest {
         assertEquals(ConditionHealthIndicator.DEGRADED, collector?.status)
         assertEquals("none", (collector?.details as Map<*, *>)["impact"])
         assertEquals(mapOf("impact" to "none"), console?.details)
+    }
+
+    @Test
+    fun `getResult - Keeps its impact where a degraded dependency is named after it`() = runTest {
+        val impact = Condition.Provider("impact")
+        conditionMonitor.reportFailure(impact, null, since)
+
+        val result = ProvidersHealthIndicator(conditionMonitor, declaring(impact)).read()
+
+        assertEquals("feature", (result?.details as Map<*, *>)["impact"])
+    }
+
+    @Test
+    fun `getResult - Asks the declarers once what they declare`() = runTest {
+        var asked = 0
+        val declarer = object : ConditionDeclarer {
+            override suspend fun listDeclared(): List<Condition> {
+                asked++
+                return listOf(Condition.Mail)
+            }
+        }
+        val indicator = MailHealthIndicator(conditionMonitor, listOf(declarer))
+
+        repeat(3) { indicator.read() }
+
+        assertEquals(1, asked)
+    }
+
+    @Test
+    fun `Every kind of condition is published by exactly one indicator`() {
+        val indicators = listOf(
+            DatabaseHealthIndicator(conditionMonitor, emptyList()),
+            ConsoleHealthIndicator(conditionMonitor, emptyList()),
+            MailHealthIndicator(conditionMonitor, emptyList()),
+            CollectorHealthIndicator(conditionMonitor, emptyList()),
+            ProvidersHealthIndicator(conditionMonitor, emptyList()),
+            AuthorizationWebhooksHealthIndicator(conditionMonitor, emptyList()),
+            BrandImagesHealthIndicator(conditionMonitor, emptyList())
+        )
+
+        Condition::class.sealedSubclasses.forEach { kind ->
+            val condition = kind.objectInstance ?: kind.primaryConstructor!!.call("id")
+            assertEquals(1, indicators.count { it.publishes(condition) }, "the indicators publishing $kind")
+        }
     }
 
     @Test

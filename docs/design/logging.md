@@ -177,6 +177,8 @@ one sequence, read by everything that reads its condition — the ERROR line, th
    request, or the instance's own work. Every other call is refused while it is in flight. A failure
    opens the breaker again for another `open-duration`, a success returns it to degraded, and a test
    call that ends with neither, because what made it was cancelled, hands the test to the next call.
+   So does one still in flight after `open-duration`, which no longer moves the breaker when it ends:
+   a call holding its connection long, or never releasing it, cannot keep every other call refused.
 5. **Operational again**, on a success followed by the quiet period, as any condition recovers.
 
 **A breaker and a degraded condition are not one threshold.** A dependency failing one call in two
@@ -322,7 +324,8 @@ publishes the exception. A call the managers make outside the process reaches it
 [telemetry](telemetry.md#what-an-authorization-server-counts) says. A database call reaches its
 condition through `DatabaseCallMonitor`, which admits the call as a connection is obtained and
 follows the connection behind r2dbc-proxy until it is released, reporting the first failure the
-database's condition recognises on it.
+database's condition recognises on it. Where telemetry already put the factory behind a proxy, the
+monitor listens on that one rather than adding a second.
 
 **A failure caught on its way to a WARN, or to the ERROR of a bug, is handed to the monitor
 first.** It recognises the database failing in whatever surfaced it — a `500`, a security context

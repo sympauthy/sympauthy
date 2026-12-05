@@ -8,8 +8,7 @@ import com.sympauthy.api.flow.util.FLOW_QUERY_STATE_UNAUTHORIZED_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_SEE_OTHER_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_STATE_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
-import com.sympauthy.api.util.RETRY_AFTER_HEADER_DESCRIPTION
-import com.sympauthy.api.util.TEMPORARILY_UNAVAILABLE_RESPONSE_DESCRIPTION
+import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.business.flow.provider.manager.InteractiveFlowSessionOAuth2ProviderManager
 import com.sympauthy.business.securitycontext.model.ObservedRequest
 import com.sympauthy.config.model.UrlsConfig
@@ -17,7 +16,6 @@ import com.sympauthy.config.model.getUri
 import com.sympauthy.config.model.orThrow
 import com.sympauthy.security.SecurityRule.HAS_STATE
 import com.sympauthy.security.stateOrNull
-import io.micronaut.http.HttpHeaders.RETRY_AFTER
 import io.micronaut.http.HttpResponse
 import io.micronaut.http.annotation.Controller
 import io.micronaut.http.annotation.Get
@@ -28,19 +26,11 @@ import io.micronaut.security.authentication.Authentication
 import io.micronaut.security.rules.SecurityRule.IS_ANONYMOUS
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
-import io.swagger.v3.oas.annotations.headers.Header
-import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import jakarta.inject.Inject
 import java.net.URI
 
-@ApiResponse(
-    responseCode = "503",
-    description = TEMPORARILY_UNAVAILABLE_RESPONSE_DESCRIPTION,
-    headers = [
-        Header(name = RETRY_AFTER, description = RETRY_AFTER_HEADER_DESCRIPTION, schema = Schema(type = "integer"))
-    ]
-)
+@TemporarilyUnavailableResponse
 @Secured(HAS_STATE)
 @Controller(FLOW_PROVIDER_ENDPOINTS)
 class ProvidersController(

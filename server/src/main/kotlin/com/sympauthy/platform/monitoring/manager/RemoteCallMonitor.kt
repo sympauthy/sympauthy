@@ -41,12 +41,67 @@ class RemoteCallMonitor(
         .build()
 
     /**
-     * Start a call to [condition] for [operation], to be reported with [end] once it ends, or with [abandon] where what
-     * made it was cancelled.
+     * Run [block] as a call made to [condition] for [operation], and report it once it ends: what [judgeResult] says
+     * of what [block] returns, which is a success unless told otherwise, and what [judge] says of what it throws.
+     * What [block] throws is rethrown.
      *
-     * Throws the [RefusedCallException] the condition's breaker refuses it with, having recorded the refusal.
+     * A cancellation is no answer of the dependency's: where the caller is still active, what it awaited timed out,
+     * which is the call failing, and otherwise the call is abandoned, neither answered nor failed.
+     *
+     * Throws the [RefusedCallException] the condition's breaker refuses the call with, without running [block].
      */
-    fun begin(condition: Condition, operation: String): RemoteCall {
+    suspend fun <T> observe(
+        condition: Condition,
+        operation: String,
+        judge: (Throwable) -> Outcome,
+        judgeResult: (T) -> Verdict = { Verdict.SUCCESS },
+        block: suspend () -> T
+    ): T = called(condition, operation, judge, judgeResult, { block() }) { call, cancelled ->
+        if (currentCoroutineContext().isActive) end(call, Outcome.errorOf(cancelled), cancelled) else abandon(call)
+    }
+
+    /**
+     * [observe] for a [block] that blocks its thread rather than suspend, which nothing cancels.
+     */
+    fun <T> observeBlocking(
+        condition: Condition,
+        operation: String,
+        judge: (Throwable) -> Outcome,
+        block: () -> T
+    ): T = called(condition, operation, judge, { Verdict.SUCCESS }, block) { call, _ -> abandon(call) }
+
+    /**
+     * The one lifecycle of a call: let through by the breaker, then ended once whatever [block] does, a [Throwable]
+     * included, so that a test call never holds the breaker refusing.
+     */
+    private inline fun <T> called(
+        condition: Condition,
+        operation: String,
+        judge: (Throwable) -> Outcome,
+        judgeResult: (T) -> Verdict,
+        block: () -> T,
+        cancelled: (RemoteCall, CancellationException) -> Unit
+    ): T {
+        val call = begin(condition, operation)
+        val result = try {
+            block()
+        } catch (cancellation: CancellationException) {
+            cancelled(call, cancellation)
+            throw cancellation
+        } catch (failure: Throwable) {
+            end(call, judge(failure), failure)
+            throw failure
+        }
+        val verdict = judgeResult(result)
+        end(call, verdict.outcome, verdict.failure)
+        return result
+    }
+
+    /**
+     * Start a call to [condition] for [operation], having recorded and thrown the [RefusedCallException] its
+     * breaker refuses it with.
+     */
+    private fun begin(condition: Condition, operation: String): RemoteCall {
         val start = System.nanoTime()
         val admitted = try {
             conditionMonitor.admit(condition)
@@ -57,55 +112,26 @@ class RemoteCallMonitor(
         return RemoteCall(admitted, operation, start)
     }
 
-    /**
-     * Report that [call] ended with [outcome], with the [failure] that says how if it failed, and [lost] what it
-     * counts.
-     */
-    fun end(
-        call: RemoteCall,
-        outcome: Outcome,
-        failure: Throwable? = null,
-        lost: Map<String, Long> = emptyMap()
-    ) {
+    private fun end(call: RemoteCall, outcome: Outcome, failure: Throwable? = null) {
         when (outcome) {
             Outcome.Success, is Outcome.Refused -> conditionMonitor.reportCallAnswered(call.admitted)
-            is Outcome.Error -> conditionMonitor.reportCallFailure(call.admitted, failure, lost = lost)
+            is Outcome.Error -> conditionMonitor.reportCallFailure(call.admitted, failure)
         }
         record(call.admitted.condition, call.operation, System.nanoTime() - call.start) { putOutcome(outcome) }
     }
 
-    /**
-     * Report that [call] ended neither answered nor failed, because what made it was cancelled. It is not timed.
-     */
-    fun abandon(call: RemoteCall) {
+    private fun abandon(call: RemoteCall) {
         conditionMonitor.abandonCall(call.admitted)
     }
 
     /**
-     * Run [block] as a call made to [condition] for [operation], and report it once it ends: a success if
-     * [block] returns, and what [judge] says of what it throws otherwise. What [block] throws is rethrown.
-     *
-     * Throws the [RefusedCallException] the condition's breaker refuses the call with, without running [block].
+     * How a call that returned ended: with [outcome], and the [failure] that says how where the dependency answered
+     * with one rather than throwing it.
      */
-    suspend fun <T> observe(
-        condition: Condition,
-        operation: String,
-        judge: (Throwable) -> Outcome,
-        block: suspend () -> T
-    ): T {
-        val call = begin(condition, operation)
-        val result = try {
-            block()
-        } catch (cancelled: CancellationException) {
-            // A caller still active was not cancelled: what it awaited timed out, which is the call failing.
-            if (currentCoroutineContext().isActive) end(call, judge(cancelled), cancelled) else abandon(call)
-            throw cancelled
-        } catch (failure: Throwable) {
-            end(call, judge(failure), failure)
-            throw failure
+    data class Verdict(val outcome: Outcome, val failure: Throwable? = null) {
+        companion object {
+            val SUCCESS = Verdict(Outcome.Success)
         }
-        end(call, Outcome.Success)
-        return result
     }
 
     /**
@@ -113,7 +139,7 @@ class RemoteCallMonitor(
      * the [failure] that says how if it failed, and [lost] what it counts.
      *
      * It is for a dependency without a circuit breaker alone, whose calls are never refused: one with a breaker is
-     * called through [begin].
+     * called through [observe].
      */
     fun reportCall(
         condition: Condition,
@@ -167,10 +193,10 @@ class RemoteCallMonitor(
 }
 
 /**
- * A call [RemoteCallMonitor.begin] let through, made for [operation] and started at [start], in nanoseconds.
+ * A call the breaker let through, made for [operation] and started at [start], in nanoseconds.
  */
-class RemoteCall internal constructor(
-    internal val admitted: ConditionCall,
-    internal val operation: String,
-    internal val start: Long
+private class RemoteCall(
+    val admitted: ConditionCall,
+    val operation: String,
+    val start: Long
 )

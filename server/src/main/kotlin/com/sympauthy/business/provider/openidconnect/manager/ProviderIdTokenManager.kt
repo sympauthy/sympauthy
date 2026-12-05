@@ -16,7 +16,6 @@ import com.sympauthy.business.provider.config.model.ProviderOpenIdConnectConfig
 import com.sympauthy.client.remoteOutcome
 import com.sympauthy.platform.monitoring.manager.RemoteCallMonitor
 import com.sympauthy.platform.monitoring.model.Condition
-import com.sympauthy.platform.monitoring.model.Outcome
 import com.sympauthy.platform.monitoring.model.RefusedCallException
 import com.sympauthy.platform.monitoring.telemetry.manager.LibraryHttpCallTracer
 import jakarta.inject.Inject
@@ -146,21 +145,13 @@ class ProviderIdTokenManager(
     private fun keySetRetriever(providerId: String): ResourceRetriever {
         val condition = Condition.Provider(providerId)
         return ResourceRetriever { url ->
-            val call = try {
-                remoteCallMonitor.begin(condition, JWKS_OPERATION)
+            val delegate = StatusKeepingResourceRetriever()
+            try {
+                remoteCallMonitor.observeBlocking(condition, JWKS_OPERATION, Throwable::remoteOutcome) {
+                    libraryHttpCallTracer.get(url, delegate::responseStatusOrNull) { delegate.retrieveResource(url) }
+                }
             } catch (refused: RefusedCallException) {
                 throw IOException(refused.message, refused)
-            }
-            val delegate = StatusKeepingResourceRetriever()
-            libraryHttpCallTracer.get(url, delegate::responseStatusOrNull) {
-                val resource = try {
-                    delegate.retrieveResource(url)
-                } catch (failure: Exception) {
-                    remoteCallMonitor.end(call, failure.remoteOutcome(), failure)
-                    throw failure
-                }
-                remoteCallMonitor.end(call, Outcome.Success)
-                resource
             }
         }
     }

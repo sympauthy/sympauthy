@@ -15,6 +15,8 @@ import com.sympauthy.client.authorization.webhook.AuthorizationWebhookClient
 import com.sympauthy.client.authorization.webhook.model.AuthorizationWebhookRequest
 import com.sympauthy.client.authorization.webhook.model.AuthorizationWebhookResult
 import com.sympauthy.client.remoteErrorType
+import com.sympauthy.config.model.ClientsConfig
+import com.sympauthy.config.model.EnabledClientsConfig
 import com.sympauthy.platform.monitoring.loggerForClass
 import com.sympauthy.platform.monitoring.manager.ConditionDeclarer
 import com.sympauthy.platform.monitoring.manager.RemoteCallMonitor
@@ -24,7 +26,8 @@ import com.sympauthy.platform.monitoring.model.RefusedCallException
 import jakarta.inject.Inject
 import jakarta.inject.Provider
 import jakarta.inject.Singleton
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.firstOrNull
 
 /**
  * Scope granting method that delegates authorization decisions to an external HTTP server
@@ -48,7 +51,8 @@ class AuthorizationWebhookUserScopeGrantingManager(
     @Inject private val scopeManager: ScopeManager,
     @Inject private val authorizationWebhookClient: AuthorizationWebhookClient,
     @Inject private val authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager,
-    @Inject private val remoteCallMonitor: RemoteCallMonitor
+    @Inject private val remoteCallMonitor: RemoteCallMonitor,
+    @Inject private val uncheckedClientsConfig: Flow<ClientsConfig>
 ) : ConditionDeclarer {
 
     private val logger = loggerForClass()
@@ -79,24 +83,17 @@ class AuthorizationWebhookUserScopeGrantingManager(
             claims = collectedClaims.associate { it.claim.id to it.value }
         )
 
-        val call = try {
-            remoteCallMonitor.begin(Condition.AuthorizationWebhook(client.id), WEBHOOK_OPERATION)
+        val result = try {
+            remoteCallMonitor.observe(
+                Condition.AuthorizationWebhook(client.id), WEBHOOK_OPERATION, Outcome::errorOf, ::verdictOf
+            ) {
+                authorizationWebhookClient.callWebhook(authorizationWebhook, request)
+            }
         } catch (_: RefusedCallException) {
             return onFailure(authorizationWebhook.onFailure, requestedScopes)
         }
-        val result = try {
-            authorizationWebhookClient.callWebhook(authorizationWebhook, request)
-        } catch (cancelled: CancellationException) {
-            remoteCallMonitor.abandon(call)
-            throw cancelled
-        } catch (failure: Exception) {
-            // Ended all the same, so that a test call failing this way does not hold the breaker refusing forever.
-            remoteCallMonitor.end(call, Outcome.errorOf(failure), failure)
-            throw failure
-        }
         return when (result) {
             is AuthorizationWebhookResult.Success -> {
-                remoteCallMonitor.end(call, Outcome.Success)
                 val response = result.response
                 val granted = mutableListOf<EnabledScope>()
                 val declined = mutableListOf<EnabledScope>()
@@ -133,13 +130,20 @@ class AuthorizationWebhookUserScopeGrantingManager(
                 )
             }
 
-            is AuthorizationWebhookResult.Failure -> {
-                // Every failure counts, a 4xx included, for the reason `docs/design/logging.md` gives.
-                val outcome = Outcome.Error(result.cause?.remoteErrorType() ?: UNKNOWN_FAILURE)
-                remoteCallMonitor.end(call, outcome, result.cause)
-                onFailure(authorizationWebhook.onFailure, requestedScopes)
-            }
+            is AuthorizationWebhookResult.Failure -> onFailure(authorizationWebhook.onFailure, requestedScopes)
         }
+    }
+
+    /**
+     * How a call to the webhook that answered [result] ended: every failure counts, a `4xx` included, for the reason
+     * `docs/design/logging.md` gives.
+     */
+    private fun verdictOf(result: AuthorizationWebhookResult): RemoteCallMonitor.Verdict = when (result) {
+        is AuthorizationWebhookResult.Success -> RemoteCallMonitor.Verdict.SUCCESS
+        is AuthorizationWebhookResult.Failure -> RemoteCallMonitor.Verdict(
+            Outcome.Error(result.cause?.remoteErrorType() ?: UNKNOWN_FAILURE),
+            result.cause
+        )
     }
 
     /**
@@ -162,11 +166,13 @@ class AuthorizationWebhookUserScopeGrantingManager(
     }
 
     /**
-     * The authorization webhook of every client the configuration gives one.
+     * The authorization webhook of every client the configuration gives one, and none where the configuration is
+     * invalid.
      */
-    override suspend fun listDeclared(): List<Condition> = clientManagerProvider.get().listClients()
-        .filter { it.authorizationWebhook != null }
-        .map { Condition.AuthorizationWebhook(it.id) }
+    override suspend fun listDeclared(): List<Condition> =
+        (uncheckedClientsConfig.firstOrNull() as? EnabledClientsConfig)?.clients.orEmpty()
+            .filter { it.authorizationWebhook != null }
+            .map { Condition.AuthorizationWebhook(it.id) }
 
     companion object {
         private const val GRANT = "grant"

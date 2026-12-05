@@ -11,8 +11,7 @@ import com.sympauthy.api.flow.util.FLOW_SIGNED_IN_SESSION_BAD_REQUEST_DESCRIPTIO
 import com.sympauthy.api.flow.util.FLOW_STATE_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
-import com.sympauthy.api.util.RETRY_AFTER_HEADER_DESCRIPTION
-import com.sympauthy.api.util.TEMPORARILY_UNAVAILABLE_RESPONSE_DESCRIPTION
+import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.business.flow.mfa.model.MfaAutoRedirect
 import com.sympauthy.business.flow.mfa.model.MfaMethodSelection
 import com.sympauthy.business.flow.step.mfaenrollment.manager.MfaEnrollmentInteractiveFlowStepManager
@@ -20,7 +19,6 @@ import com.sympauthy.business.securitycontext.model.ObservedRequest
 import com.sympauthy.platform.util.wireName
 import com.sympauthy.security.SecurityRule.HAS_STATE
 import com.sympauthy.security.stateOrNull
-import io.micronaut.http.HttpHeaders.RETRY_AFTER
 import io.micronaut.http.HttpResponse
 import io.micronaut.http.annotation.Controller
 import io.micronaut.http.annotation.Get
@@ -28,8 +26,6 @@ import io.micronaut.http.annotation.RequestAttribute
 import io.micronaut.security.annotation.Secured
 import io.micronaut.security.authentication.Authentication
 import io.swagger.v3.oas.annotations.Operation
-import io.swagger.v3.oas.annotations.headers.Header
-import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import jakarta.inject.Inject
 
@@ -38,13 +34,7 @@ import jakarta.inject.Inject
  * - the enrollment method-selection step (choose the method to enroll, and skip when optional).
  * - skipping an optional enrollment offered during a flow.
  */
-@ApiResponse(
-    responseCode = "503",
-    description = TEMPORARILY_UNAVAILABLE_RESPONSE_DESCRIPTION,
-    headers = [
-        Header(name = RETRY_AFTER, description = RETRY_AFTER_HEADER_DESCRIPTION, schema = Schema(type = "integer"))
-    ]
-)
+@TemporarilyUnavailableResponse
 @Secured(HAS_STATE)
 @Controller(MfaEnrollmentController.MFA_ENROLLMENT_ENDPOINT)
 class MfaEnrollmentController(

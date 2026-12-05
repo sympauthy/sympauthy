@@ -9,10 +9,9 @@ import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
-import com.sympauthy.api.util.RETRY_AFTER_HEADER_DESCRIPTION
 import com.sympauthy.api.util.RETURN_URI_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.RETURN_URL_DESCRIPTION
-import com.sympauthy.api.util.TEMPORARILY_UNAVAILABLE_RESPONSE_DESCRIPTION
+import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.api.util.orNotFound
 import com.sympauthy.business.client.manager.ClientRedirectUriManager
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
@@ -28,7 +27,6 @@ import com.sympauthy.business.token.model.AuthenticationTokenType.ACCESS
 import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.security.SecurityRule.CLIENT_USERS_PROVIDERS_WRITE
 import com.sympauthy.security.clientAuthentication
-import io.micronaut.http.HttpHeaders.RETRY_AFTER
 import io.micronaut.http.annotation.Body
 import io.micronaut.http.annotation.Controller
 import io.micronaut.http.annotation.PathVariable
@@ -38,8 +36,6 @@ import io.micronaut.security.annotation.Secured
 import io.micronaut.security.authentication.Authentication
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
-import io.swagger.v3.oas.annotations.headers.Header
-import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.security.SecurityRequirement
 import jakarta.inject.Inject
@@ -59,13 +55,7 @@ import jakarta.inject.Inject
  * forced re-authentication) and hands the caller the initial signed `state` + the page URL to drive the
  * browser to. However the link ends, the end-user is redirected back to the client's return URI.
  */
-@ApiResponse(
-    responseCode = "503",
-    description = TEMPORARILY_UNAVAILABLE_RESPONSE_DESCRIPTION,
-    headers = [
-        Header(name = RETRY_AFTER, description = RETRY_AFTER_HEADER_DESCRIPTION, schema = Schema(type = "integer"))
-    ]
-)
+@TemporarilyUnavailableResponse
 @Secured(CLIENT_USERS_PROVIDERS_WRITE)
 @Controller(ClientProviderLinkController.CLIENT_PROVIDER_LINK_ENDPOINT)
 class ClientProviderLinkController(

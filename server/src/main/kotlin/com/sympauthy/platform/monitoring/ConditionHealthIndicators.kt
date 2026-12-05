@@ -31,7 +31,7 @@ abstract class ConditionHealthIndicator(
     /**
      * Whether [condition] is of the kind this indicator publishes.
      */
-    protected abstract fun publishes(condition: Condition): Boolean
+    internal abstract fun publishes(condition: Condition): Boolean
 
     /**
      * Whether this indicator is published whatever the configuration declares.
@@ -52,16 +52,26 @@ abstract class ConditionHealthIndicator(
     override fun getResult(): Publisher<HealthResult> = rxMaybe(traceCoroutineContext()) {
         val degraded = conditionMonitor.listDegraded().filter { publishes(it.condition) }
         if (degraded.isEmpty() && !isDeclared()) return@rxMaybe null
-        val details = sortedMapOf<String, Any>(IMPACT to impact.value)
+        val details = sortedMapOf<String, Any>()
         details.putAll(detailsOf(degraded))
+        // Written last, so that a dependency whose id is the key's own does not replace it.
+        details[IMPACT] = impact.value
         HealthResult.builder(name)
             .status(if (degraded.isEmpty()) UP else statusOf(degraded))
             .details(details)
             .build()
     }.toFlowable()
 
-    private suspend fun isDeclared(): Boolean =
-        isAlwaysDeclared || declarers.any { declarer -> declarer.listDeclared().any(::publishes) }
+    /**
+     * Whether this indicator's kind is declared, asked of the declarers once: what the configuration declares is
+     * fixed for the process.
+     */
+    @Volatile
+    private var declared: Boolean? = null
+
+    private suspend fun isDeclared(): Boolean = declared
+        ?: (isAlwaysDeclared || declarers.any { declarer -> declarer.listDeclared().any(::publishes) })
+            .also { declared = it }
 
     /**
      * What an outage of a dependency does to serving, fixed by the server rather than by the deployment.
@@ -125,7 +135,7 @@ class DatabaseHealthIndicator(
     declarers: List<ConditionDeclarer>
 ) : ConditionHealthIndicator(conditionMonitor, declarers, "database", Impact.REQUESTS) {
     override val isAlwaysDeclared get() = true
-    override fun publishes(condition: Condition) = condition is Condition.Database
+    internal override fun publishes(condition: Condition) = condition is Condition.Database
     override fun detailsOf(degraded: List<DegradedCondition>) = singleDetailsOf(degraded)
 
     /**
@@ -141,7 +151,7 @@ class ConsoleHealthIndicator(
     declarers: List<ConditionDeclarer>
 ) : ConditionHealthIndicator(conditionMonitor, declarers, "console", Impact.NONE) {
     override val isAlwaysDeclared get() = true
-    override fun publishes(condition: Condition) = condition is Condition.Console
+    internal override fun publishes(condition: Condition) = condition is Condition.Console
     override fun detailsOf(degraded: List<DegradedCondition>) = singleDetailsOf(degraded)
 }
 
@@ -150,7 +160,7 @@ class MailHealthIndicator(
     conditionMonitor: ConditionMonitor,
     declarers: List<ConditionDeclarer>
 ) : ConditionHealthIndicator(conditionMonitor, declarers, "mail", Impact.FEATURE) {
-    override fun publishes(condition: Condition) = condition is Condition.Mail
+    internal override fun publishes(condition: Condition) = condition is Condition.Mail
     override fun detailsOf(degraded: List<DegradedCondition>) = singleDetailsOf(degraded)
 }
 
@@ -159,7 +169,7 @@ class CollectorHealthIndicator(
     conditionMonitor: ConditionMonitor,
     declarers: List<ConditionDeclarer>
 ) : ConditionHealthIndicator(conditionMonitor, declarers, "collector", Impact.NONE) {
-    override fun publishes(condition: Condition) = condition is Condition.Collector
+    internal override fun publishes(condition: Condition) = condition is Condition.Collector
     override fun detailsOf(degraded: List<DegradedCondition>) = singleDetailsOf(degraded)
 }
 
@@ -172,7 +182,7 @@ class ProvidersHealthIndicator(
     conditionMonitor: ConditionMonitor,
     declarers: List<ConditionDeclarer>
 ) : ConditionHealthIndicator(conditionMonitor, declarers, "providers", Impact.FEATURE) {
-    override fun publishes(condition: Condition) = condition is Condition.Provider
+    internal override fun publishes(condition: Condition) = condition is Condition.Provider
     override fun detailsOf(degraded: List<DegradedCondition>) = namedDetailsOf(degraded)
 }
 
@@ -184,7 +194,7 @@ class AuthorizationWebhooksHealthIndicator(
     conditionMonitor: ConditionMonitor,
     declarers: List<ConditionDeclarer>
 ) : ConditionHealthIndicator(conditionMonitor, declarers, "authorization-webhooks", Impact.FEATURE) {
-    override fun publishes(condition: Condition) = condition is Condition.AuthorizationWebhook
+    internal override fun publishes(condition: Condition) = condition is Condition.AuthorizationWebhook
     override fun detailsOf(degraded: List<DegradedCondition>) = namedDetailsOf(degraded)
 }
 
@@ -196,6 +206,6 @@ class BrandImagesHealthIndicator(
     conditionMonitor: ConditionMonitor,
     declarers: List<ConditionDeclarer>
 ) : ConditionHealthIndicator(conditionMonitor, declarers, "brand-images", Impact.FEATURE) {
-    override fun publishes(condition: Condition) = condition is Condition.BrandImage
+    internal override fun publishes(condition: Condition) = condition is Condition.BrandImage
     override fun detailsOf(degraded: List<DegradedCondition>) = namedDetailsOf(degraded)
 }

@@ -99,15 +99,34 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     lateinit var manager: OAuth2AuthorizeInteractiveFlowTypeManager
 
     @Test
-    fun `getTemporarilyUnavailableRedirectUriOrNull - Send the error and the state back to a validated redirect_uri`() =
+    fun `recordTemporarilyUnavailable - Count the request as started and refused with temporarily_unavailable`() =
         runTest {
             val client = mockk<Client>()
             every { client.id } returns "client"
             coEvery { clientManager.parseRequestedClient("client") } returns client
-            every {
-                clientRedirectUriManager.parseRequestedRedirectUri(client, "https://client.example/callback")
-            } returns URI("https://client.example/callback")
             every { flowMetrics.recordStarted(any(), any(), any()) } returns Unit
+
+            manager.recordTemporarilyUnavailable(unavailableRequest(clientId = "client"))
+
+            verify {
+                flowMetrics.recordStarted("oauth2_authorize", "client", Outcome.Error("temporarily_unavailable"))
+            }
+        }
+
+    @Test
+    fun `recordTemporarilyUnavailable - Count a request for an unknown client without its id`() = runTest {
+        coEvery { clientManager.parseRequestedClient("unknown") } throws businessExceptionOf("client.unknown")
+        every { flowMetrics.recordStarted(any(), any(), any()) } returns Unit
+
+        manager.recordTemporarilyUnavailable(unavailableRequest(clientId = "unknown"))
+
+        verify { flowMetrics.recordStarted("oauth2_authorize", null, Outcome.Error("temporarily_unavailable")) }
+    }
+
+    @Test
+    fun `getTemporarilyUnavailableRedirectUriOrNull - Send the error and the state back to a validated redirect_uri`() =
+        runTest {
+            stubRedirectUri("https://client.example/callback")
 
             val uri = manager.getTemporarilyUnavailableRedirectUriOrNull(
                 unavailableRequest(clientId = "client", redirectUri = "https://client.example/callback")
@@ -117,35 +136,34 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
                 URI("https://client.example/callback?error=temporarily_unavailable&state=client-state"),
                 uri
             )
-            verify {
-                flowMetrics.recordStarted(
-                    "oauth2_authorize", "client", Outcome.Error("temporarily_unavailable")
-                )
-            }
         }
 
     @Test
-    fun `getTemporarilyUnavailableRedirectUriOrNull - Answer null for an unknown client, counted without its id`() =
-        runTest {
-            coEvery { clientManager.parseRequestedClient("unknown") } throws businessExceptionOf("client.unknown")
-            every { flowMetrics.recordStarted(any(), any(), any()) } returns Unit
+    fun `getTemporarilyUnavailableRedirectUriOrNull - Echo an empty state as the client sent it`() = runTest {
+        stubRedirectUri("https://client.example/callback")
 
-            assertNull(manager.getTemporarilyUnavailableRedirectUriOrNull(unavailableRequest(clientId = "unknown")))
-            verify {
-                flowMetrics.recordStarted("oauth2_authorize", null, Outcome.Error("temporarily_unavailable"))
-            }
-        }
+        val uri = manager.getTemporarilyUnavailableRedirectUriOrNull(
+            unavailableRequest(clientId = "client", redirectUri = "https://client.example/callback", state = "")
+        )
+
+        assertEquals(URI("https://client.example/callback?error=temporarily_unavailable&state="), uri)
+    }
+
+    @Test
+    fun `getTemporarilyUnavailableRedirectUriOrNull - Answer null for an unknown client`() = runTest {
+        coEvery { clientManager.parseRequestedClient("unknown") } throws businessExceptionOf("client.unknown")
+
+        assertNull(manager.getTemporarilyUnavailableRedirectUriOrNull(unavailableRequest(clientId = "unknown")))
+    }
 
     @Test
     fun `getTemporarilyUnavailableRedirectUriOrNull - Answer null for a redirect_uri the client does not allow`() =
         runTest {
             val client = mockk<Client>()
-            every { client.id } returns "client"
             coEvery { clientManager.parseRequestedClient("client") } returns client
             every {
                 clientRedirectUriManager.parseRequestedRedirectUri(client, "https://attacker.example")
             } throws businessExceptionOf("client.redirect_uri.invalid")
-            every { flowMetrics.recordStarted(any(), any(), any()) } returns Unit
 
             assertNull(
                 manager.getTemporarilyUnavailableRedirectUriOrNull(
@@ -154,11 +172,21 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
             )
         }
 
-    private fun unavailableRequest(clientId: String, redirectUri: String? = null) = UncheckedAuthorizationRequest(
+    private fun stubRedirectUri(redirectUri: String) {
+        val client = mockk<Client>()
+        coEvery { clientManager.parseRequestedClient("client") } returns client
+        every { clientRedirectUriManager.parseRequestedRedirectUri(client, redirectUri) } returns URI(redirectUri)
+    }
+
+    private fun unavailableRequest(
+        clientId: String,
+        redirectUri: String? = null,
+        state: String = "client-state"
+    ) = UncheckedAuthorizationRequest(
         clientId = clientId,
         redirectUri = redirectUri,
         scopes = null,
-        state = "client-state",
+        state = state,
         nonce = null,
         codeChallenge = null,
         codeChallengeMethod = null,

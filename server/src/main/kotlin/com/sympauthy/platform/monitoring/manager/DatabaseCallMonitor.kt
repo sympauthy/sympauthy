@@ -4,6 +4,7 @@ import com.sympauthy.platform.monitoring.model.Condition
 import com.sympauthy.platform.monitoring.model.RefusedCallException
 import io.r2dbc.proxy.ProxyConnectionFactory
 import io.r2dbc.proxy.callback.ConnectionHolder
+import io.r2dbc.proxy.callback.ProxyConfigHolder
 import io.r2dbc.proxy.core.MethodExecutionInfo
 import io.r2dbc.proxy.core.QueryExecutionInfo
 import io.r2dbc.proxy.listener.ProxyExecutionListener
@@ -42,10 +43,15 @@ class DatabaseCallMonitor(
 
     /**
      * [delegate] behind a proxy reporting what its connections meet to the call each is part of, which [connect]
-     * starts.
+     * starts. A [delegate] that already is such a proxy, as the one tracing database calls is, is handed the
+     * listener and returned, rather than put behind a second proxy every statement and row would go through.
      */
-    fun proxy(delegate: ConnectionFactory): ConnectionFactory =
-        ProxyConnectionFactory.builder(delegate).listener(listener).build()
+    fun proxy(delegate: ConnectionFactory): ConnectionFactory {
+        if (delegate !is ProxyConfigHolder) return ProxyConnectionFactory.builder(delegate).listener(listener).build()
+        val listeners = delegate.proxyConfig.listeners.listeners
+        if (listener !in listeners) delegate.proxyConfig.addListener(listener)
+        return delegate
+    }
 
     /**
      * Obtain a connection from [proxied], which [proxy] built, as a call to the database: refused with a

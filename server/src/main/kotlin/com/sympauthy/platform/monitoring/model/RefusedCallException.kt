@@ -21,7 +21,7 @@ class RefusedCallException(
      * would retry while the test call is still in flight.
      */
     val retryAfterSeconds: Long
-        get() = maxOf(1, retryAfter.plusMillis(999).seconds)
+        get() = maxOf(1, retryAfter.seconds + if (retryAfter.nano > 0) 1 else 0)
 }
 
 /**

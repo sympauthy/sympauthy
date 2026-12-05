@@ -281,10 +281,10 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
 
     private fun stubTokenEndpointFailing(failure: Exception) {
         coEvery {
-            remoteCallMonitor.observe<TokenEndpointResponse>(any(), any(), any(), any())
+            remoteCallMonitor.observe<TokenEndpointResponse>(any(), any(), any(), any(), any())
         } coAnswers {
             try {
-                arg<suspend () -> TokenEndpointResponse>(3).invoke()
+                arg<suspend () -> TokenEndpointResponse>(4).invoke()
             } catch (e: Exception) {
                 arg<(Throwable) -> Outcome>(2).invoke(e)
                 judgedFailures += e

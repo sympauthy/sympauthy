@@ -4,9 +4,16 @@ import com.sympauthy.config.model.CircuitBreakerConfig
 import com.sympauthy.config.model.CircuitBreakersConfig
 import com.sympauthy.platform.monitoring.model.Condition
 import com.sympauthy.platform.monitoring.model.RefusedCallException
+import com.sympauthy.platform.monitoring.telemetry.DatabaseCallTracingListener
+import com.sympauthy.platform.monitoring.telemetry.QueriedDatabase
+import com.sympauthy.platform.monitoring.telemetry.databaseCallInstrumenter
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import io.opentelemetry.api.OpenTelemetry
+import io.r2dbc.proxy.ProxyConnectionFactory
+import io.r2dbc.proxy.callback.ProxyConfigHolder
+import io.r2dbc.proxy.listener.ProxyExecutionListener
 import io.r2dbc.spi.Connection
 import io.r2dbc.spi.ConnectionFactories
 import io.r2dbc.spi.ConnectionFactory
@@ -16,6 +23,7 @@ import io.r2dbc.spi.Result
 import io.r2dbc.spi.Statement
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import reactor.core.publisher.Flux
@@ -43,6 +51,18 @@ class DatabaseCallMonitorTest {
             },
             Connection::close
         ).blockLast()
+    }
+
+    @Test
+    fun `proxy - Rides a factory already proxied rather than putting it behind a second proxy`() {
+        val tracing = object : ProxyExecutionListener {}
+        val proxied = ProxyConnectionFactory.builder(h2).listener(tracing).build()
+
+        val monitored = databaseCallMonitor.proxy(proxied)
+        databaseCallMonitor.proxy(proxied)
+
+        assertSame(proxied, monitored)
+        assertEquals(2, (proxied as ProxyConfigHolder).proxyConfig.listeners.listeners.size)
     }
 
     @Test
@@ -77,6 +97,35 @@ class DatabaseCallMonitorTest {
 
         assertThrows<R2dbcNonTransientResourceException> { delegate.query("SELECT 1") }
         val refused = assertThrows<RefusedCallException> { delegate.query("SELECT 1") }
+
+        assertEquals(Condition.Database, refused.condition)
+        verify(exactly = 1) { delegate.create() }
+    }
+
+    @Test
+    fun `connect - Fails the call and refuses the next on a factory the tracing proxy already holds`() {
+        val statement = mockk<Statement> {
+            every { execute() } returns Flux.error(R2dbcNonTransientResourceException("connection reset"))
+        }
+        val connection = mockk<Connection> {
+            every { createStatement(any()) } returns statement
+            every { close() } returns Mono.empty()
+        }
+        val delegate = mockk<ConnectionFactory> {
+            every { create() } returns Mono.just(connection)
+        }
+        val tracing = ProxyConnectionFactory.builder(delegate)
+            .listener(
+                DatabaseCallTracingListener(
+                    databaseCallInstrumenter(OpenTelemetry.noop()),
+                    QueriedDatabase("h2database", "sympauthy", null, null)
+                )
+            )
+            .build()
+
+        assertSame(tracing, databaseCallMonitor.proxy(tracing))
+        assertThrows<R2dbcNonTransientResourceException> { tracing.query("SELECT 1") }
+        val refused = assertThrows<RefusedCallException> { tracing.query("SELECT 1") }
 
         assertEquals(Condition.Database, refused.condition)
         verify(exactly = 1) { delegate.create() }

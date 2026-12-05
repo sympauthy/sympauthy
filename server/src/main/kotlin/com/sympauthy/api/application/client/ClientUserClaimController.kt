@@ -8,8 +8,7 @@ import com.sympauthy.api.mapper.CollectedClaimUpdateMapper
 import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.PARAMETER_MALFORMED_BAD_REQUEST_DESCRIPTION
-import com.sympauthy.api.util.RETRY_AFTER_HEADER_DESCRIPTION
-import com.sympauthy.api.util.TEMPORARILY_UNAVAILABLE_RESPONSE_DESCRIPTION
+import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.api.util.UNAUTHORIZED_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.orNotFound
 import com.sympauthy.business.claim.manager.ClaimAclManager
@@ -22,14 +21,11 @@ import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.user.manager.ClientUserManager
 import com.sympauthy.security.SecurityRule.IS_CLIENT
 import com.sympauthy.security.clientAuthentication
-import io.micronaut.http.HttpHeaders.RETRY_AFTER
 import io.micronaut.http.annotation.*
 import io.micronaut.security.annotation.Secured
 import io.micronaut.security.authentication.Authentication
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
-import io.swagger.v3.oas.annotations.headers.Header
-import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.security.SecurityRequirement
 import jakarta.inject.Inject
@@ -39,13 +35,7 @@ import java.util.*
  * Gated on a client token alone rather than on a scope of the client surface, because what a client reads
  * and writes here is decided claim by claim, by each claim's ACL — see `docs/design/claims.md`.
  */
-@ApiResponse(
-    responseCode = "503",
-    description = TEMPORARILY_UNAVAILABLE_RESPONSE_DESCRIPTION,
-    headers = [
-        Header(name = RETRY_AFTER, description = RETRY_AFTER_HEADER_DESCRIPTION, schema = Schema(type = "integer"))
-    ]
-)
+@TemporarilyUnavailableResponse
 @Controller("$CLIENT_SURFACE/users/{userId}/claims")
 @Secured(IS_CLIENT)
 @SecurityRequirement(name = "client")

@@ -31,6 +31,7 @@ import io.swagger.v3.oas.annotations.headers.Header
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import jakarta.inject.Inject
+import kotlinx.coroutines.CancellationException
 
 @Controller(OAUTH2_AUTHORIZE_ENDPOINT)
 @Secured(IS_ANONYMOUS)
@@ -288,28 +289,26 @@ open class AuthorizeController(
     }
 
     /**
-     * Start the flow answering [authorizationRequest], or, where the database's circuit breaker cut it, send the
-     * browser back to the client with `temporarily_unavailable`: a `503` would reach the end-user rather than the
-     * client. An authorization request whose client or `redirect_uri` is not validated cannot be sent back, and is
-     * answered the `503`.
+     * Start the flow answering [authorizationRequest], or, where the database's circuit breaker cut it before its
+     * session was written, send the browser back to the client with `temporarily_unavailable`: a `503` would reach
+     * the end-user rather than the client. An authorization request whose client or `redirect_uri` is not validated
+     * cannot be sent back, and is answered the `503`, and so is one cut once its session was written.
      */
     private suspend fun authorizeWithCodeFlow(
         observedRequest: ObservedRequest,
         authorizationRequest: UncheckedAuthorizationRequest
-    ): HttpResponse<*> = try {
-        startAuthorizationWith(observedRequest, authorizationRequest)
-    } catch (failure: Exception) {
-        if (failure.databaseRefusalOrNull() == null) throw failure
-        val redirectUri = authorizationManager.getTemporarilyUnavailableRedirectUriOrNull(authorizationRequest)
-            ?: throw failure
-        HttpResponse.seeOther<Any>(redirectUri)
-    }
-
-    private suspend fun startAuthorizationWith(
-        observedRequest: ObservedRequest,
-        authorizationRequest: UncheckedAuthorizationRequest
     ): HttpResponse<*> {
-        val (session, flow) = authorizationManager.startAuthorizationWith(authorizationRequest)
+        val (session, flow) = try {
+            authorizationManager.startAuthorizationWith(authorizationRequest)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            if (failure.databaseRefusalOrNull() == null) throw failure
+            authorizationManager.recordTemporarilyUnavailable(authorizationRequest)
+            val redirectUri = authorizationManager.getTemporarilyUnavailableRedirectUriOrNull(authorizationRequest)
+                ?: throw failure
+            return HttpResponse.seeOther<Any>(redirectUri)
+        }
         interactiveAuthFlowSessionControllerUtil.observeStartedSession(session, observedRequest)
 
         val (steppedSession, page) = engine.advance(session)

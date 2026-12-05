@@ -302,6 +302,29 @@ class ConditionMonitorTest {
     }
 
     @Test
+    fun `admit - Hands the test to the next call once the test call went unreported for an open duration`() {
+        repeat(3) { breaker.fail(Condition.Database, start) }
+        breaker.admit(Condition.Database, start.plusSeconds(30))
+
+        assertThrows<RefusedCallException> { breaker.admit(Condition.Database, start.plusSeconds(59)) }
+        val replacing = breaker.admit(Condition.Database, start.plusSeconds(60))
+
+        breaker.reportCallAnswered(replacing, start.plusSeconds(61))
+        breaker.admit(Condition.Database, start.plusSeconds(62))
+    }
+
+    @Test
+    fun `reportCallAnswered - Moves nothing when the test call it ends was replaced`() {
+        repeat(3) { breaker.fail(Condition.Database, start) }
+        val replaced = breaker.admit(Condition.Database, start.plusSeconds(30))
+        breaker.admit(Condition.Database, start.plusSeconds(60))
+
+        breaker.reportCallAnswered(replaced, start.plusSeconds(61))
+
+        assertThrows<RefusedCallException> { breaker.admit(Condition.Database, start.plusSeconds(62)) }
+    }
+
+    @Test
     fun `endQuietPeriods - Recovers a breaker closed by its test call, counting no refused call as a failure`() {
         repeat(3) { breaker.fail(Condition.Database, start) }
         repeat(5) { assertThrows<RefusedCallException> { breaker.admit(Condition.Database, start.plusSeconds(1)) } }
