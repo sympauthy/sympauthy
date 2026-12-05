@@ -36,7 +36,7 @@ authorization request starts an `oauth2_authorize`; a client or an administrator
 
 **A type is not a step.** It has no page of its own, so an operator reading where a person stopped
 reads a step, and never the type. [The design
-FAQ](design-faq.md#is-the-flow-a-session-runs-one-of-its-purposes) holds the shape that lost.
+FAQ](design-faq.md#is-a-sessions-type-one-of-its-steps) holds the shape that lost.
 
 ### A step is one page
 
@@ -53,6 +53,12 @@ password reset, proving its code and choosing the new password. Each step is the
 can be stopped at, and an operator reads which page that is rather than which part of a larger
 step. [The design FAQ](design-faq.md#may-a-step-span-several-pages) holds the shape that lost.
 
+**Signing in and signing up are two steps, settled by one fact**: the session holding an account,
+however it came to hold it. Each can then be put in a type without the other — a type that must sign
+an existing account in carries the sign-in alone, one an invitation sends a person to the sign-up
+alone. [The design FAQ](design-faq.md#are-signing-in-and-signing-up-one-step) holds the shape that
+lost.
+
 **A page may serve more than one step.** The sign-in page serves the re-authentication too, naming
 the account to prove, and the sign-up where the configured flow declares no sign-up page. A
 provider link's page is the provider's own authorization page, which no configured flow declares.
@@ -64,7 +70,8 @@ the session still stands where it did, the browser's Back returns to the page be
 person can still take the other way — sign in after all, or skip an optional second factor.
 Submitting the page is what changes the session: a sign-up settles the sign-in by giving the
 session an account, asking for a reset puts the reset's steps in front of the sign-in, and
-answering a method puts the method's step right after the selection, already settled.
+answering a method puts the method's step right after the selection, already settled. [The design
+FAQ](design-faq.md#is-following-a-link-between-two-pages-a-write) holds the shape that lost.
 
 ### The roles a step plays
 
@@ -97,20 +104,21 @@ re-authentication proving one: a challenge for an account already enrolled, an e
 that signed up in this session or that the deployment requires to have one. Everything after it —
 the claims an authorization collects, the code it issues — is reached only by a person who passed
 the second factor the account calls for. [The design
-FAQ](design-faq.md#does-the-second-factor-come-before-or-after-the-claims) holds the order that lost.
+FAQ](design-faq.md#does-the-second-factor-come-before-or-after-the-claims) holds the order that
+lost.
 
 **A gate proving an account names it on its own record, and sets it on the session only once it is
 proven.** A gate put in front of a sign-in runs while nobody is signed in, and the step behind it
 reads a session with an account as one somebody signed in to. Until the proof, the session has no
-account, so a gate skipped or reordered strands the person on the sign-in it stood in front of rather
-than letting the flow run on an account nobody proved. [The design
+account, so a gate skipped or reordered strands the person on the sign-in it stood in front of
+rather than letting the flow run on an account nobody proved. [The design
 FAQ](design-faq.md#when-is-the-account-a-re-authentication-proves-set-on-the-session) holds the
 moments that lost.
 
 **While such a gate names an account, nothing else gives the session one.** A sign-in, a sign-up and
-a password reset each set an account on a session that has none, so each is refused there for as long
-as the gate stands, and proving the named account refuses a session already holding another. The
-gate is put in front of every step the session carries, a gate the person asked for included, so
+a password reset each set an account on a session that has none, so each is refused there for as
+long as the gate stands, and proving the named account refuses a session already holding another.
+The gate is put in front of every step the session carries, a gate the person asked for included, so
 that it is the step driving the session from the moment it is added.
 
 ## The session
@@ -166,8 +174,8 @@ other, which is exactly what the split is protecting: a handler cannot accidenta
 another step's data if it has to ask another manager for it.
 
 **A failed session never reads an attached record.** The failure path needs the session's id and its
-configured flow, and nothing else, so it works even when the record that would explain the failure is
-the thing that is missing.
+configured flow, and nothing else, so it works even when the record that would explain the failure
+is the thing that is missing.
 
 **The session carries a version, and every lifecycle mutation but its failure checks it.** Two
 tabs, a double submit, or a replayed callback all become one write that succeeds and one that finds
@@ -303,7 +311,7 @@ of the steps that marks none settled and inserts nothing, and every branch in th
 from that one reading. Two readings of one session disagree when another request moves it between
 them, so a request deciding from two is deciding from neither. A request whose work branches on
 nothing reads nothing, and the walk `advance` takes after the work is unchanged. [The design
-FAQ](design-faq.md#is-the-current-purpose-read-where-each-branch-asks-or-once-per-request) holds the
+FAQ](design-faq.md#is-the-current-step-read-where-each-branch-asks-or-once-per-request) holds the
 shapes that lost.
 
 **A page is abstract and carries no URI.** `InteractiveFlowStepPage` is a sealed set of the pages a
@@ -360,7 +368,7 @@ earlier in the list turns out to still need its page.
 `GET` decides for itself whether it applies, and if that predicate and the handler disagree, the
 result is a redirect loop rather than an error — the engine sends the person to a page that
 immediately decides it has nothing to do. [The design
-FAQ](design-faq.md#is-a-steps-get-served-only-where-the-current-purpose-presents-its-page) holds
+FAQ](design-faq.md#is-a-pages-get-served-only-where-the-current-step-presents-it) holds
 why a page's `GET` is not gated on the step its request reads.
 
 **A terminal effect may fail the session.** It is prepared as either the writes it comes to or a
@@ -400,7 +408,7 @@ whenever the steps are walked, by whichever request walks them, so a write from 
 even where a step earlier in the list still needs its page — the reason [a handler is
 pure](#a-handler-is-pure). A component is asked only by the dispatch, on the one request carrying a
 credential, for the one step it picked. [The design
-FAQ](design-faq.md#is-a-credential-applied-by-its-purposes-handler) holds the shapes that lost.
+FAQ](design-faq.md#is-a-credential-applied-by-its-steps-handler) holds the shapes that lost.
 
 **Only a credential is dispatched.** The reset's code, a confirmation, the claims, a second factor,
 a sign-up and a new password are each taken by one step's page, and call that step's manager
@@ -440,7 +448,7 @@ names the claims still missing, and the claim validation step the media a claim 
 validated by — never the value it holds.
 
 **A code is a key, and the interface owns the label** — [the design
-FAQ](design-faq.md#is-a-purposes-debug-entry-named-by-a-label-a-typed-field-or-a-code) holds the
+FAQ](design-faq.md#is-a-steps-debug-entry-named-by-a-label-a-typed-field-or-a-code) holds the
 shapes that lost. The interface reading a session switches on the code to choose what to call the
 value and how to draw it, so a code is never renamed or removed without breaking it, and one a
 handler adds is listed beside the others where the admin API describes them. The server writes no
@@ -484,10 +492,10 @@ capability document's.** The session collection's `flow_type` criterion enumerat
 the name `fields.interactive_flow_type.<value>.name` gives it, and its `step` criterion every step
 under `fields.interactive_flow_step.<value>.name`, in the language the request asks for, as [the
 collection standard](../standards/collection-standard.md#where-a-name-in-it-comes-from) has every
-closed set named. A label on each session as well would be a second copy of that name, and the one no
-bundle reaches. So a type and a step reach a caller as a string wherever the session names one — the
-type it runs as `flow_type`, the step it is stopped at as `current_step`, each entry of its `steps` —
-and the interface reads the name a person sees where it reads every other value's.
+closed set named. A label on each session as well would be a second copy of that name, and the one
+no bundle reaches. So a type and a step reach a caller as a string wherever the session names one —
+the type it runs as `flow_type`, the step it is stopped at as `current_step`, each entry of its
+`steps` — and the interface reads the name a person sees where it reads every other value's.
 
 **The `step` criterion reads every step a session carries**, so it matches a session any of whose
 steps is the value asked for, as a criterion over the places a session was driven from matches any
@@ -495,21 +503,14 @@ of them.
 
 ## Where the code is
 
-**`business.flow` holds the engine, and each type and each step is a package of its own.** The
-engine, the session, the registry, the credential dispatch and what every step and type shares are
-in `business.flow`'s own `manager`, `model` and `mapper` packages. Each type is a package under
-`business.flow.type`, holding its handler, the manager starting its session and the record that
-start writes; each step a package under `business.flow.step`, holding its handler, its manager, the
-component applying a credential where it takes one, and its record where it keeps one. A part
-several steps share without being any one of them — the round trip to a provider, deciding which
-second factor an account calls for — is a package of its own under `business.flow`.
-
-**`api.flow` mirrors it: each step's page is answered from a package under `api.flow.step`**,
-holding the step's controller with its resources and mappers beside it. What frames every page —
-the context, leaving, the error page, the languages and time zones — and what more than one step's
-page uses stays in `api.flow` itself. A type's start is a route of whoever starts it, on the surface
-of that audience — the authorization request on the protocol surface, an enrollment a client starts
-on the client surface — so `api.flow` holds no type packages.
+**Each type and each step is a package of its own, in `business` and in `api`.** A reader changing
+a step finds its page's controller, its handler and its manager under the step's one name, and
+adding a step adds packages rather than editing a shared one. [The `business` layer
+standard](../standards/business-layer-code-standard.md#composition) and [the `api` layer
+standard](../standards/api-layer-code-standard.md#where-a-class-goes) lay the packages out. The
+engine, the session, the registry and the credential dispatch stay in `business.flow`'s own
+packages, and a part several steps share — the round trip to a provider, deciding which second
+factor an account calls for — is a package of its own beside them.
 
 ## Extending the engine
 

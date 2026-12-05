@@ -31,9 +31,9 @@ package.
 an interface's contract — name it as the authority and write only the part the type cannot say.
 
 ```markdown
-**`InteractiveFlowPurpose` is the authoritative list, and its KDoc is the authoritative description
-of each value.** What this document holds is the part the enum cannot say: the three roles a
-purpose plays, and how the engine treats each.
+**`InteractiveFlowStep` is the authoritative list, and its KDoc is the authoritative description of
+each value.** What this document holds is the part the enum cannot say: the roles a step plays, and
+how the engine treats each.
 ```
 
 **A design document says why, where the why would otherwise be re-decided.** A reader who can see

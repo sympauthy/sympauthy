@@ -261,7 +261,7 @@ only as a session that is over.
 
 **The role is granted to whatever state a request presents, and the signature is verified where
 the session is resolved.** That is why [every flow handler resolves it through
-`InteractiveAuthFlowSessionControllerUtil`](interactive-flow.md#writing-a-step-endpoint): a handler
+`InteractiveAuthFlowSessionControllerUtil`](interactive-flow.md#writing-a-page-endpoint): a handler
 reading the state any other way has verified nothing.
 
 ## Passwords
@@ -447,7 +447,7 @@ where the authorization is recorded rather than computed when a token is minted;
 FAQ](design-faq.md#is-iat-the-recency-a-resource-server-should-read) holds what reading `iat`
 instead would cost.
 
-**A second factor does not move it.** Passing one is a purpose that follows in the same session, so
+**A second factor does not move it.** Passing one is a step that follows in the same session, so
 `auth_time` says when the credential was proven and whether a second factor followed is a question
 for `amr`, which this server does not publish.
 
@@ -560,9 +560,9 @@ someone only allowed to read it.
 itself.** That comparison is what keeps them from moving backwards across instances. Each write
 takes the account's lock first, which a refresh already holds, so no transaction holds the row while
 it waits for the lock, and an account still being signed up is left as it is. The last
-authentication is written by the terminal effect of the purpose whose record holds the proof, inside
-[the transaction completing the flow](interactive-flow.md#the-engine), and reads that record rather
-than the stamp a place carries. [The design
+authentication is written by the terminal effect of the type or the step whose record holds the
+proof, inside [the transaction completing the flow](interactive-flow.md#the-engine), and reads that
+record rather than the stamp a place carries. [The design
 FAQ](design-faq.md#where-does-a-persons-last-authentication-read-its-moment-from) holds why.
 
 ## What this document does not settle
@@ -599,9 +599,9 @@ the `ath` they carry bounds that to the access token's lifetime.
 state](#the-state-authentication-is-not-a-session) is the only thing naming a session, so a person
 who signs in on a flow somebody else started, from a link they were sent, signs in for whoever holds
 that state. Where a provider sign-in [asserted the identifier of their
-account](interactive-flow.md#purposes), the sender can then complete the provider link with their own
-identity, and that link outlives the flow. Binding a session to the browser it was started in is
-not built.
+account](interactive-flow.md#the-roles-a-step-plays), the sender can then complete the provider
+link with their own identity, and that link outlives the flow. Binding a session to the browser it
+was started in is not built.
 
 **It does not challenge a request to the flow surface that carries no state.** The state is not an
 access token, and on a `GET` it travels as a query parameter rather than under an authentication
@@ -613,8 +613,8 @@ scheme a `POST` already presents it under, or a status other than `401` — and 
 claims at sign-up and keeps them. No surface writes one afterwards — not the client claim endpoint
 and not the user one, which both refuse them by name, and not an invitation, whose pre-assigned
 claims reach an identifier only on an account the flow created — because none of them can prove the
-person controls the new value or that the person is the one asking. Proving both is an interactive
-flow with a purpose of its own, and it is designed and not yet built.
+person controls the new value or that the person is the one asking. Proving both is a type of
+interactive flow of its own, and it is designed and not yet built.
 
 ---
 

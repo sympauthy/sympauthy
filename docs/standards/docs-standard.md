@@ -23,8 +23,8 @@ authoritative: the sealed type, the enum and its KDoc, the configuration. Name a
 illustration of the criterion.
 
 ```markdown
-**A purpose that confirms an action before it proceeds is a gate.** Which purposes exist is the
-sealed type's KDoc.
+**A step that confirms an action before it proceeds is a gate.** Which steps exist is the enum's
+KDoc.
 ```
 
 **A set that will grow is never counted.** A rule saying *twins*, *twice* or *the second copy* is

@@ -306,7 +306,7 @@ authorization code names its grant under a foreign key of its own, which is what
 a code from being collected while the code is kept. [Why it is called a
 grant](design-faq.md#why-is-the-record-a-token-is-issued-under-called-a-grant) is the design FAQ's.
 
-**`OAuth2AuthorizeInteractiveFlowPurposeHandler` opens an authorization's grant in its terminal
+**`OAuth2AuthorizeInteractiveFlowTypeHandler` opens an authorization's grant in its terminal
 effect**, after the scopes are granted and the consent recorded and before
 `AuthorizationCodeManager` generates the code naming it. It takes no lock of its own: the completion
 transaction already holds the lock over the account, which the consent saved before it takes, or
