@@ -1,5 +1,7 @@
 package com.sympauthy.business.flow.auth.manager
 
+import com.sympauthy.business.flow.step.claimsvalidation.manager.InteractiveAuthFlowSessionClaimValidationManager
+import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
 import com.sympauthy.business.audience.model.Audience
 import com.sympauthy.business.authorization.manager.AuthorizationCodeManager
 import com.sympauthy.business.authorization.model.CodeChallengeMethod
@@ -15,17 +17,17 @@ import com.sympauthy.business.consent.model.ConsentedBy
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.flow.auth.model.OAuth2AuthorizeInteractiveFlowStatus
-import com.sympauthy.business.flow.auth.model.SessionInvitationClaims
+import com.sympauthy.business.flow.type.oauth2authorize.model.SessionInvitationClaims
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
-import com.sympauthy.business.flow.model.InteractiveFlowSessionOAuth2
+import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.PreparedTerminalEffect
 import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
-import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
+import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.grant.manager.GrantManager
 import com.sympauthy.business.grant.model.Grant
 import com.sympauthy.business.invitation.manager.InvitationManager

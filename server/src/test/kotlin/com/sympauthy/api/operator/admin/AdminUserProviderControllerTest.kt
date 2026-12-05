@@ -16,8 +16,8 @@ import com.sympauthy.business.client.model.Client
 import com.sympauthy.business.collection.manager.UserProviderCollectionManager
 import com.sympauthy.business.collection.model.Page
 import com.sympauthy.business.collection.model.PageParams
-import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionManager
-import com.sympauthy.business.flow.link.manager.InteractiveFlowSessionLinkProviderManager
+import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
+import com.sympauthy.business.flow.step.linkprovider.manager.InteractiveFlowSessionLinkProviderManager
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage

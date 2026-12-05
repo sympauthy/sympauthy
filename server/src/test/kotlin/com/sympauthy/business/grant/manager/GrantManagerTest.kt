@@ -8,7 +8,7 @@ import com.sympauthy.business.consent.model.ConsentedBy
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.flow.model.InteractiveFlowSession
-import com.sympauthy.business.flow.model.InteractiveFlowSessionOAuth2
+import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
 import com.sympauthy.business.grant.mapper.GrantMapper
 import com.sympauthy.business.grant.model.Grant
 import com.sympauthy.business.grant.model.GrantOpenedForResult

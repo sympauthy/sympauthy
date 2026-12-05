@@ -1,5 +1,10 @@
 package com.sympauthy.business.flow.model
 
+import com.sympauthy.business.flow.step.confirm.model.InteractiveFlowSessionConfirm
+import com.sympauthy.business.flow.step.linkprovider.model.InteractiveFlowSessionLinkProvider
+import com.sympauthy.business.flow.step.passwordreset.model.InteractiveFlowSessionPasswordReset
+import com.sympauthy.business.flow.step.reauthentication.model.InteractiveFlowSessionReauthentication
+
 /**
  * A step an [InteractiveFlowSession] serves: what the end-user goes through on the way through the
  * [InteractiveFlowType] the session runs.

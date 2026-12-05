@@ -1,9 +1,11 @@
 package com.sympauthy.business.flow.auth.manager
 
+import com.sympauthy.business.flow.step.signin.manager.InteractiveAuthFlowSessionProviderEstablisher
+import com.sympauthy.business.flow.step.signin.manager.ProviderUserEstablishment
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.VerifiedCredential
-import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
+import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import com.sympauthy.business.provider.model.EnabledProvider
 import com.sympauthy.business.provider.model.ProviderUserInfo

@@ -1,9 +1,16 @@
 package com.sympauthy.api.flow.resource
 
+import com.sympauthy.api.flow.step.claims.ClaimValueResource
+import com.sympauthy.api.flow.step.claimsvalidation.ClaimValidationInputResource
+import com.sympauthy.api.flow.step.claimsvalidation.ClaimsValidationFlowResource
+import com.sympauthy.api.flow.step.claimsvalidation.ResendClaimsValidationCodeResultResource
+import com.sympauthy.api.flow.step.claimsvalidation.ResendClaimsValidationInputResource
+import com.sympauthy.api.flow.step.claimsvalidation.ValidationCodeResource
+import com.sympauthy.api.flow.step.confirm.ConfirmFlowResource
 import com.sympauthy.api.resource.allowableValuesOf
 import com.sympauthy.api.resource.assertEveryStandardClaimGroupDescribed
 import com.sympauthy.business.claim.model.ClaimDataType
-import com.sympauthy.business.flow.model.ConfirmActionType
+import com.sympauthy.business.flow.step.confirm.model.ConfirmActionType
 import com.sympauthy.business.mfa.model.MfaMethodType
 import com.sympauthy.business.password.model.PasswordRuleType
 import com.sympauthy.business.validationcode.model.ValidationCodeMedia

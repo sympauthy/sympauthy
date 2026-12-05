@@ -2,7 +2,7 @@ package com.sympauthy.business.scope.granting.manager
 
 import com.sympauthy.business.claim.model.CollectedClaim
 import com.sympauthy.business.flow.model.InteractiveFlowSession
-import com.sympauthy.business.flow.model.InteractiveFlowSessionOAuth2
+import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.scope.granting.model.GrantedBy
 import com.sympauthy.business.scope.granting.model.ScopeGrantingMethodResult

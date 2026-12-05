@@ -5,7 +5,7 @@ import com.sympauthy.business.client.manager.ClientManager
 import com.sympauthy.business.client.model.AuthorizationWebhookOnFailure
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
+import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.scope.granting.model.GrantedBy
 import com.sympauthy.business.scope.granting.model.ScopeGrantingMethodResult
 import com.sympauthy.business.scope.manager.ScopeManager

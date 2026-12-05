@@ -7,7 +7,7 @@ import com.sympauthy.business.authorization.model.CodeChallengeMethod
 import com.sympauthy.business.client.model.Client
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.flow.model.InteractiveFlowSession
-import com.sympauthy.business.flow.model.InteractiveFlowSessionOAuth2
+import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
 import com.sympauthy.business.grant.manager.GrantManager
 import com.sympauthy.business.grant.model.Grant
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.INVALID_GRANT

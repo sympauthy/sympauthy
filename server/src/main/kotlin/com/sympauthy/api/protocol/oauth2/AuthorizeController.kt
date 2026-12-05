@@ -8,7 +8,7 @@ import com.sympauthy.api.protocol.oauth2.AuthorizeController.Companion.OAUTH2_AU
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.authorization.model.ResponseType
 import com.sympauthy.business.authorization.model.UncheckedAuthorizationRequest
-import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionManager
+import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.UNSUPPORTED_RESPONSE_TYPE
 import com.sympauthy.business.securitycontext.model.ObservedRequest
