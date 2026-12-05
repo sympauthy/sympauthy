@@ -6,6 +6,7 @@ import com.sympauthy.business.claim.model.CollectedClaim
 import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.mfa.manager.TotpManager
 import com.sympauthy.business.mfa.model.TotpEnrollment
@@ -37,8 +38,12 @@ class InteractiveFlowSessionTotpEnrollmentManagerTest {
     @MockK
     lateinit var totpManager: TotpManager
 
-    @MockK
-    lateinit var sessionManager: InteractiveFlowSessionManager
+    /**
+     * The real manager behind a spy: whether the method's step is put after the selection is a function of the steps
+     * the session carries, so the scenarios run it rather than stub an answer to it.
+     */
+    @SpyK
+    var sessionManager = InteractiveFlowSessionManager(mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk())
 
     @MockK
     lateinit var claimManager: ClaimManager
@@ -138,18 +143,55 @@ class InteractiveFlowSessionTotpEnrollmentManagerTest {
         }
 
     @Test
-    fun `confirmEnrollment - marks the MFA step as passed when the pending enrollment is confirmed`() = runTest {
+    fun `confirmEnrollment - Puts the TOTP enrollment right after the selection it was confirmed from`() = runTest {
+        val withStep = mockk<OnGoingInteractiveFlowSession>()
         val updatedSession = mockk<OnGoingInteractiveFlowSession>()
-        val pending = enrollment()
-        coEvery { totpManager.findPendingEnrollmentOrNull(user, session) } returns pending
-        coEvery { totpManager.confirmEnrollment(pending, "123456") } returns
-                pending.copy(confirmedDate = LocalDateTime.now())
+        every { session.steps } returns listOf(
+            InteractiveFlowStep.SIGN_UP,
+            InteractiveFlowStep.MFA_ENROLLMENT,
+            InteractiveFlowStep.CLAIMS
+        )
+        givenTheEnrollmentIsConfirmed()
+        coEvery {
+            sessionManager.insertStepAfter(
+                session,
+                InteractiveFlowStep.TOTP_ENROLLMENT,
+                InteractiveFlowStep.MFA_ENROLLMENT
+            )
+        } returns withStep
+        coEvery { sessionManager.setMfaPassed(withStep) } returns updatedSession
+
+        assertSame(updatedSession, manager.confirmEnrollment(session, user, "123456"))
+    }
+
+    @Test
+    fun `confirmEnrollment - Puts no step where the session carries no selection`() = runTest {
+        val updatedSession = mockk<OnGoingInteractiveFlowSession>()
+        every { session.steps } returns listOf(InteractiveFlowStep.CONFIRM)
+        givenTheEnrollmentIsConfirmed()
         coEvery { sessionManager.setMfaPassed(session) } returns updatedSession
 
-        val result = manager.confirmEnrollment(session, user, "123456")
+        assertSame(updatedSession, manager.confirmEnrollment(session, user, "123456"))
 
-        assertSame(updatedSession, result)
+        coVerify(exactly = 0) { sessionManager.insertStepAfter(any(), any(), any()) }
     }
+
+    @Test
+    fun `confirmEnrollment - Puts the TOTP enrollment no second time where it already follows the selection`() =
+        runTest {
+            val updatedSession = mockk<OnGoingInteractiveFlowSession>()
+            every { session.steps } returns listOf(
+                InteractiveFlowStep.CONFIRM,
+                InteractiveFlowStep.MFA_ENROLLMENT,
+                InteractiveFlowStep.TOTP_ENROLLMENT
+            )
+            givenTheEnrollmentIsConfirmed()
+            coEvery { sessionManager.setMfaPassed(session) } returns updatedSession
+
+            assertSame(updatedSession, manager.confirmEnrollment(session, user, "123456"))
+
+            coVerify(exactly = 0) { sessionManager.insertStepAfter(any(), any(), any()) }
+        }
 
     @Test
     fun `confirmEnrollment - throws when there is no pending enrollment`() = runTest {
@@ -159,6 +201,7 @@ class InteractiveFlowSessionTotpEnrollmentManagerTest {
             manager.confirmEnrollment(session, user, "123456")
         }
         assertEquals("flow.mfa.totp.enroll.no_pending_enrollment", exception.detailsId)
+        coVerify(exactly = 0) { sessionManager.insertStepIfMissingAfter(any(), any(), any()) }
         coVerify(exactly = 0) { sessionManager.setMfaPassed(any()) }
     }
 
@@ -172,6 +215,7 @@ class InteractiveFlowSessionTotpEnrollmentManagerTest {
             manager.confirmEnrollment(session, user, "000000")
         }
         assertEquals("flow.mfa.totp.enroll.invalid_code", exception.detailsId)
+        coVerify(exactly = 0) { sessionManager.insertStepIfMissingAfter(any(), any(), any()) }
         coVerify(exactly = 0) { sessionManager.setMfaPassed(any()) }
     }
 
@@ -197,6 +241,13 @@ class InteractiveFlowSessionTotpEnrollmentManagerTest {
         assertEquals("flow.mfa.totp.enroll.invalid_code", exception.detailsId)
         coVerify(exactly = 0) { totpManager.confirmEnrollment(any(), any()) }
         coVerify(exactly = 0) { sessionManager.setMfaPassed(any()) }
+    }
+
+    private fun givenTheEnrollmentIsConfirmed() {
+        val pending = enrollment()
+        coEvery { totpManager.findPendingEnrollmentOrNull(user, session) } returns pending
+        coEvery { totpManager.confirmEnrollment(pending, "123456") } returns
+                pending.copy(confirmedDate = LocalDateTime.now())
     }
 
     /**

@@ -7,14 +7,14 @@ import com.sympauthy.business.client.manager.ClientRedirectUriManager
 import com.sympauthy.business.client.model.Client
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
-import com.sympauthy.business.flow.step.mfaenrollment.manager.InteractiveFlowSessionMfaEnrollmentManager
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.InteractiveFlowStepResult
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.type.mfaenrollment.manager.MfaEnrollmentInteractiveFlowTypeManager
+import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
 import com.sympauthy.business.token.manager.TokenManager
 import com.sympauthy.business.token.model.AuthenticationToken
@@ -55,7 +55,7 @@ class ClientMfaEnrollmentControllerTest {
     lateinit var userManager: UserManager
 
     @MockK
-    lateinit var mfaEnrollmentManager: InteractiveFlowSessionMfaEnrollmentManager
+    lateinit var mfaEnrollmentManager: MfaEnrollmentInteractiveFlowTypeManager
 
     @MockK
     lateinit var engine: InteractiveFlowEngine

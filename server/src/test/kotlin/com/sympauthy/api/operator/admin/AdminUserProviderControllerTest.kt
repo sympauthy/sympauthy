@@ -16,13 +16,13 @@ import com.sympauthy.business.client.model.Client
 import com.sympauthy.business.collection.manager.UserProviderCollectionManager
 import com.sympauthy.business.collection.model.Page
 import com.sympauthy.business.collection.model.PageParams
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
-import com.sympauthy.business.flow.step.linkprovider.manager.InteractiveFlowSessionLinkProviderManager
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.InteractiveFlowStepResult
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.type.linkprovider.manager.LinkProviderInteractiveFlowTypeManager
+import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import com.sympauthy.business.provider.manager.ProviderManager
 import com.sympauthy.business.provider.model.EnabledProvider
@@ -75,7 +75,7 @@ class AdminUserProviderControllerTest {
     lateinit var providerManager: ProviderManager
 
     @MockK
-    lateinit var linkProviderManager: InteractiveFlowSessionLinkProviderManager
+    lateinit var linkProviderManager: LinkProviderInteractiveFlowTypeManager
 
     @MockK
     lateinit var engine: InteractiveFlowEngine

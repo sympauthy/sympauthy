@@ -1,20 +1,18 @@
-package com.sympauthy.api.flow.step.passwordreset
+package com.sympauthy.api.flow.step.passwordresetchoice
 
-import com.sympauthy.api.flow.mapper.CollectableClaimResourceMapper
 import com.sympauthy.api.flow.mapper.PasswordRuleResourceMapper
 import com.sympauthy.api.flow.resource.PasswordRuleResource
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
-import com.sympauthy.business.claim.manager.ClaimManager
-import com.sympauthy.business.flow.step.passwordreset.manager.InteractiveAuthFlowSessionPasswordResetManager
 import com.sympauthy.business.flow.model.InteractiveFlow
-import com.sympauthy.business.flow.step.passwordreset.model.InteractiveFlowSessionPasswordReset
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.step.passwordreset.manager.InteractiveAuthFlowSessionPasswordResetManager
 import com.sympauthy.business.flow.step.passwordreset.manager.InteractiveFlowSessionPasswordResetManager
+import com.sympauthy.business.flow.step.passwordreset.model.InteractiveFlowSessionPasswordReset
+import com.sympauthy.business.flow.step.passwordresetchoice.manager.InteractiveFlowSessionPasswordResetChoiceManager
 import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.password.model.PasswordRule
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
-import com.sympauthy.business.validationcode.manager.ValidationCodeManager
 import com.sympauthy.security.StateAuthentication
 import io.mockk.coEvery
 import io.mockk.every
@@ -29,17 +27,15 @@ import org.junit.jupiter.api.extension.ExtendWith
 import java.net.URI
 import java.time.LocalDateTime
 import java.util.*
-import com.sympauthy.api.flow.step.passwordresetchoice.ResetPasswordChoiceFlowResource as Choice
-import com.sympauthy.api.flow.step.passwordresetvalidation.ResetPasswordValidationFlowResource as Validation
 
 @ExtendWith(MockKExtension::class)
-class ResetPasswordControllerTest {
-
-    @MockK
-    lateinit var claimManager: ClaimManager
+class PasswordResetChoiceControllerTest {
 
     @MockK
     lateinit var passwordResetFlowManager: InteractiveAuthFlowSessionPasswordResetManager
+
+    @MockK
+    lateinit var choiceManager: InteractiveFlowSessionPasswordResetChoiceManager
 
     @MockK
     lateinit var passwordResetManager: InteractiveFlowSessionPasswordResetManager
@@ -48,22 +44,15 @@ class ResetPasswordControllerTest {
     lateinit var passwordManager: PasswordManager
 
     @MockK
-    lateinit var validationCodeManager: ValidationCodeManager
-
-    @MockK
-    lateinit var collectableClaimResourceMapper: CollectableClaimResourceMapper
-
-    @MockK
     lateinit var pageUriMapper: InteractiveFlowStepPageUriMapper
 
     @MockK
     lateinit var interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil
 
     private val controller by lazy {
-        ResetPasswordController(
-            claimManager, passwordResetFlowManager, passwordResetManager, passwordManager, validationCodeManager,
-            collectableClaimResourceMapper, PasswordRuleResourceMapper(), pageUriMapper,
-            interactiveAuthFlowSessionControllerUtil
+        PasswordResetChoiceController(
+            passwordResetFlowManager, choiceManager, passwordResetManager, passwordManager,
+            PasswordRuleResourceMapper(), pageUriMapper, interactiveAuthFlowSessionControllerUtil
         )
     }
 
@@ -95,7 +84,7 @@ class ResetPasswordControllerTest {
 
     @Test
     fun `getChoiceConfiguration - Publishes the password rules once a code proved the account`() = runTest {
-        givenTheStepAnswered<Choice>()
+        givenTheStepAnswered<ResetPasswordChoiceFlowResource>()
         every { session.userId } returns userId
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset(LocalDateTime.now())
         every { passwordManager.getPasswordRules() } returns
@@ -104,6 +93,7 @@ class ResetPasswordControllerTest {
 
         val result = controller.getChoiceConfiguration(StateAuthentication("encoded-state"), observedRequestOf())
 
+        assertEquals("ada@example.com", result.login)
         assertEquals(
             listOf(
                 PasswordRuleResource(code = "min_length", type = "integer", value = 15),
@@ -117,7 +107,7 @@ class ResetPasswordControllerTest {
     @Test
     fun `getChoiceConfiguration - Publishes no rule beside the redirect before a code proved the account`() =
         runTest {
-            givenTheStepAnswered<Choice>()
+            givenTheStepAnswered<ResetPasswordChoiceFlowResource>()
             coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset(codeProvenDate = null)
 
             val result = controller.getChoiceConfiguration(StateAuthentication("encoded-state"), observedRequestOf())
@@ -127,33 +117,15 @@ class ResetPasswordControllerTest {
         }
 
     @Test
-    fun `getValidationConfiguration - Publishes the configured code length beside the login`() = runTest {
-        givenTheStepAnswered<Validation>()
-        every { session.userId } returns null
-        every { session.steps } returns emptyList()
-        val passwordReset = reset(codeProvenDate = null)
-        coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns passwordReset
-        every { passwordResetFlowManager.getResendDate(passwordReset) } returns null
-        every { validationCodeManager.validationCodeLength } returns 8
-        coEvery { pageUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
-
-        val result = controller.getValidationConfiguration(StateAuthentication("encoded-state"), observedRequestOf())
-
-        assertEquals("ada@example.com", result.login)
-        assertEquals(8, result.codeLength)
-        assertNull(result.redirectUrl)
-    }
-
-    @Test
-    fun `getValidationConfiguration - Publishes no code length beside the redirect when no reset was asked for`() =
+    fun `getChoiceConfiguration - Publishes no rule beside the redirect where the session holds another account`() =
         runTest {
-            givenTheStepAnswered<Validation>()
-            coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns null
+            givenTheStepAnswered<ResetPasswordChoiceFlowResource>()
+            every { session.userId } returns UUID.randomUUID()
+            coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset(LocalDateTime.now())
 
-            val result =
-                controller.getValidationConfiguration(StateAuthentication("encoded-state"), observedRequestOf())
+            val result = controller.getChoiceConfiguration(StateAuthentication("encoded-state"), observedRequestOf())
 
             assertEquals(redirectUri.toString(), result.redirectUrl)
-            assertNull(result.codeLength)
+            assertNull(result.passwordRules)
         }
 }

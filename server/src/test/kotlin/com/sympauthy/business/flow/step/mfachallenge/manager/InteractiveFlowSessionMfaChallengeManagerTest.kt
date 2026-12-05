@@ -15,6 +15,8 @@ import io.mockk.junit5.MockKExtension
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import java.util.*
@@ -49,11 +51,32 @@ class InteractiveFlowSessionMfaChallengeManagerTest {
         assertEquals(
             MfaMethodSelection(
                 methods = listOf(
-                    AvailableMfaMethod(type = MfaMethodType.TOTP, step = InteractiveFlowStepPage.MfaTotpChallenge)
+                    AvailableMfaMethod(type = MfaMethodType.TOTP, page = InteractiveFlowStepPage.MfaTotpChallenge)
                 ),
                 skippable = false
             ),
             result
         )
+    }
+
+    @Test
+    fun `isChoiceOffered - Offered where the account enrolled several methods`() = runTest {
+        coEvery { totpManager.findConfirmedEnrollments(userId) } returns listOf(mockk(), mockk())
+
+        assertTrue(manager.isChoiceOffered(userId))
+    }
+
+    @Test
+    fun `isChoiceOffered - Not offered where the account enrolled a single method`() = runTest {
+        coEvery { totpManager.findConfirmedEnrollments(userId) } returns listOf(mockk())
+
+        assertFalse(manager.isChoiceOffered(userId))
+    }
+
+    @Test
+    fun `isChoiceOffered - Not offered where the account enrolled none`() = runTest {
+        coEvery { totpManager.findConfirmedEnrollments(userId) } returns emptyList()
+
+        assertFalse(manager.isChoiceOffered(userId))
     }
 }

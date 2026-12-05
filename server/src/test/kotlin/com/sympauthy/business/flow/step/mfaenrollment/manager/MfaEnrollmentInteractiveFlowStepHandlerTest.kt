@@ -1,12 +1,14 @@
 package com.sympauthy.business.flow.step.mfaenrollment.manager
 
+import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.mfa.manager.TotpManager
 import com.sympauthy.business.mfa.model.MfaMethodType
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK
@@ -25,23 +27,72 @@ import java.util.*
 class MfaEnrollmentInteractiveFlowStepHandlerTest {
 
     @MockK
+    lateinit var enrollmentManager: InteractiveFlowSessionMfaEnrollmentManager
+
+    @MockK
     lateinit var totpManager: TotpManager
 
     @InjectMockKs
     lateinit var handler: MfaEnrollmentInteractiveFlowStepHandler
 
+    private fun session(
+        mfaPassed: Boolean = false,
+        steps: List<InteractiveFlowStep> = listOf(InteractiveFlowStep.SIGN_UP, InteractiveFlowStep.MFA_ENROLLMENT)
+    ) = mockk<OnGoingInteractiveFlowSession> {
+        every { this@mockk.mfaPassed } returns mfaPassed
+        if (!mfaPassed) every { this@mockk.steps } returns steps
+    }
+
     @Test
-    fun `nextPageOrNull - Returns MfaSelectionForEnrollment when MFA not yet passed`() = runTest {
-        val session = mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns false }
+    fun `nextPageOrNull - Presents the selection page where the enrollment may be skipped`() = runTest {
+        val session = session()
+        coEvery { enrollmentManager.isEnrollmentSkippable(session) } returns true
 
         assertEquals(InteractiveFlowStepPage.MfaSelectionForEnrollment, handler.nextPageOrNull(session))
     }
 
     @Test
-    fun `nextPageOrNull - Returns null once MFA passed`() = runTest {
-        val session = mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns true }
+    fun `nextPageOrNull - Presents no page where there is nothing to pick between`() = runTest {
+        val session = session()
+        coEvery { enrollmentManager.isEnrollmentSkippable(session) } returns false
 
         assertNull(handler.nextPageOrNull(session))
+    }
+
+    @Test
+    fun `nextPageOrNull - Is settled once the method's step follows it`() = runTest {
+        val session = session(
+            steps = listOf(
+                InteractiveFlowStep.SIGN_UP,
+                InteractiveFlowStep.MFA_ENROLLMENT,
+                InteractiveFlowStep.TOTP_ENROLLMENT
+            )
+        )
+
+        assertNull(handler.nextPageOrNull(session))
+        coVerify(exactly = 0) { enrollmentManager.isEnrollmentSkippable(any()) }
+    }
+
+    @Test
+    fun `nextPageOrNull - Is settled once MFA is passed`() = runTest {
+        val session = session(mfaPassed = true)
+
+        assertNull(handler.nextPageOrNull(session))
+        coVerify(exactly = 0) { enrollmentManager.isEnrollmentSkippable(any()) }
+    }
+
+    @Test
+    fun `followUpSteps - Follows up with the TOTP enrollment while MFA is not passed`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns false }
+
+        assertEquals(listOf(InteractiveFlowStep.TOTP_ENROLLMENT), handler.followUpSteps(session))
+    }
+
+    @Test
+    fun `followUpSteps - Follows up with nothing once MFA is passed`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns true }
+
+        assertEquals(emptyList<InteractiveFlowStep>(), handler.followUpSteps(session))
     }
 
     @Test

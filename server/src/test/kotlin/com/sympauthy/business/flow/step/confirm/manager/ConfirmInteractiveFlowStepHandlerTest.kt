@@ -1,11 +1,11 @@
 package com.sympauthy.business.flow.step.confirm.manager
 
-import com.sympauthy.business.flow.step.confirm.model.ConfirmActionType
+import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
-import com.sympauthy.business.flow.step.confirm.model.InteractiveFlowSessionConfirm
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.model.DebugInformation
+import com.sympauthy.business.flow.step.confirm.model.ConfirmActionType
+import com.sympauthy.business.flow.step.confirm.model.InteractiveFlowSessionConfirm
 import io.mockk.coEvery
 import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK

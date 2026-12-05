@@ -2,6 +2,7 @@ package com.sympauthy.business.flow.step.totpchallenge.manager
 
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.mfa.manager.TotpManager
 import com.sympauthy.business.user.model.User
@@ -11,6 +12,7 @@ import com.sympauthy.platform.monitoring.telemetry.manager.InMemoryMetrics
 import com.sympauthy.platform.monitoring.telemetry.manager.attributes
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK
 import io.mockk.impl.annotations.SpyK
@@ -29,8 +31,12 @@ class InteractiveFlowSessionTotpChallengeManagerTest {
     @MockK
     lateinit var totpManager: TotpManager
 
-    @MockK
-    lateinit var sessionManager: InteractiveFlowSessionManager
+    /**
+     * The real manager behind a spy: whether the method's step is put after the selection is a function of the steps
+     * the session carries, so the scenarios run it rather than stub an answer to it.
+     */
+    @SpyK
+    var sessionManager = InteractiveFlowSessionManager(mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk())
 
     private val metrics = InMemoryMetrics()
 
@@ -44,15 +50,55 @@ class InteractiveFlowSessionTotpChallengeManagerTest {
     private val session = mockk<OnGoingInteractiveFlowSession>()
 
     @Test
-    fun `validateTotpChallenge - Records mfaPassedDate and returns updated session when code is valid`() = runTest {
+    fun `validateTotpChallenge - Puts the TOTP challenge right after the selection it was answered from`() = runTest {
+        val withStep = mockk<OnGoingInteractiveFlowSession>()
         val updatedSession = mockk<OnGoingInteractiveFlowSession>()
+        every { session.steps } returns listOf(
+            InteractiveFlowStep.SIGN_IN,
+            InteractiveFlowStep.MFA_CHALLENGE,
+            InteractiveFlowStep.CLAIMS
+        )
+        coEvery { totpManager.isCodeValidForUser(user, "123456") } returns true
+        coEvery {
+            sessionManager.insertStepAfter(
+                session,
+                InteractiveFlowStep.TOTP_CHALLENGE,
+                InteractiveFlowStep.MFA_CHALLENGE
+            )
+        } returns withStep
+        coEvery { sessionManager.setMfaPassed(withStep) } returns updatedSession
+
+        assertSame(updatedSession, manager.validateTotpChallenge(session, user, "123456"))
+    }
+
+    @Test
+    fun `validateTotpChallenge - Puts no step where the session carries no selection`() = runTest {
+        val updatedSession = mockk<OnGoingInteractiveFlowSession>()
+        every { session.steps } returns listOf(InteractiveFlowStep.REAUTHENTICATION, InteractiveFlowStep.LINK_PROVIDER)
         coEvery { totpManager.isCodeValidForUser(user, "123456") } returns true
         coEvery { sessionManager.setMfaPassed(session) } returns updatedSession
 
-        val result = manager.validateTotpChallenge(session, user, "123456")
+        assertSame(updatedSession, manager.validateTotpChallenge(session, user, "123456"))
 
-        assertSame(updatedSession, result)
+        coVerify(exactly = 0) { sessionManager.insertStepAfter(any(), any(), any()) }
     }
+
+    @Test
+    fun `validateTotpChallenge - Puts the TOTP challenge no second time where it already follows the selection`() =
+        runTest {
+            val updatedSession = mockk<OnGoingInteractiveFlowSession>()
+            every { session.steps } returns listOf(
+                InteractiveFlowStep.SIGN_IN,
+                InteractiveFlowStep.MFA_CHALLENGE,
+                InteractiveFlowStep.TOTP_CHALLENGE
+            )
+            coEvery { totpManager.isCodeValidForUser(user, "123456") } returns true
+            coEvery { sessionManager.setMfaPassed(session) } returns updatedSession
+
+            assertSame(updatedSession, manager.validateTotpChallenge(session, user, "123456"))
+
+            coVerify(exactly = 0) { sessionManager.insertStepAfter(any(), any(), any()) }
+        }
 
     @Test
     fun `validateTotpChallenge - Records a refused code as a refused second factor`() = runTest {
@@ -83,6 +129,7 @@ class InteractiveFlowSessionTotpChallengeManagerTest {
         assertEquals("flow.mfa.totp.challenge.invalid_code", exception.detailsId)
         assertTrue(exception.recoverable)
         coVerify(exactly = 0) { totpManager.isCodeValidForUser(any(), any()) }
+        coVerify(exactly = 0) { sessionManager.insertStepIfMissingAfter(any(), any(), any()) }
         coVerify(exactly = 0) { sessionManager.setMfaPassed(any()) }
     }
 
@@ -95,6 +142,7 @@ class InteractiveFlowSessionTotpChallengeManagerTest {
         assertEquals("flow.mfa.totp.challenge.invalid_code", exception.detailsId)
         assertTrue(exception.recoverable)
         coVerify(exactly = 0) { totpManager.isCodeValidForUser(any(), any()) }
+        coVerify(exactly = 0) { sessionManager.insertStepIfMissingAfter(any(), any(), any()) }
         coVerify(exactly = 0) { sessionManager.setMfaPassed(any()) }
     }
 
@@ -108,6 +156,7 @@ class InteractiveFlowSessionTotpChallengeManagerTest {
 
         assertEquals("flow.mfa.totp.challenge.invalid_code", exception.detailsId)
         assertTrue(exception.recoverable)
+        coVerify(exactly = 0) { sessionManager.insertStepIfMissingAfter(any(), any(), any()) }
         coVerify(exactly = 0) { sessionManager.setMfaPassed(any()) }
     }
 }

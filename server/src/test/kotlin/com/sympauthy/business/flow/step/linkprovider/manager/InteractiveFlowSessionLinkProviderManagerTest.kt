@@ -2,15 +2,10 @@ package com.sympauthy.business.flow.step.linkprovider.manager
 
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.businessExceptionOf
-import com.sympauthy.business.flow.step.confirm.manager.InteractiveFlowSessionConfirmManager
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
-import com.sympauthy.business.flow.step.linkprovider.mapper.InteractiveFlowSessionLinkProviderMapper
-import com.sympauthy.business.flow.model.AuthorizationFlow
-import com.sympauthy.business.flow.step.confirm.model.ConfirmActionType
-import com.sympauthy.business.flow.model.InteractiveFlowHandBack
 import com.sympauthy.business.flow.model.InteractiveFlowStep
-import com.sympauthy.business.flow.model.InteractiveFlowRedirectType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.step.linkprovider.mapper.InteractiveFlowSessionLinkProviderMapper
 import com.sympauthy.business.flow.step.reauthentication.manager.InteractiveFlowSessionReauthenticationManager
 import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.business.user.model.User
@@ -22,12 +17,10 @@ import io.mockk.impl.annotations.MockK
 import io.mockk.junit5.MockKExtension
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
-import java.net.URI
 import java.time.LocalDateTime
 import java.util.*
 
@@ -36,9 +29,6 @@ class InteractiveFlowSessionLinkProviderManagerTest {
 
     @MockK
     lateinit var sessionManager: InteractiveFlowSessionManager
-
-    @MockK
-    lateinit var confirmManager: InteractiveFlowSessionConfirmManager
 
     @MockK
     lateinit var reauthenticationManager: InteractiveFlowSessionReauthenticationManager
@@ -54,92 +44,6 @@ class InteractiveFlowSessionLinkProviderManagerTest {
 
     @InjectMockKs
     lateinit var manager: InteractiveFlowSessionLinkProviderManager
-
-    private fun stubStart(
-        sessionId: UUID,
-        userId: UUID,
-        returnUri: URI,
-        returnState: String?,
-        initiatingClientId: String?,
-        flow: AuthorizationFlow,
-    ): OnGoingInteractiveFlowSession {
-        val newSession = mockk<OnGoingInteractiveFlowSession>()
-        val withUser = mockk<OnGoingInteractiveFlowSession> { every { id } returns sessionId }
-        coEvery {
-            sessionManager.newSession(
-                steps = listOf(
-                    InteractiveFlowStep.CONFIRM,
-                    InteractiveFlowStep.REAUTHENTICATION,
-                    InteractiveFlowStep.LINK_PROVIDER,
-                ),
-                initiatingStep = InteractiveFlowStep.LINK_PROVIDER,
-                initiatingClientId = initiatingClientId,
-                flow = flow,
-                handBack = InteractiveFlowHandBack(returnUri, InteractiveFlowRedirectType.PLAIN, returnState),
-            )
-        } returns newSession
-        coJustRun { userManager.checkPromoted(any<UUID>()) }
-        coEvery { sessionManager.setAuthenticatedUserId(newSession, userId) } returns withUser
-        coEvery {
-            confirmManager.setConfirm(withUser, ConfirmActionType.LINK_PROVIDER, initiatingClientId)
-        } returns mockk()
-        coEvery { reauthenticationManager.saveReauthentication(withUser, match { it.id == userId }) } returns mockk()
-        coEvery { linkProviderRepository.findBySessionId(sessionId) } returns null
-        coEvery { linkProviderRepository.save(any()) } returns mockk()
-        every { linkProviderMapper.toInteractiveFlowSessionLinkProvider(any()) } returns mockk()
-        return withUser
-    }
-
-    @Test
-    fun `startLinkProviderSession - Builds a CONFIRM REAUTHENTICATION LINK_PROVIDER session and stores the intent`() =
-        runTest {
-            val userId = UUID.randomUUID()
-            val sessionId = UUID.randomUUID()
-            val returnUri = URI.create("https://client.example.com/linked")
-            val flow = mockk<AuthorizationFlow>()
-            val withUser = stubStart(sessionId, userId, returnUri, "xyz", "client-id", flow)
-
-            val result = manager.startLinkProviderSession(
-                user = userOf(userId),
-                providerId = "target-provider",
-                returnUri = returnUri,
-                returnState = "xyz",
-                flow = flow,
-                initiatingClientId = "client-id",
-            )
-
-            assertSame(withUser, result)
-            coVerify { confirmManager.setConfirm(withUser, ConfirmActionType.LINK_PROVIDER, "client-id") }
-            coVerify { reauthenticationManager.saveReauthentication(withUser, match { it.id == userId }) }
-            coVerify {
-                linkProviderRepository.save(withArg {
-                    assertEquals(sessionId, it.sessionId)
-                    assertEquals("target-provider", it.providerId)
-                    assertNull(it.subject, "a link a client starts links whichever identity comes back")
-                })
-            }
-        }
-
-    @Test
-    fun `startLinkProviderSession - Stores a null client id for an admin-initiated link`() = runTest {
-        val userId = UUID.randomUUID()
-        val sessionId = UUID.randomUUID()
-        val returnUri = URI.create("https://client.example.com/linked")
-        val flow = mockk<AuthorizationFlow>()
-        // Admin-initiated: the confirm record must carry a null client id (rendered as "an administrator").
-        stubStart(sessionId, userId, returnUri, null, null, flow)
-
-        manager.startLinkProviderSession(
-            user = userOf(userId),
-            providerId = "target-provider",
-            returnUri = returnUri,
-            returnState = null,
-            flow = flow,
-            initiatingClientId = null,
-        )
-
-        coVerify { confirmManager.setConfirm(any(), ConfirmActionType.LINK_PROVIDER, null) }
-    }
 
     @Test
     fun `insertLinkProviderGates - Puts the re-authentication then the link in front of every step`() =

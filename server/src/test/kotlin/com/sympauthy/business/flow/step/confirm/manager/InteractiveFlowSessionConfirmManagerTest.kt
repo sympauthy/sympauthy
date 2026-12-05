@@ -1,10 +1,10 @@
 package com.sympauthy.business.flow.step.confirm.manager
 
 import com.sympauthy.business.exception.BusinessException
+import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.step.confirm.mapper.InteractiveFlowSessionConfirmMapper
 import com.sympauthy.business.flow.step.confirm.model.ConfirmActionType
 import com.sympauthy.business.flow.step.confirm.model.InteractiveFlowSessionConfirm
-import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.data.model.InteractiveFlowSessionConfirmEntity
 import com.sympauthy.data.repository.InteractiveFlowSessionConfirmRepository
 import io.mockk.coEvery

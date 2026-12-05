@@ -1,12 +1,14 @@
 package com.sympauthy.business.flow.step.mfachallenge.manager
 
 import com.sympauthy.business.flow.model.CancelledInteractiveFlowSession
+import com.sympauthy.business.flow.model.DebugInformation
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.mfa.manager.TotpManager
 import com.sympauthy.business.mfa.model.MfaMethodType
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK
@@ -25,31 +27,90 @@ import java.util.*
 class MfaChallengeInteractiveFlowStepHandlerTest {
 
     @MockK
+    lateinit var challengeManager: InteractiveFlowSessionMfaChallengeManager
+
+    @MockK
     lateinit var totpManager: TotpManager
 
     @InjectMockKs
     lateinit var handler: MfaChallengeInteractiveFlowStepHandler
 
-    @Test
-    fun `nextPageOrNull - Returns MfaSelectionForChallenge when MFA not yet passed`() = runTest {
-        val session = mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns false }
+    private val userId = UUID.randomUUID()
 
-        assertEquals(InteractiveFlowStepPage.MfaSelectionForChallenge, handler.nextPageOrNull(session))
+    private fun session(
+        userId: UUID? = this.userId,
+        steps: List<InteractiveFlowStep> = listOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.MFA_CHALLENGE)
+    ) = mockk<OnGoingInteractiveFlowSession> {
+        every { mfaPassed } returns false
+        every { this@mockk.steps } returns steps
+        every { this@mockk.userId } returns userId
     }
 
     @Test
-    fun `nextPageOrNull - Returns null once MFA passed`() = runTest {
+    fun `nextPageOrNull - Presents the selection page where the account enrolled several methods`() = runTest {
+        coEvery { challengeManager.isChoiceOffered(userId) } returns true
+
+        assertEquals(InteractiveFlowStepPage.MfaSelectionForChallenge, handler.nextPageOrNull(session()))
+    }
+
+    @Test
+    fun `nextPageOrNull - Presents no page where the account enrolled a single method`() = runTest {
+        coEvery { challengeManager.isChoiceOffered(userId) } returns false
+
+        assertNull(handler.nextPageOrNull(session()))
+    }
+
+    @Test
+    fun `nextPageOrNull - Presents the selection page to a session holding no account`() = runTest {
+        assertEquals(
+            InteractiveFlowStepPage.MfaSelectionForChallenge,
+            handler.nextPageOrNull(session(userId = null))
+        )
+        coVerify(exactly = 0) { challengeManager.isChoiceOffered(any()) }
+    }
+
+    @Test
+    fun `nextPageOrNull - Is settled once the method's step follows it`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession> {
+            every { mfaPassed } returns false
+            every { steps } returns listOf(
+                InteractiveFlowStep.SIGN_IN,
+                InteractiveFlowStep.MFA_CHALLENGE,
+                InteractiveFlowStep.TOTP_CHALLENGE
+            )
+        }
+
+        assertNull(handler.nextPageOrNull(session))
+        coVerify(exactly = 0) { challengeManager.isChoiceOffered(any()) }
+    }
+
+    @Test
+    fun `nextPageOrNull - Is settled once MFA is passed`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns true }
 
         assertNull(handler.nextPageOrNull(session))
+        coVerify(exactly = 0) { challengeManager.isChoiceOffered(any()) }
+    }
+
+    @Test
+    fun `followUpSteps - Follows up with the TOTP challenge while MFA is not passed`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns false }
+
+        assertEquals(listOf(InteractiveFlowStep.TOTP_CHALLENGE), handler.followUpSteps(session))
+    }
+
+    @Test
+    fun `followUpSteps - Follows up with nothing once MFA is passed`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns true }
+
+        assertEquals(emptyList<InteractiveFlowStep>(), handler.followUpSteps(session))
     }
 
     @Test
     fun `debugInformation - Names when MFA was passed and what there is to challenge with`() = runTest {
-        val userId = UUID.randomUUID()
         val mfaPassedDate = LocalDateTime.now()
         val session = mockk<OnGoingInteractiveFlowSession> {
-            every { this@mockk.userId } returns userId
+            every { this@mockk.userId } returns this@MfaChallengeInteractiveFlowStepHandlerTest.userId
             every { this@mockk.mfaPassedDate } returns mfaPassedDate
         }
         coEvery { totpManager.findEnrolledMethodTypes(userId) } returns listOf(MfaMethodType.TOTP)
@@ -66,9 +127,8 @@ class MfaChallengeInteractiveFlowStepHandlerTest {
     @Test
     fun `debugInformation - Says no method where the account has enrolled nothing, which the stall looks like`() =
         runTest {
-            val userId = UUID.randomUUID()
             val session = mockk<OnGoingInteractiveFlowSession> {
-                every { this@mockk.userId } returns userId
+                every { this@mockk.userId } returns this@MfaChallengeInteractiveFlowStepHandlerTest.userId
                 every { mfaPassedDate } returns null
             }
             coEvery { totpManager.findEnrolledMethodTypes(userId) } returns emptyList()

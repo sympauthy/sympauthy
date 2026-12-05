@@ -17,13 +17,13 @@ import com.sympauthy.business.collection.manager.MfaEnrollmentCollectionManager
 import com.sympauthy.business.collection.model.Page
 import com.sympauthy.business.collection.model.PageParams
 import com.sympauthy.business.exception.BusinessException
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
-import com.sympauthy.business.flow.step.mfaenrollment.manager.InteractiveFlowSessionMfaEnrollmentManager
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.InteractiveFlowStepResult
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.type.mfaenrollment.manager.MfaEnrollmentInteractiveFlowTypeManager
+import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
 import com.sympauthy.business.mfa.manager.TotpManager
 import com.sympauthy.business.mfa.model.TotpEnrollment
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
@@ -77,7 +77,7 @@ class AdminUserMfaControllerTest {
     lateinit var capabilitiesMapper: AdminCollectionCapabilitiesResourceMapper
 
     @MockK
-    lateinit var mfaEnrollmentManager: InteractiveFlowSessionMfaEnrollmentManager
+    lateinit var mfaEnrollmentManager: MfaEnrollmentInteractiveFlowTypeManager
 
     @MockK
     lateinit var engine: InteractiveFlowEngine
