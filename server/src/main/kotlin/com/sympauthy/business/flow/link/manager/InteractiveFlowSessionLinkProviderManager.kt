@@ -8,6 +8,7 @@ import com.sympauthy.business.flow.model.AuthorizationFlow
 import com.sympauthy.business.flow.model.ConfirmActionType
 import com.sympauthy.business.flow.model.InteractiveFlowHandBack
 import com.sympauthy.business.flow.model.InteractiveFlowPurpose
+import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.InteractiveFlowRedirectType
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowSessionLinkProvider
@@ -25,10 +26,10 @@ import java.net.URI
 /**
  * Manager owning the [InteractiveFlowPurpose.LINK_PROVIDER] purpose end to end. It provides methods to:
  * - fetch / store the link intent (the target provider) attached to a session.
- * - start a standalone [InteractiveFlowPurpose.LINK_PROVIDER] session for an already-identified user
- *   (client- or admin-initiated provider linking).
- * - put a provider link in front of the authorization of a session whose provider sign-in collided with an
- *   existing account.
+ * - start an [InteractiveFlowType.LINK_PROVIDER] session for an already-identified user (client- or
+ *   admin-initiated provider linking).
+ * - put a provider link in front of every purpose of a session whose provider sign-in collided with an existing
+ *   account.
  *
  * The fetch / store methods are deliberately thin (repository + mapper only) so the purpose handler can inject
  * this manager without introducing a dependency cycle through the flow engine.
@@ -75,7 +76,7 @@ open class InteractiveFlowSessionLinkProviderManager(
     }
 
     /**
-     * Start a [InteractiveFlowPurpose.LINK_PROVIDER] session for the already-identified [userId] to link the
+     * Start a [InteractiveFlowType.LINK_PROVIDER] session for the already-identified [userId] to link the
      * provider [providerId] to their account, returning the end-user to [returnUri] however it ends (as a
      * [InteractiveFlowRedirectType.PLAIN] redirect, with the [returnState] the request carried), in a single
      * transaction.
@@ -124,12 +125,12 @@ open class InteractiveFlowSessionLinkProviderManager(
         // again inside this transaction rather than taken from a copy the caller may have read earlier.
         userManager.checkPromoted(user.id)
         val session = sessionManager.newSession(
+            flowType = InteractiveFlowType.LINK_PROVIDER,
             purposes = listOf(
                 InteractiveFlowPurpose.CONFIRM,
                 InteractiveFlowPurpose.REAUTHENTICATION,
                 InteractiveFlowPurpose.LINK_PROVIDER,
             ),
-            initiatingPurpose = InteractiveFlowPurpose.LINK_PROVIDER,
             initiatingClientId = initiatingClientId,
             flow = flow,
             handBack = InteractiveFlowHandBack(returnUri, InteractiveFlowRedirectType.PLAIN, returnState),
@@ -151,13 +152,12 @@ open class InteractiveFlowSessionLinkProviderManager(
      * [providerId] to the committed account [user] — an [InteractiveFlowPurpose.REAUTHENTICATION] proving [user],
      * then the [InteractiveFlowPurpose.LINK_PROVIDER] itself — and return the session as it now stands.
      *
-     * In front of every purpose, rather than of the initiating one, so that the re-authentication drives the
-     * session even where another gate already stands there, such as a password reset the end-user started and
+     * In front of every purpose, rather than of the sign-in or the sign-up, so that the re-authentication drives
+     * the session even where another gate already stands there, such as a password reset the end-user started and
      * left.
      *
      * The session's user is left unset: proving [user] is what sets it. A gate skipped or reordered therefore
-     * strands the end-user on the initiating purpose's sign-in rather than letting it run on an account nobody
-     * proved. The link is bound to [subject], since the end-user approved attaching the identity they signed in
+     * strands the end-user on the session's sign-in rather than letting it run on an account nobody proved. The link is bound to [subject], since the end-user approved attaching the identity they signed in
      * with and no other.
      *
      * [user] must be an account this server has finished creating, which is checked before anything is written,

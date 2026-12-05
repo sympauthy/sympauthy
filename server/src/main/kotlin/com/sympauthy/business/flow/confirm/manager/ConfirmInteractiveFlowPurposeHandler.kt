@@ -5,7 +5,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowPurpose
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.model.PurposeDebugInformation
+import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.platform.util.wireName
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
@@ -41,13 +41,13 @@ class ConfirmInteractiveFlowPurposeHandler(
      * `client_id` with no value would read as a record that is missing rather than as one that is there and
      * names nobody.
      */
-    override suspend fun debugInformation(session: InteractiveFlowSession): List<PurposeDebugInformation> {
+    override suspend fun debugInformation(session: InteractiveFlowSession): List<DebugInformation> {
         val confirm = confirmManager.fetchConfirmOrNull(session)
         return listOf(
-            PurposeDebugInformation.Text("action", confirm?.action?.wireName),
-            PurposeDebugInformation.Text("initiated_by", confirm?.initiatedBy?.wireName),
-            PurposeDebugInformation.Text("client_id", confirm?.clientId),
-            PurposeDebugInformation.Date("confirmed_at", confirm?.confirmedDate)
+            DebugInformation.Text("action", confirm?.action?.wireName),
+            DebugInformation.Text("initiated_by", confirm?.initiatedBy?.wireName),
+            DebugInformation.Text("client_id", confirm?.clientId),
+            DebugInformation.Date("confirmed_at", confirm?.confirmedDate)
         )
     }
 }

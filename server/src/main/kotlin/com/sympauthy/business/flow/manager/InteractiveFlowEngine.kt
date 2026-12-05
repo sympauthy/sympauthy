@@ -43,9 +43,9 @@ open class InteractiveFlowEngine(
      *
      * **[InteractiveFlowStep.Complete] is answered to the call that completes the session**, and that call is
      * the one handing the end-user back. A session that was already completed when passed here is a later
-     * request on it, and its initiating purpose decides what it gets: handed back again, or
-     * [InteractiveFlowStep.AlreadyCompleted] where that purpose
-     * [hands off once][InteractiveFlowPurposeHandler.handsOffOnce]. So a caller asks here once per request,
+     * request on it, and the flow it runs decides what it gets: handed back again, or
+     * [InteractiveFlowStep.AlreadyCompleted] where that flow
+     * [hands off once][InteractiveFlowTypeHandler.handsOffOnce]. So a caller asks here once per request,
      * after the work that may have moved the flow forward, and maps that answer.
      *
      * A failed session maps to [InteractiveFlowStep.Error] and a cancelled one to [InteractiveFlowStep.Cancel].
@@ -61,7 +61,7 @@ open class InteractiveFlowEngine(
     }
 
     private fun stepAfterCompletion(session: CompletedInteractiveFlowSession): InteractiveFlowStep {
-        return if (purposeRegistry.getForPurpose(session.initiatingPurpose).handsOffOnce) {
+        return if (purposeRegistry.getForFlowType(session.flowType).handsOffOnce) {
             InteractiveFlowStep.AlreadyCompleted
         } else {
             InteractiveFlowStep.Complete
@@ -159,17 +159,20 @@ open class InteractiveFlowEngine(
     }
 
     /**
-     * Every purpose has resolved and been marked complete: prepare each purpose's terminal effect, then commit
-     * the completion, or fail the session on a terminal effect that refused it.
+     * Every purpose has resolved and been marked complete: prepare each purpose's terminal effect, then the
+     * flow's, then commit the completion, or fail the session on a terminal effect that refused it.
      *
      * The effects are prepared before the completion transaction opens, for the reason
      * `docs/design/interactive-flow.md` gives, so a refusal comes before anything is written and the session
-     * is failed in a transaction of its own.
+     * is failed in a transaction of its own. The flow's comes last, both prepared and applied, so what completing
+     * does for whoever started the session is decided and written over every purpose's writes.
      */
     private suspend fun complete(session: OnGoingInteractiveFlowSession): InteractiveFlowStepResult {
+        val preparers = session.purposes.map { purposeRegistry.getForPurpose(it)::prepareTerminalEffect } +
+                purposeRegistry.getForFlowType(session.flowType)::prepareTerminalEffect
         val effects = mutableListOf<PreparedTerminalEffect.Apply>()
-        for (purpose in session.purposes) {
-            when (val effect = purposeRegistry.getForPurpose(purpose).prepareTerminalEffect(session)) {
+        for (prepare in preparers) {
+            when (val effect = prepare(session)) {
                 is PreparedTerminalEffect.Apply -> effects.add(effect)
                 PreparedTerminalEffect.None -> Unit
                 is PreparedTerminalEffect.Fail -> return InteractiveFlowStepResult(
@@ -190,7 +193,7 @@ open class InteractiveFlowEngine(
 
     /**
      * Promote whatever the session signed up, transition it to completed, and apply each of the [effects]
-     * prepared for its purposes in order — all in one transaction.
+     * prepared for its purposes and its flow in order — all in one transaction.
      *
      * The transaction is what makes "the account exists" and "the flow succeeded" the same fact. Without it,
      * a process dying between the two leaves rows owned by an account that will never be promoted — and the

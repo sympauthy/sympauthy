@@ -22,9 +22,10 @@ import com.sympauthy.business.claim.manager.ClaimManager
 import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionManager
 import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionPasswordManager
 import com.sympauthy.business.flow.model.InteractiveFlow
+import com.sympauthy.business.flow.model.InteractiveFlowPurpose
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.acceptsAnyUser
-import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
+import com.sympauthy.business.flow.model.establishingPurposeOrNull
 import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.password.model.NormalizedPassword
 import com.sympauthy.business.securitycontext.model.ObservedRequest
@@ -51,7 +52,6 @@ class SignUpController(
     @Inject private val passwordFlowManager: InteractiveAuthFlowSessionPasswordManager,
     @Inject private val passwordManager: PasswordManager,
     @Inject private val interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager,
-    @Inject private val oauth2Manager: InteractiveFlowSessionOAuth2Manager,
     @Inject private val stepUriMapper: InteractiveFlowStepUriMapper,
     @Inject private val collectedClaimUpdateMapper: CollectedClaimUpdateMapper,
     @Inject private val collectableClaimResourceMapper: CollectableClaimResourceMapper,
@@ -99,8 +99,9 @@ class SignUpController(
 
     /**
      * The sign-up step applies while the [session] may still take any account and sign-up is allowed for the
-     * audience of the client. When it does not apply, [OAuth2AuthorizeInteractiveFlowPurposeHandler] redirects an
-     * unauthenticated end-user with no invitation to the sign-in page.
+     * audience of the client, whether the session establishes its account by signing up or the end-user followed
+     * the link to this page from the sign-in step. When it does not apply, the end-user is redirected to the step
+     * the session stands on.
      */
     private suspend fun signUpApplies(
         session: OnGoingInteractiveFlowSession
@@ -128,7 +129,9 @@ class SignUpController(
                 passwordRules = passwordRuleMapper.toResources(passwordManager.getPasswordRules())
             )
         } else null
-        val signInRedirectUrl = if (oauth2Manager.fetchOAuth2(session).invitationId == null) {
+        // The page links back to the sign-in step it was reached from, where the session establishes its account
+        // by signing in rather than by the sign-up an invitation sends the end-user to.
+        val signInRedirectUrl = if (session.establishingPurposeOrNull == InteractiveFlowPurpose.SIGN_IN) {
             stepUriMapper.getSignInRedirectUri(session, flow).toString()
         } else null
         return SignUpFlowResource(

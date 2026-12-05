@@ -5,7 +5,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowSessionLinkProvider
 import com.sympauthy.business.flow.model.InteractiveFlowSessionProvider
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.model.PurposeDebugInformation
+import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.flow.provider.manager.InteractiveFlowSessionProviderManager
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import com.sympauthy.business.provider.model.ProviderUserInfo
@@ -103,9 +103,9 @@ class LinkProviderInteractiveFlowPurposeHandlerTest {
 
         assertEquals(
             listOf(
-                PurposeDebugInformation.Text("target_provider_id", "target-provider"),
-                PurposeDebugInformation.Text("target_subject", "subject"),
-                PurposeDebugInformation.Text("authorizing_provider_id", "target-provider")
+                DebugInformation.Text("target_provider_id", "target-provider"),
+                DebugInformation.Text("target_subject", "subject"),
+                DebugInformation.Text("authorizing_provider_id", "target-provider")
             ),
             handler.debugInformation(session)
         )

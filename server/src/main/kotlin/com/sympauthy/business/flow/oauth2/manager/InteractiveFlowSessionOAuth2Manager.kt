@@ -17,6 +17,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowPurpose
 import com.sympauthy.business.flow.model.InteractiveFlowRedirectType
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowSessionOAuth2
+import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode
 import com.sympauthy.business.scope.granting.model.GrantedBy
@@ -79,8 +80,12 @@ open class InteractiveFlowSessionOAuth2Manager(
         val now = LocalDateTime.now()
         // The client redirect URI is where every ending goes: the code on completion, the OAuth2 error otherwise.
         val session = sessionManager.newSession(
-            purposes = listOf(InteractiveFlowPurpose.OAUTH2_AUTHORIZE),
-            initiatingPurpose = InteractiveFlowPurpose.OAUTH2_AUTHORIZE,
+            flowType = InteractiveFlowType.OAUTH2_AUTHORIZE,
+            // An invitation is what sends the end-user to sign up rather than sign in.
+            purposes = listOf(
+                if (invitationId != null) InteractiveFlowPurpose.SIGN_UP else InteractiveFlowPurpose.SIGN_IN,
+                InteractiveFlowPurpose.CLAIMS
+            ),
             initiatingClientId = client?.id,
             uiLocales = uiLocales,
             flow = flow,
@@ -133,16 +138,11 @@ open class InteractiveFlowSessionOAuth2Manager(
      * Return the [InteractiveFlowSessionOAuth2] record attached to the [session], or null if the session
      * has no attached OAuth2 record.
      *
-     * Throws an internal [BusinessException] if the [session]'s purpose is not [InteractiveFlowPurpose.OAUTH2_AUTHORIZE]
+     * Throws an internal [BusinessException] if the [session] does not run [InteractiveFlowType.OAUTH2_AUTHORIZE]
      * — asking for the OAuth2 request record of a non-OAuth2 session is a programming error.
      */
     suspend fun fetchOAuth2OrNull(session: InteractiveFlowSession): InteractiveFlowSessionOAuth2? {
-        if (session.initiatingPurpose != InteractiveFlowPurpose.OAUTH2_AUTHORIZE) {
-            throw internalBusinessExceptionOf(
-                "auth.interactive_flow_session.oauth2.wrong_type",
-                "type" to session.initiatingPurpose.name
-            )
-        }
+        checkAuthorization(session)
         return oauth2Repository.findBySessionId(session.id)
             ?.let(oauth2Mapper::toInteractiveFlowSessionOAuth2)
     }
@@ -189,7 +189,7 @@ open class InteractiveFlowSessionOAuth2Manager(
      * the later proof is the one a token answers for, and the grant is tied to the password it proved.
      *
      * Throws an internal [BusinessException] where the [session] serves no authorization, as every
-     * reader of this record does — a purpose issuing no token has no authentication time to state — and
+     * reader of this record does — a flow issuing no token has no authentication time to state — and
      * where the write moved no row. The second is why it does not answer best-effort the way the place a
      * credential was proven at does: a lost stamp here ships an authorization whose every token states
      * no `auth_time`, which a resource server reads as a token issued before the claim existed.
@@ -216,11 +216,11 @@ open class InteractiveFlowSessionOAuth2Manager(
         checkUpdated(session, oauth2Repository.updatePasswordId(sessionId = session.id, passwordId = passwordId))
     }
 
-    private fun checkAuthorization(session: OnGoingInteractiveFlowSession) {
-        if (session.initiatingPurpose != InteractiveFlowPurpose.OAUTH2_AUTHORIZE) {
+    private fun checkAuthorization(session: InteractiveFlowSession) {
+        if (session.flowType != InteractiveFlowType.OAUTH2_AUTHORIZE) {
             throw internalBusinessExceptionOf(
                 "auth.interactive_flow_session.oauth2.wrong_type",
-                "type" to session.initiatingPurpose.name
+                "type" to session.flowType.name
             )
         }
     }

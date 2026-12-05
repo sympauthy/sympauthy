@@ -7,20 +7,21 @@ import com.sympauthy.business.flow.model.VerifiedCredential
 import com.sympauthy.business.securitycontext.model.ObservedRequest
 
 /**
- * What a credential the end-user verified does to an interactive flow session under one [purpose], and which
- * provider that purpose lets the session be sent to.
+ * What a credential the end-user verified does to an interactive flow session under the [purposes] it serves, and
+ * which provider those purposes let the session be sent to.
  *
- * It sits beside the purpose's [InteractiveFlowPurposeHandler] and is resolved by purpose through
- * [InteractiveFlowPurposeRegistry], as the handler is, but it is not the handler: the handler only reads the
- * session, and this writes. [InteractiveFlowCredentialDispatcher] picks which purpose applies a credential; why
- * the two are apart is `docs/design/interactive-flow.md`.
+ * It sits beside the handlers of its purposes and is resolved by purpose through [InteractiveFlowPurposeRegistry],
+ * as a handler is, but it is not a handler: a handler only reads the session, and this writes.
+ * [InteractiveFlowCredentialDispatcher] picks which purpose applies a credential; why the two are apart is
+ * `docs/design/interactive-flow.md`.
  */
 interface InteractiveFlowCredentialApplier {
 
     /**
-     * The purpose this component applies credentials under.
+     * The purposes this component applies credentials under, each served by no other component: several where they
+     * apply a credential alike and differ only in the step they present.
      */
-    val purpose: InteractiveFlowPurpose
+    val purposes: Set<InteractiveFlowPurpose>
 
     /**
      * Throw a recoverable business exception unless this purpose lets [session] be sent to authorize with the

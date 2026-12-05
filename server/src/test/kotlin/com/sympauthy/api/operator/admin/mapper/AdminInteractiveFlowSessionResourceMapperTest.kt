@@ -7,7 +7,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowPurpose
 import com.sympauthy.business.flow.model.InteractiveFlowPurposeProgress
 import com.sympauthy.business.flow.model.InteractiveFlowPurposeStatus
 import com.sympauthy.business.flow.model.InteractiveFlowSessionStatus
-import com.sympauthy.business.flow.model.PurposeDebugInformation
+import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.config.model.EnabledFeaturesConfig
 import com.sympauthy.exception.mapper.LocalizedErrorMapper
 import com.sympauthy.platform.util.DEFAULT_LOCALE
@@ -179,11 +179,11 @@ class AdminInteractiveFlowSessionResourceMapperTest {
             purpose = InteractiveFlowPurpose.OAUTH2_AUTHORIZE,
             status = InteractiveFlowPurposeStatus.CURRENT,
             debugInformation = listOf(
-                PurposeDebugInformation.Text("client_id", "web-app"),
-                PurposeDebugInformation.TextList("requested_scopes", listOf("openid", "profile")),
-                PurposeDebugInformation.Date("consented_at", consentedAt),
-                PurposeDebugInformation.Presence("state", true),
-                PurposeDebugInformation.Text("invitation_id", null)
+                DebugInformation.Text("client_id", "web-app"),
+                DebugInformation.TextList("requested_scopes", listOf("openid", "profile")),
+                DebugInformation.Date("consented_at", consentedAt),
+                DebugInformation.Presence("state", true),
+                DebugInformation.Text("invitation_id", null)
             )
         )
 

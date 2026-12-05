@@ -22,18 +22,19 @@ data class AdminInteractiveFlowSessionSummaryResource(
     @get:JsonProperty("status")
     val status: String,
     @get:Schema(
-        description = "Purpose the interactive flow session was started for, as the `purpose` criterion of " +
-                "this collection takes it.",
+        description = "Flow the interactive flow session runs, decided when it started, as the `flow_type` " +
+                "criterion of this collection takes it.",
         allowableValues = ["oauth2_authorize", "mfa_enrollment", "link_provider"]
     )
-    @get:JsonProperty("initiating_purpose")
-    val initiatingPurpose: String,
+    @get:JsonProperty("flow_type")
+    val flowType: String,
     @get:Schema(
-        description = "Purpose the end-user is at. Absent when the session completed, failed or was " +
-                "cancelled, when every purpose is completed, and when it cannot be determined.",
+        description = "Purpose the end-user is at, as the `purpose` criterion of this collection takes it. Absent " +
+                "when the session completed, failed or was cancelled, when every purpose is completed, and when " +
+                "it cannot be determined.",
         allowableValues = [
-            "confirm", "oauth2_authorize", "mfa_enrollment", "mfa_challenge", "reauthentication", "link_provider",
-            "password_reset"
+            "confirm", "sign_in", "sign_up", "claims", "mfa_enrollment", "mfa_challenge", "reauthentication",
+            "link_provider", "password_reset"
         ]
     )
     @get:JsonProperty("current_purpose")

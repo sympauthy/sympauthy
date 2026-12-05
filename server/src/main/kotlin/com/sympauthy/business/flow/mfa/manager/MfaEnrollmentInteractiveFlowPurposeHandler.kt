@@ -5,7 +5,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowPurpose
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.model.PurposeDebugInformation
+import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.flow.model.mfaPassedDateOrNull
 import com.sympauthy.business.flow.model.userIdOrNull
 import com.sympauthy.business.mfa.manager.TotpManager
@@ -51,13 +51,13 @@ class MfaEnrollmentInteractiveFlowPurposeHandler(
      * enrolled none answers an empty list instead: those are different facts, and this purpose stalls on the
      * second of them.
      */
-    override suspend fun debugInformation(session: InteractiveFlowSession): List<PurposeDebugInformation> {
+    override suspend fun debugInformation(session: InteractiveFlowSession): List<DebugInformation> {
         val enrolled = session.userIdOrNull?.let { userId ->
             totpManager.findEnrolledMethodTypes(userId).map { it.wireName }
         }
         return listOf(
-            PurposeDebugInformation.TextList("enrolled_methods", enrolled),
-            PurposeDebugInformation.Date("mfa_passed_at", session.mfaPassedDateOrNull)
+            DebugInformation.TextList("enrolled_methods", enrolled),
+            DebugInformation.Date("mfa_passed_at", session.mfaPassedDateOrNull)
         )
     }
 }

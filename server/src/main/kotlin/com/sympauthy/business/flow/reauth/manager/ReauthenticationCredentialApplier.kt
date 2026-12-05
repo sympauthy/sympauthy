@@ -25,7 +25,7 @@ class ReauthenticationCredentialApplier(
     @Inject private val providerClaimsManager: ProviderClaimsManager
 ) : InteractiveFlowCredentialApplier {
 
-    override val purpose = InteractiveFlowPurpose.REAUTHENTICATION
+    override val purposes = setOf(InteractiveFlowPurpose.REAUTHENTICATION)
 
     /**
      * Only a provider already linked to the account the gate names may be used, so only the account's own

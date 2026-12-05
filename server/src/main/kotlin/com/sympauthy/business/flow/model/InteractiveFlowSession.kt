@@ -19,23 +19,22 @@ sealed class InteractiveFlowSession(
 
     /**
      * The ordered list of purposes this session serves, which the engine drives in order and which grows
-     * while the session runs; every one must resolve before the session completes. Its first entry is not
-     * the initiating one where a gate stands in front — [initiatingPurpose] is. See
+     * while the session runs; every one must resolve before the session completes. See
      * `docs/design/interactive-flow.md`.
      */
     val purposes: List<InteractiveFlowPurpose>,
 
     /**
-     * The purpose that initiated the session and owns its terminal handoff.
+     * The flow this session runs, which owns its terminal handoff.
      *
-     * Set once when the session is created — the starter names the purpose it creates the session for — and
-     * stored rather than derived from [purposes]; see `docs/design/interactive-flow.md`.
+     * Set once when the session is created — the starter names the flow it creates the session for — and
+     * never updated; see `docs/design/interactive-flow.md`.
      */
-    val initiatingPurpose: InteractiveFlowPurpose,
+    val flowType: InteractiveFlowType,
 
     /**
      * The identifier of the client that initiated the session, or null where an administrator initiated it
-     * and where the initiating purpose has no client at all.
+     * and where the flow has no client at all.
      *
      * Set once when the session is created, in the same transaction as the attached record it duplicates
      * ([InteractiveFlowSessionOAuth2] for an authorization, [InteractiveFlowSessionConfirm] for a gated one),
@@ -57,7 +56,7 @@ sealed class InteractiveFlowSession(
     val uiLocales: List<String>,
 
     /**
-     * The identifier of the interactive flow the user is going through.
+     * The identifier of the configured interactive flow serving the pages of the session, whatever flow it runs.
      * null for non-interactive flows.
      */
     val flowId: String?,
@@ -85,7 +84,7 @@ sealed class InteractiveFlowSession(
 class OnGoingInteractiveFlowSession(
     id: UUID,
     purposes: List<InteractiveFlowPurpose>,
-    initiatingPurpose: InteractiveFlowPurpose,
+    flowType: InteractiveFlowType,
     initiatingClientId: String?,
     uiLocales: List<String>,
     flowId: String?,
@@ -137,7 +136,7 @@ class OnGoingInteractiveFlowSession(
 ) : InteractiveFlowSession(
     id = id,
     purposes = purposes,
-    initiatingPurpose = initiatingPurpose,
+    flowType = flowType,
     initiatingClientId = initiatingClientId,
     uiLocales = uiLocales,
     flowId = flowId,
@@ -159,7 +158,7 @@ class OnGoingInteractiveFlowSession(
     ) = OnGoingInteractiveFlowSession(
         id = this.id,
         purposes = purposes ?: this.purposes,
-        initiatingPurpose = this.initiatingPurpose,
+        flowType = this.flowType,
         initiatingClientId = this.initiatingClientId,
         uiLocales = this.uiLocales,
         flowId = this.flowId,
@@ -184,7 +183,7 @@ class OnGoingInteractiveFlowSession(
 class CompletedInteractiveFlowSession(
     id: UUID,
     purposes: List<InteractiveFlowPurpose>,
-    initiatingPurpose: InteractiveFlowPurpose,
+    flowType: InteractiveFlowType,
     initiatingClientId: String?,
     uiLocales: List<String>,
     flowId: String?,
@@ -226,7 +225,7 @@ class CompletedInteractiveFlowSession(
 ) : InteractiveFlowSession(
     id = id,
     purposes = purposes,
-    initiatingPurpose = initiatingPurpose,
+    flowType = flowType,
     initiatingClientId = initiatingClientId,
     uiLocales = uiLocales,
     flowId = flowId,
@@ -240,7 +239,7 @@ class CompletedInteractiveFlowSession(
 class FailedInteractiveFlowSession(
     id: UUID,
     purposes: List<InteractiveFlowPurpose>,
-    initiatingPurpose: InteractiveFlowPurpose,
+    flowType: InteractiveFlowType,
     initiatingClientId: String?,
     uiLocales: List<String>,
     flowId: String?,
@@ -281,7 +280,7 @@ class FailedInteractiveFlowSession(
 ) : InteractiveFlowSession(
     id = id,
     purposes = purposes,
-    initiatingPurpose = initiatingPurpose,
+    flowType = flowType,
     initiatingClientId = initiatingClientId,
     uiLocales = uiLocales,
     flowId = flowId,
@@ -309,7 +308,7 @@ fun interactiveFlowSessionExpiredExceptionOf(expirationDate: LocalDateTime) = bu
 
 /**
  * What the end-user is told of a session answered [InteractiveFlowStep.AlreadyCompleted]: it completed, and the
- * hand-off its initiator gives once went to the request that completed it.
+ * hand-off its flow gives once went to the request that completed it.
  *
  * **Nothing throws this either.** The session did not fail, and nothing on its row says what the person
  * reaching it again should read, so it is synthesised where that answer is rendered.
@@ -359,7 +358,7 @@ fun interactiveFlowSessionConcurrentModificationExceptionOf(session: Interactive
 class CancelledInteractiveFlowSession(
     id: UUID,
     purposes: List<InteractiveFlowPurpose>,
-    initiatingPurpose: InteractiveFlowPurpose,
+    flowType: InteractiveFlowType,
     initiatingClientId: String?,
     uiLocales: List<String>,
     flowId: String?,
@@ -380,7 +379,7 @@ class CancelledInteractiveFlowSession(
 ) : InteractiveFlowSession(
     id = id,
     purposes = purposes,
-    initiatingPurpose = initiatingPurpose,
+    flowType = flowType,
     initiatingClientId = initiatingClientId,
     uiLocales = uiLocales,
     flowId = flowId,
@@ -440,3 +439,13 @@ val InteractiveFlowSession.mfaPassedDateOrNull: LocalDateTime?
  */
 val OnGoingInteractiveFlowSession.acceptsAnyUser: Boolean
     get() = userId == null && InteractiveFlowPurpose.REAUTHENTICATION !in purposes
+
+/**
+ * The purpose this session carries to establish its account — [InteractiveFlowPurpose.SIGN_IN] or
+ * [InteractiveFlowPurpose.SIGN_UP] — or null where it carries neither, the account being the one it started for.
+ *
+ * It is the purpose a credential the end-user verified is applied under while the session [acceptsAnyUser], and the
+ * one a password reset is put in front of; see `docs/design/interactive-flow.md`.
+ */
+val InteractiveFlowSession.establishingPurposeOrNull: InteractiveFlowPurpose?
+    get() = purposes.firstOrNull { it == InteractiveFlowPurpose.SIGN_IN || it == InteractiveFlowPurpose.SIGN_UP }

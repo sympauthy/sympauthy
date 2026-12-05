@@ -20,6 +20,7 @@ import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.flow.auth.manager.InteractiveAuthFlowSessionClaimValidationManager
+import com.sympauthy.business.flow.mfa.manager.InteractiveFlowSessionMfaManager
 import com.sympauthy.business.securitycontext.model.ObservedRequest
 import com.sympauthy.business.validationcode.manager.ValidationCodeManager
 import com.sympauthy.business.validationcode.model.ValidationCodeMedia
@@ -45,6 +46,7 @@ import jakarta.inject.Inject
 @Controller("$FLOW_SURFACE/claims/validation")
 class ClaimsValidationController(
     @Inject private val claimValidationManager: InteractiveAuthFlowSessionClaimValidationManager,
+    @Inject private val mfaManager: InteractiveFlowSessionMfaManager,
     @Inject private val validationCodeManager: ValidationCodeManager,
     @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil,
     @Inject private val resourceMapper: ClaimsValidationFlowResultResourceMapper,
@@ -57,8 +59,8 @@ class ClaimsValidationController(
             "sent again; `POST /api/v1/flow/claims/validation/resend` sends a new one. A value written since " +
             "the last code is sent one at once if that code has reached its `resend_date` or expired, and " +
             "otherwise answered with that code, for the resend to send one to the new value. When no claim " +
-            "is left to validate through `media`, the response carries only `redirect_url`. " +
-            FLOW_FAILURE_DESCRIPTION,
+            "is left to validate through `media`, and while the end-user has yet to pass MFA, the response " +
+            "carries only `redirect_url`. " + FLOW_FAILURE_DESCRIPTION,
         responses = [
             ApiResponse(
                 responseCode = "200",
@@ -87,6 +89,9 @@ class ClaimsValidationController(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
             run = { session, _, user ->
+                // A code is sent to a value the user holds, so none is before the second factor that user calls for
+                // is passed.
+                if (mfaManager.isMfaPending(session)) return@fetchOnGoingSessionWithUserThenRunAndRedirect null
                 claimValidationManager.getOrSendValidationCode(
                     session = session,
                     user = user,
@@ -111,6 +116,7 @@ class ClaimsValidationController(
 
     @Operation(
         description = "Validate the claims a validation code was sent for, with the code the end-user entered. " +
+            "Nothing is validated, and the code is not checked, while the end-user has yet to pass MFA. " +
             FLOW_FAILURE_DESCRIPTION,
         responses = [
             ApiResponse(
@@ -143,6 +149,7 @@ class ClaimsValidationController(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
             update = { session, _, user ->
+                if (mfaManager.isMfaPending(session)) return@fetchOnGoingSessionWithUserThenUpdateAndRedirect session
                 claimValidationManager.validateClaimsByCode(
                     session = session,
                     user = user,
@@ -159,7 +166,8 @@ class ClaimsValidationController(
             "sent through it earlier in this interactive flow session is still accepted until it expires, " +
             "while the claim holds the value it was sent to. Nothing is sent, and `resent` is " +
             "`false`, when no code was sent through it yet, when the earlier code has neither expired nor " +
-            "reached its `resend_date`, or when no claim is left to validate through it.",
+            "reached its `resend_date`, when no claim is left to validate through it, or while the end-user has " +
+            "yet to pass MFA.",
         responses = [
             ApiResponse(
                 responseCode = "200",
@@ -188,6 +196,13 @@ class ClaimsValidationController(
             observedRequest = observedRequest,
             run = { session, _, user ->
                 val media = toMedia(inputResource.media)
+                if (mfaManager.isMfaPending(session)) {
+                    return@fetchOnGoingSessionWithUserThenRun resourceMapper.toResendResultResource(
+                        media = media,
+                        resent = false,
+                        newValidationCode = null,
+                    )
+                }
 
                 val result = claimValidationManager.resendValidationCode(
                     session = session,

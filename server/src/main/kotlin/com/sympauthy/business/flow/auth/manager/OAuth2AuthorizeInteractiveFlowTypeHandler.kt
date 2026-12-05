@@ -3,35 +3,26 @@ package com.sympauthy.business.flow.auth.manager
 import com.sympauthy.business.audience.model.Audience
 import com.sympauthy.business.authorization.manager.AuthorizationCodeManager
 import com.sympauthy.business.claim.manager.CollectedClaimManager
-import com.sympauthy.business.claim.manager.ConsentAwareClaimManager
-import com.sympauthy.business.claim.manager.ConsentAwareCollectedClaimManager
 import com.sympauthy.business.consent.manager.ConsentManager
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.exception.internalBusinessExceptionOf
-import com.sympauthy.business.flow.auth.model.OAuth2AuthorizeInteractiveFlowStatus
-import com.sympauthy.business.flow.manager.InteractiveFlowPurposeHandler
-import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
-import com.sympauthy.business.flow.model.InteractiveFlowPurpose
+import com.sympauthy.business.flow.manager.InteractiveFlowTypeHandler
+import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowSessionOAuth2
-import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.PreparedTerminalEffect
-import com.sympauthy.business.flow.model.PurposeDebugInformation
-import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.grant.manager.GrantManager
 import com.sympauthy.business.invitation.manager.InvitationManager
-import com.sympauthy.business.mfa.manager.TotpManager
 import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.scope.granting.manager.UserGrantScopesResult
 import com.sympauthy.business.scope.granting.manager.UserScopeGrantingManager
 import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.business.user.model.User
-import com.sympauthy.business.validationcode.model.ValidationCodeReason
 import com.sympauthy.config.model.FeaturesConfig
-import com.sympauthy.config.model.MfaConfig
 import com.sympauthy.config.model.orThrow
 import com.sympauthy.platform.util.wireName
 import jakarta.inject.Inject
@@ -39,37 +30,28 @@ import jakarta.inject.Singleton
 import java.util.UUID
 
 /**
- * [InteractiveFlowPurposeHandler] for the OAuth2 / OpenID Connect authorization flow initiated at
+ * [InteractiveFlowTypeHandler] for the OAuth2 / OpenID Connect authorization a client asked for at
  * `/api/oauth2/authorize`.
  *
- * Owns the step logic (which page the end-user must go through next, expressed as an abstract
- * [InteractiveFlowStep]), the MFA purpose it requires before the flow can complete, and the completion effect
- * (grant the requested scopes, record the consent and generate the authorization code — or fail when no scope
- * can be granted and the client may not be accessed without one). Producing the concrete redirect URL from a
- * [InteractiveFlowStep] is left to the API boundary; every session mutation is left to the engine.
+ * Owns what completing the authorization does for the client — grant the requested scopes, record the consent
+ * and issue the authorization code, or fail when no scope can be granted and the client may not be accessed without
+ * one — and that the code is handed out once. What the end-user goes through for it is the session's purposes'.
  */
 @Singleton
-class OAuth2AuthorizeInteractiveFlowPurposeHandler(
+class OAuth2AuthorizeInteractiveFlowTypeHandler(
     @Inject private val oauth2Manager: InteractiveFlowSessionOAuth2Manager,
-    @Inject private val sessionManager: InteractiveFlowSessionManager,
     @Inject private val collectedClaimManager: CollectedClaimManager,
-    @Inject private val consentAwareClaimManager: ConsentAwareClaimManager,
-    @Inject private val consentAwareCollectedClaimManager: ConsentAwareCollectedClaimManager,
-    @Inject private val interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager,
-    @Inject private val claimValidationManager: InteractiveAuthFlowSessionClaimValidationManager,
     @Inject private val scopeGrantingManager: UserScopeGrantingManager,
     @Inject private val consentManager: ConsentManager,
     @Inject private val invitationManager: InvitationManager,
     @Inject private val authorizationCodeManager: AuthorizationCodeManager,
     @Inject private val grantManager: GrantManager,
-    @Inject private val uncheckedMfaConfig: MfaConfig,
-    @Inject private val totpManager: TotpManager,
     @Inject private val userManager: UserManager,
     @Inject private val passwordManager: PasswordManager,
     @Inject private val uncheckedFeaturesConfig: FeaturesConfig,
-) : InteractiveFlowPurposeHandler {
+) : InteractiveFlowTypeHandler {
 
-    override val purpose = InteractiveFlowPurpose.OAUTH2_AUTHORIZE
+    override val flowType = InteractiveFlowType.OAUTH2_AUTHORIZE
 
     /**
      * The hand-off carries the authorization code, which goes to the request that completed the session and
@@ -77,23 +59,6 @@ class OAuth2AuthorizeInteractiveFlowPurposeHandler(
      * outlives the flow and travels in URLs, and send the client a code it may have already exchanged.
      */
     override val handsOffOnce = true
-
-    override suspend fun nextStepOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStep? {
-        // Fetch the OAuth2 record once and thread it into the status computation and the sign-in/up branch.
-        val oauth2 = oauth2Manager.fetchOAuth2(session)
-        val status = computeStatus(session, oauth2)
-        return when {
-            status.missingUser ->
-                if (oauth2.invitationId != null) InteractiveFlowStep.SignUp else SIGN_IN_ANY_ACCOUNT
-
-            status.missingRequiredClaims || status.awaitingProposedClaims -> InteractiveFlowStep.CollectClaims
-
-            status.missingMediaForClaimValidation.isNotEmpty() ->
-                InteractiveFlowStep.ValidateClaims(status.missingMediaForClaimValidation.first())
-
-            else -> null
-        }
-    }
 
     /**
      * The client's request as it stands, the consent and grant decisions taken on it, and whether each of the
@@ -104,23 +69,23 @@ class OAuth2AuthorizeInteractiveFlowPurposeHandler(
      * is never stored here — and is reported beside its method because a 43-character string tells an operator
      * nothing they can act on. The authorization code is never read here.
      */
-    override suspend fun debugInformation(session: InteractiveFlowSession): List<PurposeDebugInformation> {
+    override suspend fun debugInformation(session: InteractiveFlowSession): List<DebugInformation> {
         val oauth2 = readOAuth2OrNull(session)
         return listOf(
-            PurposeDebugInformation.Text("client_id", oauth2?.clientId),
-            PurposeDebugInformation.Text("redirect_uri", oauth2?.redirectUri),
-            PurposeDebugInformation.TextList("requested_scopes", oauth2?.requestedScopes),
-            PurposeDebugInformation.TextList("consented_scopes", oauth2?.consentedScopes),
-            PurposeDebugInformation.Date("consented_at", oauth2?.consentedAt),
-            PurposeDebugInformation.Text("consented_by", oauth2?.consentedBy?.wireName),
-            PurposeDebugInformation.TextList("granted_scopes", oauth2?.grantedScopes),
-            PurposeDebugInformation.Date("granted_at", oauth2?.grantedAt),
-            PurposeDebugInformation.Text("granted_by", oauth2?.grantedBy?.wireName),
-            PurposeDebugInformation.Text("invitation_id", oauth2?.invitationId?.toString()),
-            PurposeDebugInformation.Presence("state", oauth2?.let { it.state != null }),
-            PurposeDebugInformation.Presence("nonce", oauth2?.let { it.nonce != null }),
-            PurposeDebugInformation.Presence("code_challenge", oauth2?.let { it.codeChallenge != null }),
-            PurposeDebugInformation.Text("code_challenge_method", oauth2?.codeChallengeMethod?.value)
+            DebugInformation.Text("client_id", oauth2?.clientId),
+            DebugInformation.Text("redirect_uri", oauth2?.redirectUri),
+            DebugInformation.TextList("requested_scopes", oauth2?.requestedScopes),
+            DebugInformation.TextList("consented_scopes", oauth2?.consentedScopes),
+            DebugInformation.Date("consented_at", oauth2?.consentedAt),
+            DebugInformation.Text("consented_by", oauth2?.consentedBy?.wireName),
+            DebugInformation.TextList("granted_scopes", oauth2?.grantedScopes),
+            DebugInformation.Date("granted_at", oauth2?.grantedAt),
+            DebugInformation.Text("granted_by", oauth2?.grantedBy?.wireName),
+            DebugInformation.Text("invitation_id", oauth2?.invitationId?.toString()),
+            DebugInformation.Presence("state", oauth2?.let { it.state != null }),
+            DebugInformation.Presence("nonce", oauth2?.let { it.nonce != null }),
+            DebugInformation.Presence("code_challenge", oauth2?.let { it.codeChallenge != null }),
+            DebugInformation.Text("code_challenge_method", oauth2?.codeChallengeMethod?.value)
         )
     }
 
@@ -129,7 +94,7 @@ class OAuth2AuthorizeInteractiveFlowPurposeHandler(
      * back.
      *
      * Two shapes reach here that the flow itself never asks about, and both answer null rather than throwing.
-     * A session another purpose started has no such record, and the fetch refuses to go looking for one. A
+     * A session running another flow has no such record, and the fetch refuses to go looking for one. A
      * request that failed validation has a record whose client and redirect URI were never known — the row is
      * written anyway, so the session can carry the error that explains itself — and
      * [InteractiveFlowSessionOAuth2] admits neither as null, so reading it back is an internal failure. That
@@ -137,106 +102,12 @@ class OAuth2AuthorizeInteractiveFlowPurposeHandler(
      * wrong is on the session's own error keys, which is where they would look for it.
      */
     private suspend fun readOAuth2OrNull(session: InteractiveFlowSession): InteractiveFlowSessionOAuth2? {
-        if (session.initiatingPurpose != InteractiveFlowPurpose.OAUTH2_AUTHORIZE) return null
+        if (session.flowType != InteractiveFlowType.OAUTH2_AUTHORIZE) return null
         return try {
             oauth2Manager.fetchOAuth2OrNull(session)
         } catch (_: BusinessException) {
             null
         }
-    }
-
-    /**
-     * The MFA purpose this OAuth2 session must go through before it can complete, so MFA runs as the final gate
-     * before the authorization code is issued. Empty once an MFA purpose is already present.
-     */
-    override suspend fun followUpPurposes(session: OnGoingInteractiveFlowSession): List<InteractiveFlowPurpose> {
-        val hasMfaPurpose = session.purposes.any {
-            it == InteractiveFlowPurpose.MFA_ENROLLMENT || it == InteractiveFlowPurpose.MFA_CHALLENGE
-        }
-        if (hasMfaPurpose) return emptyList()
-        return listOfNotNull(requiredMfaPurpose(session))
-    }
-
-    /**
-     * Return the MFA purpose this OAuth2 session must go through before it can complete, or null when no MFA
-     * step is required. Evaluated only when MFA is enabled (TOTP configured):
-     * - the user is already enrolled -> [InteractiveFlowPurpose.MFA_CHALLENGE] (takes precedence over required)
-     * - the user signed up during this session -> [InteractiveFlowPurpose.MFA_ENROLLMENT] (skippable iff MFA
-     *   is not required)
-     * - MFA is required and the user is not enrolled -> [InteractiveFlowPurpose.MFA_ENROLLMENT] (forced)
-     * - otherwise (sign-in, not enrolled, not required) -> null
-     */
-    internal suspend fun requiredMfaPurpose(session: OnGoingInteractiveFlowSession): InteractiveFlowPurpose? {
-        val mfaConfig = uncheckedMfaConfig.orThrow()
-        if (!mfaConfig.enabled) return null
-        session.userId ?: return null
-        val enrolled = totpManager.isEnrolled(sessionManager.getUser(session))
-        return when {
-            enrolled -> InteractiveFlowPurpose.MFA_CHALLENGE
-            session.signedUp -> InteractiveFlowPurpose.MFA_ENROLLMENT
-            mfaConfig.required -> InteractiveFlowPurpose.MFA_ENROLLMENT
-            else -> null
-        }
-    }
-
-    /**
-     * Compute the flow progress of the ongoing [session] from the collected claims and consent.
-     *
-     * Takes the already-fetched [oauth2] record (rather than re-fetching it) so the caller loads it once.
-     * MFA is not part of this status: it is a separate purpose the OAuth2 purpose requires once its own steps
-     * are done.
-     *
-     * Everything about the claims is the audience's, resolved from the client [oauth2] names: what is required,
-     * what is read back as collected, and what is left needing a validation code. A claim restricted to another
-     * audience neither holds up a flow that did not start from it nor is asked to be confirmed by one. They
-     * are read once, through [ConsentAwareCollectedClaimManager.findByUserIdAndCollectedInFlow], which
-     * answers for both steps the flow collects at — so the required set and the validation reasons are drawn
-     * from one list rather than each assembling its own.
-     *
-     * A claim the session's invitation proposes is awaited until the person answers it on the claims step, with
-     * a value or without one: the invitation does not write a proposed value, so a step skipped would drop it
-     * unseen.
-     */
-    internal suspend fun computeStatus(
-        session: OnGoingInteractiveFlowSession,
-        oauth2: InteractiveFlowSessionOAuth2
-    ): OAuth2AuthorizeInteractiveFlowStatus {
-        // Nothing below this is answerable without a user, and a flow missing one is sent to sign in whatever
-        // the rest would have said — so the claims are neither read nor the client resolved for it.
-        val userId = session.userId ?: return OAuth2AuthorizeInteractiveFlowStatus(missingUser = true)
-
-        val consentedScopes = oauth2.consentedScopes ?: emptyList()
-        val client = oauth2Manager.getClient(oauth2)
-        val audience = client.audience
-        val collectedClaims = consentAwareCollectedClaimManager.findByUserIdAndCollectedInFlow(
-            userId = userId,
-            client = client,
-            consentedScopes = consentedScopes
-        )
-        val missingRequiredClaims = !consentAwareCollectedClaimManager
-            .areAllIdentifierAndRequiredClaimsCollectedInFlow(collectedClaims, client, consentedScopes)
-        val missingMediaForClaimValidation = claimValidationManager.getReasonsToSendValidationCode(
-            audience = audience,
-            collectedClaims = collectedClaims
-        )
-            .map(ValidationCodeReason::media)
-            .distinct()
-        // Most authorizations carry no invitation, and they are spared evaluating the flow's door of every claim.
-        val awaitingProposedClaims = oauth2.invitationId != null && interactiveAuthFlowSessionManager
-            .listInvitationClaims(
-                session = session,
-                oauth2 = oauth2,
-                claims = consentAwareClaimManager.listClaimsCollectedInFlowWithScopes(client, consentedScopes)
-            )
-            .proposedClaims
-            .isNotEmpty()
-
-        return OAuth2AuthorizeInteractiveFlowStatus(
-            missingUser = false,
-            missingRequiredClaims = missingRequiredClaims,
-            awaitingProposedClaims = awaitingProposedClaims,
-            missingMediaForClaimValidation = missingMediaForClaimValidation
-        )
     }
 
     /**

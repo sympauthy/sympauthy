@@ -34,7 +34,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
 import com.sympauthy.business.flow.model.acceptsAnyUser
-import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
+import com.sympauthy.business.flow.model.establishingPurposeOrNull
 import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import com.sympauthy.business.provider.manager.ProviderManager
@@ -71,7 +71,6 @@ class SignInController(
     @Inject private val providerManager: ProviderManager,
     @Inject private val providerClaimsManager: ProviderClaimsManager,
     @Inject private val interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager,
-    @Inject private val oauth2Manager: InteractiveFlowSessionOAuth2Manager,
     @Inject private val linkProviderManager: InteractiveFlowSessionLinkProviderManager,
     @Inject private val userManager: UserManager,
     @Inject private val stepUriMapper: InteractiveFlowStepUriMapper,
@@ -123,22 +122,24 @@ class SignInController(
      * [current] presents instead.
      *
      * It is served as [current] presents it, where that is a sign-in step: a re-authentication's, naming the
-     * account to prove, or the authorization's.
+     * account to prove, or a sign-in's.
      *
-     * Otherwise it is served as the authorization presents it while the [session] may still take any account,
-     * unless the flow is an invitation flow with a sign-up page (in which case the end-user must be redirected to
-     * sign-up). The predicate mirrors [OAuth2AuthorizeInteractiveFlowPurposeHandler] so a not-applicable step never
-     * redirects to itself.
+     * Otherwise it is served as a sign-in presents it while the [session] may still take any account, unless the
+     * session establishes its account by signing up and the flow has a sign-up page, which serves it instead. The
+     * predicate mirrors [com.sympauthy.business.flow.auth.manager.SignInInteractiveFlowPurposeHandler] and
+     * [com.sympauthy.business.flow.auth.manager.SignUpInteractiveFlowPurposeHandler], with the sign-up step
+     * mapped to this page where the flow has no sign-up page, so a not-applicable step never redirects to itself.
      */
-    private suspend fun servedSignInOrNull(
+    private fun servedSignInOrNull(
         session: OnGoingInteractiveFlowSession,
         flow: InteractiveFlow,
         current: InteractiveFlowCurrentStep?
     ): InteractiveFlowStep.SignIn? {
         (current?.step as? InteractiveFlowStep.SignIn)?.let { return it }
         if (!session.acceptsAnyUser) return null
-        val invitationId = oauth2Manager.fetchOAuth2(session).invitationId
-        return if (invitationId == null || flow.signUpUri == null) SIGN_IN_ANY_ACCOUNT else null
+        val signUpServedElsewhere = session.establishingPurposeOrNull == InteractiveFlowPurpose.SIGN_UP &&
+                flow.signUpUri != null
+        return if (signUpServedElsewhere) null else SIGN_IN_ANY_ACCOUNT
     }
 
     private suspend fun buildSignInConfiguration(

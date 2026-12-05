@@ -11,6 +11,7 @@ import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowHandBack
 import com.sympauthy.business.flow.model.InteractiveFlowPurpose
 import com.sympauthy.business.flow.model.InteractiveFlowSession
+import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.interactiveFlowSessionConcurrentModificationExceptionOf
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
@@ -66,10 +67,12 @@ open class InteractiveFlowSessionManager(
      * The session is saved even if it is created in error (i.e. [error] is non-null), in which case a
      * [FailedInteractiveFlowSession] is returned.
      *
+     * [flowType] is the flow the session runs, and [purposes] the ones it starts with, in order.
+     *
      * [initiatingClientId] names the client this session was started for, and is null where an administrator
      * started it or where nothing named a client. It takes no default: a session-creating path added later
      * should not compile until somebody has decided what its client is, and a default of null would make "no
-     * client" the silent answer for every purpose after this one. It is set here and never updated — see
+     * client" the silent answer for every flow after this one. It is set here and never updated — see
      * [InteractiveFlowSession.initiatingClientId].
      *
      * [uiLocales] are the languages the start request named for the pages, already reduced to the well-formed
@@ -82,8 +85,8 @@ open class InteractiveFlowSessionManager(
      * acting on it to link to.
      */
     suspend fun newSession(
+        flowType: InteractiveFlowType,
         purposes: List<InteractiveFlowPurpose>,
-        initiatingPurpose: InteractiveFlowPurpose,
         initiatingClientId: String?,
         uiLocales: List<String> = emptyList(),
         flow: AuthorizationFlow? = null,
@@ -94,7 +97,7 @@ open class InteractiveFlowSessionManager(
         val startedBy = customSpanTracer.requestSpanReferenceOrNull()
         val entity = InteractiveFlowSessionEntity(
             purposes = purposes.map(InteractiveFlowPurpose::name).toTypedArray(),
-            initiatingPurpose = initiatingPurpose.name,
+            flowType = flowType.name,
             initiatingClientId = initiatingClientId,
             flowId = flow?.id,
             sessionDate = now,
@@ -117,7 +120,7 @@ open class InteractiveFlowSessionManager(
         sessionRepository.save(entity)
         entity.id?.let { customSpanTracer.markFlowSession(it, startedBy = null) }
         flowMetrics.recordStarted(
-            initiatingPurpose.metricName, initiatingClientId, error?.toOutcome() ?: Outcome.Success
+            flowType.metricName, initiatingClientId, error?.toOutcome() ?: Outcome.Success
         )
 
         return sessionMapper.toInteractiveFlowSession(entity)
@@ -319,7 +322,7 @@ open class InteractiveFlowSessionManager(
         return FailedInteractiveFlowSession(
             id = session.id,
             purposes = session.purposes,
-            initiatingPurpose = session.initiatingPurpose,
+            flowType = session.flowType,
             initiatingClientId = session.initiatingClientId,
             uiLocales = session.uiLocales,
             flowId = session.flowId,
@@ -357,7 +360,7 @@ open class InteractiveFlowSessionManager(
         return CancelledInteractiveFlowSession(
             id = session.id,
             purposes = session.purposes,
-            initiatingPurpose = session.initiatingPurpose,
+            flowType = session.flowType,
             initiatingClientId = session.initiatingClientId,
             uiLocales = session.uiLocales,
             flowId = session.flowId,
@@ -412,7 +415,7 @@ open class InteractiveFlowSessionManager(
             else -> return
         }
         flowMetrics.recordEnded(
-            purpose = session.initiatingPurpose.metricName,
+            flowType = session.flowType.metricName,
             clientId = session.initiatingClientId,
             elapsedSeconds = Duration.between(sessionDate, endDate).toNanos().nanosToSeconds(),
             ending = ending,
@@ -447,7 +450,7 @@ open class InteractiveFlowSessionManager(
         return CompletedInteractiveFlowSession(
             id = session.id,
             purposes = session.purposes,
-            initiatingPurpose = session.initiatingPurpose,
+            flowType = session.flowType,
             initiatingClientId = session.initiatingClientId,
             uiLocales = session.uiLocales,
             flowId = session.flowId,
@@ -528,7 +531,13 @@ class FailedVerifyEncodedStateResult(
 ) : VerifyEncodedStateResult()
 
 /**
- * What a purpose is recorded under on a metric's `purpose`.
+ * What a purpose is recorded under on a span's `purpose` and a metric's `stalled_purpose`.
  */
 internal val InteractiveFlowPurpose.metricName: String
+    get() = name.lowercase()
+
+/**
+ * What a flow is recorded under on a metric's `flow_type`.
+ */
+internal val InteractiveFlowType.metricName: String
     get() = name.lowercase()

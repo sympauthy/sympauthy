@@ -20,7 +20,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowPurposeStatus
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowSessionStatus
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.model.PurposeDebugInformation
+import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.user.model.User
 import com.sympauthy.business.user.model.UserStatus
 import com.sympauthy.business.user.model.UserWithIdentifierClaims
@@ -540,8 +540,8 @@ class InteractiveFlowSessionCollectionManagerTest {
 
         assertEquals(
             listOf(
-                listOf(PurposeDebugInformation.Text("said_by_confirm", "yes")),
-                listOf(PurposeDebugInformation.Text("said_by_mfa_enrollment", "yes"))
+                listOf(DebugInformation.Text("said_by_confirm", "yes")),
+                listOf(DebugInformation.Text("said_by_mfa_enrollment", "yes"))
             ),
             detail?.purposes?.map { it.debugInformation }
         )
@@ -676,7 +676,7 @@ class InteractiveFlowSessionCollectionManagerTest {
         session.purposes.forEach { purpose ->
             val handler = mockk<InteractiveFlowPurposeHandler>()
             coEvery { handler.debugInformation(capture(handedToHandlers)) } returns
-                listOf(PurposeDebugInformation.Text("said_by_${purpose.lowercase()}", "yes"))
+                listOf(DebugInformation.Text("said_by_${purpose.lowercase()}", "yes"))
             every { purposeRegistry.getForPurpose(InteractiveFlowPurpose.valueOf(purpose)) } returns handler
         }
     }

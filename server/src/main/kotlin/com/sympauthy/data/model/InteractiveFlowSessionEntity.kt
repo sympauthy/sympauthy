@@ -20,7 +20,7 @@ class InteractiveFlowSessionEntity(
     val version: Long = 0,
 
     val purposes: Array<String>,
-    val initiatingPurpose: String,
+    val flowType: String,
     val sessionDate: LocalDateTime,
     val flowId: String? = null,
     /**

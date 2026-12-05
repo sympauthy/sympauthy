@@ -10,6 +10,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowPurpose
 import com.sympauthy.business.flow.model.InteractiveFlowRedirectType
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowSessionStatus
+import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.interactiveFlowSessionExpiredExceptionOf
 import com.sympauthy.business.flow.model.status
@@ -41,7 +42,7 @@ class InteractiveFlowSessionMapper {
         return OnGoingInteractiveFlowSession(
             id = entity.id ?: throw invalidBusinessException("id"),
             purposes = purposes(entity.purposes, "purposes"),
-            initiatingPurpose = purpose(entity.initiatingPurpose, "initiatingPurpose"),
+            flowType = flowType(entity),
             initiatingClientId = entity.initiatingClientId,
             uiLocales = entity.uiLocales.toList(),
             flowId = entity.flowId,
@@ -61,7 +62,7 @@ class InteractiveFlowSessionMapper {
         return CompletedInteractiveFlowSession(
             id = entity.id ?: throw invalidBusinessException("id"),
             purposes = purposes(entity.purposes, "purposes"),
-            initiatingPurpose = purpose(entity.initiatingPurpose, "initiatingPurpose"),
+            flowType = flowType(entity),
             initiatingClientId = entity.initiatingClientId,
             uiLocales = entity.uiLocales.toList(),
             flowId = entity.flowId,
@@ -81,7 +82,7 @@ class InteractiveFlowSessionMapper {
         return CancelledInteractiveFlowSession(
             id = entity.id ?: throw invalidBusinessException("id"),
             purposes = purposes(entity.purposes, "purposes"),
-            initiatingPurpose = purpose(entity.initiatingPurpose, "initiatingPurpose"),
+            flowType = flowType(entity),
             initiatingClientId = entity.initiatingClientId,
             uiLocales = entity.uiLocales.toList(),
             flowId = entity.flowId,
@@ -97,7 +98,7 @@ class InteractiveFlowSessionMapper {
         return FailedInteractiveFlowSession(
             id = entity.id ?: throw invalidBusinessException("id"),
             purposes = purposes(entity.purposes, "purposes"),
-            initiatingPurpose = purpose(entity.initiatingPurpose, "initiatingPurpose"),
+            flowType = flowType(entity),
             initiatingClientId = entity.initiatingClientId,
             uiLocales = entity.uiLocales.toList(),
             flowId = entity.flowId,
@@ -116,7 +117,7 @@ class InteractiveFlowSessionMapper {
         return FailedInteractiveFlowSession(
             id = entity.id ?: throw invalidBusinessException("id"),
             purposes = purposes(entity.purposes, "purposes"),
-            initiatingPurpose = purpose(entity.initiatingPurpose, "initiatingPurpose"),
+            flowType = flowType(entity),
             initiatingClientId = entity.initiatingClientId,
             uiLocales = entity.uiLocales.toList(),
             flowId = entity.flowId,
@@ -183,10 +184,15 @@ class InteractiveFlowSessionMapper {
     fun toId(entity: InteractiveFlowSessionEntity): UUID = entity.id ?: throw invalidBusinessException("id")
 
     /**
-     * The purpose the session [entity] says started it, refusing a column naming none.
+     * The flow the session [entity] runs, refusing a column naming none.
      */
-    fun toInitiatingPurpose(entity: InteractiveFlowSessionEntity): InteractiveFlowPurpose =
-        purpose(entity.initiatingPurpose, "initiatingPurpose")
+    fun toFlowType(entity: InteractiveFlowSessionEntity): InteractiveFlowType = flowType(entity)
+
+    /**
+     * The purposes the session [entity] carries, read from its own column, in the order it carries them.
+     */
+    fun toPurposes(entity: InteractiveFlowSessionEntity): List<InteractiveFlowPurpose> =
+        purposes(entity.purposes, "purposes")
 
     /**
      * The purposes the session [entity] has resolved, read from its own column.
@@ -211,6 +217,17 @@ class InteractiveFlowSessionMapper {
             InteractiveFlowPurpose.valueOf(purpose)
         } catch (e: IllegalArgumentException) {
             throw invalidBusinessException(property, e)
+        }
+    }
+
+    /**
+     * The flow the session [entity] names, refusing the column where it names none.
+     */
+    private fun flowType(entity: InteractiveFlowSessionEntity): InteractiveFlowType {
+        return try {
+            InteractiveFlowType.valueOf(entity.flowType)
+        } catch (e: IllegalArgumentException) {
+            throw invalidBusinessException("flowType", e)
         }
     }
 

@@ -12,6 +12,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowSessionPasswordReset
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.acceptsAnyUser
+import com.sympauthy.business.flow.model.establishingPurposeOrNull
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.flow.reset.manager.InteractiveFlowSessionPasswordResetManager
 import com.sympauthy.business.password.manager.PasswordManager
@@ -89,7 +90,8 @@ open class InteractiveAuthFlowSessionPasswordResetManager(
 
     /**
      * Start resetting, in [session] of [flow], the password of whichever account holds [login], and return the
-     * session with the [InteractiveFlowPurpose.PASSWORD_RESET] gate in front of the authorization.
+     * session with the [InteractiveFlowPurpose.PASSWORD_RESET] gate in front of the purpose the sign-in step is
+     * serving — the one the session carries to establish its account.
      *
      * A code goes to the proven email address of that account where it is enabled and holds a password. Asked
      * again, for another identifier or the same one, the reset starts over: a code sent before proves only the
@@ -100,8 +102,8 @@ open class InteractiveAuthFlowSessionPasswordResetManager(
      * sent, so that a resend once the delay has passed goes to it.
      *
      * Throws the recoverable `flow.password.reset.missing_login` where [login] is blank, and the internal
-     * `flow.password.reset.disabled` where [flow] offers no reset. A session whose user is already established
-     * is answered unchanged: asking for a code no longer applies there.
+     * `flow.password.reset.disabled` where [flow] offers no reset. A session whose user is already established,
+     * or that carries no purpose establishing one, is answered unchanged: asking for a code does not apply there.
      *
      * The gate it inserts, the record of the reset, the code where there is one, and the mail commit together, as
      * [startReset] says. The providers a notice may name are listed before that transaction opens: listing one
@@ -132,7 +134,8 @@ open class InteractiveAuthFlowSessionPasswordResetManager(
         login: String?,
         enabledProviders: List<EnabledProvider>
     ): InteractiveFlowSession {
-        if (!session.acceptsAnyUser) return session
+        val establishingPurpose = session.establishingPurposeOrNull
+        if (!session.acceptsAnyUser || establishingPurpose == null) return session
         if (login.isNullOrBlank()) {
             throw recoverableBusinessExceptionOf(
                 detailsId = "flow.password.reset.missing_login",
@@ -145,7 +148,7 @@ open class InteractiveAuthFlowSessionPasswordResetManager(
             sessionManager.insertPurposeBefore(
                 session = session,
                 purpose = InteractiveFlowPurpose.PASSWORD_RESET,
-                beforePurpose = session.initiatingPurpose
+                beforePurpose = establishingPurpose
             )
         }
         val previous = passwordResetManager.fetchPasswordResetOrNull(gated)

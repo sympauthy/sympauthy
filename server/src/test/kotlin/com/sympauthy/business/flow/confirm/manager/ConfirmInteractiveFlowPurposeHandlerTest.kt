@@ -5,7 +5,7 @@ import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowSessionConfirm
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.model.PurposeDebugInformation
+import com.sympauthy.business.flow.model.DebugInformation
 import io.mockk.coEvery
 import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK
@@ -66,10 +66,10 @@ class ConfirmInteractiveFlowPurposeHandlerTest {
 
         assertEquals(
             listOf(
-                PurposeDebugInformation.Text("action", "link_provider"),
-                PurposeDebugInformation.Text("initiated_by", "client"),
-                PurposeDebugInformation.Text("client_id", "web-app"),
-                PurposeDebugInformation.Date("confirmed_at", confirmedDate)
+                DebugInformation.Text("action", "link_provider"),
+                DebugInformation.Text("initiated_by", "client"),
+                DebugInformation.Text("client_id", "web-app"),
+                DebugInformation.Date("confirmed_at", confirmedDate)
             ),
             handler.debugInformation(session)
         )

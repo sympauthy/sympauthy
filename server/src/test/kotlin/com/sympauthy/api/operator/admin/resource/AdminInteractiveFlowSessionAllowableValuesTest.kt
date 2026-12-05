@@ -7,7 +7,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowPurpose.MFA_ENROLLMENT
 import com.sympauthy.business.flow.model.InteractiveFlowPurpose.OAUTH2_AUTHORIZE
 import com.sympauthy.business.flow.model.InteractiveFlowPurposeStatus
 import com.sympauthy.business.flow.model.InteractiveFlowSessionStatus
-import com.sympauthy.business.flow.model.PurposeDebugInformationType
+import com.sympauthy.business.flow.model.DebugInformationType
 import com.sympauthy.platform.util.wireName
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -72,7 +72,7 @@ class AdminInteractiveFlowSessionAllowableValuesTest {
     @Test
     fun `Every debug information type is published on a debug entry`() {
         assertEquals(
-            PurposeDebugInformationType.entries.map { it.wireName },
+            DebugInformationType.entries.map { it.wireName },
             allowableValuesOf(AdminInteractiveFlowSessionDebugInformationResource::class, "type")
         )
     }

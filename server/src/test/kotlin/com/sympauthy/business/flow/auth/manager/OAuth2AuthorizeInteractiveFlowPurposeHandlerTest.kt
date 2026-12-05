@@ -23,7 +23,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowSessionOAuth2
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.PreparedTerminalEffect
-import com.sympauthy.business.flow.model.PurposeDebugInformation
+import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.grant.manager.GrantManager
@@ -643,10 +643,10 @@ class OAuth2AuthorizeInteractiveFlowPurposeHandlerTest {
 
         val information = handler.debugInformation(session).associateBy { it.code }
 
-        assertEquals(PurposeDebugInformation.Text("client_id", "web-app"), information["client_id"])
+        assertEquals(DebugInformation.Text("client_id", "web-app"), information["client_id"])
         assertEquals("https://example.com/callback", information["redirect_uri"]?.value)
         assertEquals(
-            PurposeDebugInformation.TextList("requested_scopes", listOf("openid", "profile")),
+            DebugInformation.TextList("requested_scopes", listOf("openid", "profile")),
             information["requested_scopes"]
         )
         assertEquals(listOf("openid"), information["consented_scopes"]?.value)
@@ -665,8 +665,8 @@ class OAuth2AuthorizeInteractiveFlowPurposeHandlerTest {
         val information = handler.debugInformation(session)
         val emitted = information.mapNotNull { it.value?.toString() }
 
-        assertEquals(PurposeDebugInformation.Presence("state", true), information.first { it.code == "state" })
-        assertEquals(PurposeDebugInformation.Presence("nonce", true), information.first { it.code == "nonce" })
+        assertEquals(DebugInformation.Presence("state", true), information.first { it.code == "state" })
+        assertEquals(DebugInformation.Presence("nonce", true), information.first { it.code == "nonce" })
         assertFalse(emitted.any { it.contains("a-state-only-the-client-holds") })
         assertFalse(emitted.any { it.contains("a-nonce-only-the-browser-holds") })
     }

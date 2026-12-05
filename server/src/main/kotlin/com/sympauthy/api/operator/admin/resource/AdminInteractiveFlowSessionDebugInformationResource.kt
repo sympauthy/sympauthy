@@ -5,17 +5,23 @@ import io.micronaut.serde.annotation.Serdeable
 import io.swagger.v3.oas.annotations.media.Schema
 
 @Schema(
-    description = "One value an interactive flow session holds for a purpose, for debugging."
+    description = "One value an interactive flow session holds for its flow or for one of its purposes, for " +
+            "debugging."
 )
 @Serdeable
 data class AdminInteractiveFlowSessionDebugInformationResource(
     @get:Schema(
-        description = "Code naming the value, unique within the purpose. A code is never renamed, and a new " +
-                "one may appear in any release. The codes each purpose answers with are:\n\n" +
+        description = "Code naming the value, unique within the flow or the purpose it describes. A code is " +
+                "never renamed, and a new one may appear in any release. The codes each flow answers with are:" +
+                "\n\n" +
                 "- `oauth2_authorize`: `client_id`, `redirect_uri`, `requested_scopes`, `consented_scopes`, " +
                 "`consented_at`, `consented_by`, `granted_scopes`, `granted_at`, `granted_by`, `invitation_id`, " +
                 "`state`, `nonce`, `code_challenge`, `code_challenge_method`.\n" +
+                "- `mfa_enrollment`, `link_provider`: none.\n\n" +
+                "The codes each purpose answers with are:\n\n" +
                 "- `confirm`: `action`, `initiated_by`, `client_id`, `confirmed_at`.\n" +
+                "- `sign_in`, `sign_up`: none.\n" +
+                "- `claims`: `missing_claims`, `validation_media`.\n" +
                 "- `mfa_enrollment`: `enrolled_methods`, `mfa_passed_at`.\n" +
                 "- `mfa_challenge`: `mfa_passed_at`, `challengeable_methods`.\n" +
                 "- `reauthentication`: `user_id`, `primary_credential_proven_at`.\n" +

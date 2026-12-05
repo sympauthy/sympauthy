@@ -7,7 +7,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.PreparedTerminalEffect
-import com.sympauthy.business.flow.model.PurposeDebugInformation
+import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.mfa.manager.TotpManager
 import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.config.model.MfaConfig
@@ -27,7 +27,7 @@ import jakarta.inject.Singleton
  * moment it holds.
  *
  * When the account is MFA-enrolled, a fresh [InteractiveFlowPurpose.MFA_CHALLENGE] is inserted as a follow-up
- * (like [com.sympauthy.business.flow.auth.manager.OAuth2AuthorizeInteractiveFlowPurposeHandler] does) so
+ * (like [com.sympauthy.business.flow.auth.manager.SignInInteractiveFlowPurposeHandler] does) so
  * re-authentication is at least as strong as the account's own login.
  */
 @Singleton
@@ -59,11 +59,11 @@ class ReauthenticationInteractiveFlowPurposeHandler(
      * Which account the gate asks the end-user to prove, and the moment its primary credential was proven. The
      * second factor this gate inserts is a purpose of its own and describes itself.
      */
-    override suspend fun debugInformation(session: InteractiveFlowSession): List<PurposeDebugInformation> {
+    override suspend fun debugInformation(session: InteractiveFlowSession): List<DebugInformation> {
         val reauthentication = reauthenticationManager.fetchReauthenticationOrNull(session)
         return listOf(
-            PurposeDebugInformation.Text("user_id", reauthentication?.userId?.toString()),
-            PurposeDebugInformation.Date(
+            DebugInformation.Text("user_id", reauthentication?.userId?.toString()),
+            DebugInformation.Date(
                 "primary_credential_proven_at",
                 reauthentication?.primaryCredentialProvenDate
             )

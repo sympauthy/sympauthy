@@ -7,7 +7,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowSessionReauthentication
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.PreparedTerminalEffect
-import com.sympauthy.business.flow.model.PurposeDebugInformation
+import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.mfa.manager.TotpManager
 import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.business.user.model.User
@@ -128,8 +128,8 @@ class ReauthenticationInteractiveFlowPurposeHandlerTest {
 
         assertEquals(
             listOf(
-                PurposeDebugInformation.Text("user_id", userId.toString()),
-                PurposeDebugInformation.Date("primary_credential_proven_at", provenDate)
+                DebugInformation.Text("user_id", userId.toString()),
+                DebugInformation.Date("primary_credential_proven_at", provenDate)
             ),
             handler.debugInformation(session)
         )
@@ -141,8 +141,8 @@ class ReauthenticationInteractiveFlowPurposeHandlerTest {
 
         assertEquals(
             listOf(
-                PurposeDebugInformation.Text("user_id", null),
-                PurposeDebugInformation.Date("primary_credential_proven_at", null)
+                DebugInformation.Text("user_id", null),
+                DebugInformation.Date("primary_credential_proven_at", null)
             ),
             handler.debugInformation(session)
         )

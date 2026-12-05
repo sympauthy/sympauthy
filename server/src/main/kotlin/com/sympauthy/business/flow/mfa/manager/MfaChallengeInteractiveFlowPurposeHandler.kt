@@ -5,7 +5,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowPurpose
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.model.PurposeDebugInformation
+import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.flow.model.mfaPassedDateOrNull
 import com.sympauthy.business.flow.model.userIdOrNull
 import com.sympauthy.business.mfa.manager.TotpManager
@@ -23,9 +23,8 @@ import jakarta.inject.Singleton
  * ([InteractiveFlowStep.MfaSelectionForChallenge]); that page lets the end-user choose which enrolled method
  * to challenge, auto-redirecting to the method's challenge step when a single method is enrolled.
  *
- * This purpose is only ever a follow-up of another purpose that requires MFA and whose user is enrolled; it is
- * therefore never a session's initiating purpose. It has no terminal effect: passing MFA is recorded during its
- * step, so the engine simply marks it complete once resolved.
+ * This purpose is only ever a follow-up of another purpose that established an enrolled account. It has no terminal
+ * effect: passing MFA is recorded during its step, so the engine simply marks it complete once resolved.
  */
 @Singleton
 class MfaChallengeInteractiveFlowPurposeHandler(
@@ -49,13 +48,13 @@ class MfaChallengeInteractiveFlowPurposeHandler(
      * none answers an empty list instead — which is how this purpose stalls, and it must not read as a value
      * nobody could look up.
      */
-    override suspend fun debugInformation(session: InteractiveFlowSession): List<PurposeDebugInformation> {
+    override suspend fun debugInformation(session: InteractiveFlowSession): List<DebugInformation> {
         val challengeable = session.userIdOrNull?.let { userId ->
             totpManager.findEnrolledMethodTypes(userId).map { it.wireName }
         }
         return listOf(
-            PurposeDebugInformation.Date("mfa_passed_at", session.mfaPassedDateOrNull),
-            PurposeDebugInformation.TextList("challengeable_methods", challengeable)
+            DebugInformation.Date("mfa_passed_at", session.mfaPassedDateOrNull),
+            DebugInformation.TextList("challengeable_methods", challengeable)
         )
     }
 }

@@ -5,7 +5,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.PreparedTerminalEffect
-import com.sympauthy.business.flow.model.PurposeDebugInformation
+import com.sympauthy.business.flow.model.DebugInformation
 
 /**
  * Owns the step logic and completion behaviour of a single [purpose] of an interactive flow session.
@@ -33,8 +33,8 @@ interface InteractiveFlowPurposeHandler {
     suspend fun nextStepOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStep?
 
     /**
-     * The follow-up purposes that must run once this purpose is resolved (e.g. the OAuth2 authorize purpose
-     * requiring an MFA purpose before the flow can complete), evaluated against the ongoing [session].
+     * The follow-up purposes that must run once this purpose is resolved (e.g. a sign-in requiring the second factor
+     * of the account it settled before anything after it runs), evaluated against the ongoing [session].
      *
      * The engine inserts any of these not already present right after this purpose, in the order returned.
      * Returning purposes already on the session is harmless; the default is none.
@@ -42,28 +42,17 @@ interface InteractiveFlowPurposeHandler {
     suspend fun followUpPurposes(session: OnGoingInteractiveFlowSession): List<InteractiveFlowPurpose> = emptyList()
 
     /**
-     * Decide this purpose's own terminal effect on the ongoing [session] — its concern-specific completion work
-     * (e.g. the OAuth2 purpose granting scopes and recording consent) — and return the writes it comes to.
+     * Decide this purpose's own terminal effect on the ongoing [session] — the writes it makes on completion (e.g. a
+     * password reset applying the password chosen) — and return the writes it comes to.
      *
      * Asked once every purpose has resolved, for each purpose in order, outside any transaction: this is where
      * the effect does whatever I/O deciding it takes, and it writes nothing. The engine applies every
-     * [PreparedTerminalEffect.Apply] inside the completion transaction, after the promotion, in the same order.
-     * [PreparedTerminalEffect.Fail] fails the session instead, before that transaction opens. The default is
-     * [PreparedTerminalEffect.None], for a purpose with no terminal effect.
+     * [PreparedTerminalEffect.Apply] inside the completion transaction, after the promotion, in the same order and
+     * before the flow's own. [PreparedTerminalEffect.Fail] fails the session instead, before that transaction
+     * opens. The default is [PreparedTerminalEffect.None], for a purpose with no terminal effect.
      */
     suspend fun prepareTerminalEffect(session: OnGoingInteractiveFlowSession): PreparedTerminalEffect =
         PreparedTerminalEffect.None
-
-    /**
-     * Whether a session this purpose initiated hands the end-user back only once, to the request that
-     * completed it. Asked of the initiating purpose alone, since it is the one owning that hand-off.
-     *
-     * Where it does, a later request on the completed session — a reload, a second tab, the loser of a double
-     * submit — is answered [InteractiveFlowStep.AlreadyCompleted] rather than handed back again. The default
-     * is false, for a hand-off carrying nothing that may only be given out once.
-     */
-    val handsOffOnce: Boolean
-        get() = false
 
     /**
      * What this purpose has to say about where [session] stands, for an operator reading the session on the
@@ -77,10 +66,10 @@ interface InteractiveFlowPurposeHandler {
      *
      * **It emits what an operator can act on, and never a credential.** A TOTP seed, a recovery code and an
      * authorization code are never among the entries; a value that exists so that only the client and the
-     * browser hold it — `state`, `nonce` — is a [PurposeDebugInformation.Presence] rather than published.
+     * browser hold it is a [DebugInformation.Presence] rather than published.
      *
      * **A code it emits is a contract.** Renaming or removing one breaks the interface keyed by it, and a code
      * it adds is listed beside the others where the admin API describes them.
      */
-    suspend fun debugInformation(session: InteractiveFlowSession): List<PurposeDebugInformation>
+    suspend fun debugInformation(session: InteractiveFlowSession): List<DebugInformation>
 }

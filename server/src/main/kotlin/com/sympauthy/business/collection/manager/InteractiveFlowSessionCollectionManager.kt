@@ -8,6 +8,7 @@ import com.sympauthy.business.collection.model.CollectionCapabilities
 import com.sympauthy.business.collection.model.CollectionCriteria
 import com.sympauthy.business.collection.model.CollectionFieldType.BOOLEAN
 import com.sympauthy.business.collection.model.CollectionFieldType.DATE_TIME
+import com.sympauthy.business.collection.model.CollectionFieldType.ENUM
 import com.sympauthy.business.collection.model.CollectionFieldType.NUMBER
 import com.sympauthy.business.collection.model.CollectionFieldType.STRING
 import com.sympauthy.business.collection.model.CollectionFieldType.TIMEZONE
@@ -15,22 +16,26 @@ import com.sympauthy.business.collection.model.CollectionFields
 import com.sympauthy.business.collection.model.Page
 import com.sympauthy.business.collection.model.PageParams
 import com.sympauthy.business.collection.model.collectionFields
+import com.sympauthy.business.collection.model.enumFieldValues
 import com.sympauthy.business.collection.model.map
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
 import com.sympauthy.business.flow.manager.InteractiveFlowPurposeRegistry
 import com.sympauthy.business.flow.mapper.InteractiveFlowSessionMapper
 import com.sympauthy.business.flow.mapper.InteractiveFlowSessionSecurityContextMapper
+import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.flow.model.InteractiveFlowPurpose
 import com.sympauthy.business.flow.model.InteractiveFlowPurposeProgress
 import com.sympauthy.business.flow.model.InteractiveFlowPurposeStatus
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowSessionSecurityContext
 import com.sympauthy.business.flow.model.InteractiveFlowSessionStatus
+import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.interactiveFlowSessionExpiredExceptionOf
 import com.sympauthy.business.user.model.UserWithIdentifierClaims
 import com.sympauthy.data.repository.InteractiveFlowSessionRepository
 import com.sympauthy.data.repository.InteractiveFlowSessionSecurityContextRepository
+import com.sympauthy.platform.util.wireName
 import com.sympauthy.platform.monitoring.loggerForClass
 import com.sympauthy.platform.monitoring.manager.ConditionMonitor
 import jakarta.inject.Inject
@@ -118,7 +123,8 @@ class InteractiveFlowSessionCollectionManager(
             InteractiveFlowSessionRow(
                 id = id,
                 status = sessionMapper.toStatus(entity),
-                initiatingPurpose = sessionMapper.toInitiatingPurpose(entity),
+                flowType = sessionMapper.toFlowType(entity),
+                purposes = sessionMapper.toPurposes(entity),
                 initiatingClientId = entity.initiatingClientId,
                 sessionDate = entity.sessionDate,
                 expirationDate = entity.expirationDate,
@@ -149,11 +155,13 @@ class InteractiveFlowSessionCollectionManager(
     }
 
     /**
-     * Read the session [id], every purpose it carries and where each one stands, or null where no session
-     * holds that identifier — which, past the expiry window, is every session this server ever ran.
+     * Read the session [id], what its flow holds of its own, every purpose it carries and where each one stands,
+     * or null where no session holds that identifier — which, past the expiry window, is every session this server
+     * ever ran.
      *
-     * Each purpose is described by the handler that owns it. Nothing catches around those calls: a handler
-     * that cannot describe a session is a bug to see rather than a purpose that quietly says nothing.
+     * The flow and each purpose are described by the handler that owns them. Nothing catches around those calls: a
+     * handler that cannot describe a session is a bug to see rather than a flow or a purpose that quietly says
+     * nothing.
      */
     suspend fun findSessionOrNull(id: UUID): InteractiveFlowSessionDetail? {
         val entity = sessionRepository.findById(id) ?: return null
@@ -171,7 +179,7 @@ class InteractiveFlowSessionCollectionManager(
         return InteractiveFlowSessionDetail(
             id = session.id,
             status = status,
-            initiatingPurpose = session.initiatingPurpose,
+            flowType = session.flowType,
             initiatingClient = session.initiatingClientId?.let { clientManager.getClientReference(it) },
             flowId = session.flowId,
             user = entity.userId?.let { collectedClaimManager.findUserWithIdentifierClaimsOrNull(it) },
@@ -181,6 +189,7 @@ class InteractiveFlowSessionCollectionManager(
             errorDetailsId = expired?.detailsId ?: entity.errorDetailsId,
             errorDescriptionId = expired?.descriptionId ?: entity.errorDescriptionId,
             errorValues = expired?.values ?: entity.errorValues,
+            debugInformation = purposeRegistry.getForFlowType(session.flowType).debugInformation(session),
             purposes = session.purposes.map { purpose ->
                 InteractiveFlowPurposeProgress(
                     purpose = purpose,
@@ -256,7 +265,8 @@ class InteractiveFlowSessionCollectionManager(
      *
      * **`ip` and `user_agent` read every place the session was driven from**, so a criterion on either is
      * satisfied by any of them: an operator searching for an address finds the session it appeared in
-     * whether or not it is the latest one.
+     * whether or not it is the latest one. **`purpose` reads every purpose the session carries** the same way, so
+     * it matches a session any of whose purposes is the one asked for.
      */
     private suspend fun sessionFields(): CollectionFields<InteractiveFlowSessionRow> = collectionFields(
         uniqueKey = compareBy(InteractiveFlowSessionRow::id)
@@ -268,12 +278,18 @@ class InteractiveFlowSessionCollectionManager(
             sortable = true,
             read = InteractiveFlowSessionRow::status
         )
-        enumeration<InteractiveFlowPurpose>(
-            name = "purpose",
-            key = "fields.interactive_flow_purpose",
+        enumeration<InteractiveFlowType>(
+            name = "flow_type",
+            key = "fields.interactive_flow_type",
             sortable = true,
-            read = InteractiveFlowSessionRow::initiatingPurpose
+            read = InteractiveFlowSessionRow::flowType
         )
+        field(
+            name = "purpose",
+            type = ENUM,
+            key = "fields.interactive_flow_purpose",
+            values = enumFieldValues<InteractiveFlowPurpose>("fields.interactive_flow_purpose")
+        ) { row -> row.purposes.map { it.wireName } }
         enumeration(
             name = "client",
             key = CLIENT_FIELD_KEY,
@@ -393,7 +409,7 @@ class InteractiveFlowSessionCollectionManager(
     ) = InteractiveFlowSessionSummary(
         id = row.id,
         status = row.status,
-        initiatingPurpose = row.initiatingPurpose,
+        flowType = row.flowType,
         currentPurpose = currentPurposeOrNull(session),
         initiatingClient = row.initiatingClientId?.let(clients::getValue),
         signedUp = row.signedUp,
@@ -417,7 +433,8 @@ class InteractiveFlowSessionCollectionManager(
     internal data class InteractiveFlowSessionRow(
         val id: UUID,
         val status: InteractiveFlowSessionStatus,
-        val initiatingPurpose: InteractiveFlowPurpose,
+        val flowType: InteractiveFlowType,
+        val purposes: List<InteractiveFlowPurpose>,
         val initiatingClientId: String?,
         val sessionDate: LocalDateTime,
         val expirationDate: LocalDateTime,
@@ -440,7 +457,7 @@ class InteractiveFlowSessionCollectionManager(
     data class InteractiveFlowSessionSummary(
         val id: UUID,
         val status: InteractiveFlowSessionStatus,
-        val initiatingPurpose: InteractiveFlowPurpose,
+        val flowType: InteractiveFlowType,
         val currentPurpose: InteractiveFlowPurpose?,
         val initiatingClient: ClientReference?,
         val signedUp: Boolean,
@@ -451,7 +468,7 @@ class InteractiveFlowSessionCollectionManager(
     )
 
     /**
-     * One session, every purpose it carries and where each one stands.
+     * One session, what its flow holds of its own, every purpose it carries and where each one stands.
      *
      * The three error fields are the keys the session ended with and the values they interpolate, carried
      * unrendered as `docs/standards/i18n-standard.md` has every message. A session that ran out of time ended with a
@@ -462,7 +479,7 @@ class InteractiveFlowSessionCollectionManager(
     data class InteractiveFlowSessionDetail(
         val id: UUID,
         val status: InteractiveFlowSessionStatus,
-        val initiatingPurpose: InteractiveFlowPurpose,
+        val flowType: InteractiveFlowType,
         val initiatingClient: ClientReference?,
         val flowId: String?,
         val user: UserWithIdentifierClaims?,
@@ -472,6 +489,7 @@ class InteractiveFlowSessionCollectionManager(
         val errorDetailsId: String?,
         val errorDescriptionId: String?,
         val errorValues: Map<String, String>?,
+        val debugInformation: List<DebugInformation>,
         val purposes: List<InteractiveFlowPurposeProgress>
     )
 }

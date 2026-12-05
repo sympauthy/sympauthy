@@ -44,7 +44,7 @@ class LinkProviderCredentialApplier(
 
     private val logger = loggerForClass()
 
-    override val purpose = InteractiveFlowPurpose.LINK_PROVIDER
+    override val purposes = setOf(InteractiveFlowPurpose.LINK_PROVIDER)
 
     /**
      * Only the provider the link was started for may be used: any other is refused with the recoverable

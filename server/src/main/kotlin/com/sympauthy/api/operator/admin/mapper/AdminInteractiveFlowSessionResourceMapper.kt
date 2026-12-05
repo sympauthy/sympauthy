@@ -10,7 +10,7 @@ import com.sympauthy.business.collection.manager.InteractiveFlowSessionCollectio
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.flow.model.InteractiveFlowPurposeProgress
 import com.sympauthy.business.flow.model.InteractiveFlowSessionSecurityContext
-import com.sympauthy.business.flow.model.PurposeDebugInformation
+import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.exception.mapper.LocalizedErrorMapper
 import com.sympauthy.platform.util.wireName
 import jakarta.inject.Inject
@@ -40,7 +40,7 @@ class AdminInteractiveFlowSessionResourceMapper(
     fun toResource(summary: InteractiveFlowSessionSummary) = AdminInteractiveFlowSessionSummaryResource(
         id = summary.id,
         status = summary.status.wireName,
-        initiatingPurpose = summary.initiatingPurpose.wireName,
+        flowType = summary.flowType.wireName,
         currentPurpose = summary.currentPurpose?.wireName,
         client = summary.initiatingClient?.let(clientMapper::toReferenceResource),
         signedUp = summary.signedUp,
@@ -82,7 +82,7 @@ class AdminInteractiveFlowSessionResourceMapper(
         return AdminInteractiveFlowSessionDetailResource(
             id = detail.id,
             status = detail.status.wireName,
-            initiatingPurpose = detail.initiatingPurpose.wireName,
+            flowType = detail.flowType.wireName,
             client = detail.initiatingClient?.let(clientMapper::toReferenceResource),
             flowId = detail.flowId,
             user = detail.user?.let(userMapper::toResource),
@@ -94,6 +94,7 @@ class AdminInteractiveFlowSessionResourceMapper(
             errorDescriptionId = failure?.descriptionId,
             errorDescription = failure?.description,
             errorValues = detail.errorValues,
+            debug = detail.debugInformation.map(::toDebugInformationResource),
             purposes = detail.purposes.map(::toPurposeProgressResource)
         )
     }
@@ -148,7 +149,7 @@ class AdminInteractiveFlowSessionResourceMapper(
     )
 
     private fun toDebugInformationResource(
-        information: PurposeDebugInformation
+        information: DebugInformation
     ) = AdminInteractiveFlowSessionDebugInformationResource(
         code = information.code,
         type = information.type.wireName,

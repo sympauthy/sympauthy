@@ -3,7 +3,7 @@ package com.sympauthy.business.flow.mfa.manager
 import com.sympauthy.business.flow.model.CancelledInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.model.PurposeDebugInformation
+import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.mfa.manager.TotpManager
 import com.sympauthy.business.mfa.model.MfaMethodType
 import io.mockk.coEvery
@@ -56,8 +56,8 @@ class MfaChallengeInteractiveFlowPurposeHandlerTest {
 
         assertEquals(
             listOf(
-                PurposeDebugInformation.Date("mfa_passed_at", mfaPassedDate),
-                PurposeDebugInformation.TextList("challengeable_methods", listOf("totp"))
+                DebugInformation.Date("mfa_passed_at", mfaPassedDate),
+                DebugInformation.TextList("challengeable_methods", listOf("totp"))
             ),
             handler.debugInformation(session)
         )

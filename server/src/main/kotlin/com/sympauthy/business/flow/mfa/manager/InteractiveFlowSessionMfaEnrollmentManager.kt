@@ -7,6 +7,7 @@ import com.sympauthy.business.flow.model.AuthorizationFlow
 import com.sympauthy.business.flow.model.ConfirmActionType
 import com.sympauthy.business.flow.model.InteractiveFlowHandBack
 import com.sympauthy.business.flow.model.InteractiveFlowPurpose
+import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.InteractiveFlowRedirectType
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
@@ -24,7 +25,7 @@ import java.net.URI
 /**
  * Manager owning the MFA **enrollment** purpose end to end. It provides methods to:
  * - route the enrollment method-selection step (choose a method to enroll, with a skip when optional).
- * - start an [InteractiveFlowPurpose.MFA_ENROLLMENT] session for an already-authenticated user (standalone,
+ * - start an [InteractiveFlowType.MFA_ENROLLMENT] session for an already-authenticated user (standalone,
  *   client-initiated enrollment), storing on the session the URI to return them to however it ends.
  *
  * The challenge purpose is owned by [InteractiveFlowSessionMfaChallengeManager]; the two are kept isolated.
@@ -64,13 +65,13 @@ open class InteractiveFlowSessionMfaEnrollmentManager(
      * Whether the end-user may skip the MFA enrollment of [session].
      *
      * Skippable only when MFA is optional (`mfa.required=false`) and the enrollment is not standalone (the
-     * session's initiating purpose is [InteractiveFlowPurpose.MFA_ENROLLMENT]) — a client that explicitly
+     * session runs the [InteractiveFlowType.MFA_ENROLLMENT] flow) — a client that explicitly
      * requested an enrollment must not have it skipped. The user is, by construction of the enrollment
      * purpose, not yet enrolled.
      */
     suspend fun isEnrollmentSkippable(session: OnGoingInteractiveFlowSession): Boolean {
         if (uncheckedMfaConfig.orThrow().required) return false
-        return session.initiatingPurpose != InteractiveFlowPurpose.MFA_ENROLLMENT
+        return session.flowType != InteractiveFlowType.MFA_ENROLLMENT
     }
 
     /**
@@ -85,7 +86,7 @@ open class InteractiveFlowSessionMfaEnrollmentManager(
         if (uncheckedMfaConfig.orThrow().required) {
             throw internalBusinessExceptionOf("flow.mfa.skip.not_allowed")
         }
-        if (session.initiatingPurpose == InteractiveFlowPurpose.MFA_ENROLLMENT) {
+        if (session.flowType == InteractiveFlowType.MFA_ENROLLMENT) {
             throw internalBusinessExceptionOf("flow.mfa.skip.not_allowed_standalone")
         }
         val userId = session.userId
@@ -129,8 +130,8 @@ open class InteractiveFlowSessionMfaEnrollmentManager(
         // this transaction rather than taken from a copy the caller may have read earlier.
         userManager.checkPromoted(user.id)
         val session = sessionManager.newSession(
+            flowType = InteractiveFlowType.MFA_ENROLLMENT,
             purposes = listOf(InteractiveFlowPurpose.CONFIRM, InteractiveFlowPurpose.MFA_ENROLLMENT),
-            initiatingPurpose = InteractiveFlowPurpose.MFA_ENROLLMENT,
             initiatingClientId = initiatingClientId,
             flow = flow,
             handBack = InteractiveFlowHandBack(returnUri, InteractiveFlowRedirectType.PLAIN, returnState),

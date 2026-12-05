@@ -9,7 +9,8 @@ import java.util.*
 private const val ABSENT_UNLESS_FAILED = "Absent unless `status` is `failed` or `expired`"
 
 @Schema(
-    description = "An interactive flow session, with each of its purposes and how far the session got with it."
+    description = "An interactive flow session, with what its flow holds, each of its purposes and how far the " +
+            "session got with it."
 )
 @Serdeable
 data class AdminInteractiveFlowSessionDetailResource(
@@ -24,11 +25,11 @@ data class AdminInteractiveFlowSessionDetailResource(
     @get:JsonProperty("status")
     val status: String,
     @get:Schema(
-        description = "Purpose the interactive flow session was started for.",
+        description = "Flow the interactive flow session runs, decided when it started.",
         allowableValues = ["oauth2_authorize", "mfa_enrollment", "link_provider"]
     )
-    @get:JsonProperty("initiating_purpose")
-    val initiatingPurpose: String,
+    @get:JsonProperty("flow_type")
+    val flowType: String,
     @get:Schema(
         description = "Client the interactive flow session was started for, which the configuration may no " +
                 "longer declare. Absent when an administrator started it, and when the authorization request " +
@@ -89,6 +90,12 @@ data class AdminInteractiveFlowSessionDetailResource(
     )
     @get:JsonProperty("error_values")
     val errorValues: Map<String, String>?,
+    @get:Schema(
+        description = "Values the interactive flow session holds for its flow rather than for any one of its " +
+                "purposes, each named by a code, for debugging. Empty when the flow holds none of its own."
+    )
+    @get:JsonProperty("debug")
+    val debug: List<AdminInteractiveFlowSessionDebugInformationResource>,
     @get:Schema(
         description = "Purposes of the interactive flow session, in the order it takes the end-user through them."
     )

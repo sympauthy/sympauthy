@@ -7,7 +7,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.PreparedTerminalEffect
-import com.sympauthy.business.flow.model.PurposeDebugInformation
+import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.flow.oauth2.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.grant.manager.GrantManager
 import com.sympauthy.business.password.manager.PasswordManager
@@ -20,10 +20,10 @@ import java.time.LocalDateTime
 /**
  * [InteractiveFlowPurposeHandler] for the [InteractiveFlowPurpose.PASSWORD_RESET] gate: the end-user, who asked
  * from the sign-in step to reset a password they forgot, proves the account with the code sent to its proven
- * address and chooses its new password, before the authorization it stands in front of continues.
+ * address and chooses its new password, before the sign-in or the sign-up it stands in front of continues.
  *
- * Proving the account establishes the session's user, so once the new password is chosen the authorization goes on
- * as after a password sign-in, its second factor included. What the reset changes is applied only as the session
+ * Proving the account establishes the session's user, so once the new password is chosen the flow goes on as
+ * after a password sign-in, its second factor included. What the reset changes is applied only as the session
  * completes, so a session abandoned or failed past the code leaves the account as it was.
  */
 @Singleton
@@ -61,13 +61,13 @@ class PasswordResetInteractiveFlowPurposeHandler(
      * How far the reset has got: the account a code went to and the moments of each step. Neither the identifier
      * typed, which may be somebody else's address, nor anything of the new password is published.
      */
-    override suspend fun debugInformation(session: InteractiveFlowSession): List<PurposeDebugInformation> {
+    override suspend fun debugInformation(session: InteractiveFlowSession): List<DebugInformation> {
         val passwordReset = passwordResetManager.fetchPasswordResetOrNull(session)
         return listOf(
-            PurposeDebugInformation.Text("code_sent_to_user_id", passwordReset?.userId?.toString()),
-            PurposeDebugInformation.Date("requested_at", passwordReset?.requestedDate),
-            PurposeDebugInformation.Date("code_proven_at", passwordReset?.codeProvenDate),
-            PurposeDebugInformation.Date("password_chosen_at", passwordReset?.passwordChosenDate)
+            DebugInformation.Text("code_sent_to_user_id", passwordReset?.userId?.toString()),
+            DebugInformation.Date("requested_at", passwordReset?.requestedDate),
+            DebugInformation.Date("code_proven_at", passwordReset?.codeProvenDate),
+            DebugInformation.Date("password_chosen_at", passwordReset?.passwordChosenDate)
         )
     }
 
@@ -75,8 +75,8 @@ class PasswordResetInteractiveFlowPurposeHandler(
      * Replace the account's passwords with the one chosen, tie the grant the authorization opens to it, revoke the
      * grants the replaced ones opened, and tell the account's proven address its password changed.
      *
-     * Its writes are applied before the authorization's own, since this gate stands in front of it: the grant the
-     * authorization opens records the new password, and is not among those revoked. The mail is written with them,
+     * Its writes are applied before the flow's own, which come after every purpose's: the grant an authorization
+     * opens records the new password, and is not among those revoked. The mail is written with them,
      * so it leaves only once the completion has committed, and only for the request that committed it. Nothing is
      * applied for a reset that did not get as far as a new password for the session's user.
      */

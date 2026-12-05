@@ -124,7 +124,7 @@ open class InteractiveFlowSessionCleaner(
         if (session.completeDate != null || session.cancelDate != null || session.errorDate != null) return
         val stalledPurpose = session.purposes.firstOrNull { it !in session.completedPurposes }
         flowMetrics.recordExpired(
-            purpose = session.initiatingPurpose.lowercase(),
+            flowType = session.flowType.lowercase(),
             stalledPurpose = stalledPurpose?.lowercase(),
             clientId = session.initiatingClientId
         )

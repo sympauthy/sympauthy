@@ -6,6 +6,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.VerifiedCredential
 import com.sympauthy.business.flow.model.acceptsAnyUser
+import com.sympauthy.business.flow.model.establishingPurposeOrNull
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import com.sympauthy.business.securitycontext.model.ObservedRequest
 import jakarta.inject.Inject
@@ -17,8 +18,9 @@ import jakarta.inject.Singleton
  *
  * It reads the request's [InteractiveFlowCurrentStep] and the session, never the engine, in this order:
  * 1. where [InteractiveFlowPurpose.REAUTHENTICATION] is current, it proves the account it names;
- * 2. wherever the session may still take any account, [InteractiveFlowPurpose.OAUTH2_AUTHORIZE] establishes one,
- *    whatever purpose is current;
+ * 2. wherever the session may still take any account, the purpose it carries to establish one —
+ *    [InteractiveFlowPurpose.SIGN_IN] or [InteractiveFlowPurpose.SIGN_UP] — establishes it, whatever purpose is
+ *    current;
  * 3. where [InteractiveFlowPurpose.LINK_PROVIDER] is current and the session's account is fixed, it links a
  *    provider's identity to it;
  * 4. anywhere else, no purpose applies anything.
@@ -73,7 +75,7 @@ class InteractiveFlowCredentialDispatcher(
     ): InteractiveFlowCredentialApplier? {
         val purpose = when {
             current?.purpose == InteractiveFlowPurpose.REAUTHENTICATION -> InteractiveFlowPurpose.REAUTHENTICATION
-            session.acceptsAnyUser -> InteractiveFlowPurpose.OAUTH2_AUTHORIZE
+            session.acceptsAnyUser -> session.establishingPurposeOrNull ?: return null
             current?.purpose == InteractiveFlowPurpose.LINK_PROVIDER && session.userId != null ->
                 InteractiveFlowPurpose.LINK_PROVIDER
 

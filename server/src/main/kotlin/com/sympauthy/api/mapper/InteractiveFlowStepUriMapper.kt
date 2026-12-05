@@ -177,9 +177,9 @@ class InteractiveFlowStepUriMapper(
     }
 
     /**
-     * Return the return URI of [handBack] for [session], carrying [FLOW_PARAMETER] set to the purpose that
-     * started it, [FLOW_ERROR_PARAMETER] set to [flowError] where it did not complete, and
-     * [RETURN_STATE_PARAMETER] set to the `return_state` its start request carried where it carried one.
+     * Return the return URI of [handBack] for [session], carrying [FLOW_PARAMETER] set to the flow it runs,
+     * [FLOW_ERROR_PARAMETER] set to [flowError] where it did not complete, and [RETURN_STATE_PARAMETER] set to the
+     * `return_state` its start request carried where it carried one.
      */
     private fun buildReturnUri(
         session: InteractiveFlowSession,
@@ -187,7 +187,7 @@ class InteractiveFlowStepUriMapper(
         flowError: String?
     ): URI {
         val builder = UriBuilder.of(handBack.uri)
-            .queryParam(FLOW_PARAMETER, session.initiatingPurpose.wireName)
+            .queryParam(FLOW_PARAMETER, session.flowType.wireName)
         flowError?.let { builder.queryParam(FLOW_ERROR_PARAMETER, it) }
         handBack.returnState?.let { builder.queryParam(RETURN_STATE_PARAMETER, it) }
         return builder.build()
@@ -302,8 +302,8 @@ class InteractiveFlowStepUriMapper(
 
     companion object {
         /**
-         * The parameter a return URI carries naming the flow the end-user is returning from: the purpose its session
-         * was started for, as the admin API publishes it.
+         * The parameter a return URI carries naming the flow the end-user is returning from, as the admin API
+         * publishes it.
          */
         const val FLOW_PARAMETER = "sympauthy_flow"
 

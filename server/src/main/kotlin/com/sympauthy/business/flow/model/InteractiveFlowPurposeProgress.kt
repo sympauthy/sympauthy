@@ -5,15 +5,11 @@ package com.sympauthy.business.flow.model
  *
  * All three parts are derived rather than stored: [status] from the session's completed-purpose list and the
  * engine's read-only walk, and [debugInformation] from the handler that owns [purpose].
- *
- * It does not say whether [purpose] is the one that initiated the session.
- * [InteractiveFlowSession.initiatingPurpose] already answers that, and repeating it here would be the same
- * fact written twice — which somebody has to reconcile the first time the two disagree.
  */
 data class InteractiveFlowPurposeProgress(
     val purpose: InteractiveFlowPurpose,
     val status: InteractiveFlowPurposeStatus,
-    val debugInformation: List<PurposeDebugInformation>
+    val debugInformation: List<DebugInformation>
 )
 
 /**

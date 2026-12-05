@@ -92,7 +92,7 @@ class InteractiveAuthFlowSessionClaimValidationManager(
      * assert it verified what it never sent, and there is no address to send to. A blank value is read as
      * none, as [ValidationCodeManager.getRecipientOrNull] reads it, though no write stores one. Whether such a
      * claim holds the flow up at all is `required`'s question, which
-     * [ConsentAwareCollectedClaimManager.areAllIdentifierAndRequiredClaimsCollectedInFlow] answers on the
+     * [ConsentAwareCollectedClaimManager.listMissingIdentifierAndRequiredClaimsInFlow] answers on the
      * same value this does.
      */
     internal fun getUnfilteredReasonsToSendValidationCode(

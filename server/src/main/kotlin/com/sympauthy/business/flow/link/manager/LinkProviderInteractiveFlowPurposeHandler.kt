@@ -5,7 +5,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowPurpose
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.model.PurposeDebugInformation
+import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.flow.provider.manager.InteractiveFlowSessionProviderManager
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import jakarta.inject.Inject
@@ -48,12 +48,12 @@ class LinkProviderInteractiveFlowPurposeHandler(
      * OAuth2 sign-in leg also names — so two purposes of one session may each report the provider in flight.
      * That is preferable to a session-level bucket, which would put the value where no purpose owns it.
      */
-    override suspend fun debugInformation(session: InteractiveFlowSession): List<PurposeDebugInformation> {
+    override suspend fun debugInformation(session: InteractiveFlowSession): List<DebugInformation> {
         val linkProvider = linkProviderManager.fetchLinkProviderOrNull(session)
         return listOf(
-            PurposeDebugInformation.Text("target_provider_id", linkProvider?.providerId),
-            PurposeDebugInformation.Text("target_subject", linkProvider?.subject),
-            PurposeDebugInformation.Text(
+            DebugInformation.Text("target_provider_id", linkProvider?.providerId),
+            DebugInformation.Text("target_subject", linkProvider?.subject),
+            DebugInformation.Text(
                 "authorizing_provider_id",
                 providerManager.fetchProviderOrNull(session)?.providerId
             )
