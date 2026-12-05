@@ -8,14 +8,12 @@ import com.sympauthy.api.mapper.CollectedClaimUpdateMapper
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.claim.manager.ClaimManager
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
-import com.sympauthy.business.flow.step.signin.manager.InteractiveAuthFlowSessionPasswordManager
 import com.sympauthy.business.flow.model.InteractiveFlow
-import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowSession
-import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
+import com.sympauthy.business.flow.step.signup.manager.InteractiveFlowSessionSignUpManager
+import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
 import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.password.model.PasswordRule
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
@@ -33,7 +31,8 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import java.net.URI
-import java.util.*
+import java.util.Optional
+import java.util.UUID
 
 @ExtendWith(MockKExtension::class)
 class SignUpControllerTest {
@@ -42,16 +41,13 @@ class SignUpControllerTest {
     lateinit var claimManager: ClaimManager
 
     @MockK
-    lateinit var passwordFlowManager: InteractiveAuthFlowSessionPasswordManager
+    lateinit var signUpManager: InteractiveFlowSessionSignUpManager
 
     @MockK
     lateinit var passwordManager: PasswordManager
 
     @MockK
     lateinit var interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager
-
-    @MockK
-    lateinit var oauth2Manager: InteractiveFlowSessionOAuth2Manager
 
     @MockK
     lateinit var pageUriMapper: InteractiveFlowStepPageUriMapper
@@ -67,8 +63,8 @@ class SignUpControllerTest {
 
     private val controller by lazy {
         SignUpController(
-            claimManager, passwordFlowManager, passwordManager, interactiveAuthFlowSessionManager, oauth2Manager,
-            pageUriMapper, collectedClaimUpdateMapper, collectableClaimResourceMapper, PasswordRuleResourceMapper(),
+            claimManager, signUpManager, passwordManager, interactiveAuthFlowSessionManager, pageUriMapper,
+            collectedClaimUpdateMapper, collectableClaimResourceMapper, PasswordRuleResourceMapper(),
             interactiveAuthFlowSessionControllerUtil
         )
     }
@@ -77,19 +73,25 @@ class SignUpControllerTest {
     private val flow = mockk<InteractiveFlow>()
     private val httpRequest = mockk<HttpRequest<*>> { every { locale } returns Optional.empty() }
 
+    private val signInUri = URI.create("https://flow.example.com/sign-in?state=encoded-state")
+
     /**
-     * Stubs what the sign-up step reads for a person with no account yet, on a flow started without an invitation,
-     * whether or not [passwordEnabled] offers them a password.
+     * Stubs what the sign-up step reads for a person with no account yet, on a session establishing its account by
+     * [establishingStep], whether or not [passwordEnabled] offers them a password.
      */
-    private fun givenTheSignUpStep(passwordEnabled: Boolean) {
+    private fun givenTheSignUpStep(
+        passwordEnabled: Boolean,
+        establishingStep: InteractiveFlowStep = InteractiveFlowStep.SIGN_IN
+    ) {
         every { session.userId } returns null
-        every { session.steps } returns listOf(InteractiveFlowStep.OAUTH2_AUTHORIZE)
+        every { session.steps } returns listOf(
+            establishingStep, InteractiveFlowStep.CLAIMS, InteractiveFlowStep.CLAIMS_VALIDATION
+        )
         coEvery { interactiveAuthFlowSessionManager.isSignUpAllowed(session) } returns true
-        every { passwordFlowManager.signUpEnabled } returns passwordEnabled
-        coEvery { oauth2Manager.fetchOAuth2(session) } returns
-            mockk<InteractiveFlowSessionOAuth2> { every { invitationId } returns null }
-        coEvery { pageUriMapper.getSignInRedirectUri(session, flow) } returns
-            URI.create("https://flow.example.com/sign-in?state=encoded-state")
+        every { signUpManager.signUpEnabled } returns passwordEnabled
+        if (establishingStep == InteractiveFlowStep.SIGN_IN) {
+            coEvery { pageUriMapper.getSignInRedirectUri(session, flow) } returns signInUri
+        }
         coEvery { pageUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
         coEvery {
             interactiveAuthFlowSessionControllerUtil
@@ -136,6 +138,32 @@ class SignUpControllerTest {
 
             assertNull(result.password)
         }
+
+    @Test
+    fun `getSignUpConfiguration - Links back to the sign-in where the session establishes its account by signing in`() =
+        runTest {
+            givenTheSignUpStep(passwordEnabled = false, establishingStep = InteractiveFlowStep.SIGN_IN)
+
+            val result = controller.getSignUpConfiguration(
+                StateAuthentication("encoded-state"), observedRequestOf(), httpRequest
+            )
+
+            assertEquals(signInUri.toString(), result.signInRedirectUrl)
+        }
+
+    @Test
+    fun `getSignUpConfiguration - Links to no sign-in where the session establishes its account by signing up`() =
+        runTest {
+            givenTheSignUpStep(passwordEnabled = false, establishingStep = InteractiveFlowStep.SIGN_UP)
+
+            val result = controller.getSignUpConfiguration(
+                StateAuthentication("encoded-state"), observedRequestOf(), httpRequest
+            )
+
+            assertNull(result.signInRedirectUrl)
+            coVerify(exactly = 0) { pageUriMapper.getSignInRedirectUri(any(), any()) }
+        }
+
     @Test
     fun `signUp - Asks no lock of a session already signed up, and leaves a repeated post to the sign-up`() =
         runTest {
@@ -146,7 +174,7 @@ class SignUpControllerTest {
             }
             every { collectedClaimUpdateMapper.toUpdates(input.claims, emptyList()) } returns emptyList()
             coEvery {
-                passwordFlowManager.signUpWithClaimsAndPassword(signedUp, emptyList(), "s3cret", observedRequest)
+                signUpManager.signUpWithClaimsAndPassword(signedUp, emptyList(), "s3cret", observedRequest)
             } returns signedUp
             coEvery {
                 interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionThenUpdateAndRedirect<SimpleFlowResource>(

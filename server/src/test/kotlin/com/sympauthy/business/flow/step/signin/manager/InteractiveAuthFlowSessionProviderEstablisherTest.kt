@@ -1,6 +1,5 @@
 package com.sympauthy.business.flow.step.signin.manager
 
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
 import com.sympauthy.business.claim.manager.ClaimManager
 import com.sympauthy.business.claim.manager.ClaimValueValidator
 import com.sympauthy.business.claim.manager.CollectedClaimManager
@@ -9,10 +8,11 @@ import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.claim.model.OpenIdConnectClaimId
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.businessExceptionOf
-import com.sympauthy.business.flow.step.linkprovider.manager.InteractiveFlowSessionLinkProviderManager
-import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.step.linkprovider.manager.InteractiveFlowSessionLinkProviderManager
+import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
 import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
+import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
 import com.sympauthy.business.invitation.manager.InvitationManager
 import com.sympauthy.business.invitation.model.LockedClaim
 import com.sympauthy.business.provider.config.model.ProviderOAuth2Config

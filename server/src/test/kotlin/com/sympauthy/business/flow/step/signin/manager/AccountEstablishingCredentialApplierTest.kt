@@ -1,7 +1,5 @@
-package com.sympauthy.business.flow.auth.manager
+package com.sympauthy.business.flow.step.signin.manager
 
-import com.sympauthy.business.flow.step.signin.manager.InteractiveAuthFlowSessionProviderEstablisher
-import com.sympauthy.business.flow.step.signin.manager.ProviderUserEstablishment
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.VerifiedCredential
@@ -37,7 +35,7 @@ import org.junit.jupiter.api.extension.ExtendWith
 import java.util.UUID
 
 @ExtendWith(MockKExtension::class)
-class OAuth2AuthorizeCredentialApplierTest {
+class AccountEstablishingCredentialApplierTest {
 
     @MockK
     lateinit var sessionManager: InteractiveFlowSessionManager
@@ -58,7 +56,7 @@ class OAuth2AuthorizeCredentialApplierTest {
     var customSpanTracer = CustomSpanTracer(OpenTelemetry.noop())
 
     @InjectMockKs
-    lateinit var applier: OAuth2AuthorizeCredentialApplier
+    lateinit var applier: AccountEstablishingCredentialApplier
 
     private val sessionId = UUID.randomUUID()
     private val session = mockk<OnGoingInteractiveFlowSession> { every { id } returns sessionId }

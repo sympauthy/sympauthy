@@ -6,25 +6,25 @@ import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.claim.model.OpenIdConnectClaimId
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
-import com.sympauthy.business.flow.step.signin.manager.InteractiveAuthFlowSessionProviderEstablisher
-import com.sympauthy.business.flow.auth.manager.OAuth2AuthorizeCredentialApplier
-import com.sympauthy.business.flow.step.signin.manager.ProviderUserEstablishment
-import com.sympauthy.business.flow.step.linkprovider.manager.InteractiveFlowSessionLinkProviderManager
-import com.sympauthy.business.flow.step.linkprovider.manager.LinkProviderCredentialApplier
 import com.sympauthy.business.flow.manager.InteractiveFlowCredentialDispatcher
 import com.sympauthy.business.flow.manager.InteractiveFlowHandlerRegistry
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.model.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.model.InteractiveFlowStep
-import com.sympauthy.business.flow.step.linkprovider.model.InteractiveFlowSessionLinkProvider
-import com.sympauthy.business.flow.provider.model.InteractiveFlowSessionProvider
-import com.sympauthy.business.flow.step.reauthentication.model.InteractiveFlowSessionReauthentication
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
+import com.sympauthy.business.flow.provider.model.InteractiveFlowSessionProvider
+import com.sympauthy.business.flow.step.linkprovider.manager.InteractiveFlowSessionLinkProviderManager
+import com.sympauthy.business.flow.step.linkprovider.manager.LinkProviderCredentialApplier
+import com.sympauthy.business.flow.step.linkprovider.model.InteractiveFlowSessionLinkProvider
 import com.sympauthy.business.flow.step.reauthentication.manager.InteractiveFlowSessionReauthenticationManager
 import com.sympauthy.business.flow.step.reauthentication.manager.ReauthenticationCredentialApplier
+import com.sympauthy.business.flow.step.reauthentication.model.InteractiveFlowSessionReauthentication
+import com.sympauthy.business.flow.step.signin.manager.AccountEstablishingCredentialApplier
+import com.sympauthy.business.flow.step.signin.manager.InteractiveAuthFlowSessionProviderEstablisher
+import com.sympauthy.business.flow.step.signin.manager.ProviderUserEstablishment
+import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.provider.config.model.ProviderOAuth2Config
 import com.sympauthy.business.provider.config.model.ProviderUserInfoConfig
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
@@ -154,7 +154,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
                 handlers = emptyList(),
                 credentialAppliers = listOf(
                     ReauthenticationCredentialApplier(reauthenticationManager, providerClaimsManager),
-                    OAuth2AuthorizeCredentialApplier(
+                    AccountEstablishingCredentialApplier(
                         sessionManager = sessionManager,
                         oauth2Manager = oauth2Manager,
                         userSecurityContextManager = userSecurityContextManager,
@@ -171,7 +171,8 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
                         lockManager = lockManager,
                         uncheckedAuthConfig = uncheckedAuthConfig
                     )
-                )
+                ),
+                flowTypeHandlers = emptyList()
             ),
             providerClaimsManager = providerClaimsManager
         )
@@ -200,20 +201,27 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
 
 
     /**
-     * Where a session stands while [step] drives it, with a step that step presents: only the step is
+     * Where a session stands while [step] drives it, with a page that step presents: only the step is
      * what picks which applies a credential.
      */
     private fun currentOf(step: InteractiveFlowStep) = InteractiveFlowCurrentStep(
         step,
         when (step) {
-            InteractiveFlowStep.OAUTH2_AUTHORIZE -> SIGN_IN_ANY_ACCOUNT
+            InteractiveFlowStep.CONFIRM -> InteractiveFlowStepPage.Confirm
+            InteractiveFlowStep.SIGN_IN -> SIGN_IN_ANY_ACCOUNT
+            InteractiveFlowStep.SIGN_UP -> InteractiveFlowStepPage.SignUp
+            InteractiveFlowStep.CLAIMS -> InteractiveFlowStepPage.CollectClaims
+            InteractiveFlowStep.CLAIMS_VALIDATION -> InteractiveFlowStepPage.ValidateClaims(media = null)
+            InteractiveFlowStep.MFA_ENROLLMENT -> InteractiveFlowStepPage.MfaSelectionForEnrollment
+            InteractiveFlowStep.TOTP_ENROLLMENT -> InteractiveFlowStepPage.MfaTotpEnroll
+            InteractiveFlowStep.MFA_CHALLENGE -> InteractiveFlowStepPage.MfaSelectionForChallenge
+            InteractiveFlowStep.TOTP_CHALLENGE -> InteractiveFlowStepPage.MfaTotpChallenge
             InteractiveFlowStep.REAUTHENTICATION ->
                 InteractiveFlowStepPage.SignIn(userId = null, signUpAllowed = false, passwordResetAllowed = false)
             InteractiveFlowStep.LINK_PROVIDER -> InteractiveFlowStepPage.AuthorizeProvider("test-provider")
-            InteractiveFlowStep.MFA_CHALLENGE -> InteractiveFlowStepPage.MfaSelectionForChallenge
-            InteractiveFlowStep.MFA_ENROLLMENT -> InteractiveFlowStepPage.MfaSelectionForEnrollment
-            InteractiveFlowStep.CONFIRM -> InteractiveFlowStepPage.Confirm
-            InteractiveFlowStep.PASSWORD_RESET -> InteractiveFlowStepPage.ResetPasswordValidate
+            InteractiveFlowStep.PASSWORD_RESET -> InteractiveFlowStepPage.ResetPassword
+            InteractiveFlowStep.PASSWORD_RESET_VALIDATION -> InteractiveFlowStepPage.ResetPasswordValidate
+            InteractiveFlowStep.PASSWORD_RESET_CHOICE -> InteractiveFlowStepPage.ResetPasswordChoose
         }
     )
 
@@ -580,7 +588,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
                     InteractiveFlowStep.PASSWORD_RESET,
                     InteractiveFlowStep.REAUTHENTICATION,
                     InteractiveFlowStep.LINK_PROVIDER,
-                    InteractiveFlowStep.OAUTH2_AUTHORIZE
+                    InteractiveFlowStep.SIGN_IN
                 )
             }
             stubProviderCallbackChain(session, provider, "sub-123", null)
@@ -626,7 +634,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
                 every { steps } returns listOf(
                     InteractiveFlowStep.REAUTHENTICATION,
                     InteractiveFlowStep.LINK_PROVIDER,
-                    InteractiveFlowStep.OAUTH2_AUTHORIZE
+                    InteractiveFlowStep.SIGN_IN
                 )
             }
             coEvery { providerConfigManager.findByIdAndCheckEnabled(provider.id) } returns provider
@@ -671,10 +679,10 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
         val provider = createProvider()
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { userId } returns null
-            every { steps } returns listOf(InteractiveFlowStep.OAUTH2_AUTHORIZE)
+            every { steps } returns listOf(InteractiveFlowStep.SIGN_IN)
         }
         val rawUserInfo = stubProviderCallbackChain(session, provider, "sub-123", existingUserInfo = null)
-        val current = currentOf(InteractiveFlowStep.OAUTH2_AUTHORIZE)
+        val current = currentOf(InteractiveFlowStep.SIGN_IN)
         val createdId = UUID.randomUUID()
         coEvery { establisher.establishNewProviderUser(session, provider, rawUserInfo) } returns
             ProviderUserEstablishment.Established(userId = createdId)
@@ -703,16 +711,45 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
     }
 
     @Test
+    fun `signInOrSignUpUsingProvider - Signs in on a session establishing its account by signing up`() = runTest {
+        val accountId = UUID.randomUUID()
+        val provider = createProvider()
+        val session = mockk<OnGoingInteractiveFlowSession> {
+            every { userId } returns null
+            every { steps } returns listOf(
+                InteractiveFlowStep.SIGN_UP,
+                InteractiveFlowStep.CLAIMS,
+                InteractiveFlowStep.CLAIMS_VALIDATION
+            )
+        }
+        val existingUserInfo = mockk<ProviderUserInfo> { every { userId } returns accountId }
+        val rawUserInfo = stubProviderCallbackChain(session, provider, "sub-123", existingUserInfo)
+        val current = currentOf(InteractiveFlowStep.SIGN_UP)
+        val signedIn = mockk<OnGoingInteractiveFlowSession> { every { id } returns UUID.randomUUID() }
+        coJustRun { providerClaimsManager.refreshUserInfo(existingUserInfo, rawUserInfo) }
+        coEvery { sessionManager.setAuthenticatedUserId(session, accountId, signedUp = false) } returns signedIn
+        coJustRun { oauth2Manager.setAuthenticationDate(signedIn, passwordId = null) }
+
+        val result = manager.signInOrSignUpUsingProvider(
+            session, current, provider.id, redirectUri, authorizeCode = "code",
+            observedRequest = observedRequestOf()
+        )
+
+        assertSame(signedIn, result)
+        coVerify(exactly = 0) { establisher.establishNewProviderUser(any(), any(), any()) }
+    }
+
+    @Test
     fun `signInOrSignUpUsingProvider - Signs nobody in where the identity collided with an existing account`() =
         runTest {
             val provider = createProvider()
             val session = mockk<OnGoingInteractiveFlowSession> {
                 every { userId } returns null
-                every { steps } returns listOf(InteractiveFlowStep.OAUTH2_AUTHORIZE)
+                every { steps } returns listOf(InteractiveFlowStep.SIGN_IN)
             }
             val gated = mockk<OnGoingInteractiveFlowSession>()
             val rawUserInfo = stubProviderCallbackChain(session, provider, "sub-123", existingUserInfo = null)
-            val current = currentOf(InteractiveFlowStep.OAUTH2_AUTHORIZE)
+            val current = currentOf(InteractiveFlowStep.SIGN_IN)
             coEvery { establisher.establishNewProviderUser(session, provider, rawUserInfo) } returns
                 ProviderUserEstablishment.Gated(gated)
 
