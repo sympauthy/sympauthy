@@ -8,9 +8,9 @@ import com.sympauthy.api.flow.util.FLOW_FAILURE_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_HEADER_STATE_UNAUTHORIZED_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_OFF_STEP_ACTION_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_OFF_STEP_GET_DESCRIPTION
-import com.sympauthy.api.flow.util.FLOW_ONGOING_SESSION_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_QUERY_STATE_UNAUTHORIZED_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_REDIRECT_RESPONSE_DESCRIPTION
+import com.sympauthy.api.flow.util.FLOW_SIGNED_IN_SESSION_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_STATE_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.flow.util.InteractiveFlowRoute
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
@@ -171,7 +171,7 @@ class ClaimsValidationController(
             ),
             ApiResponse(
                 responseCode = "400",
-                description = FLOW_STATE_BAD_REQUEST_DESCRIPTION + FLOW_ONGOING_SESSION_BAD_REQUEST_DESCRIPTION +
+                description = FLOW_STATE_BAD_REQUEST_DESCRIPTION + FLOW_SIGNED_IN_SESSION_BAD_REQUEST_DESCRIPTION +
                     "\n" + UNKNOWN_MEDIA_BAD_REQUEST_DESCRIPTION + "\n" +
                     BODY_BAD_REQUEST_DESCRIPTION
             ),
@@ -205,7 +205,7 @@ class ClaimsValidationController(
                     newValidationCode = if (resent) result.validationCode else null,
                 )
             },
-            mapOffStepToResource = {
+            mapOffStepToResource = { _, _ ->
                 resourceMapper.toResendResultResource(media = media, resent = false, newValidationCode = null)
             }
         )

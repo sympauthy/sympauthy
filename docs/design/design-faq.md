@@ -3563,8 +3563,8 @@ can go on. Serving a step on its own route only takes away every link a page off
 sign-in, a sign-in while a reset waits for its code, correcting a claim while its code waits — so
 the routes beside each step are listed, and only those a page links to while the step is still to
 be settled. What it costs is a walk of the steps on every request a route under the gate answers,
-before its work, where before only a request branching on the step took one: each handler reads
-the database, and the walk `advance` takes after the work reads it again.
+before its work: each handler reads the database, and the walk `advance` takes after the work reads
+it again.
 
 ---
 

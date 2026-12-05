@@ -62,8 +62,7 @@ class InteractiveFlowStepPageUriMapper(
         page: InteractiveFlowStepPage
     ): URI = when (page) {
         is InteractiveFlowStepPage.SignIn -> appendState(session, flow.signInUri)
-        // Fall back to the sign-in page when the flow configures no sign-up page (web transport concern).
-        InteractiveFlowStepPage.SignUp -> appendState(session, flow.signUpUri ?: flow.signInUri)
+        InteractiveFlowStepPage.SignUp -> appendState(session, flow.signUpStepUri)
         InteractiveFlowStepPage.MfaSelectionForEnrollment -> appendState(
             session,
             flow.mfaSelectionForEnrollmentUri

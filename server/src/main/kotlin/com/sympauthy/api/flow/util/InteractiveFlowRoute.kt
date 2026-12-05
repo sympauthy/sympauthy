@@ -85,7 +85,7 @@ enum class InteractiveFlowRoute {
 
             InteractiveFlowStep.SIGN_UP -> setOfNotNull(
                 SIGN_UP,
-                SIGN_IN.takeIf { flow.signUpUri == null },
+                SIGN_IN.takeIf { flow.signUpStepUri == flow.signInUri },
                 PASSWORD_RESET,
                 PROVIDER_AUTHORIZE
             )
@@ -121,7 +121,7 @@ enum class InteractiveFlowRoute {
             flow: InteractiveFlow
         ): Boolean = when (session.establishingStepOrNull) {
             InteractiveFlowStep.SIGN_IN -> true
-            InteractiveFlowStep.SIGN_UP -> flow.signUpUri == null
+            InteractiveFlowStep.SIGN_UP -> flow.signUpStepUri == flow.signInUri
             else -> false
         }
     }

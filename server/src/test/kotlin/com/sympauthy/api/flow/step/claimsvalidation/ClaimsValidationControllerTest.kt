@@ -176,7 +176,10 @@ class ClaimsValidationControllerTest {
                     eq("encoded-state"), any(), eq(InteractiveFlowRoute.CLAIMS_VALIDATION), any(), any()
                 )
         } coAnswers {
-            arg<suspend () -> ResendClaimsValidationCodeResultResource>(4)()
+            arg<suspend (InteractiveFlowSession, InteractiveFlow) -> ResendClaimsValidationCodeResultResource>(4)(
+                mockk(),
+                mockk()
+            )
         }
 
         val result = controller.resendValidationCodes(

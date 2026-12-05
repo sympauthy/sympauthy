@@ -105,7 +105,14 @@ class InteractiveFlow(
     val resetPassword: ResetPasswordPages? = null,
 ) : AuthorizationFlow(
     id = id
-)
+) {
+    /**
+     * [URI] of the page serving the sign-up step: the sign-up page, or the sign-in page where the flow declares
+     * none.
+     */
+    val signUpStepUri: URI
+        get() = signUpUri ?: signInUri
+}
 
 /**
  * The pages of an [InteractiveFlow] a password is reset through, reached from the sign-in page.

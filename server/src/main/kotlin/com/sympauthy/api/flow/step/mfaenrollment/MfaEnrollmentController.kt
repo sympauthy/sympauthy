@@ -7,9 +7,9 @@ import com.sympauthy.api.flow.resource.MfaMethodResource
 import com.sympauthy.api.flow.util.FLOW_FAILURE_SEE_OTHER_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_OFF_STEP_GET_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_OFF_STEP_SEE_OTHER_DESCRIPTION
-import com.sympauthy.api.flow.util.FLOW_ONGOING_SESSION_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_QUERY_STATE_UNAUTHORIZED_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_SEE_OTHER_DESCRIPTION
+import com.sympauthy.api.flow.util.FLOW_SIGNED_IN_SESSION_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_STATE_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.flow.util.InteractiveFlowRoute
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
@@ -57,7 +57,7 @@ class MfaEnrollmentController(
             ),
             ApiResponse(
                 responseCode = "400",
-                description = FLOW_STATE_BAD_REQUEST_DESCRIPTION + FLOW_ONGOING_SESSION_BAD_REQUEST_DESCRIPTION
+                description = FLOW_STATE_BAD_REQUEST_DESCRIPTION + FLOW_SIGNED_IN_SESSION_BAD_REQUEST_DESCRIPTION
             ),
             ApiResponse(responseCode = "401", description = FLOW_QUERY_STATE_UNAUTHORIZED_DESCRIPTION)
         ],
@@ -96,8 +96,7 @@ class MfaEnrollmentController(
 
     @Operation(
         description = "Skip the optional MFA enrollment and continue the flow, following " +
-            "`skip_redirect_url`. Skipping an enrollment that is not optional is a failure the end-user cannot " +
-            "correct. " + FLOW_OFF_STEP_SEE_OTHER_DESCRIPTION + " " + FLOW_FAILURE_SEE_OTHER_DESCRIPTION,
+            "`skip_redirect_url`. " + FLOW_OFF_STEP_SEE_OTHER_DESCRIPTION + " " + FLOW_FAILURE_SEE_OTHER_DESCRIPTION,
         responses = [
             ApiResponse(responseCode = "303", description = FLOW_SEE_OTHER_DESCRIPTION),
             ApiResponse(responseCode = "400", description = FLOW_STATE_BAD_REQUEST_DESCRIPTION),

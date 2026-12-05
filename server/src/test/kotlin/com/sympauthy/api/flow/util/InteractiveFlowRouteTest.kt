@@ -18,9 +18,14 @@ import java.util.UUID
 @ExtendWith(MockKExtension::class)
 class InteractiveFlowRouteTest {
 
+    private val signInPage = URI.create("https://flow.example.com/sign-in")
     private val signUpPage = URI.create("https://flow.example.com/sign-up")
 
-    private fun flow(signUpUri: URI?) = mockk<InteractiveFlow> { every { this@mockk.signUpUri } returns signUpUri }
+    private fun flow(signUpUri: URI?) = mockk<InteractiveFlow> {
+        every { this@mockk.signUpUri } returns signUpUri
+        every { signInUri } returns signInPage
+        every { signUpStepUri } answers { callOriginal() }
+    }
 
     private fun session(vararg steps: InteractiveFlowStep) = mockk<OnGoingInteractiveFlowSession> {
         every { this@mockk.steps } returns steps.toList()

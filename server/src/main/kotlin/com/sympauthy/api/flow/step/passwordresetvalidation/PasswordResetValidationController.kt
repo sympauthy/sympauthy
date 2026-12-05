@@ -160,6 +160,6 @@ class PasswordResetValidationController(
                     resendDate = result.passwordReset?.let(passwordResetManager::getResendDate)
                 )
             },
-            mapOffStepToResource = { ResendResetPasswordCodeResultResource(resent = false) }
+            mapOffStepToResource = { _, _ -> ResendResetPasswordCodeResultResource(resent = false) }
         )
 }

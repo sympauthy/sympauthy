@@ -41,6 +41,14 @@ const val FLOW_ONGOING_SESSION_BAD_REQUEST_DESCRIPTION =
         "cancelled."
 
 /**
+ * The lines such an operation appends instead when it also needs the session's user, and so refuses a
+ * session that holds none as well.
+ */
+const val FLOW_SIGNED_IN_SESSION_BAD_REQUEST_DESCRIPTION = FLOW_ONGOING_SESSION_BAD_REQUEST_DESCRIPTION +
+    "\n- `auth.interactive_flow_session.user.missing`: the interactive flow session holds no user, or that " +
+    "user no longer exists."
+
+/**
  * What becomes of a failure the end-user cannot correct, on a flow operation answering with a
  * `redirect_url`.
  */

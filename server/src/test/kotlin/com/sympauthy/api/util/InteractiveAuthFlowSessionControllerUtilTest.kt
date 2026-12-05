@@ -493,11 +493,36 @@ class InteractiveAuthFlowSessionControllerUtilTest {
             observedRequest = observed,
             route = InteractiveFlowRoute.PASSWORD_RESET_VALIDATION,
             run = { _, _ -> fail("Ran a step standing on another step") },
-            mapOffStepToResource = { "resent nothing" }
+            mapOffStepToResource = { _, _ -> "resent nothing" }
         )
 
         assertEquals("resent nothing", result)
     }
+
+    @Test
+    fun `fetchOnGoingSessionThenRun - Fails the session where its step cannot be read, answering off its step`() =
+        runTest {
+            val session = ongoingInFlow(UUID.randomUUID())
+            val failed = mockk<FailedInteractiveFlowSession>()
+            val flow = mockk<InteractiveFlow>()
+            val failure = businessExceptionOf("flow.step.unsupported", "step" to "SIGN_IN")
+            stubFlowOf(session, flow)
+            coEvery { engine.currentStepOrNull(session) } throws failure
+            coEvery { sessionManager.markAsFailedIfNotRecoverable(session, failure) } returns failed
+
+            val result = util.fetchOnGoingSessionThenRun(
+                state = "encoded-state",
+                observedRequest = observed,
+                route = InteractiveFlowRoute.PASSWORD_RESET_VALIDATION,
+                run = { _, _ -> fail("Ran without knowing where the session stands") },
+                mapOffStepToResource = { answered, answeredFlow ->
+                    assertSame(flow, answeredFlow)
+                    answered
+                }
+            )
+
+            assertSame(failed, result)
+        }
 
     @Test
     fun `fetchOnGoingSessionThenUpdateAndRedirect - Routes a lost completion by where the winner left it`() =

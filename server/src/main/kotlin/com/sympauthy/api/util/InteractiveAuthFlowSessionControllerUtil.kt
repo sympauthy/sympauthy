@@ -128,19 +128,29 @@ class InteractiveAuthFlowSessionControllerUtil(
 
     /**
      * What [fetchOnGoingSessionThenRun] does, for a [run] answering a step: it is called only where [route] is
-     * served on the step the session stands on, and [mapOffStepToResource] answers instead everywhere else.
+     * served on the step the session stands on, and [mapOffStepToResource] answers instead everywhere else, with the
+     * session as it then stands.
+     *
+     * A [LocalizedException] thrown by reading the step is handled as [handleException] handles one: if
+     * recoverable, it is thrown; if unrecoverable, the session is marked as failed and [mapOffStepToResource] answers
+     * with it.
      */
     suspend fun <Resource> fetchOnGoingSessionThenRun(
         state: String?,
         observedRequest: ObservedRequest,
         route: InteractiveFlowRoute,
         run: suspend (OnGoingInteractiveFlowSession, InteractiveFlow) -> Resource,
-        mapOffStepToResource: suspend () -> Resource
+        mapOffStepToResource: suspend (InteractiveFlowSession, InteractiveFlow) -> Resource
     ): Resource = fetchOnGoingSessionThenRun(state, observedRequest) { session, flow ->
-        if (servedCurrentStepOrNull(session, flow, route) != null) {
+        val current = try {
+            servedCurrentStepOrNull(session, flow, route)
+        } catch (e: LocalizedException) {
+            return@fetchOnGoingSessionThenRun mapOffStepToResource(handleException(session, e), flow)
+        }
+        if (current != null) {
             run(session, flow)
         } else {
-            mapOffStepToResource()
+            mapOffStepToResource(session, flow)
         }
     }
 
@@ -152,7 +162,7 @@ class InteractiveAuthFlowSessionControllerUtil(
         observedRequest: ObservedRequest,
         route: InteractiveFlowRoute,
         run: suspend (OnGoingInteractiveFlowSession, InteractiveFlow, User) -> Resource,
-        mapOffStepToResource: suspend () -> Resource
+        mapOffStepToResource: suspend (InteractiveFlowSession, InteractiveFlow) -> Resource
     ): Resource = fetchOnGoingSessionThenRun(
         state = state,
         observedRequest = observedRequest,
@@ -172,13 +182,13 @@ class InteractiveAuthFlowSessionControllerUtil(
         route: InteractiveFlowRoute,
         run: suspend (OnGoingInteractiveFlowSession, InteractiveFlow, User) -> Resource,
         mapRedirectUriToResource: suspend (URI) -> Resource
-    ): Resource = fetchOnGoingSessionThenRun(state, observedRequest) { session, flow ->
-        if (servedCurrentStepOrNull(session, flow, route) != null) {
-            run(session, flow, sessionManager.getUser(session))
-        } else {
-            mapRedirectUriToResource(redirectToCurrentStep(session, flow))
-        }
-    }
+    ): Resource = fetchOnGoingSessionWithUserThenRun(
+        state = state,
+        observedRequest = observedRequest,
+        route = route,
+        run = run,
+        mapOffStepToResource = { session, flow -> mapRedirectUriToResource(redirectToCurrentStep(session, flow)) }
+    )
 
     /**
      * Call the [run] function with the [OnGoingInteractiveFlowSession] and [InteractiveFlow] associated to the
@@ -271,12 +281,12 @@ class InteractiveAuthFlowSessionControllerUtil(
      * [mapRedirectUriToResource] containing the URI where the end-user must be redirected to continue the
      * authorization flow.
      *
-     * Nothing is gated, for a request reached from elsewhere than a page — a provider's callback — whose [update]
-     * decides from the step itself what it applies.
+     * Nothing is gated: [update] is called whatever step the session stands on, and decides from that step itself
+     * what it applies.
      *
      * [LocalizedException] thrown by the [update] function, or by reading the step, will be caught and handled
      * differently:
-     * - if recoverable, the [LocalizedException] will be presented as BAD_REQUEST with
+     * - if recoverable, the [LocalizedException] will be simply thrown to be handled by the exception handler.
      * - if unrecoverable, the [InteractiveFlowSession] will be marked as failed and the end-user will be redirected to
      *   the error page.
      */
@@ -306,7 +316,7 @@ class InteractiveAuthFlowSessionControllerUtil(
      *
      * [LocalizedException] thrown by the [update] function, or by reading the step, will be caught and handled
      * differently:
-     * - if recoverable, the [LocalizedException] will be presented as BAD_REQUEST with
+     * - if recoverable, the [LocalizedException] will be simply thrown to be handled by the exception handler.
      * - if unrecoverable, the [InteractiveFlowSession] will be marked as failed and the end-user will be redirected to
      *   the error page.
      */
