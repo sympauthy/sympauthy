@@ -83,7 +83,7 @@ class WildcardCorsFilterTest {
     }
 
     @Test
-    fun `doFilter - Add every origin and the exposed challenge to the response to a request with an Origin`() {
+    fun `doFilter - Expose the challenge and Retry-After to every origin on a response to a request with an Origin`() {
         val request = HttpRequest.GET<Any>(USER_INFO_PATH).header(HttpHeaders.ORIGIN, ANY_ORIGIN)
         every { chain.proceed(request) } returns Flowable.just(chainResponse)
 
@@ -92,7 +92,7 @@ class WildcardCorsFilterTest {
         assertSame(chainResponse, response)
         assertEquals("*", response.header(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN))
         assertNull(response.header(HttpHeaders.VARY))
-        assertEquals(HttpHeaders.WWW_AUTHENTICATE, response.header(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS))
+        assertEquals("WWW-Authenticate, Retry-After", response.header(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS))
     }
 
     @Test

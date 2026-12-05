@@ -10,11 +10,14 @@ import com.sympauthy.config.model.DisabledAdvancedConfig
 import com.sympauthy.config.parsing.AdvancedConfigParser
 import com.sympauthy.config.properties.AdvancedConfigurationProperties
 import com.sympauthy.config.properties.AuthorizationWebhookConfigurationProperties
+import com.sympauthy.config.properties.AuthorizationWebhooksCircuitBreakerConfigurationProperties
+import com.sympauthy.config.properties.DatabaseCircuitBreakerConfigurationProperties
 import com.sympauthy.config.properties.HashConfigurationProperties
 import com.sympauthy.config.properties.InvitationConfigurationProperties
 import com.sympauthy.config.properties.InvitationHashConfigurationProperties
 import com.sympauthy.config.properties.JwtConfigurationProperties
 import com.sympauthy.config.properties.PaginationConfigurationProperties
+import com.sympauthy.config.properties.ProvidersCircuitBreakerConfigurationProperties
 import com.sympauthy.config.properties.QueueConfigurationProperties
 import com.sympauthy.config.properties.QueueRetryConfigurationProperties
 import com.sympauthy.config.properties.SecurityContextConfigurationProperties
@@ -50,6 +53,9 @@ class AdvancedConfigFactory(
         securityContextGeoHeadersProperties: SecurityContextGeoHeadersConfigurationProperties,
         queueProperties: QueueConfigurationProperties,
         queueRetryProperties: QueueRetryConfigurationProperties,
+        databaseCircuitBreakerProperties: DatabaseCircuitBreakerConfigurationProperties,
+        providersCircuitBreakerProperties: ProvidersCircuitBreakerConfigurationProperties,
+        authorizationWebhooksCircuitBreakerProperties: AuthorizationWebhooksCircuitBreakerConfigurationProperties,
     ): AdvancedConfig {
         val ctx = ConfigParsingContext()
         val parsed = advancedParser.parse(
@@ -61,7 +67,9 @@ class AdvancedConfigFactory(
             securityContextIpProperties, securityContextGeoProperties, securityContextGeoHeadersProperties,
             publishedImplementationReader.read(IpProvider::class),
             publishedImplementationReader.read(GeoProvider::class),
-            queueProperties, queueRetryProperties
+            queueProperties, queueRetryProperties,
+            databaseCircuitBreakerProperties, providersCircuitBreakerProperties,
+            authorizationWebhooksCircuitBreakerProperties
         )
         val config = advancedValidator.validate(ctx, parsed)
         return config ?: DisabledAdvancedConfig(ctx.errors)

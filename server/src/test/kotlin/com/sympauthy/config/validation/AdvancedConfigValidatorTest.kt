@@ -5,8 +5,12 @@ import com.sympauthy.business.key.model.CryptoKeysGenerationStrategy
 import com.sympauthy.business.securitycontext.edge.model.GeoProvider
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.exception.configExceptionOf
+import com.sympauthy.config.model.CircuitBreakerConfig
+import com.sympauthy.config.model.CircuitBreakersConfig
 import com.sympauthy.config.model.ConfiguredImplementation
 import com.sympauthy.config.parsing.ParsedAdvancedConfig
+import com.sympauthy.config.parsing.ParsedCircuitBreakerConfig
+import com.sympauthy.config.parsing.ParsedCircuitBreakersConfig
 import com.sympauthy.config.parsing.ParsedGeoProvider
 import com.sympauthy.config.parsing.ParsedHashConfig
 import com.sympauthy.config.parsing.ParsedInvitationConfig
@@ -17,6 +21,9 @@ import com.sympauthy.config.parsing.ParsedSecurityContextGeoConfig
 import com.sympauthy.config.parsing.ParsedSecurityContextGeoHeaders
 import com.sympauthy.config.parsing.ParsedSecurityContextIpConfig
 import com.sympauthy.config.parsing.ParsedValidationCodeConfig
+import com.sympauthy.config.properties.CircuitBreakerConfigurationProperties.Companion.AUTHORIZATION_WEBHOOKS_CIRCUIT_BREAKER_KEY
+import com.sympauthy.config.properties.CircuitBreakerConfigurationProperties.Companion.DATABASE_CIRCUIT_BREAKER_KEY
+import com.sympauthy.config.properties.CircuitBreakerConfigurationProperties.Companion.PROVIDERS_CIRCUIT_BREAKER_KEY
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
@@ -331,6 +338,45 @@ class AdvancedConfigValidatorTest {
     }
 
     @Test
+    fun `validate - Keep each circuit breaker's threshold and open duration`() {
+        val ctx = ConfigParsingContext()
+
+        val config = validator.validate(
+            ctx,
+            parsedConfig(
+                databaseCircuitBreaker = ParsedCircuitBreakerConfig(
+                    DATABASE_CIRCUIT_BREAKER_KEY, 2, Duration.ofSeconds(10)
+                )
+            )
+        )
+
+        assertEquals(CircuitBreakerConfig(2, Duration.ofSeconds(10)), config?.circuitBreakers?.database)
+        assertEquals(CircuitBreakersConfig.SHIPPED.providers, config?.circuitBreakers?.providers)
+    }
+
+    @Test
+    fun `validate - Refuse a circuit breaker opening on no failure, or open for no time`() {
+        val ctx = ConfigParsingContext()
+
+        val config = validator.validate(
+            ctx,
+            parsedConfig(
+                databaseCircuitBreaker = ParsedCircuitBreakerConfig(DATABASE_CIRCUIT_BREAKER_KEY, 0, Duration.ZERO)
+            )
+        )
+
+        assertNull(config)
+        assertEquals(
+            listOf(
+                "advanced.circuit-breakers.database.failure-threshold" to
+                    "config.advanced.circuit_breakers.invalid_failure_threshold",
+                "advanced.circuit-breakers.database.open-duration" to "config.duration.not_positive"
+            ),
+            ctx.errors.map { it.key to it.messageId }
+        )
+    }
+
+    @Test
     fun `validate - Keep the salt length in bytes`() {
         val ctx = ConfigParsingContext()
 
@@ -382,6 +428,7 @@ class AdvancedConfigValidatorTest {
         invitationMaxExpiration: Duration = Duration.ofDays(30),
         validationCodeExpiration: Duration = Duration.ofMinutes(10),
         queue: ParsedQueueConfig = shippedQueue,
+        databaseCircuitBreaker: ParsedCircuitBreakerConfig = shippedCircuitBreaker(DATABASE_CIRCUIT_BREAKER_KEY),
         saltLength: Int = 256,
         invitationSaltLength: Int = 256
     ): ParsedAdvancedConfig {
@@ -429,9 +476,16 @@ class AdvancedConfigValidatorTest {
                     )
                 )
             ),
-            queue = queue
+            queue = queue,
+            circuitBreakers = ParsedCircuitBreakersConfig(
+                database = databaseCircuitBreaker,
+                providers = shippedCircuitBreaker(PROVIDERS_CIRCUIT_BREAKER_KEY),
+                authorizationWebhooks = shippedCircuitBreaker(AUTHORIZATION_WEBHOOKS_CIRCUIT_BREAKER_KEY)
+            )
         )
     }
+
+    private fun shippedCircuitBreaker(key: String) = ParsedCircuitBreakerConfig(key, 5, Duration.ofSeconds(30))
 
     private val shippedQueue = ParsedQueueConfig(
         pollInterval = Duration.ofSeconds(5),

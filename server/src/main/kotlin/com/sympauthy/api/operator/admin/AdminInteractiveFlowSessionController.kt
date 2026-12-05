@@ -16,6 +16,7 @@ import com.sympauthy.api.util.PaginationUtil
 import com.sympauthy.api.util.SEARCH_PARAMETER_DESCRIPTION
 import com.sympauthy.api.util.SIZE_PARAMETER_DESCRIPTION
 import com.sympauthy.api.util.SORT_PARAMETER_DESCRIPTION
+import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.api.util.UNAUTHORIZED_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.collectionCriteriaOf
 import com.sympauthy.api.util.orNotFound
@@ -47,6 +48,7 @@ private const val FORBIDDEN_DESCRIPTION =
 private const val SESSION_NOT_FOUND_DESCRIPTION =
     "- `not_found`: no interactive flow session has this identifier, or it expired and was deleted."
 
+@TemporarilyUnavailableResponse
 @Controller("$ADMIN_SURFACE/interactive-flow-sessions")
 @Secured(ADMIN_INTERACTIVE_FLOW_SESSIONS_READ)
 @SecurityRequirement(name = "admin", scopes = [AdminScopeId.INTERACTIVE_FLOW_SESSIONS_READ])

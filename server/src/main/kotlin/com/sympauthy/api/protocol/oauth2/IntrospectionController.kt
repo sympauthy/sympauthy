@@ -11,6 +11,7 @@ import com.sympauthy.api.protocol.oauth2.util.INVALID_REQUEST_BODY_TOO_LARGE_DES
 import com.sympauthy.api.protocol.oauth2.util.TOKEN_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.protocol.oauth2.util.TOKEN_TYPE_HINT_PARAMETER_DESCRIPTION
 import com.sympauthy.api.protocol.oauth2.util.getRequiredParam
+import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.business.claim.manager.ClaimAclManager
 import com.sympauthy.business.claim.manager.ConsentAwareCollectedClaimManager
 import com.sympauthy.business.claim.model.ClaimAclContext
@@ -35,6 +36,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse
 import jakarta.inject.Inject
 import java.time.ZoneOffset
 
+@TemporarilyUnavailableResponse
 @Controller(OAUTH2_INTROSPECTION_ENDPOINT)
 class IntrospectionController(
     @Inject private val tokenManager: TokenManager,

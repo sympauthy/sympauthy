@@ -11,6 +11,7 @@ import com.sympauthy.api.util.PAGE_PARAMETER_DESCRIPTION
 import com.sympauthy.api.util.PARAMETER_MALFORMED_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.PaginationUtil
 import com.sympauthy.api.util.SIZE_PARAMETER_DESCRIPTION
+import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.api.util.UNAUTHORIZED_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.collectionCriteriaOf
 import com.sympauthy.api.util.orNotFound
@@ -34,6 +35,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement
 import jakarta.inject.Inject
 import java.util.*
 
+@TemporarilyUnavailableResponse
 @Controller("$CLIENT_SURFACE/users")
 @Secured(CLIENT_USERS_READ)
 @SecurityRequirement(name = "client", scopes = [BuiltInClientScopeId.USERS_READ])

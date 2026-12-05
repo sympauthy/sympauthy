@@ -8,6 +8,7 @@ import com.sympauthy.api.mapper.CollectedClaimUpdateMapper
 import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.PARAMETER_MALFORMED_BAD_REQUEST_DESCRIPTION
+import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.api.util.UNAUTHORIZED_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.orNotFound
 import com.sympauthy.business.claim.manager.ClaimAclManager
@@ -34,6 +35,7 @@ import java.util.*
  * Gated on a client token alone rather than on a scope of the client surface, because what a client reads
  * and writes here is decided claim by claim, by each claim's ACL — see `docs/design/claims.md`.
  */
+@TemporarilyUnavailableResponse
 @Controller("$CLIENT_SURFACE/users/{userId}/claims")
 @Secured(IS_CLIENT)
 @SecurityRequirement(name = "client")

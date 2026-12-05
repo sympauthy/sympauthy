@@ -3,6 +3,7 @@ package com.sympauthy.api.protocol.openid
 import com.sympauthy.api.OPENID_SURFACE
 import com.sympauthy.api.protocol.oauth2.util.INVALID_REQUEST_BODY_TOO_LARGE_DESCRIPTION
 import com.sympauthy.api.protocol.openid.OpenIdLogoutController.Companion.OPENID_LOGOUT_ENDPOINT
+import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.business.token.manager.LogoutManager
 import io.micronaut.http.HttpResponse
 import io.micronaut.http.MediaType.APPLICATION_FORM_URLENCODED
@@ -20,6 +21,7 @@ import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import jakarta.inject.Inject
 
+@TemporarilyUnavailableResponse
 @Controller(OPENID_LOGOUT_ENDPOINT)
 @Secured(IS_ANONYMOUS)
 class OpenIdLogoutController(

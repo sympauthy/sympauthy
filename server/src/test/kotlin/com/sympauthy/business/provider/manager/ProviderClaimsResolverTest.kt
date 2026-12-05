@@ -63,10 +63,10 @@ class ProviderClaimsResolverTest {
 
     private fun stubUserInfoEndpointFailing(failure: Exception) {
         coEvery {
-            remoteCallMonitor.observe<Map<*, *>>(any(), any(), any(), any())
+            remoteCallMonitor.observe<Map<*, *>>(any(), any(), any(), any(), any())
         } coAnswers {
             try {
-                arg<suspend () -> Map<*, *>>(3).invoke()
+                arg<suspend () -> Map<*, *>>(4).invoke()
             } catch (e: Exception) {
                 judgedOutcomes += arg<(Throwable) -> Outcome>(2).invoke(e)
                 judgedFailures += e

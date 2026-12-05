@@ -136,8 +136,8 @@ manager, no mapper and no business exception reaches `config`.
 declares and `mail` implements, as `ValidationCodeMediaSender` is, so a use case says that a message
 goes out without depending on how it is composed, drawn or delivered.
 
-**`platform.monitoring` imports `config` for one thing: the verdict on the configuration** its
-readiness indicator publishes.
+**`platform.monitoring` imports `config` for two things: the verdict on the configuration** its
+readiness indicator publishes, **and the values its circuit breakers open on.**
 
 **`platform.queue` imports `platform.server` for the scope its delivery runs in.** What it attempts
 in the background has to stop when the server does, and `BackgroundScope` is the one scope the
@@ -206,6 +206,21 @@ final by default, and the modifier is written by hand.
 **A generated class that is only ever constructed reflectively is declared to the native image.**
 [The native image standard](native-image-standard.md) is where that lives.
 
+## Calls outside the process
+
+**A dependency a request waits on has a circuit breaker, and every call to it goes through it**,
+whoever makes the call: a request, a scheduled job or the instance's own work. The database, each
+provider and each client's authorization webhook are such dependencies, and what their breakers do
+is [logging](../design/logging.md#when-a-dependency-keeps-failing)'s.
+
+**A dependency no request waits on has none** — one only a delivery, an export or a fetch retried
+from startup reaches, such as the mail server, the collector, the console's queue and the host of a
+brand image. A breaker in front of it would refuse calls nobody is waiting on, and each already
+retries or drops on its own.
+
+**A call a breaker refuses fails as that call fails when the dependency fails**, without waiting
+for it, and is no failure of the dependency.
+
 ## Extension functions
 
 **A helper that reads as a property of something else is an extension function on it**, declared at
@@ -219,13 +234,16 @@ the top level of the file that owns the concept — a downcast off an authentica
 **Events.** Nothing publishes or subscribes to one, and every effect happens inside the call that
 caused it.
 
-**Retries and circuit breaking on outbound calls.** A third-party provider being down surfaces as a
-failed flow, which the person in it can retry. What is fetched once at startup and nothing else
-would ever resolve — a provider's discovery document, a brand image — is tried again until it
-answers, as [logging](../design/logging.md#what-implements-it) describes. A mail is retried, because
-it is a promise to somebody who is not waiting on the call and cannot retry it themselves — how is
-[delivery](../design/delivery.md)'s. Circuit breaking stays open for every call, a delivery's
-included.
+**Retries on outbound calls.** A third-party provider being down surfaces as a failed flow, which
+the person in it can retry, and a breaker makes each call once. What is fetched once at startup and
+nothing else would ever resolve — a provider's discovery document, a brand image — is tried again
+until it answers, as [logging](../design/logging.md#what-implements-it) describes. A mail is
+retried, because it is a promise to somebody who is not waiting on the call and cannot retry it
+themselves — how is [delivery](../design/delivery.md)'s.
+
+**A timeout per dependency, and a breaker shared between instances.** What each call waits before
+failing is the client's own, and each instance keeps its own breakers, as it keeps its own
+conditions.
 
 **Caching.** What the configuration determines, or the server fetched once at startup, is held until
 a restart. Nothing a request fetches from a third party is memoised, a provider's key set included.

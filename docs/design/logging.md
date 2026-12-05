@@ -32,9 +32,9 @@ fails, and one line at INFO when it has recovered, saying for how long it was de
 failures it absorbed. Every failure in between is counted and writes nothing, so an outage under
 load says what an outage on an idle server says.
 
-**`/health` says what is degraded now.** Each degraded dependency is listed by name with the moment
-it degraded, and the response stays `200`. The console is where the server announces a change; this
-is where somebody arriving later reads the state.
+**`/health` says what is degraded now.** Each dependency is an indicator of its own, saying what
+its outage does to serving and, once degraded, since when, and the response stays `200`. The console
+is where the server announces a change; this is where somebody arriving later reads the state.
 
 **Below ERROR, a level says how far an operator has to be looking.**
 
@@ -98,16 +98,55 @@ answered with something unusable is the same case: [one ERROR, and a restart](#w
 
 ### What `/health` publishes
 
-**A degraded condition degrades `/health` and readiness, and takes neither down.** Both report
-`DEGRADED` and answer `200`, and liveness does not report it at all. A provider that is down is down
-for every instance at once, so taking readiness down would pull every instance out of the load
-balancer and make one broken sign-in method an outage; restarting fixes nothing somebody else is
-running. The configuration is the one thing that takes readiness down — see [the design
-FAQ](design-faq.md#does-a-degraded-dependency-take-readiness-down).
+**Each dependency is an indicator of its own, named as its condition**: `database`, `mail`,
+`console`, `collector`, `providers`, `authorization-webhooks` and `brand-images`. `database` and
+`console` always appear, and every other once the configuration declares a dependency of its kind —
+a mail server, an exported telemetry, a provider, a client's webhook, an image fetched from a host.
+Each reports `UP` until its dependency fails, whether or not it has been called.
 
-**Readiness reports it because the framework builds readiness from every indicator not marked for
-liveness.** Keeping it out would mean replacing the framework's health endpoint, and a probe that
-reads the status code, as a load balancer's does, already reads a degraded readiness as ready.
+**Each indicator publishes what its dependency's outage does to serving**, under `impact`, fixed by
+the server rather than by the deployment:
+
+| Indicator | `impact` | What its outage does |
+| --- | --- | --- |
+| `collector`, `console` | `none` | nothing: requests are served as before |
+| `providers`, `authorization-webhooks`, `mail`, `brand-images` | `feature` | the feature that uses it fails |
+| `database` | `requests` | requests are cut |
+
+**Beside `impact`, an indicator says what is degraded.** One holding a single dependency carries
+`degraded-since`; `providers`, `authorization-webhooks` and `brand-images` list each degraded one by
+its id, or by the name the image is configured under, with its own. A provider and a client may
+share an id, which is one reason each kind is an indicator of its own.
+
+**An indicator reports one of three statuses, and every one of them answers `200`.**
+
+| Status | When |
+| --- | --- |
+| `UP` | its dependency is operational |
+| `DEGRADED` | its dependency is degraded, or its breaker is open, and requests are still served |
+| `UNAVAILABLE` | the database's breaker is open or making its test call, and requests needing it are cut |
+
+`UNAVAILABLE` ranks above `DEGRADED` and below `DOWN`, so `/health` reports it whenever the database
+cuts requests and `DOWN` whenever the configuration is invalid. Only `database` reports it.
+
+**A degraded dependency takes neither `/health` nor readiness down, and neither does the database
+cutting requests.** A provider that is down is down for every instance at once, and so is the
+database, so taking readiness down would pull every instance out of the load balancer: one broken
+sign-in method would become an outage, and discovery and the key set, which need no database, would
+stop answering with the rest. Restarting fixes nothing somebody else is running, so liveness does
+not report a condition at all. The configuration is the one thing that takes readiness down — see
+[the design FAQ](design-faq.md#does-a-degraded-dependency-take-readiness-down).
+
+**A deployment that wants its load balancer to stop sending traffic while the database cuts
+requests writes Micronaut's own `endpoints.health.status.http-mapping.unavailable: 503`.** The
+server ships no key of its own for it, and does not ship the mapping, because with it every instance
+is taken out at once. An instance taken out still makes its test call through its own work, such as
+the delivery queue's poll, and is put back once the test call succeeds.
+
+**Readiness reports what `/health` reports, because the framework builds readiness from every
+indicator not marked for liveness.** Keeping them out would mean replacing the framework's health
+endpoint, and a probe that reads the status code, as a load balancer's does, already reads a
+degraded readiness as ready.
 
 **A condition is published by name and state, never with its failure.** The details of `/health` are
 visible anonymously, and an exception message carries hostnames, internal addresses and response
@@ -116,6 +155,97 @@ bodies. The names say nothing the sign-in pages do not — a provider's id, a cl
 
 **Each instance publishes what it observed itself.** Two instances may disagree for the length of a
 quiet period, each answering for the calls it made.
+
+## When a dependency keeps failing
+
+**A dependency a request waits on has a circuit breaker, and every call to it goes through it**,
+whoever makes it — [the general code standard](../standards/general-code-standard.md#calls-outside-the-process)
+holds which dependencies those are. The database has one whatever its dialect, H2 in the server's
+own process included; each provider and each client's authorization webhook has its own, so one
+provider down cuts the sign-ins through it alone. A dependency no request waits on keeps its
+condition and nothing more.
+
+**A breaker is its condition's next state, not a second one.** A dependency with one goes through
+one sequence, read by everything that reads its condition — the ERROR line, the recovery line,
+`/health` and `sympauthy.condition.degraded`:
+
+1. **Operational.** Every call is made.
+2. **Degraded**, on the first failure, which writes the ERROR. Every call is still made.
+3. **Open**, once `failure-threshold` failures have come in a row. No call is made; what would have
+   made one fails at once.
+4. **One test call**, made by the first call after `open-duration` has passed, whoever makes it — a
+   request, or the instance's own work. Every other call is refused while it is in flight. A failure
+   opens the breaker again for another `open-duration`, a success returns it to degraded, and a test
+   call that ends with neither, because what made it was cancelled, hands the test to the next call.
+   So does one still in flight after `open-duration`, which no longer moves the breaker when it ends:
+   a call holding its connection long, or never releasing it, cannot keep every other call refused.
+5. **Operational again**, on a success followed by the quiet period, as any condition recovers.
+
+**A breaker and a degraded condition are not one threshold.** A dependency failing one call in two
+never fails `failure-threshold` times in a row, so its breaker never opens; it is still degraded
+from its first failure, written once and listed on `/health`.
+
+**What fails a call is what fails its condition**, as [the rules above](#when-the-server-is-not-fully-operational)
+say, so nobody opens a breaker with bad input any more than they degrade a condition with it. A
+refusal is an answer: it ends a run of failures as a success does, and a refused test call returns
+the breaker to degraded.
+
+**A call made before the breaker opened, and ending after, does not move it.** Its failure neither
+restarts `open-duration` nor counts toward a new run, and its success does not close the breaker;
+its failure is still counted among those the condition absorbed.
+
+**A call the breaker refused is no failure.** It fails as that call fails when the dependency
+fails, without waiting: a sign-in through a provider fails at the callback as one does when the
+provider cannot be reached, an authorization follows the client's `on-failure` policy at once, a
+job's run fails and the next tries again, a poll or a lease renewal is tried at its next turn, a
+discovery fetch at the next quiet period. The recovery line does not count it.
+
+**A database call runs from obtaining its connection to releasing it**, and succeeds only if it
+ends without a failure; obtaining the connection is no success of its own. A database that accepts
+connections and drops every query would otherwise never open its breaker. A connection lost, or a
+query timed out, after the connection was obtained is one failure of that call, and counts toward
+the run while the database is degraded.
+
+**Each instance keeps its own breakers**, as it keeps its own conditions: two instances may disagree
+for as long as one has seen failures the other has not.
+
+**`advanced.circuit-breakers.<id>.failure-threshold` and `.open-duration` are the operator's**, for
+each of `database`, `providers` and `authorization-webhooks`, the values under `providers` holding
+for every provider's breaker and those under `authorization-webhooks` for every client's. A breaker
+can bring a server down — the database's cuts every request that needs it — so how many failures
+that takes, and for how long, is the operator's to fit to the dependencies they run. While a key
+under `advanced` is refused, the breakers keep running on the values the `default` environment
+ships, so a wrong key does not leave the database without a breaker.
+
+## A request that needs the database while it is not called
+
+**A request is cut where it first reaches the database, and is answered at once.** Nothing decides
+at the door which requests are cut, so no list of routes can fall out of step with what each route
+does; what a request did before that call it has done. A write a request goes on without when the
+database fails — where a flow request came from, where a credential was proven, the fold after a
+completion — is skipped as it is then, and the request goes on.
+
+**It is answered `503` `temporarily_unavailable`, with a `Retry-After`** giving, in whole seconds
+rounded up, the time left before the breaker lets its test call through, and `1` while the test call
+is in flight. It is the code [RFC 6749 §4.1.2.1](https://www.rfc-editor.org/rfc/rfc6749#section-4.1.2.1)
+gives a server "currently unable to handle the request", spelled as the protocol spells it on every
+surface, and it carries a description of its own saying to try again shortly. `Retry-After` is
+exposed beside `WWW-Authenticate` to every origin a surface answers.
+
+**At the authorization endpoint, it is sent back to the client** once the client and its
+`redirect_uri` are validated, which needs no database: a redirect carrying
+`error=temporarily_unavailable` and the request's `state`, since a `503` would reach the person
+rather than the client. One whose client or `redirect_uri` is not validated is answered the `503`.
+Either way the request becomes no session, which [the OAuth2
+authorization](oauth2-authorization.md#what-a-request-becomes) says.
+
+**A flow request that is cut never fails its session.** The session stays where what the request
+committed before the refused call left it, and a step sent again once `Retry-After` has passed is
+answered as a step sent to a session in that state is.
+
+**What needs no database keeps answering**: discovery, `/branding` and `/health` from what the
+instance holds in memory, and the key set once the instance has read both its keys. A resource
+server holding a key set it already fetched keeps validating tokens.
 
 ## What a log call costs the caller
 
@@ -180,15 +310,22 @@ the conditions it reports to; the count it keeps is the one static bridge in the
 running every second hands it to the console's condition. That job is also what ends a quiet period,
 so a condition recovers up to a second after its quiet period has run out.
 
-**The conditions live in `platform/monitoring/`.** `business` reports the dependencies its managers
-call, `data` reports the database from the connection factory every repository obtains its
-connections from, and the console's appender reports itself, so they belong to none of them, and [no
-audience sees them](architecture.md#a-mechanism-no-audience-sees). The health indicator at the root
-of `platform/monitoring/` reads them, the way it reads the configuration's verdict, and Micronaut's
+**The conditions and their breakers live in `platform/monitoring/`.** `business` reports the
+dependencies its managers call, `data` puts `DatabaseCallMonitor` in front of the connection factory
+every repository obtains its connections from, and the console's appender reports itself, so they
+belong to none of them, and [no audience sees them](architecture.md#a-mechanism-no-audience-sees).
+`ConditionMonitor` holds each condition's state, its breaker's included, and lets a call through or
+refuses it. The health indicators at the root
+of `platform/monitoring/` read them, the way one reads the configuration's verdict, each learning
+which dependencies the configuration declares from the subjects that implement `ConditionDeclarer`, and Micronaut's
 own R2DBC indicator is turned off: it answers `503` when the database cannot be reached, and
 publishes the exception. A call the managers make outside the process reaches its condition through
-`RemoteCallMonitor`, which times it as [telemetry](telemetry.md#what-an-authorization-server-counts)
-says; `ConditionMonitor` holds the conditions alone.
+`RemoteCallMonitor`, which lets it through the breaker and times it as
+[telemetry](telemetry.md#what-an-authorization-server-counts) says. A database call reaches its
+condition through `DatabaseCallMonitor`, which admits the call as a connection is obtained and
+follows the connection behind r2dbc-proxy until it is released, reporting the first failure the
+database's condition recognises on it. Where telemetry already put the factory behind a proxy, the
+monitor listens on that one rather than adding a second.
 
 **A failure caught on its way to a WARN, or to the ERROR of a bug, is handed to the monitor
 first.** It recognises the database failing in whatever surfaced it — a `500`, a security context
@@ -198,8 +335,9 @@ with, or one that failure caused: a provider's or a webhook's reaches the reques
 `RemoteCallMonitor` reported it. Every `5xx` a request is answered with is caught in
 `LocalizedExceptionHandler`, which every failure but an `OAuth2Exception` reaches. A
 condition already degraded is not reported to again, since whatever degraded it may have counted
-that very failure on its way up. That is also how a connection lost mid-query is reported, since
-obtaining the connection had succeeded.
+that very failure on its way up. A failure a call already reported, a connection lost mid-query
+included, is recognised as reported and counted once; a call a breaker refused is recognised as no
+failure at all.
 
 **A provider whose discovery could not be fetched is tried again every quiet period** until it
 resolves. Its condition counts every attempt that fails, and the provider is served from the attempt
@@ -227,9 +365,6 @@ home for a record somebody will be held to.
 same flow reads them; [the security context](security-context.md) is their design, and nothing here
 moves them.
 
-**Whether readiness checks the database.** It does not, and a database that cannot be reached is a
-degraded condition rather than an unready server. Whether it should be both is undecided.
-
 **The console's format.** Lines are written for a person to read. A structured format for a
 deployment shipping them to a log store is not offered.
 
@@ -237,7 +372,13 @@ deployment shipping them to a log store is not offered.
 is blocked waits with it, and nothing here detects that.
 
 **The numbers.** The queue's size, the drop threshold, the drain and the quiet period are fixed, and
-none was measured against a benchmark.
+none was measured against a benchmark; nor were the breakers' shipped values.
+
+**What the flow pages show a person answered `temporarily_unavailable`.** The pages are their own
+application, and rendering it is theirs.
+
+**Reading the keys at startup.** An instance started while the database is down answers its key set
+`503` until it has read both keys.
 
 **Deprioritizing the writer.** Yielding the CPU to requests under contention is not done. Java's own
 thread priority cannot do it: the native image discards it, and the JVM ignores it on Linux by

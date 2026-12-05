@@ -36,6 +36,8 @@ import com.sympauthy.business.securitycontext.manager.UserSecurityContextManager
 import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.business.user.model.User
 import com.sympauthy.platform.exception.platformExceptionOf
+import com.sympauthy.platform.monitoring.model.Condition
+import com.sympauthy.platform.monitoring.model.RefusedCallException
 import com.sympauthy.platform.monitoring.telemetry.manager.CustomSpanTracer
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -57,6 +59,7 @@ import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.api.fail
 import java.net.URI
+import java.time.Duration
 import java.time.LocalDateTime
 import java.util.*
 
@@ -953,6 +956,19 @@ class InteractiveAuthFlowSessionControllerUtilTest {
         assertSame(completed, result)
         coVerify(exactly = 0) { sessionManager.markAsFailedIfNotRecoverable(any(), any()) }
     }
+
+    @Test
+    fun `handleException - Rethrows a failure the database's breaker caused, leaving the session where it stands`() =
+        runTest {
+            val session = mockk<OnGoingInteractiveFlowSession>()
+            val refusal = RefusedCallException(Condition.Database, Duration.ofSeconds(10))
+            val error = internalBusinessExceptionOf("manager.failed", refusal)
+
+            val thrown = assertThrows<BusinessException> { util.handleException(session, error) }
+
+            assertSame(error, thrown)
+            coVerify(exactly = 0) { sessionManager.markAsFailedIfNotRecoverable(any(), any()) }
+        }
 
     @Test
     fun `handleException - Fails the session when the concurrent conflict is still ongoing`() = runTest {

@@ -178,6 +178,18 @@ enum class OAuth2ErrorCode(
     ),
 
     /**
+     * The authorization server is currently unable to handle the request due to a temporary overloading or
+     * maintenance: here, a request that needed the database while its circuit breaker was open.
+     *
+     * @see <a href="https://datatracker.ietf.org/doc/html/rfc6749#section-4.1.2.1">RFC 6749 Section 4.1.2.1</a>
+     */
+    TEMPORARILY_UNAVAILABLE(
+        SERVICE_UNAVAILABLE,
+        "temporarily_unavailable",
+        "description.temporarily_unavailable"
+    ),
+
+    /**
      * The authorization server encountered an unexpected condition that prevented it from fulfilling the request.
      */
     SERVER_ERROR(

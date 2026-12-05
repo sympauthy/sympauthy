@@ -6,6 +6,7 @@ import com.sympauthy.api.flow.mapper.SessionContextResourceMapper
 import com.sympauthy.api.flow.resource.SessionContextResource
 import com.sympauthy.api.flow.util.FLOW_QUERY_STATE_UNAUTHORIZED_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
+import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.business.securitycontext.model.ObservedRequest
 import com.sympauthy.security.SecurityRule.HAS_STATE
 import com.sympauthy.security.stateOrNull
@@ -18,6 +19,7 @@ import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import jakarta.inject.Inject
 
+@TemporarilyUnavailableResponse
 @Secured(HAS_STATE)
 @Controller("$FLOW_SURFACE/context")
 class ContextController(

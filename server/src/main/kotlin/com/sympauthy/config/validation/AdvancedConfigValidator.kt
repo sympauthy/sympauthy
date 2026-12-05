@@ -4,6 +4,8 @@ import com.sympauthy.business.jwt.model.JwtAlgorithm
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.exception.configExceptionOf
 import com.sympauthy.config.model.AuthorizationWebhookAdvancedConfig
+import com.sympauthy.config.model.CircuitBreakerConfig
+import com.sympauthy.config.model.CircuitBreakersConfig
 import com.sympauthy.config.model.EnabledAdvancedConfig
 import com.sympauthy.config.model.HashConfig
 import com.sympauthy.config.model.InvitationAdvancedConfig
@@ -15,6 +17,8 @@ import com.sympauthy.config.model.SecurityContextGeoHeadersConfig
 import com.sympauthy.config.model.SecurityContextIpConfig
 import com.sympauthy.config.model.ValidationCodeConfig
 import com.sympauthy.config.parsing.ParsedAdvancedConfig
+import com.sympauthy.config.parsing.ParsedCircuitBreakerConfig
+import com.sympauthy.config.parsing.ParsedCircuitBreakersConfig
 import com.sympauthy.config.parsing.ParsedHashConfig
 import com.sympauthy.config.parsing.ParsedInvitationConfig
 import com.sympauthy.config.parsing.ParsedPaginationConfig
@@ -54,6 +58,7 @@ class AdvancedConfigValidator {
         val paginationConfig = validatePaginationConfig(ctx, parsed.pagination)
         val securityContextConfig = validateSecurityContextConfig(ctx, parsed.securityContext)
         val queueConfig = validateQueueConfig(ctx, parsed.queue)
+        val circuitBreakers = validateCircuitBreakersConfig(ctx, parsed.circuitBreakers)
 
         if (ctx.hasErrors) return null
         return EnabledAdvancedConfig(
@@ -67,8 +72,50 @@ class AdvancedConfigValidator {
             authorizationWebhook = AuthorizationWebhookAdvancedConfig(timeout = parsed.webhookTimeout!!),
             pagination = paginationConfig!!,
             securityContext = securityContextConfig!!,
-            queue = queueConfig!!
+            queue = queueConfig!!,
+            circuitBreakers = circuitBreakers!!
         )
+    }
+
+    private fun validateCircuitBreakersConfig(
+        ctx: ConfigParsingContext,
+        parsed: ParsedCircuitBreakersConfig
+    ): CircuitBreakersConfig? {
+        val database = validateCircuitBreakerConfig(ctx, parsed.database)
+        val providers = validateCircuitBreakerConfig(ctx, parsed.providers)
+        val authorizationWebhooks = validateCircuitBreakerConfig(ctx, parsed.authorizationWebhooks)
+        if (database == null || providers == null || authorizationWebhooks == null) {
+            return null
+        }
+        return CircuitBreakersConfig(
+            database = database,
+            providers = providers,
+            authorizationWebhooks = authorizationWebhooks
+        )
+    }
+
+    /**
+     * A breaker opening after one failure or more, and staying open for some time.
+     */
+    private fun validateCircuitBreakerConfig(
+        ctx: ConfigParsingContext,
+        parsed: ParsedCircuitBreakerConfig
+    ): CircuitBreakerConfig? {
+        val subCtx = ctx.child()
+        if (parsed.failureThreshold != null && parsed.failureThreshold < 1) {
+            subCtx.addError(
+                configExceptionOf(
+                    "${parsed.key}.failure-threshold",
+                    "config.advanced.circuit_breakers.invalid_failure_threshold"
+                )
+            )
+        }
+        val openDuration = validatePositiveDuration(subCtx, "${parsed.key}.open-duration", parsed.openDuration)
+        ctx.merge(subCtx)
+        if (subCtx.hasErrors || parsed.failureThreshold == null || openDuration == null) {
+            return null
+        }
+        return CircuitBreakerConfig(failureThreshold = parsed.failureThreshold, openDuration = openDuration)
     }
 
     private fun validatePublicKeyAlgorithm(ctx: ConfigParsingContext, algorithm: JwtAlgorithm?) {

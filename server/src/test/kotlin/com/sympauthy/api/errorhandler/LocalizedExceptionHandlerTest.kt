@@ -25,6 +25,7 @@ import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.INVALID_CLIENT
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.INVALID_REQUEST
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.SERVER_ERROR
+import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.TEMPORARILY_UNAVAILABLE
 import com.sympauthy.business.token.model.WwwAuthenticateChallenge.InsufficientUserAuthentication
 import com.sympauthy.business.token.model.WwwAuthenticateChallenge.InvalidToken
 import com.sympauthy.config.model.Config
@@ -33,6 +34,7 @@ import com.sympauthy.exception.LocalizedException
 import com.sympauthy.exception.mapper.LocalizedErrorMapper
 import com.sympauthy.platform.monitoring.manager.ConditionMonitor
 import com.sympauthy.platform.monitoring.model.Condition
+import com.sympauthy.platform.monitoring.model.RefusedCallException
 import com.sympauthy.security.AccessTokenScheme
 import com.sympauthy.security.SecurityRule.HAS_STATE
 import com.sympauthy.security.SecurityRule.IS_USER
@@ -137,6 +139,48 @@ class LocalizedExceptionHandlerTest {
 
         assertEquals(emptyList<ILoggingEvent>(), written.list)
         assertTrue(conditionMonitor.listObserved().getValue(Condition.Database))
+    }
+
+    @Test
+    fun `handle - Answer a failure the database's breaker caused, however wrapped, with 503 and Retry-After`() {
+        stubStatus(HttpStatus.SERVICE_UNAVAILABLE)
+        val answered = slot<LocalizedException>()
+        every { errorResourceMapper.toResource(capture(answered), any()) } returns mockk()
+        val refusal = RefusedCallException(Condition.Database, Duration.ofMillis(12_300))
+        val failure = internalBusinessExceptionOf("manager.failed", IllegalStateException("query failed", refusal))
+
+        val response = handler.handle(request(), failure)
+
+        assertEquals("temporarily_unavailable", answered.captured.detailsId)
+        assertEquals("description.temporarily_unavailable", answered.captured.descriptionId)
+        assertEquals("13", response.header(HttpHeaders.RETRY_AFTER))
+        assertEquals(emptyList<ILoggingEvent>(), written.list)
+    }
+
+    @Test
+    fun `handle - Answer a failure the database's breaker caused on the token endpoint with temporarily_unavailable`() {
+        stubStatus(HttpStatus.SERVICE_UNAVAILABLE)
+        val oAuth2Exception = slot<OAuth2Exception>()
+        every { oAuth2ErrorResourceMapper.toResource(capture(oAuth2Exception), any()) } returns mockk()
+        val refusal = RefusedCallException(Condition.Database, Duration.ZERO)
+
+        val response = handler.handle(request(OAUTH2_TOKEN_ENDPOINT), internalServerError(refusal), refusal)
+
+        assertEquals(TEMPORARILY_UNAVAILABLE, oAuth2Exception.captured.errorCode)
+        assertEquals("1", response.header(HttpHeaders.RETRY_AFTER))
+    }
+
+    @Test
+    fun `handle - Answer a failure a provider's breaker caused as the failure it caused, without Retry-After`() {
+        stubResource(HttpStatus.INTERNAL_SERVER_ERROR)
+        val refusal = RefusedCallException(Condition.Provider("google"), Duration.ofSeconds(10))
+        val failure = internalBusinessExceptionOf("provider.token.failed", refusal)
+
+        val response = handler.handle(request(), failure)
+
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.status)
+        assertNull(response.header(HttpHeaders.RETRY_AFTER))
+        assertEquals(emptyList<ILoggingEvent>(), written.list)
     }
 
     @Test

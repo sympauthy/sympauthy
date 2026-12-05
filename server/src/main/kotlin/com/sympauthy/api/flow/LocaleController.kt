@@ -8,6 +8,7 @@ import com.sympauthy.api.flow.util.FLOW_ONGOING_SESSION_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_QUERY_STATE_UNAUTHORIZED_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_STATE_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
+import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.api.util.orNotFound
 import com.sympauthy.business.claim.manager.ClaimManager
 import com.sympauthy.business.claim.manager.LocaleClaimValueProvider
@@ -26,6 +27,7 @@ import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import jakarta.inject.Inject
 
+@TemporarilyUnavailableResponse
 @Secured(HAS_STATE)
 @Controller("$FLOW_SURFACE/claims/{claimId}/locales")
 class LocaleController(

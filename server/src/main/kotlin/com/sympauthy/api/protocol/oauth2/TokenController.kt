@@ -11,6 +11,7 @@ import com.sympauthy.api.protocol.oauth2.util.CLIENT_SECRET_SENT_TWICE_DESCRIPTI
 import com.sympauthy.api.protocol.oauth2.util.ClientAuthenticationUtil
 import com.sympauthy.api.protocol.oauth2.util.INVALID_REQUEST_BODY_TOO_LARGE_DESCRIPTION
 import com.sympauthy.api.protocol.oauth2.util.getRequiredParam
+import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.business.client.model.GrantType
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.*
 import com.sympauthy.business.token.manager.DpopManager
@@ -33,6 +34,7 @@ import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import jakarta.inject.Inject
 
+@TemporarilyUnavailableResponse
 @Controller(OAUTH2_TOKEN_ENDPOINT)
 class TokenController(
     @Inject private val clientAuthenticationUtil: ClientAuthenticationUtil,

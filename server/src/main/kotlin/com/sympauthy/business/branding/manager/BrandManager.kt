@@ -18,6 +18,7 @@ import com.sympauthy.config.model.LocalBrandImage
 import com.sympauthy.config.model.RemoteBrandImage
 import com.sympauthy.config.model.UIConfig
 import com.sympauthy.platform.monitoring.loggerForClass
+import com.sympauthy.platform.monitoring.manager.ConditionDeclarer
 import com.sympauthy.platform.monitoring.manager.ConditionMonitor
 import com.sympauthy.platform.monitoring.manager.RemoteCallMonitor
 import com.sympauthy.platform.monitoring.model.Condition
@@ -58,7 +59,7 @@ class BrandManager(
     @Inject private val resourceResolver: ResourceResolver,
     stylesheetRenderer: BrandStylesheetRenderer,
     brandTokenResolver: BrandTokenResolver
-) {
+) : ConditionDeclarer {
 
     /**
      * The scope an image is fetched on, and retried on while its host does not answer.
@@ -97,6 +98,16 @@ class BrandManager(
         resolve(ICON, config.icon)
         resolve(LOGO, config.logo)
         resolve(LOGO_DARK, config.logoDark)
+    }
+
+    /**
+     * The host of every image the configuration names one for.
+     */
+    override suspend fun listDeclared(): List<Condition> {
+        val config = uiConfig ?: return emptyList()
+        return mapOf(ICON to config.icon, LOGO to config.logo, LOGO_DARK to config.logoDark)
+            .filterValues { it is RemoteBrandImage }
+            .map { (name, _) -> Condition.BrandImage(name.configName) }
     }
 
     @PreDestroy

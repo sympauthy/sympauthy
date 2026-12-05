@@ -11,6 +11,7 @@ import com.sympauthy.api.flow.util.FLOW_STATE_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.flow.util.InteractiveFlowRoute
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
+import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.business.flow.mfa.model.MfaAutoRedirect
 import com.sympauthy.business.flow.mfa.model.MfaMethodSelection
 import com.sympauthy.business.flow.model.InteractiveFlowStep
@@ -28,6 +29,7 @@ import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import jakarta.inject.Inject
 
+@TemporarilyUnavailableResponse
 @Secured(HAS_STATE)
 @Controller("$FLOW_SURFACE/mfa/challenge")
 class MfaChallengeController(

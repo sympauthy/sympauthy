@@ -7,6 +7,7 @@ import com.sympauthy.api.exception.accessTokenChallengeExceptionOf
 import com.sympauthy.api.mapper.CollectedClaimUpdateMapper
 import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
+import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.api.util.UNAUTHORIZED_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.orNotFound
 import com.sympauthy.business.claim.manager.ClaimAclManager
@@ -32,6 +33,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement
 import jakarta.inject.Inject
 import java.time.LocalDateTime
 
+@TemporarilyUnavailableResponse
 @Controller("$USER_SURFACE/claims")
 @Secured(IS_USER)
 @SecurityRequirement(name = "user")

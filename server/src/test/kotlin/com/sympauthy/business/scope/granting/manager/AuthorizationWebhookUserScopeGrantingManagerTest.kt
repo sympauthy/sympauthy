@@ -16,17 +16,23 @@ import com.sympauthy.client.authorization.webhook.AuthorizationWebhookClient
 import com.sympauthy.client.authorization.webhook.model.AuthorizationWebhookRequest
 import com.sympauthy.client.authorization.webhook.model.AuthorizationWebhookResponse
 import com.sympauthy.client.authorization.webhook.model.AuthorizationWebhookResult
+import com.sympauthy.config.model.CircuitBreakersConfig
+import com.sympauthy.config.model.ClientsConfig
+import com.sympauthy.config.model.DisabledClientsConfig
+import com.sympauthy.config.model.EnabledClientsConfig
 import com.sympauthy.platform.monitoring.manager.ConditionMonitor
 import com.sympauthy.platform.monitoring.manager.RemoteCallMonitor
 import com.sympauthy.platform.monitoring.model.Condition
 import io.micronaut.http.HttpResponse
 import io.micronaut.http.client.exceptions.HttpClientResponseException
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.impl.annotations.MockK
 import io.mockk.junit5.MockKExtension
 import io.mockk.mockk
 import io.opentelemetry.api.OpenTelemetry
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -55,6 +61,8 @@ class AuthorizationWebhookUserScopeGrantingManagerTest {
 
     lateinit var manager: AuthorizationWebhookUserScopeGrantingManager
 
+    var clientsConfig: ClientsConfig = EnabledClientsConfig(emptyList())
+
     @BeforeEach
     fun setUp() {
         conditionMonitor = ConditionMonitor()
@@ -63,7 +71,8 @@ class AuthorizationWebhookUserScopeGrantingManagerTest {
             scopeManager = scopeManager,
             authorizationWebhookClient = authorizationWebhookClient,
             authorizationManager = authorizationManager,
-            remoteCallMonitor = RemoteCallMonitor(conditionMonitor, OpenTelemetry.noop())
+            remoteCallMonitor = RemoteCallMonitor(conditionMonitor, OpenTelemetry.noop()),
+            uncheckedClientsConfig = flow { emit(clientsConfig) }
         )
     }
 
@@ -210,6 +219,28 @@ class AuthorizationWebhookUserScopeGrantingManagerTest {
     }
 
     @Test
+    fun `applyAuthorizationWebhookScopeGranting - Follows onFailure without calling a webhook whose breaker is open`() =
+        runTest {
+            val session = mockSession()
+            coEvery { clientManager.findClientById("test-client") } returns mockClient(
+                authorizationWebhook = mockWebhookConfig(onFailure = AuthorizationWebhookOnFailure.DENY_ALL)
+            )
+            coEvery {
+                authorizationWebhookClient.callWebhook(any(), any<AuthorizationWebhookRequest>())
+            } returns AuthorizationWebhookResult.Failure(message = "Service Unavailable")
+            repeat(CircuitBreakersConfig.SHIPPED.authorizationWebhooks.failureThreshold) {
+                manager.applyAuthorizationWebhookScopeGranting(session, listOf(scope1), emptyList())
+            }
+
+            val result = manager.applyAuthorizationWebhookScopeGranting(session, listOf(scope1), emptyList())
+
+            assertEquals(listOf(scope1), result.declinedScopes)
+            coVerify(exactly = CircuitBreakersConfig.SHIPPED.authorizationWebhooks.failureThreshold) {
+                authorizationWebhookClient.callWebhook(any(), any<AuthorizationWebhookRequest>())
+            }
+        }
+
+    @Test
     @Suppress("MaxLineLength")
     fun `applyAuthorizationWebhookScopeGranting - returns empty result on failure when onFailure is FALLBACK_TO_RULES`() =
         runTest {
@@ -279,5 +310,21 @@ class AuthorizationWebhookUserScopeGrantingManagerTest {
         )
 
         assertEquals(listOf(scope1), result.grantedScopes)
+    }
+
+    @Test
+    fun `listDeclared - Lists the webhook of every client giving one`() = runTest {
+        clientsConfig = EnabledClientsConfig(
+            listOf(mockClient(id = "with", authorizationWebhook = mockWebhookConfig()), mockClient(id = "without"))
+        )
+
+        assertEquals(listOf(Condition.AuthorizationWebhook("with")), manager.listDeclared())
+    }
+
+    @Test
+    fun `listDeclared - Lists none where the clients configuration is invalid`() = runTest {
+        clientsConfig = DisabledClientsConfig(emptyList())
+
+        assertEquals(emptyList(), manager.listDeclared())
     }
 }

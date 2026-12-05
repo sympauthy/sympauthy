@@ -4,6 +4,7 @@ import com.sympauthy.api.OPENID_SURFACE
 import com.sympauthy.api.protocol.openid.OpenIdUserInfoController.Companion.OPENID_USERINFO_ENDPOINT
 import com.sympauthy.api.protocol.openid.mapper.UserInfoResourceMapper
 import com.sympauthy.api.protocol.openid.resource.UserInfoResource
+import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.api.util.UNAUTHORIZED_RESPONSE_DESCRIPTION
 import com.sympauthy.business.claim.manager.ClaimAclManager
 import com.sympauthy.business.claim.manager.ConsentAwareCollectedClaimManager
@@ -23,6 +24,7 @@ import jakarta.inject.Inject
  * Gated on a user's access token rather than left anonymous like the rest of the protocol surface, because
  * OpenID Connect Core §5.3 has the endpoint called with the access token whose claims it returns.
  */
+@TemporarilyUnavailableResponse
 @Controller(OPENID_USERINFO_ENDPOINT)
 @Secured(IS_USER)
 class OpenIdUserInfoController(

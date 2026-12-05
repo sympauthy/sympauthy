@@ -16,6 +16,7 @@ import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
+import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.business.claim.manager.ClaimManager
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.step.passwordreset.manager.PasswordResetInteractiveFlowStepManager
@@ -39,6 +40,7 @@ import jakarta.inject.Inject
  * The reset page, which the sign-in page links to: the end-user asks to reset a forgotten password for a login, which
  * puts the reset's steps in front of the sign-in.
  */
+@TemporarilyUnavailableResponse
 @Controller("$FLOW_SURFACE/password-reset")
 @Secured(HAS_STATE)
 class PasswordResetController(

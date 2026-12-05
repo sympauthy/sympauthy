@@ -19,6 +19,7 @@ import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
+import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.business.claim.manager.ClaimManager
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowStep
@@ -45,6 +46,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse
 import jakarta.inject.Inject
 import java.util.Locale
 
+@TemporarilyUnavailableResponse
 @Secured(HAS_STATE)
 @Controller("$FLOW_SURFACE/sign-up")
 class SignUpController(

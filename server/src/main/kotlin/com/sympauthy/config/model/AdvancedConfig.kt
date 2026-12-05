@@ -31,6 +31,7 @@ data class EnabledAdvancedConfig(
     val pagination: PaginationConfig,
     val securityContext: SecurityContextConfig,
     val queue: QueueConfig,
+    val circuitBreakers: CircuitBreakersConfig,
 ) : AdvancedConfig()
 
 class DisabledAdvancedConfig(
@@ -126,6 +127,47 @@ data class QueueConfig(
     val retryMaxDelay: Duration,
 )
 
+/**
+ * When a dependency a request waits on stops being called, and for how long, for each kind of dependency that has a
+ * circuit breaker. `docs/design/logging.md` says what a breaker does with them.
+ */
+data class CircuitBreakersConfig(
+    val database: CircuitBreakerConfig,
+    /**
+     * What every provider's breaker opens on, each provider having a breaker of its own.
+     */
+    val providers: CircuitBreakerConfig,
+    /**
+     * What every client's authorization webhook's breaker opens on, each client having a breaker of its own.
+     */
+    val authorizationWebhooks: CircuitBreakerConfig,
+) {
+    companion object {
+        /**
+         * The values `application-default.yml` ships, which every breaker runs with while a key under `advanced` is
+         * refused.
+         *
+         * They depart from the rule that a default lives in the `default` environment alone: a refused key leaves
+         * the whole domain disabled, and a database without a breaker for as long as the configuration is wrong is
+         * the outage the breaker exists to bound.
+         */
+        val SHIPPED = CircuitBreakerConfig(failureThreshold = 5, openDuration = Duration.ofSeconds(30)).let {
+            CircuitBreakersConfig(database = it, providers = it, authorizationWebhooks = it)
+        }
+    }
+}
+
+data class CircuitBreakerConfig(
+    /**
+     * How many failures in a row open the breaker.
+     */
+    val failureThreshold: Int,
+    /**
+     * How long an open breaker refuses every call before it lets one through as a test.
+     */
+    val openDuration: Duration,
+)
+
 data class AuthorizationWebhookAdvancedConfig(
     val timeout: Duration,
 )
@@ -189,6 +231,12 @@ data class SecurityContextGeoHeadersConfig(
     val postalCode: String?,
     val timeZone: String?,
 )
+
+/**
+ * The breakers' values, or the shipped ones where this configuration was refused.
+ */
+val AdvancedConfig.circuitBreakersOrShipped: CircuitBreakersConfig
+    get() = (this as? EnabledAdvancedConfig)?.circuitBreakers ?: CircuitBreakersConfig.SHIPPED
 
 fun AdvancedConfig.orThrow(): EnabledAdvancedConfig {
     return when (this) {

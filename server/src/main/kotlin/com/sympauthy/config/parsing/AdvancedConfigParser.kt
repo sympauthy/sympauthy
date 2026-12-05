@@ -11,6 +11,9 @@ import com.sympauthy.config.model.ConfiguredImplementation
 import com.sympauthy.config.properties.*
 import com.sympauthy.config.properties.AdvancedConfigurationProperties.Companion.ADVANCED_KEY
 import com.sympauthy.config.properties.AuthorizationWebhookConfigurationProperties.Companion.AUTHORIZATION_WEBHOOK_KEY
+import com.sympauthy.config.properties.CircuitBreakerConfigurationProperties.Companion.AUTHORIZATION_WEBHOOKS_CIRCUIT_BREAKER_KEY
+import com.sympauthy.config.properties.CircuitBreakerConfigurationProperties.Companion.DATABASE_CIRCUIT_BREAKER_KEY
+import com.sympauthy.config.properties.CircuitBreakerConfigurationProperties.Companion.PROVIDERS_CIRCUIT_BREAKER_KEY
 import com.sympauthy.config.properties.HashConfigurationProperties.Companion.HASH_KEY
 import com.sympauthy.config.properties.InvitationConfigurationProperties.Companion.INVITATION_KEY
 import com.sympauthy.config.properties.InvitationHashConfigurationProperties.Companion.INVITATION_HASH_KEY
@@ -38,7 +41,20 @@ data class ParsedAdvancedConfig(
     val webhookTimeout: Duration?,
     val pagination: ParsedPaginationConfig,
     val securityContext: ParsedSecurityContextConfig,
-    val queue: ParsedQueueConfig
+    val queue: ParsedQueueConfig,
+    val circuitBreakers: ParsedCircuitBreakersConfig
+)
+
+data class ParsedCircuitBreakersConfig(
+    val database: ParsedCircuitBreakerConfig,
+    val providers: ParsedCircuitBreakerConfig,
+    val authorizationWebhooks: ParsedCircuitBreakerConfig
+)
+
+data class ParsedCircuitBreakerConfig(
+    val key: String,
+    val failureThreshold: Int?,
+    val openDuration: Duration?
 )
 
 data class ParsedSecurityContextConfig(
@@ -135,7 +151,10 @@ class AdvancedConfigParser(
         ipProviders: PublishedImplementations<IpProvider>,
         geoProviders: PublishedImplementations<GeoProvider>,
         queueProperties: QueueConfigurationProperties,
-        queueRetryProperties: QueueRetryConfigurationProperties
+        queueRetryProperties: QueueRetryConfigurationProperties,
+        databaseCircuitBreakerProperties: DatabaseCircuitBreakerConfigurationProperties,
+        providersCircuitBreakerProperties: ProvidersCircuitBreakerConfigurationProperties,
+        authorizationWebhooksCircuitBreakerProperties: AuthorizationWebhooksCircuitBreakerConfigurationProperties
     ): ParsedAdvancedConfig {
         val keysGenerationStrategy = ctx.parse {
             parser.getImplementationOrThrow(
@@ -199,7 +218,44 @@ class AdvancedConfigParser(
             webhookTimeout = webhookTimeout,
             pagination = pagination,
             securityContext = securityContext,
-            queue = parseQueueConfig(ctx, queueProperties, queueRetryProperties)
+            queue = parseQueueConfig(ctx, queueProperties, queueRetryProperties),
+            circuitBreakers = ParsedCircuitBreakersConfig(
+                database = parseCircuitBreakerConfig(
+                    ctx, DATABASE_CIRCUIT_BREAKER_KEY, databaseCircuitBreakerProperties
+                ),
+                providers = parseCircuitBreakerConfig(
+                    ctx, PROVIDERS_CIRCUIT_BREAKER_KEY, providersCircuitBreakerProperties
+                ),
+                authorizationWebhooks = parseCircuitBreakerConfig(
+                    ctx, AUTHORIZATION_WEBHOOKS_CIRCUIT_BREAKER_KEY, authorizationWebhooksCircuitBreakerProperties
+                )
+            )
+        )
+    }
+
+    private fun parseCircuitBreakerConfig(
+        ctx: ConfigParsingContext,
+        key: String,
+        properties: CircuitBreakerConfigurationProperties
+    ): ParsedCircuitBreakerConfig {
+        val subCtx = ctx.child()
+        val failureThreshold = subCtx.parse {
+            parser.getIntOrThrow(
+                properties, "$key.failure-threshold",
+                CircuitBreakerConfigurationProperties::failureThreshold
+            )
+        }
+        val openDuration = subCtx.parse {
+            parser.getDurationOrThrow(
+                properties, "$key.open-duration",
+                CircuitBreakerConfigurationProperties::openDuration
+            )
+        }
+        ctx.merge(subCtx)
+        return ParsedCircuitBreakerConfig(
+            key = key,
+            failureThreshold = failureThreshold,
+            openDuration = openDuration
         )
     }
 

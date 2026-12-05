@@ -8,6 +8,7 @@ import com.sympauthy.api.flow.util.FLOW_HEADER_STATE_UNAUTHORIZED_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_REDIRECT_RESPONSE_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_STATE_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
+import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.business.flow.manager.InteractiveFlowBackManager
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.securitycontext.model.ObservedRequest
@@ -29,6 +30,7 @@ import jakarta.inject.Inject
  * Lets a person go back to the page before the one they are on, from a page offering it: what they did on it is
  * undone on the session, and they are sent to it.
  */
+@TemporarilyUnavailableResponse
 @Secured(HAS_STATE)
 @Controller(BackController.FLOW_BACK_ENDPOINT)
 class BackController(

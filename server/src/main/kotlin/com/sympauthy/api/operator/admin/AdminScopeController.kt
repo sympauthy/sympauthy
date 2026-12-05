@@ -13,6 +13,7 @@ import com.sympauthy.api.util.PaginationUtil
 import com.sympauthy.api.util.SEARCH_PARAMETER_DESCRIPTION
 import com.sympauthy.api.util.SIZE_PARAMETER_DESCRIPTION
 import com.sympauthy.api.util.SORT_PARAMETER_DESCRIPTION
+import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.api.util.UNAUTHORIZED_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.collectionCriteriaOf
 import com.sympauthy.business.collection.manager.ScopeCollectionManager
@@ -37,6 +38,7 @@ import jakarta.inject.Inject
 private const val FORBIDDEN_DESCRIPTION =
     "- `forbidden`: the access token does not carry the scope `admin:config:read`."
 
+@TemporarilyUnavailableResponse
 @Controller("$ADMIN_SURFACE/scopes")
 @Secured(ADMIN_CONFIG_READ)
 @SecurityRequirement(name = "admin", scopes = [AdminScopeId.CONFIG_READ])

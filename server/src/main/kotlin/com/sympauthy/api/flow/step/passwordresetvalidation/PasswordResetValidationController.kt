@@ -16,6 +16,7 @@ import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
+import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.step.passwordreset.manager.PasswordResetInteractiveFlowStepManager
 import com.sympauthy.business.flow.step.passwordresetvalidation.manager.PasswordResetValidationInteractiveFlowStepManager
@@ -37,6 +38,7 @@ import jakarta.inject.Inject
 /**
  * The reset code page: the end-user enters the code a reset sent, or asks for it again.
  */
+@TemporarilyUnavailableResponse
 @Controller("$FLOW_SURFACE/password-reset/validation")
 @Secured(HAS_STATE)
 class PasswordResetValidationController(

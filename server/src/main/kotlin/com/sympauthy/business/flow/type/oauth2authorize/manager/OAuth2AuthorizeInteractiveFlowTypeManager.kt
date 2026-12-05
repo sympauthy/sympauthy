@@ -17,6 +17,7 @@ import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.flow.manager.AuthorizationFlowManager
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
+import com.sympauthy.business.flow.manager.metricName
 import com.sympauthy.business.flow.model.AuthorizationFlow
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowHandBack
@@ -38,8 +39,11 @@ import com.sympauthy.business.scope.model.EnabledScope
 import com.sympauthy.business.scope.model.Scope
 import com.sympauthy.data.model.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2AuthorizeEntity
 import com.sympauthy.data.repository.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2AuthorizeRepository
+import com.sympauthy.platform.monitoring.model.Outcome
+import com.sympauthy.platform.monitoring.telemetry.manager.FlowMetrics
 import com.sympauthy.platform.util.parseLanguageTagOrNull
 import io.micronaut.http.HttpStatus.BAD_REQUEST
+import io.micronaut.http.uri.UriBuilder
 import io.micronaut.transaction.annotation.Transactional
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
@@ -69,6 +73,7 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
     @Inject private val collectedClaimManager: CollectedClaimManager,
     @Inject private val scopeManager: ScopeManager,
     @Inject private val clientRedirectUriManager: ClientRedirectUriManager,
+    @Inject private val flowMetrics: FlowMetrics,
 ) {
 
     /**
@@ -208,6 +213,46 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
         )
         return session to flow
     }
+
+    /**
+     * Count [authorizationRequest], which the database's circuit breaker cut before its session could be written,
+     * among the sessions started, as one refused with `temporarily_unavailable`. No session is created, since none
+     * can be written.
+     */
+    suspend fun recordTemporarilyUnavailable(authorizationRequest: UncheckedAuthorizationRequest) {
+        flowMetrics.recordStarted(
+            InteractiveFlowType.OAUTH2_AUTHORIZE.metricName,
+            parseRequestedClientOrNull(authorizationRequest)?.id,
+            Outcome.Error(OAuth2ErrorCode.TEMPORARILY_UNAVAILABLE.errorCode)
+        )
+    }
+
+    /**
+     * Return the `redirect_uri` [authorizationRequest] names, carrying `temporarily_unavailable` and its `state`, as
+     * RFC 6749 §4.1.2.1 sends an error back to a client. Return null where its client or its `redirect_uri` is not
+     * one this server validates, since the error cannot be sent there.
+     *
+     * Neither check needs the database: the clients and their redirect URIs are the configuration's.
+     */
+    suspend fun getTemporarilyUnavailableRedirectUriOrNull(authorizationRequest: UncheckedAuthorizationRequest): URI? {
+        val client = parseRequestedClientOrNull(authorizationRequest) ?: return null
+        val redirectUri = try {
+            clientRedirectUriManager.parseRequestedRedirectUri(client, authorizationRequest.redirectUri)
+        } catch (_: BusinessException) {
+            return null
+        }
+        val builder = UriBuilder.of(redirectUri)
+            .queryParam("error", OAuth2ErrorCode.TEMPORARILY_UNAVAILABLE.errorCode)
+        authorizationRequest.state?.let { builder.queryParam("state", it) }
+        return builder.build()
+    }
+
+    private suspend fun parseRequestedClientOrNull(authorizationRequest: UncheckedAuthorizationRequest): Client? =
+        try {
+            clientManager.parseRequestedClient(authorizationRequest.clientId)
+        } catch (_: BusinessException) {
+            null
+        }
 
     /**
      * Parses and validates PKCE parameters (RFC 7636).

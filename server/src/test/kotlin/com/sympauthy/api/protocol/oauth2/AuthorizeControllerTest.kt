@@ -13,19 +13,25 @@ import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
 import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.UNSUPPORTED_RESPONSE_TYPE
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
+import com.sympauthy.platform.monitoring.model.Condition
+import com.sympauthy.platform.monitoring.model.RefusedCallException
 import io.micronaut.http.HttpStatus
+import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK
 import io.mockk.junit5.MockKExtension
+import io.mockk.just
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
 import java.net.URI
+import java.time.Duration
 
 @ExtendWith(MockKExtension::class)
 class AuthorizeControllerTest {
@@ -204,6 +210,62 @@ class AuthorizeControllerTest {
         assertEquals(signInUri, result.header("Location")?.let { URI(it) })
         coVerify { interactiveAuthFlowSessionControllerUtil.observeStartedSession(session, observed) }
     }
+
+    @Test
+    fun `authorize - Sends the browser back to the client when the database's breaker cut the request`() = runTest {
+        val refusal = RefusedCallException(Condition.Database, Duration.ofSeconds(10))
+        val clientUri = URI("https://example.com/callback?error=temporarily_unavailable&state=my-state")
+        coEvery { authorizationManager.startAuthorizationWith(any()) } throws IllegalStateException(refusal)
+        coEvery { authorizationManager.recordTemporarilyUnavailable(any()) } just Runs
+        coEvery { authorizationManager.getTemporarilyUnavailableRedirectUriOrNull(any()) } returns clientUri
+
+        val result = authorizeValidCodeRequest()
+
+        assertEquals(HttpStatus.SEE_OTHER, result.status)
+        assertEquals(clientUri, result.header("Location")?.let { URI(it) })
+        coVerify { authorizationManager.recordTemporarilyUnavailable(any()) }
+        coVerify(exactly = 0) { interactiveAuthFlowSessionControllerUtil.observeStartedSession(any(), any()) }
+    }
+
+    @Test
+    fun `authorize - Rethrows a cut that came once the session was written, to be answered 503`() = runTest {
+        val session = mockk<InteractiveFlowSession>()
+        val failure = IllegalStateException(RefusedCallException(Condition.Database, Duration.ofSeconds(10)))
+        coEvery { authorizationManager.startAuthorizationWith(any()) } returns (session to mockk<InteractiveFlow>())
+        coEvery { engine.advance(session) } throws failure
+
+        val thrown = assertThrows<IllegalStateException> { authorizeValidCodeRequest() }
+
+        assertSame(failure, thrown)
+        coVerify(exactly = 0) { authorizationManager.recordTemporarilyUnavailable(any()) }
+    }
+
+    @Test
+    fun `authorize - Rethrows the cut to be answered 503 where it cannot be sent back to the client`() = runTest {
+        val failure = IllegalStateException(RefusedCallException(Condition.Database, Duration.ofSeconds(10)))
+        coEvery { authorizationManager.startAuthorizationWith(any()) } throws failure
+        coEvery { authorizationManager.recordTemporarilyUnavailable(any()) } just Runs
+        coEvery { authorizationManager.getTemporarilyUnavailableRedirectUriOrNull(any()) } returns null
+
+        val thrown = assertThrows<IllegalStateException> { authorizeValidCodeRequest() }
+
+        assertSame(failure, thrown)
+    }
+
+    private suspend fun authorizeValidCodeRequest() = controller.authorize(
+        observedRequest = observed,
+        responseType = "code",
+        uncheckedClientId = "client",
+        uncheckedRedirectUri = "https://example.com/callback",
+        uncheckedScopes = "openid profile",
+        uncheckedClientState = "my-state",
+        uncheckedClientNonce = null,
+        uncheckedCodeChallenge = null,
+        uncheckedCodeChallengeMethod = null,
+        uncheckedInvitationToken = null,
+        uncheckedMaxAge = null,
+        uncheckedClaims = null
+    )
 
     @Test
     fun `authorize - Passes all query parameters to startAuthorizationWith`() = runTest {

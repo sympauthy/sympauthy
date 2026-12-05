@@ -11,6 +11,7 @@ import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.api.util.RETURN_URI_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.RETURN_URL_DESCRIPTION
+import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.business.client.manager.ClientRedirectUriManager
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.flow.manager.AuthorizationFlowManager
@@ -51,6 +52,7 @@ import jakarta.inject.Inject
  * However the enrollment ends, the end-user is redirected back to the client's return URI. The
  * subsequent enrollment steps are driven through the state-secured flow API.
  */
+@TemporarilyUnavailableResponse
 @Secured(CLIENT_USERS_MFA_WRITE)
 @Controller(ClientMfaEnrollmentController.CLIENT_MFA_ENROLLMENT_ENDPOINT)
 class ClientMfaEnrollmentController(

@@ -1,6 +1,7 @@
 package com.sympauthy.it
 
 import com.sympauthy.testcontainers.SympauthyContainer
+import org.testcontainers.DockerClientFactory
 import org.testcontainers.containers.Network
 import org.testcontainers.postgresql.PostgreSQLContainer
 import org.testcontainers.utility.DockerImageName
@@ -51,6 +52,19 @@ sealed interface DatabaseFixture : AutoCloseable {
         override fun applyTo(container: SympauthyContainer): SympauthyContainer = container
             .withNetwork(network)
             .withDatasource("r2dbc:postgresql://$ALIAS:$PORT/$DATABASE", USERNAME, PASSWORD)
+
+        /**
+         * Stops the database without removing it, so that SympAuthy can no longer reach it and [restart] brings it
+         * back with its rows.
+         */
+        fun stop() {
+            DockerClientFactory.instance().client().stopContainerCmd(postgresContainer.containerId).exec()
+        }
+
+        /** Starts the database [stop] stopped, under the same alias. */
+        fun restart() {
+            DockerClientFactory.instance().client().startContainerCmd(postgresContainer.containerId).exec()
+        }
 
         override fun close() {
             postgresContainer.stop()

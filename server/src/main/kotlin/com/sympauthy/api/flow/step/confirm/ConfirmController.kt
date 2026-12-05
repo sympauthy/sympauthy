@@ -13,6 +13,7 @@ import com.sympauthy.api.flow.util.FLOW_STATE_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.flow.util.InteractiveFlowRoute
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
+import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.step.confirm.manager.ConfirmInteractiveFlowStepManager
 import com.sympauthy.business.securitycontext.model.ObservedRequest
@@ -35,6 +36,7 @@ import jakarta.inject.Inject
  * [com.sympauthy.business.flow.model.InteractiveFlowStep.CONFIRM] gate)
  * before the rest of the flow runs. Denial is the end-user leaving the flow through the step's `cancel_url`.
  */
+@TemporarilyUnavailableResponse
 @Controller("$FLOW_SURFACE/confirm")
 @Secured(HAS_STATE)
 class ConfirmController(

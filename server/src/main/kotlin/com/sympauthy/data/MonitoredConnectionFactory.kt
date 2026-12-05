@@ -1,7 +1,6 @@
 package com.sympauthy.data
 
-import com.sympauthy.platform.monitoring.manager.ConditionMonitor
-import com.sympauthy.platform.monitoring.model.Condition
+import com.sympauthy.platform.monitoring.manager.DatabaseCallMonitor
 import io.micronaut.context.event.BeanCreatedEvent
 import io.micronaut.context.event.BeanCreatedEventListener
 import io.r2dbc.spi.Connection
@@ -12,23 +11,22 @@ import jakarta.inject.Inject
 import jakarta.inject.Provider
 import jakarta.inject.Singleton
 import org.reactivestreams.Publisher
-import reactor.core.publisher.Mono
 
 /**
- * The connection factory every repository obtains its connections from, reporting the database's
- * [Condition] as it goes: a connection obtained is a success, and one that cannot be is a failure.
+ * The connection factory every repository obtains its connections from, making each use of a connection a call to
+ * the database that [DatabaseCallMonitor] lets through the database's circuit breaker and reports to its condition.
  *
  * A connection that cannot be obtained is reported whatever the driver says went wrong, a refused password
  * included: the server cannot work without the database either way.
  */
 class MonitoredConnectionFactory(
     private val delegate: ConnectionFactory,
-    private val conditionMonitor: ConditionMonitor
+    private val databaseCallMonitor: DatabaseCallMonitor
 ) : ConnectionFactory, Wrapped<ConnectionFactory> {
 
-    override fun create(): Publisher<out Connection> = Mono.from(delegate.create())
-        .doOnNext { conditionMonitor.reportSuccess(Condition.Database) }
-        .doOnError { failure -> conditionMonitor.reportFailure(Condition.Database, failure) }
+    private val proxied = databaseCallMonitor.proxy(delegate)
+
+    override fun create(): Publisher<out Connection> = databaseCallMonitor.connect(proxied)
 
     override fun getMetadata(): ConnectionFactoryMetadata = delegate.metadata
 
@@ -40,11 +38,11 @@ class MonitoredConnectionFactory(
  */
 @Singleton
 class MonitoredConnectionFactoryListener(
-    @Inject private val conditionMonitor: Provider<ConditionMonitor>
+    @Inject private val databaseCallMonitor: Provider<DatabaseCallMonitor>
 ) : BeanCreatedEventListener<ConnectionFactory> {
 
     override fun onCreated(event: BeanCreatedEvent<ConnectionFactory>): ConnectionFactory =
-        MonitoredConnectionFactory(event.bean, conditionMonitor.get())
+        MonitoredConnectionFactory(event.bean, databaseCallMonitor.get())
 }
 
 /**

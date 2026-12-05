@@ -10,6 +10,7 @@ import com.sympauthy.api.flow.util.FLOW_SEE_OTHER_DESCRIPTION
 import com.sympauthy.api.flow.util.FLOW_STATE_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.flow.util.InteractiveFlowRoute
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
+import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.business.flow.provider.manager.InteractiveFlowSessionOAuth2ProviderManager
 import com.sympauthy.business.securitycontext.model.ObservedRequest
 import com.sympauthy.config.model.UrlsConfig
@@ -31,6 +32,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse
 import jakarta.inject.Inject
 import java.net.URI
 
+@TemporarilyUnavailableResponse
 @Secured(HAS_STATE)
 @Controller(FLOW_PROVIDER_ENDPOINTS)
 class ProvidersController(

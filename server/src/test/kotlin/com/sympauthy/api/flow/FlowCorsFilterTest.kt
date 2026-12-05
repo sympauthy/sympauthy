@@ -93,7 +93,7 @@ class FlowCorsFilterTest {
     }
 
     @Test
-    fun `doFilter - Add the origin and Vary to the response to a request from the origin of a flow's page`() {
+    fun `doFilter - Add the origin, Vary and the exposed Retry-After to a response to a flow page's origin`() {
         val request = HttpRequest.GET<Any>(PATH).header(HttpHeaders.ORIGIN, FLOW_ORIGIN)
         every { chain.proceed(request) } returns Flowable.just(chainResponse)
 
@@ -102,6 +102,7 @@ class FlowCorsFilterTest {
         assertSame(chainResponse, response)
         assertEquals(FLOW_ORIGIN, response.header(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN))
         assertEquals(listOf(HttpHeaders.ORIGIN), response.headers.getAll(HttpHeaders.VARY))
+        assertEquals(HttpHeaders.RETRY_AFTER, response.header(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS))
     }
 
     @Test

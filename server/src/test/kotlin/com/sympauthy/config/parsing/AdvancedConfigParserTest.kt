@@ -9,11 +9,14 @@ import com.sympauthy.config.PublishedImplementations
 import com.sympauthy.config.model.ConfiguredImplementation
 import com.sympauthy.config.properties.AdvancedConfigurationProperties
 import com.sympauthy.config.properties.AuthorizationWebhookConfigurationProperties
+import com.sympauthy.config.properties.AuthorizationWebhooksCircuitBreakerConfigurationProperties
+import com.sympauthy.config.properties.DatabaseCircuitBreakerConfigurationProperties
 import com.sympauthy.config.properties.HashConfigurationProperties
 import com.sympauthy.config.properties.InvitationConfigurationProperties
 import com.sympauthy.config.properties.InvitationHashConfigurationProperties
 import com.sympauthy.config.properties.JwtConfigurationProperties
 import com.sympauthy.config.properties.PaginationConfigurationProperties
+import com.sympauthy.config.properties.ProvidersCircuitBreakerConfigurationProperties
 import com.sympauthy.config.properties.QueueConfigurationProperties
 import com.sympauthy.config.properties.QueueRetryConfigurationProperties
 import com.sympauthy.config.properties.SecurityContextConfigurationProperties
@@ -294,6 +297,37 @@ class AdvancedConfigParserTest {
         )
     }
 
+    @Test
+    fun `parse - Read a circuit breaker's threshold and open duration`() {
+        val ctx = ConfigParsingContext()
+
+        val database = parse(ctx, databaseFailureThreshold = "2", databaseOpenDuration = "10s").circuitBreakers.database
+
+        assertEquals(
+            ParsedCircuitBreakerConfig("advanced.circuit-breakers.database", 2, Duration.ofSeconds(10)),
+            database
+        )
+        assertEquals(emptyList<Pair<String, String>>(), ctx.errors.map { it.key to it.messageId })
+    }
+
+    @Test
+    fun `parse - Report a circuit breaker threshold that is not an integer and a duration that is not one`() {
+        val ctx = ConfigParsingContext()
+
+        val parsed = parse(ctx, databaseFailureThreshold = "five", databaseOpenDuration = "soon")
+        val database = parsed.circuitBreakers.database
+
+        assertNull(database.failureThreshold)
+        assertNull(database.openDuration)
+        assertEquals(
+            listOf(
+                "advanced.circuit-breakers.database.failure-threshold" to "config.invalid_int",
+                "advanced.circuit-breakers.database.open-duration" to "config.invalid_duration"
+            ),
+            ctx.errors.map { it.key to it.messageId }
+        )
+    }
+
     private fun parse(
         ctx: ConfigParsingContext,
         keysGenerationStrategy: String? = "auto-increment",
@@ -305,7 +339,9 @@ class AdvancedConfigParserTest {
         knownUserRetention: String? = "180d",
         webhookTimeout: String? = "5s",
         pollInterval: String? = "5s",
-        shutdownGrace: String? = "5s"
+        shutdownGrace: String? = "5s",
+        databaseFailureThreshold: String? = "5",
+        databaseOpenDuration: String? = "30s"
     ) = parser.parse(
         ctx = ctx,
         properties = advancedProperties(keysGenerationStrategy),
@@ -341,7 +377,20 @@ class AdvancedConfigParserTest {
         queueRetryProperties = object : QueueRetryConfigurationProperties {
             override val firstDelay = "10s"
             override val maxDelay = "2m"
-        }
+        },
+        databaseCircuitBreakerProperties = object : DatabaseCircuitBreakerConfigurationProperties {
+            override val failureThreshold = databaseFailureThreshold
+            override val openDuration = databaseOpenDuration
+        },
+        providersCircuitBreakerProperties = object : ProvidersCircuitBreakerConfigurationProperties {
+            override val failureThreshold = "5"
+            override val openDuration = "30s"
+        },
+        authorizationWebhooksCircuitBreakerProperties =
+            object : AuthorizationWebhooksCircuitBreakerConfigurationProperties {
+                override val failureThreshold = "5"
+                override val openDuration = "30s"
+            }
     )
 
     /**

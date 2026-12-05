@@ -115,14 +115,18 @@ caller caused it, or `error` where the server or a dependency failed; take both 
 `Throwable.toOutcome()` where a failure was thrown. `error.type` is the error code the caller was
 answered with, and the failure's class where it carries none.
 
+**`rejected` is `sympauthy.remote_call.duration`'s alone**: a call the dependency's circuit breaker
+refused without making it, with no `error.type`. Every other metric keeps the three above.
+
 **A metric about a use case is recorded in the manager running it.** A controller records nothing;
 a request the HTTP layer refuses before a manager is called is `http.server.request.duration`'s.
 
 **An attribute of the server's own is written in snake_case and takes no prefix.** Where a
 convention names one — `error.type`, `memory.type` — use its name.
 
-**A call made outside the process is reported through `RemoteCallMonitor.observe` or `reportCall`,
-with the operation it made.** It times the call and reports it to the call's condition; never time
+**A call made outside the process is reported through `RemoteCallMonitor` — `observe`, or `begin`
+and `end` to a dependency with a circuit breaker, `reportCall` to one without — with the operation it
+made.** It times the call and reports it to the call's condition; never time
 a call beside it, and never report one to `ConditionMonitor` directly. A collector's export is not
 one of them: it is reported to `Condition.Collector` alone, through `CollectorReport`.
 

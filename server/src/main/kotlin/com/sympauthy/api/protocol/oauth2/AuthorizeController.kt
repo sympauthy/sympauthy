@@ -1,11 +1,13 @@
 package com.sympauthy.api.protocol.oauth2
 
 import com.sympauthy.api.OAUTH2_SURFACE
+import com.sympauthy.api.exception.databaseRefusalOrNull
 import com.sympauthy.api.exception.oauth2ExceptionOf
 import com.sympauthy.api.filter.ObservedRequestFilter.Companion.OBSERVED_REQUEST
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.protocol.oauth2.AuthorizeController.Companion.OAUTH2_AUTHORIZE_ENDPOINT
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
+import com.sympauthy.api.util.RETRY_AFTER_HEADER_DESCRIPTION
 import com.sympauthy.business.authorization.model.ResponseType
 import com.sympauthy.business.authorization.model.UncheckedAuthorizationRequest
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
@@ -13,6 +15,7 @@ import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeI
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.UNSUPPORTED_RESPONSE_TYPE
 import com.sympauthy.business.securitycontext.model.ObservedRequest
 import com.sympauthy.platform.util.enumValueOfWireNameOrNull
+import io.micronaut.http.HttpHeaders.RETRY_AFTER
 import io.micronaut.http.HttpResponse
 import io.micronaut.http.annotation.Controller
 import io.micronaut.http.annotation.Get
@@ -24,9 +27,11 @@ import io.swagger.v3.oas.annotations.ExternalDocumentation
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.enums.ParameterIn.QUERY
+import io.swagger.v3.oas.annotations.headers.Header
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import jakarta.inject.Inject
+import kotlinx.coroutines.CancellationException
 
 @Controller(OAUTH2_AUTHORIZE_ENDPOINT)
 @Secured(IS_ANONYMOUS)
@@ -204,6 +209,16 @@ open class AuthorizeController(
             ApiResponse(
                 responseCode = "400",
                 description = "- `unsupported_response_type`: `response_type` is missing or is not `code`."
+            ),
+            ApiResponse(
+                responseCode = "503",
+                description = "- `temporarily_unavailable`: this server cannot serve the authorization request for " +
+                    "now, and `client_id` or `redirect_uri` is missing or refused. When both are valid, the " +
+                    "browser is sent to `redirect_uri` with `error` set to `temporarily_unavailable` instead. The " +
+                    "`Retry-After` header gives the number of seconds to wait before sending it again.",
+                headers = [
+        Header(name = RETRY_AFTER, description = RETRY_AFTER_HEADER_DESCRIPTION, schema = Schema(type = "integer"))
+    ]
             )
         ],
         externalDocs = ExternalDocumentation(
@@ -273,11 +288,27 @@ open class AuthorizeController(
         }
     }
 
+    /**
+     * Start the flow answering [authorizationRequest], or, where the database's circuit breaker cut it before its
+     * session was written, send the browser back to the client with `temporarily_unavailable`: a `503` would reach
+     * the end-user rather than the client. An authorization request whose client or `redirect_uri` is not validated
+     * cannot be sent back, and is answered the `503`, and so is one cut once its session was written.
+     */
     private suspend fun authorizeWithCodeFlow(
         observedRequest: ObservedRequest,
         authorizationRequest: UncheckedAuthorizationRequest
     ): HttpResponse<*> {
-        val (session, flow) = authorizationManager.startAuthorizationWith(authorizationRequest)
+        val (session, flow) = try {
+            authorizationManager.startAuthorizationWith(authorizationRequest)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            if (failure.databaseRefusalOrNull() == null) throw failure
+            authorizationManager.recordTemporarilyUnavailable(authorizationRequest)
+            val redirectUri = authorizationManager.getTemporarilyUnavailableRedirectUriOrNull(authorizationRequest)
+                ?: throw failure
+            return HttpResponse.seeOther<Any>(redirectUri)
+        }
         interactiveAuthFlowSessionControllerUtil.observeStartedSession(session, observedRequest)
 
         val (steppedSession, page) = engine.advance(session)

@@ -12,9 +12,11 @@ import com.sympauthy.client.remoteOutcome
 import com.sympauthy.config.model.*
 import com.sympauthy.exception.LocalizedException
 import com.sympauthy.platform.monitoring.loggerForClass
+import com.sympauthy.platform.monitoring.manager.ConditionDeclarer
 import com.sympauthy.platform.monitoring.manager.ConditionMonitor
 import com.sympauthy.platform.monitoring.manager.RemoteCallMonitor
 import com.sympauthy.platform.monitoring.model.Condition
+import com.sympauthy.platform.monitoring.model.refusedCallOrNull
 import jakarta.annotation.PostConstruct
 import jakarta.annotation.PreDestroy
 import jakarta.inject.Inject
@@ -42,7 +44,7 @@ open class ProviderManager(
     @Inject private val providersConfig: ProvidersConfig,
     @Inject private val openIdConnectDiscoveryClient: OpenIdConnectDiscoveryClient,
     @Inject private val remoteCallMonitor: RemoteCallMonitor
-) {
+) : ConditionDeclarer {
 
     /**
      * The scope a provider is resolved on, and retried on while its discovery cannot be fetched.
@@ -63,7 +65,7 @@ open class ProviderManager(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (e: Exception) {
-                    if (e.isRemoteFailure()) {
+                    if (e.isTriedAgain()) {
                         retryResolution(config)
                     } else {
                         reportUnusable(config, e)
@@ -96,13 +98,19 @@ open class ProviderManager(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (e: Exception) {
-                if (!e.isRemoteFailure()) {
+                if (!e.isTriedAgain()) {
                     reportUnusable(config, e)
                     return@launch
                 }
             }
         }
     }
+
+    /**
+     * Whether the resolution that failed with this is tried again: the provider could not be reached, or its circuit
+     * breaker did not call it.
+     */
+    private fun Exception.isTriedAgain(): Boolean = isRemoteFailure() || refusedCallOrNull() != null
 
     private fun reportUnusable(config: ProviderConfig, failure: Exception) {
         logger.error(failure) {
@@ -117,6 +125,12 @@ open class ProviderManager(
             values = mapOf("issuer" to config.id),
             throwable = this
         )
+
+    /**
+     * Every provider the configuration declares, resolved or not.
+     */
+    override suspend fun listDeclared(): List<Condition> =
+        (providersConfig as? EnabledProvidersConfig)?.providers?.map { Condition.Provider(it.id) } ?: emptyList()
 
     /**
      * Whether the configuration declares a provider identified by [id], resolved or not.

@@ -1,6 +1,7 @@
 package com.sympauthy.api.protocol.openid.discovery
 
 import com.sympauthy.api.protocol.openid.discovery.PublicKeySetController.Companion.OPENID_JWKS_ENDPOINT
+import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.business.jwt.manager.JwtManager
 import io.micronaut.http.MediaType.APPLICATION_JSON
 import io.micronaut.http.annotation.Controller
@@ -11,6 +12,7 @@ import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import jakarta.inject.Inject
 
+@TemporarilyUnavailableResponse
 @Secured(IS_ANONYMOUS)
 @Controller(OPENID_JWKS_ENDPOINT)
 class PublicKeySetController(

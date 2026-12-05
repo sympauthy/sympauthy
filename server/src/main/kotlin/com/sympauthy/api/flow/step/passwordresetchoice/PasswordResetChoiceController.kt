@@ -16,6 +16,7 @@ import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
+import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.step.passwordreset.manager.PasswordResetInteractiveFlowStepManager
 import com.sympauthy.business.flow.step.passwordresetchoice.manager.PasswordResetChoiceInteractiveFlowStepManager
@@ -38,6 +39,7 @@ import jakarta.inject.Inject
 /**
  * The new password page: the end-user, whose account a reset code proved, chooses its new password.
  */
+@TemporarilyUnavailableResponse
 @Controller("$FLOW_SURFACE/password-reset/password")
 @Secured(HAS_STATE)
 class PasswordResetChoiceController(

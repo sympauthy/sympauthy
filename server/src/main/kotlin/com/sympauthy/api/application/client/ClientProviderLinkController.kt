@@ -11,6 +11,7 @@ import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.api.util.RETURN_URI_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.RETURN_URL_DESCRIPTION
+import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.api.util.orNotFound
 import com.sympauthy.business.client.manager.ClientRedirectUriManager
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
@@ -54,6 +55,7 @@ import jakarta.inject.Inject
  * forced re-authentication) and hands the caller the initial signed `state` + the page URL to drive the
  * browser to. However the link ends, the end-user is redirected back to the client's return URI.
  */
+@TemporarilyUnavailableResponse
 @Secured(CLIENT_USERS_PROVIDERS_WRITE)
 @Controller(ClientProviderLinkController.CLIENT_PROVIDER_LINK_ENDPOINT)
 class ClientProviderLinkController(

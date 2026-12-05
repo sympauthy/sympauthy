@@ -19,6 +19,14 @@ person is sent to the error page, which reads the refusal off that session like 
 and an operator finds it among the sessions with the rest. The OAuth2 record is written for it too,
 holding whatever was known, so the session carries the error that explains it.
 
+**A request the database's circuit breaker cuts becomes no session**, since the session cannot be
+written. Once its client and `redirect_uri` are validated, which needs only the configuration, it is
+sent back to the client with `error=temporarily_unavailable` and its `state`, as RFC 6749 §4.1.2.1
+sends an error back, and the person sees no error page; otherwise it is answered `503`, as
+[logging](logging.md#a-request-that-needs-the-database-while-it-is-not-called) says of every request
+needing the database. Either is counted among the sessions started, as a request refused before a
+person sees a page.
+
 **`ui_locales` is read and never refused.** The well-formed tags of OpenID Connect's `ui_locales`
 are kept on [the session](interactive-flow.md#the-session), as the client wrote them and in its
 order, for [the pages to choose a language from](interactive-flow.md#what-frames-every-page). A

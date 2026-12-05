@@ -14,7 +14,8 @@ import java.time.Duration
 fun advancedConfigOf(
     pagination: PaginationConfig = PaginationConfig(defaultSize = 20, maxSize = 100),
     securityContext: SecurityContextConfig = trustlessSecurityContext(),
-    queue: QueueConfig = shippedQueue()
+    queue: QueueConfig = shippedQueue(),
+    circuitBreakers: CircuitBreakersConfig = CircuitBreakersConfig.SHIPPED
 ): EnabledAdvancedConfig {
     val hashConfig = HashConfig(
         costParameter = 16_384,
@@ -45,7 +46,8 @@ fun advancedConfigOf(
         ),
         pagination = pagination,
         securityContext = securityContext,
-        queue = queue
+        queue = queue,
+        circuitBreakers = circuitBreakers
     )
 }
 
