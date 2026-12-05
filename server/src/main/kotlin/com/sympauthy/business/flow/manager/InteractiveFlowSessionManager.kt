@@ -9,13 +9,13 @@ import com.sympauthy.business.flow.model.CancelledInteractiveFlowSession
 import com.sympauthy.business.flow.model.CompletedInteractiveFlowSession
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowHandBack
-import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowSession
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.interactiveFlowSessionConcurrentModificationExceptionOf
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.flow.provider.manager.InteractiveFlowSessionProviderManager
+import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.jwt.manager.JwtManager
 import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.business.user.model.User

@@ -2,8 +2,8 @@ package com.sympauthy.business.flow.step.signin.manager
 
 import com.sympauthy.business.flow.manager.InteractiveFlowCredentialApplier
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
-import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowSession
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.VerifiedCredential
 import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager

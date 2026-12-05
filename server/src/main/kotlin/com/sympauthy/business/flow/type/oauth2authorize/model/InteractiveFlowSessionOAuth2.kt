@@ -1,10 +1,10 @@
 package com.sympauthy.business.flow.type.oauth2authorize.model
 
-import com.sympauthy.business.flow.model.InteractiveFlowSession
-import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.authorization.model.CodeChallengeMethod
 import com.sympauthy.business.authorization.model.RequestedClaims
 import com.sympauthy.business.consent.model.ConsentedBy
+import com.sympauthy.business.flow.model.InteractiveFlowSession
+import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode
 import com.sympauthy.business.scope.granting.model.GrantedBy
 import java.time.LocalDateTime

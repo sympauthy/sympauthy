@@ -10,10 +10,10 @@ import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.flow.manager.InteractiveFlowTypeHandler
 import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.flow.model.InteractiveFlowSession
-import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
 import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.PreparedTerminalEffect
+import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
 import com.sympauthy.business.grant.manager.GrantManager
 import com.sympauthy.business.invitation.manager.InvitationManager
 import com.sympauthy.business.password.manager.PasswordManager

@@ -1,7 +1,7 @@
 package com.sympauthy.business.flow.manager
 
-import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowSession
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.VerifiedCredential
 import com.sympauthy.business.securitycontext.model.ObservedRequest

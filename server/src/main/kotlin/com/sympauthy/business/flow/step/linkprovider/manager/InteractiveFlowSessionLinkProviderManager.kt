@@ -1,12 +1,12 @@
 package com.sympauthy.business.flow.step.linkprovider.manager
 
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
-import com.sympauthy.business.flow.step.linkprovider.mapper.InteractiveFlowSessionLinkProviderMapper
+import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowType
-import com.sympauthy.business.flow.model.InteractiveFlowSession
-import com.sympauthy.business.flow.step.linkprovider.model.InteractiveFlowSessionLinkProvider
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.step.linkprovider.mapper.InteractiveFlowSessionLinkProviderMapper
+import com.sympauthy.business.flow.step.linkprovider.model.InteractiveFlowSessionLinkProvider
 import com.sympauthy.business.flow.step.reauthentication.manager.InteractiveFlowSessionReauthenticationManager
 import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.business.user.model.User

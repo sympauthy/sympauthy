@@ -3,12 +3,12 @@ package com.sympauthy.api.flow.step.confirm
 import com.sympauthy.api.flow.resource.SimpleFlowResource
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
-import com.sympauthy.business.flow.step.confirm.manager.InteractiveFlowSessionConfirmManager
-import com.sympauthy.business.flow.step.confirm.model.ConfirmActionType
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowStep
-import com.sympauthy.business.flow.step.confirm.model.InteractiveFlowSessionConfirm
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.step.confirm.manager.InteractiveFlowSessionConfirmManager
+import com.sympauthy.business.flow.step.confirm.model.ConfirmActionType
+import com.sympauthy.business.flow.step.confirm.model.InteractiveFlowSessionConfirm
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
 import com.sympauthy.security.StateAuthentication
 import io.mockk.coEvery

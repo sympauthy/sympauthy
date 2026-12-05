@@ -1,7 +1,7 @@
 package com.sympauthy.api.flow.step.signin
 
-import com.sympauthy.api.flow.resource.PasswordResource
 import com.fasterxml.jackson.annotation.JsonProperty
+import com.sympauthy.api.flow.resource.PasswordResource
 import com.sympauthy.api.flow.util.STEP_CANCEL_URL_DESCRIPTION
 import com.sympauthy.api.flow.util.STEP_REDIRECT_URL_DESCRIPTION
 import com.sympauthy.api.flow.util.STEP_URL_STATE_DESCRIPTION

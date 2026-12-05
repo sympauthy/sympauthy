@@ -1,9 +1,9 @@
 package com.sympauthy.business.flow.step.passwordreset.manager
 
-import com.sympauthy.business.flow.step.passwordreset.mapper.InteractiveFlowSessionPasswordResetMapper
 import com.sympauthy.business.flow.model.InteractiveFlowSession
-import com.sympauthy.business.flow.step.passwordreset.model.InteractiveFlowSessionPasswordReset
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.step.passwordreset.mapper.InteractiveFlowSessionPasswordResetMapper
+import com.sympauthy.business.flow.step.passwordreset.model.InteractiveFlowSessionPasswordReset
 import com.sympauthy.business.password.model.HashedPassword
 import com.sympauthy.data.model.InteractiveFlowSessionPasswordResetEntity
 import com.sympauthy.data.repository.InteractiveFlowSessionPasswordResetRepository

@@ -1,9 +1,9 @@
 package com.sympauthy.business.flow.step.reauthentication.manager
 
 import com.sympauthy.business.exception.BusinessException
-import com.sympauthy.business.flow.step.reauthentication.model.InteractiveFlowSessionReauthentication
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.VerifiedCredential
+import com.sympauthy.business.flow.step.reauthentication.model.InteractiveFlowSessionReauthentication
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import com.sympauthy.business.provider.model.EnabledProvider
 import com.sympauthy.business.provider.model.ProviderUserInfo

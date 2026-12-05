@@ -31,9 +31,9 @@ import com.sympauthy.business.client.manager.ClientManager
 import com.sympauthy.business.client.manager.ClientRedirectUriManager
 import com.sympauthy.business.collection.manager.MfaEnrollmentCollectionManager
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
 import com.sympauthy.business.flow.type.mfaenrollment.manager.MfaEnrollmentInteractiveFlowTypeManager
+import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
 import com.sympauthy.business.mfa.manager.TotpManager
 import com.sympauthy.business.scope.model.AdminScopeId
 import com.sympauthy.business.securitycontext.model.ObservedRequest

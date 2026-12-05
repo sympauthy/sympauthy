@@ -1,7 +1,7 @@
 package com.sympauthy.api.flow.step.passwordresetchoice
 
-import com.sympauthy.api.flow.resource.PasswordRuleResource
 import com.fasterxml.jackson.annotation.JsonProperty
+import com.sympauthy.api.flow.resource.PasswordRuleResource
 import com.sympauthy.api.flow.util.STEP_CANCEL_URL_DESCRIPTION
 import com.sympauthy.api.flow.util.STEP_REDIRECT_URL_DESCRIPTION
 import com.sympauthy.api.flow.util.STEP_URL_STATE_DESCRIPTION

@@ -1,11 +1,11 @@
 package com.sympauthy.business.flow.step.linkprovider.manager
 
 import com.sympauthy.business.flow.manager.InteractiveFlowStepHandler
-import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.flow.model.InteractiveFlowSession
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.flow.provider.manager.InteractiveFlowSessionProviderManager
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import jakarta.inject.Inject

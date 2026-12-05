@@ -1,9 +1,9 @@
 package com.sympauthy.business.flow.provider.manager
 
-import com.sympauthy.business.flow.provider.mapper.InteractiveFlowSessionProviderMapper
 import com.sympauthy.business.flow.model.InteractiveFlowSession
-import com.sympauthy.business.flow.provider.model.InteractiveFlowSessionProvider
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.provider.mapper.InteractiveFlowSessionProviderMapper
+import com.sympauthy.business.flow.provider.model.InteractiveFlowSessionProvider
 import com.sympauthy.business.jwt.manager.JwtManager
 import com.sympauthy.data.model.InteractiveFlowSessionProviderEntity
 import com.sympauthy.data.repository.InteractiveFlowSessionProviderRepository

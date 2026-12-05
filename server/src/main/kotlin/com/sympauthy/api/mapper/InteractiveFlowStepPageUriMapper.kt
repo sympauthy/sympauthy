@@ -13,7 +13,6 @@ import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowHandBack
 import com.sympauthy.business.flow.model.InteractiveFlowRedirectType
 import com.sympauthy.business.flow.model.InteractiveFlowSession
-import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
 import com.sympauthy.business.flow.model.InteractiveFlowSessionStatus
 import com.sympauthy.business.flow.model.InteractiveFlowSessionStatus.CANCELLED
 import com.sympauthy.business.flow.model.InteractiveFlowSessionStatus.COMPLETED
@@ -24,6 +23,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.ResetPasswordPages
 import com.sympauthy.business.flow.model.status
 import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
+import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.ACCESS_DENIED
 import com.sympauthy.business.validationcode.model.ValidationCodeMedia

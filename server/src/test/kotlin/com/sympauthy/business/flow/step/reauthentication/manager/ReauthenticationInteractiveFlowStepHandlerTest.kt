@@ -1,13 +1,13 @@
 package com.sympauthy.business.flow.step.reauthentication.manager
 
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
+import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
-import com.sympauthy.business.flow.step.reauthentication.model.InteractiveFlowSessionReauthentication
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.PreparedTerminalEffect
-import com.sympauthy.business.flow.model.DebugInformation
+import com.sympauthy.business.flow.step.reauthentication.model.InteractiveFlowSessionReauthentication
 import com.sympauthy.business.mfa.manager.TotpManager
 import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.business.user.model.User

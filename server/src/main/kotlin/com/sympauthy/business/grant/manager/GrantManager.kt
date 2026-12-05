@@ -6,8 +6,8 @@ import com.sympauthy.business.authorization.model.RequestedClaims
 import com.sympauthy.business.client.model.Client
 import com.sympauthy.business.client.model.GrantType
 import com.sympauthy.business.flow.model.InteractiveFlowSession
-import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
 import com.sympauthy.business.flow.model.interactiveFlowSessionConcurrentModificationExceptionOf
+import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
 import com.sympauthy.business.grant.mapper.GrantMapper
 import com.sympauthy.business.grant.model.Grant
 import com.sympauthy.business.grant.model.GrantOpenedForResult

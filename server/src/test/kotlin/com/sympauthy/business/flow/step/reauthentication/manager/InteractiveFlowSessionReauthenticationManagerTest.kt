@@ -2,9 +2,9 @@ package com.sympauthy.business.flow.step.reauthentication.manager
 
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
+import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.step.reauthentication.mapper.InteractiveFlowSessionReauthenticationMapper
 import com.sympauthy.business.flow.step.reauthentication.model.InteractiveFlowSessionReauthentication
-import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
 import com.sympauthy.business.securitycontext.manager.UserSecurityContextManager

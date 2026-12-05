@@ -1,18 +1,18 @@
 package com.sympauthy.business.flow.step.passwordreset.manager
 
-import com.sympauthy.business.flow.step.signin.manager.InteractiveFlowSessionSignInManager
 import com.sympauthy.business.claim.manager.CollectedClaimManager
 import com.sympauthy.business.claim.model.OpenIdConnectClaimId
 import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.model.InteractiveFlow
-import com.sympauthy.business.flow.model.InteractiveFlowStep
-import com.sympauthy.business.flow.step.passwordreset.model.InteractiveFlowSessionPasswordReset
 import com.sympauthy.business.flow.model.InteractiveFlowSession
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.acceptsAnyUser
 import com.sympauthy.business.flow.model.establishingStepOrNull
+import com.sympauthy.business.flow.step.passwordreset.model.InteractiveFlowSessionPasswordReset
+import com.sympauthy.business.flow.step.signin.manager.InteractiveFlowSessionSignInManager
 import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.password.manager.PasswordResetMessageSender
 import com.sympauthy.business.provider.manager.ProviderClaimsManager

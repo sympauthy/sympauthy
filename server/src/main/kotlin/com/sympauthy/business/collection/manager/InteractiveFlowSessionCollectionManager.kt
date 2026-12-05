@@ -23,21 +23,21 @@ import com.sympauthy.business.flow.manager.InteractiveFlowHandlerRegistry
 import com.sympauthy.business.flow.mapper.InteractiveFlowSessionMapper
 import com.sympauthy.business.flow.mapper.InteractiveFlowSessionSecurityContextMapper
 import com.sympauthy.business.flow.model.DebugInformation
-import com.sympauthy.business.flow.model.InteractiveFlowStep
-import com.sympauthy.business.flow.model.InteractiveFlowStepProgress
-import com.sympauthy.business.flow.model.InteractiveFlowStepStatus
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowSessionSecurityContext
 import com.sympauthy.business.flow.model.InteractiveFlowSessionStatus
+import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowStepProgress
+import com.sympauthy.business.flow.model.InteractiveFlowStepStatus
 import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.interactiveFlowSessionExpiredExceptionOf
 import com.sympauthy.business.user.model.UserWithIdentifierClaims
 import com.sympauthy.data.repository.InteractiveFlowSessionRepository
 import com.sympauthy.data.repository.InteractiveFlowSessionSecurityContextRepository
-import com.sympauthy.platform.util.wireName
 import com.sympauthy.platform.monitoring.loggerForClass
 import com.sympauthy.platform.monitoring.manager.ConditionMonitor
+import com.sympauthy.platform.util.wireName
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -143,8 +143,9 @@ class InteractiveFlowSessionCollectionManager(
         )
         // The sealed model is built for the page and not beside every row: it is read only to walk the
         // steps of what is published, so a session the criteria kept but the order left off pays for
-        // neither the mapping nor the walk — and a row that cannot be read back cannot take down a page it
-        // does not appear on.
+        // neither the mapping nor the walk — and a row the full model cannot read back, such as one whose
+        // hand-back is malformed, cannot take down a page it does not appear on. The columns the criteria read
+        // are mapped for every row.
         return page.map { row ->
             val session = sessionMapper.toInteractiveFlowSessionAs(
                 entitiesById.getValue(row.id),

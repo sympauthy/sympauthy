@@ -1,6 +1,5 @@
 package com.sympauthy.business.flow.type.oauth2authorize.manager
 
-import com.sympauthy.business.flow.manager.AuthorizationFlowManager
 import com.sympauthy.business.audience.model.Audience
 import com.sympauthy.business.authorization.manager.RequestedClaimsManager
 import com.sympauthy.business.authorization.model.CodeChallengeMethod
@@ -14,11 +13,12 @@ import com.sympauthy.business.client.model.Client
 import com.sympauthy.business.client.model.GrantType
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.businessExceptionOf
-import com.sympauthy.business.flow.type.oauth2authorize.model.SessionInvitationClaims
+import com.sympauthy.business.flow.manager.AuthorizationFlowManager
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowSession
-import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
+import com.sympauthy.business.flow.type.oauth2authorize.model.SessionInvitationClaims
 import com.sympauthy.business.invitation.manager.InvitationManager
 import com.sympauthy.business.invitation.model.LockedClaim
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode
