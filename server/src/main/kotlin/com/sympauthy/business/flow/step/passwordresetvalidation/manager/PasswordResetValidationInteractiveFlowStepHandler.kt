@@ -6,6 +6,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.PreparedUndo
 import com.sympauthy.business.flow.step.passwordreset.manager.PasswordResetInteractiveFlowStepManager
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
@@ -35,6 +36,19 @@ class PasswordResetValidationInteractiveFlowStepHandler(
         } else {
             null
         }
+    }
+
+    /**
+     * The reset is withdrawn, as [PasswordResetInteractiveFlowStepManager.withdrawReset] does, rather than its code
+     * page shown again: the code that proved the account proves it once. [PreparedUndo.Pass] where no code proved the
+     * session's account.
+     */
+    override suspend fun prepareUndo(session: OnGoingInteractiveFlowSession): PreparedUndo {
+        val passwordReset = passwordResetManager.fetchPasswordResetOrNull(session)
+        if (passwordReset?.codeProvenDate == null || passwordReset.userId != session.userId) {
+            return PreparedUndo.Pass
+        }
+        return PreparedUndo.Apply(passwordResetManager::withdrawReset)
     }
 
     /**

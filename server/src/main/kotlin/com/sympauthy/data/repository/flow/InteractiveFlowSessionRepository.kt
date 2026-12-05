@@ -84,6 +84,24 @@ interface InteractiveFlowSessionRepository : CoroutineCrudRepository<Interactive
     ): Int
 
     /**
+     * Version-guarded update of the ordered step list and the completed-step list together, for a write that takes
+     * steps out of both.
+     */
+    @Query(
+        """
+        UPDATE interactive_flow_sessions
+        SET steps = :steps, completed_steps = :completedSteps, version = version + 1
+        WHERE id = :id AND version = :expectedVersion
+        """
+    )
+    suspend fun updateStepsAndCompletedSteps(
+        id: UUID,
+        @TypeDef(type = DataType.STRING_ARRAY) steps: Array<String>,
+        @TypeDef(type = DataType.STRING_ARRAY) completedSteps: Array<String>,
+        expectedVersion: Long
+    ): Int
+
+    /**
      * Version-guarded update of the authenticated user id and sign-up flag.
      */
     @Query(
@@ -96,6 +114,19 @@ interface InteractiveFlowSessionRepository : CoroutineCrudRepository<Interactive
     suspend fun updateUserId(id: UUID, userId: UUID, signedUp: Boolean, expectedVersion: Long): Int
 
     /**
+     * Version-guarded unset of the authenticated user id, and of the sign-up flag and the MFA-passed date with it:
+     * both say something of the account it named.
+     */
+    @Query(
+        """
+        UPDATE interactive_flow_sessions
+        SET user_id = NULL, signed_up = FALSE, mfa_passed_date = NULL, version = version + 1
+        WHERE id = :id AND version = :expectedVersion
+        """
+    )
+    suspend fun unsetUserId(id: UUID, expectedVersion: Long): Int
+
+    /**
      * Version-guarded update of the MFA-passed date.
      */
     @Query(
@@ -106,6 +137,31 @@ interface InteractiveFlowSessionRepository : CoroutineCrudRepository<Interactive
         """
     )
     suspend fun updateMfaPassedDate(id: UUID, mfaPassedDate: LocalDateTime, expectedVersion: Long): Int
+
+    /**
+     * Version-guarded unset of the MFA-passed date.
+     */
+    @Query(
+        """
+        UPDATE interactive_flow_sessions
+        SET mfa_passed_date = NULL, version = version + 1
+        WHERE id = :id AND version = :expectedVersion
+        """
+    )
+    suspend fun unsetMfaPassedDate(id: UUID, expectedVersion: Long): Int
+
+    /**
+     * Version-guarded update of the step the end-user went back to, unset where [reopenedStep] is null.
+     * [reopenedStep] is the name of an `InteractiveFlowStep`.
+     */
+    @Query(
+        """
+        UPDATE interactive_flow_sessions
+        SET reopened_step = :reopenedStep, version = version + 1
+        WHERE id = :id AND version = :expectedVersion
+        """
+    )
+    suspend fun updateReopenedStep(id: UUID, reopenedStep: String?, expectedVersion: Long): Int
 
     /**
      * Version-guarded update of the completed-step list.

@@ -68,7 +68,7 @@ open class PasswordResetValidationInteractiveFlowStepManager(
         PASSWORD, null, RESET
     ) { declareKind ->
         passwordResetManager.checkOffered(flow)
-        val passwordReset = passwordResetManager.fetchPasswordResetOrNull(session)
+        val passwordReset = passwordResetManager.fetchCarriedPasswordResetOrNull(session)
         if (passwordReset == null || !session.acceptsAnyUser) {
             declareKind(null)
             return@recordAttemptOfDeclaredKind session

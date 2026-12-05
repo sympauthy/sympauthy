@@ -105,7 +105,7 @@ class SignInController(
             observedRequest = observedRequest,
             run = { session, flow, current ->
                 servedSignInOrNull(session, flow, current)?.let { signIn ->
-                    buildSignInConfiguration(session, flow, signIn, locale, authentication.stateOrNull)
+                    buildSignInConfiguration(session, flow, current, signIn, locale, authentication.stateOrNull)
                 }
             },
             mapResultToResource = { it },
@@ -141,6 +141,7 @@ class SignInController(
     private suspend fun buildSignInConfiguration(
         session: OnGoingInteractiveFlowSession,
         flow: InteractiveFlow,
+        current: InteractiveFlowCurrentStep?,
         signIn: InteractiveFlowStepPage.SignIn,
         locale: Locale,
         state: String?
@@ -201,7 +202,15 @@ class SignInController(
             linkProvider = reauthUser?.let { getLinkProviderOrNull(session, enabledProviders) },
             signUpRedirectUrl = signUpRedirectUrl,
             resetPasswordRedirectUrl = resetPasswordRedirectUrl,
-            cancelUrl = pageUriMapper.getCancelUriOrNull(session, state)?.toString()
+            cancelUrl = pageUriMapper.getCancelUriOrNull(session, state)?.toString(),
+            // The step the page is served for: the one presenting it, or the sign-in it is served as otherwise.
+            backUrl = interactiveAuthFlowSessionControllerUtil.getBackUrlOrNull(
+                session = session,
+                current = current,
+                state = state,
+                from = current?.takeIf { it.page is InteractiveFlowStepPage.SignIn }?.step
+                    ?: InteractiveFlowStep.SIGN_IN
+            )
         )
     }
 

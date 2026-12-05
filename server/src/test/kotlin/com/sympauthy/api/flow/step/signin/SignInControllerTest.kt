@@ -270,6 +270,9 @@ class SignInControllerTest {
     ): SignInFlowResource {
         if (redirect == null) {
             coEvery { pageUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
+            coEvery {
+                interactiveAuthFlowSessionControllerUtil.getBackUrlOrNull(session, current, "encoded-state", any())
+            } returns null
         }
         coEvery {
             interactiveAuthFlowSessionControllerUtil

@@ -3,10 +3,13 @@ package com.sympauthy.business.flow.step.claims.manager
 import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.exception.coAssertThrowsBusinessException
+import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.PreparedUndo
 import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionTypeOAuth2Authorize
 import io.mockk.coEvery
@@ -18,6 +21,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import java.util.*
@@ -30,6 +34,9 @@ class ClaimsInteractiveFlowStepHandlerTest {
 
     @MockK
     lateinit var claimsManager: ClaimsInteractiveFlowStepManager
+
+    @MockK
+    lateinit var sessionManager: InteractiveFlowSessionManager
 
     @InjectMockKs
     lateinit var handler: ClaimsInteractiveFlowStepHandler
@@ -49,10 +56,42 @@ class ClaimsInteractiveFlowStepHandlerTest {
     @Test
     fun `nextPageOrNull - Returns null once no claim is missing`() = runTest {
         val session = sessionHoldingAnAccount()
+        every { session.reopenedStep } returns null
         coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
         coEvery { claimsManager.listMissingClaims(session, accountId, oauth2) } returns emptyList()
 
         assertNull(handler.nextPageOrNull(session))
+    }
+
+    @Test
+    fun `nextPageOrNull - Returns CollectClaims where the end-user went back to it, though no claim is missing`() =
+        runTest {
+            val session = sessionHoldingAnAccount()
+            every { session.reopenedStep } returns InteractiveFlowStep.CLAIMS
+            coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
+            coEvery { claimsManager.listMissingClaims(session, accountId, oauth2) } returns emptyList()
+
+            assertEquals(InteractiveFlowStepPage.CollectClaims, handler.nextPageOrNull(session))
+        }
+
+    @Test
+    fun `prepareUndo - Shows the claims page again where it collects a claim`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        val reopened = mockk<OnGoingInteractiveFlowSession>()
+        coEvery { claimsManager.listCollectableClaims(session) } returns listOf(mockk<EnabledClaim>())
+        coEvery { sessionManager.setReopenedStep(session, InteractiveFlowStep.CLAIMS) } returns reopened
+
+        val undo = handler.prepareUndo(session) as PreparedUndo.Apply
+
+        assertSame(reopened, undo.apply(session))
+    }
+
+    @Test
+    fun `prepareUndo - Passes over a claims page that collects nothing to show`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        coEvery { claimsManager.listCollectableClaims(session) } returns emptyList()
+
+        assertEquals(PreparedUndo.Pass, handler.prepareUndo(session))
     }
 
     @Test

@@ -162,6 +162,28 @@ class ValidationCodeRepositoryTest {
             assertNotNull(codes.findById(kept))
         }
 
+    @ParameterizedTest
+    @EnumSource(Database::class)
+    fun `deleteByUserIdAndSessionId - Removes the codes the account was sent in the session and counts them`(
+        database: Database
+    ) = withFixture(database) {
+        val codes = repository<ValidationCodeRepository>()
+        val userId = newUser()
+        val otherUserId = newUser()
+        val session = newSession()
+        val otherSession = newSession()
+        val deleted = saveCode(userId, session.id!!)
+        val keptForAnotherAccount = saveCode(otherUserId, session.id!!, code = "654321")
+        val keptInAnotherSession = saveCode(userId, otherSession.id!!)
+
+        val count = codes.deleteByUserIdAndSessionId(userId, session.id!!)
+
+        assertEquals(1, count)
+        assertNull(codes.findById(deleted))
+        assertNotNull(codes.findById(keptForAnotherAccount))
+        assertNotNull(codes.findById(keptInAnotherSession))
+    }
+
     /** Inserts [code] for [sessionId] through the statement under test, deleting what it stored once the test ends. */
     private suspend fun RepositoryFixture.insertCode(
         userId: UUID,

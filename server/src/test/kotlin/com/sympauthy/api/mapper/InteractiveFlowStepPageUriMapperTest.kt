@@ -12,6 +12,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowHandBack
 import com.sympauthy.business.flow.model.InteractiveFlowRedirectType
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowSessionStatus
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
@@ -380,6 +381,29 @@ class InteractiveFlowStepPageUriMapperTest {
             assertNull(mapper.getLeaveUriOrNull(completedAuthorization))
             assertNull(mapper.getLeaveUriOrNull(refusedAuthorization))
         }
+
+    @Test
+    fun `getBackUri - Links to the back endpoint naming the step, with the state the request carried`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession>()
+
+        val result = urlsMapper().getBackUri(session, "incomingState", InteractiveFlowStep.TOTP_CHALLENGE)
+
+        assertEquals(
+            "https://auth.example.com/api/v1/flow/back?page=totp_challenge&state=incomingState",
+            result.toString()
+        )
+        coVerify(exactly = 0) { sessionManager.encodeState(any()) }
+    }
+
+    @Test
+    fun `getBackUri - Signs a state where the request carried none`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        coEvery { sessionManager.encodeState(session) } returns "encodedState"
+
+        val result = urlsMapper().getBackUri(session, null, InteractiveFlowStep.CLAIMS)
+
+        assertEquals("https://auth.example.com/api/v1/flow/back?page=claims&state=encodedState", result.toString())
+    }
 
     @Test
     fun `getCancelUriOrNull - Links to the cancel endpoint with the state the request carried`() = runTest {

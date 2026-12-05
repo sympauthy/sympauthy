@@ -8,6 +8,9 @@ import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.PreparedTerminalEffect
+import com.sympauthy.business.flow.model.PreparedUndo
+import com.sympauthy.business.flow.model.establishingStepOrNull
+import com.sympauthy.business.flow.step.linkprovider.manager.LinkProviderInteractiveFlowStepManager
 import com.sympauthy.business.user.manager.UserManager
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
@@ -30,6 +33,7 @@ import jakarta.inject.Singleton
 @Singleton
 class ReauthenticationInteractiveFlowStepHandler(
     @Inject private val reauthenticationManager: ReauthenticationInteractiveFlowStepManager,
+    @Inject private val linkProviderManager: LinkProviderInteractiveFlowStepManager,
     @Inject private val mfaManager: InteractiveFlowSessionMfaManager,
     @Inject private val userManager: UserManager,
 ) : InteractiveFlowStepHandler {
@@ -48,6 +52,28 @@ class ReauthenticationInteractiveFlowStepHandler(
             signUpAllowed = false,
             passwordResetAllowed = false
         )
+    }
+
+    /**
+     * The proof is taken back, with the second factor that followed it, as
+     * [ReauthenticationInteractiveFlowStepManager.markPrimaryCredentialUnproven] does.
+     */
+    override suspend fun prepareUndo(session: OnGoingInteractiveFlowSession): PreparedUndo {
+        val reauthentication = reauthenticationManager.fetchReauthenticationOrNull(session)
+        if (reauthentication?.primaryCredentialProven != true) return PreparedUndo.Pass
+        return PreparedUndo.Apply { undone ->
+            reauthenticationManager.markPrimaryCredentialUnproven(mfaManager.withdrawSecondFactor(undone))
+        }
+    }
+
+    /**
+     * Where the gate stands in front of a sign-in, a provider sign-in that met an existing account put it there, and
+     * going back from it takes it out with the provider link behind it: the end-user is back on the sign-in, and
+     * may sign in another way. Null where the session was started for the account the gate names.
+     */
+    override suspend fun prepareWithdrawal(session: OnGoingInteractiveFlowSession): PreparedUndo.Apply? {
+        if (session.establishingStepOrNull == null) return null
+        return PreparedUndo.Apply(linkProviderManager::withdrawLinkProviderGates)
     }
 
     /**

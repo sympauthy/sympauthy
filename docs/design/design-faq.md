@@ -3228,6 +3228,85 @@ code to the client, and OAuth2 defines no second answer that would not contradic
 
 ---
 
+## Going back in a flow
+
+### Is going back an undo on the session, or a history of the steps?
+
+**Decision:** An undo. Going back undoes on the session what the person did on the step before — the
+account signed in to, the second factor passed, the reset asked for — or records that they asked to
+see a step again, and the step they are sent to is worked out from the session as every other step
+is.
+
+**Options considered:**
+
+- **A stored list of the steps the person went through, popped on back.**
+- **An undo of the fact the last action set on the session.**
+
+**Rationale:**
+
+A stored list would be a second answer to where the person stands, beside the one worked out from
+the session, and the two would disagree the first time the session moved without a page being
+visited — a second tab, a provider's callback. The person would then be sent somewhere the session
+does not stand. An undo keeps one answer: each step says what its own action was, and the walk that
+decides where a session stands decides where a back leads.
+
+### Is going back a `GET` the page navigates to, as leaving is?
+
+**Decision:** No. `back_url` leads to `POST /api/v1/flow/back`, which the page posts to with the
+state as every flow `POST` sends it, and which answers with a `redirect_url`.
+
+**Options considered:**
+
+- **A `GET` the page navigates to, answered with a redirect**, as `cancel_url` is.
+- **A `POST` to an action sub-path, answered with a `redirect_url`.**
+
+**Rationale:**
+
+Leaving is a `GET` because a page must be able to leave without sending a request first, and that
+design names the cost: a browser loads the target of a link nobody followed, as a long-press preview
+does. Going back is an action on a button press, so nothing asks for a `GET`, and a back fired by a
+preview would sign the person out of the account they are looking at, or discard the one they just
+signed up.
+
+### Is going back offered once the person has signed up?
+
+**Decision:** Yes. Going back past a sign-up discards the account it was signing up, in the request
+going back, and the person may sign up again with the same identifier.
+
+**Options considered:**
+
+- **No back once the person has signed up.**
+- **A back past the sign-up that keeps the account until the session is collected.**
+- **A back past the sign-up that discards the account.**
+
+**Rationale:**
+
+A person who signed up with a mistyped identifier or through the wrong provider would otherwise have
+to cancel the authorization and start again from the client. The account is provisional until the
+session completes, so discarding it changes nothing anybody else can see; keeping it until the
+collection would leave the session naming an account it no longer means to create.
+
+### Does going back undo a confirmed second factor or a linked provider?
+
+**Decision:** No. Going back stops at either: a back is not offered across a second factor
+confirmed, even on an account being signed up, nor across a provider linked to an account that
+already exists.
+
+**Options considered:**
+
+- **Undo the confirmed factor, or the link, on the way back.**
+- **Stop at either.**
+
+**Rationale:**
+
+Both changed the account rather than the session, and undoing either is an operation on the account
+with consequences of its own, not a page's way back. A factor confirmed on an account being signed
+up stops back too: the person's authenticator now holds a key for that account, and discarding the
+account would leave them a key for nothing without telling them. A person who wants out from there
+cancels.
+
+---
+
 ## Attaching a provider at sign-in
 
 ### Is a provider sign-in asserting an existing account's identifier merged into it?

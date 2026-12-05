@@ -5,6 +5,7 @@ import com.sympauthy.business.claim.model.OpenIdConnectClaimId
 import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
+import com.sympauthy.business.flow.mfa.manager.InteractiveFlowSessionMfaManager
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
@@ -51,6 +52,7 @@ import java.util.*
 @Singleton
 open class PasswordResetInteractiveFlowStepManager(
     @Inject private val sessionManager: InteractiveFlowSessionManager,
+    @Inject private val mfaManager: InteractiveFlowSessionMfaManager,
     @Inject private val passwordResetRepository: InteractiveFlowSessionStepPasswordResetRepository,
     @Inject private val passwordResetMapper: InteractiveFlowSessionStepPasswordResetMapper,
     @Inject private val passwordManager: PasswordManager,
@@ -150,12 +152,46 @@ open class PasswordResetInteractiveFlowStepManager(
             if (previous.login != login) {
                 savePasswordReset(gated, login, userId = null, previous.requestedDate)
             }
-            return gated
+            return sessionManager.clearReopenedStep(gated, InteractiveFlowStep.PASSWORD_RESET)
         }
         val mail = prepareResetMail(gated, login, enabledProviders)
         savePasswordReset(gated, login, mail.userId)
         sendResetMail(mail)
-        return gated
+        return sessionManager.clearReopenedStep(gated, InteractiveFlowStep.PASSWORD_RESET)
+    }
+
+    /**
+     * Withdraw the reset the end-user asked for in [session], and return the session as it now stands: its steps are
+     * taken out, and what it proved and chose is dropped, the account its code signed in included, with the second
+     * factor the session went through for that account. Nothing of it is applied when the session completes.
+     *
+     * The record is kept, holding the identifier typed, the account a code went to and when it was asked for: how
+     * soon another code may be asked for still counts from it, as `docs/design/passwords.md` has it, and the same
+     * identifier typed again within that wait leads back to the code page. A code that proved the account is not
+     * brought back: a code proves an account once.
+     */
+    suspend fun withdrawReset(session: OnGoingInteractiveFlowSession): OnGoingInteractiveFlowSession {
+        val passwordReset = fetchPasswordResetOrNull(session)
+        val provenUserId = passwordReset?.takeIf { it.codeProvenDate != null }?.userId
+        val signedOut = if (provenUserId != null && provenUserId == session.userId) {
+            sessionManager.unsetAuthenticatedUserId(mfaManager.withdrawSecondFactor(session))
+        } else {
+            session
+        }
+        val withdrawn = sessionManager.removeSteps(signedOut, RESET_STEPS)
+        passwordReset?.let {
+            updateRecord(withdrawn, it.copy(codeProvenDate = null, newPassword = null, passwordChosenDate = null))
+        }
+        return withdrawn
+    }
+
+    /**
+     * Drop the new password the end-user chose for the reset of [session], so the new password step asks for one
+     * again. Writes nothing where the session carries no reset.
+     */
+    suspend fun dropChosenPassword(session: OnGoingInteractiveFlowSession) {
+        val passwordReset = fetchPasswordResetOrNull(session) ?: return
+        updateRecord(session, passwordReset.copy(newPassword = null, passwordChosenDate = null))
     }
 
     /**
@@ -168,7 +204,7 @@ open class PasswordResetInteractiveFlowStepManager(
      * have expired.
      *
      * Throws the internal `flow.password.reset.disabled` where [flow] offers no reset. Nothing is asked for again
-     * where [session] has no reset, one whose code has proven the account already, or one whose user is
+     * where [session] carries no reset, one whose code has proven the account already, or one whose user is
      * established otherwise: the reset is resolved there, and a code would prove nothing.
      *
      * The providers a notice may name are listed before its transaction opens, for the reason [requestCode]
@@ -193,7 +229,7 @@ open class PasswordResetInteractiveFlowStepManager(
         session: OnGoingInteractiveFlowSession,
         enabledProviders: List<EnabledProvider>
     ): ResendResult {
-        val passwordReset = fetchPasswordResetOrNull(session)
+        val passwordReset = fetchCarriedPasswordResetOrNull(session)
         if (
             passwordReset == null ||
             passwordReset.codeProvenDate != null ||
@@ -234,6 +270,18 @@ open class PasswordResetInteractiveFlowStepManager(
     suspend fun fetchPasswordResetOrNull(session: InteractiveFlowSession): InteractiveFlowSessionStepPasswordReset? {
         return passwordResetRepository.findBySessionId(session.id)
             ?.let(passwordResetMapper::toInteractiveFlowSessionStepPasswordReset)
+    }
+
+    /**
+     * Return the reset record attached to the [session] where the session still carries the reset's steps, or null
+     * where the end-user never asked for one in it or withdrew it by going back: a withdrawn reset keeps its record
+     * for the wait it holds, and proves nothing.
+     */
+    suspend fun fetchCarriedPasswordResetOrNull(
+        session: InteractiveFlowSession
+    ): InteractiveFlowSessionStepPasswordReset? {
+        if (InteractiveFlowStep.PASSWORD_RESET !in session.steps) return null
+        return fetchPasswordResetOrNull(session)
     }
 
     /**

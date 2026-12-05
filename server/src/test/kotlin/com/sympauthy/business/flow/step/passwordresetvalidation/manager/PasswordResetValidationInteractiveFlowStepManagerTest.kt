@@ -116,7 +116,7 @@ class PasswordResetValidationInteractiveFlowStepManagerTest {
         val authenticated = mockk<OnGoingInteractiveFlowSession>()
         val passwordReset = reset()
         val sent = code("482913")
-        coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns passwordReset
+        coEvery { passwordResetManager.fetchCarriedPasswordResetOrNull(session) } returns passwordReset
         coEvery { validationCodeManager.findCodeForReasonsDuringSession(session, any(), true) } returns listOf(sent)
         coEvery { userManager.findByIdOrNull(userId) } returns user
         coEvery { sessionManager.setAuthenticatedUserId(session, userId) } returns authenticated
@@ -141,7 +141,7 @@ class PasswordResetValidationInteractiveFlowStepManagerTest {
 
     @Test
     fun `validateCode - Refuses a wrong code, and counts the refusal`() = runTest {
-        coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset()
+        coEvery { passwordResetManager.fetchCarriedPasswordResetOrNull(session) } returns reset()
         coEvery { validationCodeManager.findCodeForReasonsDuringSession(session, any(), true) } returns
             listOf(code("482913"))
 
@@ -166,7 +166,7 @@ class PasswordResetValidationInteractiveFlowStepManagerTest {
 
     @Test
     fun `validateCode - Refuses an expired code as a wrong one`() = runTest {
-        coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset()
+        coEvery { passwordResetManager.fetchCarriedPasswordResetOrNull(session) } returns reset()
         coEvery { validationCodeManager.findCodeForReasonsDuringSession(session, any(), true) } returns
             listOf(code("482913", expirationDate = LocalDateTime.now().minusMinutes(1)))
 
@@ -179,7 +179,7 @@ class PasswordResetValidationInteractiveFlowStepManagerTest {
 
     @Test
     fun `validateCode - Refuses any code typed for an identifier no code went to, as a wrong one`() = runTest {
-        coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset(userId = null)
+        coEvery { passwordResetManager.fetchCarriedPasswordResetOrNull(session) } returns reset(userId = null)
 
         val exception = assertThrows<BusinessException> {
             manager.validateCode(session, flow, "482913", observedRequestOf())
@@ -191,7 +191,7 @@ class PasswordResetValidationInteractiveFlowStepManagerTest {
 
     @Test
     fun `validateCode - Refuses a code sent to another account asked for earlier`() = runTest {
-        coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset()
+        coEvery { passwordResetManager.fetchCarriedPasswordResetOrNull(session) } returns reset()
         coEvery { validationCodeManager.findCodeForReasonsDuringSession(session, any(), true) } returns
             listOf(code("482913", userId = UUID.randomUUID()))
 
@@ -205,7 +205,7 @@ class PasswordResetValidationInteractiveFlowStepManagerTest {
     @Test
     fun `validateCode - Proves nothing, and counts no attempt, on a session whose user is established`() = runTest {
         every { session.userId } returns userId
-        coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset()
+        coEvery { passwordResetManager.fetchCarriedPasswordResetOrNull(session) } returns reset()
 
         assertSame(session, manager.validateCode(session, flow, "482913", observedRequestOf()))
 

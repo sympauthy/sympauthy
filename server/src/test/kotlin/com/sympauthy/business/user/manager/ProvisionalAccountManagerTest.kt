@@ -16,6 +16,7 @@ import com.sympauthy.data.repository.PasswordRepository
 import com.sympauthy.data.repository.ProviderUserInfoRepository
 import com.sympauthy.data.repository.TotpEnrollmentRepository
 import com.sympauthy.data.repository.UserRepository
+import com.sympauthy.data.repository.ValidationCodeRepository
 import com.sympauthy.platform.lock.HeldStripes
 import com.sympauthy.platform.lock.LockKey
 import com.sympauthy.platform.lock.LockManager
@@ -62,6 +63,9 @@ class ProvisionalAccountManagerTest {
     @MockK
     lateinit var totpEnrollmentRepository: TotpEnrollmentRepository
 
+    @MockK
+    lateinit var validationCodeRepository: ValidationCodeRepository
+
     /**
      * The lock manager is the real one over a mocked stripe table, rather than a double answering
      * whatever it is asked: what these tests have to see is which rows a promotion takes and when, and a
@@ -98,6 +102,7 @@ class ProvisionalAccountManagerTest {
             passwordRepository = passwordRepository,
             collectedClaimRepository = collectedClaimRepository,
             providerUserInfoRepository = providerUserInfoRepository,
+            validationCodeRepository = validationCodeRepository,
             totpEnrollmentRepository = totpEnrollmentRepository,
             jobMetrics = JobMetrics(OpenTelemetry.noop())
         )
@@ -246,6 +251,42 @@ class ProvisionalAccountManagerTest {
         assertEquals(0, manager.deleteAbandoned())
 
         coVerify(exactly = 0) { passwordRepository.deleteByUserIdInAndSessionIdIsNotNull(any()) }
+        coVerify(exactly = 0) { userRepository.deleteByIdInAndSessionIdIsNotNull(any()) }
+    }
+
+    /** The session signing the account up, which no longer names it by the time it is discarded. */
+    private val signingUp by lazy { mockk<OnGoingInteractiveFlowSession> { every { id } returns sessionId } }
+
+    @Test
+    fun `discard - Removes the codes the account was sent and every row it owns before the account`() = runTest {
+        provisionalUser()
+        val userIds = listOf(userId)
+        coEvery { validationCodeRepository.deleteByUserIdAndSessionId(userId, sessionId) } returns 1
+        coEvery { passwordRepository.deleteByUserIdInAndSessionIdIsNotNull(userIds) } returns 1
+        coEvery { collectedClaimRepository.deleteByUserIdInAndSessionIdIsNotNull(userIds) } returns 2
+        coEvery { providerUserInfoRepository.deleteByUserIdInAndSessionIdIsNotNull(userIds) } returns 0
+        coEvery { totpEnrollmentRepository.deleteByUserIdInAndSessionIdIsNotNull(userIds) } returns 0
+        coEvery { userRepository.deleteByIdInAndSessionIdIsNotNull(userIds) } returns 1
+
+        manager.discard(signingUp, userId)
+
+        coVerifyOrder {
+            validationCodeRepository.deleteByUserIdAndSessionId(userId, sessionId)
+            passwordRepository.deleteByUserIdInAndSessionIdIsNotNull(userIds)
+            collectedClaimRepository.deleteByUserIdInAndSessionIdIsNotNull(userIds)
+            providerUserInfoRepository.deleteByUserIdInAndSessionIdIsNotNull(userIds)
+            totpEnrollmentRepository.deleteByUserIdInAndSessionIdIsNotNull(userIds)
+            userRepository.deleteByIdInAndSessionIdIsNotNull(userIds)
+        }
+    }
+
+    @Test
+    fun `discard - Deletes nothing of an account the session is not signing up`() = runTest {
+        coEvery { userRepository.findByIdAndSessionId(userId, sessionId) } returns null
+
+        manager.discard(signingUp, userId)
+
+        coVerify(exactly = 0) { validationCodeRepository.deleteByUserIdAndSessionId(any(), any()) }
         coVerify(exactly = 0) { userRepository.deleteByIdInAndSessionIdIsNotNull(any()) }
     }
 

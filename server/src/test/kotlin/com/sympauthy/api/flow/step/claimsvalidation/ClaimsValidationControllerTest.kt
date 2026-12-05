@@ -6,6 +6,7 @@ import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowSession
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.step.claimsvalidation.manager.ClaimsValidationInteractiveFlowStepManager
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
@@ -101,7 +102,14 @@ class ClaimsValidationControllerTest {
         } returns validationCode
         every { validationCodeManager.validationCodeLength } returns 8
         coEvery { pageUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
-        every { resourceMapper.toFlowResource(validationCode, codeLength = 8, cancelUrl = null) } returns resource
+        coEvery {
+            interactiveAuthFlowSessionControllerUtil.getBackUrlOrNull(
+                session, "encoded-state", InteractiveFlowStep.CLAIMS_VALIDATION
+            )
+        } returns null
+        every {
+            resourceMapper.toFlowResource(validationCode, codeLength = 8, cancelUrl = null, backUrl = null)
+        } returns resource
 
         val result = controller.getValidationCodeToCollectForMedia(
             StateAuthentication("encoded-state"),

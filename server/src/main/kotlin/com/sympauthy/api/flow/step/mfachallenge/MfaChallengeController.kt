@@ -11,6 +11,7 @@ import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.flow.mfa.model.MfaAutoRedirect
 import com.sympauthy.business.flow.mfa.model.MfaMethodSelection
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.step.mfachallenge.manager.MfaChallengeInteractiveFlowStepManager
 import com.sympauthy.business.securitycontext.model.ObservedRequest
 import com.sympauthy.platform.util.wireName
@@ -71,7 +72,10 @@ class MfaChallengeController(
                                 redirectUrl = pageUriMapper.toRedirectUri(session, flow, it.page).toString()
                             )
                         },
-                        cancelUrl = pageUriMapper.getCancelUriOrNull(session, authentication.stateOrNull)?.toString()
+                        cancelUrl = pageUriMapper.getCancelUriOrNull(session, authentication.stateOrNull)?.toString(),
+                        backUrl = interactiveAuthFlowSessionControllerUtil.getBackUrlOrNull(
+                            session, authentication.stateOrNull, InteractiveFlowStep.MFA_CHALLENGE
+                        )
                     )
                 }
             }

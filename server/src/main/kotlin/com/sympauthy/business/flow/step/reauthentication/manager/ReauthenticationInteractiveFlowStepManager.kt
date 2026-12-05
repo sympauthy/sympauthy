@@ -4,6 +4,7 @@ import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.establishingStepOrNull
 import com.sympauthy.business.flow.step.reauthentication.mapper.InteractiveFlowSessionStepReauthenticationMapper
 import com.sympauthy.business.flow.step.reauthentication.model.InteractiveFlowSessionStepReauthentication
 import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
@@ -62,6 +63,39 @@ open class ReauthenticationInteractiveFlowStepManager(
         )
         reauthenticationRepository.save(entity)
         return reauthenticationMapper.toInteractiveFlowSessionStepReauthentication(entity)
+    }
+
+    /**
+     * Take back the proof the end-user gave of the account the re-authentication of [session] names, which stays
+     * named, and return the session as it now stands: where the proof is what gave the session its account — the
+     * gate stands in front of a sign-in — the session holds none again until it is proven.
+     *
+     * The second factor the proof was followed by is the caller's to take out first, as
+     * [com.sympauthy.business.flow.mfa.manager.InteractiveFlowSessionMfaManager.withdrawSecondFactor] does.
+     */
+    suspend fun markPrimaryCredentialUnproven(
+        session: OnGoingInteractiveFlowSession
+    ): OnGoingInteractiveFlowSession {
+        val reauthentication = fetchReauthenticationOrNull(session) ?: return session
+        reauthenticationRepository.update(
+            InteractiveFlowSessionStepReauthenticationEntity(
+                sessionId = reauthentication.sessionId,
+                userId = reauthentication.userId,
+                primaryCredentialProvenDate = null
+            )
+        )
+        return if (session.establishingStepOrNull != null && session.userId != null) {
+            sessionManager.unsetAuthenticatedUserId(session)
+        } else {
+            session
+        }
+    }
+
+    /**
+     * Delete the re-authentication record of [session], where the gate it belongs to is taken out of it.
+     */
+    suspend fun deleteReauthentication(session: OnGoingInteractiveFlowSession) {
+        reauthenticationRepository.deleteBySessionIdIn(listOf(session.id))
     }
 
     /**

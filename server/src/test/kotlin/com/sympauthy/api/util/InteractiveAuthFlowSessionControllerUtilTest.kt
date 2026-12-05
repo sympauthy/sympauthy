@@ -9,6 +9,7 @@ import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.flow.manager.AuthorizationFlowManager
 import com.sympauthy.business.flow.manager.FailedVerifyEncodedStateResult
+import com.sympauthy.business.flow.manager.InteractiveFlowBackManager
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.manager.SuccessVerifyEncodedStateResult
@@ -26,6 +27,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.InteractiveFlowStepResult
 import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.PreparedUndo
 import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
 import com.sympauthy.business.securitycontext.manager.UserSecurityContextManager
@@ -81,6 +83,9 @@ class InteractiveAuthFlowSessionControllerUtilTest {
 
     @MockK(relaxUnitFun = true)
     lateinit var exceptionHandler: LocalizedExceptionHandler
+
+    @MockK
+    lateinit var backManager: InteractiveFlowBackManager
 
     @InjectMockKs
     lateinit var util: InteractiveAuthFlowSessionControllerUtil
@@ -521,6 +526,29 @@ class InteractiveAuthFlowSessionControllerUtilTest {
 
     /** Ask for the error page of the session `encoded-state` names, failing on a redirect. */
     private suspend fun answerErrorPage(): BusinessException = answerErrorPageWithSession().first
+
+    @Test
+    fun `getBackUrlOrNull - Links back from the page where the session stands, offering it`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        val current = InteractiveFlowCurrentStep(InteractiveFlowStep.CLAIMS, InteractiveFlowStepPage.CollectClaims)
+        val backUri = URI.create("https://auth.example.com/api/v1/flow/back?page=claims&state=state")
+        coEvery { engine.currentStepOrNull(session) } returns current
+        coEvery { backManager.prepareBackOrNull(session, current, InteractiveFlowStep.CLAIMS) } returns
+            PreparedUndo.Apply { it }
+        coEvery { pageUriMapper.getBackUri(session, "state", InteractiveFlowStep.CLAIMS) } returns backUri
+
+        assertEquals(backUri.toString(), util.getBackUrlOrNull(session, "state", InteractiveFlowStep.CLAIMS))
+    }
+
+    @Test
+    fun `getBackUrlOrNull - Links nowhere where the page offers no back`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        coEvery { engine.currentStepOrNull(session) } returns null
+        coEvery { backManager.prepareBackOrNull(session, null, InteractiveFlowStep.CLAIMS) } returns null
+
+        assertNull(util.getBackUrlOrNull(session, "state", InteractiveFlowStep.CLAIMS))
+        coVerify(exactly = 0) { pageUriMapper.getBackUri(any(), any(), any()) }
+    }
 
     @Test
     fun `fetchSessionThenLeave - Cancels a running session and sends the end-user where leaving it leads`() =

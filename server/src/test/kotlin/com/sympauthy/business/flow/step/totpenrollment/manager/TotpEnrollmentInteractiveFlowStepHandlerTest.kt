@@ -4,6 +4,7 @@ import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.PreparedUndo
 import io.mockk.every
 import io.mockk.junit5.MockKExtension
 import io.mockk.mockk
@@ -18,6 +19,20 @@ import java.time.LocalDateTime
 class TotpEnrollmentInteractiveFlowStepHandlerTest {
 
     private val handler = TotpEnrollmentInteractiveFlowStepHandler()
+
+    @Test
+    fun `prepareUndo - Stops at an enrollment confirmed`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns true }
+
+        assertEquals(PreparedUndo.Stop, handler.prepareUndo(session))
+    }
+
+    @Test
+    fun `prepareUndo - Passes over an enrollment not confirmed`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns false }
+
+        assertEquals(PreparedUndo.Pass, handler.prepareUndo(session))
+    }
 
     @Test
     fun `nextPageOrNull - Presents the TOTP enrollment page while MFA is not passed`() = runTest {

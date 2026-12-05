@@ -41,4 +41,6 @@ interface ValidationCodeRepository : CoroutineCrudRepository<ValidationCodeEntit
     suspend fun deleteByIds(ids: List<UUID>): Int
 
     suspend fun deleteBySessionIdIn(sessionIds: List<UUID>): Int
+
+    suspend fun deleteByUserIdAndSessionId(userId: UUID, sessionId: UUID): Int
 }

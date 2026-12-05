@@ -13,6 +13,7 @@ import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.acceptsAnyUser
 import com.sympauthy.business.flow.step.passwordreset.manager.PasswordResetInteractiveFlowStepManager
 import com.sympauthy.business.flow.step.passwordresetvalidation.manager.PasswordResetValidationInteractiveFlowStepManager
@@ -71,14 +72,17 @@ class PasswordResetValidationController(
             run = { session, flow ->
                 passwordResetManager.checkOffered(flow)
                 // Mirrors PasswordResetInteractiveFlowStepHandler: the code is entered until it proves the user.
-                passwordResetManager.fetchPasswordResetOrNull(session)
+                passwordResetManager.fetchCarriedPasswordResetOrNull(session)
                     ?.takeIf { it.codeProvenDate == null && session.acceptsAnyUser }
                     ?.let {
                         ResetPasswordValidationFlowResource(
                             login = it.login,
                             resendDate = passwordResetManager.getResendDate(it),
                             codeLength = validationCodeManager.validationCodeLength,
-                            cancelUrl = pageUriMapper.getCancelUriOrNull(session, state)?.toString()
+                            cancelUrl = pageUriMapper.getCancelUriOrNull(session, state)?.toString(),
+                            backUrl = interactiveAuthFlowSessionControllerUtil.getBackUrlOrNull(
+                                session, state, InteractiveFlowStep.PASSWORD_RESET_VALIDATION
+                            )
                         )
                     }
             },

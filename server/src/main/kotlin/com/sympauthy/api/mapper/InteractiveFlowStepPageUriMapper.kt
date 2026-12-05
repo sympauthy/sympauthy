@@ -1,5 +1,6 @@
 package com.sympauthy.api.mapper
 
+import com.sympauthy.api.flow.BackController
 import com.sympauthy.api.flow.CancelController
 import com.sympauthy.api.flow.ProvidersController
 import com.sympauthy.business.authorization.manager.AuthorizationCodeManager
@@ -19,6 +20,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowSessionStatus.COMPLETED
 import com.sympauthy.business.flow.model.InteractiveFlowSessionStatus.EXPIRED
 import com.sympauthy.business.flow.model.InteractiveFlowSessionStatus.FAILED
 import com.sympauthy.business.flow.model.InteractiveFlowSessionStatus.ONGOING
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.ResetPasswordPages
 import com.sympauthy.business.flow.model.status
@@ -137,6 +139,21 @@ class InteractiveFlowStepPageUriMapper(
         val authorization = handBack.type == InteractiveFlowRedirectType.AUTHORIZATION_CODE
         if (authorization && session.status == InteractiveFlowSessionStatus.COMPLETED) return null
         val uri = uncheckedUrlsConfig.orThrow().getUri(CancelController.FLOW_CANCEL_ENDPOINT)
+        return if (state != null) appendState(state, uri) else appendState(session, uri)
+    }
+
+    /**
+     * Return the `back_url` of the page of [from] drawn for [session]: the URL of the endpoint taking the end-user
+     * back to the page before, naming the page it was issued on, and carrying [state], the state the request
+     * resolved [session] from, as it was received, or a newly signed one where it is null.
+     *
+     * Whether the page offers it is the caller's to decide, as the business layer answers it.
+     */
+    suspend fun getBackUri(session: InteractiveFlowSession, state: String?, from: InteractiveFlowStep): URI {
+        val uri = uncheckedUrlsConfig.orThrow().getUri(BackController.FLOW_BACK_ENDPOINT)
+            .let(UriBuilder::of)
+            .queryParam(BackController.PAGE_PARAMETER, from.wireName)
+            .build()
         return if (state != null) appendState(state, uri) else appendState(session, uri)
     }
 

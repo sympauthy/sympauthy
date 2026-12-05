@@ -6,6 +6,7 @@ import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.PreparedTerminalEffect
+import com.sympauthy.business.flow.model.PreparedUndo
 import com.sympauthy.business.flow.step.passwordreset.manager.PasswordResetInteractiveFlowStepManager
 import com.sympauthy.business.flow.step.passwordreset.model.InteractiveFlowSessionStepPasswordReset
 import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
@@ -29,6 +30,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -80,6 +82,26 @@ class PasswordResetChoiceInteractiveFlowStepHandlerTest {
         newPassword = newPassword,
         passwordChosenDate = newPassword?.let { requestedDate.plusMinutes(2) }
     )
+
+    @Test
+    fun `prepareUndo - Drops the password chosen`() = runTest {
+        every { session.userId } returns userId
+        coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns
+            reset(codeProvenDate = provenDate, newPassword = newPassword)
+        coJustRun { passwordResetManager.dropChosenPassword(session) }
+
+        val undo = handler.prepareUndo(session) as PreparedUndo.Apply
+
+        assertSame(session, undo.apply(session))
+        coVerify { passwordResetManager.dropChosenPassword(session) }
+    }
+
+    @Test
+    fun `prepareUndo - Passes where no password was chosen`() = runTest {
+        coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset(codeProvenDate = provenDate)
+
+        assertEquals(PreparedUndo.Pass, handler.prepareUndo(session))
+    }
 
     @Test
     fun `nextPageOrNull - Is settled before a code proved the account`() = runTest {

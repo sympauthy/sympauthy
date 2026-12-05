@@ -12,9 +12,14 @@ import com.sympauthy.business.user.model.User
 import com.sympauthy.business.user.model.UserStatus
 import com.sympauthy.data.repository.flow.step.linkprovider.InteractiveFlowSessionStepLinkProviderRepository
 import io.mockk.*
+import io.mockk.coEvery
+import io.mockk.coJustRun
+import io.mockk.coVerifyOrder
+import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK
 import io.mockk.junit5.MockKExtension
+import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
@@ -98,4 +103,27 @@ class LinkProviderInteractiveFlowStepManagerTest {
 
     private fun userOf(userId: UUID) =
         User(id = userId, status = UserStatus.ENABLED, creationDate = LocalDateTime.now(), sessionId = null)
+
+    @Test
+    fun `withdrawLinkProviderGates - Takes out both gates, then both records`() = runTest {
+        val sessionId = UUID.randomUUID()
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        val withdrawn = mockk<OnGoingInteractiveFlowSession> { every { id } returns sessionId }
+        coEvery {
+            sessionManager.removeSteps(
+                session,
+                listOf(InteractiveFlowStep.REAUTHENTICATION, InteractiveFlowStep.LINK_PROVIDER)
+            )
+        } returns withdrawn
+        coJustRun { reauthenticationManager.deleteReauthentication(withdrawn) }
+        coEvery { linkProviderRepository.deleteBySessionIdIn(listOf(sessionId)) } returns 1
+
+        assertSame(withdrawn, manager.withdrawLinkProviderGates(session))
+
+        coVerifyOrder {
+            sessionManager.removeSteps(session, any())
+            reauthenticationManager.deleteReauthentication(withdrawn)
+            linkProviderRepository.deleteBySessionIdIn(listOf(sessionId))
+        }
+    }
 }

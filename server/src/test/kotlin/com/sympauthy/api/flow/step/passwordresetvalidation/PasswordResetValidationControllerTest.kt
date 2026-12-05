@@ -3,6 +3,7 @@ package com.sympauthy.api.flow.step.passwordresetvalidation
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.flow.model.InteractiveFlow
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.step.passwordreset.manager.PasswordResetInteractiveFlowStepManager
 import com.sympauthy.business.flow.step.passwordreset.model.InteractiveFlowSessionStepPasswordReset
@@ -81,10 +82,15 @@ class PasswordResetValidationControllerTest {
         every { session.userId } returns null
         every { session.steps } returns emptyList()
         val passwordReset = reset(codeProvenDate = null)
-        coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns passwordReset
+        coEvery { passwordResetManager.fetchCarriedPasswordResetOrNull(session) } returns passwordReset
         every { passwordResetManager.getResendDate(passwordReset) } returns null
         every { validationCodeManager.validationCodeLength } returns 8
         coEvery { pageUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
+        coEvery {
+            interactiveAuthFlowSessionControllerUtil.getBackUrlOrNull(
+                session, "encoded-state", InteractiveFlowStep.PASSWORD_RESET_VALIDATION
+            )
+        } returns null
 
         val result = controller.getValidationConfiguration(StateAuthentication("encoded-state"), observedRequestOf())
 
@@ -97,7 +103,7 @@ class PasswordResetValidationControllerTest {
     fun `getValidationConfiguration - Publishes no code length beside the redirect when no reset was asked for`() =
         runTest {
             givenTheStepAnswered<ResetPasswordValidationFlowResource>()
-            coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns null
+            coEvery { passwordResetManager.fetchCarriedPasswordResetOrNull(session) } returns null
 
             val result =
                 controller.getValidationConfiguration(StateAuthentication("encoded-state"), observedRequestOf())
@@ -110,7 +116,7 @@ class PasswordResetValidationControllerTest {
     fun `getValidationConfiguration - Publishes no code length beside the redirect once a code proved the account`() =
         runTest {
             givenTheStepAnswered<ResetPasswordValidationFlowResource>()
-            coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset(LocalDateTime.now())
+            coEvery { passwordResetManager.fetchCarriedPasswordResetOrNull(session) } returns reset(LocalDateTime.now())
 
             val result =
                 controller.getValidationConfiguration(StateAuthentication("encoded-state"), observedRequestOf())

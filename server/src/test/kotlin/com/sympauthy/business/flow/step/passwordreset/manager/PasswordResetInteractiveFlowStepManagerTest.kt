@@ -3,6 +3,7 @@ package com.sympauthy.business.flow.step.passwordreset.manager
 import com.sympauthy.business.claim.manager.CollectedClaimManager
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
+import com.sympauthy.business.flow.mfa.manager.InteractiveFlowSessionMfaManager
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
@@ -11,6 +12,7 @@ import com.sympauthy.business.flow.step.passwordreset.mapper.InteractiveFlowSess
 import com.sympauthy.business.flow.step.passwordreset.model.InteractiveFlowSessionStepPasswordReset
 import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.password.manager.PasswordResetMessageSender
+import com.sympauthy.business.password.model.HashedPassword
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import com.sympauthy.business.provider.manager.ProviderManager
 import com.sympauthy.business.provider.model.EnabledProvider
@@ -25,6 +27,7 @@ import com.sympauthy.business.validationcode.model.ValidationCodeReason
 import com.sympauthy.config.model.EnabledAdvancedConfig
 import com.sympauthy.config.model.EnabledAuthConfig
 import com.sympauthy.config.model.ValidationCodeConfig
+import com.sympauthy.data.model.flow.step.passwordreset.InteractiveFlowSessionStepPasswordResetEntity
 import com.sympauthy.data.repository.flow.step.passwordreset.InteractiveFlowSessionStepPasswordResetRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -38,6 +41,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -87,6 +91,9 @@ class PasswordResetInteractiveFlowStepManagerTest {
 
     @MockK
     lateinit var uncheckedAuthConfig: EnabledAuthConfig
+
+    @MockK
+    lateinit var mfaManager: InteractiveFlowSessionMfaManager
 
     @SpyK
     @InjectMockKs
@@ -177,10 +184,16 @@ class PasswordResetInteractiveFlowStepManagerTest {
         coEvery { sessionManager.insertStepsBefore(session, resetSteps, InteractiveFlowStep.SIGN_IN) } returns gated
     }
 
+    /** [onSession] is the session the reset was asked on, which records it no longer gone back to. */
+    private fun reopenedStepIsCleared(onSession: OnGoingInteractiveFlowSession) {
+        coEvery { sessionManager.clearReopenedStep(onSession, InteractiveFlowStep.PASSWORD_RESET) } returns onSession
+    }
+
     private fun expectGateAndRecord(sentTo: UUID?) {
         expectGate()
         coEvery { manager.fetchPasswordResetOrNull(gated) } returns null
         coEvery { manager.savePasswordReset(gated, login, sentTo, any()) } returns reset(sentTo)
+        reopenedStepIsCleared(gated)
     }
 
     @Test
@@ -249,6 +262,7 @@ class PasswordResetInteractiveFlowStepManagerTest {
             } returns gated
             coEvery { manager.fetchPasswordResetOrNull(gated) } returns null
             coEvery { manager.savePasswordReset(gated, login, null, any()) } returns reset(null)
+            reopenedStepIsCleared(gated)
 
             assertSame(gated, manager.requestCode(session, flow, login))
         }
@@ -354,6 +368,7 @@ class PasswordResetInteractiveFlowStepManagerTest {
         every { collectedClaimManager.getIdentifierCleanedValueOrNull("email", login) } returns null
         coEvery { manager.fetchPasswordResetOrNull(session) } returns null
         coEvery { manager.savePasswordReset(session, login, null, any()) } returns reset(null)
+        reopenedStepIsCleared(session)
 
         assertSame(session, manager.requestCode(session, flow, login))
 
@@ -366,6 +381,7 @@ class PasswordResetInteractiveFlowStepManagerTest {
             noProviderIsEnabled()
             expectGate()
             coEvery { manager.fetchPasswordResetOrNull(gated) } returns reset()
+            reopenedStepIsCleared(gated)
 
             assertSame(gated, manager.requestCode(session, flow, login))
 
@@ -383,6 +399,7 @@ class PasswordResetInteractiveFlowStepManagerTest {
             coEvery { manager.fetchPasswordResetOrNull(gated) } returns
                 reset(requestedDate = requestedDate).copy(login = "earlier@example.com")
             coEvery { manager.savePasswordReset(gated, login, null, requestedDate) } returns reset(null)
+            reopenedStepIsCleared(gated)
 
             manager.requestCode(session, flow, login)
 
@@ -449,7 +466,7 @@ class PasswordResetInteractiveFlowStepManagerTest {
     @Test
     fun `resendCode - Asks for nothing before the resend delay has passed`() = runTest {
         noProviderIsEnabled()
-        coEvery { manager.fetchPasswordResetOrNull(session) } returns reset()
+        coEvery { manager.fetchCarriedPasswordResetOrNull(session) } returns reset()
 
         val result = manager.resendCode(session, flow)
 
@@ -461,7 +478,7 @@ class PasswordResetInteractiveFlowStepManagerTest {
     fun `resendCode - Asks for nothing once the session signed in otherwise`() = runTest {
         noProviderIsEnabled()
         every { session.userId } returns userId
-        coEvery { manager.fetchPasswordResetOrNull(session) } returns
+        coEvery { manager.fetchCarriedPasswordResetOrNull(session) } returns
             reset(requestedDate = LocalDateTime.now().minusMinutes(2))
 
         val result = manager.resendCode(session, flow)
@@ -473,7 +490,7 @@ class PasswordResetInteractiveFlowStepManagerTest {
     @Test
     fun `resendCode - Asks again once the resend delay has passed, whoever holds the login`() = runTest {
         noProviderIsEnabled()
-        coEvery { manager.fetchPasswordResetOrNull(session) } returns
+        coEvery { manager.fetchCarriedPasswordResetOrNull(session) } returns
             reset(userId = null, requestedDate = LocalDateTime.now().minusMinutes(2))
         loginResolvesTo(null)
         every { collectedClaimManager.getIdentifierCleanedValueOrNull("email", login) } returns login
@@ -486,5 +503,76 @@ class PasswordResetInteractiveFlowStepManagerTest {
             manager.savePasswordReset(session, login, null, any())
             messageSender.sendNoAccount(login)
         }
+    }
+
+    @Test
+    fun `withdrawReset - Signs the account the code proved out, takes the steps out, and keeps the wait`() = runTest {
+        val signedIn = mockk<OnGoingInteractiveFlowSession> {
+            every { this@mockk.userId } returns this@PasswordResetInteractiveFlowStepManagerTest.userId
+        }
+        val withoutSecondFactor = mockk<OnGoingInteractiveFlowSession>()
+        val signedOut = mockk<OnGoingInteractiveFlowSession>()
+        val withdrawn = mockk<OnGoingInteractiveFlowSession> { every { id } returns sessionId }
+        val requestedDate = LocalDateTime.now().minusSeconds(30)
+        coEvery { manager.fetchPasswordResetOrNull(signedIn) } returns reset(requestedDate = requestedDate).copy(
+            codeProvenDate = LocalDateTime.now(),
+            newPassword = HashedPassword(byteArrayOf(1), byteArrayOf(2)),
+            passwordChosenDate = LocalDateTime.now()
+        )
+        coEvery { mfaManager.withdrawSecondFactor(signedIn) } returns withoutSecondFactor
+        coEvery { sessionManager.unsetAuthenticatedUserId(withoutSecondFactor) } returns signedOut
+        coEvery { sessionManager.removeSteps(signedOut, resetSteps) } returns withdrawn
+        coEvery { passwordResetRepository.update(any()) } returns mockk()
+
+        assertSame(withdrawn, manager.withdrawReset(signedIn))
+
+        coVerify {
+            passwordResetRepository.update(
+                match<InteractiveFlowSessionStepPasswordResetEntity> {
+                    it.login == login && it.userId == userId && it.requestedDate == requestedDate &&
+                        it.codeProvenDate == null && it.passwordChosenDate == null && it.hashedPassword.isEmpty()
+                }
+            )
+        }
+    }
+
+    @Test
+    fun `withdrawReset - Leaves the session's account where no code proved it`() = runTest {
+        val withdrawn = mockk<OnGoingInteractiveFlowSession> { every { id } returns sessionId }
+        coEvery { manager.fetchPasswordResetOrNull(session) } returns reset()
+        coEvery { sessionManager.removeSteps(session, resetSteps) } returns withdrawn
+        coEvery { passwordResetRepository.update(any()) } returns mockk()
+
+        assertSame(withdrawn, manager.withdrawReset(session))
+
+        coVerify(exactly = 0) { sessionManager.unsetAuthenticatedUserId(any()) }
+    }
+
+    @Test
+    fun `dropChosenPassword - Drops the password and keeps what the code proved`() = runTest {
+        val provenDate = LocalDateTime.now()
+        every { session.id } returns sessionId
+        coEvery { manager.fetchPasswordResetOrNull(session) } returns reset().copy(
+            codeProvenDate = provenDate,
+            newPassword = HashedPassword(byteArrayOf(1), byteArrayOf(2)),
+            passwordChosenDate = LocalDateTime.now()
+        )
+        coEvery { passwordResetRepository.update(any()) } returns mockk()
+
+        manager.dropChosenPassword(session)
+
+        coVerify {
+            passwordResetRepository.update(
+                match<InteractiveFlowSessionStepPasswordResetEntity> {
+                    it.codeProvenDate == provenDate && it.passwordChosenDate == null && it.hashedPassword.isEmpty()
+                }
+            )
+        }
+    }
+
+    @Test
+    fun `fetchCarriedPasswordResetOrNull - Answers no reset the session has withdrawn`() = runTest {
+        assertNull(manager.fetchCarriedPasswordResetOrNull(session))
+        coVerify(exactly = 0) { passwordResetRepository.findBySessionId(any()) }
     }
 }

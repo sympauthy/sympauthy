@@ -101,6 +101,7 @@ class ClaimsResourceMapperTest {
             collectedClaims = emptyList(),
             providerUserInfoList = emptyList(),
             cancelUrl = null,
+            backUrl = null,
             locale = Locale.ENGLISH
         ).claims!!.single()
 
@@ -116,6 +117,7 @@ class ClaimsResourceMapperTest {
             collectedClaims = emptyList(),
             providerUserInfoList = emptyList(),
             cancelUrl = null,
+            backUrl = null,
             locale = Locale.ENGLISH
         ).claims!!.single()
 
@@ -129,6 +131,7 @@ class ClaimsResourceMapperTest {
             collectedClaims = emptyList(),
             providerUserInfoList = emptyList(),
             cancelUrl = null,
+            backUrl = null,
             locale = Locale.ENGLISH
         ).claims!!.single()
 
@@ -163,6 +166,7 @@ class ClaimsResourceMapperTest {
             collectedClaims = listOf(held),
             providerUserInfoList = listOf(provider),
             cancelUrl = null,
+            backUrl = null,
             locale = Locale.ENGLISH
         ).claims!!.single()
 
@@ -178,6 +182,7 @@ class ClaimsResourceMapperTest {
             collectedClaims = listOf(held),
             providerUserInfoList = listOf(provider),
             cancelUrl = null,
+            backUrl = null,
             locale = Locale.ENGLISH,
             lockedClaims = listOf(LockedClaim(claim = givenName, value = "Jane"))
         ).claims!!.single()
@@ -194,6 +199,7 @@ class ClaimsResourceMapperTest {
             collectedClaims = emptyList(),
             providerUserInfoList = emptyList(),
             cancelUrl = null,
+            backUrl = null,
             locale = Locale.ENGLISH,
             proposedClaims = listOf(ProposedClaim(claim = givenName, value = "Jane"))
         ).claims!!.single()
@@ -210,6 +216,7 @@ class ClaimsResourceMapperTest {
             collectedClaims = emptyList(),
             providerUserInfoList = listOf(provider),
             cancelUrl = null,
+            backUrl = null,
             locale = Locale.ENGLISH,
             proposedClaims = listOf(ProposedClaim(claim = givenName, value = "Jane"))
         ).claims!!.single()
@@ -222,6 +229,7 @@ class ClaimsResourceMapperTest {
         collectedClaims = emptyList(),
         providerUserInfoList = emptyList(),
         cancelUrl = null,
+        backUrl = null,
         locale = Locale.ENGLISH
     ).claims!!.single()
 

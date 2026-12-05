@@ -6,6 +6,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.PreparedUndo
 import com.sympauthy.business.flow.model.mfaPassedDateOrNull
 import jakarta.inject.Singleton
 
@@ -21,8 +22,18 @@ class TotpEnrollmentInteractiveFlowStepHandler : InteractiveFlowStepHandler {
 
     override val step = InteractiveFlowStep.TOTP_ENROLLMENT
 
+    override val pageServedBeside = setOf(InteractiveFlowStep.MFA_ENROLLMENT)
+
     override suspend fun nextPageOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStepPage? {
         return if (session.mfaPassed) null else InteractiveFlowStepPage.MfaTotpEnroll
+    }
+
+    /**
+     * [PreparedUndo.Stop] once the enrollment is confirmed: the authenticator is the account's from then on, and the
+     * person's authenticator holds its key.
+     */
+    override suspend fun prepareUndo(session: OnGoingInteractiveFlowSession): PreparedUndo {
+        return if (session.mfaPassed) PreparedUndo.Stop else PreparedUndo.Pass
     }
 
     /**

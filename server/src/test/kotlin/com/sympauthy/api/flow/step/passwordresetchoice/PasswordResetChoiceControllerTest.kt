@@ -5,6 +5,7 @@ import com.sympauthy.api.flow.resource.PasswordRuleResource
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.flow.model.InteractiveFlow
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.step.passwordreset.manager.PasswordResetInteractiveFlowStepManager
 import com.sympauthy.business.flow.step.passwordreset.model.InteractiveFlowSessionStepPasswordReset
@@ -86,6 +87,11 @@ class PasswordResetChoiceControllerTest {
         every { passwordManager.getPasswordRules() } returns
             listOf(PasswordRule.MinLength(15), PasswordRule.MaxLength(128))
         coEvery { pageUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
+        coEvery {
+            interactiveAuthFlowSessionControllerUtil.getBackUrlOrNull(
+                session, "encoded-state", InteractiveFlowStep.PASSWORD_RESET_CHOICE
+            )
+        } returns null
 
         val result = controller.getChoiceConfiguration(StateAuthentication("encoded-state"), observedRequestOf())
 

@@ -7,6 +7,7 @@ import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.flow.manager.AuthorizationFlowManager
 import com.sympauthy.business.flow.manager.FailedVerifyEncodedStateResult
+import com.sympauthy.business.flow.manager.InteractiveFlowBackManager
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.manager.SuccessVerifyEncodedStateResult
@@ -16,6 +17,7 @@ import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.model.InteractiveFlowSession
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.InteractiveFlowStepResult
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
@@ -51,6 +53,7 @@ class InteractiveAuthFlowSessionControllerUtil(
     @Inject private val sessionManager: InteractiveFlowSessionManager,
     @Inject private val authorizationFlowManager: AuthorizationFlowManager,
     @Inject private val engine: InteractiveFlowEngine,
+    @Inject private val backManager: InteractiveFlowBackManager,
     @Inject private val pageUriMapper: InteractiveFlowStepPageUriMapper,
     @Inject private val userSecurityContextManager: UserSecurityContextManager,
     @Inject private val customSpanTracer: CustomSpanTracer,
@@ -389,6 +392,30 @@ class InteractiveAuthFlowSessionControllerUtil(
 
         val redirectUri = redirectToCurrentStep(afterExceptionHandlingSession, flow)
         return mapRedirectUriToResource(redirectUri)
+    }
+
+    /**
+     * Return the `back_url` of the page of [from] drawn for [session], carrying [state] as it was received, or null
+     * where the page offers no back: where the session stands now, a back from it would not be honoured, or would
+     * undo nothing the end-user did, as [InteractiveFlowBackManager.prepareBackOrNull] answers.
+     */
+    suspend fun getBackUrlOrNull(
+        session: OnGoingInteractiveFlowSession,
+        state: String?,
+        from: InteractiveFlowStep
+    ): String? = getBackUrlOrNull(session, engine.currentStepOrNull(session), state, from)
+
+    /**
+     * What [getBackUrlOrNull] answers, for a page that has already read where [session] stands, as [current].
+     */
+    suspend fun getBackUrlOrNull(
+        session: OnGoingInteractiveFlowSession,
+        current: InteractiveFlowCurrentStep?,
+        state: String?,
+        from: InteractiveFlowStep
+    ): String? {
+        backManager.prepareBackOrNull(session, current, from) ?: return null
+        return pageUriMapper.getBackUri(session, state, from).toString()
     }
 
     /**

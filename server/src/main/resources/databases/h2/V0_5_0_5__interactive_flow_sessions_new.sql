@@ -21,6 +21,7 @@ CREATE TABLE interactive_flow_sessions
     ui_locales           text array NOT NULL DEFAULT ARRAY[],
 
     completed_steps      text array NOT NULL DEFAULT ARRAY[],
+    reopened_step        text,
     complete_date        timestamp,
 
     cancel_date          timestamp,

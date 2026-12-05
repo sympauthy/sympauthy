@@ -1,11 +1,13 @@
 package com.sympauthy.business.flow.step.mfaenrollment.manager
 
+import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.manager.InteractiveFlowStepHandler
 import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.PreparedUndo
 import com.sympauthy.business.flow.model.mfaPassedDateOrNull
 import com.sympauthy.business.flow.model.userIdOrNull
 import com.sympauthy.business.mfa.manager.TotpManager
@@ -29,6 +31,7 @@ import jakarta.inject.Singleton
 @Singleton
 class MfaEnrollmentInteractiveFlowStepHandler(
     @Inject private val enrollmentManager: MfaEnrollmentInteractiveFlowStepManager,
+    @Inject private val sessionManager: InteractiveFlowSessionManager,
     @Inject private val totpManager: TotpManager,
 ) : InteractiveFlowStepHandler {
 
@@ -48,6 +51,15 @@ class MfaEnrollmentInteractiveFlowStepHandler(
      */
     override suspend fun followUpSteps(session: OnGoingInteractiveFlowSession): List<InteractiveFlowStep> {
         return if (session.mfaPassed) emptyList() else listOf(InteractiveFlowStep.TOTP_ENROLLMENT)
+    }
+
+    /**
+     * The enrollment the end-user skipped is offered again. [PreparedUndo.Pass] where none was skipped: the method's
+     * step settled it, and is the one to answer.
+     */
+    override suspend fun prepareUndo(session: OnGoingInteractiveFlowSession): PreparedUndo {
+        if (!session.mfaPassed || InteractiveFlowStep.TOTP_ENROLLMENT in session.steps) return PreparedUndo.Pass
+        return PreparedUndo.Apply(sessionManager::unsetMfaPassed)
     }
 
     /**

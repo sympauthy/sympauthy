@@ -4,6 +4,7 @@ import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.PreparedUndo
 import com.sympauthy.business.flow.step.passwordreset.manager.PasswordResetInteractiveFlowStepManager
 import com.sympauthy.business.flow.step.passwordreset.model.InteractiveFlowSessionStepPasswordReset
 import io.mockk.coEvery
@@ -15,6 +16,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -44,6 +46,26 @@ class PasswordResetValidationInteractiveFlowStepHandlerTest {
         requestedDate = requestedDate,
         codeProvenDate = codeProvenDate
     )
+
+    @Test
+    fun `prepareUndo - Withdraws the reset whose code proved the account`() = runTest {
+        val withdrawn = mockk<OnGoingInteractiveFlowSession>()
+        every { session.userId } returns userId
+        coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns
+            reset(codeProvenDate = requestedDate.plusMinutes(1))
+        coEvery { passwordResetManager.withdrawReset(session) } returns withdrawn
+
+        val undo = handler.prepareUndo(session) as PreparedUndo.Apply
+
+        assertSame(withdrawn, undo.apply(session))
+    }
+
+    @Test
+    fun `prepareUndo - Passes where no code proved the account`() = runTest {
+        coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset()
+
+        assertEquals(PreparedUndo.Pass, handler.prepareUndo(session))
+    }
 
     @Test
     fun `nextPageOrNull - Asks for the code until one proves the account`() = runTest {

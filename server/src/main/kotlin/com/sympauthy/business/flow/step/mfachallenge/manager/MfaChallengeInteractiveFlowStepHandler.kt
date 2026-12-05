@@ -1,11 +1,13 @@
 package com.sympauthy.business.flow.step.mfachallenge.manager
 
+import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.manager.InteractiveFlowStepHandler
 import com.sympauthy.business.flow.model.DebugInformation
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.PreparedUndo
 import com.sympauthy.business.flow.model.mfaPassedDateOrNull
 import com.sympauthy.business.flow.model.userIdOrNull
 import com.sympauthy.business.mfa.manager.TotpManager
@@ -27,6 +29,7 @@ import jakarta.inject.Singleton
 @Singleton
 class MfaChallengeInteractiveFlowStepHandler(
     @Inject private val challengeManager: MfaChallengeInteractiveFlowStepManager,
+    @Inject private val sessionManager: InteractiveFlowSessionManager,
     @Inject private val totpManager: TotpManager,
 ) : InteractiveFlowStepHandler {
 
@@ -47,6 +50,18 @@ class MfaChallengeInteractiveFlowStepHandler(
      */
     override suspend fun followUpSteps(session: OnGoingInteractiveFlowSession): List<InteractiveFlowStep> {
         return if (session.mfaPassed) emptyList() else listOf(InteractiveFlowStep.TOTP_CHALLENGE)
+    }
+
+    /**
+     * Back to the selection page, where the end-user picked a method there and has not passed it: the method's step
+     * the answer put after it is taken out. [PreparedUndo.Pass] where there was nothing to pick between, the
+     * selection page never shown, and where the method's step is passed, which that step undoes.
+     */
+    override suspend fun prepareUndo(session: OnGoingInteractiveFlowSession): PreparedUndo {
+        val userId = session.userId ?: return PreparedUndo.Pass
+        if (session.mfaPassed || InteractiveFlowStep.TOTP_CHALLENGE !in session.steps) return PreparedUndo.Pass
+        if (!challengeManager.isChoiceOffered(userId)) return PreparedUndo.Pass
+        return PreparedUndo.Apply { sessionManager.removeSteps(it, listOf(InteractiveFlowStep.TOTP_CHALLENGE)) }
     }
 
     /**

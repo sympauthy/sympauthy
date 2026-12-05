@@ -7,7 +7,9 @@ import com.sympauthy.business.claim.model.CollectedClaim
 import com.sympauthy.business.claim.model.CollectedClaimUpdate
 import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.client.model.Client
+import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.mfa.manager.InteractiveFlowSessionMfaManager
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionTypeOAuth2Authorize
@@ -16,6 +18,7 @@ import com.sympauthy.business.invitation.model.ProposedClaim
 import com.sympauthy.business.user.model.User
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK
@@ -44,6 +47,9 @@ class ClaimsInteractiveFlowStepManagerTest {
 
     @MockK
     lateinit var mfaManager: InteractiveFlowSessionMfaManager
+
+    @MockK
+    lateinit var sessionManager: InteractiveFlowSessionManager
 
     @InjectMockKs
     lateinit var manager: ClaimsInteractiveFlowStepManager
@@ -161,12 +167,20 @@ class ClaimsInteractiveFlowStepManagerTest {
             coEvery {
                 consentAwareCollectedClaimManager.updateInFlow(user, client, updates, CONSENTED_SCOPES)
             } returns emptyList()
+            val submitted = mockk<OnGoingInteractiveFlowSession>()
+            coEvery { sessionManager.clearReopenedStep(session, InteractiveFlowStep.CLAIMS) } returns submitted
 
-            manager.collectClaims(session, user) { if (it === invitationClaims) updates else emptyList() }
+            val result = manager.collectClaims(session, user) {
+                if (it === invitationClaims) updates else emptyList()
+            }
 
+            assertSame(submitted, result)
             coVerify(exactly = 1) { authorizationManager.fetchOAuth2(session) }
             coVerify(exactly = 1) { mfaManager.isMfaPending(session) }
-            coVerify { consentAwareCollectedClaimManager.updateInFlow(user, client, updates, CONSENTED_SCOPES) }
+            coVerifyOrder {
+                consentAwareCollectedClaimManager.updateInFlow(user, client, updates, CONSENTED_SCOPES)
+                sessionManager.clearReopenedStep(session, InteractiveFlowStep.CLAIMS)
+            }
         }
 
     @Test
@@ -174,7 +188,7 @@ class ClaimsInteractiveFlowStepManagerTest {
         coEvery { mfaManager.isMfaPending(session) } returns true
         var built = false
 
-        manager.collectClaims(session, mockk()) { built = true; listOf(mockk()) }
+        assertSame(session, manager.collectClaims(session, mockk()) { built = true; listOf(mockk()) })
 
         assertFalse(built)
         coVerify(exactly = 0) { authorizationManager.fetchOAuth2(any()) }
