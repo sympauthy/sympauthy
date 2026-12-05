@@ -17,9 +17,9 @@ import com.sympauthy.business.user.model.UserStatus
 import com.sympauthy.config.model.AuthConfig
 import com.sympauthy.config.model.EnabledAuthConfig
 import com.sympauthy.config.model.orThrow
-import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics
-import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics.Companion.PASSWORD
-import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics.Companion.SIGN_IN
+import com.sympauthy.platform.telemetry.AuthenticationMetrics
+import com.sympauthy.platform.telemetry.AuthenticationMetrics.Companion.PASSWORD
+import com.sympauthy.platform.telemetry.AuthenticationMetrics.Companion.SIGN_IN
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 

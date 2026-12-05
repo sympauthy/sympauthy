@@ -35,6 +35,8 @@ does not cover. If you end a deferral, say there why.
 ./gradlew compileKotlin          # compile only
 ./gradlew build                  # compile, test, package
 ./gradlew nativeCompile          # the production artifact; slow
+./gradlew detekt                 # static analysis; `test` skips it, CI does not
+./gradlew detektAutoCorrect      # fixes what detekt can (the import order), then analyses the rest
 
 MICRONAUT_CONFIG_FILES=$(pwd)/config/application.yml \
   MICRONAUT_ENVIRONMENTS=default,admin ./gradlew :server:run
@@ -70,7 +72,8 @@ clone.
 - **`data`** — R2DBC entities and repositories, with a PostgreSQL and an H2 twin for each.
 - **`config`** — properties → parser → validator → factory → model.
 - **`security`** — the authentications and the token validator.
-- **`platform`** — what every layer rests on and no audience sees: the lock, the queue, monitoring.
+- **`platform`** — what every layer rests on and no audience sees: the lock, the queue, health,
+  telemetry, the log.
 
 **Every API surface is gated differently**: `/api/oauth2` and `/api/openid` by the protocol's own
 rules, `/api/v1/flow` by `ROLE_STATE`, `/api/v1/client` by a client scope — except its claim

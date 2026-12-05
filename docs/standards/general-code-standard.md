@@ -42,7 +42,7 @@ does with its own components is a standard per layer:
 | `config` | validator | `…ConfigValidator` | whether those values are allowed |
 | `config` | factory | `…ConfigFactory` | assembling the validated model |
 | `config` | readiness | *none* | whether the configuration as a whole is usable, and the keys it left unbound |
-| `cron` | job | `…Cron` | when a leased job runs, handing the work to a manager |
+| `cron` | job | `…Cron` | when a job runs, handing the work to what does it |
 | a subject's root | wiring | its framework role — `…Appender`, `…Customizer`, `…Factory`, `…HealthIndicator` | what the framework calls to put the subject in place |
 
 **A feature is built from the rows above that it needs.** A component fitting none of them is a
@@ -58,7 +58,7 @@ its own**, named for the subject — `mail`. It sits beside `business` rather th
 `business` stays the one place a reader looks for what the server is for.
 
 **A mechanism the server needs and no audience sees is a package of `platform`** — `lock`, `queue`,
-`monitoring`. A lock held for a transaction, an item delivered after the commit, a condition
+`health`. A lock held for a transaction, an item delivered after the commit, a condition
 reported to `/health` and a scope cancelled when the server stops are what every subject rests on,
 and none of them is what a deployment chose SympAuthy for.
 
@@ -70,9 +70,9 @@ under another product is `platform`.
 `LockKey` the rows locked and `Condition` the dependencies watched, each by name or identifier, and
 each stays sealed, so that a `when` over one is checked and a new member is one place to edit.
 
-**A job keeping a mechanism of `platform` running sits in that mechanism's package**, as
-`RenewJobLeaseCron` does. Every other job is in `cron`, where a sweep running a domain's work keeps
-its row in the table above.
+**Every scheduled job is in `cron`, and so are `platform`'s**, as its routes are in `api`. A job
+keeping a mechanism running, as `RenewJobLeaseCron` does, hands the work to that mechanism the way a
+sweep hands a domain's to its manager.
 
 **`business` is laid out by concept, and a concept's package holds a `manager`, a `model`, a
 `mapper` and an `exception` package**, each where it has one — `business.scope.manager`,
@@ -82,9 +82,14 @@ its row in the table above.
 **What more than one concept shares sits at the root of `business`, in the package of its role** —
 `BusinessException` in `business.exception`, `Expirable` in `business.model`.
 
-**A subject's package, and a package of `platform` with a model of its own, is laid out as one
-concept of `business` is**, and contributes the `business` rows of the table above. [The `business`
-layer standard](business-layer-code-standard.md) holds its components as it holds `business`'s.
+**A subject's package is laid out as one concept of `business` is**, and contributes the
+`business` rows of the table above. [The `business` layer standard](business-layer-code-standard.md)
+holds its components as it holds `business`'s.
+
+**A package of `platform` is flat: every class sits at its root, whatever its role.** Most of what a
+mechanism holds is what the framework calls — an appender, a customizer, a health indicator — and
+plays no role of `business`, so a `manager` or a `model` package would only part the few that do
+from what they work with.
 
 **A class the framework calls to put a subject in place sits at the root of the subject's
 package.** A logback appender, an SDK customizer, a bean factory and a health indicator neither
@@ -107,7 +112,9 @@ standard](api-layer-code-standard.md#where-a-class-goes) holds, and `data` by co
 | `mail` | `business`, `config`, `client`, `platform`, the Micronaut framework, the JDK | `api` |
 | `platform.lock` | `data`, `exception`, the rest of `platform`, the Micronaut framework, the JDK | what knows authentication |
 | `platform.queue` | `data`, `config`, `exception`, the rest of `platform`, the Micronaut framework, the JDK | what knows authentication |
-| `platform.monitoring` | `config`, `platform.server`, `platform.util`, logback, SLF4J, the R2DBC SPI and r2dbc-proxy, OpenTelemetry, Netty, the Micronaut framework, the JDK | `data`, and what knows authentication |
+| `platform.health` | `config`, `platform.log`, `platform.telemetry`, `platform.server`, `platform.util`, the R2DBC SPI and r2dbc-proxy, OpenTelemetry, the Micronaut framework, the JDK | `data`, and what knows authentication |
+| `platform.log` | `platform.health`, logback, SLF4J, the JDK | `data`, and what knows authentication |
+| `platform.telemetry` | `platform.health`, logback, SLF4J, the R2DBC SPI and r2dbc-proxy, OpenTelemetry, Netty, the Micronaut framework, the JDK | `data`, and what knows authentication |
 | the rest of `platform` | `config`, `exception`, the rest of `platform`, the Micronaut framework, the JDK | what knows authentication |
 
 **No package of `platform` imports `business`, `api`, `security`, `mail`, `client`, `expression` or
@@ -136,7 +143,7 @@ manager, no mapper and no business exception reaches `config`.
 declares and `mail` implements, as `ValidationCodeMediaSender` is, so a use case says that a message
 goes out without depending on how it is composed, drawn or delivered.
 
-**`platform.monitoring` imports `config` for two things: the verdict on the configuration** its
+**`platform.health` imports `config` for two things: the verdict on the configuration** its
 readiness indicator publishes, **and the values its circuit breakers open on.**
 
 **`platform.queue` imports `platform.server` for the scope its delivery runs in.** What it attempts

@@ -310,14 +310,14 @@ the conditions it reports to; the count it keeps is the one static bridge in the
 running every second hands it to the console's condition. That job is also what ends a quiet period,
 so a condition recovers up to a second after its quiet period has run out.
 
-**The conditions and their breakers live in `platform/monitoring/`.** `business` reports the
+**The conditions and their breakers live in `platform/health/`.** `business` reports the
 dependencies its managers call, `data` puts `DatabaseCallMonitor` in front of the connection factory
 every repository obtains its connections from, and the console's appender reports itself, so they
 belong to none of them, and [no audience sees them](architecture.md#a-mechanism-no-audience-sees).
 `ConditionMonitor` holds each condition's state, its breaker's included, and lets a call through or
-refuses it. The health indicators at the root
-of `platform/monitoring/` read them, the way one reads the configuration's verdict, each learning
-which dependencies the configuration declares from the subjects that implement `ConditionDeclarer`, and Micronaut's
+refuses it. The health indicators beside them
+read them, the way one reads the configuration's verdict, each learning which dependencies the
+configuration declares from the subjects that implement `ConditionDeclarer`, and Micronaut's
 own R2DBC indicator is turned off: it answers `503` when the database cannot be reached, and
 publishes the exception. A call the managers make outside the process reaches its condition through
 `RemoteCallMonitor`, which lets it through the breaker and times it as
@@ -352,7 +352,7 @@ the image stays unresolved until a restart, with one ERROR.
 until then.
 
 **A message is built only when its level is enabled**, because the server's own `Logger`, in
-`platform/monitoring/`, takes a message as a lambda and nothing else. It wraps SLF4J's rather than
+`platform/log/`, takes a message as a lambda and nothing else. It wraps SLF4J's rather than
 extending it, so the overloads taking a built string are not there to be called.
 
 ## What this document does not settle

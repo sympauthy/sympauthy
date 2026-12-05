@@ -3,10 +3,10 @@ package com.sympauthy.business.provider.openidconnect.manager
 import com.nimbusds.jose.JWSAlgorithm
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.provider.config.model.ProviderOpenIdConnectConfig
-import com.sympauthy.platform.monitoring.manager.ConditionMonitor
-import com.sympauthy.platform.monitoring.manager.RemoteCallMonitor
-import com.sympauthy.platform.monitoring.model.Condition
-import com.sympauthy.platform.monitoring.telemetry.manager.LibraryHttpCallTracer
+import com.sympauthy.platform.health.Condition
+import com.sympauthy.platform.health.ConditionMonitor
+import com.sympauthy.platform.health.RemoteCallMonitor
+import com.sympauthy.platform.telemetry.LibraryHttpCallTracer
 import io.micronaut.core.async.propagation.KotlinCoroutinePropagation
 import io.micronaut.core.propagation.PropagatedContext
 import io.micronaut.tracing.opentelemetry.OpenTelemetryPropagationContext

@@ -24,7 +24,7 @@ import com.sympauthy.business.token.model.EncodedAuthenticationToken
 import com.sympauthy.business.token.model.TokenRequest
 import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.business.user.model.User
-import com.sympauthy.platform.monitoring.telemetry.manager.TokenMetrics
+import com.sympauthy.platform.telemetry.TokenMetrics
 import io.micronaut.http.HttpStatus.INTERNAL_SERVER_ERROR
 import io.mockk.coEvery
 import io.mockk.every

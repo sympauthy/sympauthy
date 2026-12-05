@@ -17,7 +17,7 @@ import com.sympauthy.data.repository.UserRepository
 import com.sympauthy.platform.lock.HeldStripes
 import com.sympauthy.platform.lock.LockKey
 import com.sympauthy.platform.lock.LockManager
-import com.sympauthy.platform.monitoring.telemetry.manager.LockMetrics
+import com.sympauthy.platform.telemetry.LockMetrics
 import io.micronaut.data.repository.jpa.criteria.PredicateSpecification
 import io.micronaut.serde.ObjectMapper
 import io.mockk.coEvery

@@ -15,7 +15,7 @@ import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.interactiveFlowSessionExpiredExceptionOf
 import com.sympauthy.business.flow.model.status
 import com.sympauthy.data.model.flow.InteractiveFlowSessionEntity
-import com.sympauthy.platform.monitoring.telemetry.manager.SpanReference
+import com.sympauthy.platform.telemetry.SpanReference
 import jakarta.inject.Singleton
 import java.net.URI
 import java.time.LocalDateTime

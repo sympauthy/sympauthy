@@ -2,8 +2,8 @@ package com.sympauthy.platform.lock
 
 import com.sympauthy.data.repository.ObjectLockRepository
 import com.sympauthy.platform.exception.PlatformException
-import com.sympauthy.platform.monitoring.model.Outcome
-import com.sympauthy.platform.monitoring.telemetry.manager.LockMetrics
+import com.sympauthy.platform.telemetry.LockMetrics
+import com.sympauthy.platform.telemetry.Outcome
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder

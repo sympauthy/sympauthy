@@ -20,7 +20,7 @@ import com.sympauthy.business.validationcode.model.ValidationCodeMedia.EMAIL
 import com.sympauthy.business.validationcode.model.ValidationCodeMedia.SMS
 import com.sympauthy.business.validationcode.model.ValidationCodeReason.EMAIL_CLAIM
 import com.sympauthy.business.validationcode.model.ValidationCodeReason.PHONE_NUMBER_CLAIM
-import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics
+import com.sympauthy.platform.telemetry.AuthenticationMetrics
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every

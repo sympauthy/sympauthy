@@ -33,9 +33,9 @@ import com.sympauthy.data.repository.ObjectLockRepository
 import com.sympauthy.platform.lock.HeldStripes
 import com.sympauthy.platform.lock.LockKey
 import com.sympauthy.platform.lock.LockManager
-import com.sympauthy.platform.monitoring.telemetry.manager.LockMetrics
-import com.sympauthy.platform.monitoring.telemetry.manager.SpanReference
-import com.sympauthy.platform.monitoring.telemetry.manager.TokenMetrics
+import com.sympauthy.platform.telemetry.LockMetrics
+import com.sympauthy.platform.telemetry.SpanReference
+import com.sympauthy.platform.telemetry.TokenMetrics
 import io.micronaut.data.exceptions.DataIntegrityViolationException
 import io.micronaut.data.exceptions.EntityExistsException
 import io.micronaut.data.repository.jpa.criteria.PredicateSpecification

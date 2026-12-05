@@ -1,12 +1,12 @@
 package com.sympauthy.platform.lock
 
 import com.sympauthy.data.repository.JobLeaseRepository
+import com.sympauthy.platform.health.Condition
+import com.sympauthy.platform.health.ConditionMonitor
 import com.sympauthy.platform.lock.JobLeaseManager.Companion.GRACE_PERIOD
 import com.sympauthy.platform.lock.LeasedJob.CLEAN_ABANDONED_ACCOUNTS
-import com.sympauthy.platform.monitoring.manager.ConditionMonitor
-import com.sympauthy.platform.monitoring.model.Condition
-import com.sympauthy.platform.monitoring.telemetry.manager.JobMetrics
-import com.sympauthy.platform.monitoring.telemetry.manager.JobMetrics.JobRunOutcome
+import com.sympauthy.platform.telemetry.JobMetrics
+import com.sympauthy.platform.telemetry.JobMetrics.JobRunOutcome
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.impl.annotations.InjectMockKs

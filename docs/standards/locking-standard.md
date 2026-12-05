@@ -4,7 +4,7 @@ description: How two instances take turns — the lock a transaction holds over 
 paths:
   - "server/src/main/kotlin/com/sympauthy/platform/lock/**"
   - "server/src/main/kotlin/com/sympauthy/cron/**"
-  - "server/src/main/kotlin/com/sympauthy/platform/queue/manager/QueueDelivery.kt"
+  - "server/src/main/kotlin/com/sympauthy/platform/queue/QueueDelivery.kt"
 ---
 
 # Locking standard

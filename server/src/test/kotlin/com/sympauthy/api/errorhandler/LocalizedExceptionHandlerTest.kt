@@ -32,9 +32,9 @@ import com.sympauthy.config.model.Config
 import com.sympauthy.config.model.invalidConfig
 import com.sympauthy.exception.LocalizedException
 import com.sympauthy.exception.mapper.LocalizedErrorMapper
-import com.sympauthy.platform.monitoring.manager.ConditionMonitor
-import com.sympauthy.platform.monitoring.model.Condition
-import com.sympauthy.platform.monitoring.model.RefusedCallException
+import com.sympauthy.platform.health.Condition
+import com.sympauthy.platform.health.ConditionMonitor
+import com.sympauthy.platform.health.RefusedCallException
 import com.sympauthy.security.AccessTokenScheme
 import com.sympauthy.security.SecurityRule.HAS_STATE
 import com.sympauthy.security.SecurityRule.IS_USER

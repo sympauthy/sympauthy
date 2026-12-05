@@ -17,8 +17,8 @@ import com.sympauthy.data.repository.PasswordRepository
 import com.sympauthy.platform.lock.HeldStripes
 import com.sympauthy.platform.lock.LockKey
 import com.sympauthy.platform.lock.LockManager
-import com.sympauthy.platform.monitoring.telemetry.manager.LockMetrics
 import com.sympauthy.platform.random.RandomGenerator
+import com.sympauthy.platform.telemetry.LockMetrics
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder

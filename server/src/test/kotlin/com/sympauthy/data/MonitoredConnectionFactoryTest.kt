@@ -1,7 +1,7 @@
 package com.sympauthy.data
 
-import com.sympauthy.platform.monitoring.manager.ConditionMonitor
-import com.sympauthy.platform.monitoring.manager.DatabaseCallMonitor
+import com.sympauthy.platform.health.ConditionMonitor
+import com.sympauthy.platform.health.DatabaseCallMonitor
 import io.r2dbc.proxy.ProxyConnectionFactory
 import io.r2dbc.spi.ConnectionFactories
 import org.junit.jupiter.api.Assertions.assertSame

@@ -36,9 +36,9 @@ import com.sympauthy.business.securitycontext.manager.UserSecurityContextManager
 import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.business.user.model.User
 import com.sympauthy.platform.exception.platformExceptionOf
-import com.sympauthy.platform.monitoring.model.Condition
-import com.sympauthy.platform.monitoring.model.RefusedCallException
-import com.sympauthy.platform.monitoring.telemetry.manager.CustomSpanTracer
+import com.sympauthy.platform.health.Condition
+import com.sympauthy.platform.health.RefusedCallException
+import com.sympauthy.platform.telemetry.CustomSpanTracer
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder

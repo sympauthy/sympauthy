@@ -1,6 +1,6 @@
 package com.sympauthy.data.postgresql
 
-import com.sympauthy.platform.monitoring.loggerForClass
+import com.sympauthy.platform.log.loggerForClass
 import io.micronaut.context.annotation.Context
 import io.micronaut.context.annotation.Factory
 import io.micronaut.context.annotation.Requires

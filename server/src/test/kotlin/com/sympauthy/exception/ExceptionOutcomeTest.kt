@@ -7,7 +7,7 @@ import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.INVALID_GRANT
-import com.sympauthy.platform.monitoring.model.Outcome
+import com.sympauthy.platform.telemetry.Outcome
 import io.micronaut.http.HttpStatus
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test

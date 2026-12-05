@@ -11,8 +11,8 @@ import com.sympauthy.data.repository.flow.step.linkprovider.InteractiveFlowSessi
 import com.sympauthy.data.repository.flow.step.passwordreset.InteractiveFlowSessionStepPasswordResetRepository
 import com.sympauthy.data.repository.flow.step.reauthentication.InteractiveFlowSessionStepReauthenticationRepository
 import com.sympauthy.data.repository.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2AuthorizeRepository
-import com.sympauthy.platform.monitoring.telemetry.manager.FlowMetrics
-import com.sympauthy.platform.monitoring.telemetry.manager.JobMetrics
+import com.sympauthy.platform.telemetry.FlowMetrics
+import com.sympauthy.platform.telemetry.JobMetrics
 import io.mockk.coEvery
 import io.mockk.coVerifyOrder
 import io.mockk.impl.annotations.InjectMockKs

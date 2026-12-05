@@ -2,7 +2,7 @@ package com.sympauthy.business.claim.manager
 
 import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.claim.model.TimeZone
-import com.sympauthy.platform.monitoring.loggerForClass
+import com.sympauthy.platform.log.loggerForClass
 import io.reactivex.rxjava3.core.Observable
 import io.reactivex.rxjava3.schedulers.Schedulers
 import jakarta.inject.Singleton

@@ -18,7 +18,7 @@ import com.sympauthy.business.token.model.IssuedTokens
 import com.sympauthy.business.token.model.TokenRequest
 import com.sympauthy.platform.lock.LockKey
 import com.sympauthy.platform.lock.LockManager
-import com.sympauthy.platform.monitoring.telemetry.manager.CustomSpanTracer
+import com.sympauthy.platform.telemetry.CustomSpanTracer
 import io.micronaut.transaction.annotation.Transactional
 import jakarta.inject.Inject
 import jakarta.inject.Singleton

@@ -1,9 +1,9 @@
 package com.sympauthy.business.flow.manager
 
 import com.sympauthy.exception.toOutcome
-import com.sympauthy.platform.monitoring.model.Outcome
-import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics
-import com.sympauthy.platform.monitoring.telemetry.manager.measureOutcome
+import com.sympauthy.platform.telemetry.AuthenticationMetrics
+import com.sympauthy.platform.telemetry.Outcome
+import com.sympauthy.platform.telemetry.measureOutcome
 
 /**
  * Run [block] as an authentication attempt with [method], through the provider [providerId] names where the method

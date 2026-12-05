@@ -11,8 +11,8 @@ import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.UNAUTHORIZED_CLIENT
 import com.sympauthy.business.token.model.EncodedAuthenticationToken
 import com.sympauthy.business.token.model.IssuedTokens
 import com.sympauthy.business.token.model.TokenRequest
-import com.sympauthy.platform.monitoring.model.Outcome
-import com.sympauthy.platform.monitoring.telemetry.manager.TokenMetrics
+import com.sympauthy.platform.telemetry.Outcome
+import com.sympauthy.platform.telemetry.TokenMetrics
 import io.micronaut.http.HttpStatus.INTERNAL_SERVER_ERROR
 import io.mockk.coEvery
 import io.mockk.coVerify

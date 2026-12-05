@@ -16,8 +16,8 @@ import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.config.model.AuthConfig
 import com.sympauthy.data.model.flow.InteractiveFlowSessionEntity
 import com.sympauthy.data.repository.flow.InteractiveFlowSessionRepository
-import com.sympauthy.platform.monitoring.telemetry.manager.CustomSpanTracer
-import com.sympauthy.platform.monitoring.telemetry.manager.FlowMetrics
+import com.sympauthy.platform.telemetry.CustomSpanTracer
+import com.sympauthy.platform.telemetry.FlowMetrics
 import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify

@@ -29,8 +29,8 @@ import com.sympauthy.business.securitycontext.manager.UserSecurityContextManager
 import com.sympauthy.business.securitycontext.model.ObservedRequest
 import com.sympauthy.business.user.model.User
 import com.sympauthy.exception.LocalizedException
-import com.sympauthy.platform.monitoring.model.Outcome
-import com.sympauthy.platform.monitoring.telemetry.manager.CustomSpanTracer
+import com.sympauthy.platform.telemetry.CustomSpanTracer
+import com.sympauthy.platform.telemetry.Outcome
 import io.micronaut.http.HttpStatus
 import io.micronaut.security.authentication.Authentication
 import jakarta.inject.Inject

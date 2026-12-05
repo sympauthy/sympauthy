@@ -1,8 +1,8 @@
 package com.sympauthy.api.exception
 
-import com.sympauthy.platform.monitoring.model.Condition
-import com.sympauthy.platform.monitoring.model.RefusedCallException
-import com.sympauthy.platform.monitoring.model.refusedCallOrNull
+import com.sympauthy.platform.health.Condition
+import com.sympauthy.platform.health.RefusedCallException
+import com.sympauthy.platform.health.refusedCallOrNull
 import io.micronaut.http.HttpHeaders.RETRY_AFTER
 import io.micronaut.http.HttpStatus.SERVICE_UNAVAILABLE
 

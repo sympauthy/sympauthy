@@ -16,7 +16,7 @@ import com.sympauthy.data.repository.ValidationCodeRepository
 import com.sympauthy.platform.lock.LeasedJob.CLEAN_ABANDONED_ACCOUNTS
 import com.sympauthy.platform.lock.LockKey
 import com.sympauthy.platform.lock.LockManager
-import com.sympauthy.platform.monitoring.telemetry.manager.JobMetrics
+import com.sympauthy.platform.telemetry.JobMetrics
 import io.micronaut.transaction.annotation.Transactional
 import jakarta.inject.Inject
 import jakarta.inject.Singleton

@@ -17,8 +17,8 @@ import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
 import com.sympauthy.business.flow.model.interactiveFlowSessionConcurrentModificationExceptionOf
 import com.sympauthy.business.securitycontext.manager.UserSecurityContextManager
 import com.sympauthy.business.user.manager.ProvisionalAccountManager
-import com.sympauthy.platform.monitoring.telemetry.manager.CustomSpanTracer
-import com.sympauthy.platform.monitoring.telemetry.manager.FlowMetrics.SessionEnding.COMPLETED
+import com.sympauthy.platform.telemetry.CustomSpanTracer
+import com.sympauthy.platform.telemetry.FlowMetrics.SessionEnding.COMPLETED
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder

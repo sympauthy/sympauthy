@@ -22,7 +22,7 @@ import com.sympauthy.config.model.InvitationAdvancedConfig
 import com.sympauthy.config.model.orThrow
 import com.sympauthy.data.model.InvitationEntity
 import com.sympauthy.data.repository.InvitationRepository
-import com.sympauthy.platform.monitoring.loggerForClass
+import com.sympauthy.platform.log.loggerForClass
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import kotlinx.coroutines.flow.toList

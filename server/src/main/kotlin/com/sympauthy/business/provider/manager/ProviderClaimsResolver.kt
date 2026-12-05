@@ -13,9 +13,9 @@ import com.sympauthy.client.UserInfoEndpointClient
 import com.sympauthy.client.remoteErrorType
 import com.sympauthy.client.remoteOutcome
 import com.sympauthy.client.remoteResponseOrNull
-import com.sympauthy.platform.monitoring.manager.RemoteCallMonitor
-import com.sympauthy.platform.monitoring.model.Condition
-import com.sympauthy.platform.monitoring.model.Outcome
+import com.sympauthy.platform.health.Condition
+import com.sympauthy.platform.health.RemoteCallMonitor
+import com.sympauthy.platform.telemetry.Outcome
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import kotlinx.coroutines.CancellationException
