@@ -72,6 +72,7 @@ class SecondFactorBeforeClaimsFeatureIT : AbstractSympauthyIT() {
                 listOf(
                     AdminInteractiveFlowSessionStepProgressResourceStep.SIGN_UP,
                     AdminInteractiveFlowSessionStepProgressResourceStep.MFA_ENROLLMENT,
+                    AdminInteractiveFlowSessionStepProgressResourceStep.TOTP_ENROLLMENT,
                     AdminInteractiveFlowSessionStepProgressResourceStep.CLAIMS,
                     AdminInteractiveFlowSessionStepProgressResourceStep.CLAIMS_VALIDATION,
                 ),
@@ -87,12 +88,14 @@ class SecondFactorBeforeClaimsFeatureIT : AbstractSympauthyIT() {
     }
 
     /**
-     * Password auth with an email identifier, TOTP enabled and not required, and `name` required, which the
-     * `profile` scope the admin client asks for brings onto the claims step.
+     * Password auth with an email identifier, TOTP enabled and required, and `name` required, which the `profile`
+     * scope the admin client asks for brings onto the claims step. Required, so the enrollment is the TOTP
+     * enrollment page itself: the flow driver skips an optional enrollment on its selection page without
+     * recording it.
      */
     private fun secondFactorAndClaimConfig(): Map<String, Any> = passwordAuthConfig() and mapOf(
         "claims" to mapOf("name" to mapOf("enabled" to true, "required" to true)),
-        "mfa" to mapOf("required" to false, "totp" to mapOf("enabled" to true)),
+        "mfa" to mapOf("required" to true, "totp" to mapOf("enabled" to true)),
     )
 
     private companion object {
