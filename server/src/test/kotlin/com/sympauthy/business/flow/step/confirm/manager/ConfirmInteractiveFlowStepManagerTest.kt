@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
+import java.time.LocalDateTime
 import java.util.*
 
 @ExtendWith(MockKExtension::class)
@@ -125,6 +126,35 @@ class ConfirmInteractiveFlowStepManagerTest {
 
         assertEquals("flow.confirm.missing_record", exception.detailsId)
         assertFalse(exception.recoverable)
+        coVerify(exactly = 0) { confirmRepository.update(any()) }
+    }
+
+    @Test
+    fun `markUnconfirmed - Takes the confirmed date back`() = runTest {
+        val entity = InteractiveFlowSessionStepConfirmEntity(
+            sessionId = sessionId,
+            action = ConfirmActionType.ENROLL_MFA.name,
+            clientId = "client-x",
+            confirmedDate = LocalDateTime.now()
+        )
+        coEvery { confirmRepository.findBySessionId(sessionId) } returns entity
+        coEvery { confirmRepository.update(any()) } returns mockk()
+
+        manager.markUnconfirmed(session)
+
+        coVerify {
+            confirmRepository.update(
+                match<InteractiveFlowSessionStepConfirmEntity> { it.sessionId == sessionId && it.confirmedDate == null }
+            )
+        }
+    }
+
+    @Test
+    fun `markUnconfirmed - Writes nothing where the session carries no confirm record`() = runTest {
+        coEvery { confirmRepository.findBySessionId(sessionId) } returns null
+
+        manager.markUnconfirmed(session)
+
         coVerify(exactly = 0) { confirmRepository.update(any()) }
     }
 }

@@ -17,7 +17,7 @@ import java.time.LocalDateTime
  * [com.sympauthy.business.flow.model.InteractiveFlowStep.CONFIRM] gate. It provides methods to:
  * - store (upsert) what the end-user is asked to approve and who initiated it.
  * - fetch the confirm record of a session.
- * - mark the confirmation as approved (the resolved marker of the CONFIRM step).
+ * - mark the confirmation as approved (the resolved marker of the CONFIRM step), and take the approval back.
  */
 @Singleton
 class ConfirmInteractiveFlowStepManager(
@@ -70,5 +70,14 @@ class ConfirmInteractiveFlowStepManager(
         val confirmed = entity.copy(confirmedDate = LocalDateTime.now())
         confirmRepository.update(confirmed)
         return confirmMapper.toInteractiveFlowSessionStepConfirm(confirmed)
+    }
+
+    /**
+     * Take back the approval the end-user gave on [session], so the CONFIRM step asks for it again. Writes nothing
+     * where the session carries no confirm record.
+     */
+    suspend fun markUnconfirmed(session: OnGoingInteractiveFlowSession) {
+        val entity = confirmRepository.findBySessionId(session.id) ?: return
+        confirmRepository.update(entity.copy(confirmedDate = null))
     }
 }

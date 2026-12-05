@@ -95,6 +95,11 @@ class PasswordResetChoiceControllerTest {
         every { passwordManager.getPasswordRules() } returns
             listOf(PasswordRule.MinLength(15), PasswordRule.MaxLength(128))
         coEvery { pageUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
+        coEvery {
+            interactiveAuthFlowSessionControllerUtil.getBackUrlOrNull(
+                session, current, "encoded-state", InteractiveFlowStep.PASSWORD_RESET_CHOICE
+            )
+        } returns null
 
         val result = controller.getChoiceConfiguration(StateAuthentication("encoded-state"), observedRequestOf())
 

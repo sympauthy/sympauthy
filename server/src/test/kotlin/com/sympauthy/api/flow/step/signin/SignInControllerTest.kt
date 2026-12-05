@@ -223,6 +223,9 @@ class SignInControllerTest {
     private suspend fun getSignInConfiguration(current: InteractiveFlowCurrentStep): SignInFlowResource {
         coEvery { pageUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
         coEvery {
+            interactiveAuthFlowSessionControllerUtil.getBackUrlOrNull(session, current, "encoded-state", any())
+        } returns null
+        coEvery {
             interactiveAuthFlowSessionControllerUtil
                 .fetchOnGoingSessionThenRunAndRedirect<SignInFlowResource, SignInFlowResource>(
                     eq("encoded-state"), any(), eq(InteractiveFlowRoute.SIGN_IN), any(), any(), any()

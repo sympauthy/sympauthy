@@ -17,6 +17,7 @@ import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.claim.manager.ConsentAwareCollectedClaimManager
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.step.claims.manager.ClaimsInteractiveFlowStepManager
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import com.sympauthy.business.securitycontext.model.ObservedRequest
@@ -75,7 +76,7 @@ class ClaimsController(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
             route = InteractiveFlowRoute.CLAIMS,
-            run = { session, _, _ ->
+            run = { session, _, current ->
                 val collectableClaims = claimsManager.listCollectableClaims(session)
                 if (collectableClaims.isEmpty()) {
                     null
@@ -90,6 +91,9 @@ class ClaimsController(
                         collectedClaims = collectedClaims,
                         providerUserInfoList = providerUserInfoList,
                         cancelUrl = pageUriMapper.getCancelUriOrNull(session, authentication.stateOrNull)?.toString(),
+                        backUrl = interactiveAuthFlowSessionControllerUtil.getBackUrlOrNull(
+                            session, current, authentication.stateOrNull, InteractiveFlowStep.CLAIMS
+                        ),
                         locale = locale,
                         lockedClaims = invitationClaims.lockedClaims,
                         proposedClaims = invitationClaims.proposedClaims
@@ -144,7 +148,6 @@ class ClaimsController(
                         proposedClaims = invitationClaims.proposedClaims
                     )
                 }
-                session
             },
             mapRedirectUriToResource = { SimpleFlowResource(it.toString()) }
         )

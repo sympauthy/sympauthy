@@ -8,6 +8,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.PreparedUndo
 import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.validationcode.model.ValidationCodeMedia
 import com.sympauthy.platform.util.wireName
@@ -40,6 +41,12 @@ class ClaimsValidationInteractiveFlowStepHandler(
         val media = claimValidationManager.listMediaToValidate(userId, authorizationManager.fetchOAuth2(session))
         return media.firstOrNull()?.let { InteractiveFlowStepPage.ValidateClaims(it) }
     }
+
+    /**
+     * [PreparedUndo.Pass]: a claim validated is the account's, as the value it holds is, and the session records
+     * nothing of it to undo.
+     */
+    override suspend fun prepareUndo(session: OnGoingInteractiveFlowSession): PreparedUndo = PreparedUndo.Pass
 
     /**
      * The media a claim waits to be validated by. A claim is named only through its medium, so neither it nor the

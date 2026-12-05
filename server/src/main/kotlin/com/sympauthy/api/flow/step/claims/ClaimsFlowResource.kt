@@ -2,6 +2,7 @@ package com.sympauthy.api.flow.step.claims
 
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.sympauthy.api.flow.util.CLAIM_HINT_DESCRIPTION
+import com.sympauthy.api.flow.util.STEP_BACK_URL_DESCRIPTION
 import com.sympauthy.api.flow.util.STEP_CANCEL_URL_DESCRIPTION
 import com.sympauthy.api.flow.util.STEP_REDIRECT_URL_DESCRIPTION
 import com.sympauthy.api.flow.util.STEP_URL_STATE_DESCRIPTION
@@ -25,6 +26,12 @@ data class ClaimsFlowResource(
     )
     @get:JsonProperty("cancel_url")
     val cancelUrl: String? = null,
+    @get:Schema(
+        name = "back_url",
+        description = STEP_BACK_URL_DESCRIPTION + " Absent too when `redirect_url` is present."
+    )
+    @get:JsonProperty("back_url")
+    val backUrl: String? = null,
 
     @get:Schema(
         name = "redirect_url",

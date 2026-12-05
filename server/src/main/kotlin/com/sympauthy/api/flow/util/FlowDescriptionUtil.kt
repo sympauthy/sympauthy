@@ -117,6 +117,18 @@ const val STEP_CANCEL_URL_DESCRIPTION = "URL leaving the flow, for the page to n
     "authorization request whose client or `redirect_uri` was refused, or that has already completed."
 
 /**
+ * The `back_url` a step's response offers the end-user to go back to the step before by. A step that may carry a
+ * `redirect_url` instead appends that it is absent then too.
+ */
+const val STEP_BACK_URL_DESCRIPTION = "URL taking the end-user back to the step before, for the page to send a " +
+    "`POST` to, with the `state` as every flow `POST` sends it, when the end-user asks to go back, and never to " +
+    "offer as a link. The step before is shown with what the end-user did there undone; from a page reached by a " +
+    "link from the step the session stands on, such as an MFA method from the choice of method, it is that step. " +
+    "Absent when there is no step to go back to: the first step of the interactive flow session, a sign-in or a " +
+    "password reset reached by a link from the page before, or a step after a change to the user, such as an MFA " +
+    "method enrolled or a provider linked."
+
+/**
  * What a step's response says of the URLs it holds.
  */
 const val STEP_URL_STATE_DESCRIPTION = "Every URL it holds that leads back into the flow already carries " +

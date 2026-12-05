@@ -16,6 +16,7 @@ import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.step.totpchallenge.manager.TotpChallengeInteractiveFlowStepManager
 import com.sympauthy.business.securitycontext.model.ObservedRequest
 import com.sympauthy.security.SecurityRule.HAS_STATE
@@ -66,9 +67,12 @@ class TotpChallengeController(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
             route = InteractiveFlowRoute.TOTP_CHALLENGE,
-            run = { session, _, _ ->
+            run = { session, _, _, current ->
                 TotpChallengeFlowResource(
-                    cancelUrl = pageUriMapper.getCancelUriOrNull(session, authentication.stateOrNull)?.toString()
+                    cancelUrl = pageUriMapper.getCancelUriOrNull(session, authentication.stateOrNull)?.toString(),
+                    backUrl = interactiveAuthFlowSessionControllerUtil.getBackUrlOrNull(
+                        session, current, authentication.stateOrNull, InteractiveFlowStep.TOTP_CHALLENGE
+                    )
                 )
             },
             mapRedirectUriToResource = { TotpChallengeFlowResource(redirectUrl = it.toString()) }

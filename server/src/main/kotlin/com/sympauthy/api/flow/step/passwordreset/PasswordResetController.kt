@@ -17,6 +17,7 @@ import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.claim.manager.ClaimManager
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.step.passwordreset.manager.PasswordResetInteractiveFlowStepManager
 import com.sympauthy.business.securitycontext.model.ObservedRequest
 import com.sympauthy.platform.util.orDefault
@@ -74,13 +75,16 @@ class PasswordResetController(
             state = state,
             observedRequest = observedRequest,
             route = InteractiveFlowRoute.PASSWORD_RESET,
-            run = { session, flow, _ ->
+            run = { session, flow, current ->
                 passwordResetManager.checkOffered(flow)
                 ResetPasswordFlowResource(
                     identifierClaims = collectableClaimResourceMapper.toResources(
                         claimManager.listIdentifierClaims(), locale
                     ),
-                    cancelUrl = pageUriMapper.getCancelUriOrNull(session, state)?.toString()
+                    cancelUrl = pageUriMapper.getCancelUriOrNull(session, state)?.toString(),
+                    backUrl = interactiveAuthFlowSessionControllerUtil.getBackUrlOrNull(
+                        session, current, state, InteractiveFlowStep.PASSWORD_RESET
+                    )
                 )
             },
             mapResultToResource = { it },

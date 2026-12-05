@@ -6,6 +6,8 @@ import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.PreparedUndo
+import com.sympauthy.business.flow.step.signin.manager.AccountEstablishingStepUndoer
 import io.mockk.coEvery
 import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK
@@ -14,6 +16,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -26,8 +29,20 @@ class SignUpInteractiveFlowStepHandlerTest {
     @MockK
     lateinit var mfaManager: InteractiveFlowSessionMfaManager
 
+    @MockK
+    lateinit var undoer: AccountEstablishingStepUndoer
+
     @InjectMockKs
     lateinit var handler: SignUpInteractiveFlowStepHandler
+
+    @Test
+    fun `prepareUndo - Undoes the account the step established`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        val undo = PreparedUndo.Apply { it }
+        coEvery { undoer.prepareUndo(session) } returns undo
+
+        assertSame(undo, handler.prepareUndo(session))
+    }
 
     @Test
     fun `nextPageOrNull - Returns the sign-up page while the session holds no account`() = runTest {

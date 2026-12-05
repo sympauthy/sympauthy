@@ -6,7 +6,10 @@ import com.sympauthy.api.flow.util.InteractiveFlowRoute
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.flow.model.InteractiveFlow
+import com.sympauthy.business.flow.model.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.model.InteractiveFlowSession
+import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.step.claimsvalidation.manager.ClaimsValidationInteractiveFlowStepManager
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
@@ -63,6 +66,9 @@ class ClaimsValidationControllerTest {
 
     private val session = mockk<OnGoingInteractiveFlowSession>()
     private val flow = mockk<InteractiveFlow>()
+    private val current = InteractiveFlowCurrentStep(
+        InteractiveFlowStep.CLAIMS_VALIDATION, InteractiveFlowStepPage.ValidateClaims(ValidationCodeMedia.EMAIL)
+    )
     private val user = mockk<User>()
 
     @Test
@@ -94,16 +100,25 @@ class ClaimsValidationControllerTest {
                 ClaimsValidationFlowResource, ClaimsValidationFlowResource
                 >(eq("encoded-state"), any(), eq(InteractiveFlowRoute.CLAIMS_VALIDATION), any(), any(), any())
         } coAnswers {
-            val run = arg<suspend (OnGoingInteractiveFlowSession, InteractiveFlow, User) ->
-            ClaimsValidationFlowResource?>(3)
-            run(session, flow, user)!!
+            val run = arg<
+                suspend (OnGoingInteractiveFlowSession, InteractiveFlow, User, InteractiveFlowCurrentStep) ->
+                ClaimsValidationFlowResource?
+                >(3)
+            run(session, flow, user, current)!!
         }
         coEvery {
             claimValidationManager.getOrSendValidationCode(session, user, ValidationCodeMedia.EMAIL)
         } returns validationCode
         every { validationCodeManager.validationCodeLength } returns 8
         coEvery { pageUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
-        every { resourceMapper.toFlowResource(validationCode, codeLength = 8, cancelUrl = null) } returns resource
+        coEvery {
+            interactiveAuthFlowSessionControllerUtil.getBackUrlOrNull(
+                session, current, "encoded-state", InteractiveFlowStep.CLAIMS_VALIDATION
+            )
+        } returns null
+        every {
+            resourceMapper.toFlowResource(validationCode, codeLength = 8, cancelUrl = null, backUrl = null)
+        } returns resource
 
         val result = controller.getValidationCodeToCollectForMedia(
             StateAuthentication("encoded-state"),

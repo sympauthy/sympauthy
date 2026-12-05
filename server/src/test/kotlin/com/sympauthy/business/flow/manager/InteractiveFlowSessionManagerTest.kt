@@ -80,6 +80,8 @@ class InteractiveFlowSessionManagerTest {
         flowType: InteractiveFlowType = InteractiveFlowType.OAUTH2_AUTHORIZE,
         completedSteps: List<InteractiveFlowStep> = emptyList(),
         userId: UUID? = UUID.randomUUID(),
+        mfaPassedDate: LocalDateTime? = null,
+        reopenedStep: InteractiveFlowStep? = null,
         handBack: InteractiveFlowHandBack? = InteractiveFlowHandBack(
             uri = URI.create("https://client.example.com/callback"),
             type = InteractiveFlowRedirectType.AUTHORIZATION_CODE
@@ -98,6 +100,8 @@ class InteractiveFlowSessionManagerTest {
         version = version,
         userId = userId,
         completedSteps = completedSteps,
+        mfaPassedDate = mfaPassedDate,
+        reopenedStep = reopenedStep,
     )
 
     @Test
@@ -239,6 +243,148 @@ class InteractiveFlowSessionManagerTest {
 
         val exception = assertThrows<BusinessException> {
             interactiveFlowSessionManager.setMfaPassed(session)
+        }
+        assertEquals(concurrentModificationDetailsId, exception.detailsId)
+    }
+
+    @Test
+    fun `unsetAuthenticatedUserId - Unsets the user, the sign-up and the second factor, and bumps the version`() =
+        runTest {
+            val session = ongoingSession(mfaPassedDate = LocalDateTime.now())
+            coEvery { sessionRepository.unsetUserId(session.id, STARTING_VERSION) } returns 1
+
+            val result = interactiveFlowSessionManager.unsetAuthenticatedUserId(session)
+
+            assertNull(result.userId)
+            assertFalse(result.signedUp)
+            assertFalse(result.mfaPassed)
+            assertEquals(STARTING_VERSION + 1, result.version)
+        }
+
+    @Test
+    fun `unsetAuthenticatedUserId - Fails with a concurrent modification when the version is stale`() = runTest {
+        val session = ongoingSession()
+        coEvery { sessionRepository.unsetUserId(session.id, STARTING_VERSION) } returns 0
+
+        val exception = assertThrows<BusinessException> {
+            interactiveFlowSessionManager.unsetAuthenticatedUserId(session)
+        }
+        assertEquals(concurrentModificationDetailsId, exception.detailsId)
+    }
+
+    @Test
+    fun `unsetMfaPassed - Unsets the date and bumps the version`() = runTest {
+        val session = ongoingSession(mfaPassedDate = LocalDateTime.now())
+        coEvery { sessionRepository.unsetMfaPassedDate(session.id, STARTING_VERSION) } returns 1
+
+        val result = interactiveFlowSessionManager.unsetMfaPassed(session)
+
+        assertFalse(result.mfaPassed)
+        assertEquals(STARTING_VERSION + 1, result.version)
+    }
+
+    @Test
+    fun `unsetMfaPassed - Fails with a concurrent modification when the version is stale`() = runTest {
+        val session = ongoingSession(mfaPassedDate = LocalDateTime.now())
+        coEvery { sessionRepository.unsetMfaPassedDate(session.id, STARTING_VERSION) } returns 0
+
+        val exception = assertThrows<BusinessException> {
+            interactiveFlowSessionManager.unsetMfaPassed(session)
+        }
+        assertEquals(concurrentModificationDetailsId, exception.detailsId)
+    }
+
+    @Test
+    fun `setReopenedStep - Records the step by its name and bumps the version`() = runTest {
+        val session = ongoingSession()
+        coEvery {
+            sessionRepository.updateReopenedStep(session.id, InteractiveFlowStep.CLAIMS.name, STARTING_VERSION)
+        } returns 1
+
+        val result = interactiveFlowSessionManager.setReopenedStep(session, InteractiveFlowStep.CLAIMS)
+
+        assertEquals(InteractiveFlowStep.CLAIMS, result.reopenedStep)
+        assertEquals(STARTING_VERSION + 1, result.version)
+    }
+
+    @Test
+    fun `setReopenedStep - Fails with a concurrent modification when the version is stale`() = runTest {
+        val session = ongoingSession()
+        coEvery { sessionRepository.updateReopenedStep(session.id, null, STARTING_VERSION) } returns 0
+
+        val exception = assertThrows<BusinessException> {
+            interactiveFlowSessionManager.setReopenedStep(session, null)
+        }
+        assertEquals(concurrentModificationDetailsId, exception.detailsId)
+    }
+
+    @Test
+    fun `clearReopenedStep - Unsets the step where it is the one the session records`() = runTest {
+        val session = ongoingSession(reopenedStep = InteractiveFlowStep.CLAIMS)
+        coEvery { sessionRepository.updateReopenedStep(session.id, null, STARTING_VERSION) } returns 1
+
+        val result = interactiveFlowSessionManager.clearReopenedStep(session, InteractiveFlowStep.CLAIMS)
+
+        assertNull(result.reopenedStep)
+    }
+
+    @Test
+    fun `clearReopenedStep - Writes nothing where the session records another step or none`() = runTest {
+        val session = ongoingSession(reopenedStep = InteractiveFlowStep.PASSWORD_RESET)
+
+        assertSame(session, interactiveFlowSessionManager.clearReopenedStep(session, InteractiveFlowStep.CLAIMS))
+        coVerify(exactly = 0) { sessionRepository.updateReopenedStep(any(), any(), any()) }
+    }
+
+    @Test
+    fun `removeSteps - Takes the steps out of both lists in one write and bumps the version`() = runTest {
+        val session = ongoingSession(
+            steps = listOf(
+                InteractiveFlowStep.SIGN_IN,
+                InteractiveFlowStep.MFA_CHALLENGE,
+                InteractiveFlowStep.TOTP_CHALLENGE,
+                InteractiveFlowStep.CLAIMS
+            ),
+            completedSteps = listOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.MFA_CHALLENGE),
+        )
+        coEvery {
+            sessionRepository.updateStepsAndCompletedSteps(
+                session.id,
+                match {
+                    it.contentEquals(arrayOf(InteractiveFlowStep.SIGN_IN.name, InteractiveFlowStep.CLAIMS.name))
+                },
+                match { it.contentEquals(arrayOf(InteractiveFlowStep.SIGN_IN.name)) },
+                STARTING_VERSION
+            )
+        } returns 1
+
+        val result = interactiveFlowSessionManager.removeSteps(
+            session,
+            listOf(InteractiveFlowStep.MFA_CHALLENGE, InteractiveFlowStep.TOTP_CHALLENGE)
+        )
+
+        assertEquals(listOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.CLAIMS), result.steps)
+        assertEquals(listOf(InteractiveFlowStep.SIGN_IN), result.completedSteps)
+        assertEquals(STARTING_VERSION + 1, result.version)
+    }
+
+    @Test
+    fun `removeSteps - Writes nothing where the session carries none of the steps`() = runTest {
+        val session = ongoingSession(steps = listOf(InteractiveFlowStep.SIGN_IN))
+
+        assertSame(session, interactiveFlowSessionManager.removeSteps(session, listOf(InteractiveFlowStep.CLAIMS)))
+        coVerify(exactly = 0) { sessionRepository.updateStepsAndCompletedSteps(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `removeSteps - Fails with a concurrent modification when the version is stale`() = runTest {
+        val session = ongoingSession(steps = listOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.CLAIMS))
+        coEvery {
+            sessionRepository.updateStepsAndCompletedSteps(session.id, any(), any(), STARTING_VERSION)
+        } returns 0
+
+        val exception = assertThrows<BusinessException> {
+            interactiveFlowSessionManager.removeSteps(session, listOf(InteractiveFlowStep.CLAIMS))
         }
         assertEquals(concurrentModificationDetailsId, exception.detailsId)
     }

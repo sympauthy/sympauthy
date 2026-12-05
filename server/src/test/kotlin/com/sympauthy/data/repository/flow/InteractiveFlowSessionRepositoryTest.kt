@@ -1,10 +1,12 @@
 package com.sympauthy.data.repository.flow
 
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.data.BASE_DATE
 import com.sympauthy.data.Database
 import com.sympauthy.data.withFixture
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -278,4 +280,80 @@ class InteractiveFlowSessionRepositoryTest {
         assertNotNull(sessions.findById(kept))
     }
 
+    @ParameterizedTest
+    @EnumSource(Database::class)
+    fun `updateStepsAndCompletedSteps - Binds both arrays and increments the version`(database: Database) =
+        withFixture(database) {
+            val sessions = repository<InteractiveFlowSessionRepository>()
+            val session = newSession()
+
+            val updated = sessions.updateStepsAndCompletedSteps(
+                id = session.id!!,
+                steps = arrayOf("SIGN_IN", "CLAIMS"),
+                completedSteps = arrayOf("SIGN_IN"),
+                expectedVersion = 0
+            )
+
+            assertEquals(1, updated)
+            val reloaded = sessions.findById(session.id!!)!!
+            assertArrayEquals(arrayOf("SIGN_IN", "CLAIMS"), reloaded.steps)
+            assertArrayEquals(arrayOf("SIGN_IN"), reloaded.completedSteps)
+            assertEquals(1L, reloaded.version)
+            assertEquals(0, sessions.updateStepsAndCompletedSteps(session.id!!, emptyArray(), emptyArray(), 0))
+        }
+
+    @ParameterizedTest
+    @EnumSource(Database::class)
+    fun `unsetUserId - Unsets the user, the sign-up and the second factor, and increments the version`(
+        database: Database
+    ) = withFixture(database) {
+        val sessions = repository<InteractiveFlowSessionRepository>()
+        val userId = newUser()
+        val id = newSession().id!!
+        sessions.updateUserId(id = id, userId = userId, signedUp = true, expectedVersion = 0)
+        sessions.updateMfaPassedDate(id, BASE_DATE.plusMinutes(1), expectedVersion = 1)
+
+        val updated = sessions.unsetUserId(id, expectedVersion = 2)
+
+        assertEquals(1, updated)
+        val reloaded = sessions.findById(id)!!
+        assertNull(reloaded.userId)
+        assertFalse(reloaded.signedUp)
+        assertNull(reloaded.mfaPassedDate)
+        assertEquals(3L, reloaded.version)
+        assertEquals(0, sessions.unsetUserId(id, expectedVersion = 2))
+    }
+
+    @ParameterizedTest
+    @EnumSource(Database::class)
+    fun `unsetMfaPassedDate - Unsets the date at the expected version and increments it`(database: Database) =
+        withFixture(database) {
+            val sessions = repository<InteractiveFlowSessionRepository>()
+            val id = newSession().id!!
+            sessions.updateMfaPassedDate(id, BASE_DATE.plusMinutes(1), expectedVersion = 0)
+
+            val updated = sessions.unsetMfaPassedDate(id, expectedVersion = 1)
+
+            assertEquals(1, updated)
+            val reloaded = sessions.findById(id)!!
+            assertNull(reloaded.mfaPassedDate)
+            assertEquals(2L, reloaded.version)
+        }
+
+    @ParameterizedTest
+    @EnumSource(Database::class)
+    fun `updateReopenedStep - Sets and unsets the step at the expected version`(database: Database) =
+        withFixture(database) {
+            val sessions = repository<InteractiveFlowSessionRepository>()
+            val id = newSession().id!!
+
+            assertEquals(1, sessions.updateReopenedStep(id, InteractiveFlowStep.CLAIMS.name, expectedVersion = 0))
+            assertEquals(InteractiveFlowStep.CLAIMS.name, sessions.findById(id)!!.reopenedStep)
+
+            assertEquals(1, sessions.updateReopenedStep(id, null, expectedVersion = 1))
+            val reloaded = sessions.findById(id)!!
+            assertNull(reloaded.reopenedStep)
+            assertEquals(2L, reloaded.version)
+            assertEquals(0, sessions.updateReopenedStep(id, null, expectedVersion = 1))
+        }
 }

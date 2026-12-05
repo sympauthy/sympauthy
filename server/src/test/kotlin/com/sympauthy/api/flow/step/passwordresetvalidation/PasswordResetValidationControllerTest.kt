@@ -89,10 +89,15 @@ class PasswordResetValidationControllerTest {
     fun `getValidationConfiguration - Publishes the configured code length beside the login`() = runTest {
         givenTheStepAnswered<ResetPasswordValidationFlowResource>()
         val passwordReset = reset(codeProvenDate = null)
-        coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns passwordReset
+        coEvery { passwordResetManager.fetchCarriedPasswordResetOrNull(session) } returns passwordReset
         every { passwordResetManager.getResendDate(passwordReset) } returns null
         every { validationCodeManager.validationCodeLength } returns 8
         coEvery { pageUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
+        coEvery {
+            interactiveAuthFlowSessionControllerUtil.getBackUrlOrNull(
+                session, current, "encoded-state", InteractiveFlowStep.PASSWORD_RESET_VALIDATION
+            )
+        } returns null
 
         val result = controller.getValidationConfiguration(StateAuthentication("encoded-state"), observedRequestOf())
 
@@ -105,7 +110,7 @@ class PasswordResetValidationControllerTest {
     fun `getValidationConfiguration - Publishes no code length beside the redirect when no reset was asked for`() =
         runTest {
             givenTheStepAnswered<ResetPasswordValidationFlowResource>()
-            coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns null
+            coEvery { passwordResetManager.fetchCarriedPasswordResetOrNull(session) } returns null
 
             val result =
                 controller.getValidationConfiguration(StateAuthentication("encoded-state"), observedRequestOf())

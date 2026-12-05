@@ -8,6 +8,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.PreparedTerminalEffect
+import com.sympauthy.business.flow.model.PreparedUndo
 import com.sympauthy.business.flow.step.passwordreset.manager.PasswordResetInteractiveFlowStepManager
 import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.grant.manager.GrantManager
@@ -51,6 +52,16 @@ class PasswordResetChoiceInteractiveFlowStepHandler(
             passwordReset.newPassword == null -> InteractiveFlowStepPage.ResetPasswordChoose
             else -> null
         }
+    }
+
+    /**
+     * The password chosen is dropped, and the new password page asks for one again. [PreparedUndo.Pass] where none
+     * was chosen for the session's account.
+     */
+    override suspend fun prepareUndo(session: OnGoingInteractiveFlowSession): PreparedUndo {
+        val passwordReset = passwordResetManager.fetchPasswordResetOrNull(session)
+        if (passwordReset?.newPassword == null || passwordReset.userId != session.userId) return PreparedUndo.Pass
+        return PreparedUndo.Apply { undone -> undone.also { passwordResetManager.dropChosenPassword(it) } }
     }
 
     /**

@@ -7,6 +7,7 @@ import com.sympauthy.business.mfa.manager.TotpManager
 import com.sympauthy.business.user.model.User
 import com.sympauthy.config.model.EnabledMfaConfig
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK
@@ -17,6 +18,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -249,5 +251,36 @@ class InteractiveFlowSessionMfaManagerTest {
         coEvery { totpManager.isEnrolled(testUser) } returns false
 
         assertNull(manager.getRequiredMfaStepOrNull(session))
+    }
+
+    @Test
+    fun `withdrawSecondFactor - Takes the second factor's steps out, then the pass`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        val withoutSteps = mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns true }
+        val withdrawn = mockk<OnGoingInteractiveFlowSession>()
+        coEvery {
+            sessionManager.removeSteps(
+                session,
+                setOf(
+                    InteractiveFlowStep.MFA_ENROLLMENT,
+                    InteractiveFlowStep.TOTP_ENROLLMENT,
+                    InteractiveFlowStep.MFA_CHALLENGE,
+                    InteractiveFlowStep.TOTP_CHALLENGE
+                )
+            )
+        } returns withoutSteps
+        coEvery { sessionManager.unsetMfaPassed(withoutSteps) } returns withdrawn
+
+        assertSame(withdrawn, manager.withdrawSecondFactor(session))
+    }
+
+    @Test
+    fun `withdrawSecondFactor - Unsets no pass the session has not recorded`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        val withoutSteps = mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns false }
+        coEvery { sessionManager.removeSteps(session, any()) } returns withoutSteps
+
+        assertSame(withoutSteps, manager.withdrawSecondFactor(session))
+        coVerify(exactly = 0) { sessionManager.unsetMfaPassed(any()) }
     }
 }

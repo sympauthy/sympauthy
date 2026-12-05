@@ -10,6 +10,7 @@ import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.flow.manager.AuthorizationFlowManager
 import com.sympauthy.business.flow.manager.FailedVerifyEncodedStateResult
+import com.sympauthy.business.flow.manager.InteractiveFlowBackManager
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.manager.SuccessVerifyEncodedStateResult
@@ -27,10 +28,13 @@ import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.InteractiveFlowStepResult
 import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.model.PreparedBack
+import com.sympauthy.business.flow.model.PreparedUndo
 import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
 import com.sympauthy.business.securitycontext.manager.UserSecurityContextManager
 import com.sympauthy.business.user.manager.UserManager
+import com.sympauthy.business.user.model.User
 import com.sympauthy.platform.exception.platformExceptionOf
 import com.sympauthy.platform.monitoring.telemetry.manager.CustomSpanTracer
 import io.mockk.coEvery
@@ -82,6 +86,9 @@ class InteractiveAuthFlowSessionControllerUtilTest {
 
     @MockK(relaxUnitFun = true)
     lateinit var exceptionHandler: LocalizedExceptionHandler
+
+    @MockK
+    lateinit var backManager: InteractiveFlowBackManager
 
     @InjectMockKs
     lateinit var util: InteractiveAuthFlowSessionControllerUtil
@@ -354,7 +361,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
                 state = "encoded-state",
                 observedRequest = observed,
                 route = InteractiveFlowRoute.TOTP_CHALLENGE,
-                run = { _, _, _ -> fail("Ran a step whose user could not be read") },
+                run = { _, _, _, _ -> fail("Ran a step whose user could not be read") },
                 mapRedirectUriToResource = { it }
             )
 
@@ -380,7 +387,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
                 state = "encoded-state",
                 observedRequest = observed,
                 route = InteractiveFlowRoute.TOTP_CHALLENGE,
-                run = { _, _, _ -> fail("Ran a step standing on another step") },
+                run = { _, _, _, _ -> fail("Ran a step standing on another step") },
                 mapRedirectUriToResource = { it }
             )
 
@@ -438,6 +445,37 @@ class InteractiveAuthFlowSessionControllerUtilTest {
         }
 
     @Test
+    fun `fetchOnGoingSessionWithUserThenRunOrRedirect - Runs a route served beside the step, handing the step read`() =
+        runTest {
+            val session = ongoingInFlow(UUID.randomUUID())
+            val flow = mockk<InteractiveFlow>()
+            val user = mockk<User>()
+            val current = InteractiveFlowCurrentStep(
+                InteractiveFlowStep.MFA_CHALLENGE,
+                InteractiveFlowStepPage.MfaSelectionForChallenge
+            )
+            stubFlowOf(session, flow)
+            coEvery { engine.currentStepOrNull(session) } returns current
+            coEvery { sessionManager.getUser(session) } returns user
+
+            val result = util.fetchOnGoingSessionWithUserThenRunOrRedirect(
+                state = "encoded-state",
+                observedRequest = observed,
+                route = InteractiveFlowRoute.TOTP_CHALLENGE,
+                run = { _, _, handedUser, handed ->
+                    "totp".also {
+                        assertSame(user, handedUser)
+                        assertSame(current, handed)
+                    }
+                },
+                mapRedirectUriToResource = { fail("Redirected a route served beside the step") }
+            )
+
+            assertEquals("totp", result)
+            coVerify(exactly = 1) { engine.currentStepOrNull(any()) }
+        }
+
+    @Test
     fun `fetchOnGoingSessionWithUserThenRunOrRedirect - Redirects off its step without reading the user`() =
         runTest {
             val stepUri = URI.create("https://flow.example.com/claims?state=encoded-state")
@@ -455,7 +493,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
                 state = "encoded-state",
                 observedRequest = observed,
                 route = InteractiveFlowRoute.TOTP_ENROLLMENT,
-                run = { _, _, _ -> fail("Ran a step standing on another step") },
+                run = { _, _, _, _ -> fail("Ran a step standing on another step") },
                 mapRedirectUriToResource = { it }
             )
 
@@ -474,7 +512,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
                 state = "encoded-state",
                 observedRequest = observed,
                 route = InteractiveFlowRoute.TOTP_CHALLENGE,
-                run = { _, _, _ -> fail("Ran a session that has ended") },
+                run = { _, _, _, _ -> fail("Ran a session that has ended") },
                 mapRedirectUriToResource = { fail("Redirected a session that has ended") }
             )
         }
@@ -672,6 +710,47 @@ class InteractiveAuthFlowSessionControllerUtilTest {
 
     /** Ask for the error page of the session `encoded-state` names, failing on a redirect. */
     private suspend fun answerErrorPage(): BusinessException = answerErrorPageWithSession().first
+
+    @Test
+    fun `getBackUrlOrNull - Links back from the page where the session stands, offering it`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        val current = InteractiveFlowCurrentStep(InteractiveFlowStep.CLAIMS, InteractiveFlowStepPage.CollectClaims)
+        val backUri = URI.create("https://auth.example.com/api/v1/flow/back?page=claims&state=state")
+        coEvery { backManager.prepareBack(session, current, InteractiveFlowStep.CLAIMS) } returns
+            PreparedBack.Undo(PreparedUndo.Apply { it })
+        coEvery { pageUriMapper.getBackUri(session, "state", InteractiveFlowStep.CLAIMS) } returns backUri
+
+        assertEquals(
+            backUri.toString(),
+            util.getBackUrlOrNull(session, current, "state", InteractiveFlowStep.CLAIMS)
+        )
+    }
+
+    @Test
+    fun `getBackUrlOrNull - Links back from a page served beside the step the session stands on`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        val current = InteractiveFlowCurrentStep(
+            InteractiveFlowStep.MFA_CHALLENGE, InteractiveFlowStepPage.MfaSelectionForChallenge
+        )
+        val backUri = URI.create("https://auth.example.com/api/v1/flow/back?page=totp_challenge&state=state")
+        coEvery { backManager.prepareBack(session, current, InteractiveFlowStep.TOTP_CHALLENGE) } returns
+            PreparedBack.Stay
+        coEvery { pageUriMapper.getBackUri(session, "state", InteractiveFlowStep.TOTP_CHALLENGE) } returns backUri
+
+        assertEquals(
+            backUri.toString(),
+            util.getBackUrlOrNull(session, current, "state", InteractiveFlowStep.TOTP_CHALLENGE)
+        )
+    }
+
+    @Test
+    fun `getBackUrlOrNull - Links nowhere where the page offers no back`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        coEvery { backManager.prepareBack(session, null, InteractiveFlowStep.CLAIMS) } returns PreparedBack.None
+
+        assertNull(util.getBackUrlOrNull(session, null, "state", InteractiveFlowStep.CLAIMS))
+        coVerify(exactly = 0) { pageUriMapper.getBackUri(any(), any(), any()) }
+    }
 
     @Test
     fun `fetchSessionThenLeave - Cancels a running session and sends the end-user where leaving it leads`() =

@@ -7,6 +7,8 @@ import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.PreparedTerminalEffect
+import com.sympauthy.business.flow.model.PreparedUndo
+import com.sympauthy.business.flow.step.linkprovider.manager.LinkProviderInteractiveFlowStepManager
 import com.sympauthy.business.flow.step.reauthentication.model.InteractiveFlowSessionStepReauthentication
 import com.sympauthy.business.user.manager.UserManager
 import io.mockk.coEvery
@@ -22,6 +24,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -40,10 +43,59 @@ class ReauthenticationInteractiveFlowStepHandlerTest {
     @MockK
     lateinit var userManager: UserManager
 
+    @MockK
+    lateinit var linkProviderManager: LinkProviderInteractiveFlowStepManager
+
     @InjectMockKs
     lateinit var handler: ReauthenticationInteractiveFlowStepHandler
 
     private val session = mockk<OnGoingInteractiveFlowSession>()
+
+    @Test
+    fun `prepareUndo - Takes the proof back after the second factor that followed it`() = runTest {
+        val withoutSecondFactor = mockk<OnGoingInteractiveFlowSession>()
+        val unproven = mockk<OnGoingInteractiveFlowSession>()
+        coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns
+            mockk { every { primaryCredentialProven } returns true }
+        coEvery { mfaManager.withdrawSecondFactor(session) } returns withoutSecondFactor
+        coEvery { reauthenticationManager.markPrimaryCredentialUnproven(withoutSecondFactor) } returns unproven
+
+        val undo = handler.prepareUndo(session) as PreparedUndo.Apply
+
+        assertSame(unproven, undo.apply(session))
+    }
+
+    @Test
+    fun `prepareUndo - Passes over a gate not proven`() = runTest {
+        coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns
+            mockk { every { primaryCredentialProven } returns false }
+
+        assertEquals(PreparedUndo.Pass, handler.prepareUndo(session))
+    }
+
+    @Test
+    fun `prepareWithdrawal - Takes out the gates a provider sign-in put in front of a sign-in`() = runTest {
+        val withdrawn = mockk<OnGoingInteractiveFlowSession>()
+        every { session.steps } returns listOf(
+            InteractiveFlowStep.REAUTHENTICATION,
+            InteractiveFlowStep.LINK_PROVIDER,
+            InteractiveFlowStep.SIGN_IN
+        )
+        coEvery { linkProviderManager.withdrawLinkProviderGates(session) } returns withdrawn
+
+        assertSame(withdrawn, handler.prepareWithdrawal(session)?.apply(session))
+    }
+
+    @Test
+    fun `prepareWithdrawal - Withdraws nothing on a session started for the account the gate names`() = runTest {
+        every { session.steps } returns listOf(
+            InteractiveFlowStep.CONFIRM,
+            InteractiveFlowStep.REAUTHENTICATION,
+            InteractiveFlowStep.LINK_PROVIDER
+        )
+
+        assertNull(handler.prepareWithdrawal(session))
+    }
 
     @Test
     fun `prepareTerminalEffect - Moves the last authentication to the proof, and only once applied`() = runTest {

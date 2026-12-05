@@ -66,6 +66,23 @@ open class LinkProviderInteractiveFlowStepManager(
     }
 
     /**
+     * Take out of [session] the gates [insertLinkProviderGates] put in front of it, with their records, and return
+     * the session as it now stands: the end-user went back from proving the existing account their provider sign-in
+     * met, rather than linking the provider to it.
+     *
+     * Both gates and both records go together, for the reason they were written together.
+     */
+    @Transactional
+    open suspend fun withdrawLinkProviderGates(
+        session: OnGoingInteractiveFlowSession
+    ): OnGoingInteractiveFlowSession {
+        val withdrawn = sessionManager.removeSteps(session, LINK_PROVIDER_GATES)
+        reauthenticationManager.deleteReauthentication(withdrawn)
+        linkProviderRepository.deleteBySessionIdIn(listOf(withdrawn.id))
+        return withdrawn
+    }
+
+    /**
      * Put, in front of every step [session] carries, the gates that link the identity [subject] at
      * [providerId] to the committed account [user] — an [InteractiveFlowStep.REAUTHENTICATION] proving [user],
      * then the [InteractiveFlowStep.LINK_PROVIDER] itself — and return the session as it now stands.
@@ -93,12 +110,17 @@ open class LinkProviderInteractiveFlowStepManager(
         subject: String
     ): OnGoingInteractiveFlowSession {
         userManager.checkPromoted(user.id)
-        val gated = sessionManager.prependSteps(
-            session = session,
-            steps = listOf(InteractiveFlowStep.REAUTHENTICATION, InteractiveFlowStep.LINK_PROVIDER)
-        )
+        val gated = sessionManager.prependSteps(session = session, steps = LINK_PROVIDER_GATES)
         reauthenticationManager.saveReauthentication(gated, user)
         setLinkProvider(gated, providerId, subject)
         return gated
+    }
+
+    private companion object {
+        /**
+         * The gates a provider sign-in meeting an existing account puts in front of a session, in the order they
+         * run.
+         */
+        val LINK_PROVIDER_GATES = listOf(InteractiveFlowStep.REAUTHENTICATION, InteractiveFlowStep.LINK_PROVIDER)
     }
 }

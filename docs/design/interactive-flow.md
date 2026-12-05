@@ -254,6 +254,88 @@ in every URL a flow response holds. Leaving is not a step, so a page still expos
 operations. [The design FAQ](design-faq.md#how-does-a-person-leave-a-flow) holds the shapes that
 lost.
 
+## Going back to the page before
+
+**Going back undoes on the session what the person did on the step before, rather than replaying a
+history.** The step a person is sent to is worked out from the session and the configuration, as
+every other step is, and nothing records the steps they went through. Going back undoes the account
+they signed in to, the second factor they passed, the reset they asked for — or records that they
+asked to see a step again, so the step worked out from the session is that earlier one. [The design
+FAQ](design-faq.md#is-going-back-an-undo-on-the-session-or-a-history-of-the-steps) holds the shape
+that lost.
+
+**A page offering a way back carries a `back_url`, and posts to it.** It leads to
+`POST /api/v1/flow/back`, names the page it was issued on, and is answered as a step's `POST` is,
+with the `redirect_url` of the step the session now stands on. Going back is an action on the
+session, so it is written as [the API standard](../standards/api-standard.md#routes) writes one,
+rather than as a `GET` the page navigates to as [leaving](#leaving-goes-through-this-server) is: a
+back fired by a browser loading a link nobody followed would sign the person out of the account they
+are looking at. Like leaving, it is not a step, so a page still exposes at most two operations.
+[The design FAQ](design-faq.md#is-going-back-a-get-the-page-navigates-to-as-leaving-is) holds the
+shape that lost.
+
+**A back is honoured only while the session stands on the step its page was served for.** Some
+pages are served beside the step the session stands on — a second factor's method page beside the
+choice of the method, the claims page beside their validation, the reset's first page beside its
+code page — and carry a `back_url` honoured while the session stands there. One the session has not
+reached yet leads back to the step it was served beside, undoing nothing. A page served while the
+session stands on a later step carries none, since a back from it would not be honoured. A back that
+no longer applies — posted from a second tab, a stale page, or twice by a double click — undoes
+nothing, and is answered with where the session stands, as a step's `GET` that no longer applies is.
+Going back writes the session like any other action, so a back racing another write is [a concurrent
+modification](#the-session) like any other.
+
+**It leads to the last step the person acted on, and undoes only what they did there.** A step they
+did nothing on is passed over: a choice of method shown nowhere because there was nothing to choose,
+a claims page that would show nothing because it collects only an identifier, the sign-in a reset's
+code settled. Undoing an action also undoes what it added to the session — the second factor that
+followed a sign-in, the re-authentication and the provider link a provider sign-in added when it met
+an existing account — and what the next action adds is worked out afresh, so an account signed in
+to after going back gets the second factor it calls for.
+
+**A gate the person's own request added is withdrawn by going back from it.** Going back from the
+password reset's first page, once an identifier was typed, or from its new password page, withdraws
+the reset, [keeping the wait](passwords.md#a-forgotten-password) before another code may be asked
+for. Going back from the re-authentication a provider sign-in met an existing account with takes
+it out with the link behind it, and the person is back where the session stood before that
+sign-in: the sign-in itself, unless a reset left for it still waits for its code. A reset page
+reached from the sign-in while the session carries no reset offers no back: nothing has been done,
+and the way back is the link its page offers.
+
+**A step gone back to whose fact still holds presents its page until it is submitted again.** The
+claims collected stay on the account, and the reset keeps the identifier typed, so neither step
+would otherwise ask for anything again. The step is recorded as the one the person went back to, and
+is shown with what it holds until the person submits it.
+
+**Going back stops at a change to the account.** A second factor confirmed is the account's, and
+the person's authenticator holds its key, even for an account being signed up; a provider linked to
+an existing account is written when its callback lands. Undoing either is an operation on the
+account, not a page's way back, so no back is offered across them, and a person who wants out
+cancels. Two writes to an account do not stop it, and stay when the person goes back past the
+sign-in: the claims a provider sign-in refreshed and the claim values submitted on the claims page,
+each a value the account's owner gave. [The design
+FAQ](design-faq.md#does-going-back-undo-a-confirmed-second-factor-or-a-linked-provider) holds the
+shape that lost.
+
+**Going back never changes the account a session was started for.** A flow a client started for an
+account holds it from its first request, so undoing a re-authentication's proof keeps it, and no
+back leads to a sign-in that would choose another. Where the proof is what gave the session its
+account, the session holds none again until it is proven.
+
+**The first step of a session offers no back, and neither does a page reached by a link from it.**
+Before the first step there is only whoever started the session, and leaving is the way back to
+them. The sign-in and the sign-up reached from one another, and the reset reached from the sign-in,
+are a choice between ways in made before the session holds an account, and moving along one undoes
+nothing. A session that has ended offers no back, and a back posted on one is answered as any action
+on it is.
+
+**Going back past a sign-up discards the account it was signing up.** The account is [provisional
+until the session completes](provisional-user.md#discarding-one-the-person-went-back-past), so it
+goes in the request going back, with everything written against it, and the person may sign up again
+with the same identifier. [The design
+FAQ](design-faq.md#is-going-back-offered-once-the-person-has-signed-up) holds why going back is
+offered past a sign-up at all.
+
 ## What frames every page
 
 **What frames every page is read once, from the session's context, rather than off a page.**
@@ -497,6 +579,29 @@ FAQ](design-faq.md#is-a-credential-applied-by-its-steps-handler) holds the shape
 a sign-up and a new password are each taken by one step's page, and call that step's manager
 directly: with one step taking them, there is nothing to pick between.
 
+### Going back is prepared by the handler
+
+**What going back over a step undoes is its handler's to say, as a `PreparedUndo`.** The handler
+reads the session and answers whether the person acted on the step, whether that changed the
+account, and otherwise the writes undoing it — prepared as a terminal effect is, so the handler
+stays pure and only the step a back undoes has its writes run. It is required rather than
+defaulted, because a default would pass over a step whose action changed the account. A handler also
+says what going back from its own page withdraws, where the step is a gate the person's request
+added, and beside which steps its page is served.
+
+**`InteractiveFlowBackManager` walks back, once per request.** It reads the step driving the
+session once, before its work, as [a request branching on the current step](#the-engine) does;
+checks that the page the back names is that step's or one served beside it; asks that step's handler
+what going back from its page withdraws, and otherwise the handlers of the steps before it, last
+first, until one undoes something or stops; and applies the undo in one transaction, whose first
+write is version-guarded, so a provisional account a back discards and the steps it takes out commit
+together.
+
+**The step a person went back to is the session's own `reopenedStep`.** It is flow-generic state —
+which step presents its page whatever its record says — and every back unsets it before its undo
+sets it again, so going back further leaves the one before. A step that can be reopened presents its
+page while the session names it, and its own submission unsets it.
+
 ### A handler describes its own step or type
 
 **`debugInformation` is what an operator reads when a session is stuck**, one code and one value at
@@ -702,6 +807,12 @@ absent where there is nowhere to send them: the `state` resolves to no session, 
 has already completed, whose code went to the client and to which OAuth2 defines no second answer.
 It is absent beside a redirect too, like every other field.
 
+**A page offering a way back carries a `back_url`, and the business layer decides whether it does.**
+The controller names the step its page is served for and asks
+`InteractiveAuthFlowSessionControllerUtil` for the URL, which is absent wherever [a back from
+it](#going-back-to-the-page-before) would not be honoured or would find no step to lead to — so a
+page never offers a way back the `POST` would refuse.
+
 **Every URL in a flow response carries the state.** They are built through the page URI mapper,
 never assembled by hand, because a link that loses the state is a page that cannot continue the flow
 and whose failure looks like a session expiry.
@@ -709,7 +820,8 @@ and whose failure looks like a session expiry.
 ## What this document does not settle
 
 **It does not let a client choose the steps.** A client starts a type; which steps that implies is
-the server's, derived from configuration and from what the person has already done.
+the server's, derived from configuration and from what the person has already done — going back
+included, which is the person's choice as asking for a password reset is.
 
 **It does not build a type from the steps beyond the ones that exist.** A profile update running a
 re-authentication then the claims, or a sign-up an invitation starts on its own, would each be a
@@ -747,12 +859,13 @@ request carrying `ui_locales` can be added to them without changing the session,
 the languages whatever type it runs. Handing the languages on to a provider the person signs in
 through is open too.
 
-**It does not record who left, or from which page.** A session's outcome and the flow metric say a
-person left; a trail of each departure belongs to an audit log nothing writes yet.
+**It does not record who left or went back, or from which page.** A session's outcome and the flow
+metric say a person left, and nothing counts a back, which ends no session; a trail of each
+departure and each back belongs to an audit log nothing writes yet.
 
-**It does not let a person go back to the page before.** Back in the browser returns to a page a
-link was followed from, which [writes nothing](#a-step-is-one-page); returning to a step the
-session has settled is a feature of its own.
+**It does not map the browser's Back to going back.** Back in the browser returns to a page a link
+was followed from, which [writes nothing](#a-step-is-one-page), and otherwise reloads an earlier
+page; whether a page draws a way back and maps the browser's Back to it is the pages' own.
 
 **It does not model steps that branch on client-supplied data.** Every predicate is a function of
 the session and the configuration. A page that needed the client to say which of two paths to take

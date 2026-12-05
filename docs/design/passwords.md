@@ -171,6 +171,16 @@ make. A session abandoned or failed after the code, a second factor not passed, 
 as it was, and sends nothing. The replacement is serialised on the account, so two resets
 completing at once leave one password rather than both.
 
+**A reset the person goes back out of is withdrawn, and keeps its wait.** Going back from the new
+password page, or from the first page once an identifier was typed, [takes the reset's steps
+out](interactive-flow.md#going-back-to-the-page-before): the account its code proved and the
+password chosen are dropped, and nothing of it is applied. How soon another code may be asked for
+still counts from the last request in the session, whatever it sent, so going back and asking again
+in a loop mails no more than asking again on the first page does. The identifier typed and the
+account the code went to are kept with that wait, so the same identifier typed again within it
+leads back to the code page: a code not yet typed still proves the account there, and one that
+proved it already proves nothing again.
+
 ## What implements it
 
 **`PasswordManager.hashPassword` is how a chosen password reaches storage, and `PasswordRule` is

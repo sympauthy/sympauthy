@@ -7,7 +7,8 @@ validation, before MFA. Someone who walks away halfway leaves a real account beh
 none of it.
 
 This document is what holds that back: how a row a sign-up writes is kept from counting, what
-makes it count, and what collects it when nothing ever does. The session the work hangs off is
+makes it count, what discards it when the person goes back past the sign-up, and what collects it
+when nothing ever does. The session the work hangs off is
 [the interactive flow](interactive-flow.md), and the engine completing one is what promotes
 whatever it signed up.
 
@@ -107,6 +108,25 @@ flow](interactive-flow.md#the-engine) owns that split for every step and every t
 **An invitation is consumed at completion rather than at sign-up**, for the same reason the
 promotion is there. An invitation is spent on an account that comes to exist, so an abandoned
 invited sign-up leaves it pending and the invitee's link still works.
+
+## Discarding one the person went back past
+
+**Going back past the sign-up discards the account it was signing up, in the request going back.**
+A person who signed up with a mistyped identifier, or through the wrong provider, [goes
+back](interactive-flow.md#going-back-to-the-page-before) to the sign-in or the sign-up, and nothing
+of the first attempt is left to collide with: the same identifier is free for the next sign-up in
+the same session. Waiting for the collection would keep the account until the session is gone, the
+session naming it all the while.
+
+**The session lets go of the account before the account goes.** The session refers to the account
+it holds, so the account is unset there first, then deleted with every row it owns and the codes it
+was sent in the session — which the collection would skip it for, since they are the session's own —
+in the transaction going back. Each delete still keeps to provisional rows, so a committed account
+is never reached from here.
+
+**An invitation that brought the person is not touched.** It is [consumed at
+completion](#what-the-completion-transaction-commits) rather than at sign-up, so there is nothing
+to give back.
 
 ## Collecting one that never will
 

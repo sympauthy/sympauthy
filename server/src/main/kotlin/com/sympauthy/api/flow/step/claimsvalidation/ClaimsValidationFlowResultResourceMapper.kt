@@ -12,13 +12,15 @@ class ClaimsValidationFlowResultResourceMapper {
     fun toFlowResource(
         validationCode: ValidationCode,
         codeLength: Int,
-        cancelUrl: String?
+        cancelUrl: String?,
+        backUrl: String?
     ): ClaimsValidationFlowResource {
         return ClaimsValidationFlowResource(
             media = validationCode.media.wireName,
             code = toResource(validationCode),
             codeLength = codeLength,
             cancelUrl = cancelUrl,
+            backUrl = backUrl,
             redirectUrl = null,
         )
     }

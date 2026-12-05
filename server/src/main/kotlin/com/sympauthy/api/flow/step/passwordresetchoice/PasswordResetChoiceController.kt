@@ -16,6 +16,7 @@ import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.step.passwordreset.manager.PasswordResetInteractiveFlowStepManager
 import com.sympauthy.business.flow.step.passwordresetchoice.manager.PasswordResetChoiceInteractiveFlowStepManager
 import com.sympauthy.business.password.manager.PasswordManager
@@ -72,14 +73,17 @@ class PasswordResetChoiceController(
             state = state,
             observedRequest = observedRequest,
             route = InteractiveFlowRoute.PASSWORD_RESET_CHOICE,
-            run = { session, flow, _ ->
+            run = { session, flow, current ->
                 passwordResetManager.checkOffered(flow)
                 passwordResetManager.fetchPasswordResetOrNull(session)
                     ?.let {
                         ResetPasswordChoiceFlowResource(
                             login = it.login,
                             passwordRules = passwordRuleMapper.toResources(passwordManager.getPasswordRules()),
-                            cancelUrl = pageUriMapper.getCancelUriOrNull(session, state)?.toString()
+                            cancelUrl = pageUriMapper.getCancelUriOrNull(session, state)?.toString(),
+                            backUrl = interactiveAuthFlowSessionControllerUtil.getBackUrlOrNull(
+                                session, current, state, InteractiveFlowStep.PASSWORD_RESET_CHOICE
+                            )
                         )
                     }
             },
