@@ -8,7 +8,8 @@ import com.sympauthy.business.flow.model.PreparedTerminalEffect
 import com.sympauthy.business.flow.model.DebugInformation
 
 /**
- * Owns the step logic and completion behaviour of a single [step] of an interactive flow session.
+ * Owns what a single [step] of an interactive flow session needs: whether it still needs its page, what it adds
+ * after itself, and the writes it makes on completion.
  *
  * There is one implementation per [InteractiveFlowStep]; the one responsible for a step is resolved via
  * [InteractiveFlowHandlerRegistry]. A session may carry several steps, sequenced by [InteractiveFlowEngine].
@@ -24,10 +25,10 @@ interface InteractiveFlowStepHandler {
     val step: InteractiveFlowStep
 
     /**
-     * The next step this step requires the end-user to go through on the ongoing [session], or null once
-     * every step it requires is satisfied (the step is resolved).
+     * The page this step still needs the end-user to go through on the ongoing [session], or null once it is
+     * settled (the step is resolved).
      *
-     * A pure query: the step is abstract, and mapping it to a concrete redirect (web) or another transport
+     * A pure query: the page is abstract, and mapping it to a concrete redirect (web) or another transport
      * happens at the API boundary.
      */
     suspend fun nextPageOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStepPage?

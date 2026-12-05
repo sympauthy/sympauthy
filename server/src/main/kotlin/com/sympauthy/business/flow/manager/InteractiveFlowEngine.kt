@@ -20,7 +20,7 @@ import jakarta.inject.Inject
 import jakarta.inject.Singleton
 
 /**
- * Advances the steps of an [InteractiveFlowSession] to the single abstract step the end-user must go
+ * Advances the steps of an [InteractiveFlowSession] to the single abstract page the end-user must go
  * through next.
  *
  * It is the only thing that mutates the session — inserting, completing and failing steps — while each
@@ -43,8 +43,8 @@ open class InteractiveFlowEngine(
      *
      * **[InteractiveFlowStepPage.Complete] is answered to the call that completes the session**, and that call is
      * the one handing the end-user back. A session that was already completed when passed here is a later
-     * request on it, and the flow it runs decides what it gets: handed back again, or
-     * [InteractiveFlowStepPage.AlreadyCompleted] where that flow
+     * request on it, and the type it runs decides what it gets: handed back again, or
+     * [InteractiveFlowStepPage.AlreadyCompleted] where that type
      * [hands off once][InteractiveFlowTypeHandler.handsOffOnce]. So a caller asks here once per request,
      * after the work that may have moved the flow forward, and maps that answer.
      *
@@ -83,7 +83,7 @@ open class InteractiveFlowEngine(
     }
 
     private suspend fun advanceOnGoing(session: OnGoingInteractiveFlowSession): InteractiveFlowStepResult {
-        // Walk the steps in order; the first one that still needs a step yields it. `steps` is re-read
+        // Walk the steps in order; the first one that still needs its page yields it. `steps` is re-read
         // every iteration so follow-up steps inserted while resolving are visited too.
         var current = session
         var index = 0
@@ -98,11 +98,11 @@ open class InteractiveFlowEngine(
     }
 
     /**
-     * Ask the handler of [step] for the step it still needs in [session], or, once it needs none, mark it
+     * Ask the handler of [step] for the page it still needs in [session], or, once it needs none, mark it
      * complete and insert the follow-up steps it declares right after it.
      *
      * Completion is recorded one step at a time as the engine hands off, even when a later step still yields
-     * a step and the session as a whole is not yet complete.
+     * a page and the session as a whole is not yet complete.
      */
     private suspend fun resolve(
         session: OnGoingInteractiveFlowSession,
@@ -119,7 +119,7 @@ open class InteractiveFlowEngine(
     }
 
     /**
-     * What resolving a step came to: the [Step] it still needs, or the session it [Resolved] into.
+     * What resolving a step came to: the [Page] it still needs, or the session it [Resolved] into.
      */
     private sealed interface StepResolution {
         class Page(val page: InteractiveFlowStepPage) : StepResolution
@@ -152,11 +152,11 @@ open class InteractiveFlowEngine(
 
     /**
      * Every step has resolved and been marked complete: prepare each step's terminal effect, then the
-     * flow's, then commit the completion, or fail the session on a terminal effect that refused it.
+     * type's, then commit the completion, or fail the session on a terminal effect that refused it.
      *
      * The effects are prepared before the completion transaction opens, for the reason
      * `docs/design/interactive-flow.md` gives, so a refusal comes before anything is written and the session
-     * is failed in a transaction of its own. The flow's comes last, both prepared and applied, so what completing
+     * is failed in a transaction of its own. The type's comes last, both prepared and applied, so what completing
      * does for whoever started the session is decided and written over every step's writes.
      */
     private suspend fun complete(session: OnGoingInteractiveFlowSession): InteractiveFlowStepResult {
@@ -185,7 +185,7 @@ open class InteractiveFlowEngine(
 
     /**
      * Promote whatever the session signed up, transition it to completed, and apply each of the [effects]
-     * prepared for its steps and its flow in order — all in one transaction.
+     * prepared for its steps and its type in order — all in one transaction.
      *
      * The transaction is what makes "the account exists" and "the flow succeeded" the same fact. Without it,
      * a process dying between the two leaves rows owned by an account that will never be promoted — and the

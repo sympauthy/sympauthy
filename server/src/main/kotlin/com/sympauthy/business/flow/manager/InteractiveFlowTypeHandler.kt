@@ -11,7 +11,7 @@ import com.sympauthy.business.flow.model.PreparedTerminalEffect
  * Owns what a single [flowType] does for whoever started a session running it: what completing does for them, and
  * whether the session hands the end-user back more than once.
  *
- * There is one implementation per [InteractiveFlowType]; the one responsible for a flow is resolved via
+ * There is one implementation per [InteractiveFlowType]; the one responsible for a type is resolved via
  * [InteractiveFlowHandlerRegistry]. What the end-user goes through on the way is the session's steps', each
  * owned by an [InteractiveFlowStepHandler].
  *
@@ -33,13 +33,13 @@ interface InteractiveFlowTypeHandler {
      * transaction: this is where the effect does whatever I/O deciding it takes, and it writes nothing. The engine
      * applies a [PreparedTerminalEffect.Apply] inside the completion transaction after every step's writes.
      * [PreparedTerminalEffect.Fail] fails the session instead, before that transaction opens. The default is
-     * [PreparedTerminalEffect.None], for a flow whose completion does nothing beyond its steps' writes.
+     * [PreparedTerminalEffect.None], for a type whose completion does nothing beyond its steps' writes.
      */
     suspend fun prepareTerminalEffect(session: OnGoingInteractiveFlowSession): PreparedTerminalEffect =
         PreparedTerminalEffect.None
 
     /**
-     * Whether a session running this flow hands the end-user back only once, to the request that completed it.
+     * Whether a session running this type hands the end-user back only once, to the request that completed it.
      *
      * Where it does, a later request on the completed session — a reload, a second tab, the loser of a double
      * submit — is answered [InteractiveFlowStepPage.AlreadyCompleted] rather than handed back again. The default
@@ -49,7 +49,7 @@ interface InteractiveFlowTypeHandler {
         get() = false
 
     /**
-     * What this flow has to say about where [session] stands that none of its steps says, for an operator reading
+     * What this type has to say about where [session] stands that none of its steps says, for an operator reading
      * the session on the admin API — such as what an authorization request asked for. Each entry is a code and the
      * value behind it, in the order the operator reads them; the interface rendering them owns the label. A flow
      * holding nothing of its own answers an empty list.

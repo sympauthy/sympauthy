@@ -1,0 +1,67 @@
+package com.sympauthy.business.flow.step.claimsvalidation.manager
+
+import com.sympauthy.business.exception.BusinessException
+import com.sympauthy.business.exception.internalBusinessExceptionOf
+import com.sympauthy.business.flow.manager.InteractiveFlowStepHandler
+import com.sympauthy.business.flow.model.DebugInformation
+import com.sympauthy.business.flow.model.InteractiveFlowSession
+import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.model.InteractiveFlowStepPage
+import com.sympauthy.business.flow.model.InteractiveFlowType
+import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
+import com.sympauthy.business.validationcode.model.ValidationCodeMedia
+import com.sympauthy.platform.util.wireName
+import jakarta.inject.Inject
+import jakarta.inject.Singleton
+
+/**
+ * [InteractiveFlowStepHandler] for [InteractiveFlowStep.CLAIMS_VALIDATION]: the end-user validates, on the claim
+ * validation page, the claims of the account that hold a value and wait to be validated, one media at a time.
+ *
+ * Which media are left is [InteractiveAuthFlowSessionClaimValidationManager.listMediaToValidate]'s, and the codes are
+ * sent and checked by the page through the same manager, only once the account has passed its second factor.
+ */
+@Singleton
+class ClaimsValidationInteractiveFlowStepHandler(
+    @Inject private val oauth2Manager: InteractiveFlowSessionOAuth2Manager,
+    @Inject private val claimValidationManager: InteractiveAuthFlowSessionClaimValidationManager,
+) : InteractiveFlowStepHandler {
+
+    override val step = InteractiveFlowStep.CLAIMS_VALIDATION
+
+    /**
+     * The claim validation page for the first media a claim waits to be validated by.
+     *
+     * Throws the internal `flow.claims.missing_user` for a session holding no account, for the reason
+     * [com.sympauthy.business.flow.step.claims.manager.ClaimsInteractiveFlowStepHandler] gives.
+     */
+    override suspend fun nextPageOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStepPage? {
+        val userId = session.userId ?: throw internalBusinessExceptionOf("flow.claims.missing_user")
+        val media = claimValidationManager.listMediaToValidate(userId, oauth2Manager.fetchOAuth2(session))
+        return media.firstOrNull()?.let { InteractiveFlowStepPage.ValidateClaims(it) }
+    }
+
+    /**
+     * The media a claim waits to be validated by. A claim is named only through its medium, so neither it nor the
+     * value it holds reaches here.
+     *
+     * A session holding no account, a session that is no longer running, and a session whose authorization cannot
+     * be read back, or whose client the configuration no longer declares, answer with the code unset.
+     */
+    override suspend fun debugInformation(session: InteractiveFlowSession): List<DebugInformation> {
+        val media = (session as? OnGoingInteractiveFlowSession)?.let { listMediaToValidateOrNull(it) }
+        return listOf(DebugInformation.TextList("validation_media", media?.map { it.wireName }))
+    }
+
+    private suspend fun listMediaToValidateOrNull(session: OnGoingInteractiveFlowSession): List<ValidationCodeMedia>? {
+        val userId = session.userId ?: return null
+        if (session.flowType != InteractiveFlowType.OAUTH2_AUTHORIZE) return null
+        return try {
+            val oauth2 = oauth2Manager.fetchOAuth2OrNull(session) ?: return null
+            claimValidationManager.listMediaToValidate(userId, oauth2)
+        } catch (_: BusinessException) {
+            null
+        }
+    }
+}

@@ -11,6 +11,7 @@ import com.sympauthy.business.mfa.model.MfaMethodType
 import com.sympauthy.business.user.model.User
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
+import java.util.UUID
 
 /**
  * Manager owning the MFA **challenge** step. It routes the challenge method-selection step: auto-redirect
@@ -32,8 +33,7 @@ class InteractiveFlowSessionMfaChallengeManager(
     suspend fun getChallengeRoutingResult(
         user: User
     ): MfaRoutingResult {
-        val enrollments = totpManager.findConfirmedEnrollments(user.id)
-        return if (enrollments.size > 1) {
+        return if (isChoiceOffered(user.id)) {
             MfaMethodSelection(
                 methods = listOf(
                     AvailableMfaMethod(type = MfaMethodType.TOTP, page = InteractiveFlowStepPage.MfaTotpChallenge)
@@ -43,5 +43,13 @@ class InteractiveFlowSessionMfaChallengeManager(
         } else {
             MfaAutoRedirect(InteractiveFlowStepPage.MfaTotpChallenge)
         }
+    }
+
+    /**
+     * Whether the account [userId] is offered a choice of methods to answer a challenge with: it has enrolled more
+     * than one.
+     */
+    suspend fun isChoiceOffered(userId: UUID): Boolean {
+        return totpManager.findConfirmedEnrollments(userId).size > 1
     }
 }

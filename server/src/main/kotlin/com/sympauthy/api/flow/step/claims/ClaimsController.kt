@@ -13,11 +13,8 @@ import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
-import com.sympauthy.business.claim.manager.ConsentAwareClaimManager
 import com.sympauthy.business.claim.manager.ConsentAwareCollectedClaimManager
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
-import com.sympauthy.business.flow.mfa.manager.InteractiveFlowSessionMfaManager
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
+import com.sympauthy.business.flow.step.claims.manager.InteractiveFlowSessionClaimsManager
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import com.sympauthy.business.securitycontext.model.ObservedRequest
 import com.sympauthy.platform.util.orDefault
@@ -38,11 +35,8 @@ import jakarta.inject.Inject
 @Secured(HAS_STATE)
 @Controller("$FLOW_SURFACE/claims")
 class ClaimsController(
-    @Inject private val consentAwareClaimManager: ConsentAwareClaimManager,
+    @Inject private val claimsManager: InteractiveFlowSessionClaimsManager,
     @Inject private val consentAwareCollectedClaimManager: ConsentAwareCollectedClaimManager,
-    @Inject private val oauth2Manager: InteractiveFlowSessionOAuth2Manager,
-    @Inject private val interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager,
-    @Inject private val mfaManager: InteractiveFlowSessionMfaManager,
     @Inject private val providerClaimsManager: ProviderClaimsManager,
     @Inject private val claimsMapper: ClaimsResourceMapper,
     @Inject private val pageUriMapper: InteractiveFlowStepPageUriMapper,
@@ -78,16 +72,11 @@ class ClaimsController(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
             run = { session, _ ->
-                // The step shows the values the user holds, so nothing of it is served before the second factor that
-                // user calls for is passed.
-                if (mfaManager.isMfaPending(session)) return@fetchOnGoingSessionThenRunAndRedirect null
-                val collectableClaims = consentAwareClaimManager.listClaimsCollectedInFlowBySession(session)
+                val collectableClaims = claimsManager.listCollectableClaims(session)
                 if (collectableClaims.isEmpty()) {
                     null
                 } else {
-                    val invitationClaims = interactiveAuthFlowSessionManager.listInvitationClaims(
-                        session, oauth2Manager.fetchOAuth2(session), collectableClaims
-                    )
+                    val invitationClaims = claimsManager.listInvitationClaims(session, collectableClaims)
                     val collectedClaims = consentAwareCollectedClaimManager.findBySession(session)
                     val providerUserInfoList = session.userId?.let {
                         providerClaimsManager.findByUserId(it)
@@ -143,22 +132,17 @@ class ClaimsController(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
             update = { session, _, user ->
-                // The second factor is what proves the end-user may change the claims of the user they signed in
-                // as, so nothing is written before it is passed.
-                if (mfaManager.isMfaPending(session)) return@fetchOnGoingSessionWithUserThenUpdateAndRedirect session
-                val oauth2 = oauth2Manager.fetchOAuth2(session)
-                val invitationClaims = interactiveAuthFlowSessionManager.listInvitationClaims(
-                    session, oauth2, consentAwareClaimManager.listClaimsCollectedInFlowBySession(session)
+                val invitationClaims = claimsManager.listInvitationClaims(
+                    session, claimsManager.listCollectableClaims(session)
                 )
-                consentAwareCollectedClaimManager.updateInFlow(
+                claimsManager.updateClaims(
+                    session = session,
                     user = user,
-                    client = oauth2Manager.getClient(oauth2),
                     updates = collectedClaimUpdateMapper.toUpdates(
                         values = inputResource.claims,
                         lockedClaims = invitationClaims.lockedClaims,
                         proposedClaims = invitationClaims.proposedClaims
-                    ),
-                    consentedScopes = oauth2.consentedScopes ?: emptyList()
+                    )
                 )
                 session
             },

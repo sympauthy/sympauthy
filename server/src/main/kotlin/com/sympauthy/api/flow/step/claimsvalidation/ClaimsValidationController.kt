@@ -15,7 +15,6 @@ import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.flow.step.claimsvalidation.manager.InteractiveAuthFlowSessionClaimValidationManager
-import com.sympauthy.business.flow.mfa.manager.InteractiveFlowSessionMfaManager
 import com.sympauthy.business.securitycontext.model.ObservedRequest
 import com.sympauthy.business.validationcode.manager.ValidationCodeManager
 import com.sympauthy.business.validationcode.model.ValidationCodeMedia
@@ -41,7 +40,6 @@ import jakarta.inject.Inject
 @Controller("$FLOW_SURFACE/claims/validation")
 class ClaimsValidationController(
     @Inject private val claimValidationManager: InteractiveAuthFlowSessionClaimValidationManager,
-    @Inject private val mfaManager: InteractiveFlowSessionMfaManager,
     @Inject private val validationCodeManager: ValidationCodeManager,
     @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil,
     @Inject private val resourceMapper: ClaimsValidationFlowResultResourceMapper,
@@ -84,9 +82,6 @@ class ClaimsValidationController(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
             run = { session, _, user ->
-                // A code is sent to a value the user holds, so none is before the second factor that user calls for
-                // is passed.
-                if (mfaManager.isMfaPending(session)) return@fetchOnGoingSessionWithUserThenRunAndRedirect null
                 claimValidationManager.getOrSendValidationCode(
                     session = session,
                     user = user,
@@ -144,7 +139,6 @@ class ClaimsValidationController(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
             update = { session, _, user ->
-                if (mfaManager.isMfaPending(session)) return@fetchOnGoingSessionWithUserThenUpdateAndRedirect session
                 claimValidationManager.validateClaimsByCode(
                     session = session,
                     user = user,
@@ -191,13 +185,6 @@ class ClaimsValidationController(
             observedRequest = observedRequest,
             run = { session, _, user ->
                 val media = toMedia(inputResource.media)
-                if (mfaManager.isMfaPending(session)) {
-                    return@fetchOnGoingSessionWithUserThenRun resourceMapper.toResendResultResource(
-                        media = media,
-                        resent = false,
-                        newValidationCode = null,
-                    )
-                }
 
                 val result = claimValidationManager.resendValidationCode(
                     session = session,

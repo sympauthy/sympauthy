@@ -28,9 +28,9 @@ sealed class InteractiveFlowSession(
     val steps: List<InteractiveFlowStep>,
 
     /**
-     * The flow this session runs, which owns its terminal handoff.
+     * The type of flow this session runs, which owns its terminal handoff.
      *
-     * Set once when the session is created — the starter names the flow it creates the session for — and
+     * Set once when the session is created — the starter names the type it creates the session for — and
      * never updated; see `docs/design/interactive-flow.md`.
      */
     val flowType: InteractiveFlowType,
@@ -125,7 +125,7 @@ class OnGoingInteractiveFlowSession(
     /**
      * The steps of this session that have already been completed.
      *
-     * A session's steps are completed one at a time (each step's handler completes its own purpose as
+     * A session's steps are completed one at a time (each step's handler completes its own step as
      * the engine hands off); the session as a whole completes only once this covers every entry of [steps].
      */
     val completedSteps: List<InteractiveFlowStep> = emptyList(),

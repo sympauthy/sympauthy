@@ -84,7 +84,8 @@ open class InteractiveFlowSessionOAuth2Manager(
             // An invitation is what sends the end-user to sign up rather than sign in.
             steps = listOf(
                 if (invitationId != null) InteractiveFlowStep.SIGN_UP else InteractiveFlowStep.SIGN_IN,
-                InteractiveFlowStep.CLAIMS
+                InteractiveFlowStep.CLAIMS,
+                InteractiveFlowStep.CLAIMS_VALIDATION
             ),
             initiatingClientId = client?.id,
             uiLocales = uiLocales,

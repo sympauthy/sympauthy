@@ -8,7 +8,9 @@ import com.sympauthy.business.claim.model.CollectedClaim
 import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.flow.model.InteractiveFlowSession
+import com.sympauthy.business.flow.mfa.manager.InteractiveFlowSessionMfaManager
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionOAuth2
 import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.user.model.User
 import com.sympauthy.business.validationcode.manager.ValidationCodeManager
@@ -21,9 +23,15 @@ import com.sympauthy.exception.toOutcome
 import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
+import java.util.UUID
 
 /**
- * Component in charge of validating the claim collected during an interactive auth flow.
+ * Manager of the claim validation step: the codes sent to validate the claims collected during an interactive auth
+ * flow, and the codes the end-user types back on the claim validation page.
+ *
+ * **It acts on nothing while the session's second factor is still to be passed.** A code goes to a value the account
+ * holds, so a person holding an account's password, and not its second factor, neither has one sent to it nor
+ * validates one; see `docs/design/interactive-flow.md`.
  */
 @Singleton
 class InteractiveAuthFlowSessionClaimValidationManager(
@@ -33,6 +41,7 @@ class InteractiveAuthFlowSessionClaimValidationManager(
     @Inject private val oauth2Manager: InteractiveFlowSessionOAuth2Manager,
     @Inject private val validationCodeManager: ValidationCodeManager,
     @Inject private val authenticationMetrics: AuthenticationMetrics,
+    @Inject private val mfaManager: InteractiveFlowSessionMfaManager,
 ) {
 
     /**
@@ -79,6 +88,29 @@ class InteractiveAuthFlowSessionClaimValidationManager(
     }
 
     /**
+     * Return the media a claim of the account [userId] holding a value waits to be validated by, in the flow the
+     * client [oauth2] names started, as [getReasonsToSendValidationCode] answers them, each once. None once nothing is
+     * left to validate.
+     *
+     * The claims are read through [ConsentAwareCollectedClaimManager.findByUserIdAndCollectedInFlow], the same read the
+     * claims step's missing claims are drawn from, so the two steps answer from one list.
+     */
+    internal suspend fun listMediaToValidate(
+        userId: UUID,
+        oauth2: InteractiveFlowSessionOAuth2
+    ): List<ValidationCodeMedia> {
+        val client = oauth2Manager.getClient(oauth2)
+        val collectedClaims = consentAwareCollectedClaimManager.findByUserIdAndCollectedInFlow(
+            userId = userId,
+            client = client,
+            consentedScopes = oauth2.consentedScopes ?: emptyList()
+        )
+        return getReasonsToSendValidationCode(client.audience, collectedClaims)
+            .map(ValidationCodeReason::media)
+            .distinct()
+    }
+
+    /**
      * Return the list of reason why the authorization server must send validation code to the user.
      *
      * The list may contain [ValidationCodeReason] which this authorization server is not able to send a validation code
@@ -118,6 +150,7 @@ class InteractiveAuthFlowSessionClaimValidationManager(
      * Send a [ValidationCode] to the [user] using the provided [media] if necessary.
      *
      * This method will:
+     * - If the session's second factor is still to be passed, then this method sends nothing and returns null.
      * - If there is no claim that requires a validation, then this method returns null.
      * - If a [ValidationCode] has been previously sent to the value the claim holds, then this method does not send
      * a new code and return the latest generated [ValidationCode] (even if it is expired).
@@ -139,6 +172,7 @@ class InteractiveAuthFlowSessionClaimValidationManager(
         user: User,
         media: ValidationCodeMedia
     ): ValidationCode? {
+        if (mfaManager.isMfaPending(session)) return null
         val oauth2 = oauth2Manager.fetchOAuth2(session)
         val client = oauth2Manager.getClient(oauth2)
         val audience = client.audience
@@ -195,12 +229,15 @@ class InteractiveAuthFlowSessionClaimValidationManager(
      * value cleared between the send and the resend reaches
      * [ValidationCodeMediaSender][com.sympauthy.business.validationcode.manager.ValidationCodeMediaSender]
      * with no address on it.
+     *
+     * Nothing is resent, and no code answered, while the session's second factor is still to be passed.
      */
     suspend fun resendValidationCode(
         session: OnGoingInteractiveFlowSession,
         user: User,
         media: ValidationCodeMedia
     ): ResendResult {
+        if (mfaManager.isMfaPending(session)) return ResendResult(resent = false, validationCode = null)
         val existingCode = validationCodeManager.findLatestCodeSentByMediaDuringSession(
             session = session,
             media = media,
@@ -241,7 +278,26 @@ class InteractiveAuthFlowSessionClaimValidationManager(
         )
     }
 
+    /**
+     * Validate the claims of [user] a code sent through [media] during [session] was sent for, with the [code] the
+     * end-user typed.
+     *
+     * Throws the recoverable `flow.claim_validation.invalid_code` where [code] matches no code sent through [media]
+     * during [session], or one sent to a value the claim no longer holds, and `flow.claim_validation.expired_code`
+     * where it matches one that has expired. Nothing is checked, nor validated, while the session's second factor is
+     * still to be passed: that is no attempt.
+     */
     suspend fun validateClaimsByCode(
+        session: OnGoingInteractiveFlowSession,
+        user: User,
+        media: ValidationCodeMedia,
+        code: String
+    ) {
+        if (mfaManager.isMfaPending(session)) return
+        checkCode(session, user, media, code)
+    }
+
+    private suspend fun checkCode(
         session: OnGoingInteractiveFlowSession,
         user: User,
         media: ValidationCodeMedia,

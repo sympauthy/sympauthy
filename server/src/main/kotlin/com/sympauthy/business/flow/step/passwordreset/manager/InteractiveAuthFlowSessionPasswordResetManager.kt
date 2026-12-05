@@ -1,40 +1,32 @@
 package com.sympauthy.business.flow.step.passwordreset.manager
 
-import com.sympauthy.business.flow.step.signin.manager.InteractiveAuthFlowSessionPasswordManager
+import com.sympauthy.business.flow.step.signin.manager.InteractiveFlowSessionSignInManager
 import com.sympauthy.business.claim.manager.CollectedClaimManager
 import com.sympauthy.business.claim.model.OpenIdConnectClaimId
 import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
-import com.sympauthy.business.flow.manager.recordAttemptOfDeclaredKind
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowStep
-import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.step.passwordreset.model.InteractiveFlowSessionPasswordReset
+import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.acceptsAnyUser
 import com.sympauthy.business.flow.model.establishingStepOrNull
-import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveFlowSessionOAuth2Manager
 import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.password.manager.PasswordResetMessageSender
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import com.sympauthy.business.provider.manager.ProviderManager
 import com.sympauthy.business.provider.model.EnabledProvider
-import com.sympauthy.business.securitycontext.manager.UserSecurityContextManager
-import com.sympauthy.business.securitycontext.model.ObservedRequest
 import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.business.user.model.User
 import com.sympauthy.business.user.model.UserStatus
 import com.sympauthy.business.validationcode.manager.ValidationCodeGenerator
-import com.sympauthy.business.validationcode.manager.ValidationCodeManager
 import com.sympauthy.business.validationcode.model.ValidationCode
 import com.sympauthy.business.validationcode.model.ValidationCodeMedia
 import com.sympauthy.business.validationcode.model.ValidationCodeReason
 import com.sympauthy.config.model.AdvancedConfig
 import com.sympauthy.config.model.orThrow
-import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics
-import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics.Companion.PASSWORD
-import com.sympauthy.platform.monitoring.telemetry.manager.AuthenticationMetrics.Companion.RESET
 import com.sympauthy.platform.util.min
 import io.micronaut.transaction.annotation.Transactional
 import jakarta.inject.Inject
@@ -43,21 +35,19 @@ import java.time.LocalDateTime
 import java.util.*
 
 /**
- * Manager in charge of an end-user resetting, from the sign-in step of an interactive auth flow, a password they
- * forgot: asking for a code, proving the account with it, and choosing the new password.
+ * Manager of the password reset step: an end-user asking, from the sign-in page of an interactive auth flow, to reset
+ * a password they forgot, and asking again for the code it sent. Proving the account with the code and choosing the
+ * new password are the steps after it, [InteractiveFlowStep.PASSWORD_RESET_VALIDATION] and
+ * [InteractiveFlowStep.PASSWORD_RESET_CHOICE].
  *
  * **Every identifier is answered alike**, whatever account holds it, if any; only what reaches an inbox differs,
  * as [prepareResetMail] decides. Why is `docs/design/passwords.md`.
- *
- * The new password is held on the session's reset record until the session completes, which is when
- * [com.sympauthy.business.flow.step.passwordreset.manager.PasswordResetInteractiveFlowStepHandler] applies it.
  */
 @Singleton
 open class InteractiveAuthFlowSessionPasswordResetManager(
     @Inject private val sessionManager: InteractiveFlowSessionManager,
-    @Inject private val oauth2Manager: InteractiveFlowSessionOAuth2Manager,
     @Inject private val passwordResetManager: InteractiveFlowSessionPasswordResetManager,
-    @Inject private val passwordFlowManager: InteractiveAuthFlowSessionPasswordManager,
+    @Inject private val signInManager: InteractiveFlowSessionSignInManager,
     @Inject private val passwordManager: PasswordManager,
     @Inject private val messageSender: PasswordResetMessageSender,
     @Inject private val collectedClaimManager: CollectedClaimManager,
@@ -65,10 +55,7 @@ open class InteractiveAuthFlowSessionPasswordResetManager(
     @Inject private val providerClaimsManager: ProviderClaimsManager,
     @Inject private val providerManager: ProviderManager,
     @Inject private val validationCodeGenerator: ValidationCodeGenerator,
-    @Inject private val validationCodeManager: ValidationCodeManager,
-    @Inject private val userSecurityContextManager: UserSecurityContextManager,
-    @Inject private val uncheckedAdvancedConfig: AdvancedConfig,
-    @Inject private val authenticationMetrics: AuthenticationMetrics
+    @Inject private val uncheckedAdvancedConfig: AdvancedConfig
 ) {
 
     /**
@@ -76,7 +63,7 @@ open class InteractiveAuthFlowSessionPasswordResetManager(
      * sign in with a password at all.
      */
     fun isOffered(flow: InteractiveFlow): Boolean =
-        flow.resetPassword != null && messageSender.enabled && passwordFlowManager.signInEnabled
+        flow.resetPassword != null && messageSender.enabled && signInManager.signInEnabled
 
     /**
      * Throws the internal `flow.password.reset.disabled` unless [flow] [offers][isOffered] a reset: a reset step
@@ -90,8 +77,9 @@ open class InteractiveAuthFlowSessionPasswordResetManager(
 
     /**
      * Start resetting, in [session] of [flow], the password of whichever account holds [login], and return the
-     * session with the [InteractiveFlowStep.PASSWORD_RESET] gate in front of the step the sign-in step is
-     * serving — the one the session carries to establish its account.
+     * session with the reset's steps — [InteractiveFlowStep.PASSWORD_RESET], which this settles, then
+     * [InteractiveFlowStep.PASSWORD_RESET_VALIDATION] and [InteractiveFlowStep.PASSWORD_RESET_CHOICE] — in front of
+     * the step the sign-in page is serving, the one the session carries to establish its account.
      *
      * A code goes to the proven email address of that account where it is enabled and holds a password. Asked
      * again, for another identifier or the same one, the reset starts over: a code sent before proves only the
@@ -145,9 +133,9 @@ open class InteractiveAuthFlowSessionPasswordResetManager(
         val gated = if (InteractiveFlowStep.PASSWORD_RESET in session.steps) {
             session
         } else {
-            sessionManager.insertStepBefore(
+            sessionManager.insertStepsBefore(
                 session = session,
-                step = InteractiveFlowStep.PASSWORD_RESET,
+                steps = RESET_STEPS,
                 beforeStep = establishingStep
             )
         }
@@ -234,119 +222,6 @@ open class InteractiveAuthFlowSessionPasswordResetManager(
     }
 
     /**
-     * Prove, with the [code] the end-user typed, the account the reset of [session] sent a code to, and return the
-     * session that account now signs in.
-     *
-     * The code proves the account as a password sign-in does: the session's user is established, the place the
-     * request came from, [observedRequest], is marked as one a credential was proven at, and the moment is the
-     * authorization's authentication date. No password is tied to it yet; the new one is, once it is written.
-     *
-     * Recorded as an attempt of `kind` `reset`, unless it reached a session where proving the account no longer
-     * applies, which authenticates nobody.
-     *
-     * Throws the recoverable `flow.password.reset.invalid_code` where [code] matches no code sent to that account
-     * in [session], matches one that has expired, or where no code was sent at all — the identifier typed being
-     * one no account holds, or one whose account may not be reset — so that the code page answers no more than
-     * the page before it. Throws the internal `flow.password.reset.disabled` where [flow] offers no reset.
-     */
-    suspend fun validateCode(
-        session: OnGoingInteractiveFlowSession,
-        flow: InteractiveFlow,
-        code: String?,
-        observedRequest: ObservedRequest
-    ): InteractiveFlowSession = authenticationMetrics.recordAttemptOfDeclaredKind(
-        PASSWORD, null, RESET
-    ) { declareKind ->
-        checkOffered(flow)
-        val passwordReset = passwordResetManager.fetchPasswordResetOrNull(session)
-        if (passwordReset == null || !session.acceptsAnyUser) {
-            declareKind(null)
-            return@recordAttemptOfDeclaredKind session
-        }
-
-        val user = findProvenUserOrNull(session, passwordReset, code) ?: throw recoverableBusinessExceptionOf(
-            detailsId = "flow.password.reset.invalid_code",
-            descriptionId = "description.flow.password.reset.invalid_code"
-        )
-
-        // Stamped before the flow advances, as a password sign-in stamps it: completing the flow folds it. Outside
-        // the transaction below, since the stamp fails quietly and a failed statement aborts a transaction on
-        // PostgreSQL.
-        userSecurityContextManager.markProven(session.id, observedRequest)
-        signInProvenAccount(session, passwordReset, user)
-    }
-
-    /**
-     * Sign the account [user] that a code proved into [session], dating the authentication now, and record the code
-     * of [passwordReset] proven.
-     *
-     * The sign-in and the proven code are written all or none: a session signed in with no code recorded proven
-     * would resolve the reset with no new password, and carry on signed in by the code alone.
-     */
-    @Transactional
-    internal open suspend fun signInProvenAccount(
-        session: OnGoingInteractiveFlowSession,
-        passwordReset: InteractiveFlowSessionPasswordReset,
-        user: User
-    ): OnGoingInteractiveFlowSession {
-        val authenticated = sessionManager.setAuthenticatedUserId(session, user.id)
-        oauth2Manager.setAuthenticationDate(authenticated, passwordId = null)
-        passwordResetManager.markCodeProven(authenticated, passwordReset)
-        // A code proves the account once: one typed again would prove nothing a second session could use.
-        validationCodeManager.revokeValidationCodes(findResetCodes(session, user.id))
-        return authenticated
-    }
-
-    /**
-     * Return the account [passwordReset] sent a code to where [code] is one of the codes it was sent in [session]
-     * and has not expired, and where the account may still be reset. Otherwise, return null.
-     */
-    private suspend fun findProvenUserOrNull(
-        session: OnGoingInteractiveFlowSession,
-        passwordReset: InteractiveFlowSessionPasswordReset,
-        code: String?
-    ): User? {
-        val userId = passwordReset.userId ?: return null
-        if (code.isNullOrBlank()) return null
-        val matching = findResetCodes(session, userId).firstOrNull { it.code == code } ?: return null
-        if (matching.expired) return null
-        return userManager.findByIdOrNull(userId)?.takeIf { it.status == UserStatus.ENABLED }
-    }
-
-    private suspend fun findResetCodes(session: InteractiveFlowSession, userId: UUID) =
-        validationCodeManager.findCodeForReasonsDuringSession(
-            session = session,
-            reasons = listOf(ValidationCodeReason.RESET_PASSWORD),
-            includesExpired = true
-        ).filter { it.userId == userId }
-
-    /**
-     * Record the [password] the end-user chose for the account a code proved in [session], and return the session.
-     * The account keeps signing in with its own until the session completes.
-     *
-     * Throws the recoverable `flow.password.reset.missing_password` where [password] is blank, whatever
-     * [PasswordManager.hashPassword] refuses it with otherwise, and the internal `flow.password.reset.disabled`
-     * where [flow] offers no reset. A session whose reset has no code proven yet is answered unchanged: choosing a
-     * password does not apply there.
-     */
-    suspend fun choosePassword(
-        session: OnGoingInteractiveFlowSession,
-        flow: InteractiveFlow,
-        password: String?
-    ): InteractiveFlowSession {
-        checkOffered(flow)
-        val passwordReset = passwordResetManager.fetchPasswordResetOrNull(session)
-        if (passwordReset?.codeProvenDate == null || passwordReset.userId != session.userId) return session
-        val hashedPassword = passwordManager.hashPassword(
-            password,
-            missingDetailsId = "flow.password.reset.missing_password",
-            missingDescriptionId = "description.flow.password.reset.missing_password"
-        )
-        passwordResetManager.markPasswordChosen(session, passwordReset, hashedPassword)
-        return session
-    }
-
-    /**
      * Return what a reset of [login] in [session] calls for, generating the code where it is one, without sending
      * anything.
      *
@@ -429,4 +304,15 @@ open class InteractiveAuthFlowSessionPasswordResetManager(
          */
         val passwordReset: InteractiveFlowSessionPasswordReset?
     )
+
+    companion object {
+        /**
+         * The steps asking for a reset puts in front of the sign-in or the sign-up, in the order they run.
+         */
+        val RESET_STEPS = listOf(
+            InteractiveFlowStep.PASSWORD_RESET,
+            InteractiveFlowStep.PASSWORD_RESET_VALIDATION,
+            InteractiveFlowStep.PASSWORD_RESET_CHOICE
+        )
+    }
 }

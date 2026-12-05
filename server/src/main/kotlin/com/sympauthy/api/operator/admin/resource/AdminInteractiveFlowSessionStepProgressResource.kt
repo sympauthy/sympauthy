@@ -13,8 +13,9 @@ data class AdminInteractiveFlowSessionStepProgressResource(
     @get:Schema(
         description = "The step.",
         allowableValues = [
-            "confirm", "sign_in", "sign_up", "claims", "mfa_enrollment", "mfa_challenge", "reauthentication",
-            "link_provider", "password_reset"
+            "confirm", "sign_in", "sign_up", "claims", "claims_validation", "mfa_enrollment", "totp_enrollment",
+            "mfa_challenge", "totp_challenge", "reauthentication", "link_provider", "password_reset",
+            "password_reset_validation", "password_reset_choice"
         ]
     )
     @get:JsonProperty("step")
@@ -28,7 +29,7 @@ data class AdminInteractiveFlowSessionStepProgressResource(
     @get:JsonProperty("status")
     val status: String,
     @get:Schema(
-        description = "Values the session holds for the purpose, each named by a code, for debugging."
+        description = "Values the session holds for the step, each named by a code, for debugging."
     )
     @get:JsonProperty("debug")
     val debug: List<AdminInteractiveFlowSessionDebugInformationResource>

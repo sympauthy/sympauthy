@@ -17,7 +17,7 @@ import jakarta.inject.Singleton
  * settled once the session holds an account, however it came to hold it — an end-user signing in to an existing
  * account where the sign-in step serves the sign-up settles it too.
  *
- * What tells it from [SignInInteractiveFlowStepHandler] is the step it presents; the account a credential
+ * What tells it from [SignInInteractiveFlowStepHandler] is the page it presents; the account a credential
  * establishes is applied by [AccountEstablishingCredentialApplier] alike, and the second factor that account calls
  * for is its follow-up alike.
  */

@@ -37,7 +37,7 @@ import jakarta.inject.Singleton
 import java.net.URI
 
 /**
- * Web transport of the interactive flow: maps an abstract [InteractiveFlowStepPage] produced by the flow's step
+ * Web transport of the interactive flow: maps an abstract [InteractiveFlowStepPage] produced by a step's
  * handler to the concrete [URI] where the end-user must be redirected, using the flow's configured page
  * URIs ([InteractiveFlow]).
  *
@@ -95,6 +95,7 @@ class InteractiveFlowStepPageUriMapper(
                 "providerId" to page.providerId
             )
         )
+        InteractiveFlowStepPage.ResetPassword -> appendState(session, getResetPasswordPages(flow).resetPasswordUri)
         InteractiveFlowStepPage.ResetPasswordValidate -> appendState(session, getResetPasswordPages(flow).validateUri)
         InteractiveFlowStepPage.ResetPasswordChoose -> appendState(session, getResetPasswordPages(flow).chooseUri)
         InteractiveFlowStepPage.CollectClaims -> appendState(session, flow.collectClaimsUri)
@@ -177,7 +178,7 @@ class InteractiveFlowStepPageUriMapper(
     }
 
     /**
-     * Return the return URI of [handBack] for [session], carrying [FLOW_PARAMETER] set to the flow it runs,
+     * Return the return URI of [handBack] for [session], carrying [FLOW_PARAMETER] set to the type it runs,
      * [FLOW_ERROR_PARAMETER] set to [flowError] where it did not complete, and [RETURN_STATE_PARAMETER] set to the
      * `return_state` its start request carried where it carried one.
      */

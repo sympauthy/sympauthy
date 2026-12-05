@@ -3,6 +3,7 @@ package com.sympauthy.business.flow.step.totpchallenge.manager
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.model.InteractiveFlowSession
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.mfa.manager.TotpManager
 import com.sympauthy.business.user.model.User
@@ -28,7 +29,8 @@ class InteractiveFlowSessionTotpChallengeManager(
      * - the [code] does not match any of the user's confirmed TOTP enrollments.
      *
      * On success, records [com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession.mfaPassedDate]
-     * on the session and returns the updated session.
+     * on the session and returns the updated session. Where the end-user answered it from the challenge selection
+     * page, the [InteractiveFlowStep.TOTP_CHALLENGE] step is put right after that selection, which it settles.
      */
     suspend fun validateTotpChallenge(
         session: OnGoingInteractiveFlowSession,
@@ -41,6 +43,12 @@ class InteractiveFlowSessionTotpChallengeManager(
                 descriptionId = "description.flow.mfa.totp.challenge.invalid_code"
             )
         }
-        return@recordAttempt sessionManager.setMfaPassed(session)
+        return@recordAttempt sessionManager.setMfaPassed(
+            sessionManager.insertStepIfMissingAfter(
+                session,
+                InteractiveFlowStep.TOTP_CHALLENGE,
+                InteractiveFlowStep.MFA_CHALLENGE
+            )
+        )
     }
 }

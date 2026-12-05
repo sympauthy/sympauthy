@@ -5,14 +5,14 @@ import io.micronaut.serde.annotation.Serdeable
 import io.swagger.v3.oas.annotations.media.Schema
 
 @Schema(
-    description = "One value an interactive flow session holds for its flow or for one of its steps, for " +
+    description = "One value an interactive flow session holds for its type of flow or for one of its steps, for " +
             "debugging."
 )
 @Serdeable
 data class AdminInteractiveFlowSessionDebugInformationResource(
     @get:Schema(
-        description = "Code naming the value, unique within the flow or the step it describes. A code is " +
-                "never renamed, and a new one may appear in any release. The codes each flow answers with are:" +
+        description = "Code naming the value, unique within the type or the step it describes. A code is " +
+                "never renamed, and a new one may appear in any release. The codes each type answers with are:" +
                 "\n\n" +
                 "- `oauth2_authorize`: `client_id`, `redirect_uri`, `requested_scopes`, `consented_scopes`, " +
                 "`consented_at`, `consented_by`, `granted_scopes`, `granted_at`, `granted_by`, `invitation_id`, " +
@@ -21,13 +21,17 @@ data class AdminInteractiveFlowSessionDebugInformationResource(
                 "The codes each step answers with are:\n\n" +
                 "- `confirm`: `action`, `initiated_by`, `client_id`, `confirmed_at`.\n" +
                 "- `sign_in`, `sign_up`: none.\n" +
-                "- `claims`: `missing_claims`, `validation_media`.\n" +
+                "- `claims`: `missing_claims`.\n" +
+                "- `claims_validation`: `validation_media`.\n" +
                 "- `mfa_enrollment`: `enrolled_methods`, `mfa_passed_at`.\n" +
+                "- `totp_enrollment`: `mfa_passed_at`.\n" +
                 "- `mfa_challenge`: `mfa_passed_at`, `challengeable_methods`.\n" +
+                "- `totp_challenge`: `mfa_passed_at`.\n" +
                 "- `reauthentication`: `user_id`, `primary_credential_proven_at`.\n" +
                 "- `link_provider`: `target_provider_id`, `target_subject`, `authorizing_provider_id`.\n" +
-                "- `password_reset`: `code_sent_to_user_id`, `requested_at`, `code_proven_at`, " +
-                "`password_chosen_at`."
+                "- `password_reset`: `code_sent_to_user_id`, `requested_at`.\n" +
+                "- `password_reset_validation`: `code_proven_at`.\n" +
+                "- `password_reset_choice`: `password_chosen_at`."
     )
     @get:JsonProperty("code")
     val code: String,

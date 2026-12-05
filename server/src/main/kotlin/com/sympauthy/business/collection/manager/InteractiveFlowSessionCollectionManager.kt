@@ -160,7 +160,7 @@ class InteractiveFlowSessionCollectionManager(
      * ever ran.
      *
      * The flow and each step are described by the handler that owns them. Nothing catches around those calls: a
-     * handler that cannot describe a session is a bug to see rather than a flow or a step that quietly says
+     * handler that cannot describe a session is a bug to see rather than a type or a step that quietly says
      * nothing.
      */
     suspend fun findSessionOrNull(id: UUID): InteractiveFlowSessionDetail? {

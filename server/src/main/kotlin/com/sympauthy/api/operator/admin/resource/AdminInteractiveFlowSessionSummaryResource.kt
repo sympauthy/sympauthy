@@ -22,7 +22,7 @@ data class AdminInteractiveFlowSessionSummaryResource(
     @get:JsonProperty("status")
     val status: String,
     @get:Schema(
-        description = "Flow the interactive flow session runs, decided when it started, as the `flow_type` " +
+        description = "Type of flow the interactive flow session runs, decided when it started, as the `flow_type` " +
                 "criterion of this collection takes it.",
         allowableValues = ["oauth2_authorize", "mfa_enrollment", "link_provider"]
     )
@@ -33,8 +33,9 @@ data class AdminInteractiveFlowSessionSummaryResource(
                 "when the session completed, failed or was cancelled, when every step is completed, and when " +
                 "it cannot be determined.",
         allowableValues = [
-            "confirm", "sign_in", "sign_up", "claims", "mfa_enrollment", "mfa_challenge", "reauthentication",
-            "link_provider", "password_reset"
+            "confirm", "sign_in", "sign_up", "claims", "claims_validation", "mfa_enrollment", "totp_enrollment",
+            "mfa_challenge", "totp_challenge", "reauthentication", "link_provider", "password_reset",
+            "password_reset_validation", "password_reset_choice"
         ]
     )
     @get:JsonProperty("current_step")

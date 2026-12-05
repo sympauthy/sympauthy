@@ -30,7 +30,7 @@ import com.sympauthy.business.client.manager.ClientManager
 import com.sympauthy.business.client.manager.ClientRedirectUriManager
 import com.sympauthy.business.collection.manager.UserProviderCollectionManager
 import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
-import com.sympauthy.business.flow.step.linkprovider.manager.InteractiveFlowSessionLinkProviderManager
+import com.sympauthy.business.flow.type.linkprovider.manager.LinkProviderInteractiveFlowTypeManager
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import com.sympauthy.business.provider.manager.ProviderManager
@@ -64,7 +64,7 @@ class AdminUserProviderController(
     @Inject private val clientRedirectUriManager: ClientRedirectUriManager,
     @Inject private val clientManager: ClientManager,
     @Inject private val providerManager: ProviderManager,
-    @Inject private val linkProviderManager: InteractiveFlowSessionLinkProviderManager,
+    @Inject private val linkProviderManager: LinkProviderInteractiveFlowTypeManager,
     @Inject private val engine: InteractiveFlowEngine,
     @Inject private val pageUriMapper: InteractiveFlowStepPageUriMapper,
     @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil,

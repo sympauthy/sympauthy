@@ -18,7 +18,7 @@ import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.claim.manager.ClaimManager
 import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
-import com.sympauthy.business.flow.step.signin.manager.InteractiveAuthFlowSessionPasswordManager
+import com.sympauthy.business.flow.step.signup.manager.InteractiveFlowSessionSignUpManager
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
@@ -47,7 +47,7 @@ import java.util.Locale
 @Controller("$FLOW_SURFACE/sign-up")
 class SignUpController(
     @Inject private val claimManager: ClaimManager,
-    @Inject private val passwordFlowManager: InteractiveAuthFlowSessionPasswordManager,
+    @Inject private val signUpManager: InteractiveFlowSessionSignUpManager,
     @Inject private val passwordManager: PasswordManager,
     @Inject private val interactiveAuthFlowSessionManager: InteractiveAuthFlowSessionManager,
     @Inject private val pageUriMapper: InteractiveFlowStepPageUriMapper,
@@ -116,7 +116,7 @@ class SignUpController(
         locale: Locale,
         state: String?
     ): SignUpFlowResource {
-        val password = if (passwordFlowManager.signUpEnabled) {
+        val password = if (signUpManager.signUpEnabled) {
             val identifierClaims = claimManager.listIdentifierClaims()
             PasswordResource(
                 identifierClaims = collectableClaimResourceMapper.toResources(
@@ -199,7 +199,7 @@ class SignUpController(
                     values = inputResource.claims,
                     lockedClaims = lockedClaims
                 )
-                passwordFlowManager.signUpWithClaimsAndPassword(
+                signUpManager.signUpWithClaimsAndPassword(
                     session = session,
                     unfilteredUpdates = updates,
                     password = inputResource.password,

@@ -4,11 +4,12 @@ import com.sympauthy.business.validationcode.model.ValidationCodeMedia
 import java.util.UUID
 
 /**
- * The abstract, transport-agnostic step an interactive flow session must present next.
+ * The abstract, transport-agnostic page an interactive flow session must present next: the page of the
+ * [InteractiveFlowStep] currently driving it, or where the session ends.
  *
- * A step is produced by the session's [InteractiveFlowStep] handler purely from the session state; it never
- * carries a URI. Mapping a step to a concrete redirect URL — or to another transport later — happens at
- * the API boundary, so the business engine stays free of any transport concern.
+ * A page is produced by the step's handler purely from the session state; it never carries a URI. Mapping a page to
+ * a concrete redirect URL — or to another transport later — happens at the API boundary, so the business engine
+ * stays free of any transport concern.
  */
 sealed interface InteractiveFlowStepPage {
     /**
@@ -79,8 +80,13 @@ sealed interface InteractiveFlowStepPage {
     data class ValidateClaims(val media: ValidationCodeMedia?) : InteractiveFlowStepPage
 
     /**
+     * The end-user must type the identifier of the account whose password they forgot.
+     */
+    data object ResetPassword : InteractiveFlowStepPage
+
+    /**
      * The end-user must enter the code sent to reset the password of whichever account holds the identifier
-     * they typed. The step is the same whether or not an account does, and whether or not a code went to it.
+     * they typed. The page is the same whether or not an account does, and whether or not a code went to it.
      */
     data object ResetPasswordValidate : InteractiveFlowStepPage
 

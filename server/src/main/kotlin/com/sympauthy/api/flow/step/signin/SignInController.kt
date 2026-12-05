@@ -20,7 +20,7 @@ import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.claim.manager.ClaimManager
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.flow.type.oauth2authorize.manager.InteractiveAuthFlowSessionManager
-import com.sympauthy.business.flow.step.signin.manager.InteractiveAuthFlowSessionPasswordManager
+import com.sympauthy.business.flow.step.signin.manager.InteractiveFlowSessionSignInManager
 import com.sympauthy.business.flow.step.passwordreset.manager.InteractiveAuthFlowSessionPasswordResetManager
 import com.sympauthy.business.flow.step.linkprovider.manager.InteractiveFlowSessionLinkProviderManager
 import com.sympauthy.business.flow.model.InteractiveFlow
@@ -62,7 +62,7 @@ import java.util.Locale
 @Secured(HAS_STATE)
 class SignInController(
     @Inject private val claimManager: ClaimManager,
-    @Inject private val passwordFlowManager: InteractiveAuthFlowSessionPasswordManager,
+    @Inject private val signInManager: InteractiveFlowSessionSignInManager,
     @Inject private val passwordResetManager: InteractiveAuthFlowSessionPasswordResetManager,
     @Inject private val passwordManager: PasswordManager,
     @Inject private val providerManager: ProviderManager,
@@ -152,7 +152,7 @@ class SignInController(
         val reauthUser = signIn.userId?.let { userManager.findById(it) }
 
         val password = if (
-            passwordFlowManager.signInEnabled &&
+            signInManager.signInEnabled &&
             (reauthUser == null || passwordManager.hasPassword(reauthUser))
         ) {
             PasswordResource(
@@ -272,7 +272,7 @@ class SignInController(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
             update = { session, _, current ->
-                passwordFlowManager.signInWithPassword(
+                signInManager.signInWithPassword(
                     session = session,
                     current = current,
                     login = inputResource.login,

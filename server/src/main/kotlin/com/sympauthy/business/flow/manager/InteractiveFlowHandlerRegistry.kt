@@ -42,7 +42,7 @@ class InteractiveFlowHandlerRegistry(
     /**
      * Return the [InteractiveFlowCredentialApplier] applying credentials under the [step].
      *
-     * Throws the internal `flow.step.credential_unsupported` if none is registered for the purpose: a step
+     * Throws the internal `flow.step.credential_unsupported` if none is registered for the step: a step
      * is only asked for one when a credential can be applied under it.
      */
     fun getCredentialApplierForStep(step: InteractiveFlowStep): InteractiveFlowCredentialApplier {
@@ -56,7 +56,7 @@ class InteractiveFlowHandlerRegistry(
     /**
      * Return the [InteractiveFlowTypeHandler] that owns the [flowType].
      *
-     * Throws the internal `flow.flow_type.unsupported` if no handler is registered for the flow — a flow without a
+     * Throws the internal `flow.flow_type.unsupported` if no handler is registered for the type — a type without a
      * handler is a programming error.
      */
     fun getForFlowType(flowType: InteractiveFlowType): InteractiveFlowTypeHandler {

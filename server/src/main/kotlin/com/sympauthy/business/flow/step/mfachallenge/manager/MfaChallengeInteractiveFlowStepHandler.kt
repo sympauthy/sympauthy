@@ -14,27 +14,39 @@ import jakarta.inject.Inject
 import jakarta.inject.Singleton
 
 /**
- * [InteractiveFlowStepHandler] for [InteractiveFlowStep.MFA_CHALLENGE].
+ * [InteractiveFlowStepHandler] for [InteractiveFlowStep.MFA_CHALLENGE]: the end-user picks which enrolled MFA method to
+ * answer, on the challenge selection page ([InteractiveFlowStepPage.MfaSelectionForChallenge]).
  *
- * Drives the end-user through a challenge with an already-enrolled MFA method. The step resolves once the
- * end-user has passed the MFA step for the session — set when a valid TOTP code is submitted.
- *
- * While not resolved, it presents the challenge method-selection step
- * ([InteractiveFlowStepPage.MfaSelectionForChallenge]); that page lets the end-user choose which enrolled method
- * to challenge, auto-redirecting to the method's challenge step when a single method is enrolled.
+ * The step is settled once a method's step follows it — the method's page records it when the end-user answers a
+ * challenge there. Where there is nothing to pick between, a single method being enrolled, it presents no page, and
+ * its follow-up is the one method's step, [InteractiveFlowStep.TOTP_CHALLENGE].
  *
  * This step is only ever a follow-up of another step that established an enrolled account. It has no terminal
- * effect: passing MFA is recorded during its step, so the engine simply marks it complete once resolved.
+ * effect: passing MFA is recorded on the method's page, so the engine simply marks it complete once resolved.
  */
 @Singleton
 class MfaChallengeInteractiveFlowStepHandler(
+    @Inject private val challengeManager: InteractiveFlowSessionMfaChallengeManager,
     @Inject private val totpManager: TotpManager,
 ) : InteractiveFlowStepHandler {
 
     override val step = InteractiveFlowStep.MFA_CHALLENGE
 
+    /**
+     * The selection page while the session holding an account enrolled in several methods has not answered one. A
+     * session holding no account is shown it too rather than let through: nothing passes a challenge for nobody.
+     */
     override suspend fun nextPageOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStepPage? {
-        return if (session.mfaPassed) null else InteractiveFlowStepPage.MfaSelectionForChallenge
+        if (session.mfaPassed || InteractiveFlowStep.TOTP_CHALLENGE in session.steps) return null
+        val userId = session.userId ?: return InteractiveFlowStepPage.MfaSelectionForChallenge
+        return if (challengeManager.isChoiceOffered(userId)) InteractiveFlowStepPage.MfaSelectionForChallenge else null
+    }
+
+    /**
+     * The one method's step, TOTP being the only method to answer, unless the session's second factor is passed.
+     */
+    override suspend fun followUpSteps(session: OnGoingInteractiveFlowSession): List<InteractiveFlowStep> {
+        return if (session.mfaPassed) emptyList() else listOf(InteractiveFlowStep.TOTP_CHALLENGE)
     }
 
     /**

@@ -67,7 +67,7 @@ open class InteractiveFlowSessionManager(
      * The session is saved even if it is created in error (i.e. [error] is non-null), in which case a
      * [FailedInteractiveFlowSession] is returned.
      *
-     * [flowType] is the flow the session runs, and [steps] the ones it starts with, in order.
+     * [flowType] is the type of flow the session runs, and [steps] the ones it starts with, in order.
      *
      * [initiatingClientId] names the client this session was started for, and is null where an administrator
      * started it or where nothing named a client. It takes no default: a session-creating path added later
@@ -241,27 +241,44 @@ open class InteractiveFlowSessionManager(
     }
 
     /**
-     * Insert [step] into the ordered step list of the [session] immediately before [beforeStep],
-     * persist it, and return the updated session. Falls back to prepending it when [beforeStep] is not
-     * present.
+     * Insert [step] into the ordered step list of the [session] immediately after [afterStep], persist it, and
+     * return the updated session — where [afterStep] is on the session and [step] is not. Otherwise, return
+     * [session] as it is, writing nothing.
      *
-     * The case for it is a gate a step adds at the end-user's request, which must run before the step it
-     * stands in front of rather than after whatever the session already carries.
+     * The case for it is a page reached by a link from the page of [afterStep], whose submission records the step
+     * it belongs to: the session carried no such step while the end-user was only looking at it.
      */
-    suspend fun insertStepBefore(
+    suspend fun insertStepIfMissingAfter(
         session: OnGoingInteractiveFlowSession,
         step: InteractiveFlowStep,
+        afterStep: InteractiveFlowStep
+    ): OnGoingInteractiveFlowSession {
+        if (afterStep !in session.steps || step in session.steps) return session
+        return insertStepAfter(session, step, afterStep)
+    }
+
+    /**
+     * Insert [steps], in the order given, into the ordered step list of the [session] immediately before
+     * [beforeStep], persist it in one write, and return the updated session. Falls back to prepending them when
+     * [beforeStep] is not present.
+     *
+     * The case for it is gates a page adds at the end-user's request, which must run before the step they stand in
+     * front of rather than after whatever the session already carries.
+     */
+    suspend fun insertStepsBefore(
+        session: OnGoingInteractiveFlowSession,
+        steps: List<InteractiveFlowStep>,
         beforeStep: InteractiveFlowStep
     ): OnGoingInteractiveFlowSession {
         val insertAt = session.steps.indexOf(beforeStep).coerceAtLeast(0)
-        val steps = session.steps.toMutableList().apply { add(insertAt, step) }.toList()
+        val updatedSteps = session.steps.toMutableList().apply { addAll(insertAt, steps) }.toList()
         val updated = sessionRepository.updateSteps(
             id = session.id,
-            steps = steps.map(InteractiveFlowStep::name).toTypedArray(),
+            steps = updatedSteps.map(InteractiveFlowStep::name).toTypedArray(),
             expectedVersion = session.version
         )
         if (updated == 0) throw interactiveFlowSessionConcurrentModificationExceptionOf(session)
-        return session.copy(steps = steps, version = session.version + 1)
+        return session.copy(steps = updatedSteps, version = session.version + 1)
     }
 
     /**
@@ -537,7 +554,7 @@ internal val InteractiveFlowStep.metricName: String
     get() = name.lowercase()
 
 /**
- * What a flow is recorded under on a metric's `flow_type`.
+ * What a type is recorded under on a metric's `flow_type`.
  */
 internal val InteractiveFlowType.metricName: String
     get() = name.lowercase()

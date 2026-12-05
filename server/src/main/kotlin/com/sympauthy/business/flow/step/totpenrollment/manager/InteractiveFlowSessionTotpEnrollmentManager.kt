@@ -4,6 +4,7 @@ import com.sympauthy.business.claim.manager.ClaimManager
 import com.sympauthy.business.claim.manager.CollectedClaimManager
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
+import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.mfa.manager.TotpManager
 import com.sympauthy.business.mfa.model.TotpEnrollment
@@ -57,7 +58,9 @@ class InteractiveFlowSessionTotpEnrollmentManager(
      * Confirms the pending TOTP enrollment for [user] by validating the [code] from their authenticator app.
      *
      * On success, also marks the MFA step as passed on the [session]: enrollment confirmation
-     * already proves the end-user controls the authenticator app, so a separate challenge is not needed.
+     * already proves the end-user controls the authenticator app, so a separate challenge is not needed. Where the
+     * end-user confirmed it from the enrollment selection page, the [InteractiveFlowStep.TOTP_ENROLLMENT] step is put
+     * right after that selection, which it settles.
      *
      * Throws a recoverable [com.sympauthy.business.exception.BusinessException] if:
      * - no enrollment is waiting for confirmation in the [session].
@@ -82,7 +85,13 @@ class InteractiveFlowSessionTotpEnrollmentManager(
                 )
             }
 
-            return@recordAttempt sessionManager.setMfaPassed(session)
+            return@recordAttempt sessionManager.setMfaPassed(
+                sessionManager.insertStepIfMissingAfter(
+                    session,
+                    InteractiveFlowStep.TOTP_ENROLLMENT,
+                    InteractiveFlowStep.MFA_ENROLLMENT
+                )
+            )
         }
 
     /**

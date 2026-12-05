@@ -93,7 +93,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandler(
      * back.
      *
      * Two shapes reach here that the flow itself never asks about, and both answer null rather than throwing.
-     * A session running another flow has no such record, and the fetch refuses to go looking for one. A
+     * A session running another type has no such record, and the fetch refuses to go looking for one. A
      * request that failed validation has a record whose client and redirect URI were never known — the row is
      * written anyway, so the session can carry the error that explains itself — and
      * [InteractiveFlowSessionOAuth2] admits neither as null, so reading it back is an internal failure. That

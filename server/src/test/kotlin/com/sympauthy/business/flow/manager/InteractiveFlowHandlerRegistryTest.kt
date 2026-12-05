@@ -15,7 +15,7 @@ import org.junit.jupiter.api.extension.ExtendWith
 class InteractiveFlowHandlerRegistryTest {
 
     @Test
-    fun `getForStep - Returns the handler registered for the purpose`() {
+    fun `getForStep - Returns the handler registered for the step`() {
         val handler = mockk<InteractiveFlowStepHandler> {
             every { step } returns InteractiveFlowStep.OAUTH2_AUTHORIZE
         }
@@ -25,7 +25,7 @@ class InteractiveFlowHandlerRegistryTest {
     }
 
     @Test
-    fun `getForStep - Throws when no handler is registered for the purpose`() {
+    fun `getForStep - Throws when no handler is registered for the step`() {
         val registry = InteractiveFlowHandlerRegistry(emptyList(), emptyList())
 
         val exception = assertThrows<BusinessException> {
@@ -35,7 +35,7 @@ class InteractiveFlowHandlerRegistryTest {
     }
 
     @Test
-    fun `getCredentialApplierForStep - Returns the component registered for the purpose`() {
+    fun `getCredentialApplierForStep - Returns the component registered for the step`() {
         val applier = mockk<InteractiveFlowCredentialApplier> {
             every { step } returns InteractiveFlowStep.REAUTHENTICATION
         }
@@ -45,7 +45,7 @@ class InteractiveFlowHandlerRegistryTest {
     }
 
     @Test
-    fun `getCredentialApplierForStep - Throws when no component is registered for the purpose`() {
+    fun `getCredentialApplierForStep - Throws when no component is registered for the step`() {
         val registry = InteractiveFlowHandlerRegistry(emptyList(), emptyList())
 
         val exception = assertThrows<BusinessException> {

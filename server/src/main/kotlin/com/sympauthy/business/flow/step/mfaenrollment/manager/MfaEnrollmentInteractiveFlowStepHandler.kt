@@ -14,29 +14,40 @@ import jakarta.inject.Inject
 import jakarta.inject.Singleton
 
 /**
- * [InteractiveFlowStepHandler] for [InteractiveFlowStep.MFA_ENROLLMENT].
+ * [InteractiveFlowStepHandler] for [InteractiveFlowStep.MFA_ENROLLMENT]: the end-user picks the MFA method to enroll,
+ * or skips the enrollment where it is optional, on the enrollment selection page
+ * ([InteractiveFlowStepPage.MfaSelectionForEnrollment]).
  *
- * Drives the end-user through enrolling an MFA method. The step resolves once the end-user has passed the
- * MFA step for the session — set when the enrollment is confirmed (which doubles as passing the challenge)
- * or, when enrollment is optional, when it is skipped.
+ * The step is settled once a method's step follows it — the method's page records it when the end-user confirms an
+ * enrollment there — or once the session's second factor is passed, which skipping the enrollment does. Where there
+ * is nothing to pick between, it presents no page, and its follow-up is the one method's step,
+ * [InteractiveFlowStep.TOTP_ENROLLMENT].
  *
- * While not resolved, it presents the enrollment method-selection step
- * ([InteractiveFlowStepPage.MfaSelectionForEnrollment]); that page lets the end-user choose the method to enroll
- * (and skip when optional), auto-redirecting to the method's enrollment step when there is a single method and
- * no skip.
- *
- * The step has no terminal effect: passing MFA is recorded during its step, so the engine simply marks it
+ * The step has no terminal effect: passing MFA is recorded on the method's page, so the engine simply marks it
  * complete once resolved.
  */
 @Singleton
 class MfaEnrollmentInteractiveFlowStepHandler(
+    @Inject private val enrollmentManager: InteractiveFlowSessionMfaEnrollmentManager,
     @Inject private val totpManager: TotpManager,
 ) : InteractiveFlowStepHandler {
 
     override val step = InteractiveFlowStep.MFA_ENROLLMENT
 
     override suspend fun nextPageOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStepPage? {
-        return if (session.mfaPassed) null else InteractiveFlowStepPage.MfaSelectionForEnrollment
+        if (session.mfaPassed || InteractiveFlowStep.TOTP_ENROLLMENT in session.steps) return null
+        return if (enrollmentManager.isEnrollmentSkippable(session)) {
+            InteractiveFlowStepPage.MfaSelectionForEnrollment
+        } else {
+            null
+        }
+    }
+
+    /**
+     * The one method's step, TOTP being the only method to enroll, unless the session's second factor is passed.
+     */
+    override suspend fun followUpSteps(session: OnGoingInteractiveFlowSession): List<InteractiveFlowStep> {
+        return if (session.mfaPassed) emptyList() else listOf(InteractiveFlowStep.TOTP_ENROLLMENT)
     }
 
     /**
