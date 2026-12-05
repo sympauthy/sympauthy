@@ -14,10 +14,10 @@ import com.sympauthy.api.util.RETURN_URL_DESCRIPTION
 import com.sympauthy.api.util.orNotFound
 import com.sympauthy.business.client.manager.ClientRedirectUriManager
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
+import com.sympauthy.business.flow.manager.AuthorizationFlowManager
 import com.sympauthy.business.flow.manager.InteractiveFlowEngine
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.type.linkprovider.manager.LinkProviderInteractiveFlowTypeManager
-import com.sympauthy.business.flow.manager.AuthorizationFlowManager
 import com.sympauthy.business.provider.manager.ProviderManager
 import com.sympauthy.business.scope.model.BuiltInClientScopeId
 import com.sympauthy.business.securitycontext.model.ObservedRequest

@@ -10,9 +10,10 @@ import java.time.LocalDateTime
 import java.util.*
 
 /**
- * Hold the flow-generic state of an end-user's journey through an interactive flow. Concern-specific state
- * lives in its own record attached by [id] and fetched via the matching manager, never here — such as
- * [InteractiveFlowSessionTypeOAuth2Authorize] and [InteractiveFlowSessionProvider]. See `docs/design/interactive-flow.md`.
+ * Hold the flow-generic state of an end-user's journey through an interactive flow. Concern-specific state lives in its
+ * own record attached by [id] and fetched via the matching manager, never here — such as
+ * [InteractiveFlowSessionTypeOAuth2Authorize] and [InteractiveFlowSessionProvider]. See
+ * `docs/design/interactive-flow.md`.
  */
 sealed class InteractiveFlowSession(
     /**
@@ -40,8 +41,8 @@ sealed class InteractiveFlowSession(
      * and where the flow has no client at all.
      *
      * Set once when the session is created, in the same transaction as the attached record it duplicates
-     * ([InteractiveFlowSessionTypeOAuth2Authorize] for an authorization, [InteractiveFlowSessionStepConfirm] for a gated one),
-     * and never updated; see `docs/design/interactive-flow.md`.
+     * ([InteractiveFlowSessionTypeOAuth2Authorize] for an authorization, [InteractiveFlowSessionStepConfirm] for a
+     * gated one), and never updated; see `docs/design/interactive-flow.md`.
      *
      * It names a client this deployment configured at the moment the session started. Configuration is not a
      * table, so a session may outlive the client it names.

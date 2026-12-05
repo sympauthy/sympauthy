@@ -57,9 +57,7 @@ open class SignUpInteractiveFlowStepManager(
      * True if the sign-up by login/password is enabled. False otherwise.
      */
     val signUpEnabled: Boolean
-        get() = uncheckedAuthConfig.orThrow().let {
-            it.byPassword.enabled && it.identifierClaims.isNotEmpty()
-        }
+        get() = uncheckedAuthConfig.orThrow().passwordEnabled
 
     /**
      * Create a new user with the provided claims([unfilteredUpdates]) and [password].

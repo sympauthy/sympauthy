@@ -41,9 +41,7 @@ class SignInInteractiveFlowStepManager(
      * True if the sign-in by login/password is enabled. False otherwise.
      */
     val signInEnabled: Boolean
-        get() = uncheckedAuthConfig.orThrow().let {
-            it.byPassword.enabled && it.identifierClaims.isNotEmpty()
-        }
+        get() = uncheckedAuthConfig.orThrow().passwordEnabled
 
     /**
      * Find the committed end-user holding [identifierClaimValue] under any one of the claims

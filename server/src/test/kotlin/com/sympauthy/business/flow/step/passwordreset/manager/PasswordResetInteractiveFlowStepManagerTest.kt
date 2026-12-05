@@ -9,7 +9,6 @@ import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.ResetPasswordPages
 import com.sympauthy.business.flow.step.passwordreset.mapper.InteractiveFlowSessionStepPasswordResetMapper
 import com.sympauthy.business.flow.step.passwordreset.model.InteractiveFlowSessionStepPasswordReset
-import com.sympauthy.business.flow.step.signin.manager.SignInInteractiveFlowStepManager
 import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.password.manager.PasswordResetMessageSender
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
@@ -24,6 +23,7 @@ import com.sympauthy.business.validationcode.model.ValidationCode
 import com.sympauthy.business.validationcode.model.ValidationCodeMedia
 import com.sympauthy.business.validationcode.model.ValidationCodeReason
 import com.sympauthy.config.model.EnabledAdvancedConfig
+import com.sympauthy.config.model.EnabledAuthConfig
 import com.sympauthy.config.model.ValidationCodeConfig
 import com.sympauthy.data.repository.flow.step.passwordreset.InteractiveFlowSessionStepPasswordResetRepository
 import io.mockk.coEvery
@@ -62,9 +62,6 @@ class PasswordResetInteractiveFlowStepManagerTest {
     lateinit var passwordResetMapper: InteractiveFlowSessionStepPasswordResetMapper
 
     @MockK
-    lateinit var signInManager: SignInInteractiveFlowStepManager
-
-    @MockK
     lateinit var passwordManager: PasswordManager
 
     @MockK(relaxUnitFun = true)
@@ -87,6 +84,9 @@ class PasswordResetInteractiveFlowStepManagerTest {
 
     @MockK
     lateinit var uncheckedAdvancedConfig: EnabledAdvancedConfig
+
+    @MockK
+    lateinit var uncheckedAuthConfig: EnabledAuthConfig
 
     @SpyK
     @InjectMockKs
@@ -132,7 +132,7 @@ class PasswordResetInteractiveFlowStepManagerTest {
     @BeforeEach
     fun offerTheReset() {
         every { messageSender.enabled } returns true
-        every { signInManager.signInEnabled } returns true
+        every { uncheckedAuthConfig.passwordEnabled } returns true
         every { uncheckedAdvancedConfig.validationCode } returns ValidationCodeConfig(
             length = 6,
             resendDelay = Duration.ofMinutes(1),

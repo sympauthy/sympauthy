@@ -14,10 +14,10 @@ import java.util.*
  * The client's OAuth2 request context attached to an [InteractiveFlowSession] whose
  * [InteractiveFlowSession.flowType] is [InteractiveFlowType.OAUTH2_AUTHORIZE].
  *
- * Holds the parameters the client provided to the authorize endpoint, plus the consent and grant
- * decisions taken during the flow. Keyed by [sessionId] and fetched via
- * [com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager], never carried on
- * the session itself.
+ * Holds the parameters the client provided to the authorize endpoint, plus the consent and grant decisions taken during
+ * the flow. Keyed by [sessionId] and fetched via
+ * [com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager], never carried
+ * on the session itself.
  */
 data class InteractiveFlowSessionTypeOAuth2Authorize(
     /**

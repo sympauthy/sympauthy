@@ -19,7 +19,15 @@ data class EnabledAuthConfig(
     val identifierClaims: List<String>,
     val userMergingEnabled: Boolean,
     val byPassword: ByPasswordConfig
-) : AuthConfig()
+) : AuthConfig() {
+
+    /**
+     * Whether an account signs in and signs up with a password: authenticating by password is enabled, and an
+     * identifier claim names the login the password is typed with.
+     */
+    val passwordEnabled: Boolean
+        get() = byPassword.enabled && identifierClaims.isNotEmpty()
+}
 
 class DisabledAuthConfig(
     configurationErrors: List<ConfigurationException>

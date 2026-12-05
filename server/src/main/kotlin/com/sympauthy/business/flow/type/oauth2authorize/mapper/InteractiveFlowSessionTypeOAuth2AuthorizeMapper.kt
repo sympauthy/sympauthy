@@ -21,7 +21,9 @@ import jakarta.inject.Singleton
 @Singleton
 class InteractiveFlowSessionTypeOAuth2AuthorizeMapper {
 
-    fun toInteractiveFlowSessionTypeOAuth2Authorize(entity: InteractiveFlowSessionTypeOAuth2AuthorizeEntity): InteractiveFlowSessionTypeOAuth2Authorize {
+    fun toInteractiveFlowSessionTypeOAuth2Authorize(
+        entity: InteractiveFlowSessionTypeOAuth2AuthorizeEntity
+    ): InteractiveFlowSessionTypeOAuth2Authorize {
         val (codeChallenge, codeChallengeMethod) = mapCodeChallenge(entity)
         return InteractiveFlowSessionTypeOAuth2Authorize(
             sessionId = entity.sessionId,

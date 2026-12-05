@@ -9,4 +9,5 @@ import io.micronaut.data.r2dbc.annotation.R2dbcRepository
 @Suppress("unused")
 @Requires(condition = DefaultDataSourceIsPostgreSQL::class)
 @R2dbcRepository(dialect = POSTGRES)
-interface PostgreSQLInteractiveFlowSessionTypeOAuth2AuthorizeRepository : InteractiveFlowSessionTypeOAuth2AuthorizeRepository
+interface PostgreSQLInteractiveFlowSessionTypeOAuth2AuthorizeRepository :
+    InteractiveFlowSessionTypeOAuth2AuthorizeRepository

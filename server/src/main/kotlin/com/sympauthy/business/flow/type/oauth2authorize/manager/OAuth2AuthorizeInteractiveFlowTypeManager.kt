@@ -36,9 +36,6 @@ import com.sympauthy.business.scope.manager.ScopeManager
 import com.sympauthy.business.scope.model.ConsentableUserScope
 import com.sympauthy.business.scope.model.EnabledScope
 import com.sympauthy.business.scope.model.Scope
-import com.sympauthy.config.model.ClientTemplatesConfig
-import com.sympauthy.config.model.orThrow
-import com.sympauthy.config.properties.ClientTemplateConfigurationProperties.Companion.DEFAULT
 import com.sympauthy.data.model.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2AuthorizeEntity
 import com.sympauthy.data.repository.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2AuthorizeRepository
 import com.sympauthy.platform.util.parseLanguageTagOrNull
@@ -49,7 +46,6 @@ import jakarta.inject.Singleton
 import java.net.URI
 import java.time.LocalDateTime
 import java.util.*
-import kotlinx.coroutines.flow.Flow
 
 /**
  * Manager of the [InteractiveFlowType.OAUTH2_AUTHORIZE] type: an authorization request validated and its session
@@ -502,8 +498,8 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
     }
 
     /**
-     * Return the [InteractiveFlowSessionTypeOAuth2Authorize] record attached to the [session], or throw an unrecoverable
-     * [BusinessException] if the session has no attached OAuth2 record.
+     * Return the [InteractiveFlowSessionTypeOAuth2Authorize] record attached to the [session], or throw an
+     * unrecoverable [BusinessException] if the session has no attached OAuth2 record.
      *
      * Throws an internal [BusinessException] if the [session] is not an OAuth2 session (see [fetchOAuth2OrNull]).
      */

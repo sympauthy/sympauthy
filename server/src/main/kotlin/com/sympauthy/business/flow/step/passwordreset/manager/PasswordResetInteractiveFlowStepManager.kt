@@ -1,10 +1,6 @@
 package com.sympauthy.business.flow.step.passwordreset.manager
 
 import com.sympauthy.business.claim.manager.CollectedClaimManager
-import com.sympauthy.business.flow.step.passwordreset.mapper.InteractiveFlowSessionStepPasswordResetMapper
-import com.sympauthy.business.password.model.HashedPassword
-import com.sympauthy.data.model.flow.step.passwordreset.InteractiveFlowSessionStepPasswordResetEntity
-import com.sympauthy.data.repository.flow.step.passwordreset.InteractiveFlowSessionStepPasswordResetRepository
 import com.sympauthy.business.claim.model.OpenIdConnectClaimId
 import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
@@ -15,10 +11,11 @@ import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.acceptsAnyUser
 import com.sympauthy.business.flow.model.establishingStepOrNull
+import com.sympauthy.business.flow.step.passwordreset.mapper.InteractiveFlowSessionStepPasswordResetMapper
 import com.sympauthy.business.flow.step.passwordreset.model.InteractiveFlowSessionStepPasswordReset
-import com.sympauthy.business.flow.step.signin.manager.SignInInteractiveFlowStepManager
 import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.password.manager.PasswordResetMessageSender
+import com.sympauthy.business.password.model.HashedPassword
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import com.sympauthy.business.provider.manager.ProviderManager
 import com.sympauthy.business.provider.model.EnabledProvider
@@ -30,7 +27,10 @@ import com.sympauthy.business.validationcode.model.ValidationCode
 import com.sympauthy.business.validationcode.model.ValidationCodeMedia
 import com.sympauthy.business.validationcode.model.ValidationCodeReason
 import com.sympauthy.config.model.AdvancedConfig
+import com.sympauthy.config.model.AuthConfig
 import com.sympauthy.config.model.orThrow
+import com.sympauthy.data.model.flow.step.passwordreset.InteractiveFlowSessionStepPasswordResetEntity
+import com.sympauthy.data.repository.flow.step.passwordreset.InteractiveFlowSessionStepPasswordResetRepository
 import com.sympauthy.platform.util.min
 import io.micronaut.transaction.annotation.Transactional
 import jakarta.inject.Inject
@@ -53,7 +53,6 @@ open class PasswordResetInteractiveFlowStepManager(
     @Inject private val sessionManager: InteractiveFlowSessionManager,
     @Inject private val passwordResetRepository: InteractiveFlowSessionStepPasswordResetRepository,
     @Inject private val passwordResetMapper: InteractiveFlowSessionStepPasswordResetMapper,
-    @Inject private val signInManager: SignInInteractiveFlowStepManager,
     @Inject private val passwordManager: PasswordManager,
     @Inject private val messageSender: PasswordResetMessageSender,
     @Inject private val collectedClaimManager: CollectedClaimManager,
@@ -61,6 +60,7 @@ open class PasswordResetInteractiveFlowStepManager(
     @Inject private val providerClaimsManager: ProviderClaimsManager,
     @Inject private val providerManager: ProviderManager,
     @Inject private val validationCodeGenerator: ValidationCodeGenerator,
+    @Inject private val uncheckedAuthConfig: AuthConfig,
     @Inject private val uncheckedAdvancedConfig: AdvancedConfig
 ) {
 
@@ -69,7 +69,7 @@ open class PasswordResetInteractiveFlowStepManager(
      * sign in with a password at all.
      */
     fun isOffered(flow: InteractiveFlow): Boolean =
-        flow.resetPassword != null && messageSender.enabled && signInManager.signInEnabled
+        flow.resetPassword != null && messageSender.enabled && uncheckedAuthConfig.orThrow().passwordEnabled
 
     /**
      * Throws the internal `flow.password.reset.disabled` unless [flow] [offers][isOffered] a reset: a reset step
@@ -268,7 +268,10 @@ open class PasswordResetInteractiveFlowStepManager(
     suspend fun markCodeProven(
         session: OnGoingInteractiveFlowSession,
         passwordReset: InteractiveFlowSessionStepPasswordReset
-    ): InteractiveFlowSessionStepPasswordReset = updateRecord(session, passwordReset.copy(codeProvenDate = LocalDateTime.now()))
+    ): InteractiveFlowSessionStepPasswordReset = updateRecord(
+        session,
+        passwordReset.copy(codeProvenDate = LocalDateTime.now())
+    )
 
     /**
      * Record the [newPassword] the end-user chose for the reset [passwordReset] holds, and return the record. A

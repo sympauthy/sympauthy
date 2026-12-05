@@ -40,7 +40,9 @@ open class ReauthenticationInteractiveFlowStepManager(
      * Return the [InteractiveFlowSessionStepReauthentication] record attached to the [session], or null if the
      * session carries no re-authentication gate.
      */
-    suspend fun fetchReauthenticationOrNull(session: InteractiveFlowSession): InteractiveFlowSessionStepReauthentication? {
+    suspend fun fetchReauthenticationOrNull(
+        session: InteractiveFlowSession
+    ): InteractiveFlowSessionStepReauthentication? {
         return reauthenticationRepository.findBySessionId(session.id)
             ?.let(reauthenticationMapper::toInteractiveFlowSessionStepReauthentication)
     }

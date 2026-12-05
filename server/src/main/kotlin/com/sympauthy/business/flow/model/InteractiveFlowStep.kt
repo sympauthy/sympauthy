@@ -101,8 +101,8 @@ enum class InteractiveFlowStep {
 
     /**
      * A gate that makes the end-user prove they control the account its re-authentication record
-     * ([InteractiveFlowSessionStepReauthentication]) names, before a sensitive step proceeds. It shares the sign-in page
-     * ([InteractiveFlowStepPage.SignIn]), which names the account to prove on it.
+     * ([InteractiveFlowSessionStepReauthentication]) names, before a sensitive step proceeds. It shares the sign-in
+     * page ([InteractiveFlowStepPage.SignIn]), which names the account to prove on it.
      *
      * It applies a credential with **prove, never establish another** semantics: the authenticated credential must
      * resolve to the named account (fail on mismatch). Where the session already has that account as its
@@ -120,8 +120,8 @@ enum class InteractiveFlowStep {
      * [OnGoingInteractiveFlowSession.userId] by the time this step runs. Its page is the target provider's own
      * authorization page ([InteractiveFlowStepPage.AuthorizeProvider]), which no configured flow declares — the
      * provider's id, and the only subject it may link where there is one, are stored on the session's attached link
-     * record ([InteractiveFlowSessionStepLinkProvider]) — and on the provider callback the resolved subject is linked to
-     * that user, subject to hard-fail conflict checks (the subject, or an identifier claim, already owned by another
+     * record ([InteractiveFlowSessionStepLinkProvider]) — and on the provider callback the resolved subject is linked
+     * to that user, subject to hard-fail conflict checks (the subject, or an identifier claim, already owned by another
      * account).
      *
      * Always gated by a [REAUTHENTICATION] step: linking a provider mints a durable login credential, so the

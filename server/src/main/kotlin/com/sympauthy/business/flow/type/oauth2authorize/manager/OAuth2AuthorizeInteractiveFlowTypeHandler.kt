@@ -92,13 +92,13 @@ class OAuth2AuthorizeInteractiveFlowTypeHandler(
      * The OAuth2 record of [session], or null where there is none and where the one there is cannot be read
      * back.
      *
-     * Two shapes reach here that the flow itself never asks about, and both answer null rather than throwing.
-     * A session running another type has no such record, and the fetch refuses to go looking for one. A
-     * request that failed validation has a record whose client and redirect URI were never known — the row is
-     * written anyway, so the session can carry the error that explains itself — and
-     * [InteractiveFlowSessionTypeOAuth2Authorize] admits neither as null, so reading it back is an internal failure. That
-     * session is the one an operator opens this endpoint for, so it answers with the codes unset; what went
-     * wrong is on the session's own error keys, which is where they would look for it.
+     * Two shapes reach here that the flow itself never asks about, and both answer null rather than throwing. A session
+     * running another type has no such record, and the fetch refuses to go looking for one. A request that failed
+     * validation has a record whose client and redirect URI were never known — the row is written anyway, so the
+     * session can carry the error that explains itself — and [InteractiveFlowSessionTypeOAuth2Authorize] admits neither
+     * as null, so reading it back is an internal failure. That session is the one an operator opens this endpoint for,
+     * so it answers with the codes unset; what went wrong is on the session's own error keys, which is where they would
+     * look for it.
      */
     private suspend fun readOAuth2OrNull(session: InteractiveFlowSession): InteractiveFlowSessionTypeOAuth2Authorize? {
         if (session.flowType != InteractiveFlowType.OAUTH2_AUTHORIZE) return null
