@@ -1,12 +1,12 @@
 package com.sympauthy.business.flow.step.totpchallenge
 
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
-import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
-import com.sympauthy.business.flow.model.InteractiveFlowSession
-import com.sympauthy.business.flow.model.InteractiveFlowStep
-import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.mfa.manager.TotpManager
-import com.sympauthy.business.user.model.User
+import com.sympauthy.business.flow.InteractiveFlowSession
+import com.sympauthy.business.flow.InteractiveFlowSessionManager
+import com.sympauthy.business.flow.InteractiveFlowStep
+import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
+import com.sympauthy.business.mfa.TotpManager
+import com.sympauthy.business.user.User
 import com.sympauthy.exception.toOutcome
 import com.sympauthy.platform.telemetry.AuthenticationMetrics
 import com.sympauthy.platform.telemetry.AuthenticationMetrics.Companion.SECOND_FACTOR
@@ -28,7 +28,7 @@ class TotpChallengeInteractiveFlowStepManager(
      * - the [code] is null or blank.
      * - the [code] does not match any of the user's confirmed TOTP enrollments.
      *
-     * On success, records [com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession.mfaPassedDate]
+     * On success, records [com.sympauthy.business.flow.OnGoingInteractiveFlowSession.mfaPassedDate]
      * on the session and returns the updated session. Where the end-user answered it from the challenge selection
      * page, the [InteractiveFlowStep.TOTP_CHALLENGE] step is put right after that selection, which it settles.
      */

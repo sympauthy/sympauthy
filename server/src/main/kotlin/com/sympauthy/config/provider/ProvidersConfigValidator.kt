@@ -1,8 +1,8 @@
 package com.sympauthy.config.provider
 
-import com.sympauthy.business.provider.model.ProviderUserInfoPathKey
-import com.sympauthy.business.provider.model.ProviderUserInfoPathKey.SUB
-import com.sympauthy.business.scope.model.OpenIdConnectScope
+import com.sympauthy.business.provider.ProviderUserInfoPathKey
+import com.sympauthy.business.provider.ProviderUserInfoPathKey.SUB
+import com.sympauthy.business.scope.OpenIdConnectScope
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.exception.configExceptionOf
 import com.sympauthy.config.provider.ProviderConfigurationProperties.Companion.PROVIDERS_KEY
@@ -96,7 +96,7 @@ class ProvidersConfigValidator {
                         )
                     }
                 if (subCtx.hasErrors) null
-                else com.sympauthy.business.provider.config.model.ProviderUserInfoConfig(
+                else com.sympauthy.business.provider.config.ProviderUserInfoConfig(
                     uri = parsed.userInfoUri,
                     paths = parsed.userInfoPaths
                 )

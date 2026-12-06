@@ -9,11 +9,11 @@ import com.sympauthy.api.oauth2.IntrospectionController.Companion.OAUTH2_INTROSP
 import com.sympauthy.api.oauth2.RevokeController.Companion.OAUTH2_REVOKE_ENDPOINT
 import com.sympauthy.api.oauth2.TokenController.Companion.OAUTH2_TOKEN_ENDPOINT
 import com.sympauthy.api.openid.OpenIdLogoutController.Companion.OPENID_LOGOUT_ENDPOINT
-import com.sympauthy.business.oauth2.model.OAuth2ErrorCode
-import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.INVALID_CLIENT
-import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.INVALID_REQUEST
-import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.SERVER_ERROR
-import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.TEMPORARILY_UNAVAILABLE
+import com.sympauthy.business.oauth2.OAuth2ErrorCode
+import com.sympauthy.business.oauth2.OAuth2ErrorCode.INVALID_CLIENT
+import com.sympauthy.business.oauth2.OAuth2ErrorCode.INVALID_REQUEST
+import com.sympauthy.business.oauth2.OAuth2ErrorCode.SERVER_ERROR
+import com.sympauthy.business.oauth2.OAuth2ErrorCode.TEMPORARILY_UNAVAILABLE
 import com.sympauthy.config.isInvalidConfig
 import com.sympauthy.exception.LocalizedException
 import com.sympauthy.exception.mapper.LocalizedErrorMapper

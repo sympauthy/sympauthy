@@ -1,6 +1,6 @@
 package com.sympauthy.data
 
-import com.sympauthy.business.claim.mapper.ClaimValueMapper
+import com.sympauthy.business.claim.ClaimValueMapper
 import com.sympauthy.data.authorization.AuthorizationCodeEntity
 import com.sympauthy.data.authorization.AuthorizationCodeRepository
 import com.sympauthy.data.claim.CollectedClaimEntity

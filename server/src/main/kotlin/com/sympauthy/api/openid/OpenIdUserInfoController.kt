@@ -4,8 +4,8 @@ import com.sympauthy.api.OPENID_SURFACE
 import com.sympauthy.api.openid.OpenIdUserInfoController.Companion.OPENID_USERINFO_ENDPOINT
 import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.api.util.UNAUTHORIZED_RESPONSE_DESCRIPTION
-import com.sympauthy.business.claim.manager.ClaimAclManager
-import com.sympauthy.business.claim.manager.ConsentAwareCollectedClaimManager
+import com.sympauthy.business.claim.ClaimAclManager
+import com.sympauthy.business.claim.ConsentAwareCollectedClaimManager
 import com.sympauthy.security.SecurityRule.IS_USER
 import com.sympauthy.security.userAuthentication
 import com.sympauthy.security.userId

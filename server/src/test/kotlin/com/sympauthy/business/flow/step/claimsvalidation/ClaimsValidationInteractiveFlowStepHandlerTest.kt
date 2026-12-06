@@ -2,15 +2,15 @@ package com.sympauthy.business.flow.step.claimsvalidation
 
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.exception.coAssertThrowsBusinessException
-import com.sympauthy.business.flow.model.DebugInformation
-import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
-import com.sympauthy.business.flow.model.InteractiveFlowStepPage
-import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.model.PreparedUndo
+import com.sympauthy.business.flow.DebugInformation
+import com.sympauthy.business.flow.FailedInteractiveFlowSession
+import com.sympauthy.business.flow.InteractiveFlowStepPage
+import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.PreparedUndo
 import com.sympauthy.business.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.flow.type.oauth2authorize.OAuth2AuthorizeInteractiveFlowTypeManager
-import com.sympauthy.business.validationcode.model.ValidationCodeMedia.EMAIL
-import com.sympauthy.business.validationcode.model.ValidationCodeMedia.SMS
+import com.sympauthy.business.validationcode.ValidationCodeMedia.EMAIL
+import com.sympauthy.business.validationcode.ValidationCodeMedia.SMS
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs

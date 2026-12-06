@@ -1,7 +1,7 @@
 package com.sympauthy.config.claim
 
-import com.sympauthy.business.claim.model.ClaimPublicationPlace
-import com.sympauthy.business.scope.model.Scope
+import com.sympauthy.business.claim.ClaimPublicationPlace
+import com.sympauthy.business.scope.Scope
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.claim.ClaimTemplateConfigurationProperties.Companion.TEMPLATES_CLAIMS_KEY
 import com.sympauthy.config.exception.configExceptionOf

@@ -2,16 +2,16 @@ package com.sympauthy.api.admin.flow
 
 import com.sympauthy.api.admin.client.AdminClientResourceMapper
 import com.sympauthy.api.admin.user.AdminUserResourceMapper
-import com.sympauthy.business.client.model.ClientReference
-import com.sympauthy.business.collection.manager.InteractiveFlowSessionCollectionManager.InteractiveFlowSessionDetail
-import com.sympauthy.business.collection.manager.InteractiveFlowSessionCollectionManager.InteractiveFlowSessionSummary
+import com.sympauthy.business.client.ClientReference
+import com.sympauthy.business.collection.InteractiveFlowSessionCollectionManager.InteractiveFlowSessionDetail
+import com.sympauthy.business.collection.InteractiveFlowSessionCollectionManager.InteractiveFlowSessionSummary
 import com.sympauthy.business.exception.BusinessException
-import com.sympauthy.business.flow.model.DebugInformation
-import com.sympauthy.business.flow.model.InteractiveFlowSessionStatus
-import com.sympauthy.business.flow.model.InteractiveFlowStep
-import com.sympauthy.business.flow.model.InteractiveFlowStepProgress
-import com.sympauthy.business.flow.model.InteractiveFlowStepStatus
-import com.sympauthy.business.flow.model.InteractiveFlowType
+import com.sympauthy.business.flow.DebugInformation
+import com.sympauthy.business.flow.InteractiveFlowSessionStatus
+import com.sympauthy.business.flow.InteractiveFlowStep
+import com.sympauthy.business.flow.InteractiveFlowStepProgress
+import com.sympauthy.business.flow.InteractiveFlowStepStatus
+import com.sympauthy.business.flow.InteractiveFlowType
 import com.sympauthy.config.features.EnabledFeaturesConfig
 import com.sympauthy.exception.mapper.LocalizedErrorMapper
 import com.sympauthy.platform.util.DEFAULT_LOCALE

@@ -1,6 +1,6 @@
 package com.sympauthy.api.user.claim
 
-import com.sympauthy.business.claim.model.CollectedClaim
+import com.sympauthy.business.claim.CollectedClaim
 import jakarta.inject.Singleton
 
 @Singleton

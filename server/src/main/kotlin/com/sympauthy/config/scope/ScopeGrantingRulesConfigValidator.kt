@@ -1,10 +1,10 @@
 package com.sympauthy.config.scope
 
-import com.sympauthy.business.scope.granting.model.ScopeGrantingRule
-import com.sympauthy.business.scope.model.ClientScope
-import com.sympauthy.business.scope.model.ConsentableUserScope
-import com.sympauthy.business.scope.model.EnabledScope
-import com.sympauthy.business.scope.model.GrantableUserScope
+import com.sympauthy.business.scope.ClientScope
+import com.sympauthy.business.scope.ConsentableUserScope
+import com.sympauthy.business.scope.EnabledScope
+import com.sympauthy.business.scope.GrantableUserScope
+import com.sympauthy.business.scope.granting.ScopeGrantingRule
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.exception.configExceptionOf
 import com.sympauthy.expression.exception.InvalidRuleExpressionException

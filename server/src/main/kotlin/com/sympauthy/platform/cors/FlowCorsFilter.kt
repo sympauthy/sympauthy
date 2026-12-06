@@ -1,7 +1,7 @@
 package com.sympauthy.platform.cors
 
 import com.sympauthy.api.FLOW_SURFACE
-import com.sympauthy.business.flow.model.InteractiveFlow
+import com.sympauthy.business.flow.InteractiveFlow
 import com.sympauthy.config.flow.AuthorizationFlowsConfig
 import com.sympauthy.config.flow.EnabledAuthorizationFlowsConfig
 import io.micronaut.core.order.Ordered

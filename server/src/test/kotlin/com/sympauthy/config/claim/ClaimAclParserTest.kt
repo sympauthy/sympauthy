@@ -1,7 +1,7 @@
 package com.sympauthy.config.claim
 
-import com.sympauthy.business.claim.model.ClaimAcl
-import com.sympauthy.business.claim.model.ClaimAclExpression
+import com.sympauthy.business.claim.ClaimAcl
+import com.sympauthy.business.claim.ClaimAclExpression
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 

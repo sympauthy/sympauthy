@@ -1,6 +1,6 @@
 package com.sympauthy.config.claim
 
-import com.sympauthy.business.claim.model.Claim
+import com.sympauthy.business.claim.Claim
 import com.sympauthy.config.Config
 import com.sympauthy.config.exception.ConfigurationException
 import com.sympauthy.config.invalidConfig

@@ -2,12 +2,12 @@ package com.sympauthy.api.admin.flow
 
 import com.sympauthy.api.admin.client.AdminClientResourceMapper
 import com.sympauthy.api.admin.user.AdminUserResourceMapper
-import com.sympauthy.business.collection.manager.InteractiveFlowSessionCollectionManager.InteractiveFlowSessionDetail
-import com.sympauthy.business.collection.manager.InteractiveFlowSessionCollectionManager.InteractiveFlowSessionSummary
+import com.sympauthy.business.collection.InteractiveFlowSessionCollectionManager.InteractiveFlowSessionDetail
+import com.sympauthy.business.collection.InteractiveFlowSessionCollectionManager.InteractiveFlowSessionSummary
 import com.sympauthy.business.exception.BusinessException
-import com.sympauthy.business.flow.model.DebugInformation
-import com.sympauthy.business.flow.model.InteractiveFlowSessionSecurityContext
-import com.sympauthy.business.flow.model.InteractiveFlowStepProgress
+import com.sympauthy.business.flow.DebugInformation
+import com.sympauthy.business.flow.InteractiveFlowSessionSecurityContext
+import com.sympauthy.business.flow.InteractiveFlowStepProgress
 import com.sympauthy.exception.mapper.LocalizedErrorMapper
 import com.sympauthy.platform.util.wireName
 import jakarta.inject.Inject

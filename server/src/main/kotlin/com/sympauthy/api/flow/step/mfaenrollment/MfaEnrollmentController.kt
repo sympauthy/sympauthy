@@ -14,11 +14,11 @@ import com.sympauthy.api.flow.MfaMethodResource
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.api.util.TemporarilyUnavailableResponse
-import com.sympauthy.business.flow.mfa.model.MfaAutoRedirect
-import com.sympauthy.business.flow.mfa.model.MfaMethodSelection
-import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.InteractiveFlowStep
+import com.sympauthy.business.flow.mfa.MfaAutoRedirect
+import com.sympauthy.business.flow.mfa.MfaMethodSelection
 import com.sympauthy.business.flow.step.mfaenrollment.MfaEnrollmentInteractiveFlowStepManager
-import com.sympauthy.business.securitycontext.model.ObservedRequest
+import com.sympauthy.business.securitycontext.ObservedRequest
 import com.sympauthy.platform.telemetry.ObservedRequestFilter.Companion.OBSERVED_REQUEST
 import com.sympauthy.platform.util.wireName
 import com.sympauthy.security.SecurityRule.HAS_STATE

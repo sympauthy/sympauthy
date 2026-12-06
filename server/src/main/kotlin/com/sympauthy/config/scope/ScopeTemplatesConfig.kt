@@ -1,6 +1,6 @@
 package com.sympauthy.config.scope
 
-import com.sympauthy.business.scope.model.ScopePublicationPlace
+import com.sympauthy.business.scope.ScopePublicationPlace
 import com.sympauthy.config.Config
 import com.sympauthy.config.exception.ConfigurationException
 import com.sympauthy.config.invalidConfig

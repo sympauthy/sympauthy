@@ -1,6 +1,6 @@
 package com.sympauthy.api.flow
 
-import com.sympauthy.business.claim.model.Language
+import com.sympauthy.business.claim.Language
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 

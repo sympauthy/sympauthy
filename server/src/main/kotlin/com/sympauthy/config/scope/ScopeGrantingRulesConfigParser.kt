@@ -1,7 +1,7 @@
 package com.sympauthy.config.scope
 
-import com.sympauthy.business.scope.granting.model.ScopeGrantingRuleBehavior
-import com.sympauthy.business.scope.granting.model.ScopeGrantingRuleBehavior.GRANT
+import com.sympauthy.business.scope.granting.ScopeGrantingRuleBehavior
+import com.sympauthy.business.scope.granting.ScopeGrantingRuleBehavior.GRANT
 import com.sympauthy.config.ConfigParser
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.exception.configExceptionOf

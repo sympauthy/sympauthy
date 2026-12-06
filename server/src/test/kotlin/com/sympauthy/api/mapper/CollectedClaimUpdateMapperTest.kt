@@ -1,14 +1,14 @@
 package com.sympauthy.api.mapper
 
 import com.sympauthy.api.exception.LocalizedHttpException
-import com.sympauthy.business.claim.manager.ClaimManager
-import com.sympauthy.business.claim.manager.ClaimValueValidator
-import com.sympauthy.business.claim.manager.CollectedClaimManager
-import com.sympauthy.business.claim.model.CollectedClaimUpdate
-import com.sympauthy.business.claim.model.EnabledClaim
+import com.sympauthy.business.claim.ClaimManager
+import com.sympauthy.business.claim.ClaimValueValidator
+import com.sympauthy.business.claim.CollectedClaimManager
+import com.sympauthy.business.claim.CollectedClaimUpdate
+import com.sympauthy.business.claim.EnabledClaim
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
-import com.sympauthy.business.invitation.model.LockedClaim
-import com.sympauthy.business.invitation.model.ProposedClaim
+import com.sympauthy.business.invitation.LockedClaim
+import com.sympauthy.business.invitation.ProposedClaim
 import io.micronaut.http.HttpStatus.BAD_REQUEST
 import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs
@@ -46,7 +46,7 @@ class CollectedClaimUpdateMapperTest {
     /**
      * A claim this deployment declares under [id], whose value the validator refuses with [detailsId]
      * and the claim as a value to interpolate — as
-     * [com.sympauthy.business.claim.manager.ClaimValueValidator] throws it.
+     * [com.sympauthy.business.claim.ClaimValueValidator] throws it.
      *
      * Its id is stubbed here rather than in [declare] because the mapper only reads the id of a claim
      * it refuses, and a stub nothing reads fails the run.

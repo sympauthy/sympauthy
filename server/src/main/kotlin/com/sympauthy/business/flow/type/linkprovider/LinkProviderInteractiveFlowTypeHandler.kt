@@ -1,9 +1,9 @@
 package com.sympauthy.business.flow.type.linkprovider
 
-import com.sympauthy.business.flow.manager.InteractiveFlowTypeHandler
-import com.sympauthy.business.flow.model.DebugInformation
-import com.sympauthy.business.flow.model.InteractiveFlowSession
-import com.sympauthy.business.flow.model.InteractiveFlowType
+import com.sympauthy.business.flow.DebugInformation
+import com.sympauthy.business.flow.InteractiveFlowSession
+import com.sympauthy.business.flow.InteractiveFlowType
+import com.sympauthy.business.flow.InteractiveFlowTypeHandler
 import jakarta.inject.Singleton
 
 /**

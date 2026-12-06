@@ -1,14 +1,14 @@
 package com.sympauthy.business.flow.step.totpenrollment
 
-import com.sympauthy.business.claim.manager.ClaimManager
-import com.sympauthy.business.claim.manager.CollectedClaimManager
+import com.sympauthy.business.claim.ClaimManager
+import com.sympauthy.business.claim.CollectedClaimManager
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
-import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
-import com.sympauthy.business.flow.model.InteractiveFlowStep
-import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.mfa.manager.TotpManager
-import com.sympauthy.business.mfa.model.TotpEnrollment
-import com.sympauthy.business.user.model.User
+import com.sympauthy.business.flow.InteractiveFlowSessionManager
+import com.sympauthy.business.flow.InteractiveFlowStep
+import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
+import com.sympauthy.business.mfa.TotpEnrollment
+import com.sympauthy.business.mfa.TotpManager
+import com.sympauthy.business.user.User
 import com.sympauthy.config.auth.AuthConfig
 import com.sympauthy.config.auth.orThrow
 import com.sympauthy.exception.toOutcome

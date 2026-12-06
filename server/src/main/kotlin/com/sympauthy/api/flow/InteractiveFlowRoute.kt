@@ -1,11 +1,11 @@
 package com.sympauthy.api.flow
 
-import com.sympauthy.business.flow.model.InteractiveFlow
-import com.sympauthy.business.flow.model.InteractiveFlowCurrentStep
-import com.sympauthy.business.flow.model.InteractiveFlowStep
-import com.sympauthy.business.flow.model.InteractiveFlowStepPage
-import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.model.establishingStepOrNull
+import com.sympauthy.business.flow.InteractiveFlow
+import com.sympauthy.business.flow.InteractiveFlowCurrentStep
+import com.sympauthy.business.flow.InteractiveFlowStep
+import com.sympauthy.business.flow.InteractiveFlowStepPage
+import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.establishingStepOrNull
 
 /**
  * A route of the flow surface that answers a step: a page's `GET` and the actions submitted from it, the resend a

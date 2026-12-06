@@ -12,7 +12,7 @@ data class CryptoKeysEntity(
 
     /**
      * An empty array for an algorithm with no public half, as `docs/standards/database-standard.md` spells
-     * an absent `bytea`. [com.sympauthy.business.key.mapper.StoredPublicKeyMapper] translates it into the null
+     * an absent `bytea`. [com.sympauthy.business.key.StoredPublicKeyMapper] translates it into the null
      * the business model spells absence with.
      */
     val publicKey: ByteArray,

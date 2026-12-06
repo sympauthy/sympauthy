@@ -1,39 +1,39 @@
 package com.sympauthy.business.flow.type.oauth2authorize
 
-import com.sympauthy.business.audience.model.Audience
-import com.sympauthy.business.authorization.manager.RequestedClaimsManager
-import com.sympauthy.business.authorization.model.CodeChallengeMethod
-import com.sympauthy.business.authorization.model.RequestedClaims
-import com.sympauthy.business.authorization.model.UncheckedAuthorizationRequest
-import com.sympauthy.business.claim.manager.CollectedClaimManager
-import com.sympauthy.business.claim.model.EnabledClaim
-import com.sympauthy.business.client.manager.ClientManager
-import com.sympauthy.business.client.manager.ClientRedirectUriManager
-import com.sympauthy.business.client.model.Client
-import com.sympauthy.business.client.model.GrantType
-import com.sympauthy.business.consent.model.ConsentedBy
+import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.authorization.CodeChallengeMethod
+import com.sympauthy.business.authorization.RequestedClaims
+import com.sympauthy.business.authorization.RequestedClaimsManager
+import com.sympauthy.business.authorization.UncheckedAuthorizationRequest
+import com.sympauthy.business.claim.CollectedClaimManager
+import com.sympauthy.business.claim.EnabledClaim
+import com.sympauthy.business.client.Client
+import com.sympauthy.business.client.ClientManager
+import com.sympauthy.business.client.ClientRedirectUriManager
+import com.sympauthy.business.client.GrantType
+import com.sympauthy.business.consent.ConsentedBy
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.exception.internalBusinessExceptionOf
-import com.sympauthy.business.flow.manager.AuthorizationFlowManager
-import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
-import com.sympauthy.business.flow.manager.metricName
-import com.sympauthy.business.flow.model.AuthorizationFlow
-import com.sympauthy.business.flow.model.InteractiveFlow
-import com.sympauthy.business.flow.model.InteractiveFlowHandBack
-import com.sympauthy.business.flow.model.InteractiveFlowRedirectType
-import com.sympauthy.business.flow.model.InteractiveFlowSession
-import com.sympauthy.business.flow.model.InteractiveFlowStep
-import com.sympauthy.business.flow.model.InteractiveFlowType
-import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.invitation.manager.InvitationManager
-import com.sympauthy.business.invitation.model.LockedClaim
-import com.sympauthy.business.oauth2.model.OAuth2ErrorCode
-import com.sympauthy.business.scope.granting.model.GrantedBy
-import com.sympauthy.business.scope.manager.ScopeManager
-import com.sympauthy.business.scope.model.ConsentableUserScope
-import com.sympauthy.business.scope.model.EnabledScope
-import com.sympauthy.business.scope.model.Scope
+import com.sympauthy.business.flow.AuthorizationFlow
+import com.sympauthy.business.flow.AuthorizationFlowManager
+import com.sympauthy.business.flow.InteractiveFlow
+import com.sympauthy.business.flow.InteractiveFlowHandBack
+import com.sympauthy.business.flow.InteractiveFlowRedirectType
+import com.sympauthy.business.flow.InteractiveFlowSession
+import com.sympauthy.business.flow.InteractiveFlowSessionManager
+import com.sympauthy.business.flow.InteractiveFlowStep
+import com.sympauthy.business.flow.InteractiveFlowType
+import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.metricName
+import com.sympauthy.business.invitation.InvitationManager
+import com.sympauthy.business.invitation.LockedClaim
+import com.sympauthy.business.oauth2.OAuth2ErrorCode
+import com.sympauthy.business.scope.ConsentableUserScope
+import com.sympauthy.business.scope.EnabledScope
+import com.sympauthy.business.scope.Scope
+import com.sympauthy.business.scope.ScopeManager
+import com.sympauthy.business.scope.granting.GrantedBy
 import com.sympauthy.data.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2AuthorizeEntity
 import com.sympauthy.data.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2AuthorizeRepository
 import com.sympauthy.platform.telemetry.FlowMetrics
@@ -618,7 +618,7 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
      * The date it writes is what every token issued out of this authorization states as `auth_time`, so
      * **call it only where a credential has verified *and* resolved this session's user**, which is the
      * condition
-     * [UserSecurityContextManager.markProven][com.sympauthy.business.securitycontext.manager.UserSecurityContextManager.markProven]
+     * [UserSecurityContextManager.markProven][com.sympauthy.business.securitycontext.UserSecurityContextManager.markProven]
      * is called under and for the same reason: a credential answers for whatever account matches it, and
      * a session whose user is fixed as somebody else must not be stamped by one proving a different
      * account.

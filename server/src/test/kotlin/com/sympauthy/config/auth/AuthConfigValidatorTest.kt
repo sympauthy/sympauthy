@@ -1,14 +1,14 @@
 package com.sympauthy.config.auth
 
-import com.sympauthy.business.claim.model.Claim
-import com.sympauthy.business.claim.model.ClaimAcl
-import com.sympauthy.business.claim.model.ClaimAclExpression
-import com.sympauthy.business.claim.model.ClaimDataType
-import com.sympauthy.business.claim.model.ClaimKind
-import com.sympauthy.business.claim.model.ClaimPublicationPlace
-import com.sympauthy.business.claim.model.DisabledClaim
-import com.sympauthy.business.claim.model.PersonalClaim
-import com.sympauthy.business.password.model.PasswordRule
+import com.sympauthy.business.claim.Claim
+import com.sympauthy.business.claim.ClaimAcl
+import com.sympauthy.business.claim.ClaimAclExpression
+import com.sympauthy.business.claim.ClaimDataType
+import com.sympauthy.business.claim.ClaimKind
+import com.sympauthy.business.claim.ClaimPublicationPlace
+import com.sympauthy.business.claim.DisabledClaim
+import com.sympauthy.business.claim.PersonalClaim
+import com.sympauthy.business.password.PasswordRule
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.claim.EnabledClaimsConfig
 import com.sympauthy.config.exception.configExceptionOf

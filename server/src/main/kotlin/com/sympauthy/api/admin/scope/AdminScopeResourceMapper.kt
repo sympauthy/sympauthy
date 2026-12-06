@@ -1,10 +1,10 @@
 package com.sympauthy.api.admin.scope
 
-import com.sympauthy.business.claim.model.Claim
-import com.sympauthy.business.scope.model.Scope
-import com.sympauthy.business.scope.model.ScopeType
-import com.sympauthy.business.scope.model.isEnabled
-import com.sympauthy.business.scope.model.origin
+import com.sympauthy.business.claim.Claim
+import com.sympauthy.business.scope.Scope
+import com.sympauthy.business.scope.ScopeType
+import com.sympauthy.business.scope.isEnabled
+import com.sympauthy.business.scope.origin
 import com.sympauthy.platform.util.wireName
 import jakarta.inject.Singleton
 

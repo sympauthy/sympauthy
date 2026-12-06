@@ -1,14 +1,14 @@
 package com.sympauthy.business.flow.step.linkprovider
 
-import com.sympauthy.business.flow.model.DebugInformation
-import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
-import com.sympauthy.business.flow.model.InteractiveFlowStepPage
-import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.model.PreparedUndo
-import com.sympauthy.business.flow.provider.manager.InteractiveFlowSessionProviderManager
-import com.sympauthy.business.flow.provider.model.InteractiveFlowSessionProvider
-import com.sympauthy.business.provider.manager.ProviderClaimsManager
-import com.sympauthy.business.provider.model.ProviderUserInfo
+import com.sympauthy.business.flow.DebugInformation
+import com.sympauthy.business.flow.FailedInteractiveFlowSession
+import com.sympauthy.business.flow.InteractiveFlowStepPage
+import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.PreparedUndo
+import com.sympauthy.business.flow.provider.InteractiveFlowSessionProvider
+import com.sympauthy.business.flow.provider.InteractiveFlowSessionProviderManager
+import com.sympauthy.business.provider.ProviderClaimsManager
+import com.sympauthy.business.provider.ProviderUserInfo
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every

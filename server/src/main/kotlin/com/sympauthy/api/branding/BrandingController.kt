@@ -1,9 +1,9 @@
 package com.sympauthy.api.branding
 
 import com.sympauthy.api.branding.BrandingController.Companion.BRANDING_ENDPOINT
-import com.sympauthy.business.branding.manager.BrandManager
-import com.sympauthy.business.branding.model.BrandAsset
-import com.sympauthy.business.branding.model.BrandImageName
+import com.sympauthy.business.branding.BrandAsset
+import com.sympauthy.business.branding.BrandImageName
+import com.sympauthy.business.branding.BrandManager
 import com.sympauthy.platform.util.wireName
 import io.micronaut.http.HttpHeaders
 import io.micronaut.http.HttpRequest

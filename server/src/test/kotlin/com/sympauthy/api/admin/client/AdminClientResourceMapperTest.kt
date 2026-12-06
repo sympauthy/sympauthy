@@ -1,10 +1,10 @@
 package com.sympauthy.api.admin.client
 
-import com.sympauthy.business.audience.model.Audience
-import com.sympauthy.business.client.model.Client
-import com.sympauthy.business.client.model.GrantType
-import com.sympauthy.business.scope.model.ConsentableUserScope
-import com.sympauthy.business.scope.model.EnabledScope
+import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.client.Client
+import com.sympauthy.business.client.GrantType
+import com.sympauthy.business.scope.ConsentableUserScope
+import com.sympauthy.business.scope.EnabledScope
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test

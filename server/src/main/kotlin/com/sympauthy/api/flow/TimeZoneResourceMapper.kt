@@ -1,6 +1,6 @@
 package com.sympauthy.api.flow
 
-import com.sympauthy.business.claim.model.TimeZone
+import com.sympauthy.business.claim.TimeZone
 import jakarta.inject.Singleton
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter

@@ -1,6 +1,6 @@
 package com.sympauthy.config.claim
 
-import com.sympauthy.business.scope.model.Scope
+import com.sympauthy.business.scope.Scope
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.WrittenConfigurationKeys
 import com.sympauthy.config.audience.AudiencesConfig

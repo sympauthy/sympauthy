@@ -1,13 +1,13 @@
 package com.sympauthy.business.flow.step.reauthentication
 
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
-import com.sympauthy.business.flow.manager.InteractiveFlowCredentialApplier
-import com.sympauthy.business.flow.model.InteractiveFlowSession
-import com.sympauthy.business.flow.model.InteractiveFlowStep
-import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.model.VerifiedCredential
-import com.sympauthy.business.provider.manager.ProviderClaimsManager
-import com.sympauthy.business.securitycontext.model.ObservedRequest
+import com.sympauthy.business.flow.InteractiveFlowCredentialApplier
+import com.sympauthy.business.flow.InteractiveFlowSession
+import com.sympauthy.business.flow.InteractiveFlowStep
+import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.VerifiedCredential
+import com.sympauthy.business.provider.ProviderClaimsManager
+import com.sympauthy.business.securitycontext.ObservedRequest
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 

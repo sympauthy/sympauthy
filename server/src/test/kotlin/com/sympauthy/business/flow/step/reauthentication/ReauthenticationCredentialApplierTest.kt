@@ -1,14 +1,14 @@
 package com.sympauthy.business.flow.step.reauthentication
 
 import com.sympauthy.business.exception.BusinessException
-import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.model.VerifiedCredential
-import com.sympauthy.business.provider.manager.ProviderClaimsManager
-import com.sympauthy.business.provider.model.EnabledProvider
-import com.sympauthy.business.provider.model.ProviderUserInfo
-import com.sympauthy.business.provider.model.RawProviderClaims
-import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
-import com.sympauthy.business.user.model.User
+import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.VerifiedCredential
+import com.sympauthy.business.provider.EnabledProvider
+import com.sympauthy.business.provider.ProviderClaimsManager
+import com.sympauthy.business.provider.ProviderUserInfo
+import com.sympauthy.business.provider.RawProviderClaims
+import com.sympauthy.business.securitycontext.edge.observedRequestOf
+import com.sympauthy.business.user.User
 import io.mockk.coEvery
 import io.mockk.coJustRun
 import io.mockk.coVerify

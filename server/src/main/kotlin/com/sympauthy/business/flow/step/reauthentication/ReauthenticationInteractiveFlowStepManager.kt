@@ -1,14 +1,14 @@
 package com.sympauthy.business.flow.step.reauthentication
 
 import com.sympauthy.business.exception.internalBusinessExceptionOf
-import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
-import com.sympauthy.business.flow.model.InteractiveFlowSession
-import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.model.establishingStepOrNull
+import com.sympauthy.business.flow.InteractiveFlowSession
+import com.sympauthy.business.flow.InteractiveFlowSessionManager
+import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.establishingStepOrNull
 import com.sympauthy.business.flow.type.oauth2authorize.OAuth2AuthorizeInteractiveFlowTypeManager
-import com.sympauthy.business.securitycontext.manager.UserSecurityContextManager
-import com.sympauthy.business.securitycontext.model.ObservedRequest
-import com.sympauthy.business.user.model.User
+import com.sympauthy.business.securitycontext.ObservedRequest
+import com.sympauthy.business.securitycontext.UserSecurityContextManager
+import com.sympauthy.business.user.User
 import com.sympauthy.data.flow.step.reauthentication.InteractiveFlowSessionStepReauthenticationEntity
 import com.sympauthy.data.flow.step.reauthentication.InteractiveFlowSessionStepReauthenticationRepository
 import io.micronaut.transaction.annotation.Transactional
@@ -19,7 +19,7 @@ import java.util.*
 
 /**
  * Manager in charge of the re-authentication progress attached to an [InteractiveFlowSession] by an
- * [com.sympauthy.business.flow.model.InteractiveFlowStep.REAUTHENTICATION] gate. It provides methods to:
+ * [com.sympauthy.business.flow.InteractiveFlowStep.REAUTHENTICATION] gate. It provides methods to:
  * - name the account the gate asks the end-user to prove, when the gate is put on a session.
  * - fetch the re-authentication record of a session.
  * - mark that account's primary credential as proven (the resolved marker of the REAUTHENTICATION step).
@@ -69,7 +69,7 @@ open class ReauthenticationInteractiveFlowStepManager(
      * gate stands in front of a sign-in — the session holds none again until it is proven.
      *
      * The second factor the proof was followed by is the caller's to take out first, as
-     * [com.sympauthy.business.flow.mfa.manager.InteractiveFlowSessionMfaManager.withdrawSecondFactor] does.
+     * [com.sympauthy.business.flow.mfa.InteractiveFlowSessionMfaManager.withdrawSecondFactor] does.
      */
     suspend fun markPrimaryCredentialUnproven(
         session: OnGoingInteractiveFlowSession

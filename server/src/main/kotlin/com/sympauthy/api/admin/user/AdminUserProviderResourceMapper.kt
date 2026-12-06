@@ -1,6 +1,6 @@
 package com.sympauthy.api.admin.user
 
-import com.sympauthy.business.provider.model.ProviderUserInfo
+import com.sympauthy.business.provider.ProviderUserInfo
 import jakarta.inject.Singleton
 
 @Singleton

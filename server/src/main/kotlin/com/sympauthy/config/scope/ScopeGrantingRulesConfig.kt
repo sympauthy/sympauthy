@@ -1,6 +1,6 @@
 package com.sympauthy.config.scope
 
-import com.sympauthy.business.scope.granting.model.ScopeGrantingRule
+import com.sympauthy.business.scope.granting.ScopeGrantingRule
 import com.sympauthy.config.Config
 import com.sympauthy.config.exception.ConfigurationException
 import com.sympauthy.config.invalidConfig

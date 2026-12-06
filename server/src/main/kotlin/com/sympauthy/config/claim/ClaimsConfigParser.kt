@@ -1,14 +1,14 @@
 package com.sympauthy.config.claim
 
-import com.sympauthy.business.claim.model.ClaimDataType
-import com.sympauthy.business.claim.model.ClaimDataType.*
-import com.sympauthy.business.claim.model.ClaimGroup
-import com.sympauthy.business.claim.model.ClaimKind
-import com.sympauthy.business.claim.model.ClaimPublicationPlace
-import com.sympauthy.business.claim.model.DeclaredClaimGroup
-import com.sympauthy.business.claim.model.GeneratedOpenIdConnectClaim
-import com.sympauthy.business.claim.model.Language
-import com.sympauthy.business.claim.model.StandardClaimGroup
+import com.sympauthy.business.claim.ClaimDataType
+import com.sympauthy.business.claim.ClaimDataType.*
+import com.sympauthy.business.claim.ClaimGroup
+import com.sympauthy.business.claim.ClaimKind
+import com.sympauthy.business.claim.ClaimPublicationPlace
+import com.sympauthy.business.claim.DeclaredClaimGroup
+import com.sympauthy.business.claim.GeneratedOpenIdConnectClaim
+import com.sympauthy.business.claim.Language
+import com.sympauthy.business.claim.StandardClaimGroup
 import com.sympauthy.config.ConfigParser
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.claim.ClaimConfigurationProperties.Companion.CLAIMS_KEY

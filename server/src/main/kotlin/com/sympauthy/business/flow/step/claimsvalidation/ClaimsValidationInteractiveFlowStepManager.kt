@@ -1,24 +1,24 @@
 package com.sympauthy.business.flow.step.claimsvalidation
 
-import com.sympauthy.business.audience.model.Audience
-import com.sympauthy.business.claim.manager.ClaimManager
-import com.sympauthy.business.claim.manager.CollectedClaimManager
-import com.sympauthy.business.claim.manager.ConsentAwareCollectedClaimManager
-import com.sympauthy.business.claim.model.CollectedClaim
-import com.sympauthy.business.claim.model.EnabledClaim
+import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.claim.ClaimManager
+import com.sympauthy.business.claim.CollectedClaim
+import com.sympauthy.business.claim.CollectedClaimManager
+import com.sympauthy.business.claim.ConsentAwareCollectedClaimManager
+import com.sympauthy.business.claim.EnabledClaim
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
-import com.sympauthy.business.flow.mfa.manager.InteractiveFlowSessionMfaManager
-import com.sympauthy.business.flow.model.InteractiveFlowSession
-import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.InteractiveFlowSession
+import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.mfa.InteractiveFlowSessionMfaManager
 import com.sympauthy.business.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.flow.type.oauth2authorize.OAuth2AuthorizeInteractiveFlowTypeManager
-import com.sympauthy.business.user.model.User
-import com.sympauthy.business.validationcode.manager.ValidationCodeManager
-import com.sympauthy.business.validationcode.model.ValidationCode
-import com.sympauthy.business.validationcode.model.ValidationCodeMedia
-import com.sympauthy.business.validationcode.model.ValidationCodeReason
-import com.sympauthy.business.validationcode.model.ValidationCodeReason.EMAIL_CLAIM
-import com.sympauthy.business.validationcode.model.ValidationCodeReason.PHONE_NUMBER_CLAIM
+import com.sympauthy.business.user.User
+import com.sympauthy.business.validationcode.ValidationCode
+import com.sympauthy.business.validationcode.ValidationCodeManager
+import com.sympauthy.business.validationcode.ValidationCodeMedia
+import com.sympauthy.business.validationcode.ValidationCodeReason
+import com.sympauthy.business.validationcode.ValidationCodeReason.EMAIL_CLAIM
+import com.sympauthy.business.validationcode.ValidationCodeReason.PHONE_NUMBER_CLAIM
 import com.sympauthy.exception.toOutcome
 import com.sympauthy.platform.telemetry.AuthenticationMetrics
 import jakarta.inject.Inject
@@ -227,7 +227,7 @@ class ClaimsValidationInteractiveFlowStepManager(
      * question of them: both halves of the step answer from one set and one rule, rather than the send
      * narrowing and the resend not. A medium with nothing left to prove resends nothing — without that, a
      * value cleared between the send and the resend reaches
-     * [ValidationCodeMediaSender][com.sympauthy.business.validationcode.manager.ValidationCodeMediaSender]
+     * [ValidationCodeMediaSender][com.sympauthy.business.validationcode.ValidationCodeMediaSender]
      * with no address on it.
      *
      * Nothing is resent, and no code answered, while the session's second factor is still to be passed.

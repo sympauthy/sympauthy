@@ -1,9 +1,9 @@
 package com.sympauthy.config.claim
 
-import com.sympauthy.business.claim.model.ClaimKind
-import com.sympauthy.business.claim.model.ClaimPublicationPlace.ID_TOKEN
-import com.sympauthy.business.claim.model.DeclaredClaimGroup
-import com.sympauthy.business.claim.model.StandardClaimGroup
+import com.sympauthy.business.claim.ClaimKind
+import com.sympauthy.business.claim.ClaimPublicationPlace.ID_TOKEN
+import com.sympauthy.business.claim.DeclaredClaimGroup
+import com.sympauthy.business.claim.StandardClaimGroup
 import com.sympauthy.config.ConfigParser
 import com.sympauthy.config.exception.ConfigurationException
 import com.sympauthy.config.scope.EnabledScopesConfig

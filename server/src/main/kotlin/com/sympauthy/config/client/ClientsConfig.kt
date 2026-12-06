@@ -1,6 +1,6 @@
 package com.sympauthy.config.client
 
-import com.sympauthy.business.client.model.Client
+import com.sympauthy.business.client.Client
 import com.sympauthy.config.Config
 import com.sympauthy.config.exception.ConfigurationException
 import com.sympauthy.config.invalidConfig

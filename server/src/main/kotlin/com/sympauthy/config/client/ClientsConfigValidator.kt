@@ -1,10 +1,10 @@
 package com.sympauthy.config.client
 
-import com.sympauthy.business.audience.model.Audience
-import com.sympauthy.business.client.model.Client
-import com.sympauthy.business.client.model.GrantType
-import com.sympauthy.business.flow.model.AuthorizationFlow
-import com.sympauthy.business.scope.model.EnabledScope
+import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.client.Client
+import com.sympauthy.business.client.GrantType
+import com.sympauthy.business.flow.AuthorizationFlow
+import com.sympauthy.business.scope.EnabledScope
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.client.ClientConfigurationProperties.Companion.CLIENTS_KEY
 import com.sympauthy.config.client.ClientTemplateConfigurationProperties.Companion.TEMPLATES_CLIENTS_KEY

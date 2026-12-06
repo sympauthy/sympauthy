@@ -1,6 +1,6 @@
 package com.sympauthy.config.scope
 
-import com.sympauthy.business.scope.model.ScopePublicationPlace
+import com.sympauthy.business.scope.ScopePublicationPlace
 import com.sympauthy.config.ConfigParser
 import com.sympauthy.config.exception.ConfigurationException
 import io.mockk.impl.annotations.SpyK

@@ -7,12 +7,12 @@ import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.oauth2.AuthorizeController.Companion.OAUTH2_AUTHORIZE_ENDPOINT
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.api.util.RETRY_AFTER_HEADER_DESCRIPTION
-import com.sympauthy.business.authorization.model.ResponseType
-import com.sympauthy.business.authorization.model.UncheckedAuthorizationRequest
-import com.sympauthy.business.flow.manager.InteractiveFlowEngine
+import com.sympauthy.business.authorization.ResponseType
+import com.sympauthy.business.authorization.UncheckedAuthorizationRequest
+import com.sympauthy.business.flow.InteractiveFlowEngine
 import com.sympauthy.business.flow.type.oauth2authorize.OAuth2AuthorizeInteractiveFlowTypeManager
-import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.UNSUPPORTED_RESPONSE_TYPE
-import com.sympauthy.business.securitycontext.model.ObservedRequest
+import com.sympauthy.business.oauth2.OAuth2ErrorCode.UNSUPPORTED_RESPONSE_TYPE
+import com.sympauthy.business.securitycontext.ObservedRequest
 import com.sympauthy.platform.telemetry.ObservedRequestFilter.Companion.OBSERVED_REQUEST
 import com.sympauthy.platform.util.enumValueOfWireNameOrNull
 import io.micronaut.http.HttpHeaders.RETRY_AFTER

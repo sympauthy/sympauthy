@@ -1,6 +1,6 @@
 package com.sympauthy.config.claim
 
-import com.sympauthy.business.claim.model.ClaimAcl
+import com.sympauthy.business.claim.ClaimAcl
 import jakarta.inject.Singleton
 
 /**

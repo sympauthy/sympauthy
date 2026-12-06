@@ -2,12 +2,12 @@ package com.sympauthy.business.flow.step.passwordresetchoice
 
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
-import com.sympauthy.business.flow.model.InteractiveFlow
-import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.InteractiveFlow
+import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.step.passwordreset.InteractiveFlowSessionStepPasswordReset
 import com.sympauthy.business.flow.step.passwordreset.PasswordResetInteractiveFlowStepManager
-import com.sympauthy.business.password.manager.PasswordManager
-import com.sympauthy.business.password.model.HashedPassword
+import com.sympauthy.business.password.HashedPassword
+import com.sympauthy.business.password.PasswordManager
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every

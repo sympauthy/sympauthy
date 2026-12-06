@@ -1,8 +1,8 @@
 package com.sympauthy.api.admin.user
 
-import com.sympauthy.business.claim.model.EnabledClaim
-import com.sympauthy.business.collection.manager.UserCollectionManager.UserWithClaims
-import com.sympauthy.business.user.model.UserWithIdentifierClaims
+import com.sympauthy.business.claim.EnabledClaim
+import com.sympauthy.business.collection.UserCollectionManager.UserWithClaims
+import com.sympauthy.business.user.UserWithIdentifierClaims
 import com.sympauthy.platform.util.wireName
 import jakarta.inject.Singleton
 

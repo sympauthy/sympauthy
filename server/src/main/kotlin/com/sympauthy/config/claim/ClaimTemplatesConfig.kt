@@ -1,9 +1,9 @@
 package com.sympauthy.config.claim
 
-import com.sympauthy.business.claim.model.ClaimAcl
-import com.sympauthy.business.claim.model.ClaimGroup
-import com.sympauthy.business.claim.model.ClaimKind
-import com.sympauthy.business.claim.model.ClaimPublicationPlace
+import com.sympauthy.business.claim.ClaimAcl
+import com.sympauthy.business.claim.ClaimGroup
+import com.sympauthy.business.claim.ClaimKind
+import com.sympauthy.business.claim.ClaimPublicationPlace
 import com.sympauthy.config.Config
 import com.sympauthy.config.exception.ConfigurationException
 import com.sympauthy.config.invalidConfig

@@ -1,7 +1,7 @@
 package com.sympauthy.business.flow.type.oauth2authorize
 
-import com.sympauthy.business.invitation.model.LockedClaim
-import com.sympauthy.business.invitation.model.ProposedClaim
+import com.sympauthy.business.invitation.LockedClaim
+import com.sympauthy.business.invitation.ProposedClaim
 
 /**
  * What the invitation bound to an interactive flow session does to the claims a step lists: the ones it locks,

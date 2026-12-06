@@ -16,10 +16,10 @@ import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.api.util.TemporarilyUnavailableResponse
-import com.sympauthy.business.claim.manager.ClaimManager
-import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.claim.ClaimManager
+import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.step.passwordreset.PasswordResetInteractiveFlowStepManager
-import com.sympauthy.business.securitycontext.model.ObservedRequest
+import com.sympauthy.business.securitycontext.ObservedRequest
 import com.sympauthy.platform.telemetry.ObservedRequestFilter.Companion.OBSERVED_REQUEST
 import com.sympauthy.platform.util.orDefault
 import com.sympauthy.security.SecurityRule.HAS_STATE

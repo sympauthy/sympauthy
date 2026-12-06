@@ -1,12 +1,12 @@
 package com.sympauthy.api.admin.invitation
 
 import com.sympauthy.api.admin.user.AdminUserResourceMapper
-import com.sympauthy.business.client.model.ClientReference
-import com.sympauthy.business.collection.manager.InvitationCollectionManager.InvitationDetail
-import com.sympauthy.business.collection.manager.InvitationCollectionManager.InvitationSummary
-import com.sympauthy.business.invitation.model.Invitation
-import com.sympauthy.business.invitation.model.InvitationActor
-import com.sympauthy.business.user.model.UserWithIdentifierClaims
+import com.sympauthy.business.client.ClientReference
+import com.sympauthy.business.collection.InvitationCollectionManager.InvitationDetail
+import com.sympauthy.business.collection.InvitationCollectionManager.InvitationSummary
+import com.sympauthy.business.invitation.Invitation
+import com.sympauthy.business.invitation.InvitationActor
+import com.sympauthy.business.user.UserWithIdentifierClaims
 import com.sympauthy.platform.util.wireName
 import jakarta.inject.Inject
 import jakarta.inject.Singleton

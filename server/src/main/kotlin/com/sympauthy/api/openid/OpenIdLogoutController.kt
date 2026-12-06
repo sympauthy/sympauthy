@@ -4,7 +4,7 @@ import com.sympauthy.api.OPENID_SURFACE
 import com.sympauthy.api.oauth2.INVALID_REQUEST_BODY_TOO_LARGE_DESCRIPTION
 import com.sympauthy.api.openid.OpenIdLogoutController.Companion.OPENID_LOGOUT_ENDPOINT
 import com.sympauthy.api.util.TemporarilyUnavailableResponse
-import com.sympauthy.business.token.manager.LogoutManager
+import com.sympauthy.business.token.LogoutManager
 import io.micronaut.http.HttpResponse
 import io.micronaut.http.MediaType.APPLICATION_FORM_URLENCODED
 import io.micronaut.http.annotation.Controller

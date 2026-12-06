@@ -1,7 +1,7 @@
 package com.sympauthy.api.admin.user
 
-import com.sympauthy.business.provider.model.ProviderUserInfo
-import com.sympauthy.business.provider.model.RawProviderClaims
+import com.sympauthy.business.provider.ProviderUserInfo
+import com.sympauthy.business.provider.RawProviderClaims
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import java.time.LocalDateTime

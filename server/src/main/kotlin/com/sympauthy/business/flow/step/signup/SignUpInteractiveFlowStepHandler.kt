@@ -1,13 +1,13 @@
 package com.sympauthy.business.flow.step.signup
 
-import com.sympauthy.business.flow.manager.InteractiveFlowStepHandler
-import com.sympauthy.business.flow.mfa.manager.InteractiveFlowSessionMfaManager
-import com.sympauthy.business.flow.model.DebugInformation
-import com.sympauthy.business.flow.model.InteractiveFlowSession
-import com.sympauthy.business.flow.model.InteractiveFlowStep
-import com.sympauthy.business.flow.model.InteractiveFlowStepPage
-import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.model.PreparedUndo
+import com.sympauthy.business.flow.DebugInformation
+import com.sympauthy.business.flow.InteractiveFlowSession
+import com.sympauthy.business.flow.InteractiveFlowStep
+import com.sympauthy.business.flow.InteractiveFlowStepHandler
+import com.sympauthy.business.flow.InteractiveFlowStepPage
+import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.PreparedUndo
+import com.sympauthy.business.flow.mfa.InteractiveFlowSessionMfaManager
 import com.sympauthy.business.flow.step.signin.AccountEstablishingCredentialApplier
 import com.sympauthy.business.flow.step.signin.AccountEstablishingStepUndoer
 import com.sympauthy.business.flow.step.signin.SignInInteractiveFlowStepHandler

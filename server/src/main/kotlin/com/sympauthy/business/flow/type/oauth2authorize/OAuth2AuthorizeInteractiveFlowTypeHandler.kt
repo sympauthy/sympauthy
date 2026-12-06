@@ -1,24 +1,24 @@
 package com.sympauthy.business.flow.type.oauth2authorize
 
-import com.sympauthy.business.audience.model.Audience
-import com.sympauthy.business.authorization.manager.AuthorizationCodeManager
-import com.sympauthy.business.claim.manager.CollectedClaimManager
-import com.sympauthy.business.consent.manager.ConsentManager
+import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.authorization.AuthorizationCodeManager
+import com.sympauthy.business.claim.CollectedClaimManager
+import com.sympauthy.business.consent.ConsentManager
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.exception.internalBusinessExceptionOf
-import com.sympauthy.business.flow.manager.InteractiveFlowTypeHandler
-import com.sympauthy.business.flow.model.DebugInformation
-import com.sympauthy.business.flow.model.InteractiveFlowSession
-import com.sympauthy.business.flow.model.InteractiveFlowType
-import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.model.PreparedTerminalEffect
-import com.sympauthy.business.grant.manager.GrantManager
-import com.sympauthy.business.invitation.manager.InvitationManager
-import com.sympauthy.business.password.manager.PasswordManager
-import com.sympauthy.business.scope.granting.manager.UserGrantScopesResult
-import com.sympauthy.business.scope.granting.manager.UserScopeGrantingManager
-import com.sympauthy.business.user.manager.UserManager
-import com.sympauthy.business.user.model.User
+import com.sympauthy.business.flow.DebugInformation
+import com.sympauthy.business.flow.InteractiveFlowSession
+import com.sympauthy.business.flow.InteractiveFlowType
+import com.sympauthy.business.flow.InteractiveFlowTypeHandler
+import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.PreparedTerminalEffect
+import com.sympauthy.business.grant.GrantManager
+import com.sympauthy.business.invitation.InvitationManager
+import com.sympauthy.business.password.PasswordManager
+import com.sympauthy.business.scope.granting.UserGrantScopesResult
+import com.sympauthy.business.scope.granting.UserScopeGrantingManager
+import com.sympauthy.business.user.User
+import com.sympauthy.business.user.UserManager
 import com.sympauthy.config.features.FeaturesConfig
 import com.sympauthy.config.features.orThrow
 import com.sympauthy.platform.util.wireName
@@ -140,7 +140,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandler(
      * Every row it writes attaches to the account, so it requires the account promoted, in the transaction
      * that commits the promotion.
      *
-     * A [com.sympauthy.business.consent.model.Consent] is saved for the [audience] with the scopes the user
+     * A [com.sympauthy.business.consent.Consent] is saved for the [audience] with the scopes the user
      * consented to, merged into the active one as [ConsentManager.saveConsent] does.
      *
      * The grant every token of this authorization will be issued under is opened here, once the scopes and the

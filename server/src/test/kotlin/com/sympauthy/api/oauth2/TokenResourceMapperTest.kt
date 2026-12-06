@@ -1,10 +1,10 @@
 package com.sympauthy.api.oauth2
 
-import com.sympauthy.business.token.model.AuthenticationTokenType
-import com.sympauthy.business.token.model.EncodedAuthenticationToken
-import com.sympauthy.business.token.model.IssuedTokens
-import com.sympauthy.business.token.model.TokenIssuance
-import com.sympauthy.business.token.model.TokenRequest
+import com.sympauthy.business.token.AuthenticationTokenType
+import com.sympauthy.business.token.EncodedAuthenticationToken
+import com.sympauthy.business.token.IssuedTokens
+import com.sympauthy.business.token.TokenIssuance
+import com.sympauthy.business.token.TokenRequest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test

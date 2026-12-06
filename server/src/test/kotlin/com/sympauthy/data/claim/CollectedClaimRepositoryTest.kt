@@ -1,6 +1,6 @@
 package com.sympauthy.data.claim
 
-import com.sympauthy.business.claim.mapper.ClaimValueMapper
+import com.sympauthy.business.claim.ClaimValueMapper
 import com.sympauthy.data.BASE_DATE
 import com.sympauthy.data.Database
 import com.sympauthy.data.RepositoryFixture

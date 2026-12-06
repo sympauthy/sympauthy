@@ -1,7 +1,7 @@
 package com.sympauthy.config.auth
 
-import com.sympauthy.business.claim.model.EnabledClaim
-import com.sympauthy.business.password.model.PasswordRule
+import com.sympauthy.business.claim.EnabledClaim
+import com.sympauthy.business.password.PasswordRule
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.ConfigurationKeySegment.Companion.hyphenated
 import com.sympauthy.config.auth.AuthConfigurationProperties.Companion.AUTH_KEY

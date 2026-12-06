@@ -1,14 +1,14 @@
 package com.sympauthy.config.claim
 
-import com.sympauthy.business.claim.model.ClaimAcl
-import com.sympauthy.business.claim.model.ClaimAclExpression
-import com.sympauthy.business.scope.model.ClientScope
-import com.sympauthy.business.scope.model.ConsentableUserScope
-import com.sympauthy.business.scope.model.DisabledScope
-import com.sympauthy.business.scope.model.GrantableUserScope
-import com.sympauthy.business.scope.model.OpenIdConnectScope
-import com.sympauthy.business.scope.model.Scope
-import com.sympauthy.business.scope.model.ScopeType
+import com.sympauthy.business.claim.ClaimAcl
+import com.sympauthy.business.claim.ClaimAclExpression
+import com.sympauthy.business.scope.ClientScope
+import com.sympauthy.business.scope.ConsentableUserScope
+import com.sympauthy.business.scope.DisabledScope
+import com.sympauthy.business.scope.GrantableUserScope
+import com.sympauthy.business.scope.OpenIdConnectScope
+import com.sympauthy.business.scope.Scope
+import com.sympauthy.business.scope.ScopeType
 import com.sympauthy.config.ConfigParsingContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse

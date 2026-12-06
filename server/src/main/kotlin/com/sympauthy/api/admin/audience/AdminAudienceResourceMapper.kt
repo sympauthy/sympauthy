@@ -1,6 +1,6 @@
 package com.sympauthy.api.admin.audience
 
-import com.sympauthy.business.audience.model.Audience
+import com.sympauthy.business.audience.Audience
 import jakarta.inject.Singleton
 
 @Singleton

@@ -4,8 +4,8 @@ import com.sympauthy.api.FLOW_SURFACE
 import com.sympauthy.api.flow.ProvidersController.Companion.FLOW_PROVIDER_ENDPOINTS
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.api.util.TemporarilyUnavailableResponse
-import com.sympauthy.business.flow.provider.manager.InteractiveFlowSessionOAuth2ProviderManager
-import com.sympauthy.business.securitycontext.model.ObservedRequest
+import com.sympauthy.business.flow.provider.InteractiveFlowSessionOAuth2ProviderManager
+import com.sympauthy.business.securitycontext.ObservedRequest
 import com.sympauthy.config.urls.UrlsConfig
 import com.sympauthy.config.urls.getUri
 import com.sympauthy.config.urls.orThrow

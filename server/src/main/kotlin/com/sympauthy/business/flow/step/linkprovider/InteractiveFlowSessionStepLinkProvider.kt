@@ -1,8 +1,8 @@
 package com.sympauthy.business.flow.step.linkprovider
 
-import com.sympauthy.business.flow.model.InteractiveFlowSession
-import com.sympauthy.business.flow.model.InteractiveFlowStep
-import com.sympauthy.business.flow.provider.model.InteractiveFlowSessionProvider
+import com.sympauthy.business.flow.InteractiveFlowSession
+import com.sympauthy.business.flow.InteractiveFlowStep
+import com.sympauthy.business.flow.provider.InteractiveFlowSessionProvider
 import java.util.*
 
 /**

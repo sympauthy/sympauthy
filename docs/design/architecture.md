@@ -15,7 +15,7 @@ them. A request flows down through the three and back:
   ┌───────────────────────────────────────────────────────────────────────────────────────┐
   │ api        oauth2/  openid/  client/  user/  flow/  admin/      + error/  exception/  │
   ├───────────────────────────────────────────────────────────────────────────────────────┤   c  s  p
-  │ business   scope/  grant/  token/  flow/  user/  …   each: manager/ model/ mapper/    │   o  e  l
+  │ business   scope/  grant/  token/  flow/  user/  …   each: managers, models, mappers  │   o  e  l
   ├───────────────────────────────────────────────────────────────────────────────────────┤   n  c  a
   │ data       user/  grant/  token/  flow/  lock/  …   each: entity, repository          │   f  u  t
   └───────────────────────────────────────────────────────────────────────────────────────┘   i  r  f
@@ -35,10 +35,10 @@ them. A request flows down through the three and back:
   more than one surface uses; the filters every request passes are `platform`'s. What a
   class here looks like is [the `api` layer standard](../standards/api-layer-code-standard.md); what
   it serializes to is [the API standard](../standards/api-standard.md).
-- **`business`** — the logic, laid out by concept. A concept's package holds `manager/` for the
-  use cases, `model/` for the domain types managers exchange, and `mapper/` for the mappers that
-  turn an entity into one; what more than one concept shares sits at the root, in the package of
-  its role. Nothing here is reached
+- **`business`** — the logic, laid out by concept. A concept's package holds its managers for the
+  use cases, the domain types managers exchange, and the mappers that turn an entity into one,
+  together and with no package named for a role; what more than one concept shares sits at the
+  root. Nothing here is reached
   from a request rather than called: a manager takes what it needs as a parameter, and a model
   naming an HTTP type does so because the concept it describes is one a protocol defines — the
   credentials a provider is called with, the headers an edge writes about a caller. See [the
@@ -139,9 +139,9 @@ would be a second copy of the domain, and the two copies would drift.
 ### A mail a use case sends
 
 **A mail sits beside the use case that sends it, and the mechanism carrying it is `platform`'s.**
-The sender of a validation code sits in `business/validationcode/manager/`, beside the
+The sender of a validation code sits in `business/validationcode/`, beside the
 `ValidationCodeMediaSender` it implements, the sender of a password reset in
-`business/password/manager/`, and the brand a mail is drawn in in `business/branding/manager/`.
+`business/password/`, and the brand a mail is drawn in in `business/branding/`.
 What queues a mail, draws its template, hands it to the mail server and reads a failed attempt is
 `platform/mail/`, which would work unchanged under another product and names the brand only
 through `MailBrandSource`. A reader looking for what a mail says finds it beside the use case that
@@ -235,9 +235,7 @@ sympauthy/
 │   │   │   ├── error/          exception → status and localized body, with its resources
 │   │   │   └── exception/      the HTTP and OAuth2 exceptions
 │   │   ├── business/
-│   │   │   ├── <concept>/      manager/ model/ mapper/ exception/ — scope/ flow/ token/ …
-│   │   │   │                   a step or a type of the flow keeps its classes together
-│   │   │   ├── model/          the domain types more than one concept shares
+│   │   │   ├── <concept>/      its managers, models and mappers together — scope/ flow/ token/ …
 │   │   │   └── exception/      BusinessException and its factories
 │   │   ├── data/
 │   │   │   └── <concept>/      a table's entity, its repository and each dialect's implementation

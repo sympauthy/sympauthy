@@ -1,14 +1,14 @@
 package com.sympauthy.business.flow.step.mfachallenge
 
-import com.sympauthy.business.flow.mfa.model.AvailableMfaMethod
-import com.sympauthy.business.flow.mfa.model.MfaAutoRedirect
-import com.sympauthy.business.flow.mfa.model.MfaMethodSelection
-import com.sympauthy.business.flow.mfa.model.MfaRoutingResult
-import com.sympauthy.business.flow.model.InteractiveFlowStepPage
+import com.sympauthy.business.flow.InteractiveFlowStepPage
+import com.sympauthy.business.flow.mfa.AvailableMfaMethod
+import com.sympauthy.business.flow.mfa.MfaAutoRedirect
+import com.sympauthy.business.flow.mfa.MfaMethodSelection
+import com.sympauthy.business.flow.mfa.MfaRoutingResult
 import com.sympauthy.business.flow.step.mfaenrollment.MfaEnrollmentInteractiveFlowStepManager
-import com.sympauthy.business.mfa.manager.TotpManager
-import com.sympauthy.business.mfa.model.MfaMethodType
-import com.sympauthy.business.user.model.User
+import com.sympauthy.business.mfa.MfaMethodType
+import com.sympauthy.business.mfa.TotpManager
+import com.sympauthy.business.user.User
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.util.UUID

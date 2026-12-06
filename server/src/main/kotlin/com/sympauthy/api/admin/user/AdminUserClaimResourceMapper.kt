@@ -1,13 +1,13 @@
 package com.sympauthy.api.admin.user
 
-import com.sympauthy.business.claim.model.ClaimDataType
-import com.sympauthy.business.claim.model.ClaimGroup
-import com.sympauthy.business.claim.model.ClaimKind
-import com.sympauthy.business.claim.model.CollectedClaim
-import com.sympauthy.business.claim.model.EnabledClaim
-import com.sympauthy.business.collection.manager.UserClaimCollectionManager.CollectedUserClaim
-import com.sympauthy.business.collection.manager.UserClaimCollectionManager.GeneratedUserClaim
-import com.sympauthy.business.collection.manager.UserClaimCollectionManager.UserClaim
+import com.sympauthy.business.claim.ClaimDataType
+import com.sympauthy.business.claim.ClaimGroup
+import com.sympauthy.business.claim.ClaimKind
+import com.sympauthy.business.claim.CollectedClaim
+import com.sympauthy.business.claim.EnabledClaim
+import com.sympauthy.business.collection.UserClaimCollectionManager.CollectedUserClaim
+import com.sympauthy.business.collection.UserClaimCollectionManager.GeneratedUserClaim
+import com.sympauthy.business.collection.UserClaimCollectionManager.UserClaim
 import com.sympauthy.platform.util.wireName
 import jakarta.inject.Singleton
 

@@ -1,6 +1,6 @@
 package com.sympauthy.config.flow
 
-import com.sympauthy.business.flow.model.AuthorizationFlowType
+import com.sympauthy.business.flow.AuthorizationFlowType
 import com.sympauthy.config.ConfigParser
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.flow.AuthorizationFlowConfigurationProperties.Companion.AUTHORIZATION_FLOWS_KEY

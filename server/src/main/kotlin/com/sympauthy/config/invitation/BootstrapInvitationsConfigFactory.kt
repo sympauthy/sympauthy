@@ -1,6 +1,6 @@
 package com.sympauthy.config.invitation
 
-import com.sympauthy.business.claim.model.EnabledClaim
+import com.sympauthy.business.claim.EnabledClaim
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.audience.AudiencesConfig
 import com.sympauthy.config.audience.DisabledAudiencesConfig

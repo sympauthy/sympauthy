@@ -1,6 +1,6 @@
 package com.sympauthy.config.auth
 
-import com.sympauthy.business.password.model.PasswordRule
+import com.sympauthy.business.password.PasswordRule
 
 data class ByPasswordConfig(
     val enabled: Boolean,

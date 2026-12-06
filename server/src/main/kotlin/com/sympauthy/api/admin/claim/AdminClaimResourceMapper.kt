@@ -1,8 +1,8 @@
 package com.sympauthy.api.admin.claim
 
-import com.sympauthy.business.claim.model.Claim
-import com.sympauthy.business.claim.model.ClaimPublicationPlace
-import com.sympauthy.business.claim.model.isEnabled
+import com.sympauthy.business.claim.Claim
+import com.sympauthy.business.claim.ClaimPublicationPlace
+import com.sympauthy.business.claim.isEnabled
 import com.sympauthy.config.auth.AuthConfig
 import com.sympauthy.config.auth.orThrow
 import com.sympauthy.platform.util.wireName

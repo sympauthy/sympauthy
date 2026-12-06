@@ -1,12 +1,12 @@
 package com.sympauthy.business.flow.step.linkprovider
 
-import com.sympauthy.business.claim.manager.ClaimManager
-import com.sympauthy.business.claim.manager.CollectedClaimManager
-import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.model.VerifiedCredential
-import com.sympauthy.business.provider.manager.ProviderClaimsManager
-import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
-import com.sympauthy.business.user.manager.UserManager
+import com.sympauthy.business.claim.ClaimManager
+import com.sympauthy.business.claim.CollectedClaimManager
+import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.VerifiedCredential
+import com.sympauthy.business.provider.ProviderClaimsManager
+import com.sympauthy.business.securitycontext.edge.observedRequestOf
+import com.sympauthy.business.user.UserManager
 import com.sympauthy.config.auth.AuthConfig
 import com.sympauthy.platform.lock.LockManager
 import io.mockk.impl.annotations.InjectMockKs
@@ -22,7 +22,7 @@ import java.util.UUID
 
 /**
  * What linking a provider identity does is held through the callback, by
- * [com.sympauthy.business.flow.provider.manager.InteractiveFlowSessionOAuth2ProviderManagerTest].
+ * [com.sympauthy.business.flow.provider.InteractiveFlowSessionOAuth2ProviderManagerTest].
  */
 @ExtendWith(MockKExtension::class)
 class LinkProviderCredentialApplierTest {

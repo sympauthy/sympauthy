@@ -1,15 +1,15 @@
 package com.sympauthy.config.claim
 
-import com.sympauthy.business.claim.model.ClaimAcl
-import com.sympauthy.business.claim.model.ClaimAclExpression
-import com.sympauthy.business.claim.model.ClaimKind
-import com.sympauthy.business.claim.model.ClaimOrigin
-import com.sympauthy.business.claim.model.DeclaredClaimGroup
-import com.sympauthy.business.claim.model.EnabledClaim
-import com.sympauthy.business.claim.model.GeneratedClaim
-import com.sympauthy.business.claim.model.GeneratedOpenIdConnectClaim
-import com.sympauthy.business.claim.model.StandardClaimGroup
-import com.sympauthy.business.claim.model.isEnabled
+import com.sympauthy.business.claim.ClaimAcl
+import com.sympauthy.business.claim.ClaimAclExpression
+import com.sympauthy.business.claim.ClaimKind
+import com.sympauthy.business.claim.ClaimOrigin
+import com.sympauthy.business.claim.DeclaredClaimGroup
+import com.sympauthy.business.claim.EnabledClaim
+import com.sympauthy.business.claim.GeneratedClaim
+import com.sympauthy.business.claim.GeneratedOpenIdConnectClaim
+import com.sympauthy.business.claim.StandardClaimGroup
+import com.sympauthy.business.claim.isEnabled
 import com.sympauthy.config.ConfigParser
 import com.sympauthy.config.WrittenConfigurationKeys
 import com.sympauthy.config.audience.EnabledAudiencesConfig

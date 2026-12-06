@@ -1,6 +1,6 @@
 package com.sympauthy.api.resource
 
-import com.sympauthy.business.claim.model.StandardClaimGroup
+import com.sympauthy.business.claim.StandardClaimGroup
 import io.swagger.v3.oas.annotations.media.ArraySchema
 import io.swagger.v3.oas.annotations.media.Schema
 import org.junit.jupiter.api.Assertions.assertTrue

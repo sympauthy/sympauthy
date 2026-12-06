@@ -1,8 +1,8 @@
 package com.sympauthy.api.oauth2
 
-import com.sympauthy.business.token.model.EncodedAuthenticationToken
-import com.sympauthy.business.token.model.TokenIssuance
-import com.sympauthy.business.token.model.TokenRequest
+import com.sympauthy.business.token.EncodedAuthenticationToken
+import com.sympauthy.business.token.TokenIssuance
+import com.sympauthy.business.token.TokenRequest
 import com.sympauthy.platform.util.nullIfBlank
 import jakarta.inject.Singleton
 import java.time.Duration

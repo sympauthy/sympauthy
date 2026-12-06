@@ -1,7 +1,7 @@
 package com.sympauthy.config.scope
 
-import com.sympauthy.business.scope.model.EnabledScope
-import com.sympauthy.business.scope.model.Scope
+import com.sympauthy.business.scope.EnabledScope
+import com.sympauthy.business.scope.Scope
 import com.sympauthy.config.Config
 import com.sympauthy.config.exception.ConfigurationException
 import com.sympauthy.config.invalidConfig

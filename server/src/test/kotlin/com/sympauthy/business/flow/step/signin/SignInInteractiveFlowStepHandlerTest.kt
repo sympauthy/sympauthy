@@ -1,12 +1,12 @@
 package com.sympauthy.business.flow.step.signin
 
-import com.sympauthy.business.flow.mfa.manager.InteractiveFlowSessionMfaManager
-import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
-import com.sympauthy.business.flow.model.InteractiveFlowStep
-import com.sympauthy.business.flow.model.InteractiveFlowType
-import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.model.PreparedUndo
-import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
+import com.sympauthy.business.flow.FailedInteractiveFlowSession
+import com.sympauthy.business.flow.InteractiveFlowStep
+import com.sympauthy.business.flow.InteractiveFlowType
+import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.PreparedUndo
+import com.sympauthy.business.flow.SIGN_IN_ANY_ACCOUNT
+import com.sympauthy.business.flow.mfa.InteractiveFlowSessionMfaManager
 import io.mockk.coEvery
 import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK

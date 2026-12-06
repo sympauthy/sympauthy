@@ -3751,10 +3751,9 @@ value and named there.
 
 **Decision:** By layer, then by concept inside each layer, named in every layer as `business` names
 it: `business.claim`, `config.claim`, `data.claim`, `api.admin.claim`. `api` is laid out by surface
-first, and a surface whose routes are about the concepts of `business` then by concept. A concept of
-`business` holds a package per role — `business.scope.manager`, `business.scope.model` — and every
-other concept's package, a step or a type of the flow and a surface without concepts keep their
-classes together.
+first, and a surface whose routes are about the concepts of `business` then by concept. No package
+is named for a role: a concept's package keeps its managers, models and mappers together, in
+`business` as in every other layer.
 
 **Options considered:**
 
@@ -3767,6 +3766,8 @@ classes together.
   layout they had.
 - **Role packages inside a concept's package of `config`, `data` or `api`, or of a step of the
   flow.**
+- **A concept of `business` holding a package per role** — `business.scope.manager`,
+  `business.scope.model` — the layout it had.
 - **Every concept of `business` keeping its classes together**, as a step of the flow does.
 - **A package per concept on a protocol surface too.**
 - **A configuration domain's package named after its key** — `config.claims`.
@@ -3790,16 +3791,15 @@ classes of every role together, and so does a reader following one: a setting ch
 properties, parser, validator, factory and model, a column a table's entity, repository and each
 dialect's implementation. The role first scattered them over up to five trees, and a table a step
 owned repeated the step's package under each of four, one class to a folder. A class's suffix
-already names its role, so inside a concept's package of `config`, `data` or `api`, or a step of the
-flow, a package per role would hold one or two classes and part them from what they work with — the
-cost [`platform` dropped](#is-a-package-of-platform-laid-out-as-a-concept-of-business) for the same
-reason.
+already names its role, so inside a concept's package, in any layer, a package per role would hold
+one or two classes and part them from what they work with — the cost [`platform`
+dropped](#is-a-package-of-platform-laid-out-as-a-concept-of-business) for the same reason.
 
-A concept of `business` keeps its role packages because [`config` may import its `model`
-package](../standards/general-code-standard.md#dependency-rules) and nothing else of it, and that
-rule is read off the package: without it, `config` importing a manager would look like an import of
-a model. No step or type of the flow is read by `config` or `expression`, so none needs one. A
-protocol surface's routes are the endpoints its specification names, each reaching several
+`business` keeps no role package either. [`config` may import the models of `business` and nothing
+else of it](../standards/general-code-standard.md#dependency-rules), and a `model` package once let
+that rule be read off the package; it is read off the class instead, since a model is no bean, so
+the breach is an import of a `…Manager` or a `…Mapper`, which review catches as it catches any other
+import. A protocol surface's routes are the endpoints its specification names, each reaching several
 concepts, so a package per concept would put each endpoint in one of them by a guess a reader has to
 repeat. A domain's package named after its key would sit beside `business.claim` under another name,
 and a reader would translate between the two.
@@ -3874,9 +3874,9 @@ dependency rules](../standards/general-code-standard.md#dependency-rules) name b
 
 ### Does a mail sit in a package of its own, or beside the use case that sends it?
 
-**Decision:** Beside the use case. A mail's sender sits in the `manager` package of the concept
+**Decision:** Beside the use case. A mail's sender sits in the package of the concept
 sending it, beside the interface it implements, and the brand a mail is drawn in in
-`business.branding.manager`. What queues, draws and delivers a mail is `platform.mail`.
+`business.branding`. What queues, draws and delivers a mail is `platform.mail`.
 
 **Options considered:**
 

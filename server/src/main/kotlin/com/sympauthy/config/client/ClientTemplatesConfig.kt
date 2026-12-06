@@ -1,9 +1,9 @@
 package com.sympauthy.config.client
 
-import com.sympauthy.business.client.model.AuthorizationWebhook
-import com.sympauthy.business.client.model.GrantType
-import com.sympauthy.business.flow.model.AuthorizationFlow
-import com.sympauthy.business.scope.model.EnabledScope
+import com.sympauthy.business.client.AuthorizationWebhook
+import com.sympauthy.business.client.GrantType
+import com.sympauthy.business.flow.AuthorizationFlow
+import com.sympauthy.business.scope.EnabledScope
 import com.sympauthy.config.Config
 import com.sympauthy.config.INVALID_CONFIG_DETAILS_ID
 import com.sympauthy.config.exception.ConfigurationException

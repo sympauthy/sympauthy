@@ -1,11 +1,11 @@
 package com.sympauthy.api.flow.step.claims
 
 import com.sympauthy.api.flow.CollectableClaimResourceMapper
-import com.sympauthy.business.claim.model.CollectedClaim
-import com.sympauthy.business.claim.model.EnabledClaim
-import com.sympauthy.business.invitation.model.LockedClaim
-import com.sympauthy.business.invitation.model.ProposedClaim
-import com.sympauthy.business.provider.model.ProviderUserInfo
+import com.sympauthy.business.claim.CollectedClaim
+import com.sympauthy.business.claim.EnabledClaim
+import com.sympauthy.business.invitation.LockedClaim
+import com.sympauthy.business.invitation.ProposedClaim
+import com.sympauthy.business.provider.ProviderUserInfo
 import com.sympauthy.platform.server.DisplayMessages
 import com.sympauthy.platform.util.wireName
 import io.micronaut.context.MessageSource

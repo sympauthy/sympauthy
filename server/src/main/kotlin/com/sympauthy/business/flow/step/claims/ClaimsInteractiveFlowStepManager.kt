@@ -1,17 +1,17 @@
 package com.sympauthy.business.flow.step.claims
 
-import com.sympauthy.business.claim.manager.ConsentAwareClaimManager
-import com.sympauthy.business.claim.manager.ConsentAwareCollectedClaimManager
-import com.sympauthy.business.claim.model.CollectedClaimUpdate
-import com.sympauthy.business.claim.model.EnabledClaim
-import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
-import com.sympauthy.business.flow.mfa.manager.InteractiveFlowSessionMfaManager
-import com.sympauthy.business.flow.model.InteractiveFlowStep
-import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.claim.CollectedClaimUpdate
+import com.sympauthy.business.claim.ConsentAwareClaimManager
+import com.sympauthy.business.claim.ConsentAwareCollectedClaimManager
+import com.sympauthy.business.claim.EnabledClaim
+import com.sympauthy.business.flow.InteractiveFlowSessionManager
+import com.sympauthy.business.flow.InteractiveFlowStep
+import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.mfa.InteractiveFlowSessionMfaManager
 import com.sympauthy.business.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.flow.type.oauth2authorize.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.flow.type.oauth2authorize.SessionInvitationClaims
-import com.sympauthy.business.user.model.User
+import com.sympauthy.business.user.User
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.util.UUID

@@ -1,8 +1,8 @@
 package com.sympauthy.business.flow.step.passwordreset
 
-import com.sympauthy.business.flow.model.InteractiveFlowSession
-import com.sympauthy.business.flow.model.InteractiveFlowStep
-import com.sympauthy.business.password.model.HashedPassword
+import com.sympauthy.business.flow.InteractiveFlowSession
+import com.sympauthy.business.flow.InteractiveFlowStep
+import com.sympauthy.business.password.HashedPassword
 import java.time.LocalDateTime
 import java.util.*
 

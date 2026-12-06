@@ -1,16 +1,16 @@
 package com.sympauthy.api.admin.claim
 
-import com.sympauthy.business.claim.model.ApplicationClaim
-import com.sympauthy.business.claim.model.ClaimAcl
-import com.sympauthy.business.claim.model.ClaimAclExpression
-import com.sympauthy.business.claim.model.ClaimDataType
-import com.sympauthy.business.claim.model.ClaimKind
-import com.sympauthy.business.claim.model.ClaimPublicationPlace
-import com.sympauthy.business.claim.model.ClaimPublicationPlace.ID_TOKEN
-import com.sympauthy.business.claim.model.ClaimPublicationPlace.USERINFO
-import com.sympauthy.business.claim.model.EnabledClaim
-import com.sympauthy.business.claim.model.GeneratedClaim
-import com.sympauthy.business.claim.model.PersonalClaim
+import com.sympauthy.business.claim.ApplicationClaim
+import com.sympauthy.business.claim.ClaimAcl
+import com.sympauthy.business.claim.ClaimAclExpression
+import com.sympauthy.business.claim.ClaimDataType
+import com.sympauthy.business.claim.ClaimKind
+import com.sympauthy.business.claim.ClaimPublicationPlace
+import com.sympauthy.business.claim.ClaimPublicationPlace.ID_TOKEN
+import com.sympauthy.business.claim.ClaimPublicationPlace.USERINFO
+import com.sympauthy.business.claim.EnabledClaim
+import com.sympauthy.business.claim.GeneratedClaim
+import com.sympauthy.business.claim.PersonalClaim
 import com.sympauthy.config.auth.EnabledAuthConfig
 import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs

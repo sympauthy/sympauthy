@@ -1,6 +1,6 @@
 package com.sympauthy.api.openid
 
-import com.sympauthy.business.token.manager.LogoutManager
+import com.sympauthy.business.token.LogoutManager
 import io.micronaut.http.HttpHeaders
 import io.micronaut.http.HttpStatus
 import io.mockk.coEvery

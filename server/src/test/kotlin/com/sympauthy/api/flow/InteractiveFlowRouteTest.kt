@@ -1,11 +1,11 @@
 package com.sympauthy.api.flow
 
-import com.sympauthy.business.flow.model.InteractiveFlow
-import com.sympauthy.business.flow.model.InteractiveFlowCurrentStep
-import com.sympauthy.business.flow.model.InteractiveFlowStep
-import com.sympauthy.business.flow.model.InteractiveFlowStepPage
-import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
+import com.sympauthy.business.flow.InteractiveFlow
+import com.sympauthy.business.flow.InteractiveFlowCurrentStep
+import com.sympauthy.business.flow.InteractiveFlowStep
+import com.sympauthy.business.flow.InteractiveFlowStepPage
+import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.SIGN_IN_ANY_ACCOUNT
 import io.mockk.every
 import io.mockk.junit5.MockKExtension
 import io.mockk.mockk

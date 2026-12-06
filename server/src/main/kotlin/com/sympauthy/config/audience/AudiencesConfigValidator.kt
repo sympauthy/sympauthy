@@ -1,6 +1,6 @@
 package com.sympauthy.config.audience
 
-import com.sympauthy.business.audience.model.Audience
+import com.sympauthy.business.audience.Audience
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.audience.AudienceConfigurationProperties.Companion.AUDIENCES_KEY
 import com.sympauthy.config.exception.configExceptionOf

@@ -1,8 +1,8 @@
 package com.sympauthy.config.claim
 
-import com.sympauthy.business.claim.model.ClaimGroup
-import com.sympauthy.business.claim.model.ClaimKind
-import com.sympauthy.business.claim.model.ClaimPublicationPlace
+import com.sympauthy.business.claim.ClaimGroup
+import com.sympauthy.business.claim.ClaimKind
+import com.sympauthy.business.claim.ClaimPublicationPlace
 import com.sympauthy.config.ConfigParser
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.claim.ClaimTemplateConfigurationProperties.Companion.TEMPLATES_CLAIMS_KEY

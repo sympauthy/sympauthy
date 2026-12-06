@@ -17,11 +17,11 @@ import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.api.util.TemporarilyUnavailableResponse
-import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.step.claimsvalidation.ClaimsValidationInteractiveFlowStepManager
-import com.sympauthy.business.securitycontext.model.ObservedRequest
-import com.sympauthy.business.validationcode.manager.ValidationCodeManager
-import com.sympauthy.business.validationcode.model.ValidationCodeMedia
+import com.sympauthy.business.securitycontext.ObservedRequest
+import com.sympauthy.business.validationcode.ValidationCodeManager
+import com.sympauthy.business.validationcode.ValidationCodeMedia
 import com.sympauthy.platform.telemetry.ObservedRequestFilter.Companion.OBSERVED_REQUEST
 import com.sympauthy.platform.util.enumValueOfWireNameOrNull
 import com.sympauthy.platform.util.wireName

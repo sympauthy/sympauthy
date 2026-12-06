@@ -1,7 +1,7 @@
 package com.sympauthy.config.provider
 
 import com.jayway.jsonpath.JsonPath
-import com.sympauthy.business.provider.model.ProviderUserInfoPathKey
+import com.sympauthy.business.provider.ProviderUserInfoPathKey
 import com.sympauthy.config.ConfigParsingContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue

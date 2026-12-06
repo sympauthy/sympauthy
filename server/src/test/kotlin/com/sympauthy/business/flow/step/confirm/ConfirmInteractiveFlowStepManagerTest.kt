@@ -1,7 +1,7 @@
 package com.sympauthy.business.flow.step.confirm
 
 import com.sympauthy.business.exception.BusinessException
-import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.data.flow.step.confirm.InteractiveFlowSessionStepConfirmEntity
 import com.sympauthy.data.flow.step.confirm.InteractiveFlowSessionStepConfirmRepository
 import io.mockk.coEvery

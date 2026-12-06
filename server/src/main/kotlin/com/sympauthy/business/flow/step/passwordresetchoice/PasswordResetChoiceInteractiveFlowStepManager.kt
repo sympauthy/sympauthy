@@ -1,10 +1,10 @@
 package com.sympauthy.business.flow.step.passwordresetchoice
 
-import com.sympauthy.business.flow.model.InteractiveFlow
-import com.sympauthy.business.flow.model.InteractiveFlowSession
-import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.InteractiveFlow
+import com.sympauthy.business.flow.InteractiveFlowSession
+import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.step.passwordreset.PasswordResetInteractiveFlowStepManager
-import com.sympauthy.business.password.manager.PasswordManager
+import com.sympauthy.business.password.PasswordManager
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 

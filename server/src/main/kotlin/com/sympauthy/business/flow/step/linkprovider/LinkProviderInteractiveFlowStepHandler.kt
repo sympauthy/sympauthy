@@ -1,14 +1,14 @@
 package com.sympauthy.business.flow.step.linkprovider
 
-import com.sympauthy.business.flow.manager.InteractiveFlowStepHandler
-import com.sympauthy.business.flow.model.DebugInformation
-import com.sympauthy.business.flow.model.InteractiveFlowSession
-import com.sympauthy.business.flow.model.InteractiveFlowStep
-import com.sympauthy.business.flow.model.InteractiveFlowStepPage
-import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.model.PreparedUndo
-import com.sympauthy.business.flow.provider.manager.InteractiveFlowSessionProviderManager
-import com.sympauthy.business.provider.manager.ProviderClaimsManager
+import com.sympauthy.business.flow.DebugInformation
+import com.sympauthy.business.flow.InteractiveFlowSession
+import com.sympauthy.business.flow.InteractiveFlowStep
+import com.sympauthy.business.flow.InteractiveFlowStepHandler
+import com.sympauthy.business.flow.InteractiveFlowStepPage
+import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.PreparedUndo
+import com.sympauthy.business.flow.provider.InteractiveFlowSessionProviderManager
+import com.sympauthy.business.provider.ProviderClaimsManager
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 
@@ -51,7 +51,7 @@ class LinkProviderInteractiveFlowStepHandler(
      * Which provider is to be linked, which identity at it where the link is bound to one, and which provider the
      * end-user is away authorizing with right now.
      *
-     * The second is read from [com.sympauthy.business.flow.provider.model.InteractiveFlowSessionProvider], which the
+     * The second is read from [com.sympauthy.business.flow.provider.InteractiveFlowSessionProvider], which the
      * OAuth2 sign-in leg also names — so two steps of one session may each report the provider in flight.
      * That is preferable to a session-level bucket, which would put the value where no step owns it.
      */

@@ -1,6 +1,6 @@
 package com.sympauthy.api.flow
 
-import com.sympauthy.business.flow.model.InteractiveFlowSession
+import com.sympauthy.business.flow.InteractiveFlowSession
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs

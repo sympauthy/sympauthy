@@ -1,11 +1,11 @@
 package com.sympauthy.api.openid
 
-import com.sympauthy.business.authorization.model.RequestedClaims
-import com.sympauthy.business.claim.manager.GeneratedClaimsManager
-import com.sympauthy.business.claim.model.ClaimPublicationPlace
-import com.sympauthy.business.claim.model.CollectedClaim
-import com.sympauthy.business.claim.model.OpenIdConnectClaimId
-import com.sympauthy.business.claim.model.StandardClaimGroup
+import com.sympauthy.business.authorization.RequestedClaims
+import com.sympauthy.business.claim.ClaimPublicationPlace
+import com.sympauthy.business.claim.CollectedClaim
+import com.sympauthy.business.claim.GeneratedClaimsManager
+import com.sympauthy.business.claim.OpenIdConnectClaimId
+import com.sympauthy.business.claim.StandardClaimGroup
 import jakarta.inject.Singleton
 import java.time.LocalDate
 import java.util.*

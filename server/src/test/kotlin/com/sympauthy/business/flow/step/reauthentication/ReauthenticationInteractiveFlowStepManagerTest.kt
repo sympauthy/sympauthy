@@ -1,13 +1,13 @@
 package com.sympauthy.business.flow.step.reauthentication
 
 import com.sympauthy.business.exception.BusinessException
-import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
-import com.sympauthy.business.flow.model.InteractiveFlowStep
-import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.InteractiveFlowSessionManager
+import com.sympauthy.business.flow.InteractiveFlowStep
+import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.type.oauth2authorize.OAuth2AuthorizeInteractiveFlowTypeManager
-import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
-import com.sympauthy.business.securitycontext.manager.UserSecurityContextManager
-import com.sympauthy.business.user.model.User
+import com.sympauthy.business.securitycontext.UserSecurityContextManager
+import com.sympauthy.business.securitycontext.edge.observedRequestOf
+import com.sympauthy.business.user.User
 import com.sympauthy.data.flow.step.reauthentication.InteractiveFlowSessionStepReauthenticationEntity
 import com.sympauthy.data.flow.step.reauthentication.InteractiveFlowSessionStepReauthenticationRepository
 import io.mockk.coEvery

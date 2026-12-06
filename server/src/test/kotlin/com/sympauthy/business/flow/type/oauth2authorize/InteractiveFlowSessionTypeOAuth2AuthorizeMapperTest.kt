@@ -1,10 +1,10 @@
 package com.sympauthy.business.flow.type.oauth2authorize
 
-import com.sympauthy.business.authorization.model.CodeChallengeMethod
-import com.sympauthy.business.consent.model.ConsentedBy
+import com.sympauthy.business.authorization.CodeChallengeMethod
+import com.sympauthy.business.consent.ConsentedBy
 import com.sympauthy.business.exception.BusinessException
-import com.sympauthy.business.oauth2.model.OAuth2ErrorCode
-import com.sympauthy.business.scope.granting.model.GrantedBy
+import com.sympauthy.business.oauth2.OAuth2ErrorCode
+import com.sympauthy.business.scope.granting.GrantedBy
 import com.sympauthy.data.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2AuthorizeEntity
 import io.micronaut.http.HttpStatus.INTERNAL_SERVER_ERROR
 import org.junit.jupiter.api.Assertions.*

@@ -1,6 +1,6 @@
 package com.sympauthy.business.flow.step.confirm
 
-import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.InteractiveFlowStep
 
 /**
  * Who initiated the action an [InteractiveFlowStep.CONFIRM] gate asks the end-user to approve.

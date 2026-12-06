@@ -1,13 +1,13 @@
 package com.sympauthy.business.flow.step.signin
 
-import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
-import com.sympauthy.business.flow.mfa.manager.InteractiveFlowSessionMfaManager
-import com.sympauthy.business.flow.model.InteractiveFlowStep
-import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.model.PreparedUndo
+import com.sympauthy.business.flow.InteractiveFlowSessionManager
+import com.sympauthy.business.flow.InteractiveFlowStep
+import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.PreparedUndo
+import com.sympauthy.business.flow.mfa.InteractiveFlowSessionMfaManager
 import com.sympauthy.business.flow.step.passwordreset.PasswordResetInteractiveFlowStepManager
 import com.sympauthy.business.flow.step.reauthentication.ReauthenticationInteractiveFlowStepManager
-import com.sympauthy.business.user.manager.ProvisionalAccountManager
+import com.sympauthy.business.user.ProvisionalAccountManager
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 

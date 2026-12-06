@@ -16,10 +16,10 @@ import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.api.util.UNAUTHORIZED_RESPONSE_DESCRIPTION
 import com.sympauthy.api.util.collectionCriteriaOf
 import com.sympauthy.api.util.orNotFound
-import com.sympauthy.business.claim.manager.CollectedClaimManager
-import com.sympauthy.business.collection.manager.UserCollectionManager
-import com.sympauthy.business.scope.model.AdminScopeId
-import com.sympauthy.business.user.manager.UserManager
+import com.sympauthy.business.claim.CollectedClaimManager
+import com.sympauthy.business.collection.UserCollectionManager
+import com.sympauthy.business.scope.AdminScopeId
+import com.sympauthy.business.user.UserManager
 import com.sympauthy.platform.util.orDefault
 import com.sympauthy.security.SecurityRule.ADMIN_USERS_READ
 import io.micronaut.http.HttpRequest

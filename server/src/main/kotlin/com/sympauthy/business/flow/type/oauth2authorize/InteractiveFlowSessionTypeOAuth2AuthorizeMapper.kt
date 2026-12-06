@@ -1,12 +1,12 @@
 package com.sympauthy.business.flow.type.oauth2authorize
 
-import com.sympauthy.business.authorization.model.CodeChallengeMethod
-import com.sympauthy.business.authorization.model.RequestedClaims
-import com.sympauthy.business.consent.model.ConsentedBy
+import com.sympauthy.business.authorization.CodeChallengeMethod
+import com.sympauthy.business.authorization.RequestedClaims
+import com.sympauthy.business.consent.ConsentedBy
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.internalBusinessExceptionOf
-import com.sympauthy.business.oauth2.model.OAuth2ErrorCode
-import com.sympauthy.business.scope.granting.model.GrantedBy
+import com.sympauthy.business.oauth2.OAuth2ErrorCode
+import com.sympauthy.business.scope.granting.GrantedBy
 import com.sympauthy.data.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2AuthorizeEntity
 import jakarta.inject.Singleton
 

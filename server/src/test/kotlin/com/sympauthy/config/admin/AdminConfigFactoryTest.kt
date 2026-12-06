@@ -1,6 +1,6 @@
 package com.sympauthy.config.admin
 
-import com.sympauthy.business.audience.model.Audience
+import com.sympauthy.business.audience.Audience
 import com.sympauthy.config.ConfigParser
 import com.sympauthy.config.audience.EnabledAudiencesConfig
 import io.mockk.every

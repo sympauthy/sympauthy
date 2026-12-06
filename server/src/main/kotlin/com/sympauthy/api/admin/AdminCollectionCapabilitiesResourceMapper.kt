@@ -1,10 +1,10 @@
 package com.sympauthy.api.admin
 
-import com.sympauthy.business.collection.model.CollectionCapabilities
-import com.sympauthy.business.collection.model.CollectionField
-import com.sympauthy.business.collection.model.CollectionFieldValue
-import com.sympauthy.business.collection.model.CollectionOperator
-import com.sympauthy.business.collection.model.CollectionSortKey
+import com.sympauthy.business.collection.CollectionCapabilities
+import com.sympauthy.business.collection.CollectionField
+import com.sympauthy.business.collection.CollectionFieldValue
+import com.sympauthy.business.collection.CollectionOperator
+import com.sympauthy.business.collection.CollectionSortKey
 import com.sympauthy.platform.server.AdminMessages
 import com.sympauthy.platform.server.DisplayMessages
 import com.sympauthy.platform.util.wireName

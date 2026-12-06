@@ -1,14 +1,14 @@
 package com.sympauthy.config
 
 import com.sympauthy.api.util.SecurityContextUtil
-import com.sympauthy.business.securitycontext.edge.model.CALLER_IP
-import com.sympauthy.business.securitycontext.edge.model.FORGED_IP
-import com.sympauthy.business.securitycontext.edge.model.GeoProvider
-import com.sympauthy.business.securitycontext.edge.model.IpProvider
-import com.sympauthy.business.securitycontext.edge.model.SOCKET_PEER
-import com.sympauthy.business.securitycontext.edge.model.headersOf
-import com.sympauthy.business.securitycontext.edge.model.requestFromPeer
-import com.sympauthy.business.securitycontext.edge.model.requestOf
+import com.sympauthy.business.securitycontext.edge.CALLER_IP
+import com.sympauthy.business.securitycontext.edge.FORGED_IP
+import com.sympauthy.business.securitycontext.edge.GeoProvider
+import com.sympauthy.business.securitycontext.edge.IpProvider
+import com.sympauthy.business.securitycontext.edge.SOCKET_PEER
+import com.sympauthy.business.securitycontext.edge.headersOf
+import com.sympauthy.business.securitycontext.edge.requestFromPeer
+import com.sympauthy.business.securitycontext.edge.requestOf
 import com.sympauthy.config.advanced.AdvancedConfig
 import com.sympauthy.config.advanced.SecurityContextConfig
 import com.sympauthy.config.advanced.SecurityContextGeoConfig

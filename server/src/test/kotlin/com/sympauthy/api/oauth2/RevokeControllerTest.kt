@@ -1,9 +1,9 @@
 package com.sympauthy.api.oauth2
 
 import com.sympauthy.api.exception.OAuth2Exception
-import com.sympauthy.business.client.model.Client
-import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.INVALID_REQUEST
-import com.sympauthy.business.token.manager.TokenManager
+import com.sympauthy.business.client.Client
+import com.sympauthy.business.oauth2.OAuth2ErrorCode.INVALID_REQUEST
+import com.sympauthy.business.token.TokenManager
 import io.micronaut.http.HttpRequest
 import io.micronaut.http.HttpStatus
 import io.mockk.coEvery

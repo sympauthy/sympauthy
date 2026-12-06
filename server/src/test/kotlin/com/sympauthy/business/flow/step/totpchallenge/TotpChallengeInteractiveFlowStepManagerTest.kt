@@ -1,11 +1,11 @@
 package com.sympauthy.business.flow.step.totpchallenge
 
 import com.sympauthy.business.exception.BusinessException
-import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
-import com.sympauthy.business.flow.model.InteractiveFlowStep
-import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.mfa.manager.TotpManager
-import com.sympauthy.business.user.model.User
+import com.sympauthy.business.flow.InteractiveFlowSessionManager
+import com.sympauthy.business.flow.InteractiveFlowStep
+import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
+import com.sympauthy.business.mfa.TotpManager
+import com.sympauthy.business.user.User
 import com.sympauthy.platform.telemetry.AuthenticationMetrics
 import com.sympauthy.platform.telemetry.AuthenticationMetrics.Companion.AUTHENTICATION_ATTEMPTS
 import com.sympauthy.platform.telemetry.InMemoryMetrics

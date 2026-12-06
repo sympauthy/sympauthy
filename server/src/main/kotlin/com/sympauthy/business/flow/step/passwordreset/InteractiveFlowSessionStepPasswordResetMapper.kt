@@ -1,7 +1,7 @@
 package com.sympauthy.business.flow.step.passwordreset
 
 import com.sympauthy.business.exception.internalBusinessExceptionOf
-import com.sympauthy.business.password.model.HashedPassword
+import com.sympauthy.business.password.HashedPassword
 import com.sympauthy.data.flow.step.passwordreset.InteractiveFlowSessionStepPasswordResetEntity
 import jakarta.inject.Singleton
 

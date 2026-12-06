@@ -1,6 +1,6 @@
 package com.sympauthy.config.scope
 
-import com.sympauthy.business.scope.model.EnabledScope
+import com.sympauthy.business.scope.EnabledScope
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.client.orNull
 import io.micronaut.context.annotation.Factory

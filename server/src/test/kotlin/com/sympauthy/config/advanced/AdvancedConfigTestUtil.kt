@@ -1,7 +1,7 @@
 package com.sympauthy.config.advanced
 
-import com.sympauthy.business.jwt.model.JwtAlgorithm
-import com.sympauthy.business.key.model.CryptoKeysGenerationStrategy
+import com.sympauthy.business.jwt.JwtAlgorithm
+import com.sympauthy.business.key.CryptoKeysGenerationStrategy
 import com.sympauthy.config.ConfiguredImplementation
 import java.time.Duration
 

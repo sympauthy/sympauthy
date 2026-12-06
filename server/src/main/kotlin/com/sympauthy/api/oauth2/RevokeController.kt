@@ -3,7 +3,7 @@ package com.sympauthy.api.oauth2
 import com.sympauthy.api.OAUTH2_SURFACE
 import com.sympauthy.api.oauth2.RevokeController.Companion.OAUTH2_REVOKE_ENDPOINT
 import com.sympauthy.api.util.TemporarilyUnavailableResponse
-import com.sympauthy.business.token.manager.TokenManager
+import com.sympauthy.business.token.TokenManager
 import io.micronaut.http.HttpRequest
 import io.micronaut.http.HttpResponse
 import io.micronaut.http.MediaType.APPLICATION_FORM_URLENCODED

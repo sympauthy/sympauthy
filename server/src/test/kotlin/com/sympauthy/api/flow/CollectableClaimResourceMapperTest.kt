@@ -1,13 +1,13 @@
 package com.sympauthy.api.flow
 
-import com.sympauthy.business.claim.model.ClaimAcl
-import com.sympauthy.business.claim.model.ClaimAclExpression
-import com.sympauthy.business.claim.model.ClaimDataType
-import com.sympauthy.business.claim.model.ClaimGroup
-import com.sympauthy.business.claim.model.ClaimPublicationPlace
-import com.sympauthy.business.claim.model.DeclaredClaimGroup
-import com.sympauthy.business.claim.model.PersonalClaim
-import com.sympauthy.business.claim.model.StandardClaimGroup
+import com.sympauthy.business.claim.ClaimAcl
+import com.sympauthy.business.claim.ClaimAclExpression
+import com.sympauthy.business.claim.ClaimDataType
+import com.sympauthy.business.claim.ClaimGroup
+import com.sympauthy.business.claim.ClaimPublicationPlace
+import com.sympauthy.business.claim.DeclaredClaimGroup
+import com.sympauthy.business.claim.PersonalClaim
+import com.sympauthy.business.claim.StandardClaimGroup
 import io.micronaut.context.MessageSource
 import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs

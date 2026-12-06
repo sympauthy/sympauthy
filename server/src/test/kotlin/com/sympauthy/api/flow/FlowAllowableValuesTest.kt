@@ -9,11 +9,11 @@ import com.sympauthy.api.flow.step.claimsvalidation.ValidationCodeResource
 import com.sympauthy.api.flow.step.confirm.ConfirmFlowResource
 import com.sympauthy.api.resource.allowableValuesOf
 import com.sympauthy.api.resource.assertEveryStandardClaimGroupDescribed
-import com.sympauthy.business.claim.model.ClaimDataType
+import com.sympauthy.business.claim.ClaimDataType
 import com.sympauthy.business.flow.step.confirm.ConfirmActionType
-import com.sympauthy.business.mfa.model.MfaMethodType
-import com.sympauthy.business.password.model.PasswordRuleType
-import com.sympauthy.business.validationcode.model.ValidationCodeMedia
+import com.sympauthy.business.mfa.MfaMethodType
+import com.sympauthy.business.password.PasswordRuleType
+import com.sympauthy.business.validationcode.ValidationCodeMedia
 import com.sympauthy.platform.util.wireName
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test

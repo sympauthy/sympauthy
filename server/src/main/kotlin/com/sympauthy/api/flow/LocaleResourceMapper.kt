@@ -1,6 +1,6 @@
 package com.sympauthy.api.flow
 
-import com.sympauthy.business.claim.model.Language
+import com.sympauthy.business.claim.Language
 import jakarta.inject.Singleton
 import java.util.concurrent.ConcurrentHashMap
 

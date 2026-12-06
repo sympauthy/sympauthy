@@ -1,15 +1,15 @@
 package com.sympauthy.business.flow.step.signin
 
-import com.sympauthy.business.flow.manager.InteractiveFlowCredentialApplier
-import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
-import com.sympauthy.business.flow.model.InteractiveFlowSession
-import com.sympauthy.business.flow.model.InteractiveFlowStep
-import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.model.VerifiedCredential
+import com.sympauthy.business.flow.InteractiveFlowCredentialApplier
+import com.sympauthy.business.flow.InteractiveFlowSession
+import com.sympauthy.business.flow.InteractiveFlowSessionManager
+import com.sympauthy.business.flow.InteractiveFlowStep
+import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.VerifiedCredential
 import com.sympauthy.business.flow.type.oauth2authorize.OAuth2AuthorizeInteractiveFlowTypeManager
-import com.sympauthy.business.provider.manager.ProviderClaimsManager
-import com.sympauthy.business.securitycontext.manager.UserSecurityContextManager
-import com.sympauthy.business.securitycontext.model.ObservedRequest
+import com.sympauthy.business.provider.ProviderClaimsManager
+import com.sympauthy.business.securitycontext.ObservedRequest
+import com.sympauthy.business.securitycontext.UserSecurityContextManager
 import com.sympauthy.platform.telemetry.AuthenticationMetrics.Companion.SIGN_IN
 import com.sympauthy.platform.telemetry.AuthenticationMetrics.Companion.SIGN_UP
 import com.sympauthy.platform.telemetry.CustomSpanTracer

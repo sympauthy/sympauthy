@@ -1,12 +1,12 @@
 package com.sympauthy.platform.mail
 
-import com.sympauthy.business.branding.manager.BrandManager
-import com.sympauthy.business.branding.manager.BrandTokenResolver
-import com.sympauthy.business.branding.manager.MailBrandResolver
-import com.sympauthy.business.branding.model.Brand
-import com.sympauthy.business.branding.model.BrandAsset
-import com.sympauthy.business.branding.model.DarkMode
-import com.sympauthy.business.branding.model.pngOf
+import com.sympauthy.business.branding.Brand
+import com.sympauthy.business.branding.BrandAsset
+import com.sympauthy.business.branding.BrandManager
+import com.sympauthy.business.branding.BrandTokenResolver
+import com.sympauthy.business.branding.DarkMode
+import com.sympauthy.business.branding.MailBrandResolver
+import com.sympauthy.business.branding.pngOf
 import com.sympauthy.config.ui.EnabledUIConfig
 import com.sympauthy.config.ui.ThemeConfig
 import com.sympauthy.config.urls.DisabledUrlsConfig

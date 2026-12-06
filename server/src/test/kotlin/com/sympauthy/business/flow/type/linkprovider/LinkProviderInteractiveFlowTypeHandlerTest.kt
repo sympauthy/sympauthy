@@ -1,10 +1,10 @@
 package com.sympauthy.business.flow.type.linkprovider
 
-import com.sympauthy.business.flow.model.CancelledInteractiveFlowSession
-import com.sympauthy.business.flow.model.CompletedInteractiveFlowSession
-import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
-import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.model.PreparedTerminalEffect
+import com.sympauthy.business.flow.CancelledInteractiveFlowSession
+import com.sympauthy.business.flow.CompletedInteractiveFlowSession
+import com.sympauthy.business.flow.FailedInteractiveFlowSession
+import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.PreparedTerminalEffect
 import io.mockk.junit5.MockKExtension
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest

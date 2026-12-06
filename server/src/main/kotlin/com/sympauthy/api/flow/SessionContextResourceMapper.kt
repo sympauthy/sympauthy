@@ -1,6 +1,6 @@
 package com.sympauthy.api.flow
 
-import com.sympauthy.business.flow.model.InteractiveFlowSession
+import com.sympauthy.business.flow.InteractiveFlowSession
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 

@@ -2,9 +2,9 @@ package com.sympauthy.api.admin.grant
 
 import com.sympauthy.api.admin.client.AdminClientResourceMapper
 import com.sympauthy.api.admin.user.AdminUserResourceMapper
-import com.sympauthy.business.authorization.model.RequestedClaims
-import com.sympauthy.business.collection.manager.GrantCollectionManager.GrantWithUserAndClient
-import com.sympauthy.business.grant.model.GrantRevokedBy
+import com.sympauthy.business.authorization.RequestedClaims
+import com.sympauthy.business.collection.GrantCollectionManager.GrantWithUserAndClient
+import com.sympauthy.business.grant.GrantRevokedBy
 import com.sympauthy.platform.util.wireName
 import jakarta.inject.Inject
 import jakarta.inject.Singleton

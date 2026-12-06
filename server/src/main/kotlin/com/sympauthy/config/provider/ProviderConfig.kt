@@ -1,6 +1,6 @@
 package com.sympauthy.config.provider
 
-import com.sympauthy.business.provider.config.model.ProviderUserInfoConfig
+import com.sympauthy.business.provider.config.ProviderUserInfoConfig
 
 /**
  * Validated provider configuration from YAML, before any runtime resolution (e.g. OpenID Connect discovery).

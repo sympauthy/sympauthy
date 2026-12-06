@@ -41,7 +41,7 @@ does not cover. If you end a deferral, say there why.
 MICRONAUT_CONFIG_FILES=$(pwd)/config/application.yml \
   MICRONAUT_ENVIRONMENTS=default,admin ./gradlew :server:run
 
-./gradlew test --tests 'com.sympauthy.business.scope.manager.ScopeManagerTest'
+./gradlew test --tests 'com.sympauthy.business.scope.ScopeManagerTest'
 ```
 
 Integration tests never run in `build`/`check`/`test`. They point at an image tag, not at your
@@ -68,8 +68,8 @@ clone.
 
 - **`api`** — HTTP boundary, a package per surface: `oauth2`, `openid`, `client`, `user`, `flow`,
   `admin`.
-- **`business`** — laid out by concept, each holding its managers (use cases + transaction
-  boundary), models and entity mappers.
+- **`business`** — laid out by concept, each package holding its managers (use cases + transaction
+  boundary), models and entity mappers together: no package is named for a role.
 - **`data`** — R2DBC entities and repositories, with a PostgreSQL and an H2 twin for each.
 - **`config`** — properties → parser → validator → factory → model.
 - **`security`** — the authentications and the token validator.

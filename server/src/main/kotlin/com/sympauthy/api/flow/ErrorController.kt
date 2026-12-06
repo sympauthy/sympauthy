@@ -4,7 +4,7 @@ import com.sympauthy.api.FLOW_SURFACE
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.api.util.TemporarilyUnavailableResponse
-import com.sympauthy.business.securitycontext.model.ObservedRequest
+import com.sympauthy.business.securitycontext.ObservedRequest
 import com.sympauthy.platform.telemetry.ObservedRequestFilter.Companion.OBSERVED_REQUEST
 import com.sympauthy.platform.util.orDefault
 import com.sympauthy.security.SecurityRule.HAS_STATE

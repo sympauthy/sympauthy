@@ -1,8 +1,8 @@
 package com.sympauthy.business.flow.step.confirm
 
 import com.sympauthy.business.exception.internalBusinessExceptionOf
-import com.sympauthy.business.flow.model.InteractiveFlowSession
-import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.InteractiveFlowSession
+import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.data.flow.step.confirm.InteractiveFlowSessionStepConfirmEntity
 import com.sympauthy.data.flow.step.confirm.InteractiveFlowSessionStepConfirmRepository
 import jakarta.inject.Inject
@@ -11,7 +11,7 @@ import java.time.LocalDateTime
 
 /**
  * Manager in charge of the confirm parameter attached to an [InteractiveFlowSession] by an
- * [com.sympauthy.business.flow.model.InteractiveFlowStep.CONFIRM] gate. It provides methods to:
+ * [com.sympauthy.business.flow.InteractiveFlowStep.CONFIRM] gate. It provides methods to:
  * - store (upsert) what the end-user is asked to approve and who initiated it.
  * - fetch the confirm record of a session.
  * - mark the confirmation as approved (the resolved marker of the CONFIRM step), and take the approval back.

@@ -1,16 +1,16 @@
 package com.sympauthy.api.admin.scope
 
-import com.sympauthy.business.claim.model.ClaimAcl
-import com.sympauthy.business.claim.model.ClaimAclExpression
-import com.sympauthy.business.claim.model.ClaimDataType
-import com.sympauthy.business.claim.model.ClaimPublicationPlace
-import com.sympauthy.business.claim.model.PersonalClaim
-import com.sympauthy.business.scope.model.ClientScope
-import com.sympauthy.business.scope.model.ConsentableUserScope
-import com.sympauthy.business.scope.model.DisabledScope
-import com.sympauthy.business.scope.model.GrantableUserScope
-import com.sympauthy.business.scope.model.ScopePublicationPlace.DISCOVERY
-import com.sympauthy.business.scope.model.ScopeType
+import com.sympauthy.business.claim.ClaimAcl
+import com.sympauthy.business.claim.ClaimAclExpression
+import com.sympauthy.business.claim.ClaimDataType
+import com.sympauthy.business.claim.ClaimPublicationPlace
+import com.sympauthy.business.claim.PersonalClaim
+import com.sympauthy.business.scope.ClientScope
+import com.sympauthy.business.scope.ConsentableUserScope
+import com.sympauthy.business.scope.DisabledScope
+import com.sympauthy.business.scope.GrantableUserScope
+import com.sympauthy.business.scope.ScopePublicationPlace.DISCOVERY
+import com.sympauthy.business.scope.ScopeType
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull

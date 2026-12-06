@@ -1,6 +1,6 @@
 package com.sympauthy.config.actas
 
-import com.sympauthy.business.actas.model.ActAsRule
+import com.sympauthy.business.actas.ActAsRule
 import com.sympauthy.config.Config
 import com.sympauthy.config.exception.ConfigurationException
 import com.sympauthy.config.invalidConfig

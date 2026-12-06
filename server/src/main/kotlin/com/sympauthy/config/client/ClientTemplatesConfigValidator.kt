@@ -1,7 +1,7 @@
 package com.sympauthy.config.client
 
-import com.sympauthy.business.flow.model.AuthorizationFlow
-import com.sympauthy.business.scope.model.EnabledScope
+import com.sympauthy.business.flow.AuthorizationFlow
+import com.sympauthy.business.scope.EnabledScope
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.client.ClientTemplateConfigurationProperties.Companion.TEMPLATES_CLIENTS_KEY
 import jakarta.inject.Inject

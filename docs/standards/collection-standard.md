@@ -273,7 +273,7 @@ filter, search and order every collection that holds its rows in memory.
 fields under the operators it can answer, and turns the criteria it is handed into its query.
 
 **A collection that is a concept of its own is a `…CollectionManager`, and every one of them lives
-in `business.collection.manager`.** What one *is* stays [the business layer
+in `business.collection`.** What one *is* stays [the business layer
 standard's](business-layer-code-standard.md#composition); this is where it goes, so that what
 answers the same question for every collection is in one place and the next one has an obvious
 package to join.

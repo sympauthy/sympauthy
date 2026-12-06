@@ -1,6 +1,6 @@
 package com.sympauthy.config.advanced
 
-import com.sympauthy.business.jwt.model.JwtAlgorithm
+import com.sympauthy.business.jwt.JwtAlgorithm
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.advanced.HashConfigurationProperties.Companion.HASH_KEY
 import com.sympauthy.config.advanced.InvitationConfigurationProperties.Companion.INVITATION_KEY

@@ -1,10 +1,10 @@
 package com.sympauthy.api.admin.client
 
-import com.sympauthy.business.client.model.AuthorizationWebhook
-import com.sympauthy.business.client.model.Client
-import com.sympauthy.business.client.model.ClientReference
-import com.sympauthy.business.client.model.GrantType
-import com.sympauthy.business.scope.model.Scope
+import com.sympauthy.business.client.AuthorizationWebhook
+import com.sympauthy.business.client.Client
+import com.sympauthy.business.client.ClientReference
+import com.sympauthy.business.client.GrantType
+import com.sympauthy.business.scope.Scope
 import com.sympauthy.platform.util.wireName
 import jakarta.inject.Singleton
 

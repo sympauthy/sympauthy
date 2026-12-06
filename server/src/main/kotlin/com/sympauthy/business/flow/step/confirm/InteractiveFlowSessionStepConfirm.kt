@@ -1,7 +1,7 @@
 package com.sympauthy.business.flow.step.confirm
 
-import com.sympauthy.business.flow.model.InteractiveFlowSession
-import com.sympauthy.business.flow.model.InteractiveFlowStep
+import com.sympauthy.business.flow.InteractiveFlowSession
+import com.sympauthy.business.flow.InteractiveFlowStep
 import java.time.LocalDateTime
 import java.util.*
 

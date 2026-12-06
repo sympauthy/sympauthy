@@ -1,9 +1,9 @@
 package com.sympauthy.api.flow
 
-import com.sympauthy.business.claim.model.ClaimGroup
-import com.sympauthy.business.claim.model.DeclaredClaimGroup
-import com.sympauthy.business.claim.model.EnabledClaim
-import com.sympauthy.business.invitation.model.LockedClaim
+import com.sympauthy.business.claim.ClaimGroup
+import com.sympauthy.business.claim.DeclaredClaimGroup
+import com.sympauthy.business.claim.EnabledClaim
+import com.sympauthy.business.invitation.LockedClaim
 import com.sympauthy.platform.server.DisplayMessages
 import com.sympauthy.platform.util.wireName
 import io.micronaut.context.MessageSource

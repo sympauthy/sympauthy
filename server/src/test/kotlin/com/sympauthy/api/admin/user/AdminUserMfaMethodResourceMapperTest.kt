@@ -1,6 +1,6 @@
 package com.sympauthy.api.admin.user
 
-import com.sympauthy.business.mfa.model.TotpEnrollment
+import com.sympauthy.business.mfa.TotpEnrollment
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import java.time.LocalDateTime

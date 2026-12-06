@@ -1,8 +1,8 @@
 package com.sympauthy.config.advanced
 
-import com.sympauthy.business.jwt.model.JwtAlgorithm
-import com.sympauthy.business.key.model.CryptoKeysGenerationStrategy
-import com.sympauthy.business.securitycontext.edge.model.GeoProvider
+import com.sympauthy.business.jwt.JwtAlgorithm
+import com.sympauthy.business.key.CryptoKeysGenerationStrategy
+import com.sympauthy.business.securitycontext.edge.GeoProvider
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.ConfiguredImplementation
 import com.sympauthy.config.advanced.CircuitBreakerConfigurationProperties.Companion.AUTHORIZATION_WEBHOOKS_CIRCUIT_BREAKER_KEY

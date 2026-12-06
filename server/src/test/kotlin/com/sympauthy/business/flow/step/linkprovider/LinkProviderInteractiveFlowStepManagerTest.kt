@@ -2,13 +2,13 @@ package com.sympauthy.business.flow.step.linkprovider
 
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.businessExceptionOf
-import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
-import com.sympauthy.business.flow.model.InteractiveFlowStep
-import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.InteractiveFlowSessionManager
+import com.sympauthy.business.flow.InteractiveFlowStep
+import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.step.reauthentication.ReauthenticationInteractiveFlowStepManager
-import com.sympauthy.business.user.manager.UserManager
-import com.sympauthy.business.user.model.User
-import com.sympauthy.business.user.model.UserStatus
+import com.sympauthy.business.user.User
+import com.sympauthy.business.user.UserManager
+import com.sympauthy.business.user.UserStatus
 import com.sympauthy.data.flow.step.linkprovider.InteractiveFlowSessionStepLinkProviderRepository
 import io.mockk.*
 import io.mockk.coEvery

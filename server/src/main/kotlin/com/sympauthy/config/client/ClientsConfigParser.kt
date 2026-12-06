@@ -1,6 +1,6 @@
 package com.sympauthy.config.client
 
-import com.sympauthy.business.client.model.GrantType
+import com.sympauthy.business.client.GrantType
 import com.sympauthy.config.ConfigParser
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.client.ClientConfigurationProperties.Companion.CLIENTS_KEY

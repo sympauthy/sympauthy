@@ -1,15 +1,15 @@
 package com.sympauthy.config.client
 
-import com.sympauthy.business.audience.model.Audience
-import com.sympauthy.business.client.model.GrantType
-import com.sympauthy.business.flow.model.AuthorizationFlow
-import com.sympauthy.business.flow.model.InteractiveFlow
-import com.sympauthy.business.scope.model.ClientScope
-import com.sympauthy.business.scope.model.ConsentableUserScope
-import com.sympauthy.business.scope.model.DisabledScope
-import com.sympauthy.business.scope.model.EnabledScope
-import com.sympauthy.business.scope.model.Scope
-import com.sympauthy.business.scope.model.ScopeType
+import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.client.GrantType
+import com.sympauthy.business.flow.AuthorizationFlow
+import com.sympauthy.business.flow.InteractiveFlow
+import com.sympauthy.business.scope.ClientScope
+import com.sympauthy.business.scope.ConsentableUserScope
+import com.sympauthy.business.scope.DisabledScope
+import com.sympauthy.business.scope.EnabledScope
+import com.sympauthy.business.scope.Scope
+import com.sympauthy.business.scope.ScopeType
 import com.sympauthy.config.ConfigParser
 import com.sympauthy.config.audience.EnabledAudiencesConfig
 import com.sympauthy.config.exception.ConfigurationException

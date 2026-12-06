@@ -1,6 +1,6 @@
 package com.sympauthy.config.scope
 
-import com.sympauthy.business.scope.model.ScopePublicationPlace
+import com.sympauthy.business.scope.ScopePublicationPlace
 import com.sympauthy.config.ConfigParser
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.scope.ScopeTemplateConfigurationProperties.Companion.TEMPLATES_SCOPES_KEY

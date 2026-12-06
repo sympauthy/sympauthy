@@ -1,8 +1,8 @@
 package com.sympauthy.platform.util
 
-import com.sympauthy.business.claim.model.ClaimOrigin
-import com.sympauthy.business.client.model.GrantType
-import com.sympauthy.business.scope.model.ScopeType
+import com.sympauthy.business.claim.ClaimOrigin
+import com.sympauthy.business.client.GrantType
+import com.sympauthy.business.scope.ScopeType
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 

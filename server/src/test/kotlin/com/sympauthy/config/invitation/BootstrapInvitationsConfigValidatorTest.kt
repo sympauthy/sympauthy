@@ -1,12 +1,12 @@
 package com.sympauthy.config.invitation
 
-import com.sympauthy.business.audience.model.Audience
-import com.sympauthy.business.claim.model.ClaimAcl
-import com.sympauthy.business.claim.model.ClaimAclExpression
-import com.sympauthy.business.claim.model.ClaimDataType
-import com.sympauthy.business.claim.model.ClaimPublicationPlace
-import com.sympauthy.business.claim.model.EnabledClaim
-import com.sympauthy.business.claim.model.PersonalClaim
+import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.claim.ClaimAcl
+import com.sympauthy.business.claim.ClaimAclExpression
+import com.sympauthy.business.claim.ClaimDataType
+import com.sympauthy.business.claim.ClaimPublicationPlace
+import com.sympauthy.business.claim.EnabledClaim
+import com.sympauthy.business.claim.PersonalClaim
 import com.sympauthy.config.ConfigParsingContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse

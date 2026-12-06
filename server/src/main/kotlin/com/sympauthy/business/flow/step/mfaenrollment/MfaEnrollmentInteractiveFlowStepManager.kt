@@ -1,17 +1,17 @@
 package com.sympauthy.business.flow.step.mfaenrollment
 
 import com.sympauthy.business.exception.internalBusinessExceptionOf
-import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
-import com.sympauthy.business.flow.mfa.model.AvailableMfaMethod
-import com.sympauthy.business.flow.mfa.model.MfaAutoRedirect
-import com.sympauthy.business.flow.mfa.model.MfaMethodSelection
-import com.sympauthy.business.flow.mfa.model.MfaRoutingResult
-import com.sympauthy.business.flow.model.InteractiveFlowStepPage
-import com.sympauthy.business.flow.model.InteractiveFlowType
-import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.InteractiveFlowSessionManager
+import com.sympauthy.business.flow.InteractiveFlowStepPage
+import com.sympauthy.business.flow.InteractiveFlowType
+import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.mfa.AvailableMfaMethod
+import com.sympauthy.business.flow.mfa.MfaAutoRedirect
+import com.sympauthy.business.flow.mfa.MfaMethodSelection
+import com.sympauthy.business.flow.mfa.MfaRoutingResult
 import com.sympauthy.business.flow.step.mfachallenge.MfaChallengeInteractiveFlowStepManager
-import com.sympauthy.business.mfa.manager.TotpManager
-import com.sympauthy.business.mfa.model.MfaMethodType
+import com.sympauthy.business.mfa.MfaMethodType
+import com.sympauthy.business.mfa.TotpManager
 import com.sympauthy.config.mfa.MfaConfig
 import com.sympauthy.config.mfa.orThrow
 import jakarta.inject.Inject

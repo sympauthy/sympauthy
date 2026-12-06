@@ -1,11 +1,11 @@
 package com.sympauthy.api.branding
 
-import com.sympauthy.business.branding.manager.BrandManager
-import com.sympauthy.business.branding.model.Brand
-import com.sympauthy.business.branding.model.BrandAsset
-import com.sympauthy.business.branding.model.BrandImageName
-import com.sympauthy.business.branding.model.DarkMode
-import com.sympauthy.business.branding.model.pngOf
+import com.sympauthy.business.branding.Brand
+import com.sympauthy.business.branding.BrandAsset
+import com.sympauthy.business.branding.BrandImageName
+import com.sympauthy.business.branding.BrandManager
+import com.sympauthy.business.branding.DarkMode
+import com.sympauthy.business.branding.pngOf
 import io.micronaut.http.HttpRequest
 import io.micronaut.http.HttpResponse
 import io.micronaut.http.HttpStatus

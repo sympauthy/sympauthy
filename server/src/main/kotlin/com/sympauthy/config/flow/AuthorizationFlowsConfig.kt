@@ -1,7 +1,7 @@
 package com.sympauthy.config.flow
 
-import com.sympauthy.business.flow.model.AuthorizationFlow
-import com.sympauthy.business.flow.model.InteractiveFlow
+import com.sympauthy.business.flow.AuthorizationFlow
+import com.sympauthy.business.flow.InteractiveFlow
 import com.sympauthy.config.Config
 import com.sympauthy.config.exception.ConfigurationException
 import com.sympauthy.config.invalidConfig
