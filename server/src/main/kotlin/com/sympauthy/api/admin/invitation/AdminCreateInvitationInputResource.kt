@@ -20,8 +20,9 @@ data class AdminCreateInvitationInputResource(
     val expiresAt: String?,
     @get:Schema(
         description = "Claim values to apply to the user who consumes the invitation, keyed by claim " +
-                "identifier. Each must be an enabled claim not restricted to another audience. When absent, " +
-                "the invitation applies none.",
+                "identifier. Each must be an enabled claim not restricted to another audience. An identifier " +
+                "claim `locked_claims` does not name is offered to the end-user as a value they may change when " +
+                "signing up, and the user holds what they submit. When absent, the invitation applies none.",
         nullable = true
     )
     val claims: Map<String, String>?,

@@ -18,7 +18,9 @@ import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.SIGN_IN_ANY_ACCOUNT
 import com.sympauthy.business.flow.step.signup.SignUpInteractiveFlowStepManager
+import com.sympauthy.business.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.flow.type.oauth2authorize.OAuth2AuthorizeInteractiveFlowTypeManager
+import com.sympauthy.business.flow.type.oauth2authorize.SessionInvitationClaims
 import com.sympauthy.business.invitation.LockedClaim
 import com.sympauthy.business.password.PasswordManager
 import com.sympauthy.business.password.PasswordRule
@@ -115,9 +117,14 @@ class SignUpControllerTest {
     @Test
     fun `getSignUpConfiguration - Publishes the password rules beside the identifier claims`() = runTest {
         givenTheSignUpStep(passwordEnabled = true)
+        val oauth2 = mockk<InteractiveFlowSessionTypeOAuth2Authorize>()
         every { claimManager.listIdentifierClaims() } returns emptyList()
-        coEvery { authorizationManager.listLockedClaims(session, emptyList()) } returns emptyList()
-        every { collectableClaimResourceMapper.toResources(emptyList(), any(), emptyList()) } returns emptyList()
+        coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
+        coEvery { authorizationManager.listInvitationClaims(session, oauth2, emptyList()) } returns
+            SessionInvitationClaims.NONE
+        every {
+            collectableClaimResourceMapper.toResources(emptyList(), any(), emptyList(), emptyList())
+        } returns emptyList()
         every { passwordManager.getPasswordRules() } returns
             listOf(PasswordRule.MinLength(15), PasswordRule.MaxLength(128))
 

@@ -375,8 +375,9 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
      * bound to.
      *
      * A claim is locked while no account is on the [session] yet, and once the account is the one this session
-     * signed up and holds the locked value. A claim is proposed once that account is on the [session], until it
-     * holds a row for the claim, with a value or without one: the person has answered the proposal then.
+     * signed up and holds the locked value. A claim is proposed while no account is on the [session] yet, and once
+     * the account is the one this session signed up, until it holds a row for the claim, with a value or without
+     * one: the person has answered the proposal then.
      */
     suspend fun listInvitationClaims(
         session: OnGoingInteractiveFlowSession,
@@ -389,8 +390,8 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
         val invitation = invitationManager.findById(invitationId)
         val claimIds = claims.map { it.id }.toSet()
         val lockedClaims = invitationManager.getLockedClaims(invitation).filter { it.claim.id in claimIds }
-        if (userId == null) return SessionInvitationClaims(lockedClaims = lockedClaims, proposedClaims = emptyList())
         val proposedClaims = invitationManager.getProposedClaims(invitation).filter { it.claim.id in claimIds }
+        if (userId == null) return SessionInvitationClaims(lockedClaims = lockedClaims, proposedClaims = proposedClaims)
         if (lockedClaims.isEmpty() && proposedClaims.isEmpty()) return SessionInvitationClaims.NONE
         val heldClaims = collectedClaimManager.findByUserIdAndClaims(
             userId, lockedClaims.map { it.claim } + proposedClaims.map { it.claim }
