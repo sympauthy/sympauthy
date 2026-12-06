@@ -8,8 +8,8 @@ import com.sympauthy.business.grant.manager.GrantManager
 import com.sympauthy.business.grant.model.GrantRevokedBy
 import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.business.user.model.User
-import com.sympauthy.data.model.ConsentEntity
-import com.sympauthy.data.repository.ConsentRepository
+import com.sympauthy.data.consent.ConsentEntity
+import com.sympauthy.data.consent.ConsentRepository
 import com.sympauthy.platform.lock.LockKey
 import com.sympauthy.platform.lock.LockManager
 import io.micronaut.transaction.annotation.Transactional

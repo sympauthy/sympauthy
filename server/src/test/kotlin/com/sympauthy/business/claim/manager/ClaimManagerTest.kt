@@ -6,8 +6,8 @@ import com.sympauthy.business.claim.model.ClaimDataType
 import com.sympauthy.business.claim.model.ClaimKind
 import com.sympauthy.business.claim.model.DisabledClaim
 import com.sympauthy.business.claim.model.PersonalClaim
-import com.sympauthy.config.model.AuthConfig
-import com.sympauthy.config.model.EnabledClaimsConfig
+import com.sympauthy.config.auth.AuthConfig
+import com.sympauthy.config.claim.EnabledClaimsConfig
 import io.mockk.mockk
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull

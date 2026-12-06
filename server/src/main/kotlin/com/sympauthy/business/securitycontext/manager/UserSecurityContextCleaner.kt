@@ -1,9 +1,9 @@
 package com.sympauthy.business.securitycontext.manager
 
-import com.sympauthy.config.model.AdvancedConfig
-import com.sympauthy.config.model.EnabledAdvancedConfig
-import com.sympauthy.data.model.UserSecurityContextEntity
-import com.sympauthy.data.repository.UserSecurityContextRepository
+import com.sympauthy.config.advanced.AdvancedConfig
+import com.sympauthy.config.advanced.EnabledAdvancedConfig
+import com.sympauthy.data.securitycontext.UserSecurityContextEntity
+import com.sympauthy.data.securitycontext.UserSecurityContextRepository
 import com.sympauthy.platform.lock.LeasedJob.CLEAN_EXPIRED_USER_SECURITY_CONTEXTS
 import com.sympauthy.platform.log.loggerForClass
 import com.sympauthy.platform.telemetry.JobMetrics

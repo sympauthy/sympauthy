@@ -1,6 +1,6 @@
 package com.sympauthy.platform.lock
 
-import com.sympauthy.data.currentConnectionOrNull
+import com.sympauthy.platform.database.currentConnectionOrNull
 import io.micronaut.data.connection.ConnectionStatus
 import io.micronaut.data.connection.ConnectionSynchronization
 import jakarta.inject.Singleton

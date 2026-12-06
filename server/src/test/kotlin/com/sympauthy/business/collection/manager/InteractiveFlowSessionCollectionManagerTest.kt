@@ -29,10 +29,10 @@ import com.sympauthy.business.user.model.User
 import com.sympauthy.business.user.model.UserStatus
 import com.sympauthy.business.user.model.UserWithIdentifierClaims
 import com.sympauthy.config.exception.configExceptionOf
-import com.sympauthy.data.model.flow.InteractiveFlowSessionEntity
-import com.sympauthy.data.model.flow.InteractiveFlowSessionSecurityContextEntity
-import com.sympauthy.data.repository.flow.InteractiveFlowSessionRepository
-import com.sympauthy.data.repository.flow.InteractiveFlowSessionSecurityContextRepository
+import com.sympauthy.data.flow.InteractiveFlowSessionEntity
+import com.sympauthy.data.flow.InteractiveFlowSessionRepository
+import com.sympauthy.data.flow.InteractiveFlowSessionSecurityContextEntity
+import com.sympauthy.data.flow.InteractiveFlowSessionSecurityContextRepository
 import com.sympauthy.platform.health.ConditionMonitor
 import io.mockk.coEvery
 import io.mockk.coVerify

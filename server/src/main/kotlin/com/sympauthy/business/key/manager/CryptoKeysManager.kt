@@ -4,9 +4,9 @@ import com.sympauthy.business.key.mapper.CryptoKeysMapper
 import com.sympauthy.business.key.model.CryptoKeys
 import com.sympauthy.business.key.model.CryptoKeysGenerationStrategy
 import com.sympauthy.business.key.model.KeyAlgorithm
-import com.sympauthy.config.model.AdvancedConfig
-import com.sympauthy.config.model.orThrow
-import com.sympauthy.data.repository.CryptoKeysRepository
+import com.sympauthy.config.advanced.AdvancedConfig
+import com.sympauthy.config.advanced.orThrow
+import com.sympauthy.data.key.CryptoKeysRepository
 import com.sympauthy.platform.telemetry.CustomSpanTracer
 import com.sympauthy.platform.telemetry.traceCoroutineContext
 import io.reactivex.rxjava3.core.Maybe

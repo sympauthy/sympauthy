@@ -66,7 +66,8 @@ clone.
 
 ## Architecture — `docs/design/architecture.md`, `docs/standards/general-code-standard.md`
 
-- **`api`** — HTTP boundary, laid out by audience: `protocol`, `application`, `flow`, `operator`.
+- **`api`** — HTTP boundary, a package per surface: `oauth2`, `openid`, `client`, `user`, `flow`,
+  `admin`.
 - **`business`** — laid out by concept, each holding its managers (use cases + transaction
   boundary), models and entity mappers.
 - **`data`** — R2DBC entities and repositories, with a PostgreSQL and an H2 twin for each.

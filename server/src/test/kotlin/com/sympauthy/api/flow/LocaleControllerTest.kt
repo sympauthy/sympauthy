@@ -2,8 +2,6 @@ package com.sympauthy.api.flow
 
 import com.sympauthy.api.exception.LocalizedHttpException
 import com.sympauthy.api.exception.httpExceptionOf
-import com.sympauthy.api.flow.mapper.LocaleResourceMapper
-import com.sympauthy.api.flow.resource.LocaleResource
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.claim.manager.ClaimManager
 import com.sympauthy.business.claim.manager.LocaleClaimValueProvider

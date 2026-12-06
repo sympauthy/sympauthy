@@ -12,11 +12,11 @@ import com.sympauthy.client.branding.BrandImageClient
 import com.sympauthy.client.remoteErrorType
 import com.sympauthy.client.remoteOutcome
 import com.sympauthy.client.remoteResponseOrNull
-import com.sympauthy.config.model.ConfiguredBrandImage
-import com.sympauthy.config.model.EnabledUIConfig
-import com.sympauthy.config.model.LocalBrandImage
-import com.sympauthy.config.model.RemoteBrandImage
-import com.sympauthy.config.model.UIConfig
+import com.sympauthy.config.ui.ConfiguredBrandImage
+import com.sympauthy.config.ui.EnabledUIConfig
+import com.sympauthy.config.ui.LocalBrandImage
+import com.sympauthy.config.ui.RemoteBrandImage
+import com.sympauthy.config.ui.UIConfig
 import com.sympauthy.platform.health.Condition
 import com.sympauthy.platform.health.ConditionDeclarer
 import com.sympauthy.platform.health.ConditionMonitor

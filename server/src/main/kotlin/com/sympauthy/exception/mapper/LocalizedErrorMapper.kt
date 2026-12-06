@@ -2,8 +2,8 @@ package com.sympauthy.exception.mapper
 
 import com.sympauthy.api.exception.LocalizedHttpException
 import com.sympauthy.business.exception.BusinessException
-import com.sympauthy.config.model.FeaturesConfig
-import com.sympauthy.config.model.orNull
+import com.sympauthy.config.features.FeaturesConfig
+import com.sympauthy.config.features.orNull
 import com.sympauthy.exception.LocalizedException
 import com.sympauthy.exception.model.LocalizedError
 import com.sympauthy.exception.model.LocalizedPropertyError

@@ -1,7 +1,7 @@
 package com.sympauthy.business.key.mapper
 
 import com.sympauthy.business.key.model.CryptoKeys
-import com.sympauthy.data.model.CryptoKeysEntity
+import com.sympauthy.data.key.CryptoKeysEntity
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull

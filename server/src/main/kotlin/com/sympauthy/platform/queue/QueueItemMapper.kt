@@ -1,6 +1,6 @@
 package com.sympauthy.platform.queue
 
-import com.sympauthy.data.model.QueueItemEntity
+import com.sympauthy.data.queue.QueueItemEntity
 import com.sympauthy.platform.exception.PlatformException
 import com.sympauthy.platform.exception.platformExceptionOf
 import jakarta.inject.Singleton

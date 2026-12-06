@@ -3,12 +3,12 @@ package com.sympauthy.business.scope.granting.manager
 import com.sympauthy.business.claim.model.CollectedClaim
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionTypeOAuth2Authorize
+import com.sympauthy.business.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.scope.granting.model.ScopeGrantingMethodResult
 import com.sympauthy.business.scope.manager.ScopeManager
 import com.sympauthy.business.scope.model.EnabledScope
 import com.sympauthy.business.scope.model.GrantableUserScope
-import com.sympauthy.config.model.EnabledFeaturesConfig
+import com.sympauthy.config.features.EnabledFeaturesConfig
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs

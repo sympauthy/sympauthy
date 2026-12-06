@@ -7,8 +7,8 @@ import com.sympauthy.business.client.model.AuthorizationWebhookOnFailure
 import com.sympauthy.business.client.model.Client
 import com.sympauthy.business.client.model.GrantType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
-import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionTypeOAuth2Authorize
+import com.sympauthy.business.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2Authorize
+import com.sympauthy.business.flow.type.oauth2authorize.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.scope.manager.ScopeManager
 import com.sympauthy.business.scope.model.EnabledScope
 import com.sympauthy.business.scope.model.GrantableUserScope
@@ -16,10 +16,10 @@ import com.sympauthy.client.authorization.webhook.AuthorizationWebhookClient
 import com.sympauthy.client.authorization.webhook.model.AuthorizationWebhookRequest
 import com.sympauthy.client.authorization.webhook.model.AuthorizationWebhookResponse
 import com.sympauthy.client.authorization.webhook.model.AuthorizationWebhookResult
-import com.sympauthy.config.model.CircuitBreakersConfig
-import com.sympauthy.config.model.ClientsConfig
-import com.sympauthy.config.model.DisabledClientsConfig
-import com.sympauthy.config.model.EnabledClientsConfig
+import com.sympauthy.config.advanced.CircuitBreakersConfig
+import com.sympauthy.config.client.ClientsConfig
+import com.sympauthy.config.client.DisabledClientsConfig
+import com.sympauthy.config.client.EnabledClientsConfig
 import com.sympauthy.platform.health.Condition
 import com.sympauthy.platform.health.ConditionMonitor
 import com.sympauthy.platform.health.RemoteCallMonitor

@@ -14,10 +14,10 @@ import com.sympauthy.business.jwt.manager.JwtManager
 import com.sympauthy.business.token.mapper.EncodedAuthenticationTokenMapper
 import com.sympauthy.business.token.model.AuthenticationTokenType.ACCESS
 import com.sympauthy.business.token.model.EncodedAuthenticationToken
-import com.sympauthy.config.model.AuthConfig
-import com.sympauthy.config.model.orThrow
-import com.sympauthy.data.model.AuthenticationTokenEntity
-import com.sympauthy.data.repository.AuthenticationTokenRepository
+import com.sympauthy.config.auth.AuthConfig
+import com.sympauthy.config.auth.orThrow
+import com.sympauthy.data.token.AuthenticationTokenEntity
+import com.sympauthy.data.token.AuthenticationTokenRepository
 import com.sympauthy.platform.telemetry.CustomSpanTracer
 import com.sympauthy.platform.util.wireName
 import jakarta.inject.Inject

@@ -21,7 +21,7 @@ import com.sympauthy.business.collection.manager.UserClaimCollectionManager.Coll
 import com.sympauthy.business.collection.manager.UserClaimCollectionManager.GeneratedUserClaim
 import com.sympauthy.business.collection.model.PageParams
 import com.sympauthy.business.user.model.User
-import com.sympauthy.config.model.EnabledAuthConfig
+import com.sympauthy.config.auth.EnabledAuthConfig
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.impl.annotations.MockK

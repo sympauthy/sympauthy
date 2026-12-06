@@ -10,10 +10,10 @@ import com.sympauthy.business.securitycontext.model.IpSource.SOCKET_PEER
 import com.sympauthy.business.securitycontext.model.ObservedRequest
 import com.sympauthy.business.securitycontext.model.SecurityContextGeo
 import com.sympauthy.business.securitycontext.model.orNullIfEmpty
-import com.sympauthy.config.model.AdvancedConfig
-import com.sympauthy.config.model.EnabledAdvancedConfig
-import com.sympauthy.config.model.SecurityContextConfig
-import com.sympauthy.config.model.SecurityContextGeoHeadersConfig
+import com.sympauthy.config.advanced.AdvancedConfig
+import com.sympauthy.config.advanced.EnabledAdvancedConfig
+import com.sympauthy.config.advanced.SecurityContextConfig
+import com.sympauthy.config.advanced.SecurityContextGeoHeadersConfig
 import io.micronaut.http.HttpHeaders
 import io.micronaut.http.HttpRequest
 import jakarta.inject.Inject

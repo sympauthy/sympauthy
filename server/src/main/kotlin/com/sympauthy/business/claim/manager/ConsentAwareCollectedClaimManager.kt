@@ -13,7 +13,7 @@ import com.sympauthy.business.flow.model.CompletedInteractiveFlowSession
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
+import com.sympauthy.business.flow.type.oauth2authorize.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.user.model.User
 import jakarta.inject.Inject
 import jakarta.inject.Singleton

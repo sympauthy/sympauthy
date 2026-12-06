@@ -19,10 +19,10 @@ import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.user.mapper.UserMapper
 import com.sympauthy.business.user.model.User
 import com.sympauthy.business.user.model.UserStatus
-import com.sympauthy.data.model.CollectedClaimEntity
-import com.sympauthy.data.model.UserEntity
-import com.sympauthy.data.repository.CollectedClaimRepository
-import com.sympauthy.data.repository.UserRepository
+import com.sympauthy.data.claim.CollectedClaimEntity
+import com.sympauthy.data.claim.CollectedClaimRepository
+import com.sympauthy.data.user.UserEntity
+import com.sympauthy.data.user.UserRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every

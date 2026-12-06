@@ -4,10 +4,11 @@ import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.flow.model.AuthorizationFlow
 import com.sympauthy.business.flow.model.InteractiveFlow
-import com.sympauthy.config.model.AuthorizationFlowsConfig
-import com.sympauthy.config.model.ClientTemplatesConfig
-import com.sympauthy.config.model.orThrow
-import com.sympauthy.config.properties.ClientTemplateConfigurationProperties.Companion.DEFAULT
+import com.sympauthy.config.client.ClientTemplateConfigurationProperties.Companion.DEFAULT
+import com.sympauthy.config.client.ClientTemplatesConfig
+import com.sympauthy.config.client.orThrow
+import com.sympauthy.config.flow.AuthorizationFlowsConfig
+import com.sympauthy.config.flow.orThrow
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import kotlinx.coroutines.flow.Flow

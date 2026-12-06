@@ -1,9 +1,9 @@
 package com.sympauthy.business.flow.model
 
-import com.sympauthy.business.flow.step.confirm.model.InteractiveFlowSessionStepConfirm
-import com.sympauthy.business.flow.step.linkprovider.model.InteractiveFlowSessionStepLinkProvider
-import com.sympauthy.business.flow.step.passwordreset.model.InteractiveFlowSessionStepPasswordReset
-import com.sympauthy.business.flow.step.reauthentication.model.InteractiveFlowSessionStepReauthentication
+import com.sympauthy.business.flow.step.confirm.InteractiveFlowSessionStepConfirm
+import com.sympauthy.business.flow.step.linkprovider.InteractiveFlowSessionStepLinkProvider
+import com.sympauthy.business.flow.step.passwordreset.InteractiveFlowSessionStepPasswordReset
+import com.sympauthy.business.flow.step.reauthentication.InteractiveFlowSessionStepReauthentication
 
 /**
  * A step an [InteractiveFlowSession] goes through: one page the end-user is sent to on the way to what the

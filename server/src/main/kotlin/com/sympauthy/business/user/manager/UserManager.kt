@@ -7,10 +7,10 @@ import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.user.mapper.UserMapper
 import com.sympauthy.business.user.model.User
 import com.sympauthy.business.user.model.UserStatus
-import com.sympauthy.data.model.UserEntity
-import com.sympauthy.data.repository.CollectedClaimRepository
-import com.sympauthy.data.repository.UserRepository
-import com.sympauthy.data.repository.findCommittedClaimsMatching
+import com.sympauthy.data.claim.CollectedClaimRepository
+import com.sympauthy.data.claim.findCommittedClaimsMatching
+import com.sympauthy.data.user.UserEntity
+import com.sympauthy.data.user.UserRepository
 import com.sympauthy.platform.lock.LockKey
 import com.sympauthy.platform.lock.LockManager
 import jakarta.inject.Inject
@@ -38,7 +38,7 @@ class UserManager(
      *
      * An account an interactive flow session is still signing up is not one, and is invisible here. The flow
      * that owns such an account reads it through [findByIdInSessionOrNull]. See
-     * [com.sympauthy.data.model.SessionScoped].
+     * [com.sympauthy.data.SessionScoped].
      */
     suspend fun findByIdOrNull(id: UUID?): User? {
         return id?.let { userRepository.findByIdAndSessionIdIsNull(it) }
@@ -84,7 +84,7 @@ class UserManager(
      * A caller enforcing uniqueness wants [findTakenIdentifierOrNull] instead —
      * `docs/design/identifier-claims.md` is why those are different reads.
      *
-     * An account a session is still signing up never matches. See [com.sympauthy.data.model.SessionScoped].
+     * An account a session is still signing up never matches. See [com.sympauthy.data.SessionScoped].
      *
      * The values are business ones, and are compared folded rather than in the spelling they were given, so
      * an account is resolved by its address however the provider capitalised it.
@@ -258,7 +258,7 @@ class UserManager(
      *
      * Every row the account goes on to own takes its session id from the account rather than from the
      * request that writes it, so this is the single place a sign-up decides that the whole account is
-     * provisional. See [com.sympauthy.data.model.SessionScoped].
+     * provisional. See [com.sympauthy.data.SessionScoped].
      */
     internal suspend fun createUser(sessionId: UUID?): User {
         val entity = UserEntity(

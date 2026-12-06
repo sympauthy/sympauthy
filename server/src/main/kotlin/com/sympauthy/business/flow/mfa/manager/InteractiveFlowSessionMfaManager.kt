@@ -3,11 +3,11 @@ package com.sympauthy.business.flow.mfa.manager
 import com.sympauthy.business.flow.manager.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.step.mfachallenge.manager.MfaChallengeInteractiveFlowStepManager
-import com.sympauthy.business.flow.step.mfaenrollment.manager.MfaEnrollmentInteractiveFlowStepManager
+import com.sympauthy.business.flow.step.mfachallenge.MfaChallengeInteractiveFlowStepManager
+import com.sympauthy.business.flow.step.mfaenrollment.MfaEnrollmentInteractiveFlowStepManager
 import com.sympauthy.business.mfa.manager.TotpManager
-import com.sympauthy.config.model.MfaConfig
-import com.sympauthy.config.model.orThrow
+import com.sympauthy.config.mfa.MfaConfig
+import com.sympauthy.config.mfa.orThrow
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 

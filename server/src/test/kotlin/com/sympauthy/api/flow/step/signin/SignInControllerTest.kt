@@ -1,7 +1,7 @@
 package com.sympauthy.api.flow.step.signin
 
-import com.sympauthy.api.flow.mapper.CollectableClaimResourceMapper
-import com.sympauthy.api.flow.util.InteractiveFlowRoute
+import com.sympauthy.api.flow.CollectableClaimResourceMapper
+import com.sympauthy.api.flow.InteractiveFlowRoute
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.claim.manager.ClaimManager
@@ -11,11 +11,11 @@ import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
-import com.sympauthy.business.flow.step.linkprovider.manager.LinkProviderInteractiveFlowStepManager
-import com.sympauthy.business.flow.step.linkprovider.model.InteractiveFlowSessionStepLinkProvider
-import com.sympauthy.business.flow.step.passwordreset.manager.PasswordResetInteractiveFlowStepManager
-import com.sympauthy.business.flow.step.signin.manager.SignInInteractiveFlowStepManager
-import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
+import com.sympauthy.business.flow.step.linkprovider.InteractiveFlowSessionStepLinkProvider
+import com.sympauthy.business.flow.step.linkprovider.LinkProviderInteractiveFlowStepManager
+import com.sympauthy.business.flow.step.passwordreset.PasswordResetInteractiveFlowStepManager
+import com.sympauthy.business.flow.step.signin.SignInInteractiveFlowStepManager
+import com.sympauthy.business.flow.type.oauth2authorize.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import com.sympauthy.business.provider.manager.ProviderManager
@@ -23,7 +23,7 @@ import com.sympauthy.business.provider.model.EnabledProvider
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
 import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.business.user.model.User
-import com.sympauthy.config.model.EnabledUrlsConfig
+import com.sympauthy.config.urls.EnabledUrlsConfig
 import com.sympauthy.security.StateAuthentication
 import io.micronaut.http.HttpRequest
 import io.mockk.coEvery

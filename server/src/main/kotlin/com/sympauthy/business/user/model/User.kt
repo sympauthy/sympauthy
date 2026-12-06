@@ -1,6 +1,6 @@
 package com.sympauthy.business.user.model
 
-import com.sympauthy.data.model.SessionScoped
+import com.sympauthy.data.SessionScoped
 import java.time.LocalDateTime
 import java.util.*
 

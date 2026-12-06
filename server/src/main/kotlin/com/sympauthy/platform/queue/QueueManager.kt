@@ -1,8 +1,8 @@
 package com.sympauthy.platform.queue
 
-import com.sympauthy.data.currentConnectionOrNull
-import com.sympauthy.data.model.QueueItemEntity
-import com.sympauthy.data.repository.QueueItemRepository
+import com.sympauthy.data.queue.QueueItemEntity
+import com.sympauthy.data.queue.QueueItemRepository
+import com.sympauthy.platform.database.currentConnectionOrNull
 import io.micronaut.data.connection.ConnectionSynchronization
 import jakarta.inject.Inject
 import jakarta.inject.Singleton

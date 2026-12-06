@@ -20,8 +20,8 @@ import com.sympauthy.business.token.model.AuthenticationToken
 import com.sympauthy.business.token.model.EncodedAuthenticationToken
 import com.sympauthy.business.token.model.TokenRequest
 import com.sympauthy.business.user.manager.UserManager
-import com.sympauthy.config.model.EnabledUrlsConfig
-import com.sympauthy.data.repository.ObjectLockRepository
+import com.sympauthy.config.urls.EnabledUrlsConfig
+import com.sympauthy.data.lock.ObjectLockRepository
 import com.sympauthy.platform.lock.HeldStripes
 import com.sympauthy.platform.lock.LockKey
 import com.sympauthy.platform.lock.LockManager

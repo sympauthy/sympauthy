@@ -1,8 +1,8 @@
 package com.sympauthy.business.invitation.manager
 
-import com.sympauthy.config.model.AdvancedConfig
-import com.sympauthy.config.model.HashConfig
-import com.sympauthy.config.model.orThrow
+import com.sympauthy.config.advanced.AdvancedConfig
+import com.sympauthy.config.advanced.HashConfig
+import com.sympauthy.config.advanced.orThrow
 import com.sympauthy.platform.server.Computation
 import jakarta.inject.Inject
 import jakarta.inject.Singleton

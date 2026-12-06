@@ -11,9 +11,10 @@ import com.sympauthy.business.jwt.exception.InvalidJwtException
 import com.sympauthy.business.jwt.model.DecodedJwt
 import com.sympauthy.business.jwt.model.JwtSigningConfig
 import com.sympauthy.business.key.manager.CryptoKeysManager
-import com.sympauthy.config.model.AdvancedConfig
-import com.sympauthy.config.model.AuthConfig
-import com.sympauthy.config.model.orThrow
+import com.sympauthy.config.advanced.AdvancedConfig
+import com.sympauthy.config.advanced.orThrow
+import com.sympauthy.config.auth.AuthConfig
+import com.sympauthy.config.auth.orThrow
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.text.ParseException

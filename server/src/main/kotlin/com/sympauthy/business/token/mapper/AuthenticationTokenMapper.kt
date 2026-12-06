@@ -6,7 +6,7 @@ import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.grant.model.Grant
 import com.sympauthy.business.token.model.AuthenticationToken
 import com.sympauthy.business.token.model.AuthenticationTokenType
-import com.sympauthy.data.model.AuthenticationTokenEntity
+import com.sympauthy.data.token.AuthenticationTokenEntity
 import com.sympauthy.platform.util.enumValueOfWireNameOrNull
 import com.sympauthy.platform.util.wireName
 import jakarta.inject.Singleton

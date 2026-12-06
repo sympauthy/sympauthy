@@ -1,7 +1,7 @@
 package com.sympauthy.api.util
 
-import com.sympauthy.config.model.PaginationConfig
-import com.sympauthy.config.model.advancedConfigOf
+import com.sympauthy.config.advanced.PaginationConfig
+import com.sympauthy.config.advanced.advancedConfigOf
 
 const val TEST_DEFAULT_PAGE_SIZE = 20
 const val TEST_MAX_PAGE_SIZE = 100

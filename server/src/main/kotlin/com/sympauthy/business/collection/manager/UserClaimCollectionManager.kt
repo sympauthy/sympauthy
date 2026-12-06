@@ -22,8 +22,8 @@ import com.sympauthy.business.collection.model.Page
 import com.sympauthy.business.collection.model.PageParams
 import com.sympauthy.business.collection.model.collectionFields
 import com.sympauthy.business.user.model.User
-import com.sympauthy.config.model.AuthConfig
-import com.sympauthy.config.model.orThrow
+import com.sympauthy.config.auth.AuthConfig
+import com.sympauthy.config.auth.orThrow
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.util.*

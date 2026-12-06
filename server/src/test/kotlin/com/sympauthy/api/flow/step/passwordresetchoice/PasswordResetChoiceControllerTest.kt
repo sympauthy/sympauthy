@@ -1,8 +1,8 @@
 package com.sympauthy.api.flow.step.passwordresetchoice
 
-import com.sympauthy.api.flow.mapper.PasswordRuleResourceMapper
-import com.sympauthy.api.flow.resource.PasswordRuleResource
-import com.sympauthy.api.flow.util.InteractiveFlowRoute
+import com.sympauthy.api.flow.InteractiveFlowRoute
+import com.sympauthy.api.flow.PasswordRuleResource
+import com.sympauthy.api.flow.PasswordRuleResourceMapper
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.flow.model.InteractiveFlow
@@ -10,9 +10,9 @@ import com.sympauthy.business.flow.model.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.step.passwordreset.manager.PasswordResetInteractiveFlowStepManager
-import com.sympauthy.business.flow.step.passwordreset.model.InteractiveFlowSessionStepPasswordReset
-import com.sympauthy.business.flow.step.passwordresetchoice.manager.PasswordResetChoiceInteractiveFlowStepManager
+import com.sympauthy.business.flow.step.passwordreset.InteractiveFlowSessionStepPasswordReset
+import com.sympauthy.business.flow.step.passwordreset.PasswordResetInteractiveFlowStepManager
+import com.sympauthy.business.flow.step.passwordresetchoice.PasswordResetChoiceInteractiveFlowStepManager
 import com.sympauthy.business.password.manager.PasswordManager
 import com.sympauthy.business.password.model.PasswordRule
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf

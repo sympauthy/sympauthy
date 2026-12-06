@@ -1,8 +1,8 @@
 package com.sympauthy.business.password.manager
 
 import com.sympauthy.business.password.model.NormalizedPassword
-import com.sympauthy.config.model.AdvancedConfig
-import com.sympauthy.config.model.orThrow
+import com.sympauthy.config.advanced.AdvancedConfig
+import com.sympauthy.config.advanced.orThrow
 import com.sympauthy.platform.server.Computation
 import com.sympauthy.platform.telemetry.AuthenticationMetrics
 import com.sympauthy.platform.telemetry.CustomSpanTracer

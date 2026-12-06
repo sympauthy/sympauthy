@@ -1,8 +1,8 @@
 package com.sympauthy.business.audience.manager
 
 import com.sympauthy.business.audience.model.Audience
-import com.sympauthy.config.model.AudiencesConfig
-import com.sympauthy.config.model.orThrow
+import com.sympauthy.config.audience.AudiencesConfig
+import com.sympauthy.config.audience.orThrow
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 

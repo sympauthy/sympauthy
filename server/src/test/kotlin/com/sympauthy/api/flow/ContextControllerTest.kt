@@ -1,7 +1,5 @@
 package com.sympauthy.api.flow
 
-import com.sympauthy.api.flow.mapper.SessionContextResourceMapper
-import com.sympauthy.api.flow.resource.SessionContextResource
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.flow.model.FailedInteractiveFlowSession
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf

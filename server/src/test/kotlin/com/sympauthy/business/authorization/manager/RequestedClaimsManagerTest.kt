@@ -9,8 +9,8 @@ import com.sympauthy.business.claim.model.ClaimKind
 import com.sympauthy.business.claim.model.DisabledClaim
 import com.sympauthy.business.claim.model.PersonalClaim
 import com.sympauthy.business.exception.BusinessException
-import com.sympauthy.config.model.AuthConfig
-import com.sympauthy.config.model.EnabledClaimsConfig
+import com.sympauthy.config.auth.AuthConfig
+import com.sympauthy.config.claim.EnabledClaimsConfig
 import io.micronaut.serde.ObjectMapper
 import io.mockk.mockk
 import org.junit.jupiter.api.Assertions.assertEquals

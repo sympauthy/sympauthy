@@ -4,7 +4,7 @@ import com.sympauthy.business.scope.granting.model.ScopeGrantingRule
 import com.sympauthy.business.scope.granting.model.ScopeGrantingRuleBehavior.DECLINE
 import com.sympauthy.business.scope.granting.model.ScopeGrantingRuleBehavior.GRANT
 import com.sympauthy.business.scope.model.EnabledScope
-import com.sympauthy.config.model.ScopeGrantingRulesConfig
+import com.sympauthy.config.scope.ScopeGrantingRulesConfig
 import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK

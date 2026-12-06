@@ -2,7 +2,7 @@ package com.sympauthy.business.grant.manager
 
 import com.sympauthy.api.exception.OAuth2Exception
 import com.sympauthy.business.grant.model.Grant
-import com.sympauthy.data.repository.AuthenticationTokenRepository
+import com.sympauthy.data.token.AuthenticationTokenRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every

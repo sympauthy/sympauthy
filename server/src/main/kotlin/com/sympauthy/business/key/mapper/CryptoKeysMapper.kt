@@ -3,7 +3,7 @@ package com.sympauthy.business.key.mapper
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.key.model.CryptoKeys
-import com.sympauthy.data.model.CryptoKeysEntity
+import com.sympauthy.data.key.CryptoKeysEntity
 import jakarta.inject.Singleton
 import java.time.LocalDateTime
 

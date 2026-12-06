@@ -4,7 +4,7 @@ import com.sympauthy.business.consent.model.Consent
 import com.sympauthy.business.consent.model.ConsentRevokedBy
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.internalBusinessExceptionOf
-import com.sympauthy.data.model.ConsentEntity
+import com.sympauthy.data.consent.ConsentEntity
 import jakarta.inject.Singleton
 
 /**

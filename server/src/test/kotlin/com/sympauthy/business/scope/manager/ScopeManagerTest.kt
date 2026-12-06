@@ -11,7 +11,7 @@ import com.sympauthy.business.scope.model.GrantableUserScope
 import com.sympauthy.business.scope.model.Scope
 import com.sympauthy.business.scope.model.ScopePublicationPlace.DISCOVERY
 import com.sympauthy.business.scope.model.ScopeType
-import com.sympauthy.config.model.*
+import com.sympauthy.config.scope.EnabledScopesConfig
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs

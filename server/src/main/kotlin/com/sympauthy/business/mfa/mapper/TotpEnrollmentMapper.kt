@@ -3,7 +3,7 @@ package com.sympauthy.business.mfa.mapper
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.mfa.model.TotpEnrollment
-import com.sympauthy.data.model.TotpEnrollmentEntity
+import com.sympauthy.data.mfa.TotpEnrollmentEntity
 import jakarta.inject.Singleton
 
 /**

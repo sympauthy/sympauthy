@@ -6,10 +6,10 @@ import com.sympauthy.business.invitation.model.Invitation
 import com.sympauthy.business.invitation.model.InvitationActor
 import com.sympauthy.business.invitation.model.InvitationStatus
 import com.sympauthy.config.ConfigReadiness
-import com.sympauthy.config.model.BootstrapInvitation
-import com.sympauthy.config.model.BootstrapInvitationsConfig
-import com.sympauthy.config.model.DisabledBootstrapInvitationsConfig
-import com.sympauthy.config.model.EnabledBootstrapInvitationsConfig
+import com.sympauthy.config.invitation.BootstrapInvitation
+import com.sympauthy.config.invitation.BootstrapInvitationsConfig
+import com.sympauthy.config.invitation.DisabledBootstrapInvitationsConfig
+import com.sympauthy.config.invitation.EnabledBootstrapInvitationsConfig
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder

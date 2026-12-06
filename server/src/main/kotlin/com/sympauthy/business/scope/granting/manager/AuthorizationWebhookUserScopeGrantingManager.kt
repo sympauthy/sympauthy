@@ -5,7 +5,7 @@ import com.sympauthy.business.client.manager.ClientManager
 import com.sympauthy.business.client.model.AuthorizationWebhookOnFailure
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
+import com.sympauthy.business.flow.type.oauth2authorize.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.scope.granting.model.GrantedBy
 import com.sympauthy.business.scope.granting.model.ScopeGrantingMethodResult
 import com.sympauthy.business.scope.manager.ScopeManager
@@ -15,8 +15,8 @@ import com.sympauthy.client.authorization.webhook.AuthorizationWebhookClient
 import com.sympauthy.client.authorization.webhook.model.AuthorizationWebhookRequest
 import com.sympauthy.client.authorization.webhook.model.AuthorizationWebhookResult
 import com.sympauthy.client.remoteErrorType
-import com.sympauthy.config.model.ClientsConfig
-import com.sympauthy.config.model.EnabledClientsConfig
+import com.sympauthy.config.client.ClientsConfig
+import com.sympauthy.config.client.EnabledClientsConfig
 import com.sympauthy.platform.health.Condition
 import com.sympauthy.platform.health.ConditionDeclarer
 import com.sympauthy.platform.health.RefusedCallException

@@ -1,8 +1,8 @@
 package com.sympauthy.api.flow.step.claimsvalidation
 
 import com.sympauthy.api.exception.LocalizedHttpException
-import com.sympauthy.api.flow.resource.SimpleFlowResource
-import com.sympauthy.api.flow.util.InteractiveFlowRoute
+import com.sympauthy.api.flow.InteractiveFlowRoute
+import com.sympauthy.api.flow.SimpleFlowResource
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.flow.model.InteractiveFlow
@@ -11,7 +11,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.step.claimsvalidation.manager.ClaimsValidationInteractiveFlowStepManager
+import com.sympauthy.business.flow.step.claimsvalidation.ClaimsValidationInteractiveFlowStepManager
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
 import com.sympauthy.business.user.model.User
 import com.sympauthy.business.validationcode.manager.ValidationCodeManager

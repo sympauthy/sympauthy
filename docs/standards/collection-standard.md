@@ -3,8 +3,8 @@ description: What a paged collection answers with and what a caller may ask of o
   the paging, the filter, order and search grammar, and what each collection publishes about itself.
 paths:
   - "server/src/main/kotlin/com/sympauthy/business/collection/**"
-  - "server/src/main/kotlin/com/sympauthy/api/operator/admin/**"
-  - "server/src/main/kotlin/com/sympauthy/api/application/client/**"
+  - "server/src/main/kotlin/com/sympauthy/api/admin/**"
+  - "server/src/main/kotlin/com/sympauthy/api/client/**"
 ---
 
 # Collection standard

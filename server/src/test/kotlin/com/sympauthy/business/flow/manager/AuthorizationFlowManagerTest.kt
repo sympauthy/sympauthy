@@ -4,9 +4,9 @@ import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.flow.model.AuthorizationFlow
 import com.sympauthy.business.flow.model.InteractiveFlow
 import com.sympauthy.business.flow.model.NonInteractiveAuthorizationFlow
-import com.sympauthy.config.model.ClientTemplate
-import com.sympauthy.config.model.EnabledAuthorizationFlowsConfig
-import com.sympauthy.config.model.EnabledClientTemplatesConfig
+import com.sympauthy.config.client.ClientTemplate
+import com.sympauthy.config.client.EnabledClientTemplatesConfig
+import com.sympauthy.config.flow.EnabledAuthorizationFlowsConfig
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals

@@ -35,7 +35,7 @@ does with its own components is a standard per layer:
 | `api` | mapper | `…ResourceMapper` | model → resource |
 | `api` | controller | `…Controller` | routing and status codes, and nothing else |
 | `api` | utility | `…Util` | a rule the controllers of a surface apply identically |
-| `api` | filter | `…Filter` | what every request under a path is answered with before it is routed |
+| `platform` | filter | `…Filter` | what every request under a path is answered with before it is routed |
 | `api` | error handler | `…ExceptionHandler` | a failure turned into a status and a body |
 | `config` | properties | `…ConfigurationProperties` | the raw YAML, all of it nullable |
 | `config` | parser | `…ConfigParser` | text into types |
@@ -74,10 +74,33 @@ each stays sealed, so that a `when` over one is checked and a new member is one 
 keeping a mechanism running, as `RenewJobLeaseCron` does, hands the work to that mechanism the way a
 sweep hands a domain's to its manager.
 
-**`business` is laid out by concept, and a concept's package holds a `manager`, a `model`, a
-`mapper` and an `exception` package**, each where it has one — `business.scope.manager`,
-`business.scope.model`. A part of a concept is a package under it, laid out the same way:
-`business.scope.granting.manager`.
+**`business`, `config` and `data` are laid out by concept, and so is a surface of `api` whose
+routes are about the concepts of `business`.** A concept's package is named as `business` names the
+concept, in every layer that has one: a reader following claims opens `business.claim`,
+`config.claim`, `data.claim` and `api.admin.claim`. A package for something `business` has
+no concept of — a configuration domain such as `advanced` or `urls`, a table of `platform`'s such as
+the lock's — is named for what it holds, as `platform` names it.
+
+**The layer stays the first segment of every package**, so that [the dependency
+rules](#dependency-rules) are read off an import.
+
+**A layer holds what is about its subject, and what wires it, observes it or connects it is a
+mechanism of `platform`.** `api` holds the routes, resources and mappers of its surfaces, while the
+filters every request passes before it is routed sit in `platform.cors` and `platform.telemetry`.
+`data` holds the entities, the repositories and what they use, while the dialect's condition and
+datasource, the migrations' runner and the connection's monitoring sit in `platform.database`.
+
+**A concept of `business` holds a `manager`, a `model`, a `mapper` and an `exception` package**,
+each where it has one — `business.scope.manager`, `business.scope.model`. A part of a concept is a
+package under it, laid out the same way: `business.scope.granting.manager`.
+
+**A package holding one step or one type of the flow, or one surface of `api` without concepts,
+keeps its classes together**, with no package of a role. Each is small enough to read at a glance,
+and a folder per role around one or two classes parts them from what they work with.
+
+**A concept's package of `config`, `data` or `api` keeps its classes together too.** The suffix of a
+class names its role, as [the table above](#what-a-feature-is-made-of) has it, so a package of one
+role adds nothing a reader cannot see in the file list.
 
 **What more than one concept shares sits at the root of `business`, in the package of its role** —
 `BusinessException` in `business.exception`, `Expirable` in `business.model`.
@@ -97,8 +120,9 @@ model the subject nor run one of its use cases, so none of them goes in `manager
 
 **A subject's routes are controllers in `api` and its tables are entities and repositories in
 `data`, and so are `platform`'s**, so that every surface is gated in one tree and every schema is
-one set of migrations. `api` is laid out by the audience its surfaces answer, as [the `api` layer
-standard](api-layer-code-standard.md#where-a-class-goes) holds, and `data` by component.
+one set of migrations. `api` is laid out by surface, as [the `api` layer
+standard](api-layer-code-standard.md#where-a-class-goes) holds, and `data` by the concept owning
+each table, as [the `data` layer standard](data-layer-code-standard.md#where-a-table-goes) holds.
 
 ## Dependency rules
 
@@ -114,12 +138,24 @@ standard](api-layer-code-standard.md#where-a-class-goes) holds, and `data` by co
 | `platform.queue` | `data`, `config`, `exception`, the rest of `platform`, the Micronaut framework, the JDK | what knows authentication |
 | `platform.health` | `config`, `platform.log`, `platform.telemetry`, `platform.server`, `platform.util`, the R2DBC SPI and r2dbc-proxy, OpenTelemetry, the Micronaut framework, the JDK | `data`, and what knows authentication |
 | `platform.log` | `platform.health`, logback, SLF4J, the JDK | `data`, and what knows authentication |
-| `platform.telemetry` | `platform.health`, logback, SLF4J, the R2DBC SPI and r2dbc-proxy, OpenTelemetry, Netty, the Micronaut framework, the JDK | `data`, and what knows authentication |
+| `platform.telemetry` | `platform.health`, `SecurityContextUtil` of `api.util`, logback, SLF4J, the R2DBC SPI and r2dbc-proxy, OpenTelemetry, Netty, the Micronaut framework, the JDK | `data`, and the rest of what knows authentication |
+| `platform.database` | `config`, the rest of `platform`, Micronaut Data, the R2DBC SPI and drivers, Flyway, the JDBC drivers, the Micronaut framework, the JDK | `data`, and what knows authentication |
+| `platform.cors` | `config`, the surface prefixes of `api`, the `model` package of `business.flow`, the Micronaut framework, the JDK | `data`, and the rest of what knows authentication |
 | the rest of `platform` | `config`, `exception`, the rest of `platform`, the Micronaut framework, the JDK | what knows authentication |
 
 **No package of `platform` imports `business`, `api`, `security`, `mail`, `client`, `expression` or
-`cron`, and every other package may import `platform`.** Those are the packages that know
-authentication, and the column every row of `platform` shares.
+`cron`, and every other package may import `platform`,** except for what the filters of
+`platform.cors` and `platform.telemetry` read. Those are the packages that know authentication, and
+the column every row of `platform` shares.
+
+**`platform.cors` imports the surface prefixes of `api` and the configured flows' model.** A CORS
+filter answers a path before it is routed, so it matches the prefix the controllers declare rather
+than a copy of it, and the flow surface's allow-list is the origins of the flows a deployment
+configured, read as `config` reads them.
+
+**`platform.telemetry` imports `SecurityContextUtil` for `ObservedRequestFilter`.** Where a request
+came from is read once, for every request, ahead of authentication, and the reading is the one a
+handler is given, so the filter calls the utility rather than a second copy of it.
 
 **`business` may import `api` in exactly one case**: a manager in `business.grant.manager`,
 `business.authorization.manager` or `business.token.manager` throws the protocol's own error type,

@@ -5,9 +5,9 @@ import com.sympauthy.business.key.mapper.IndexedCryptoKeysMapper
 import com.sympauthy.business.key.model.CryptoKeys
 import com.sympauthy.business.key.model.CryptoKeysGenerationStrategy
 import com.sympauthy.business.key.model.KeyAlgorithm
-import com.sympauthy.data.model.IndexedCryptoKeysEntity
-import com.sympauthy.data.repository.CryptoKeysRepository
-import com.sympauthy.data.repository.IndexedCryptoKeysRepository
+import com.sympauthy.data.key.CryptoKeysRepository
+import com.sympauthy.data.key.IndexedCryptoKeysEntity
+import com.sympauthy.data.key.IndexedCryptoKeysRepository
 import jakarta.inject.Inject
 import jakarta.inject.Named
 import jakarta.inject.Singleton

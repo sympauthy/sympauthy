@@ -9,9 +9,9 @@ import com.sympauthy.business.grant.model.GrantRevokedBy
 import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.business.user.model.User
 import com.sympauthy.business.user.model.UserStatus
-import com.sympauthy.data.model.ConsentEntity
-import com.sympauthy.data.repository.ConsentRepository
-import com.sympauthy.data.repository.ObjectLockRepository
+import com.sympauthy.data.consent.ConsentEntity
+import com.sympauthy.data.consent.ConsentRepository
+import com.sympauthy.data.lock.ObjectLockRepository
 import com.sympauthy.platform.lock.HeldStripes
 import com.sympauthy.platform.lock.LockKey
 import com.sympauthy.platform.lock.LockManager

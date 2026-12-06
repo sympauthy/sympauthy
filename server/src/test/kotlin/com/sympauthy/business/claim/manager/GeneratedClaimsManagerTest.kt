@@ -4,7 +4,7 @@ import com.sympauthy.business.claim.model.ClaimAclTokenDoors
 import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.claim.model.OpenIdConnectClaimId
 import com.sympauthy.business.user.model.User
-import com.sympauthy.data.repository.CollectedClaimRepository
+import com.sympauthy.data.claim.CollectedClaimRepository
 import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK

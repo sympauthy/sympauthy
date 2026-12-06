@@ -1,7 +1,7 @@
 package com.sympauthy.platform.health
 
-import com.sympauthy.config.model.CircuitBreakerConfig
-import com.sympauthy.config.model.CircuitBreakersConfig
+import com.sympauthy.config.advanced.CircuitBreakerConfig
+import com.sympauthy.config.advanced.CircuitBreakersConfig
 import com.sympauthy.platform.health.RemoteCallMonitor.Companion.REMOTE_CALL_DURATION
 import com.sympauthy.platform.telemetry.InMemoryMetrics
 import com.sympauthy.platform.telemetry.Outcome

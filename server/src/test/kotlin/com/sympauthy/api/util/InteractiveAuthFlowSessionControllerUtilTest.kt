@@ -1,8 +1,8 @@
 package com.sympauthy.api.util
 
-import com.sympauthy.api.errorhandler.LocalizedExceptionHandler
+import com.sympauthy.api.error.LocalizedExceptionHandler
 import com.sympauthy.api.exception.LocalizedHttpException
-import com.sympauthy.api.flow.util.InteractiveFlowRoute
+import com.sympauthy.api.flow.InteractiveFlowRoute
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.businessExceptionOf

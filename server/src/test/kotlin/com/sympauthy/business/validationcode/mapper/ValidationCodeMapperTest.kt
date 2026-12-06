@@ -3,7 +3,7 @@ package com.sympauthy.business.validationcode.mapper
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.validationcode.model.ValidationCodeMedia
 import com.sympauthy.business.validationcode.model.ValidationCodeReason
-import com.sympauthy.data.model.ValidationCodeEntity
+import com.sympauthy.data.validationcode.ValidationCodeEntity
 import io.micronaut.http.HttpStatus.INTERNAL_SERVER_ERROR
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test

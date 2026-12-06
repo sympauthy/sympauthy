@@ -12,8 +12,8 @@ import com.sympauthy.business.validationcode.model.ValidationCodeMedia.EMAIL
 import com.sympauthy.business.validationcode.model.ValidationCodeReason.EMAIL_CLAIM
 import com.sympauthy.business.validationcode.model.ValidationCodeReason.PHONE_NUMBER_CLAIM
 import com.sympauthy.business.validationcode.model.ValidationCodeReason.RESET_PASSWORD
-import com.sympauthy.data.model.ValidationCodeEntity
-import com.sympauthy.data.repository.ValidationCodeRepository
+import com.sympauthy.data.validationcode.ValidationCodeEntity
+import com.sympauthy.data.validationcode.ValidationCodeRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every

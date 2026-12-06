@@ -8,11 +8,11 @@ import com.sympauthy.business.branding.model.BrandImageName.LOGO
 import com.sympauthy.business.branding.model.BrandImageName.LOGO_DARK
 import com.sympauthy.business.branding.model.DarkMode
 import com.sympauthy.business.branding.model.pngOf
-import com.sympauthy.config.model.DisabledUrlsConfig
-import com.sympauthy.config.model.EnabledUIConfig
-import com.sympauthy.config.model.EnabledUrlsConfig
-import com.sympauthy.config.model.ThemeConfig
-import com.sympauthy.config.model.UrlsConfig
+import com.sympauthy.config.ui.EnabledUIConfig
+import com.sympauthy.config.ui.ThemeConfig
+import com.sympauthy.config.urls.DisabledUrlsConfig
+import com.sympauthy.config.urls.EnabledUrlsConfig
+import com.sympauthy.config.urls.UrlsConfig
 import io.micronaut.core.io.ResourceResolver
 import io.micronaut.serde.ObjectMapper
 import io.mockk.every

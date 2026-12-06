@@ -16,7 +16,7 @@ import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.INVALID_DPOP_PROOF
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.INVALID_TOKEN
 import com.sympauthy.business.token.model.AuthenticationToken
 import com.sympauthy.business.token.model.DpopBoundRequest
-import com.sympauthy.config.model.EnabledUrlsConfig
+import com.sympauthy.config.urls.EnabledUrlsConfig
 import io.mockk.every
 import io.mockk.junit5.MockKExtension
 import io.mockk.mockk

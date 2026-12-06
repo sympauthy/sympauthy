@@ -1,10 +1,10 @@
 package com.sympauthy.business.branding.manager
 
 import com.sympauthy.business.branding.model.DarkMode
-import com.sympauthy.config.model.EnabledUIConfig
-import com.sympauthy.config.model.LIGHT_ONLY_THEME_ROLES
-import com.sympauthy.config.model.THEME_ROLES
-import com.sympauthy.config.model.ThemeConfig
+import com.sympauthy.config.ui.EnabledUIConfig
+import com.sympauthy.config.ui.LIGHT_ONLY_THEME_ROLES
+import com.sympauthy.config.ui.THEME_ROLES
+import com.sympauthy.config.ui.ThemeConfig
 import io.micronaut.core.io.ResourceResolver
 import io.micronaut.serde.ObjectMapper
 import io.mockk.every

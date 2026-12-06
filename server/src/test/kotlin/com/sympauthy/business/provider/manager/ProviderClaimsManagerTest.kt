@@ -5,8 +5,8 @@ import com.sympauthy.business.provider.mapper.ProviderUserInfoMapper
 import com.sympauthy.business.provider.model.EnabledProvider
 import com.sympauthy.business.provider.model.ProviderUserInfo
 import com.sympauthy.business.provider.model.RawProviderClaims
-import com.sympauthy.data.model.ProviderUserInfoEntity
-import com.sympauthy.data.repository.ProviderUserInfoRepository
+import com.sympauthy.data.provider.ProviderUserInfoEntity
+import com.sympauthy.data.provider.ProviderUserInfoRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every

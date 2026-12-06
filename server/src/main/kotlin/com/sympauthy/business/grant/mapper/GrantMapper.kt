@@ -8,7 +8,7 @@ import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.grant.model.Grant
 import com.sympauthy.business.grant.model.GrantRevokedBy
 import com.sympauthy.business.scope.granting.model.GrantedBy
-import com.sympauthy.data.model.GrantEntity
+import com.sympauthy.data.grant.GrantEntity
 import com.sympauthy.platform.telemetry.SpanReference
 import com.sympauthy.platform.util.enumValueOfWireNameOrNull
 import com.sympauthy.platform.util.wireName

@@ -13,9 +13,9 @@ import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.jwt.manager.JwtManager
 import com.sympauthy.business.jwt.model.DecodedJwt
 import com.sympauthy.business.user.manager.UserManager
-import com.sympauthy.config.model.AuthConfig
-import com.sympauthy.data.model.flow.InteractiveFlowSessionEntity
-import com.sympauthy.data.repository.flow.InteractiveFlowSessionRepository
+import com.sympauthy.config.auth.AuthConfig
+import com.sympauthy.data.flow.InteractiveFlowSessionEntity
+import com.sympauthy.data.flow.InteractiveFlowSessionRepository
 import com.sympauthy.platform.telemetry.CustomSpanTracer
 import com.sympauthy.platform.telemetry.FlowMetrics
 import io.mockk.Runs

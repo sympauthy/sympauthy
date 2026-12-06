@@ -3,8 +3,8 @@ package com.sympauthy.platform.health
 import ch.qos.logback.classic.Level
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
-import com.sympauthy.config.model.CircuitBreakerConfig
-import com.sympauthy.config.model.CircuitBreakersConfig
+import com.sympauthy.config.advanced.CircuitBreakerConfig
+import com.sympauthy.config.advanced.CircuitBreakersConfig
 import com.sympauthy.platform.log.Logger
 import io.r2dbc.spi.R2dbcBadGrammarException
 import io.r2dbc.spi.R2dbcNonTransientResourceException

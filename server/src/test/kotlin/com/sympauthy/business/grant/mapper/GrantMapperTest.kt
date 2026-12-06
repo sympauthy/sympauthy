@@ -6,7 +6,7 @@ import com.sympauthy.business.consent.model.ConsentedBy
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.grant.model.GrantRevokedBy
 import com.sympauthy.business.scope.granting.model.GrantedBy
-import com.sympauthy.data.model.GrantEntity
+import com.sympauthy.data.grant.GrantEntity
 import io.micronaut.http.HttpStatus.INTERNAL_SERVER_ERROR
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test

@@ -3,10 +3,10 @@ package com.sympauthy.business.key.manager
 import com.sympauthy.business.key.mapper.CryptoKeysMapper
 import com.sympauthy.business.key.mapper.IndexedCryptoKeysMapper
 import com.sympauthy.business.key.model.KeyAlgorithm
-import com.sympauthy.data.model.CryptoKeysEntity
-import com.sympauthy.data.model.IndexedCryptoKeysEntity
-import com.sympauthy.data.repository.CryptoKeysRepository
-import com.sympauthy.data.repository.IndexedCryptoKeysRepository
+import com.sympauthy.data.key.CryptoKeysEntity
+import com.sympauthy.data.key.CryptoKeysRepository
+import com.sympauthy.data.key.IndexedCryptoKeysEntity
+import com.sympauthy.data.key.IndexedCryptoKeysRepository
 import io.mockk.coEvery
 import io.mockk.impl.annotations.MockK
 import io.mockk.junit5.MockKExtension

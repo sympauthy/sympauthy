@@ -1,6 +1,6 @@
 package com.sympauthy.api.flow.step.passwordresetvalidation
 
-import com.sympauthy.api.flow.util.InteractiveFlowRoute
+import com.sympauthy.api.flow.InteractiveFlowRoute
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.flow.model.InteractiveFlow
@@ -8,9 +8,9 @@ import com.sympauthy.business.flow.model.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.step.passwordreset.manager.PasswordResetInteractiveFlowStepManager
-import com.sympauthy.business.flow.step.passwordreset.model.InteractiveFlowSessionStepPasswordReset
-import com.sympauthy.business.flow.step.passwordresetvalidation.manager.PasswordResetValidationInteractiveFlowStepManager
+import com.sympauthy.business.flow.step.passwordreset.InteractiveFlowSessionStepPasswordReset
+import com.sympauthy.business.flow.step.passwordreset.PasswordResetInteractiveFlowStepManager
+import com.sympauthy.business.flow.step.passwordresetvalidation.PasswordResetValidationInteractiveFlowStepManager
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
 import com.sympauthy.business.validationcode.manager.ValidationCodeManager
 import com.sympauthy.security.StateAuthentication

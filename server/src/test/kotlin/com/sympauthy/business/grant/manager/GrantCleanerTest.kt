@@ -1,8 +1,8 @@
 package com.sympauthy.business.grant.manager
 
-import com.sympauthy.data.repository.AuthenticationTokenRepository
-import com.sympauthy.data.repository.AuthorizationCodeRepository
-import com.sympauthy.data.repository.GrantRepository
+import com.sympauthy.data.authorization.AuthorizationCodeRepository
+import com.sympauthy.data.grant.GrantRepository
+import com.sympauthy.data.token.AuthenticationTokenRepository
 import com.sympauthy.platform.telemetry.InMemoryMetrics
 import com.sympauthy.platform.telemetry.JobMetrics
 import com.sympauthy.platform.telemetry.JobMetrics.Companion.JOB_DELETIONS

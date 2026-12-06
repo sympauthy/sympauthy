@@ -5,7 +5,7 @@ import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.grant.model.Grant
 import com.sympauthy.business.token.model.AuthenticationTokenType
 import com.sympauthy.business.token.model.EncodedAuthenticationToken
-import com.sympauthy.data.model.AuthenticationTokenEntity
+import com.sympauthy.data.token.AuthenticationTokenEntity
 import jakarta.inject.Singleton
 
 /**

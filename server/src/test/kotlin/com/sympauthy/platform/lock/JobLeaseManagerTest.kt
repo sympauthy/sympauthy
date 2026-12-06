@@ -1,6 +1,6 @@
 package com.sympauthy.platform.lock
 
-import com.sympauthy.data.repository.JobLeaseRepository
+import com.sympauthy.data.lock.JobLeaseRepository
 import com.sympauthy.platform.health.Condition
 import com.sympauthy.platform.health.ConditionMonitor
 import com.sympauthy.platform.lock.JobLeaseManager.Companion.GRACE_PERIOD

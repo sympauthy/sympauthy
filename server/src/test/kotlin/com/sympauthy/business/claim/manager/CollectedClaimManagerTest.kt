@@ -10,9 +10,9 @@ import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.user.manager.TakenIdentifier
 import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.business.user.model.User
-import com.sympauthy.data.model.CollectedClaimEntity
-import com.sympauthy.data.repository.CollectedClaimRepository
-import com.sympauthy.data.repository.ObjectLockRepository
+import com.sympauthy.data.claim.CollectedClaimEntity
+import com.sympauthy.data.claim.CollectedClaimRepository
+import com.sympauthy.data.lock.ObjectLockRepository
 import com.sympauthy.platform.lock.HeldStripes
 import com.sympauthy.platform.lock.LockKey
 import com.sympauthy.platform.lock.LockManager

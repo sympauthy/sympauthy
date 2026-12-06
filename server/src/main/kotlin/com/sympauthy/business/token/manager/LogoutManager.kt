@@ -10,8 +10,8 @@ import com.sympauthy.business.grant.model.GrantRevokedBy
 import com.sympauthy.business.jwt.manager.JwtManager
 import com.sympauthy.business.jwt.manager.JwtManager.Companion.PUBLIC_KEY
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.INVALID_REQUEST
-import com.sympauthy.config.model.AuthConfig
-import com.sympauthy.config.model.orThrow
+import com.sympauthy.config.auth.AuthConfig
+import com.sympauthy.config.auth.orThrow
 import io.micronaut.http.uri.UriBuilder
 import jakarta.inject.Inject
 import jakarta.inject.Singleton

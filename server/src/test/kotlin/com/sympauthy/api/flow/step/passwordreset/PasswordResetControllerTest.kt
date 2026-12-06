@@ -1,8 +1,8 @@
 package com.sympauthy.api.flow.step.passwordreset
 
-import com.sympauthy.api.flow.mapper.CollectableClaimResourceMapper
-import com.sympauthy.api.flow.resource.CollectableClaimResource
-import com.sympauthy.api.flow.util.InteractiveFlowRoute
+import com.sympauthy.api.flow.CollectableClaimResource
+import com.sympauthy.api.flow.CollectableClaimResourceMapper
+import com.sympauthy.api.flow.InteractiveFlowRoute
 import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.claim.manager.ClaimManager
@@ -12,7 +12,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.SIGN_IN_ANY_ACCOUNT
-import com.sympauthy.business.flow.step.passwordreset.manager.PasswordResetInteractiveFlowStepManager
+import com.sympauthy.business.flow.step.passwordreset.PasswordResetInteractiveFlowStepManager
 import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
 import com.sympauthy.security.StateAuthentication
 import io.micronaut.http.HttpRequest

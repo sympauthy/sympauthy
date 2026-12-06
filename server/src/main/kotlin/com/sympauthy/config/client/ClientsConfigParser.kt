@@ -1,0 +1,174 @@
+package com.sympauthy.config.client
+
+import com.sympauthy.business.client.model.GrantType
+import com.sympauthy.config.ConfigParser
+import com.sympauthy.config.ConfigParsingContext
+import com.sympauthy.config.client.ClientConfigurationProperties.Companion.CLIENTS_KEY
+import com.sympauthy.config.client.ClientTemplateConfigurationProperties.Companion.DEFAULT
+import com.sympauthy.config.exception.configExceptionOf
+import jakarta.inject.Inject
+import jakarta.inject.Singleton
+import java.net.URI
+
+data class ParsedClient(
+    val id: String,
+    val displayName: String?,
+    val audienceId: String?,
+    val isPublic: Boolean,
+    val secret: String?,
+    val template: ClientTemplate?,
+    val allowedGrantTypes: Set<GrantType>?,
+    val authorizationFlowId: String?,
+    val allowedRedirectUris: List<String>?,
+    /** Whether [allowedRedirectUris] was explicitly set on the client (vs inherited from template). */
+    val hasExplicitRedirectUris: Boolean,
+    val returnUri: String?,
+    val allowedReturnUris: List<String>?,
+    val allowedPostLogoutRedirectUris: List<String>?,
+    /** Whether [allowedPostLogoutRedirectUris] was explicitly set on the client (vs inherited from template). */
+    val hasExplicitPostLogoutRedirectUris: Boolean,
+    val allowedScopes: List<String>?,
+    val defaultScopes: List<String>?,
+    val authorizationWebhook: ParsedAuthorizationWebhook?
+)
+
+@Singleton
+class ClientsConfigParser(
+    @Inject private val parser: ConfigParser,
+    @Inject private val fieldParser: ClientConfigFieldParser
+) {
+    fun parse(
+        ctx: ConfigParsingContext,
+        propertiesList: List<ClientConfigurationProperties>,
+        templates: Map<String, ClientTemplate>,
+        rootUri: URI
+    ): List<ParsedClient> {
+        return propertiesList.map { properties ->
+            parseClient(ctx, properties, templates, rootUri)
+        }
+    }
+
+    private fun parseClient(
+        ctx: ConfigParsingContext,
+        properties: ClientConfigurationProperties,
+        templates: Map<String, ClientTemplate>,
+        rootUri: URI
+    ): ParsedClient {
+        val template = resolveTemplate(ctx, properties, templates)
+        val configKeyPrefix = "$CLIENTS_KEY.${properties.id}"
+
+        val isPublic = ctx.parse {
+            parser.getBoolean(properties, "$configKeyPrefix.public", ClientConfigurationProperties::public)
+        } ?: template?.public ?: false
+
+        // Read off the client alone: a template is shared by several clients, and one name for all of
+        // them would name none of them.
+        val displayName = ctx.parse {
+            parser.getString(properties, "$configKeyPrefix.display-name", ClientConfigurationProperties::displayName)
+        }
+
+        val secret = ctx.parse {
+            parser.getString(properties, "$configKeyPrefix.secret", ClientConfigurationProperties::secret)
+        }
+
+        val audienceId = properties.audience ?: template?.audienceId
+
+        val allowedGrantTypes = if (properties.allowedGrantTypes != null) {
+            fieldParser.parseGrantTypes(ctx, "$configKeyPrefix.allowed-grant-types", properties.allowedGrantTypes)
+        } else {
+            template?.allowedGrantTypes
+        }
+
+        val allowedRedirectUris = if (properties.allowedRedirectUris != null) {
+            fieldParser.parseUris(
+                ctx, "$configKeyPrefix.allowed-redirect-uris", properties.uris, properties.allowedRedirectUris,
+                rootUri
+            )
+        } else {
+            template?.allowedRedirectUris
+        }
+
+        val returnUri = if (properties.returnUri != null) {
+            fieldParser.parseUri(ctx, "$configKeyPrefix.return-uri", properties.uris, properties.returnUri, rootUri)
+        } else {
+            template?.returnUri
+        }
+
+        val allowedReturnUris = if (properties.allowedReturnUris != null) {
+            fieldParser.parseUris(
+                ctx, "$configKeyPrefix.allowed-return-uris", properties.uris, properties.allowedReturnUris,
+                rootUri
+            )
+        } else {
+            template?.allowedReturnUris
+        }
+
+        val allowedPostLogoutRedirectUris = if (properties.allowedPostLogoutRedirectUris != null) {
+            fieldParser.parseUris(
+                ctx, "$configKeyPrefix.allowed-post-logout-redirect-uris", properties.uris,
+                properties.allowedPostLogoutRedirectUris, rootUri
+            )
+        } else {
+            template?.allowedPostLogoutRedirectUris
+        }
+
+        val authorizationWebhook = fieldParser.parseWebhook(
+            ctx, "$configKeyPrefix.webhooks.authorization",
+            properties.authorizationWebhook, template?.authorizationWebhook
+        )
+
+        return ParsedClient(
+            id = properties.id,
+            displayName = displayName,
+            audienceId = audienceId,
+            isPublic = isPublic,
+            secret = secret,
+            template = template,
+            allowedGrantTypes = allowedGrantTypes,
+            authorizationFlowId = properties.authorizationFlow,
+            allowedRedirectUris = allowedRedirectUris,
+            hasExplicitRedirectUris = properties.allowedRedirectUris != null,
+            returnUri = returnUri,
+            allowedReturnUris = allowedReturnUris,
+            allowedPostLogoutRedirectUris = allowedPostLogoutRedirectUris,
+            hasExplicitPostLogoutRedirectUris = properties.allowedPostLogoutRedirectUris != null,
+            allowedScopes = properties.allowedScopes,
+            defaultScopes = properties.defaultScopes,
+            authorizationWebhook = authorizationWebhook
+        )
+    }
+
+    private fun resolveTemplate(
+        ctx: ConfigParsingContext,
+        properties: ClientConfigurationProperties,
+        templates: Map<String, ClientTemplate>
+    ): ClientTemplate? {
+        val templateName = properties.template
+        if (templateName != null) {
+            if (templateName == DEFAULT) {
+                ctx.addError(
+                    configExceptionOf(
+                        "$CLIENTS_KEY.${properties.id}.template",
+                        "config.client.template.cannot_reference_default"
+                    )
+                )
+                return null
+            }
+            val template = templates[templateName]
+            if (template == null) {
+                ctx.addError(
+                    configExceptionOf(
+                        "$CLIENTS_KEY.${properties.id}.template",
+                        "config.client.template.not_found",
+                        "template" to templateName,
+                        "client" to properties.id,
+                        "availableTemplates" to templates.keys.filter { it != DEFAULT }.joinToString(", ")
+                    )
+                )
+                return null
+            }
+            return template
+        }
+        return templates[DEFAULT]
+    }
+}

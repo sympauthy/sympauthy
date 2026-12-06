@@ -15,7 +15,7 @@ import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.INVALID_GRANT
 import com.sympauthy.business.token.mapper.AuthenticationTokenMapper
 import com.sympauthy.business.token.model.AuthenticationToken
 import com.sympauthy.business.token.model.AuthenticationTokenType
-import com.sympauthy.data.repository.AuthenticationTokenRepository
+import com.sympauthy.data.token.AuthenticationTokenRepository
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.util.*

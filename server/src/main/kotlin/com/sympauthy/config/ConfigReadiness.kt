@@ -1,6 +1,25 @@
 package com.sympauthy.config
 
-import com.sympauthy.config.model.*
+import com.sympauthy.config.actas.ActAsRulesConfig
+import com.sympauthy.config.admin.AdminConfig
+import com.sympauthy.config.advanced.AdvancedConfig
+import com.sympauthy.config.audience.AudiencesConfig
+import com.sympauthy.config.auth.AuthConfig
+import com.sympauthy.config.claim.ClaimTemplatesConfig
+import com.sympauthy.config.claim.ClaimsConfig
+import com.sympauthy.config.client.ClientTemplatesConfig
+import com.sympauthy.config.client.ClientsConfig
+import com.sympauthy.config.cors.CorsConfig
+import com.sympauthy.config.features.FeaturesConfig
+import com.sympauthy.config.flow.AuthorizationFlowsConfig
+import com.sympauthy.config.invitation.BootstrapInvitationsConfig
+import com.sympauthy.config.mfa.MfaConfig
+import com.sympauthy.config.provider.ProvidersConfig
+import com.sympauthy.config.scope.ScopeGrantingRulesConfig
+import com.sympauthy.config.scope.ScopeTemplatesConfig
+import com.sympauthy.config.scope.ScopesConfig
+import com.sympauthy.config.ui.UIConfig
+import com.sympauthy.config.urls.UrlsConfig
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import kotlinx.coroutines.flow.Flow

@@ -5,8 +5,8 @@ import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.provider.mapper.InteractiveFlowSessionProviderMapper
 import com.sympauthy.business.flow.provider.model.InteractiveFlowSessionProvider
 import com.sympauthy.business.jwt.manager.JwtManager
-import com.sympauthy.data.model.flow.provider.InteractiveFlowSessionProviderEntity
-import com.sympauthy.data.repository.flow.provider.InteractiveFlowSessionProviderRepository
+import com.sympauthy.data.flow.provider.InteractiveFlowSessionProviderEntity
+import com.sympauthy.data.flow.provider.InteractiveFlowSessionProviderRepository
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.util.*

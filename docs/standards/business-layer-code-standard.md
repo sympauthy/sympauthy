@@ -159,15 +159,17 @@ spanning two injects the other rather than reaching into its repository.
 package in the word the design documents use for it — `grant`, `claim`, `securitycontext` — and
 split one a sentence can only describe with *and*.
 
-**A concept's subpackage holds a part of it**: a type or a step of the flow, a way a scope is
-granted, a part several steps share. It holds a `manager` and a `model` package of its own, as
-`business.flow.step.passwordreset` does.
+**A concept's subpackage holds a part of it**: a way a scope is granted, a part several steps share.
+It holds a `manager` and a `model` package of its own, as `business.scope.granting` does, since
+[`config` may import the `model` packages of `business`](general-code-standard.md#dependency-rules)
+and that rule is read off the package.
 
 **The flow gives each type a package under `business.flow.type` and each step one under
-`business.flow.step`.** A type's holds its handler, its manager and its record where it keeps one; a
-step's the same, and the component applying a credential where it takes one. What several steps
-share without being any one of them is a part of its own under `business.flow`, and the engine stays
-in `business.flow`'s own packages.
+`business.flow.step`, and each keeps its classes together**, with no package of a role. A type's
+holds its handler, its manager, its record where it keeps one and the mapper building it; a step's
+the same, and the component applying a credential where it takes one. What several steps share
+without being any one of them is a part of its own under `business.flow`, and the engine stays in
+`business.flow`'s own packages.
 
 **A type and a step have one manager each, `<Type>InteractiveFlowTypeManager` or
 `<Step>InteractiveFlowStepManager`, and it alone reads and writes the record.** Another step needing

@@ -29,7 +29,7 @@ data class ProviderUserInfo(
     val changeDate: LocalDateTime,
     /**
      * Identifier of the interactive flow session this link is still provisional for, or null once it is
-     * permanent. See [com.sympauthy.data.model.SessionScoped].
+     * permanent. See [com.sympauthy.data.SessionScoped].
      */
     val sessionId: UUID?,
     val userInfo: RawProviderClaims

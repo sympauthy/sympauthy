@@ -10,7 +10,7 @@ import com.sympauthy.business.claim.model.ClaimPublicationPlace
 import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.claim.model.PersonalClaim
 import com.sympauthy.business.exception.BusinessException
-import com.sympauthy.data.model.CollectedClaimEntity
+import com.sympauthy.data.claim.CollectedClaimEntity
 import io.micronaut.http.HttpStatus.INTERNAL_SERVER_ERROR
 import io.micronaut.serde.ObjectMapper
 import io.mockk.every

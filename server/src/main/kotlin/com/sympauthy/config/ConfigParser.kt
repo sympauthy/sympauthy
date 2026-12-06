@@ -1,7 +1,6 @@
 package com.sympauthy.config
 
 import com.sympauthy.config.exception.configExceptionOf
-import com.sympauthy.config.model.ConfiguredImplementation
 import com.sympauthy.platform.util.configName
 import com.sympauthy.platform.util.toAbsoluteUri
 import io.micronaut.core.convert.ConversionService

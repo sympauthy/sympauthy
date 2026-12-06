@@ -8,8 +8,8 @@ import com.sympauthy.business.scope.model.ClientScope
 import com.sympauthy.business.scope.model.EnabledScope
 import com.sympauthy.business.scope.model.Scope
 import com.sympauthy.business.scope.model.ScopeType
-import com.sympauthy.config.model.ScopesConfig
-import com.sympauthy.config.model.orThrow
+import com.sympauthy.config.scope.ScopesConfig
+import com.sympauthy.config.scope.orThrow
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 

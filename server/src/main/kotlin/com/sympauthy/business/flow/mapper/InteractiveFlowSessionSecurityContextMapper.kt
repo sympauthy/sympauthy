@@ -1,7 +1,7 @@
 package com.sympauthy.business.flow.mapper
 
 import com.sympauthy.business.flow.model.InteractiveFlowSessionSecurityContext
-import com.sympauthy.data.model.flow.InteractiveFlowSessionSecurityContextEntity
+import com.sympauthy.data.flow.InteractiveFlowSessionSecurityContextEntity
 import jakarta.inject.Singleton
 
 /**

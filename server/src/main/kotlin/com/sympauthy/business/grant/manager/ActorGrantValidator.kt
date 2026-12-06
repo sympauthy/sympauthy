@@ -3,7 +3,7 @@ package com.sympauthy.business.grant.manager
 import com.sympauthy.api.exception.oauth2ExceptionOf
 import com.sympauthy.business.grant.model.Grant
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.INVALID_GRANT
-import com.sympauthy.data.repository.AuthenticationTokenRepository
+import com.sympauthy.data.token.AuthenticationTokenRepository
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.time.LocalDateTime

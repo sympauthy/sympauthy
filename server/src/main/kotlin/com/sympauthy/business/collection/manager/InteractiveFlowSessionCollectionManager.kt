@@ -33,8 +33,8 @@ import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.interactiveFlowSessionExpiredExceptionOf
 import com.sympauthy.business.user.model.UserWithIdentifierClaims
-import com.sympauthy.data.repository.flow.InteractiveFlowSessionRepository
-import com.sympauthy.data.repository.flow.InteractiveFlowSessionSecurityContextRepository
+import com.sympauthy.data.flow.InteractiveFlowSessionRepository
+import com.sympauthy.data.flow.InteractiveFlowSessionSecurityContextRepository
 import com.sympauthy.platform.health.ConditionMonitor
 import com.sympauthy.platform.log.loggerForClass
 import com.sympauthy.platform.util.wireName

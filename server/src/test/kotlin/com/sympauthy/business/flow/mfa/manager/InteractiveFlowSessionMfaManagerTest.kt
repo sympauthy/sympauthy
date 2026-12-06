@@ -5,7 +5,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowStep
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.mfa.manager.TotpManager
 import com.sympauthy.business.user.model.User
-import com.sympauthy.config.model.EnabledMfaConfig
+import com.sympauthy.config.mfa.EnabledMfaConfig
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every

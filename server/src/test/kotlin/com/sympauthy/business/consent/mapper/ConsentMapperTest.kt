@@ -2,7 +2,7 @@ package com.sympauthy.business.consent.mapper
 
 import com.sympauthy.business.consent.model.ConsentRevokedBy
 import com.sympauthy.business.exception.BusinessException
-import com.sympauthy.data.model.ConsentEntity
+import com.sympauthy.data.consent.ConsentEntity
 import io.micronaut.http.HttpStatus.INTERNAL_SERVER_ERROR
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test

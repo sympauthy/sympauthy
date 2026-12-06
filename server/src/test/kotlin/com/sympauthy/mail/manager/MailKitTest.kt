@@ -6,10 +6,10 @@ import com.sympauthy.business.branding.model.Brand
 import com.sympauthy.business.branding.model.BrandAsset
 import com.sympauthy.business.branding.model.DarkMode
 import com.sympauthy.business.branding.model.pngOf
-import com.sympauthy.config.model.DisabledUrlsConfig
-import com.sympauthy.config.model.EnabledUIConfig
-import com.sympauthy.config.model.EnabledUrlsConfig
-import com.sympauthy.config.model.ThemeConfig
+import com.sympauthy.config.ui.EnabledUIConfig
+import com.sympauthy.config.ui.ThemeConfig
+import com.sympauthy.config.urls.DisabledUrlsConfig
+import com.sympauthy.config.urls.EnabledUrlsConfig
 import com.sympauthy.mail.model.Mail
 import freemarker.template.Configuration
 import io.micronaut.context.i18n.ResourceBundleMessageSource

@@ -21,7 +21,7 @@ import com.sympauthy.business.token.model.EncodedAuthenticationToken
 import com.sympauthy.business.token.model.IssuedTokens
 import com.sympauthy.business.token.model.TokenRequest
 import com.sympauthy.business.user.manager.UserManager
-import com.sympauthy.data.repository.ObjectLockRepository
+import com.sympauthy.data.lock.ObjectLockRepository
 import com.sympauthy.platform.lock.HeldStripes
 import com.sympauthy.platform.lock.LockKey
 import com.sympauthy.platform.lock.LockManager

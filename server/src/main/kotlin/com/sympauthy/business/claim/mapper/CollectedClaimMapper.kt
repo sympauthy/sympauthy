@@ -4,7 +4,7 @@ import com.sympauthy.business.claim.manager.ClaimManager
 import com.sympauthy.business.claim.model.CollectedClaim
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.internalBusinessExceptionOf
-import com.sympauthy.data.model.CollectedClaimEntity
+import com.sympauthy.data.claim.CollectedClaimEntity
 import com.sympauthy.platform.util.wireName
 import jakarta.inject.Singleton
 

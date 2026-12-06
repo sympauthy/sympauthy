@@ -1,6 +1,6 @@
 package com.sympauthy.api.flow.step.claims
 
-import com.sympauthy.api.flow.mapper.CollectableClaimResourceMapper
+import com.sympauthy.api.flow.CollectableClaimResourceMapper
 import com.sympauthy.business.claim.model.ClaimAcl
 import com.sympauthy.business.claim.model.ClaimAclExpression
 import com.sympauthy.business.claim.model.ClaimDataType

@@ -4,10 +4,10 @@ import com.sympauthy.business.consent.manager.ConsentManager
 import com.sympauthy.business.invitation.model.InvitationActor
 import com.sympauthy.business.invitation.model.InvitationStatus
 import com.sympauthy.config.ConfigReadiness
-import com.sympauthy.config.model.BootstrapInvitation
-import com.sympauthy.config.model.BootstrapInvitationsConfig
-import com.sympauthy.config.model.EnabledBootstrapInvitationsConfig
-import com.sympauthy.config.model.orThrow
+import com.sympauthy.config.invitation.BootstrapInvitation
+import com.sympauthy.config.invitation.BootstrapInvitationsConfig
+import com.sympauthy.config.invitation.EnabledBootstrapInvitationsConfig
+import com.sympauthy.config.invitation.orThrow
 import com.sympauthy.platform.log.loggerForClass
 import io.micronaut.context.event.ApplicationEventListener
 import io.micronaut.discovery.event.ServiceReadyEvent

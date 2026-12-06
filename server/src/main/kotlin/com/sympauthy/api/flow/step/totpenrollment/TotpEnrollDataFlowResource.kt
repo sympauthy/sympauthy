@@ -1,10 +1,10 @@
 package com.sympauthy.api.flow.step.totpenrollment
 
 import com.fasterxml.jackson.annotation.JsonProperty
-import com.sympauthy.api.flow.util.STEP_BACK_URL_DESCRIPTION
-import com.sympauthy.api.flow.util.STEP_CANCEL_URL_DESCRIPTION
-import com.sympauthy.api.flow.util.STEP_REDIRECT_URL_DESCRIPTION
-import com.sympauthy.api.flow.util.STEP_URL_STATE_DESCRIPTION
+import com.sympauthy.api.flow.STEP_BACK_URL_DESCRIPTION
+import com.sympauthy.api.flow.STEP_CANCEL_URL_DESCRIPTION
+import com.sympauthy.api.flow.STEP_REDIRECT_URL_DESCRIPTION
+import com.sympauthy.api.flow.STEP_URL_STATE_DESCRIPTION
 import io.micronaut.serde.annotation.Serdeable
 import io.swagger.v3.oas.annotations.media.Schema
 

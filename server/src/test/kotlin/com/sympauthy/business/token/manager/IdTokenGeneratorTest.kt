@@ -33,11 +33,11 @@ import com.sympauthy.business.jwt.model.JwtAlgorithm
 import com.sympauthy.business.scope.model.BuiltInGrantableScopeId
 import com.sympauthy.business.token.mapper.EncodedAuthenticationTokenMapper
 import com.sympauthy.business.token.model.EncodedAuthenticationToken
-import com.sympauthy.config.model.EnabledAdvancedConfig
-import com.sympauthy.config.model.EnabledAuthConfig
-import com.sympauthy.config.model.TokenConfig
-import com.sympauthy.data.model.AuthenticationTokenEntity
-import com.sympauthy.data.repository.AuthenticationTokenRepository
+import com.sympauthy.config.advanced.EnabledAdvancedConfig
+import com.sympauthy.config.auth.EnabledAuthConfig
+import com.sympauthy.config.auth.TokenConfig
+import com.sympauthy.data.token.AuthenticationTokenEntity
+import com.sympauthy.data.token.AuthenticationTokenRepository
 import com.sympauthy.platform.telemetry.CustomSpanTracer
 import io.micronaut.serde.ObjectMapper
 import io.mockk.coEvery

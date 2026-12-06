@@ -1,0 +1,482 @@
+package com.sympauthy.config.advanced
+
+import com.sympauthy.business.jwt.model.JwtAlgorithm
+import com.sympauthy.business.key.model.CryptoKeysGenerationStrategy
+import com.sympauthy.business.securitycontext.edge.model.GeoProvider
+import com.sympauthy.config.ConfigParsingContext
+import com.sympauthy.config.ConfiguredImplementation
+import com.sympauthy.config.advanced.CircuitBreakerConfigurationProperties.Companion.AUTHORIZATION_WEBHOOKS_CIRCUIT_BREAKER_KEY
+import com.sympauthy.config.advanced.CircuitBreakerConfigurationProperties.Companion.DATABASE_CIRCUIT_BREAKER_KEY
+import com.sympauthy.config.advanced.CircuitBreakerConfigurationProperties.Companion.PROVIDERS_CIRCUIT_BREAKER_KEY
+import com.sympauthy.config.exception.configExceptionOf
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
+import java.time.Duration
+
+class AdvancedConfigValidatorTest {
+
+    private val validator = AdvancedConfigValidator()
+
+    @Test
+    fun `validate - Return no configuration when a pagination bound did not parse`() {
+        val ctx = ConfigParsingContext()
+        ctx.addError(configExceptionOf("advanced.pagination.max-size", "config.missing"))
+
+        val config = validator.validate(ctx, parsedConfig(ParsedPaginationConfig(20, null)))
+
+        assertNull(config)
+    }
+
+    @Test
+    fun `validate - Keep the configured pagination bounds`() {
+        val ctx = ConfigParsingContext()
+
+        val config = validator.validate(ctx, parsedConfig(ParsedPaginationConfig(50, 500)))
+
+        assertNotNull(config)
+        assertEquals(50, config!!.pagination.defaultSize)
+        assertEquals(500, config.pagination.maxSize)
+    }
+
+    @Test
+    fun `validate - Reject a default page size below one`() {
+        val ctx = ConfigParsingContext()
+
+        val config = validator.validate(ctx, parsedConfig(ParsedPaginationConfig(0, 100)))
+
+        assertNull(config)
+        assertEquals(
+            listOf("config.advanced.pagination.invalid_default_size"),
+            ctx.errors.map { it.messageId }
+        )
+    }
+
+    @Test
+    fun `validate - Reject a maximum page size below one`() {
+        val ctx = ConfigParsingContext()
+
+        val config = validator.validate(ctx, parsedConfig(ParsedPaginationConfig(20, 0)))
+
+        assertNull(config)
+        assertEquals(
+            listOf("config.advanced.pagination.invalid_max_size"),
+            ctx.errors.map { it.messageId }
+        )
+    }
+
+    @Test
+    fun `validate - Reject a default page size above the maximum`() {
+        val ctx = ConfigParsingContext()
+
+        val config = validator.validate(ctx, parsedConfig(ParsedPaginationConfig(200, 100)))
+
+        assertNull(config)
+        assertEquals(
+            listOf("config.advanced.pagination.default_exceeds_max"),
+            ctx.errors.map { it.messageId }
+        )
+    }
+
+    @Test
+    fun `validate - Reject a geo provider listed twice`() {
+        val ctx = ConfigParsingContext()
+
+        val config = validator.validate(ctx, parsedConfig(geoProviders = listOf("cloudflare", "gcp", "cloudflare")))
+
+        assertNull(config)
+        assertEquals(
+            listOf(
+                "advanced.security-context.geo.providers[2]" to
+                    "config.advanced.security_context.duplicate_provider"
+            ),
+            ctx.errors.map { it.key to it.messageId }
+        )
+        assertEquals(mapOf("provider" to "cloudflare"), ctx.errors.single().values)
+    }
+
+    /**
+     * The list reaching the validator holds only what parsed, so an entry the parser dropped leaves
+     * a gap. The duplicate is reported against the position in the file rather than the position in
+     * what is left of it, which is the line the operator has to edit.
+     */
+    @Test
+    fun `validate - Report a duplicate against the position it was written at`() {
+        val ctx = ConfigParsingContext()
+        val parsed = parsedConfig(geoProvidersAt = listOf(1 to "cloudflare", 2 to "cloudflare"))
+
+        assertNull(validator.validate(ctx, parsed))
+        assertEquals(
+            listOf(
+                "advanced.security-context.geo.providers[2]" to
+                    "config.advanced.security_context.duplicate_provider"
+            ),
+            ctx.errors.map { it.key to it.messageId }
+        )
+    }
+
+    @Test
+    fun `validate - Keep the geo providers in the order they were written`() {
+        val ctx = ConfigParsingContext()
+
+        val config = validator.validate(ctx, parsedConfig(geoProviders = listOf("gcp", "cloudflare")))
+
+        assertNotNull(config)
+        assertEquals(listOf("gcp", "cloudflare"), config!!.securityContext.geo.providers.map { it.qualifier })
+    }
+
+    @Test
+    fun `validate - Name no proxy and no header where the deployment configured nothing`() {
+        val ctx = ConfigParsingContext()
+
+        val config = validator.validate(ctx, parsedConfig())
+
+        assertNotNull(config)
+        assertNull(config!!.securityContext.ip.provider)
+        assertEquals(emptyList<String>(), config.securityContext.geo.providers.map { it.qualifier })
+        assertEquals(false, config.securityContext.geo.autoDetect)
+    }
+
+    @Test
+    fun `validate - Reject a header named for the address that no request could carry`() {
+        val ctx = ConfigParsingContext()
+
+        val config = validator.validate(ctx, parsedConfig(ipHeader = "X Forwarded For"))
+
+        assertNull(config)
+        assertEquals(
+            listOf(
+                "advanced.security-context.ip.header" to
+                    "config.advanced.security_context.invalid_header_name"
+            ),
+            ctx.errors.map { it.key to it.messageId }
+        )
+        assertEquals(mapOf("header" to "X Forwarded For"), ctx.errors.single().values)
+    }
+
+    @Test
+    fun `validate - Reject a header named for a location field that no request could carry`() {
+        val ctx = ConfigParsingContext()
+
+        val config = validator.validate(ctx, parsedConfig(cityHeader = "X-Real-IP:"))
+
+        assertNull(config)
+        assertEquals(
+            listOf(
+                "advanced.security-context.geo.headers.city" to
+                    "config.advanced.security_context.invalid_header_name"
+            ),
+            ctx.errors.map { it.key to it.messageId }
+        )
+    }
+
+    @Test
+    fun `validate - Keep a header spelled the way a header name is spelled`() {
+        val ctx = ConfigParsingContext()
+
+        val config = validator.validate(ctx, parsedConfig(ipHeader = "X-My-Proxy-Ip"))
+
+        assertNotNull(config)
+        assertEquals("X-My-Proxy-Ip", config!!.securityContext.ip.header)
+    }
+
+    @Test
+    fun `validate - Keep the retention the deployment wrote`() {
+        val ctx = ConfigParsingContext()
+
+        val config = validator.validate(ctx, parsedConfig(knownUserRetention = Duration.ofDays(30)))
+
+        assertNotNull(config)
+        assertEquals(Duration.ofDays(30), config!!.securityContext.knownUserRetention)
+    }
+
+    /** A retention of nothing would have the sweep delete rows as fast as the flows writing them commit. */
+    @Test
+    fun `validate - Reject a retention of zero`() {
+        val ctx = ConfigParsingContext()
+
+        assertNull(validator.validate(ctx, parsedConfig(knownUserRetention = Duration.ZERO)))
+
+        assertEquals(
+            listOf(
+                "advanced.security-context.known-user-retention" to "config.duration.not_positive"
+            ),
+            ctx.errors.map { it.key to it.messageId }
+        )
+    }
+
+    @Test
+    fun `validate - Reject a negative retention`() {
+        val ctx = ConfigParsingContext()
+
+        assertNull(validator.validate(ctx, parsedConfig(knownUserRetention = Duration.ofDays(-1))))
+
+        assertEquals(
+            listOf(
+                "advanced.security-context.known-user-retention" to "config.duration.not_positive"
+            ),
+            ctx.errors.map { it.key to it.messageId }
+        )
+    }
+
+    @Test
+    fun `validate - Refuse every lifetime of zero, under the key it was written at`() {
+        val ctx = ConfigParsingContext()
+
+        val validated = validator.validate(
+            ctx,
+            parsedConfig(
+                invitationDefaultExpiration = Duration.ZERO,
+                invitationMaxExpiration = Duration.ZERO,
+                validationCodeExpiration = Duration.ZERO
+            )
+        )
+
+        assertNull(validated)
+        assertEquals(
+            listOf(
+                "advanced.invitation.default-expiration",
+                "advanced.invitation.max-expiration",
+                "advanced.validation-code.expiration"
+            ),
+            ctx.errors.filter { it.messageId == "config.duration.not_positive" }.map { it.key }
+        )
+    }
+
+    @Test
+    fun `validate - Keep the queue's timings`() {
+        val ctx = ConfigParsingContext()
+
+        val queue = validator.validate(ctx, parsedConfig())?.queue
+
+        assertNotNull(queue)
+        assertEquals(Duration.ofSeconds(5), queue!!.pollInterval)
+        assertEquals(50, queue.batchSize)
+        assertEquals(Duration.ofSeconds(5), queue.shutdownGrace)
+        assertEquals(Duration.ofSeconds(10), queue.retryFirstDelay)
+        assertEquals(Duration.ofMinutes(2), queue.retryMaxDelay)
+    }
+
+    @Test
+    fun `validate - Refuse a queue timing that is not greater than zero`() {
+        val ctx = ConfigParsingContext()
+
+        val config = validator.validate(
+            ctx,
+            parsedConfig(queue = shippedQueue.copy(pollInterval = Duration.ZERO, shutdownGrace = Duration.ZERO))
+        )
+
+        assertNull(config)
+        assertEquals(
+            listOf(
+                "advanced.queue.poll-interval" to "config.duration.not_positive",
+                "advanced.queue.shutdown-grace" to "config.duration.not_positive"
+            ),
+            ctx.errors.map { it.key to it.messageId }
+        )
+    }
+
+    @Test
+    fun `validate - Refuse a queue batch size below one`() {
+        val ctx = ConfigParsingContext()
+
+        val config = validator.validate(ctx, parsedConfig(queue = shippedQueue.copy(batchSize = 0)))
+
+        assertNull(config)
+        assertEquals(
+            listOf("advanced.queue.batch-size" to "config.advanced.queue.invalid_batch_size"),
+            ctx.errors.map { it.key to it.messageId }
+        )
+    }
+
+    @Test
+    fun `validate - Refuse a first retry delay longer than the maximum`() {
+        val ctx = ConfigParsingContext()
+
+        val config = validator.validate(
+            ctx,
+            parsedConfig(queue = shippedQueue.copy(retryFirstDelay = Duration.ofMinutes(3)))
+        )
+
+        assertNull(config)
+        assertEquals(
+            listOf("advanced.queue.retry.first-delay" to "config.advanced.queue.first_delay_exceeds_max"),
+            ctx.errors.map { it.key to it.messageId }
+        )
+    }
+
+    @Test
+    fun `validate - Refuse a poll interval longer than the first retry delay`() {
+        val ctx = ConfigParsingContext()
+
+        val config = validator.validate(
+            ctx,
+            parsedConfig(queue = shippedQueue.copy(pollInterval = Duration.ofSeconds(20)))
+        )
+
+        assertNull(config)
+        assertEquals(
+            listOf("advanced.queue.poll-interval" to "config.advanced.queue.poll_interval_exceeds_first_delay"),
+            ctx.errors.map { it.key to it.messageId }
+        )
+    }
+
+    @Test
+    fun `validate - Keep each circuit breaker's threshold and open duration`() {
+        val ctx = ConfigParsingContext()
+
+        val config = validator.validate(
+            ctx,
+            parsedConfig(
+                databaseCircuitBreaker = ParsedCircuitBreakerConfig(
+                    DATABASE_CIRCUIT_BREAKER_KEY, 2, Duration.ofSeconds(10)
+                )
+            )
+        )
+
+        assertEquals(CircuitBreakerConfig(2, Duration.ofSeconds(10)), config?.circuitBreakers?.database)
+        assertEquals(CircuitBreakersConfig.SHIPPED.providers, config?.circuitBreakers?.providers)
+    }
+
+    @Test
+    fun `validate - Refuse a circuit breaker opening on no failure, or open for no time`() {
+        val ctx = ConfigParsingContext()
+
+        val config = validator.validate(
+            ctx,
+            parsedConfig(
+                databaseCircuitBreaker = ParsedCircuitBreakerConfig(DATABASE_CIRCUIT_BREAKER_KEY, 0, Duration.ZERO)
+            )
+        )
+
+        assertNull(config)
+        assertEquals(
+            listOf(
+                "advanced.circuit-breakers.database.failure-threshold" to
+                    "config.advanced.circuit_breakers.invalid_failure_threshold",
+                "advanced.circuit-breakers.database.open-duration" to "config.duration.not_positive"
+            ),
+            ctx.errors.map { it.key to it.messageId }
+        )
+    }
+
+    @Test
+    fun `validate - Keep the salt length in bytes`() {
+        val ctx = ConfigParsingContext()
+
+        val config = validator.validate(ctx, parsedConfig(saltLength = 128, invitationSaltLength = 64))
+
+        assertNotNull(config)
+        assertEquals(16, config!!.hashConfig.saltLengthInBytes)
+        assertEquals(8, config.invitationConfig.hashConfig.saltLengthInBytes)
+    }
+
+    @Test
+    fun `validate - Refuse a salt length that is not greater than zero`() {
+        listOf(0, -8).forEach { saltLength ->
+            val ctx = ConfigParsingContext()
+
+            val config = validator.validate(ctx, parsedConfig(saltLength = saltLength))
+
+            assertNull(config, "salt length $saltLength")
+            assertEquals(
+                listOf("advanced.hash.salt-length" to "config.advanced.hash.invalid_salt_length"),
+                ctx.errors.map { it.key to it.messageId },
+                "salt length $saltLength"
+            )
+        }
+    }
+
+    @Test
+    fun `validate - Refuse a salt length that is not a whole number of bytes`() {
+        val ctx = ConfigParsingContext()
+
+        val config = validator.validate(ctx, parsedConfig(invitationSaltLength = 12))
+
+        assertNull(config)
+        assertEquals(
+            listOf("advanced.invitation.hash.salt-length" to "config.advanced.hash.invalid_salt_length"),
+            ctx.errors.map { it.key to it.messageId }
+        )
+    }
+
+    private fun parsedConfig(
+        pagination: ParsedPaginationConfig = ParsedPaginationConfig(20, 100),
+        autoDetect: Boolean = false,
+        geoProviders: List<String> = emptyList(),
+        geoProvidersAt: List<Pair<Int, String>> = geoProviders.mapIndexed { index, qualifier -> index to qualifier },
+        ipHeader: String? = null,
+        cityHeader: String? = null,
+        knownUserRetention: Duration = Duration.ofDays(180),
+        invitationDefaultExpiration: Duration = Duration.ofDays(7),
+        invitationMaxExpiration: Duration = Duration.ofDays(30),
+        validationCodeExpiration: Duration = Duration.ofMinutes(10),
+        queue: ParsedQueueConfig = shippedQueue,
+        databaseCircuitBreaker: ParsedCircuitBreakerConfig = shippedCircuitBreaker(DATABASE_CIRCUIT_BREAKER_KEY),
+        saltLength: Int = 256,
+        invitationSaltLength: Int = 256
+    ): ParsedAdvancedConfig {
+        val hash = ParsedHashConfig(
+            costParameter = 16_384,
+            blockSize = 8,
+            parallelizationParameter = 1,
+            saltLength = saltLength,
+            keyLength = 32
+        )
+        return ParsedAdvancedConfig(
+            keysGenerationStrategy = ConfiguredImplementation(CryptoKeysGenerationStrategy::class, "auto-increment"),
+            publicJwtAlgorithm = JwtAlgorithm.ES256,
+            accessJwtAlgorithm = JwtAlgorithm.ES256,
+            privateJwtAlgorithm = JwtAlgorithm.HS256,
+            hash = hash,
+            invitation = ParsedInvitationConfig(
+                tokenLength = 32,
+                defaultExpiration = invitationDefaultExpiration,
+                maxExpiration = invitationMaxExpiration,
+                hash = hash.copy(saltLength = invitationSaltLength)
+            ),
+            validationCode = ParsedValidationCodeConfig(
+                expiration = validationCodeExpiration,
+                length = 6,
+                resendDelay = Duration.ofMinutes(1)
+            ),
+            webhookTimeout = Duration.ofSeconds(5),
+            pagination = pagination,
+            securityContext = ParsedSecurityContextConfig(
+                knownUserRetention = knownUserRetention,
+                ip = ParsedSecurityContextIpConfig(provider = null, header = ipHeader),
+                geo = ParsedSecurityContextGeoConfig(
+                    autoDetect = autoDetect,
+                    providers = geoProvidersAt.map { (index, qualifier) ->
+                        ParsedGeoProvider(index, ConfiguredImplementation(GeoProvider::class, qualifier))
+                    },
+                    headers = ParsedSecurityContextGeoHeaders(
+                        countryCode = null,
+                        regionCode = null,
+                        region = null,
+                        city = cityHeader,
+                        postalCode = null,
+                        timeZone = null
+                    )
+                )
+            ),
+            queue = queue,
+            circuitBreakers = ParsedCircuitBreakersConfig(
+                database = databaseCircuitBreaker,
+                providers = shippedCircuitBreaker(PROVIDERS_CIRCUIT_BREAKER_KEY),
+                authorizationWebhooks = shippedCircuitBreaker(AUTHORIZATION_WEBHOOKS_CIRCUIT_BREAKER_KEY)
+            )
+        )
+    }
+
+    private fun shippedCircuitBreaker(key: String) = ParsedCircuitBreakerConfig(key, 5, Duration.ofSeconds(30))
+
+    private val shippedQueue = ParsedQueueConfig(
+        pollInterval = Duration.ofSeconds(5),
+        batchSize = 50,
+        shutdownGrace = Duration.ofSeconds(5),
+        retryFirstDelay = Duration.ofSeconds(10),
+        retryMaxDelay = Duration.ofMinutes(2)
+    )
+}

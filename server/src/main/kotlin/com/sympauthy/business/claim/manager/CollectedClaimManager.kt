@@ -14,8 +14,8 @@ import com.sympauthy.business.user.manager.ProvisionalAccountManager
 import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.business.user.model.User
 import com.sympauthy.business.user.model.UserWithIdentifierClaims
-import com.sympauthy.data.model.CollectedClaimEntity
-import com.sympauthy.data.repository.CollectedClaimRepository
+import com.sympauthy.data.claim.CollectedClaimEntity
+import com.sympauthy.data.claim.CollectedClaimRepository
 import com.sympauthy.platform.lock.LockKey
 import com.sympauthy.platform.lock.LockManager
 import io.micronaut.transaction.annotation.Transactional
@@ -117,7 +117,7 @@ open class CollectedClaimManager(
      * The accounts [userIds] name, with their identifier claims, keyed by identifier.
      *
      * Two queries whatever the number of identifiers. [UserManager.listByIds] answers **committed accounts
-     * only** (see [com.sympauthy.data.model.SessionScoped]), so an identifier naming an account a flow is still
+     * only** (see [com.sympauthy.data.SessionScoped]), so an identifier naming an account a flow is still
      * signing up is absent from the result, as one naming no account is.
      */
     suspend fun listUsersWithIdentifierClaims(userIds: List<UUID>): Map<UUID, UserWithIdentifierClaims> {

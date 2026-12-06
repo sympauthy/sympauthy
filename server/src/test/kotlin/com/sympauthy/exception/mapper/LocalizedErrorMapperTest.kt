@@ -4,7 +4,7 @@ import com.sympauthy.api.exception.LocalizedHttpException
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
-import com.sympauthy.config.model.EnabledFeaturesConfig
+import com.sympauthy.config.features.EnabledFeaturesConfig
 import com.sympauthy.exception.LocalizedException
 import io.micronaut.context.StaticMessageSource
 import io.micronaut.http.HttpStatus.BAD_REQUEST

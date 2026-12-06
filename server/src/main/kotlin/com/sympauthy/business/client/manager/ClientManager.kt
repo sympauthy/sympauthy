@@ -4,8 +4,8 @@ import com.sympauthy.business.client.model.Client
 import com.sympauthy.business.client.model.ClientReference
 import com.sympauthy.business.collection.model.CollectionFieldValue
 import com.sympauthy.business.exception.businessExceptionOf
-import com.sympauthy.config.model.ClientsConfig
-import com.sympauthy.config.model.orThrow
+import com.sympauthy.config.client.ClientsConfig
+import com.sympauthy.config.client.orThrow
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import kotlinx.coroutines.flow.Flow

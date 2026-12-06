@@ -4,8 +4,8 @@ import com.sympauthy.business.user.model.User
 import com.sympauthy.business.validationcode.manager.ValidationCodeMediaSender
 import com.sympauthy.business.validationcode.model.ValidationCode
 import com.sympauthy.business.validationcode.model.ValidationCodeMedia.EMAIL
-import com.sympauthy.config.model.FeaturesConfig
-import com.sympauthy.config.model.orThrow
+import com.sympauthy.config.features.FeaturesConfig
+import com.sympauthy.config.features.orThrow
 import com.sympauthy.mail.model.Mail
 import jakarta.inject.Inject
 import jakarta.inject.Singleton

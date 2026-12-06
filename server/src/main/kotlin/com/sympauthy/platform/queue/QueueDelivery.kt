@@ -1,10 +1,10 @@
 package com.sympauthy.platform.queue
 
 import com.sympauthy.config.ConfigReadiness
-import com.sympauthy.config.model.AdvancedConfig
-import com.sympauthy.config.model.EnabledAdvancedConfig
-import com.sympauthy.config.model.QueueConfig
-import com.sympauthy.data.repository.QueueItemRepository
+import com.sympauthy.config.advanced.AdvancedConfig
+import com.sympauthy.config.advanced.EnabledAdvancedConfig
+import com.sympauthy.config.advanced.QueueConfig
+import com.sympauthy.data.queue.QueueItemRepository
 import com.sympauthy.platform.health.ConditionMonitor
 import com.sympauthy.platform.lock.JobLeaseManager
 import com.sympauthy.platform.lock.JobLeaseManager.Companion.GRACE_PERIOD

@@ -1,9 +1,9 @@
 package com.sympauthy.platform.health
 
-import com.sympauthy.config.model.AdvancedConfig
-import com.sympauthy.config.model.CircuitBreakerConfig
-import com.sympauthy.config.model.CircuitBreakersConfig
-import com.sympauthy.config.model.circuitBreakersOrShipped
+import com.sympauthy.config.advanced.AdvancedConfig
+import com.sympauthy.config.advanced.CircuitBreakerConfig
+import com.sympauthy.config.advanced.CircuitBreakersConfig
+import com.sympauthy.config.advanced.circuitBreakersOrShipped
 import com.sympauthy.platform.log.loggerForClass
 import jakarta.inject.Inject
 import jakarta.inject.Provider

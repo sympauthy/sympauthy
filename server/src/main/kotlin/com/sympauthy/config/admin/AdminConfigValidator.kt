@@ -1,0 +1,27 @@
+package com.sympauthy.config.admin
+
+import com.sympauthy.business.audience.model.Audience
+import com.sympauthy.config.ConfigParsingContext
+import com.sympauthy.config.exception.configExceptionOf
+import com.sympauthy.config.resolveAudience
+import jakarta.inject.Singleton
+
+@Singleton
+class AdminConfigValidator {
+    fun validate(
+        ctx: ConfigParsingContext,
+        parsed: ParsedAdminConfig,
+        audiencesById: Map<String, Audience>
+    ) {
+        if (parsed.enabled != true) return
+
+        if (parsed.audience == null) {
+            ctx.addError(configExceptionOf("admin.audience", "config.admin.audience.missing"))
+        } else {
+            resolveAudience(
+                ctx, parsed.audience, audiencesById,
+                "admin.audience", "config.admin.audience.not_found"
+            )
+        }
+    }
+}

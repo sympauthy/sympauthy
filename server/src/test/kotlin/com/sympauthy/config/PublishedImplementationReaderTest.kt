@@ -3,8 +3,8 @@ package com.sympauthy.config
 import com.sympauthy.business.key.model.CryptoKeysGenerationStrategy
 import com.sympauthy.business.securitycontext.edge.model.GeoProvider
 import com.sympauthy.business.securitycontext.edge.model.IpProvider
+import com.sympauthy.config.advanced.AdvancedConfig
 import com.sympauthy.config.exception.ConfigurationException
-import com.sympauthy.config.model.AdvancedConfig
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest
 import jakarta.inject.Inject
 import jakarta.inject.Named

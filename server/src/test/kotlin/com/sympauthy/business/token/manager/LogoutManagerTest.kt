@@ -12,7 +12,7 @@ import com.sympauthy.business.jwt.manager.JwtManager
 import com.sympauthy.business.jwt.manager.JwtManager.Companion.PUBLIC_KEY
 import com.sympauthy.business.jwt.model.DecodedJwt
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.INVALID_REQUEST
-import com.sympauthy.config.model.EnabledAuthConfig
+import com.sympauthy.config.auth.EnabledAuthConfig
 import io.mockk.coEvery
 import io.mockk.coJustRun
 import io.mockk.coVerify

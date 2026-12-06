@@ -1,7 +1,7 @@
 package com.sympauthy.platform.health
 
-import com.sympauthy.config.model.CircuitBreakerConfig
-import com.sympauthy.config.model.CircuitBreakersConfig
+import com.sympauthy.config.advanced.CircuitBreakerConfig
+import com.sympauthy.config.advanced.CircuitBreakersConfig
 import com.sympauthy.platform.telemetry.DatabaseCallTracingListener
 import com.sympauthy.platform.telemetry.QueriedDatabase
 import com.sympauthy.platform.telemetry.databaseCallInstrumenter

@@ -1,0 +1,761 @@
+package com.sympauthy.config.client
+
+import com.sympauthy.business.audience.model.Audience
+import com.sympauthy.business.client.model.GrantType
+import com.sympauthy.business.flow.model.AuthorizationFlow
+import com.sympauthy.business.flow.model.InteractiveFlow
+import com.sympauthy.business.scope.model.ClientScope
+import com.sympauthy.business.scope.model.ConsentableUserScope
+import com.sympauthy.business.scope.model.DisabledScope
+import com.sympauthy.business.scope.model.EnabledScope
+import com.sympauthy.business.scope.model.Scope
+import com.sympauthy.business.scope.model.ScopeType
+import com.sympauthy.config.ConfigParser
+import com.sympauthy.config.audience.EnabledAudiencesConfig
+import com.sympauthy.config.exception.ConfigurationException
+import com.sympauthy.config.flow.EnabledAuthorizationFlowsConfig
+import com.sympauthy.config.scope.EnabledScopesConfig
+import com.sympauthy.config.urls.EnabledUrlsConfig
+import io.mockk.coEvery
+import io.mockk.impl.annotations.MockK
+import io.mockk.junit5.MockKExtension
+import io.mockk.mockk
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import java.net.URI
+
+@ExtendWith(MockKExtension::class)
+class ClientsConfigFactoryTest {
+
+    @MockK(relaxed = true)
+    lateinit var fieldParser: ClientConfigFieldParser
+
+    @MockK(relaxed = true)
+    lateinit var fieldValidator: ClientConfigFieldValidator
+
+    private val parser = ConfigParser()
+
+    private fun setUpFieldValidator() {
+        coEvery { fieldValidator.validateWebhook(any()) } returns null
+    }
+
+    /**
+     * Makes the validator pass the parsed grant types through.
+     *
+     * Only a client that gets as far as being validated reaches it: one whose template could not be
+     * resolved is refused before that.
+     */
+    private fun passGrantTypesThrough() {
+        coEvery { fieldValidator.validateGrantTypes(any(), any(), any()) } answers { thirdArg() }
+    }
+
+    private fun clientProperties(
+        id: String,
+        template: String? = null,
+        displayName: String? = null,
+        public: String? = null,
+        secret: String? = null,
+        allowedGrantTypes: List<String>? = null,
+        allowedRedirectUris: List<String>? = null,
+        returnUri: String? = null,
+        allowedPostLogoutRedirectUris: List<String>? = null,
+        allowedScopes: List<String>? = null,
+        defaultScopes: List<String>? = null
+    ): ClientConfigurationProperties {
+        return ClientConfigurationProperties(id).apply {
+            this.template = template
+            this.displayName = displayName
+            this.public = public
+            this.secret = secret
+            this.allowedGrantTypes = allowedGrantTypes
+            this.allowedRedirectUris = allowedRedirectUris
+            this.returnUri = returnUri
+            this.allowedPostLogoutRedirectUris = allowedPostLogoutRedirectUris
+            this.allowedScopes = allowedScopes
+            this.defaultScopes = defaultScopes
+        }
+    }
+
+    private val testAudience = Audience(id = "test-audience", tokenAudience = "test-audience")
+
+    private fun clientTemplate(
+        id: String,
+        audience: String? = "test-audience",
+        public: Boolean? = null,
+        allowedGrantTypes: Set<GrantType>? = null,
+        authorizationFlow: AuthorizationFlow? = null,
+        allowedRedirectUris: List<String>? = null,
+        returnUri: String? = null,
+        allowedReturnUris: List<String>? = null,
+        allowedPostLogoutRedirectUris: List<String>? = null,
+        allowedScopes: Set<EnabledScope>? = null,
+        defaultScopes: List<EnabledScope>? = null
+    ): ClientTemplate {
+        return ClientTemplate(
+            id = id,
+            audienceId = audience,
+            public = public,
+            allowedGrantTypes = allowedGrantTypes,
+            authorizationFlow = authorizationFlow,
+            allowedRedirectUris = allowedRedirectUris,
+            returnUri = returnUri,
+            allowedReturnUris = allowedReturnUris,
+            allowedPostLogoutRedirectUris = allowedPostLogoutRedirectUris,
+            allowedScopes = allowedScopes,
+            defaultScopes = defaultScopes,
+            authorizationWebhook = null
+        )
+    }
+
+    private fun factory(vararg templates: ClientTemplate): ClientsConfigFactory {
+        setUpFieldValidator()
+        val templatesConfig = EnabledClientTemplatesConfig(templates.associateBy { it.id })
+        val templatesFlow = flowOf<ClientTemplatesConfig>(templatesConfig)
+        val audiencesConfig = EnabledAudiencesConfig(listOf(testAudience))
+        return ClientsConfigFactory(
+            ClientsConfigParser(parser, fieldParser),
+            ClientsConfigValidator(fieldValidator),
+            templatesFlow,
+            audiencesConfig,
+            EnabledScopesConfig(emptyList()),
+            EnabledAuthorizationFlowsConfig(mockk<InteractiveFlow>(relaxed = true), emptyList()),
+            EnabledUrlsConfig(root = URI.create("https://auth.example.com"))
+        )
+    }
+
+    /**
+     * A factory resolving a client's scopes against [scopes] for real, which the other tests double
+     * out. It is what decides whether a client may name a scope the deployment turned off.
+     */
+    private fun factoryServing(scopes: List<Scope>, vararg templates: ClientTemplate): ClientsConfigFactory {
+        val templatesConfig = EnabledClientTemplatesConfig(templates.associateBy { it.id })
+        return ClientsConfigFactory(
+            ClientsConfigParser(parser, fieldParser),
+            ClientsConfigValidator(ClientConfigFieldValidator()),
+            flowOf<ClientTemplatesConfig>(templatesConfig),
+            EnabledAudiencesConfig(listOf(testAudience)),
+            EnabledScopesConfig(scopes),
+            EnabledAuthorizationFlowsConfig(mockk<InteractiveFlow>(relaxed = true), emptyList()),
+            EnabledUrlsConfig(root = URI.create("https://auth.example.com"))
+        )
+    }
+
+    @Test
+    fun `provideClients - Client may name a scope this deployment serves`() = runTest {
+        val factory = factoryServing(
+            listOf(ConsentableUserScope("my-scope")),
+            clientTemplate(
+                id = "default",
+                allowedGrantTypes = setOf(GrantType.AUTHORIZATION_CODE),
+                allowedRedirectUris = listOf("https://example.com/callback")
+            )
+        )
+        val clients = listOf(clientProperties(id = "my-app", secret = "secret", allowedScopes = listOf("my-scope")))
+
+        val result = factory.provideClients(clients).first()
+
+        assertInstanceOf(EnabledClientsConfig::class.java, result)
+        assertEquals(
+            listOf("my-scope"),
+            (result as EnabledClientsConfig).clients.first().allowedScopes?.map { it.scope }
+        )
+    }
+
+    @Test
+    fun `provideClients - Client may not name a scope this deployment turned off`() = runTest {
+        val factory = factoryServing(
+            listOf(DisabledScope("my-scope", ScopeType.CONSENTABLE)),
+            clientTemplate(
+                id = "default",
+                allowedGrantTypes = setOf(GrantType.AUTHORIZATION_CODE),
+                allowedRedirectUris = listOf("https://example.com/callback")
+            )
+        )
+        val clients = listOf(clientProperties(id = "my-app", secret = "secret", allowedScopes = listOf("my-scope")))
+
+        val result = factory.provideClients(clients).first()
+
+        val error = assertInstanceOf(DisabledClientsConfig::class.java, result).configurationErrors!!.first()
+        assertTrue(error.message!!.contains("config.client.scope.invalid"))
+    }
+
+    @Test
+    fun `provideClients - Client may default to a scope it is allowed`() = runTest {
+        val factory = factoryServing(
+            listOf(ConsentableUserScope("my-scope"), ConsentableUserScope("other-scope")),
+            clientTemplate(
+                id = "default",
+                allowedGrantTypes = setOf(GrantType.AUTHORIZATION_CODE),
+                allowedRedirectUris = listOf("https://example.com/callback")
+            )
+        )
+        val clients = listOf(
+            clientProperties(
+                id = "my-app",
+                secret = "secret",
+                allowedScopes = listOf("my-scope", "other-scope"),
+                defaultScopes = listOf("my-scope")
+            )
+        )
+
+        val result = factory.provideClients(clients).first()
+
+        assertInstanceOf(EnabledClientsConfig::class.java, result)
+        assertEquals(
+            listOf("my-scope"),
+            (result as EnabledClientsConfig).clients.first().defaultScopes?.map { it.scope }
+        )
+    }
+
+    @Test
+    fun `provideClients - Client may not default to a scope outside its allowed scopes`() = runTest {
+        val factory = factoryServing(
+            listOf(ConsentableUserScope("my-scope"), ConsentableUserScope("other-scope")),
+            clientTemplate(
+                id = "default",
+                allowedGrantTypes = setOf(GrantType.AUTHORIZATION_CODE),
+                allowedRedirectUris = listOf("https://example.com/callback")
+            )
+        )
+        val clients = listOf(
+            clientProperties(
+                id = "my-app",
+                secret = "secret",
+                allowedScopes = listOf("my-scope"),
+                defaultScopes = listOf("other-scope")
+            )
+        )
+
+        val result = factory.provideClients(clients).first()
+
+        val config = assertInstanceOf(DisabledClientsConfig::class.java, result)
+        val error = config.configurationErrors!!.filterIsInstance<ConfigurationException>().first()
+        assertEquals("config.client.default_scopes.not_allowed", error.messageId)
+        assertEquals("clients.my-app.default-scopes[0]", error.key)
+        assertEquals("other-scope", error.values["scope"])
+        assertEquals("clients.my-app.default-scopes", error.values["defaultScopesKey"])
+        assertEquals("clients.my-app.allowed-scopes", error.values["allowedScopesKey"])
+    }
+
+    @Test
+    fun `provideClients - Client may not default to a template scope outside its allowed scopes`() = runTest {
+        val inherited = ConsentableUserScope("other-scope")
+        val factory = factoryServing(
+            listOf(ConsentableUserScope("my-scope"), inherited),
+            clientTemplate(
+                id = "default",
+                allowedGrantTypes = setOf(GrantType.AUTHORIZATION_CODE),
+                allowedRedirectUris = listOf("https://example.com/callback"),
+                defaultScopes = listOf(inherited)
+            )
+        )
+        val clients = listOf(
+            clientProperties(id = "my-app", secret = "secret", allowedScopes = listOf("my-scope"))
+        )
+
+        val result = factory.provideClients(clients).first()
+
+        val config = assertInstanceOf(DisabledClientsConfig::class.java, result)
+        val error = config.configurationErrors!!.filterIsInstance<ConfigurationException>().first()
+        assertEquals("config.client.default_scopes.not_allowed", error.messageId)
+        assertEquals("clients.my-app.default-scopes", error.key)
+        assertEquals("templates.clients.default.default-scopes", error.values["defaultScopesKey"])
+        assertEquals("clients.my-app.allowed-scopes", error.values["allowedScopesKey"])
+    }
+
+    @Test
+    fun `provideClients - Client may not default to a scope its template does not allow`() = runTest {
+        val allowed = ConsentableUserScope("my-scope")
+        val factory = factoryServing(
+            listOf(allowed, ConsentableUserScope("other-scope")),
+            clientTemplate(
+                id = "default",
+                allowedGrantTypes = setOf(GrantType.AUTHORIZATION_CODE),
+                allowedRedirectUris = listOf("https://example.com/callback"),
+                allowedScopes = setOf(allowed)
+            )
+        )
+        val clients = listOf(
+            clientProperties(id = "my-app", secret = "secret", defaultScopes = listOf("other-scope"))
+        )
+
+        val result = factory.provideClients(clients).first()
+
+        val config = assertInstanceOf(DisabledClientsConfig::class.java, result)
+        val error = config.configurationErrors!!.filterIsInstance<ConfigurationException>().first()
+        assertEquals("config.client.default_scopes.not_allowed", error.messageId)
+        assertEquals("clients.my-app.default-scopes", error.values["defaultScopesKey"])
+        assertEquals("templates.clients.default.allowed-scopes", error.values["allowedScopesKey"])
+    }
+
+    @Test
+    fun `provideClients - Client is not told a scope is disallowed by a list that lost it to an error`() = runTest {
+        val inherited = ConsentableUserScope("other-scope")
+        val factory = factoryServing(
+            listOf(ConsentableUserScope("my-scope"), DisabledScope("other-scope", ScopeType.CONSENTABLE)),
+            clientTemplate(
+                id = "default",
+                allowedGrantTypes = setOf(GrantType.AUTHORIZATION_CODE),
+                allowedRedirectUris = listOf("https://example.com/callback"),
+                defaultScopes = listOf(inherited)
+            )
+        )
+        val clients = listOf(
+            clientProperties(
+                id = "my-app",
+                secret = "secret",
+                allowedScopes = listOf("my-scope", "other-scope")
+            )
+        )
+
+        val result = factory.provideClients(clients).first()
+
+        val config = assertInstanceOf(DisabledClientsConfig::class.java, result)
+        val errors = config.configurationErrors!!.filterIsInstance<ConfigurationException>()
+        assertEquals(listOf("config.client.scope.invalid"), errors.map { it.messageId })
+    }
+
+    @Test
+    fun `provideClients - Client may inherit a scope of its own audience`() = runTest {
+        val inherited = ConsentableUserScope("my-scope", audienceId = "test-audience")
+        val factory = factoryServing(
+            listOf(inherited),
+            clientTemplate(
+                id = "default",
+                allowedGrantTypes = setOf(GrantType.AUTHORIZATION_CODE),
+                allowedRedirectUris = listOf("https://example.com/callback"),
+                allowedScopes = setOf(inherited),
+                defaultScopes = listOf(inherited)
+            )
+        )
+        val clients = listOf(clientProperties(id = "my-app", secret = "secret"))
+
+        val result = factory.provideClients(clients).first()
+
+        assertInstanceOf(EnabledClientsConfig::class.java, result)
+        assertEquals(
+            listOf("my-scope"),
+            (result as EnabledClientsConfig).clients.first().defaultScopes?.map { it.scope }
+        )
+    }
+
+    @Test
+    fun `provideClients - Client may not default to a template scope of another audience`() = runTest {
+        val inherited = ConsentableUserScope("admin-scope", audienceId = "admin")
+        val factory = factoryServing(
+            listOf(inherited),
+            clientTemplate(
+                id = "default",
+                allowedGrantTypes = setOf(GrantType.AUTHORIZATION_CODE),
+                allowedRedirectUris = listOf("https://example.com/callback"),
+                defaultScopes = listOf(inherited, inherited)
+            )
+        )
+        val clients = listOf(clientProperties(id = "my-app", secret = "secret"))
+
+        val result = factory.provideClients(clients).first()
+
+        val config = assertInstanceOf(DisabledClientsConfig::class.java, result)
+        val error = config.configurationErrors!!.filterIsInstance<ConfigurationException>().single()
+        assertEquals("config.client.scope.inherited_audience_mismatch", error.messageId)
+        assertEquals("clients.my-app.default-scopes", error.key)
+        assertEquals("admin-scope", error.values["scope"])
+        assertEquals("templates.clients.default.default-scopes", error.values["scopesKey"])
+        assertEquals("admin", error.values["scopeAudience"])
+        assertEquals("test-audience", error.values["clientAudience"])
+    }
+
+    @Test
+    fun `provideClients - Client may not be allowed a template scope of another audience`() = runTest {
+        val inherited = ConsentableUserScope("admin-scope", audienceId = "admin")
+        val factory = factoryServing(
+            listOf(inherited),
+            clientTemplate(
+                id = "default",
+                allowedGrantTypes = setOf(GrantType.AUTHORIZATION_CODE),
+                allowedRedirectUris = listOf("https://example.com/callback"),
+                allowedScopes = setOf(inherited)
+            )
+        )
+        val clients = listOf(clientProperties(id = "my-app", secret = "secret"))
+
+        val result = factory.provideClients(clients).first()
+
+        val config = assertInstanceOf(DisabledClientsConfig::class.java, result)
+        val error = config.configurationErrors!!.filterIsInstance<ConfigurationException>().single()
+        assertEquals("config.client.scope.inherited_audience_mismatch", error.messageId)
+        assertEquals("clients.my-app.allowed-scopes", error.key)
+        assertEquals("templates.clients.default.allowed-scopes", error.values["scopesKey"])
+    }
+
+    @Test
+    fun `provideClients - Client may not default to a client scope it is allowed`() = runTest {
+        val factory = factoryServing(
+            listOf(ConsentableUserScope("my-scope"), ClientScope("users:claims:read")),
+            clientTemplate(
+                id = "default",
+                allowedGrantTypes = setOf(GrantType.AUTHORIZATION_CODE, GrantType.CLIENT_CREDENTIALS),
+                allowedRedirectUris = listOf("https://example.com/callback")
+            )
+        )
+        val clients = listOf(
+            clientProperties(
+                id = "my-app",
+                secret = "secret",
+                allowedScopes = listOf("my-scope", "users:claims:read"),
+                defaultScopes = listOf("my-scope", "users:claims:read")
+            )
+        )
+
+        val result = factory.provideClients(clients).first()
+
+        val config = assertInstanceOf(DisabledClientsConfig::class.java, result)
+        val errors = config.configurationErrors!!.filterIsInstance<ConfigurationException>()
+        assertEquals(listOf("config.client.default_scopes.not_user_scope"), errors.map { it.messageId })
+        assertEquals(listOf("clients.my-app.default-scopes[1]"), errors.map { it.key })
+    }
+
+    @Test
+    fun `provideClients - Client allowed every scope may default to any of them`() = runTest {
+        val factory = factoryServing(
+            listOf(ConsentableUserScope("my-scope")),
+            clientTemplate(
+                id = "default",
+                allowedGrantTypes = setOf(GrantType.AUTHORIZATION_CODE),
+                allowedRedirectUris = listOf("https://example.com/callback")
+            )
+        )
+        val clients = listOf(
+            clientProperties(id = "my-app", secret = "secret", defaultScopes = listOf("my-scope"))
+        )
+
+        val result = factory.provideClients(clients).first()
+
+        assertInstanceOf(EnabledClientsConfig::class.java, result)
+        val client = (result as EnabledClientsConfig).clients.first()
+        assertNull(client.allowedScopes)
+        assertEquals(listOf("my-scope"), client.defaultScopes?.map { it.scope })
+    }
+
+    @Test
+    fun `provideClients - Client inherits grant types from default template`() = runTest {
+        val grantTypes = setOf(GrantType.AUTHORIZATION_CODE)
+        val redirectUris = listOf("https://example.com/callback")
+
+        passGrantTypesThrough()
+
+        val factory = factory(
+            clientTemplate(
+                id = "default",
+                allowedGrantTypes = grantTypes,
+                allowedRedirectUris = redirectUris
+            )
+        )
+        val clients = listOf(
+            clientProperties(id = "my-app", secret = "secret")
+        )
+
+        val result = factory.provideClients(clients).first()
+
+        assertInstanceOf(EnabledClientsConfig::class.java, result)
+        val config = result as EnabledClientsConfig
+        val client = config.clients.first()
+        assertEquals(grantTypes, client.allowedGrantTypes)
+    }
+
+    @Test
+    fun `provideClients - Client property overrides default template`() = runTest {
+        val templateGrantTypes = setOf(GrantType.AUTHORIZATION_CODE)
+        val clientGrantTypes = setOf(GrantType.CLIENT_CREDENTIALS)
+        val redirectUris = listOf("https://example.com/callback")
+
+        coEvery { fieldParser.parseGrantTypes(any(), any(), any()) } returns clientGrantTypes
+        passGrantTypesThrough()
+
+        val factory = factory(
+            clientTemplate(
+                id = "default",
+                allowedGrantTypes = templateGrantTypes,
+                allowedRedirectUris = redirectUris
+            )
+        )
+        val clients = listOf(
+            clientProperties(
+                id = "my-app",
+                secret = "secret",
+                allowedGrantTypes = listOf("client_credentials")
+            )
+        )
+
+        val result = factory.provideClients(clients).first()
+
+        assertInstanceOf(EnabledClientsConfig::class.java, result)
+        val config = result as EnabledClientsConfig
+        val client = config.clients.first()
+        assertEquals(clientGrantTypes, client.allowedGrantTypes)
+    }
+
+    @Test
+    fun `provideClients - Client with explicit template uses that template instead of default`() = runTest {
+        val defaultFlow = mockk<AuthorizationFlow>()
+        val customFlow = mockk<AuthorizationFlow>()
+        val grantTypes = setOf(GrantType.CLIENT_CREDENTIALS)
+
+        passGrantTypesThrough()
+
+        val factory = factory(
+            clientTemplate(id = "default", authorizationFlow = defaultFlow, allowedGrantTypes = grantTypes),
+            clientTemplate(id = "custom", authorizationFlow = customFlow, allowedGrantTypes = grantTypes)
+        )
+        val clients = listOf(
+            clientProperties(id = "my-app", template = "custom", secret = "secret")
+        )
+
+        val result = factory.provideClients(clients).first()
+
+        assertInstanceOf(EnabledClientsConfig::class.java, result)
+        val config = result as EnabledClientsConfig
+        val client = config.clients.first()
+        assertSame(customFlow, client.authorizationFlow)
+    }
+
+    @Test
+    fun `provideClients - Client inherits the return URIs of its template`() = runTest {
+        passGrantTypesThrough()
+        val factory = factory(
+            clientTemplate(
+                id = "default",
+                allowedGrantTypes = setOf(GrantType.CLIENT_CREDENTIALS),
+                returnUri = "https://app.example.com/account",
+                allowedReturnUris = listOf("myapp://account")
+            )
+        )
+
+        val result = factory.provideClients(listOf(clientProperties(id = "my-app", secret = "secret"))).first()
+
+        val client = (result as EnabledClientsConfig).clients.single()
+        assertEquals("https://app.example.com/account", client.returnUri)
+        assertEquals(listOf("myapp://account"), client.allowedReturnUris)
+    }
+
+    @Test
+    fun `provideClients - Client inherits the post-logout redirect URIs of its template`() = runTest {
+        passGrantTypesThrough()
+        val factory = factory(
+            clientTemplate(
+                id = "default",
+                allowedGrantTypes = setOf(GrantType.AUTHORIZATION_CODE),
+                allowedRedirectUris = listOf("https://app.example.com/callback"),
+                allowedPostLogoutRedirectUris = listOf("https://app.example.com/signed-out")
+            )
+        )
+
+        val result = factory.provideClients(listOf(clientProperties(id = "my-app", secret = "secret"))).first()
+
+        val client = (result as EnabledClientsConfig).clients.single()
+        assertEquals(listOf("https://app.example.com/signed-out"), client.allowedPostLogoutRedirectUris)
+    }
+
+    @Test
+    fun `provideClients - Client without authorization_code writing post-logout redirect URIs is refused`() =
+        runTest {
+            passGrantTypesThrough()
+            val factory = factory(
+                clientTemplate(id = "default", allowedGrantTypes = setOf(GrantType.CLIENT_CREDENTIALS))
+            )
+            val clients = listOf(
+                clientProperties(
+                    id = "my-app",
+                    secret = "secret",
+                    allowedPostLogoutRedirectUris = listOf("https://app.example.com/signed-out")
+                )
+            )
+
+            val result = factory.provideClients(clients).first()
+
+            val config = assertInstanceOf(DisabledClientsConfig::class.java, result)
+            val error = config.configurationErrors!!.filterIsInstance<ConfigurationException>().single()
+            assertEquals("config.client.allowed_post_logout_redirect_uris.unnecessary", error.messageId)
+            assertEquals("clients.my-app.allowed-post-logout-redirect-uris", error.key)
+        }
+
+    @Test
+    fun `provideClients - Client without authorization_code inherits no post-logout redirect URIs`() = runTest {
+        passGrantTypesThrough()
+        val factory = factory(
+            clientTemplate(
+                id = "default",
+                allowedGrantTypes = setOf(GrantType.CLIENT_CREDENTIALS),
+                allowedPostLogoutRedirectUris = listOf("https://app.example.com/signed-out")
+            )
+        )
+
+        val result = factory.provideClients(listOf(clientProperties(id = "my-app", secret = "secret"))).first()
+
+        val client = (result as EnabledClientsConfig).clients.single()
+        assertEquals(emptyList<String>(), client.allowedPostLogoutRedirectUris)
+    }
+
+    @Test
+    fun `provideClients - Client return URI replaces the one of its template`() = runTest {
+        passGrantTypesThrough()
+        coEvery { fieldParser.parseUri(any(), any(), any(), any(), any()) } answers { arg(3) }
+        val factory = factory(
+            clientTemplate(
+                id = "default",
+                allowedGrantTypes = setOf(GrantType.CLIENT_CREDENTIALS),
+                returnUri = "https://app.example.com/account"
+            )
+        )
+        val clients = listOf(
+            clientProperties(id = "my-app", secret = "secret", returnUri = "https://other.example.com/account")
+        )
+
+        val result = factory.provideClients(clients).first()
+
+        val client = (result as EnabledClientsConfig).clients.single()
+        assertEquals("https://other.example.com/account", client.returnUri)
+    }
+
+    @Test
+    fun `provideClients - Client is named by the display name it declares`() = runTest {
+        passGrantTypesThrough()
+        val factory = factory(
+            clientTemplate(
+                id = "default",
+                allowedGrantTypes = setOf(GrantType.AUTHORIZATION_CODE),
+                allowedRedirectUris = listOf("https://example.com/callback")
+            )
+        )
+        val clients = listOf(
+            clientProperties(id = "billing-web", displayName = "Billing portal", secret = "secret"),
+            clientProperties(id = "backend", secret = "secret")
+        )
+
+        val result = factory.provideClients(clients).first() as EnabledClientsConfig
+
+        assertEquals(listOf("Billing portal", null), result.clients.map { it.displayName })
+    }
+
+    @Test
+    fun `provideClients - Client declaring a blank display name is refused`() = runTest {
+        passGrantTypesThrough()
+        val factory = factory(
+            clientTemplate(
+                id = "default",
+                allowedGrantTypes = setOf(GrantType.AUTHORIZATION_CODE),
+                allowedRedirectUris = listOf("https://example.com/callback")
+            )
+        )
+        val clients = listOf(clientProperties(id = "billing-web", displayName = " ", secret = "secret"))
+
+        val result = factory.provideClients(clients).first()
+
+        assertInstanceOf(DisabledClientsConfig::class.java, result)
+        val config = result as DisabledClientsConfig
+        val error = config.configurationErrors!!.filterIsInstance<ConfigurationException>().single()
+        assertEquals("clients.billing-web.display-name", error.key)
+        assertEquals("config.empty", error.messageId)
+    }
+
+    @Test
+    fun `provideClients - Referencing default template by name produces error`() = runTest {
+        val factory = factory(
+            clientTemplate(id = "default", allowedGrantTypes = setOf(GrantType.AUTHORIZATION_CODE))
+        )
+        val clients = listOf(
+            clientProperties(id = "my-app", template = "default", secret = "secret")
+        )
+
+        val result = factory.provideClients(clients).first()
+
+        assertInstanceOf(DisabledClientsConfig::class.java, result)
+        val config = result as DisabledClientsConfig
+        val error = config.configurationErrors!!.filterIsInstance<ConfigurationException>().first()
+        assertEquals("config.client.template.cannot_reference_default", error.messageId)
+    }
+
+    @Test
+    fun `provideClients - Referencing nonexistent template produces error`() = runTest {
+        val factory = factory()
+        val clients = listOf(
+            clientProperties(id = "my-app", template = "nonexistent", secret = "secret")
+        )
+
+        val result = factory.provideClients(clients).first()
+
+        assertInstanceOf(DisabledClientsConfig::class.java, result)
+        val config = result as DisabledClientsConfig
+        val error = config.configurationErrors!!.filterIsInstance<ConfigurationException>().first()
+        assertEquals("config.client.template.not_found", error.messageId)
+    }
+
+    @Test
+    fun `provideClients - Client without template and no default requires all fields`() = runTest {
+        val factory = factory()
+        val clients = listOf(
+            clientProperties(id = "my-app", secret = "secret")
+        )
+
+        val result = factory.provideClients(clients).first()
+
+        assertInstanceOf(DisabledClientsConfig::class.java, result)
+    }
+
+    @Test
+    fun `provideClients - Public client inherits public from default template`() = runTest {
+        val grantTypes = setOf(GrantType.CLIENT_CREDENTIALS)
+
+        passGrantTypesThrough()
+
+        val factory = factory(
+            clientTemplate(id = "default", public = true, allowedGrantTypes = grantTypes)
+        )
+        val clients = listOf(
+            clientProperties(id = "my-app")
+        )
+
+        val result = factory.provideClients(clients).first()
+
+        assertInstanceOf(EnabledClientsConfig::class.java, result)
+        val config = result as EnabledClientsConfig
+        val client = config.clients.first()
+        assertTrue(client.public)
+        assertNull(client.secret)
+    }
+
+    @Test
+    fun `provideClients - Client public word that is not a boolean is refused against its key`() = runTest {
+        passGrantTypesThrough()
+
+        val factory = factory(
+            clientTemplate(id = "default", allowedGrantTypes = setOf(GrantType.CLIENT_CREDENTIALS))
+        )
+        val clients = listOf(clientProperties(id = "my-app", public = "maybe"))
+
+        val result = factory.provideClients(clients).first()
+
+        val errors = assertInstanceOf(DisabledClientsConfig::class.java, result).configurationErrors!!
+            .filterIsInstance<ConfigurationException>()
+        assertTrue(errors.any { it.messageId == "config.invalid_boolean" && it.key == "clients.my-app.public" })
+    }
+
+    @Test
+    fun `provideClients - Client public reads the words every boolean key reads`() = runTest {
+        passGrantTypesThrough()
+
+        val factory = factory(
+            clientTemplate(id = "default", allowedGrantTypes = setOf(GrantType.CLIENT_CREDENTIALS))
+        )
+        val clients = listOf(clientProperties(id = "my-app", public = "t"))
+
+        val result = factory.provideClients(clients).first()
+
+        val client = assertInstanceOf(EnabledClientsConfig::class.java, result).clients.first()
+        assertTrue(client.public)
+    }
+}

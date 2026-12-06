@@ -14,10 +14,10 @@ import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.INVALID_TOKEN
 import com.sympauthy.business.token.model.AuthenticationToken
 import com.sympauthy.business.token.model.DpopBoundRequest
 import com.sympauthy.business.token.model.DpopProof
-import com.sympauthy.config.model.EnabledUrlsConfig
-import com.sympauthy.config.model.UrlsConfig
-import com.sympauthy.config.model.getUri
-import com.sympauthy.config.model.orThrow
+import com.sympauthy.config.urls.EnabledUrlsConfig
+import com.sympauthy.config.urls.UrlsConfig
+import com.sympauthy.config.urls.getUri
+import com.sympauthy.config.urls.orThrow
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.nio.charset.StandardCharsets.US_ASCII

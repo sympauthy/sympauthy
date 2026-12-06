@@ -1,21 +1,15 @@
 package com.sympauthy.api.flow
 
 import com.sympauthy.api.FLOW_SURFACE
-import com.sympauthy.api.filter.ObservedRequestFilter.Companion.OBSERVED_REQUEST
 import com.sympauthy.api.flow.ProvidersController.Companion.FLOW_PROVIDER_ENDPOINTS
-import com.sympauthy.api.flow.util.FLOW_FAILURE_SEE_OTHER_DESCRIPTION
-import com.sympauthy.api.flow.util.FLOW_OFF_STEP_SEE_OTHER_DESCRIPTION
-import com.sympauthy.api.flow.util.FLOW_QUERY_STATE_UNAUTHORIZED_DESCRIPTION
-import com.sympauthy.api.flow.util.FLOW_SEE_OTHER_DESCRIPTION
-import com.sympauthy.api.flow.util.FLOW_STATE_BAD_REQUEST_DESCRIPTION
-import com.sympauthy.api.flow.util.InteractiveFlowRoute
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.business.flow.provider.manager.InteractiveFlowSessionOAuth2ProviderManager
 import com.sympauthy.business.securitycontext.model.ObservedRequest
-import com.sympauthy.config.model.UrlsConfig
-import com.sympauthy.config.model.getUri
-import com.sympauthy.config.model.orThrow
+import com.sympauthy.config.urls.UrlsConfig
+import com.sympauthy.config.urls.getUri
+import com.sympauthy.config.urls.orThrow
+import com.sympauthy.platform.telemetry.ObservedRequestFilter.Companion.OBSERVED_REQUEST
 import com.sympauthy.security.SecurityRule.HAS_STATE
 import com.sympauthy.security.stateOrNull
 import io.micronaut.http.HttpResponse

@@ -3,7 +3,7 @@ package com.sympauthy.business.validationcode.manager
 import com.sympauthy.business.user.model.User
 import com.sympauthy.business.validationcode.model.ValidationCode
 import com.sympauthy.business.validationcode.model.ValidationCodeMedia
-import com.sympauthy.config.model.EnabledFeaturesConfig
+import com.sympauthy.config.features.EnabledFeaturesConfig
 
 /**
  * Interface shared by all components sending validation code to the user using a given media.

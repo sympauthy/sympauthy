@@ -3,7 +3,7 @@ package com.sympauthy.business.authorization.mapper
 import com.sympauthy.business.authorization.model.AuthorizationCode
 import com.sympauthy.business.authorization.model.CodeChallengeMethod
 import com.sympauthy.business.exception.internalBusinessExceptionOf
-import com.sympauthy.data.model.AuthorizationCodeEntity
+import com.sympauthy.data.authorization.AuthorizationCodeEntity
 import jakarta.inject.Singleton
 
 /**

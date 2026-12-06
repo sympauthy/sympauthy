@@ -5,7 +5,7 @@ import com.sympauthy.business.provider.mapper.ProviderUserInfoMapper
 import com.sympauthy.business.provider.model.EnabledProvider
 import com.sympauthy.business.provider.model.ProviderUserInfo
 import com.sympauthy.business.provider.model.RawProviderClaims
-import com.sympauthy.data.repository.ProviderUserInfoRepository
+import com.sympauthy.data.provider.ProviderUserInfoRepository
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.time.LocalDateTime
@@ -29,7 +29,7 @@ class ProviderClaimsManager(
      *
      * This is how a returning end-user is recognised, so a link a session is still signing up is invisible
      * here: two sign-ups may hold the same provider subject at once, and the collision is settled when the
-     * first of them promotes. See [com.sympauthy.data.model.SessionScoped].
+     * first of them promotes. See [com.sympauthy.data.SessionScoped].
      */
     suspend fun findByProviderAndSubject(
         provider: EnabledProvider,
@@ -81,7 +81,7 @@ class ProviderClaimsManager(
      *
      * [sessionId] is the session the **user** is provisional for, not the session the request is serving:
      * a link made to an already-committed account is permanent even when an interactive flow is what made
-     * it. See [com.sympauthy.data.model.SessionScoped].
+     * it. See [com.sympauthy.data.SessionScoped].
      */
     suspend fun saveUserInfo(
         provider: EnabledProvider,

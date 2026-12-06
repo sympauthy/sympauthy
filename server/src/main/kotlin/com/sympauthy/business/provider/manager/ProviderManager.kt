@@ -9,7 +9,11 @@ import com.sympauthy.business.provider.model.Provider
 import com.sympauthy.client.isRemoteFailure
 import com.sympauthy.client.openidconnect.OpenIdConnectDiscoveryClient
 import com.sympauthy.client.remoteOutcome
-import com.sympauthy.config.model.*
+import com.sympauthy.config.provider.EnabledProvidersConfig
+import com.sympauthy.config.provider.ProviderConfig
+import com.sympauthy.config.provider.ProviderOAuth2InputConfig
+import com.sympauthy.config.provider.ProviderOpenIdConnectInputConfig
+import com.sympauthy.config.provider.ProvidersConfig
 import com.sympauthy.exception.LocalizedException
 import com.sympauthy.platform.health.Condition
 import com.sympauthy.platform.health.ConditionDeclarer
@@ -37,7 +41,7 @@ import java.util.concurrent.ConcurrentHashMap
  * server restarts. What each reports, and why, is `docs/design/logging.md`.
  *
  * Configuration validation (parsing YAML, checking required fields) is handled by
- * [com.sympauthy.config.factory.ProvidersConfigFactory].
+ * [com.sympauthy.config.provider.ProvidersConfigFactory].
  */
 @Singleton
 open class ProviderManager(

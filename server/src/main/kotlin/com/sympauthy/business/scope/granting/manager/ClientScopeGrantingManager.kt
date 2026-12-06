@@ -4,8 +4,8 @@ import com.sympauthy.business.client.model.Client
 import com.sympauthy.business.scope.granting.model.ScopeGrantingMethodResult
 import com.sympauthy.business.scope.model.ClientScope
 import com.sympauthy.business.scope.model.EnabledScope
-import com.sympauthy.config.model.FeaturesConfig
-import com.sympauthy.config.model.orThrow
+import com.sympauthy.config.features.FeaturesConfig
+import com.sympauthy.config.features.orThrow
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 

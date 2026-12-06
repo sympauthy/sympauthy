@@ -3,15 +3,15 @@ package com.sympauthy.business.scope.granting.manager
 import com.sympauthy.business.claim.model.CollectedClaim
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionTypeOAuth2Authorize
+import com.sympauthy.business.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.scope.granting.model.GrantedBy
 import com.sympauthy.business.scope.granting.model.ScopeGrantingMethodResult
 import com.sympauthy.business.scope.manager.ScopeManager
 import com.sympauthy.business.scope.model.BuiltInGrantableScope
 import com.sympauthy.business.scope.model.EnabledScope
 import com.sympauthy.business.scope.model.GrantableUserScope
-import com.sympauthy.config.model.FeaturesConfig
-import com.sympauthy.config.model.orThrow
+import com.sympauthy.config.features.FeaturesConfig
+import com.sympauthy.config.features.orThrow
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 

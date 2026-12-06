@@ -4,8 +4,8 @@ import com.sympauthy.business.client.model.Client
 import com.sympauthy.business.client.model.ClientReference
 import com.sympauthy.business.collection.model.CollectionFieldValue
 import com.sympauthy.business.exception.BusinessException
-import com.sympauthy.config.model.ClientsConfig
-import com.sympauthy.config.model.EnabledClientsConfig
+import com.sympauthy.config.client.ClientsConfig
+import com.sympauthy.config.client.EnabledClientsConfig
 import io.mockk.every
 import io.mockk.junit5.MockKExtension
 import io.mockk.mockk

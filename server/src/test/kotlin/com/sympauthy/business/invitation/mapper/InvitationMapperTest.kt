@@ -4,7 +4,7 @@ import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.invitation.model.InvitationActor
 import com.sympauthy.business.invitation.model.InvitationActorKind
 import com.sympauthy.business.invitation.model.InvitationStatus
-import com.sympauthy.data.model.InvitationEntity
+import com.sympauthy.data.invitation.InvitationEntity
 import io.micronaut.http.HttpStatus.INTERNAL_SERVER_ERROR
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test

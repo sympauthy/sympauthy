@@ -8,7 +8,7 @@ import com.sympauthy.business.authorization.model.RequestedClaims
  *
  * Four of them carry a value and one advertises a name, which is what [carriesAValue] separates. A
  * claim advertised and carried nowhere is a name no client could ever obtain a value for, and
- * [com.sympauthy.config.validation.ClaimsConfigValidator] refuses one at startup.
+ * [com.sympauthy.config.claim.ClaimsConfigValidator] refuses one at startup.
  *
  * Two of them a client may ask a claim into, which is what [nameableInAClaimsRequest] separates.
  */
@@ -25,7 +25,7 @@ enum class ClaimPublicationPlace(
      *
      * A place this is false of is one no request can reach, so naming it in
      * `claims.<id>.published-in-when-requested` is a setting that could never take effect and
-     * [com.sympauthy.config.validation.ClaimsConfigValidator] refuses it at startup.
+     * [com.sympauthy.config.claim.ClaimsConfigValidator] refuses it at startup.
      * [RequestedClaims.namesIn] is what a request answers with for each of them.
      */
     val nameableInAClaimsRequest: Boolean = false

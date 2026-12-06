@@ -4,7 +4,7 @@ import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.user.model.User
 import com.sympauthy.business.user.model.UserStatus
-import com.sympauthy.data.model.UserEntity
+import com.sympauthy.data.user.UserEntity
 import jakarta.inject.Singleton
 
 /**

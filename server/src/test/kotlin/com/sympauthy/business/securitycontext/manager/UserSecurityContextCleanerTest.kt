@@ -1,13 +1,13 @@
 package com.sympauthy.business.securitycontext.manager
 
-import com.sympauthy.config.model.DisabledAdvancedConfig
-import com.sympauthy.config.model.SecurityContextConfig
-import com.sympauthy.config.model.SecurityContextGeoConfig
-import com.sympauthy.config.model.SecurityContextIpConfig
-import com.sympauthy.config.model.advancedConfigOf
-import com.sympauthy.config.model.noNamedGeoHeaders
-import com.sympauthy.data.model.UserSecurityContextEntity
-import com.sympauthy.data.repository.UserSecurityContextRepository
+import com.sympauthy.config.advanced.DisabledAdvancedConfig
+import com.sympauthy.config.advanced.SecurityContextConfig
+import com.sympauthy.config.advanced.SecurityContextGeoConfig
+import com.sympauthy.config.advanced.SecurityContextIpConfig
+import com.sympauthy.config.advanced.advancedConfigOf
+import com.sympauthy.config.advanced.noNamedGeoHeaders
+import com.sympauthy.data.securitycontext.UserSecurityContextEntity
+import com.sympauthy.data.securitycontext.UserSecurityContextRepository
 import com.sympauthy.platform.telemetry.JobMetrics
 import io.mockk.coEvery
 import io.mockk.coVerify

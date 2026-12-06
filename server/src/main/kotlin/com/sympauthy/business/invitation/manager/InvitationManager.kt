@@ -17,11 +17,11 @@ import com.sympauthy.business.invitation.model.LockedClaim
 import com.sympauthy.business.invitation.model.ProposedClaim
 import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.business.user.model.User
-import com.sympauthy.config.model.AdvancedConfig
-import com.sympauthy.config.model.InvitationAdvancedConfig
-import com.sympauthy.config.model.orThrow
-import com.sympauthy.data.model.InvitationEntity
-import com.sympauthy.data.repository.InvitationRepository
+import com.sympauthy.config.advanced.AdvancedConfig
+import com.sympauthy.config.advanced.InvitationAdvancedConfig
+import com.sympauthy.config.advanced.orThrow
+import com.sympauthy.data.invitation.InvitationEntity
+import com.sympauthy.data.invitation.InvitationRepository
 import com.sympauthy.platform.log.loggerForClass
 import jakarta.inject.Inject
 import jakarta.inject.Singleton

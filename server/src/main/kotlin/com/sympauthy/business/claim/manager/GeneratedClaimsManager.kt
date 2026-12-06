@@ -5,7 +5,7 @@ import com.sympauthy.business.claim.model.EnabledClaim
 import com.sympauthy.business.claim.model.GeneratedOpenIdConnectClaim
 import com.sympauthy.business.claim.model.OpenIdConnectClaimId
 import com.sympauthy.business.user.model.User
-import com.sympauthy.data.repository.CollectedClaimRepository
+import com.sympauthy.data.claim.CollectedClaimRepository
 import jakarta.inject.Singleton
 import java.time.LocalDateTime
 import java.time.ZoneOffset

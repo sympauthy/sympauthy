@@ -5,7 +5,7 @@ import com.sympauthy.business.client.model.GrantType
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.grant.model.Grant
 import com.sympauthy.business.token.model.AuthenticationTokenType
-import com.sympauthy.data.model.AuthenticationTokenEntity
+import com.sympauthy.data.token.AuthenticationTokenEntity
 import io.micronaut.http.HttpStatus.INTERNAL_SERVER_ERROR
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test

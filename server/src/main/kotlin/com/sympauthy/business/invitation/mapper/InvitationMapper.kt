@@ -6,7 +6,7 @@ import com.sympauthy.business.invitation.model.Invitation
 import com.sympauthy.business.invitation.model.InvitationActor
 import com.sympauthy.business.invitation.model.InvitationActorKind
 import com.sympauthy.business.invitation.model.InvitationStatus
-import com.sympauthy.data.model.InvitationEntity
+import com.sympauthy.data.invitation.InvitationEntity
 import jakarta.inject.Singleton
 import java.time.LocalDateTime
 import java.util.*

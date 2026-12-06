@@ -1,6 +1,5 @@
 package com.sympauthy.api.flow
 
-import com.sympauthy.api.flow.resource.SimpleFlowResource
 import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.flow.manager.InteractiveFlowBackManager
 import com.sympauthy.business.flow.model.InteractiveFlow

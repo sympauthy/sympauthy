@@ -14,7 +14,7 @@ import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.interactiveFlowSessionExpiredExceptionOf
 import com.sympauthy.business.flow.model.status
-import com.sympauthy.data.model.flow.InteractiveFlowSessionEntity
+import com.sympauthy.data.flow.InteractiveFlowSessionEntity
 import com.sympauthy.platform.telemetry.SpanReference
 import jakarta.inject.Singleton
 import java.net.URI

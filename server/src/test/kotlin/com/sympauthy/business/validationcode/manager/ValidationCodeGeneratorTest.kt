@@ -5,9 +5,9 @@ import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.validationcode.mapper.ValidationCodeMapper
 import com.sympauthy.business.validationcode.model.ValidationCode
 import com.sympauthy.business.validationcode.model.ValidationCodeMedia
-import com.sympauthy.config.model.AdvancedConfig
-import com.sympauthy.data.model.ValidationCodeEntity
-import com.sympauthy.data.repository.ValidationCodeRepository
+import com.sympauthy.config.advanced.AdvancedConfig
+import com.sympauthy.data.validationcode.ValidationCodeEntity
+import com.sympauthy.data.validationcode.ValidationCodeRepository
 import com.sympauthy.platform.random.RandomGenerator
 import io.mockk.coEvery
 import io.mockk.coVerify

@@ -2,8 +2,8 @@ package com.sympauthy.business.provider.mapper
 
 import com.sympauthy.business.provider.model.ProviderUserInfo
 import com.sympauthy.business.provider.model.RawProviderClaims
-import com.sympauthy.data.model.ProviderUserInfoEntity
-import com.sympauthy.data.model.ProviderUserInfoEntityId
+import com.sympauthy.data.provider.ProviderUserInfoEntity
+import com.sympauthy.data.provider.ProviderUserInfoEntityId
 import jakarta.inject.Singleton
 import java.time.LocalDateTime
 import java.util.*

@@ -3,9 +3,9 @@ package com.sympauthy.business.branding.manager
 import com.sympauthy.business.branding.model.BrandColor
 import com.sympauthy.business.branding.model.BrandColorValue
 import com.sympauthy.business.branding.model.BrandTypeStyle
-import com.sympauthy.config.model.EnabledUIConfig
-import com.sympauthy.config.model.ThemeConfig
-import com.sympauthy.config.model.UIConfig
+import com.sympauthy.config.ui.EnabledUIConfig
+import com.sympauthy.config.ui.ThemeConfig
+import com.sympauthy.config.ui.UIConfig
 import io.micronaut.core.io.ResourceResolver
 import io.micronaut.core.type.Argument
 import io.micronaut.json.tree.JsonNode

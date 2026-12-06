@@ -9,7 +9,7 @@ import com.sympauthy.business.validationcode.mapper.ValidationCodeMapper
 import com.sympauthy.business.validationcode.model.ValidationCode
 import com.sympauthy.business.validationcode.model.ValidationCodeMedia
 import com.sympauthy.business.validationcode.model.ValidationCodeReason
-import com.sympauthy.data.repository.ValidationCodeRepository
+import com.sympauthy.data.validationcode.ValidationCodeRepository
 import io.micronaut.transaction.annotation.Transactional
 import jakarta.inject.Inject
 import jakarta.inject.Singleton

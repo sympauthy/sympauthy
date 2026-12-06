@@ -11,6 +11,24 @@ One of the [code standards](general-code-standard.md). This one covers the compo
 `data` layer contributes: the entity and the repository. The shape of the table underneath them is
 [the database standard](database-standard.md).
 
+## Where a table goes
+
+**A table's entity, its repository and each dialect's implementation sit together, in a package of
+`data` named for the concept owning the table** — `data.user`, `data.lock`, [named as the general
+standard has it](general-code-standard.md#where-a-package-goes). A column added to a table touches
+all of them, so a reader opens one folder.
+
+**A table an interactive flow session's type or step owns sits in the package named for its
+owner** — `data.flow.step.confirm`, as `business.flow` names the step. The session's own table sits
+in `data.flow` itself, and a part several steps share in `data.flow.<part>`.
+
+**What wires a dialect is `platform.database`'s, not `data`'s**: the condition selecting it, its
+datasource factory, its migration support and the connection's monitoring, as [the general
+standard](general-code-standard.md#where-a-package-goes) has it. A dialect's implementation of a
+repository is chosen by the annotation and the condition it carries, never by its package.
+
+**What more than one table shares sits at the root of `data`**, as `SessionScoped` does.
+
 ## The entity
 
 **An entity is a typed row that carries `@Serdeable` and names its table with
@@ -58,12 +76,7 @@ rule written here is one no reader of the `business` layer can see.
 `interactive_flow_session_step_confirm` is `InteractiveFlowSessionStepConfirmEntity` and
 `InteractiveFlowSessionStepConfirmRepository`, and each dialect's twin prefixes the dialect.
 
-**A table an interactive flow session's type or step owns sits in a package named for its owner,
-under each component.** `…step.confirm` is the subpackage in `data.model.flow`,
-`data.repository.flow` and each dialect's `repository.flow`, as `business.flow` names the step; the
-session's own table sits in `flow` itself, and a part several steps share in `flow.<part>`.
-
-**A repository has an empty implementation in every dialect package.** Each extends the shared
+**A repository has an empty implementation per dialect, beside it.** Each extends the shared
 interface and carries the dialect annotation and the condition that selects it from the configured
 datasource.
 

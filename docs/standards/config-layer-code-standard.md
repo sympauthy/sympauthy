@@ -21,6 +21,19 @@ with a YAML file, so every mistake in it is made by an operator who cannot read 
 | factory | creates the context, calls the other two, assembles | do any of their work |
 | model | the validated result other code injects | be constructible from an invalid one |
 
+**A domain's artifacts sit together, in a package of `config` named for the domain** —
+`config.claim`, `config.urls` — [as `business` names the concept, or for what it holds where
+`business` has none](general-code-standard.md#where-a-package-goes). A setting is changed in all
+five, in the order the table gives them, so a reader adding a key opens one folder.
+
+**A domain's package holds every section of the file that configures its concept** — the claims and
+the claim templates in `config.claim`; the scopes, their templates and the rules granting them in
+`config.scope`. Name it for the concept its model describes, not for the key a section sits under.
+
+**What more than one domain uses sits at the root of `config`** — the parser, the readiness, the
+declared keys, a check several validators run such as `validatePositiveDuration`. The exceptions
+keep `config.exception`.
+
 **A property prefix is written in kebab-case.** Micronaut hyphenates whatever a properties class
 declares, so `rules.act_as` is published as `rules.act-as`, and a file written the way the constant
 reads leaves the fields unbound. A key at a fixed path under it is then missing and reported, and
@@ -32,8 +45,8 @@ like a boolean, a number or a duration. The parser converts it, and names the ke
 **A nullable property of a properties interface is annotated `@get:Nullable`.** The interface's
 implementation is generated, and the generator does not read Kotlin's `?` there: a key the YAML
 leaves out fails the bean instead of reaching the parser as null, so the server never starts and no
-key is named. `NullableGetterTest` holds every interface in the package to it; a properties class
-bound through its setters needs nothing.
+key is named. `NullableGetterTest` holds every annotated properties interface to it, whichever
+domain's package it sits in; a properties class bound through its setters needs nothing.
 
 **A value that cannot apply where it was written is refused, not ignored.** The validator records an
 error naming the key, so a setting that will not take effect is never accepted in silence. It is

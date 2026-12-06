@@ -18,10 +18,10 @@ import com.sympauthy.business.client.model.GrantType
 import com.sympauthy.business.grant.model.Grant
 import com.sympauthy.business.jwt.manager.JwtManager
 import com.sympauthy.business.token.mapper.EncodedAuthenticationTokenMapper
-import com.sympauthy.config.model.EnabledAuthConfig
-import com.sympauthy.config.model.TokenConfig
-import com.sympauthy.data.model.AuthenticationTokenEntity
-import com.sympauthy.data.repository.AuthenticationTokenRepository
+import com.sympauthy.config.auth.EnabledAuthConfig
+import com.sympauthy.config.auth.TokenConfig
+import com.sympauthy.data.token.AuthenticationTokenEntity
+import com.sympauthy.data.token.AuthenticationTokenRepository
 import com.sympauthy.platform.telemetry.CustomSpanTracer
 import io.mockk.CapturingSlot
 import io.mockk.coEvery

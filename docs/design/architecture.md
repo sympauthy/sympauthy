@@ -13,28 +13,28 @@ them. A request flows down through the three and back:
    /api/openid         │             │              │               │              │
         ▼              ▼             ▼              ▼               ▼              ▼
   ┌───────────────────────────────────────────────────────────────────────────────────────┐
-  │ api        protocol/  application/  flow/  operator/     + errorhandler/  filter/     │
+  │ api        oauth2/  openid/  client/  user/  flow/  admin/      + error/  exception/  │
   ├───────────────────────────────────────────────────────────────────────────────────────┤   c  s  p
   │ business   scope/  grant/  token/  flow/  user/  …   each: manager/ model/ mapper/    │   o  e  l
   ├───────────────────────────────────────────────────────────────────────────────────────┤   n  c  a
-  │ data       repository/  model/            postgresql/ + h2/                           │   f  u  t
+  │ data       user/  grant/  token/  flow/  lock/  …   each: entity, repository          │   f  u  t
   └───────────────────────────────────────────────────────────────────────────────────────┘   i  r  f
                                     │  R2DBC, non-blocking                                    g  e  o
                                     ▼                                                               r
                           PostgreSQL   or   H2                                                      m
 ```
 
-- **`api`** — the HTTP boundary, laid out by the audience each [surface](#surfaces) answers:
-  `protocol/` for the relying parties, `application/` for the applications a deployment serves,
-  `flow/` for the interactive flow and the pages it is served from, and `operator/` for the back
-  office and the console driving it. A surface's package holds its Micronaut controllers, with
-  `suspend` handlers, at its root, and below them the DTOs that are its public contract and the
-  mappers turning a business model into one. What every surface shares stays at the root of `api`:
-  the CORS filters and the one reading where a request came from, the translation of a failure into
-  a status and a body, and a resource or a mapper more than one surface uses. What a class here
-  looks like is [the `api` layer
-  standard](../standards/api-layer-code-standard.md); what it serializes to is [the API
-  standard](../standards/api-standard.md).
+- **`api`** — the HTTP boundary, with a package per [surface](#surfaces) at its root: `oauth2/`
+  and `openid/` for the relying parties, `client/` and `user/` for the applications a deployment
+  serves, `flow/` for the interactive flow and the pages it is served from, and `admin/` for the
+  back office and the console it serves. A surface's package holds its Micronaut controllers, with
+  `suspend` handlers, beside the DTOs that are its public contract and the mappers turning a
+  business model into one; a surface whose routes are about the concepts of `business` gives each
+  concept a package of its own, named as `business` names it. What every surface shares stays at the
+  root of `api`: the translation of a failure into a status and a body, and a resource or a mapper
+  more than one surface uses; the filters every request passes are `platform`'s. What a
+  class here looks like is [the `api` layer standard](../standards/api-layer-code-standard.md); what
+  it serializes to is [the API standard](../standards/api-standard.md).
 - **`business`** — the logic, laid out by concept. A concept's package holds `manager/` for the
   use cases, `model/` for the domain types managers exchange, and `mapper/` for the mappers that
   turn an entity into one; what more than one concept shares sits at the root, in the package of
@@ -45,16 +45,18 @@ them. A request flows down through the three and back:
   `business` layer standard](../standards/business-layer-code-standard.md).
 - **`data`** — persistence against **PostgreSQL or H2** over [Micronaut Data
   R2DBC](https://micronaut-projects.github.io/micronaut-data/latest/guide/#r2dbc), whose
-  non-blocking driver is what lets a repository be `suspend`. See [the `data` layer
-  standard](../standards/data-layer-code-standard.md) and [the database
-  standard](../standards/database-standard.md).
+  non-blocking driver is what lets a repository be `suspend`. A table's entity, its repository and
+  each dialect's implementation sit together, in a package named for the concept owning the table;
+  the dialect's condition and datasource, the migrations' runner and the connection's monitoring are
+  `platform/database/`'s. See [the `data` layer standard](../standards/data-layer-code-standard.md)
+  and [the database standard](../standards/database-standard.md).
 
 **`config`** turns the deployment's YAML into validated, typed models before anything can use it,
-and **`security`** turns a credential into an `Authentication` the controllers can be gated on.
-**`platform`** holds the mechanisms every layer rests on and no audience sees, as [a mechanism no
-audience sees](#a-mechanism-no-audience-sees) describes. All three are drawn across the layers
-because all of them are consumed by every one: [the `config` layer
-standard](../standards/config-layer-code-standard.md) and [security](security.md).
+each configuration domain in a package of its own, and **`security`** turns a credential into an
+`Authentication` the controllers can be gated on. **`platform`** holds the mechanisms every layer
+rests on and no audience sees, as [a mechanism no audience sees](#a-mechanism-no-audience-sees)
+describes. All three are drawn across the layers because all of them are consumed by every one: [the
+`config` layer standard](../standards/config-layer-code-standard.md) and [security](security.md).
 
 ## Surfaces
 
@@ -174,7 +176,8 @@ show what the test looks like.
 **A package owning no layer's model is a subject when it knows authentication, and `platform` when
 it does not.** The test is read off the package itself, so it settles where a package goes before a
 second caller exists to show which layer would have used it. `platform` imports nothing that knows
-authentication, and every other package may import it.
+authentication but what the CORS filters and the filter reading where a request came from read, and
+every other package may import it.
 
 **`platform` names a product concept as a value, never by import.** The jobs it leases, the rows
 it locks and the dependencies it watches are each listed by name or identifier, in a sealed type a
@@ -226,31 +229,33 @@ sympauthy/
 ├── server/
 │   ├── src/main/kotlin/com/sympauthy/
 │   │   ├── api/
-│   │   │   ├── protocol/       oauth2/ openid/ — the relying parties
-│   │   │   ├── application/    client/ user/ — the applications a deployment serves
+│   │   │   ├── oauth2/         the relying parties: the protocol's endpoints
+│   │   │   ├── openid/         the relying parties: OpenID Connect, with its discovery/
+│   │   │   ├── openapi/        the OpenAPI document and the Swagger UI
+│   │   │   ├── client/         the applications a deployment serves: a client's own routes
+│   │   │   ├── user/           the applications a deployment serves: a person's token
 │   │   │   ├── flow/           the interactive flow's routes, and the pages it is served from
-│   │   │   ├── operator/       admin/ console/ — the back office and what drives it
-│   │   │   ├── resource/       the DTOs more than one surface shares
+│   │   │   ├── admin/          the back office, with the console it serves
+│   │   │   ├── branding/       the brand, answered outside every surface
+│   │   │   ├── version/        the server's version, answered outside every surface
 │   │   │   ├── mapper/         business model → a resource more than one surface shares
-│   │   │   ├── filter/         CORS, and where a request came from
-│   │   │   ├── errorhandler/   exception → status and localized body
+│   │   │   ├── error/          exception → status and localized body, with its resources
 │   │   │   └── exception/      the HTTP and OAuth2 exceptions
 │   │   ├── business/
 │   │   │   ├── <concept>/      manager/ model/ mapper/ exception/ — scope/ flow/ token/ …
+│   │   │   │                   a step or a type of the flow keeps its classes together
 │   │   │   ├── model/          the domain types more than one concept shares
 │   │   │   └── exception/      BusinessException and its factories
 │   │   ├── data/
-│   │   │   ├── model/          R2DBC entities
-│   │   │   ├── repository/     the repository interfaces
-│   │   │   ├── postgresql/     dialect implementations and conditions
-│   │   │   └── h2/
-│   │   ├── config/             properties/ parsing/ validation/ factory/ model/
+│   │   │   └── <concept>/      a table's entity, its repository and each dialect's implementation
+│   │   ├── config/
+│   │   │   └── <domain>/       a domain's properties, parser, validator, factory and model
 │   │   ├── security/           the authentications and the token validator
 │   │   ├── client/             outbound HTTP, one package per protocol
 │   │   ├── exception/          LocalizedException and its mapper
 │   │   ├── expression/         manager/ model/ exception/ — the rule language
 │   │   ├── mail/               manager/ model/ mapper/ — the mails a manager sends
-│   │   ├── platform/           lock/ queue/ health/ server/ … — what no audience sees
+│   │   ├── platform/           lock/ queue/ database/ cors/ telemetry/ … — what no audience sees
 │   │   ├── cron/               every scheduled job
 │   │   └── Application.kt
 │   └── src/main/resources/
@@ -281,7 +286,7 @@ the rule that decides them.
 **Whether a surface may ever be split across processes.** Every surface is a route prefix in one
 deployable, and the admin console in particular is gated by scope rather than by being unreachable.
 A deployment wanting the back office on its own port or its own binary has no answer here.
-`api/operator/` is where such a split would start, and what it would cost the shared `business`
+`api/admin/` is where such a split would start, and what it would cost the shared `business`
 layer is unexamined.
 
 **What a second major version of a versioned surface looks like.** Each carries a version so that

@@ -3,8 +3,8 @@ package com.sympauthy.business.jwt.manager
 import com.sympauthy.business.jwt.exception.InvalidJwtException
 import com.sympauthy.business.jwt.model.JwtAlgorithm
 import com.sympauthy.business.key.manager.CryptoKeysManager
-import com.sympauthy.config.model.EnabledAdvancedConfig
-import com.sympauthy.config.model.EnabledAuthConfig
+import com.sympauthy.config.advanced.EnabledAdvancedConfig
+import com.sympauthy.config.auth.EnabledAuthConfig
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every

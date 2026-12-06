@@ -5,7 +5,7 @@ import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.validationcode.model.ValidationCode
 import com.sympauthy.business.validationcode.model.ValidationCodeMedia
 import com.sympauthy.business.validationcode.model.ValidationCodeReason
-import com.sympauthy.data.model.ValidationCodeEntity
+import com.sympauthy.data.validationcode.ValidationCodeEntity
 import jakarta.inject.Singleton
 
 /**

@@ -11,8 +11,9 @@ import com.sympauthy.business.scope.granting.model.ScopeGrantingRule
 import com.sympauthy.business.scope.granting.model.ScopeGrantingRuleBehavior.DECLINE
 import com.sympauthy.business.scope.granting.model.ScopeGrantingRuleBehavior.GRANT
 import com.sympauthy.business.scope.model.EnabledScope
-import com.sympauthy.config.model.ScopeGrantingRulesConfig
-import com.sympauthy.config.model.orThrow
+import com.sympauthy.config.client.orThrow
+import com.sympauthy.config.scope.ScopeGrantingRulesConfig
+import com.sympauthy.config.scope.orThrow
 import com.sympauthy.expression.exception.InvalidRuleExpressionException
 import jakarta.inject.Inject
 import kotlinx.coroutines.flow.Flow

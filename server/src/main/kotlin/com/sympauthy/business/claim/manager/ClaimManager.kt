@@ -2,9 +2,10 @@ package com.sympauthy.business.claim.manager
 
 import com.sympauthy.business.claim.model.Claim
 import com.sympauthy.business.claim.model.EnabledClaim
-import com.sympauthy.config.model.AuthConfig
-import com.sympauthy.config.model.ClaimsConfig
-import com.sympauthy.config.model.orThrow
+import com.sympauthy.config.auth.AuthConfig
+import com.sympauthy.config.auth.orThrow
+import com.sympauthy.config.claim.ClaimsConfig
+import com.sympauthy.config.claim.orThrow
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 

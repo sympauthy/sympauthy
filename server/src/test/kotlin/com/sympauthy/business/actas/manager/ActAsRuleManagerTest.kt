@@ -5,7 +5,7 @@ import com.sympauthy.business.actas.model.ActAsRuleBehavior
 import com.sympauthy.business.actas.model.ActAsRuleBehavior.ALLOW
 import com.sympauthy.business.actas.model.ActAsRuleBehavior.DENY
 import com.sympauthy.business.client.model.Client
-import com.sympauthy.config.model.EnabledActAsRulesConfig
+import com.sympauthy.config.actas.EnabledActAsRulesConfig
 import io.mockk.junit5.MockKExtension
 import io.mockk.mockk
 import kotlinx.coroutines.flow.flowOf

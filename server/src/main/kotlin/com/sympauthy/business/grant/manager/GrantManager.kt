@@ -7,7 +7,7 @@ import com.sympauthy.business.client.model.Client
 import com.sympauthy.business.client.model.GrantType
 import com.sympauthy.business.flow.model.InteractiveFlowSession
 import com.sympauthy.business.flow.model.interactiveFlowSessionConcurrentModificationExceptionOf
-import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionTypeOAuth2Authorize
+import com.sympauthy.business.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.grant.mapper.GrantMapper
 import com.sympauthy.business.grant.model.Grant
 import com.sympauthy.business.grant.model.GrantOpenedForResult
@@ -19,11 +19,11 @@ import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.INVALID_GRANT
 import com.sympauthy.business.token.model.AuthenticationToken
 import com.sympauthy.business.user.manager.UserManager
 import com.sympauthy.business.user.model.User
-import com.sympauthy.config.model.AuthConfig
-import com.sympauthy.config.model.orThrow
-import com.sympauthy.data.model.GrantEntity
-import com.sympauthy.data.repository.GrantRepository
-import com.sympauthy.data.repository.findMatching
+import com.sympauthy.config.auth.AuthConfig
+import com.sympauthy.config.auth.orThrow
+import com.sympauthy.data.grant.GrantEntity
+import com.sympauthy.data.grant.GrantRepository
+import com.sympauthy.data.grant.findMatching
 import com.sympauthy.platform.lock.LockKey
 import com.sympauthy.platform.lock.LockManager
 import com.sympauthy.platform.telemetry.SpanReference

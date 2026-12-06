@@ -2,7 +2,7 @@ package com.sympauthy.business.user.mapper
 
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.user.model.UserStatus
-import com.sympauthy.data.model.UserEntity
+import com.sympauthy.data.user.UserEntity
 import io.micronaut.http.HttpStatus.INTERNAL_SERVER_ERROR
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test

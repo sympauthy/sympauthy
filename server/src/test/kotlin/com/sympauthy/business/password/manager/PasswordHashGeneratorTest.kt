@@ -1,8 +1,8 @@
 package com.sympauthy.business.password.manager
 
 import com.sympauthy.business.password.model.normalizedPasswordOf
-import com.sympauthy.config.model.EnabledAdvancedConfig
-import com.sympauthy.config.model.HashConfig
+import com.sympauthy.config.advanced.EnabledAdvancedConfig
+import com.sympauthy.config.advanced.HashConfig
 import com.sympauthy.platform.telemetry.AuthenticationMetrics
 import com.sympauthy.platform.telemetry.CustomSpanTracer
 import io.mockk.every

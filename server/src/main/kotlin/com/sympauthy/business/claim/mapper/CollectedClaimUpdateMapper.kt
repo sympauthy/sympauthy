@@ -2,7 +2,7 @@ package com.sympauthy.business.claim.mapper
 
 import com.sympauthy.business.claim.model.CollectedClaimUpdate
 import com.sympauthy.business.claim.model.EnabledClaim
-import com.sympauthy.data.model.CollectedClaimEntity
+import com.sympauthy.data.claim.CollectedClaimEntity
 import jakarta.inject.Singleton
 import java.time.LocalDateTime
 import java.util.*

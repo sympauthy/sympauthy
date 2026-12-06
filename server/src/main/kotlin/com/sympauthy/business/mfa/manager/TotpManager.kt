@@ -6,8 +6,8 @@ import com.sympauthy.business.mfa.mapper.TotpEnrollmentMapper
 import com.sympauthy.business.mfa.model.MfaMethodType
 import com.sympauthy.business.mfa.model.TotpEnrollment
 import com.sympauthy.business.user.model.User
-import com.sympauthy.data.model.TotpEnrollmentEntity
-import com.sympauthy.data.repository.TotpEnrollmentRepository
+import com.sympauthy.data.mfa.TotpEnrollmentEntity
+import com.sympauthy.data.mfa.TotpEnrollmentRepository
 import com.sympauthy.platform.lock.LockKey
 import com.sympauthy.platform.lock.LockManager
 import com.sympauthy.platform.random.RandomGenerator

@@ -6,7 +6,7 @@ import com.sympauthy.business.claim.model.ClaimDataType.EMAIL
 import com.sympauthy.business.claim.model.ClaimPublicationPlace
 import com.sympauthy.business.claim.model.CollectedClaimUpdate
 import com.sympauthy.business.claim.model.PersonalClaim
-import com.sympauthy.data.model.CollectedClaimEntity
+import com.sympauthy.data.claim.CollectedClaimEntity
 import io.micronaut.serde.ObjectMapper
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull

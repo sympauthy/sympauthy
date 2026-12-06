@@ -6,11 +6,12 @@ import com.sympauthy.business.password.model.NormalizedPassword
 import com.sympauthy.business.password.model.PasswordNormalization
 import com.sympauthy.business.password.model.PasswordRule
 import com.sympauthy.business.user.model.User
-import com.sympauthy.config.model.AdvancedConfig
-import com.sympauthy.config.model.AuthConfig
-import com.sympauthy.config.model.orThrow
-import com.sympauthy.data.model.PasswordEntity
-import com.sympauthy.data.repository.PasswordRepository
+import com.sympauthy.config.advanced.AdvancedConfig
+import com.sympauthy.config.advanced.orThrow
+import com.sympauthy.config.auth.AuthConfig
+import com.sympauthy.config.auth.orThrow
+import com.sympauthy.data.password.PasswordEntity
+import com.sympauthy.data.password.PasswordRepository
 import com.sympauthy.platform.lock.LockKey
 import com.sympauthy.platform.lock.LockManager
 import com.sympauthy.platform.random.RandomGenerator

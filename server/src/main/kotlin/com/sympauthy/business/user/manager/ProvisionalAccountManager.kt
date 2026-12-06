@@ -6,13 +6,13 @@ import com.sympauthy.business.claim.model.Claim
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.data.model.UserEntity
-import com.sympauthy.data.repository.CollectedClaimRepository
-import com.sympauthy.data.repository.PasswordRepository
-import com.sympauthy.data.repository.ProviderUserInfoRepository
-import com.sympauthy.data.repository.TotpEnrollmentRepository
-import com.sympauthy.data.repository.UserRepository
-import com.sympauthy.data.repository.ValidationCodeRepository
+import com.sympauthy.data.claim.CollectedClaimRepository
+import com.sympauthy.data.mfa.TotpEnrollmentRepository
+import com.sympauthy.data.password.PasswordRepository
+import com.sympauthy.data.provider.ProviderUserInfoRepository
+import com.sympauthy.data.user.UserEntity
+import com.sympauthy.data.user.UserRepository
+import com.sympauthy.data.validationcode.ValidationCodeRepository
 import com.sympauthy.platform.lock.LeasedJob.CLEAN_ABANDONED_ACCOUNTS
 import com.sympauthy.platform.lock.LockKey
 import com.sympauthy.platform.lock.LockManager
@@ -28,7 +28,7 @@ import java.util.*
  * and the moment one no session will ever finish is removed.
  *
  * A sign-up spans many requests, so its rows are written against the session that created them and are
- * invisible to every reader that could hand them out (see [com.sympauthy.data.model.SessionScoped]).
+ * invisible to every reader that could hand them out (see [com.sympauthy.data.SessionScoped]).
  * [promote] is the one write that ends that: it re-checks the uniqueness the sign-up could only check
  * against committed rows, then clears the session id across every table the account owns. [discard] and
  * [deleteAbandoned] are the other endings, and between them a sign-up is all-or-nothing.
@@ -170,7 +170,7 @@ open class ProvisionalAccountManager(
      * `docs/design/provisional-user.md`'s.
      *
      * The account's own rows go first, every one of them rather than only the provisional ones: the account
-     * is going, so anything hanging off it is going too. By the [com.sympauthy.data.model.SessionScoped]
+     * is going, so anything hanging off it is going too. By the [com.sympauthy.data.SessionScoped]
      * invariant those are the same set — a provisional account owns no committed row — which is why every
      * one of the five statements can carry the session id and still delete what the account holds.
      *

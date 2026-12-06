@@ -7,8 +7,9 @@ import com.sympauthy.business.actas.model.ActAsRuleBehavior.DENY
 import com.sympauthy.business.claim.model.CollectedClaim
 import com.sympauthy.business.client.model.Client
 import com.sympauthy.business.exception.internalBusinessExceptionOf
-import com.sympauthy.config.model.ActAsRulesConfig
-import com.sympauthy.config.model.orThrow
+import com.sympauthy.config.actas.ActAsRulesConfig
+import com.sympauthy.config.actas.orThrow
+import com.sympauthy.config.client.orThrow
 import com.sympauthy.expression.exception.InvalidRuleExpressionException
 import jakarta.inject.Inject
 import jakarta.inject.Singleton

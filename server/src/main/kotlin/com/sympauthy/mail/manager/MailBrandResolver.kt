@@ -1,6 +1,6 @@
 package com.sympauthy.mail.manager
 
-import com.sympauthy.api.BrandingController.Companion.BRANDING_ENDPOINT
+import com.sympauthy.api.branding.BrandingController.Companion.BRANDING_ENDPOINT
 import com.sympauthy.business.branding.manager.BrandManager
 import com.sympauthy.business.branding.manager.BrandTokenResolver
 import com.sympauthy.business.branding.model.BrandColorValue
@@ -9,10 +9,10 @@ import com.sympauthy.business.branding.model.BrandImageName.LOGO
 import com.sympauthy.business.branding.model.BrandImageName.LOGO_DARK
 import com.sympauthy.business.branding.model.BrandImageType
 import com.sympauthy.business.branding.model.DarkMode
-import com.sympauthy.config.model.EnabledUrlsConfig
-import com.sympauthy.config.model.UrlsConfig
-import com.sympauthy.config.model.buildUponRoot
-import com.sympauthy.config.model.getOrNull
+import com.sympauthy.config.urls.EnabledUrlsConfig
+import com.sympauthy.config.urls.UrlsConfig
+import com.sympauthy.config.urls.buildUponRoot
+import com.sympauthy.config.urls.getOrNull
 import com.sympauthy.platform.util.wireName
 import jakarta.inject.Inject
 import jakarta.inject.Singleton

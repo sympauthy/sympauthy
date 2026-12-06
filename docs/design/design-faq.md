@@ -3749,46 +3749,128 @@ value and named there.
 
 ### Is the code sliced by feature, or by layer and then by concept?
 
-**Decision:** By layer, then by concept inside each layer: `api` by the audience each surface
-answers, `business` by concept and then by role — `business.scope.manager`, `business.scope.model`
-— and `data` by component.
+**Decision:** By layer, then by concept inside each layer, named in every layer as `business` names
+it: `business.claim`, `config.claim`, `data.claim`, `api.admin.claim`. `api` is laid out by surface
+first, and a surface whose routes are about the concepts of `business` then by concept. A concept of
+`business` holds a package per role — `business.scope.manager`, `business.scope.model` — and every
+other concept's package, a step or a type of the flow and a surface without concepts keep their
+classes together.
 
 **Options considered:**
 
 - **A package per feature**, holding its controllers, managers and entities together.
-- **Grouping `business` by the audience that calls it**, as `api` is.
+- **The concept at the top of the tree, with the layers under it** — `claim.api`, `claim.business`,
+  `claim.data`.
+- **Grouping `business` by the audience that calls it.**
 - **`business` by role, then by concept** — `business.manager.scope`, `business.model.scope`.
+- **`config` and `data` by role** — `config.properties`, `data.model`, `data.repository` — the
+  layout they had.
+- **Role packages inside a concept's package of `config`, `data` or `api`, or of a step of the
+  flow.**
+- **Every concept of `business` keeping its classes together**, as a step of the flow does.
+- **A package per concept on a protocol surface too.**
+- **A configuration domain's package named after its key** — `config.claims`.
 - **By layer, then by concept.**
 
 **Rationale:**
 
 A feature slice would spread the admin surface over a dozen packages, and the parts most likely to
 change — the flow engine and token issuance — would cut across slices exactly as they cut across
-packages today. Grouping `business` by audience fails on its first manager: `ConsentManager` is
-called from the admin surface, the client surface, the token refresh and the authorization flow,
-and [the split stops at `api`](architecture.md#the-split-stops-at-api) because a second copy of the
-domain would drift.
+packages today. The concept at the top of the tree fails the same way, and also spreads each
+surface and its gate over a package per concept, which [one tree per
+surface](../standards/general-code-standard.md#where-a-package-goes) exists to keep in one place;
+with the layer no longer the first segment of an import, the dependency rules would need a test
+before a reader could trust them. Grouping `business` by audience fails on its first manager:
+`ConsentManager` is called from the admin surface, the client surface, the token refresh and the
+authorization flow, and [the split stops at `api`](architecture.md#the-split-stops-at-api) because a
+second copy of the domain would drift.
 
-Inside `business`, the concept comes before the role because a change to a concept touches its
-manager, its model and its mapper together, and so does a reader following one: the role first
-scattered them over three trees, with every mapper flat in one package. It is also how a subject
-was already laid out, so `business.scope` reads as `mail` does.
+Inside each layer, the concept comes before the role because a change to a concept touches its
+classes of every role together, and so does a reader following one: a setting changes a domain's
+properties, parser, validator, factory and model, a column a table's entity, repository and each
+dialect's implementation. The role first scattered them over up to five trees, and a table a step
+owned repeated the step's package under each of four, one class to a folder. A class's suffix
+already names its role, so inside a concept's package of `config`, `data` or `api`, or a step of the
+flow, a package per role would hold one or two classes and part them from what they work with — the
+cost [`platform` dropped](#is-a-package-of-platform-laid-out-as-a-concept-of-business) for the same
+reason.
 
-### Do the audiences of `api` sit under `api`, or at the top of the tree?
+A concept of `business` keeps its role packages because [`config` may import its `model`
+package](../standards/general-code-standard.md#dependency-rules) and nothing else of it, and that
+rule is read off the package: without it, `config` importing a manager would look like an import of
+a model. No step or type of the flow is read by `config` or `expression`, so none needs one. A
+protocol surface's routes are the endpoints its specification names, each reaching several
+concepts, so a package per concept would put each endpoint in one of them by a guess a reader has to
+repeat. A domain's package named after its key would sit beside `business.claim` under another name,
+and a reader would translate between the two.
 
-**Decision:** Under `api`.
+### Where do the OpenAPI document and Swagger UI go?
+
+**Decision:** In a package of their own, `api.openapi`, while the admin console's controller joins
+`api.admin`. The definition of the document stays at the root of `api`.
 
 **Options considered:**
 
-- **A top-level package per audience**, beside `business`.
-- **Under `api`.**
+- **Beside the admin console** — the layout they had, as `api.operator.console`.
+- **In a package of their own.**
 
 **Rationale:**
 
-At the top of the tree, every standard scoped to `api/**` would list a path per audience, the rule
-that the HTTP boundary never imports `data` would be stated once per audience, and the top level
-would mix the edge with the domain. Under `api` the layer rule stays one rule, and the audiences
-are still the first thing `api` shows.
+The OpenAPI document describes every surface to whoever integrates against it, as the discovery
+document describes the protocol's, and Swagger UI is that document rendered; an operator reads them
+no more than a client's developer does. The admin console is the admin surface's own client, so a
+reader changing what an operator sees opens one package for both. The definition of the document
+declares the security schemes every surface's routes reference, so it is shared by every surface and
+stays where [the `api` layer standard](../standards/api-layer-code-standard.md#where-a-class-goes)
+puts what they share.
+
+### Are the surfaces of `api` grouped by audience, and do they sit under `api`?
+
+**Decision:** Neither grouped nor lifted: each surface has a package at the root of `api`, named for
+the surface — `api.oauth2`, `api.client`, `api.flow`, `api.admin`.
+
+**Options considered:**
+
+- **A package per audience grouping its surfaces** — `api.protocol`, `api.application`,
+  `api.operator` — the layout they had.
+- **A top-level package per surface or per audience**, beside `business`.
+- **A package per surface at the root of `api`.**
+
+**Rationale:**
+
+A surface is what a route is gated by, what [a standard](../standards/collection-standard.md) is
+scoped to and what a reader opens, and its name already says who calls it. A package per audience
+held one to three surfaces, added a segment to every import and a level to every path, and told the
+reader nothing the [table of surfaces](architecture.md#surfaces) does not; `admin` was the
+operator's alone, and `flow` sat outside every group. At the top of the tree, every standard scoped
+to `api/**` would list a path per surface, the rule that the HTTP boundary never imports `data`
+would be stated once per surface, and the top level would mix the edge with the domain. Under `api`
+the layer rule stays one rule, and the surfaces are the first thing `api` shows.
+
+### Does a layer keep the filters and the database wiring it rests on, or does `platform`?
+
+**Decision:** `platform`. `api` keeps the routes, resources and mappers of its surfaces, and `data`
+the entities, the repositories and what they use. The CORS filters are `platform.cors`, the filter
+reading where a request came from is `platform.telemetry`, and the dialect's condition and
+datasource, the migrations' runner and the connection's monitoring are `platform.database`.
+
+**Options considered:**
+
+- **Each in the layer it serves** — `api.filter`, `data.postgresql`, `data.h2` and `data.migration`,
+  the layout they had.
+- **In `platform`.**
+
+**Rationale:**
+
+A filter answers before a route is chosen, and a datasource, a migration and a monitored connection
+exist before any repository runs. None of them is about a surface's routes or a table's rows, and
+no audience sees one, which is the test [a mechanism no audience
+sees](architecture.md#a-mechanism-no-audience-sees) applies. Left in the layer, they sat beside the
+classes a reader opens to change a route or a column, and a reader looking for how the server
+connects or what every request passes had a layer to search rather than a package to open. What it
+costs is a written exception: the CORS filters read the surface prefixes of `api` and the
+configured flows' model, and the filter observing a request calls `SecurityContextUtil`, so [the
+dependency rules](../standards/general-code-standard.md#dependency-rules) name both.
 
 ### Does `OAuth2Exception` move into `business`, to end the carve-out?
 

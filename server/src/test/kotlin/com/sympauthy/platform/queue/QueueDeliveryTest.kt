@@ -1,12 +1,12 @@
 package com.sympauthy.platform.queue
 
 import com.sympauthy.config.ConfigReadiness
-import com.sympauthy.config.model.QueueConfig
-import com.sympauthy.config.model.advancedConfigOf
-import com.sympauthy.config.model.shippedQueue
-import com.sympauthy.data.model.QueueItemEntity
-import com.sympauthy.data.model.QueueItemSummaryEntity
-import com.sympauthy.data.repository.QueueItemRepository
+import com.sympauthy.config.advanced.QueueConfig
+import com.sympauthy.config.advanced.advancedConfigOf
+import com.sympauthy.config.advanced.shippedQueue
+import com.sympauthy.data.queue.QueueItemEntity
+import com.sympauthy.data.queue.QueueItemRepository
+import com.sympauthy.data.queue.QueueItemSummaryEntity
 import com.sympauthy.platform.health.ConditionMonitor
 import com.sympauthy.platform.lock.JobLeaseManager
 import com.sympauthy.platform.server.BackgroundScope

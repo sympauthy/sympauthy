@@ -22,8 +22,8 @@ import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.user.mapper.UserMapper
 import com.sympauthy.business.user.model.User
 import com.sympauthy.business.user.model.UserStatus
-import com.sympauthy.data.repository.CollectedClaimRepository
-import com.sympauthy.data.repository.UserRepository
+import com.sympauthy.data.claim.CollectedClaimRepository
+import com.sympauthy.data.user.UserRepository
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import kotlinx.coroutines.flow.toList

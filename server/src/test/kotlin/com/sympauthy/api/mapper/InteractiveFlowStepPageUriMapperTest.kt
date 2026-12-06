@@ -17,12 +17,12 @@ import com.sympauthy.business.flow.model.InteractiveFlowStepPage
 import com.sympauthy.business.flow.model.InteractiveFlowType
 import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.model.ResetPasswordPages
-import com.sympauthy.business.flow.type.oauth2authorize.manager.OAuth2AuthorizeInteractiveFlowTypeManager
-import com.sympauthy.business.flow.type.oauth2authorize.model.InteractiveFlowSessionTypeOAuth2Authorize
+import com.sympauthy.business.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2Authorize
+import com.sympauthy.business.flow.type.oauth2authorize.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.oauth2.model.OAuth2ErrorCode.INVALID_SCOPE
 import com.sympauthy.business.validationcode.model.ValidationCodeMedia
-import com.sympauthy.config.model.EnabledUrlsConfig
-import com.sympauthy.config.model.UrlsConfig
+import com.sympauthy.config.urls.EnabledUrlsConfig
+import com.sympauthy.config.urls.UrlsConfig
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every

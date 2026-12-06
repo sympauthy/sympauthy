@@ -2,8 +2,8 @@ package com.sympauthy.api.util
 
 import com.sympauthy.api.exception.recoverableHttpExceptionOf
 import com.sympauthy.business.collection.model.PageParams
-import com.sympauthy.config.model.AdvancedConfig
-import com.sympauthy.config.model.orThrow
+import com.sympauthy.config.advanced.AdvancedConfig
+import com.sympauthy.config.advanced.orThrow
 import io.micronaut.http.HttpStatus.BAD_REQUEST
 import jakarta.inject.Inject
 import jakarta.inject.Singleton

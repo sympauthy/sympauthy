@@ -11,8 +11,8 @@ import com.sympauthy.business.collection.model.collectionFields
 import com.sympauthy.business.provider.manager.ProviderClaimsManager
 import com.sympauthy.business.provider.model.ProviderUserInfo
 import com.sympauthy.business.user.model.User
-import com.sympauthy.config.model.EnabledProvidersConfig
-import com.sympauthy.config.model.ProvidersConfig
+import com.sympauthy.config.provider.EnabledProvidersConfig
+import com.sympauthy.config.provider.ProvidersConfig
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.util.*
