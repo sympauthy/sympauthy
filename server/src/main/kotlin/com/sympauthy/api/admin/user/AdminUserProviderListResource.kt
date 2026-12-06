@@ -1,8 +1,8 @@
 package com.sympauthy.api.admin.user
 
-import com.sympauthy.api.util.PAGE_PROPERTY_DESCRIPTION
-import com.sympauthy.api.util.SIZE_PROPERTY_DESCRIPTION
-import com.sympauthy.api.util.TOTAL_PROPERTY_DESCRIPTION
+import com.sympauthy.api.PAGE_PROPERTY_DESCRIPTION
+import com.sympauthy.api.SIZE_PROPERTY_DESCRIPTION
+import com.sympauthy.api.TOTAL_PROPERTY_DESCRIPTION
 import io.micronaut.serde.annotation.Serdeable
 import io.swagger.v3.oas.annotations.media.Schema
 

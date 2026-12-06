@@ -17,12 +17,12 @@ import com.sympauthy.config.auth.orThrow
 import com.sympauthy.data.grant.GrantEntity
 import com.sympauthy.data.grant.GrantRepository
 import com.sympauthy.data.grant.findMatching
+import com.sympauthy.platform.isRowAlreadyThere
 import com.sympauthy.platform.lock.LockKey
 import com.sympauthy.platform.lock.LockManager
 import com.sympauthy.platform.telemetry.SpanReference
 import com.sympauthy.platform.telemetry.TokenMetrics
-import com.sympauthy.platform.util.isRowAlreadyThere
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 import io.micronaut.transaction.TransactionDefinition
 import io.micronaut.transaction.annotation.Transactional
 import jakarta.inject.Inject

@@ -7,8 +7,8 @@ import com.sympauthy.config.ConfigParser
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.ConfigTemplateResolver
 import com.sympauthy.config.exception.configExceptionOf
-import com.sympauthy.platform.util.enumValueOfWireNameOrNull
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.enumValueOfWireNameOrNull
+import com.sympauthy.platform.wireName
 import io.micronaut.http.uri.UriBuilder
 import jakarta.inject.Inject
 import jakarta.inject.Singleton

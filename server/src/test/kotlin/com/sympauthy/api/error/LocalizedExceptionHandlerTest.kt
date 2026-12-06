@@ -26,8 +26,8 @@ import com.sympauthy.business.token.WwwAuthenticateChallenge.InsufficientUserAut
 import com.sympauthy.business.token.WwwAuthenticateChallenge.InvalidToken
 import com.sympauthy.config.Config
 import com.sympauthy.config.invalidConfig
+import com.sympauthy.exception.LocalizedErrorMapper
 import com.sympauthy.exception.LocalizedException
-import com.sympauthy.exception.mapper.LocalizedErrorMapper
 import com.sympauthy.platform.health.Condition
 import com.sympauthy.platform.health.ConditionMonitor
 import com.sympauthy.platform.health.RefusedCallException

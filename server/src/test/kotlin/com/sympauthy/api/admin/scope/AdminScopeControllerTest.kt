@@ -1,11 +1,11 @@
 package com.sympauthy.api.admin.scope
 
+import com.sympauthy.api.DEFAULT_PAGE
+import com.sympauthy.api.TEST_DEFAULT_PAGE_SIZE
 import com.sympauthy.api.admin.AdminCollectionCapabilitiesResourceMapper
+import com.sympauthy.api.collectionRequest
+import com.sympauthy.api.defaultPaginationUtil
 import com.sympauthy.api.exception.LocalizedHttpException
-import com.sympauthy.api.util.DEFAULT_PAGE
-import com.sympauthy.api.util.TEST_DEFAULT_PAGE_SIZE
-import com.sympauthy.api.util.collectionRequest
-import com.sympauthy.api.util.defaultPaginationUtil
 import com.sympauthy.business.claim.EnabledClaim
 import com.sympauthy.business.collection.CollectionCapabilities
 import com.sympauthy.business.collection.CollectionCriteria

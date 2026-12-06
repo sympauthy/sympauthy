@@ -31,7 +31,7 @@ import com.sympauthy.config.auth.AuthConfig
 import com.sympauthy.config.auth.orThrow
 import com.sympauthy.data.flow.step.passwordreset.InteractiveFlowSessionStepPasswordResetEntity
 import com.sympauthy.data.flow.step.passwordreset.InteractiveFlowSessionStepPasswordResetRepository
-import com.sympauthy.platform.util.min
+import com.sympauthy.platform.min
 import io.micronaut.transaction.annotation.Transactional
 import jakarta.inject.Inject
 import jakarta.inject.Singleton

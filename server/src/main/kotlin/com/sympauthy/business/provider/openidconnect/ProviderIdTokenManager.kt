@@ -16,8 +16,8 @@ import com.sympauthy.business.provider.config.ProviderOpenIdConnectConfig
 import com.sympauthy.platform.health.Condition
 import com.sympauthy.platform.health.RefusedCallException
 import com.sympauthy.platform.health.RemoteCallMonitor
+import com.sympauthy.platform.remoteOutcome
 import com.sympauthy.platform.telemetry.LibraryHttpCallTracer
-import com.sympauthy.platform.util.remoteOutcome
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import kotlinx.coroutines.Dispatchers

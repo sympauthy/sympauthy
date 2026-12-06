@@ -7,8 +7,8 @@ import com.sympauthy.data.flow.InteractiveFlowSessionSecurityContextRepository
 import com.sympauthy.data.securitycontext.UserSecurityContextEntity
 import com.sympauthy.data.securitycontext.UserSecurityContextRepository
 import com.sympauthy.platform.health.ConditionMonitor
+import com.sympauthy.platform.isRowAlreadyThere
 import com.sympauthy.platform.log.loggerForClass
-import com.sympauthy.platform.util.isRowAlreadyThere
 import io.micronaut.transaction.annotation.Transactional
 import jakarta.inject.Inject
 import jakarta.inject.Singleton

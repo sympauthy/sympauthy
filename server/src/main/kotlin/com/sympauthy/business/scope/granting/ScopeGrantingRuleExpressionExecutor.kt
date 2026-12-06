@@ -3,15 +3,15 @@ package com.sympauthy.business.scope.granting
 import com.ezylang.evalex.config.ExpressionConfiguration
 import com.sympauthy.business.claim.CollectedClaim
 import com.sympauthy.business.client.Client
-import com.sympauthy.expression.manager.ScopeGrantingRuleExpressions
-import com.sympauthy.expression.manager.evaluateRuleExpression
+import com.sympauthy.expression.ScopeGrantingRuleExpressions
+import com.sympauthy.expression.evaluateRuleExpression
 import jakarta.inject.Singleton
 
 /**
  * Evaluates scope granting rule expressions against what a request actually carries.
  *
  * Whether an expression is usable at all is settled once, when the configuration is read, by
- * [com.sympauthy.expression.manager.ScopeGrantingRuleExpressions]. What is left here is the half that needs a
+ * [com.sympauthy.expression.ScopeGrantingRuleExpressions]. What is left here is the half that needs a
  * request behind it: binding the functions to this end-user's claims or this client, and running them.
  */
 @Singleton

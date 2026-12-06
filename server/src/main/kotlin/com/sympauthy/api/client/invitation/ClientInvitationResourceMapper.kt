@@ -1,7 +1,7 @@
 package com.sympauthy.api.client.invitation
 
 import com.sympauthy.business.invitation.Invitation
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 import jakarta.inject.Singleton
 
 @Singleton

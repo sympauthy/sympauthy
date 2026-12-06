@@ -1,7 +1,7 @@
 package com.sympauthy.api.flow
 
 import com.sympauthy.business.exception.BusinessException
-import com.sympauthy.exception.mapper.LocalizedErrorMapper
+import com.sympauthy.exception.LocalizedErrorMapper
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.net.URI

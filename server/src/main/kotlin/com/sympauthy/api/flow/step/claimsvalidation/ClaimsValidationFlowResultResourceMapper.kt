@@ -2,7 +2,7 @@ package com.sympauthy.api.flow.step.claimsvalidation
 
 import com.sympauthy.business.validationcode.ValidationCode
 import com.sympauthy.business.validationcode.ValidationCodeMedia
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 import jakarta.inject.Singleton
 import java.net.URI
 

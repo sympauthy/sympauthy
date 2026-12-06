@@ -1,6 +1,6 @@
 package com.sympauthy.business.collection
 
-import com.sympauthy.api.util.criteriaOf
+import com.sympauthy.api.criteriaOf
 import com.sympauthy.business.collection.CollectionFieldType.BOOLEAN
 import com.sympauthy.business.collection.CollectionFieldType.DATE
 import com.sympauthy.business.collection.CollectionFieldType.DATE_TIME

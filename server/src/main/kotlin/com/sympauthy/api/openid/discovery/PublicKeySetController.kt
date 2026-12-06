@@ -1,7 +1,7 @@
 package com.sympauthy.api.openid.discovery
 
+import com.sympauthy.api.TemporarilyUnavailableResponse
 import com.sympauthy.api.openid.discovery.PublicKeySetController.Companion.OPENID_JWKS_ENDPOINT
-import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.business.jwt.JwtManager
 import io.micronaut.http.MediaType.APPLICATION_JSON
 import io.micronaut.http.annotation.Controller

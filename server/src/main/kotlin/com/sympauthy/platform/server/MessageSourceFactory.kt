@@ -1,6 +1,6 @@
 package com.sympauthy.platform.server
 
-import com.sympauthy.platform.util.DEFAULT_LOCALE
+import com.sympauthy.platform.DEFAULT_LOCALE
 import io.micronaut.context.MessageSource
 import io.micronaut.context.annotation.Factory
 import io.micronaut.context.i18n.ResourceBundleMessageSource

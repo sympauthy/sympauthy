@@ -2,8 +2,6 @@ package com.sympauthy.client.authorization.webhook
 
 import com.sympauthy.business.client.AuthorizationWebhook
 import com.sympauthy.business.client.AuthorizationWebhookOnFailure
-import com.sympauthy.client.authorization.webhook.model.AuthorizationWebhookRequest
-import com.sympauthy.client.authorization.webhook.model.AuthorizationWebhookResult
 import com.sympauthy.config.advanced.AdvancedConfig
 import com.sympauthy.config.advanced.AuthorizationWebhookAdvancedConfig
 import io.micronaut.http.client.HttpClient

@@ -15,9 +15,9 @@ import com.sympauthy.platform.health.ConditionDeclarer
 import com.sympauthy.platform.health.ConditionMonitor
 import com.sympauthy.platform.health.RemoteCallMonitor
 import com.sympauthy.platform.health.refusedCallOrNull
+import com.sympauthy.platform.isRemoteFailure
 import com.sympauthy.platform.log.loggerForClass
-import com.sympauthy.platform.util.isRemoteFailure
-import com.sympauthy.platform.util.remoteOutcome
+import com.sympauthy.platform.remoteOutcome
 import jakarta.annotation.PostConstruct
 import jakarta.annotation.PreDestroy
 import jakarta.inject.Inject

@@ -1,8 +1,8 @@
 package com.sympauthy.business.claim
 
 import com.sympauthy.business.scope.BuiltInClientScopeId
-import com.sympauthy.expression.manager.ScopeIsConsentedFunction
-import com.sympauthy.expression.manager.ScopeIsGrantedFunction
+import com.sympauthy.expression.ScopeIsConsentedFunction
+import com.sympauthy.expression.ScopeIsGrantedFunction
 
 /**
  * Generated OpenID Connect claims whose values are managed by the authorization server.

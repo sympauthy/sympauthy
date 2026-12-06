@@ -1,6 +1,6 @@
 package com.sympauthy.business.client
 
-import com.sympauthy.platform.util.PublishedUnderAnotherName
+import com.sympauthy.platform.PublishedUnderAnotherName
 
 enum class GrantType(
     /**

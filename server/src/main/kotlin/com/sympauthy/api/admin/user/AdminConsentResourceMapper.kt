@@ -3,7 +3,7 @@ package com.sympauthy.api.admin.user
 import com.sympauthy.api.admin.client.AdminClientResourceMapper
 import com.sympauthy.business.collection.ConsentCollectionManager.ConsentWithClient
 import com.sympauthy.business.consent.ConsentRevokedBy
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 

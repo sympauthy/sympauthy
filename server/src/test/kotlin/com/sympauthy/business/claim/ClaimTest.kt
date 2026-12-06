@@ -3,7 +3,7 @@ package com.sympauthy.business.claim
 import com.sympauthy.business.authorization.RequestedClaims
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
-import com.sympauthy.expression.manager.ScopeIsConsentedFunction.Companion.FUNCTION_NAME as SCOPE_IS_CONSENTED
+import com.sympauthy.expression.ScopeIsConsentedFunction.Companion.FUNCTION_NAME as SCOPE_IS_CONSENTED
 
 class ClaimTest {
 

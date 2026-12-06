@@ -29,7 +29,7 @@ import com.sympauthy.data.flow.InteractiveFlowSessionRepository
 import com.sympauthy.data.flow.InteractiveFlowSessionSecurityContextRepository
 import com.sympauthy.platform.health.ConditionMonitor
 import com.sympauthy.platform.log.loggerForClass
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import kotlinx.coroutines.CancellationException

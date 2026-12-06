@@ -1,6 +1,6 @@
 package com.sympauthy.business.collection
 
-import com.sympauthy.api.util.criteriaOf
+import com.sympauthy.api.criteriaOf
 import com.sympauthy.business.mfa.TotpEnrollment
 import com.sympauthy.business.mfa.TotpManager
 import com.sympauthy.business.user.User

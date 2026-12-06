@@ -10,6 +10,9 @@ the other half — [how the system works](../design/index.md).
   each layer may import from another, and the naming that holds everywhere. Each layer then has its
   own: [`api`](api-layer-code-standard.md), [`business`](business-layer-code-standard.md),
   [`data`](data-layer-code-standard.md), [`config`](config-layer-code-standard.md).
+- **[Code organization standard](code-organization-standard.md)** — where a package and a class go,
+  in every layer: the top of the tree, the concept packages inside a layer, and what each layer
+  keeps at its root.
 - **[Exception standard](exception-code-standard.md)** — which exception each layer may throw, how a
   code names both its technical message and the one a person reads, and the one place the OAuth2
   specification overrides the rule.

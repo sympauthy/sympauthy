@@ -7,7 +7,7 @@ import com.sympauthy.business.flow.InteractiveFlowStepHandler
 import com.sympauthy.business.flow.InteractiveFlowStepPage
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.PreparedUndo
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 

@@ -1,17 +1,17 @@
 package com.sympauthy.api.client.user
 
 import com.sympauthy.api.CLIENT_SURFACE
+import com.sympauthy.api.COLLECTION_BAD_REQUEST_DESCRIPTION
+import com.sympauthy.api.COLLECTION_SEARCH_UNSUPPORTED_DESCRIPTION
+import com.sympauthy.api.PAGE_PARAMETER_DESCRIPTION
+import com.sympauthy.api.PARAMETER_MALFORMED_BAD_REQUEST_DESCRIPTION
+import com.sympauthy.api.PaginationUtil
+import com.sympauthy.api.SIZE_PARAMETER_DESCRIPTION
+import com.sympauthy.api.TemporarilyUnavailableResponse
+import com.sympauthy.api.UNAUTHORIZED_RESPONSE_DESCRIPTION
 import com.sympauthy.api.client.CLIENT_USER_NOT_FOUND_RESPONSE_DESCRIPTION
-import com.sympauthy.api.util.COLLECTION_BAD_REQUEST_DESCRIPTION
-import com.sympauthy.api.util.COLLECTION_SEARCH_UNSUPPORTED_DESCRIPTION
-import com.sympauthy.api.util.PAGE_PARAMETER_DESCRIPTION
-import com.sympauthy.api.util.PARAMETER_MALFORMED_BAD_REQUEST_DESCRIPTION
-import com.sympauthy.api.util.PaginationUtil
-import com.sympauthy.api.util.SIZE_PARAMETER_DESCRIPTION
-import com.sympauthy.api.util.TemporarilyUnavailableResponse
-import com.sympauthy.api.util.UNAUTHORIZED_RESPONSE_DESCRIPTION
-import com.sympauthy.api.util.collectionCriteriaOf
-import com.sympauthy.api.util.orNotFound
+import com.sympauthy.api.collectionCriteriaOf
+import com.sympauthy.api.orNotFound
 import com.sympauthy.business.scope.BuiltInClientScopeId
 import com.sympauthy.business.user.ClientUserManager
 import com.sympauthy.security.SecurityRule.CLIENT_USERS_READ

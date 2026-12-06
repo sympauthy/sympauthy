@@ -21,7 +21,7 @@ import com.sympauthy.business.user.User
 import com.sympauthy.business.user.UserManager
 import com.sympauthy.config.features.FeaturesConfig
 import com.sympauthy.config.features.orThrow
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.util.UUID

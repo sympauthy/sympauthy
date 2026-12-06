@@ -5,7 +5,7 @@ import com.sympauthy.business.scope.Scope
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.claim.ClaimTemplateConfigurationProperties.Companion.TEMPLATES_CLAIMS_KEY
 import com.sympauthy.config.exception.configExceptionOf
-import com.sympauthy.platform.util.configName
+import com.sympauthy.platform.configName
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 

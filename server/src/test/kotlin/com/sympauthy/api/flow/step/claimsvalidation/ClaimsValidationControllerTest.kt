@@ -1,10 +1,10 @@
 package com.sympauthy.api.flow.step.claimsvalidation
 
+import com.sympauthy.api.InteractiveAuthFlowSessionControllerUtil
+import com.sympauthy.api.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.exception.LocalizedHttpException
 import com.sympauthy.api.flow.InteractiveFlowRoute
 import com.sympauthy.api.flow.SimpleFlowResource
-import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
-import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.flow.InteractiveFlow
 import com.sympauthy.business.flow.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.InteractiveFlowSession

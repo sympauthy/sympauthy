@@ -1,6 +1,6 @@
 package com.sympauthy.business.collection
 
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 
 /**
  * One field of a collection: what a caller may filter, order or search on, and the whole of what the

@@ -1,7 +1,7 @@
 package com.sympauthy.business.collection
 
+import com.sympauthy.api.criteriaOf
 import com.sympauthy.api.exception.LocalizedHttpException
-import com.sympauthy.api.util.criteriaOf
 import com.sympauthy.business.audience.Audience
 import com.sympauthy.business.audience.AudienceManager
 import com.sympauthy.business.authorization.RequestedClaims

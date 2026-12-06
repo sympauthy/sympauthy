@@ -3,15 +3,15 @@ package com.sympauthy.business.actas
 import com.ezylang.evalex.config.ExpressionConfiguration
 import com.sympauthy.business.claim.CollectedClaim
 import com.sympauthy.business.client.Client
-import com.sympauthy.expression.manager.ActAsRuleExpressions
-import com.sympauthy.expression.manager.evaluateRuleExpression
+import com.sympauthy.expression.ActAsRuleExpressions
+import com.sympauthy.expression.evaluateRuleExpression
 import jakarta.inject.Singleton
 
 /**
  * Evaluates act-as rule expressions against what a token exchange request actually carries.
  *
  * Whether an expression is usable at all is settled once, when the configuration is read, by
- * [com.sympauthy.expression.manager.ActAsRuleExpressions]. What is left here is the half that needs a request
+ * [com.sympauthy.expression.ActAsRuleExpressions]. What is left here is the half that needs a request
  * behind it: binding the functions to the acting client and the target user, and running them.
  */
 @Singleton

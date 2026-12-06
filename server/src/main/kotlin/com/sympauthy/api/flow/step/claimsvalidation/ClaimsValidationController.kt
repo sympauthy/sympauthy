@@ -1,6 +1,11 @@
 package com.sympauthy.api.flow.step.claimsvalidation
 
+import com.sympauthy.api.BODY_BAD_REQUEST_DESCRIPTION
+import com.sympauthy.api.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.FLOW_SURFACE
+import com.sympauthy.api.InteractiveAuthFlowSessionControllerUtil
+import com.sympauthy.api.InteractiveFlowStepPageUriMapper
+import com.sympauthy.api.TemporarilyUnavailableResponse
 import com.sympauthy.api.exception.recoverableHttpExceptionOf
 import com.sympauthy.api.flow.FLOW_FAILURE_DESCRIPTION
 import com.sympauthy.api.flow.FLOW_HEADER_STATE_UNAUTHORIZED_DESCRIPTION
@@ -12,19 +17,14 @@ import com.sympauthy.api.flow.FLOW_SIGNED_IN_SESSION_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.flow.FLOW_STATE_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.flow.InteractiveFlowRoute
 import com.sympauthy.api.flow.SimpleFlowResource
-import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
-import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
-import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
-import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
-import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.step.claimsvalidation.ClaimsValidationInteractiveFlowStepManager
 import com.sympauthy.business.securitycontext.ObservedRequest
 import com.sympauthy.business.validationcode.ValidationCodeManager
 import com.sympauthy.business.validationcode.ValidationCodeMedia
+import com.sympauthy.platform.enumValueOfWireNameOrNull
 import com.sympauthy.platform.telemetry.ObservedRequestFilter.Companion.OBSERVED_REQUEST
-import com.sympauthy.platform.util.enumValueOfWireNameOrNull
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 import com.sympauthy.security.SecurityRule.HAS_STATE
 import com.sympauthy.security.stateOrNull
 import io.micronaut.http.HttpStatus.BAD_REQUEST

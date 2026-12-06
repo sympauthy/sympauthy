@@ -18,7 +18,7 @@ import com.sympauthy.business.grant.GrantWithStatus
 import com.sympauthy.business.scope.EnabledScope
 import com.sympauthy.business.scope.ScopeManager
 import com.sympauthy.business.user.UserWithIdentifierClaims
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.util.*
@@ -163,7 +163,7 @@ class GrantCollectionManager(
 
         /**
          * The names an identifier claim may not take a field under: the grant's own fields, and the
-         * parameters [com.sympauthy.api.util.collectionCriteriaOf] reads for something other than a criterion.
+         * parameters [com.sympauthy.api.collectionCriteriaOf] reads for something other than a criterion.
          */
         val SHADOWED_CLAIM_IDS = setOf(
             "id", "user", "client", "audience_id", "grant_type", "status", "scope", "created_at",

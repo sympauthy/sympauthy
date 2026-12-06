@@ -8,7 +8,7 @@ import com.sympauthy.config.urls.UrlsConfig
 import com.sympauthy.config.urls.buildUponRoot
 import com.sympauthy.config.urls.getOrNull
 import com.sympauthy.platform.mail.MailBrandSource
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import kotlin.math.roundToInt

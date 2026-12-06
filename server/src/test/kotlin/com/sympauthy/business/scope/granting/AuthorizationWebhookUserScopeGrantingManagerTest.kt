@@ -13,9 +13,9 @@ import com.sympauthy.business.scope.EnabledScope
 import com.sympauthy.business.scope.GrantableUserScope
 import com.sympauthy.business.scope.ScopeManager
 import com.sympauthy.client.authorization.webhook.AuthorizationWebhookClient
-import com.sympauthy.client.authorization.webhook.model.AuthorizationWebhookRequest
-import com.sympauthy.client.authorization.webhook.model.AuthorizationWebhookResponse
-import com.sympauthy.client.authorization.webhook.model.AuthorizationWebhookResult
+import com.sympauthy.client.authorization.webhook.AuthorizationWebhookRequest
+import com.sympauthy.client.authorization.webhook.AuthorizationWebhookResponse
+import com.sympauthy.client.authorization.webhook.AuthorizationWebhookResult
 import com.sympauthy.config.advanced.CircuitBreakersConfig
 import com.sympauthy.config.client.ClientsConfig
 import com.sympauthy.config.client.DisabledClientsConfig

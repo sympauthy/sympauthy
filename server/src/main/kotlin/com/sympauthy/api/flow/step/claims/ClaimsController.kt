@@ -1,6 +1,12 @@
 package com.sympauthy.api.flow.step.claims
 
+import com.sympauthy.api.BODY_BAD_REQUEST_DESCRIPTION
+import com.sympauthy.api.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
+import com.sympauthy.api.CollectedClaimUpdateMapper
 import com.sympauthy.api.FLOW_SURFACE
+import com.sympauthy.api.InteractiveAuthFlowSessionControllerUtil
+import com.sympauthy.api.InteractiveFlowStepPageUriMapper
+import com.sympauthy.api.TemporarilyUnavailableResponse
 import com.sympauthy.api.flow.FLOW_FAILURE_DESCRIPTION
 import com.sympauthy.api.flow.FLOW_HEADER_STATE_UNAUTHORIZED_DESCRIPTION
 import com.sympauthy.api.flow.FLOW_OFF_STEP_ACTION_DESCRIPTION
@@ -10,19 +16,13 @@ import com.sympauthy.api.flow.FLOW_REDIRECT_RESPONSE_DESCRIPTION
 import com.sympauthy.api.flow.FLOW_STATE_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.flow.InteractiveFlowRoute
 import com.sympauthy.api.flow.SimpleFlowResource
-import com.sympauthy.api.mapper.CollectedClaimUpdateMapper
-import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
-import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
-import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
-import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
-import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.business.claim.ConsentAwareCollectedClaimManager
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.step.claims.ClaimsInteractiveFlowStepManager
 import com.sympauthy.business.provider.ProviderClaimsManager
 import com.sympauthy.business.securitycontext.ObservedRequest
+import com.sympauthy.platform.orDefault
 import com.sympauthy.platform.telemetry.ObservedRequestFilter.Companion.OBSERVED_REQUEST
-import com.sympauthy.platform.util.orDefault
 import com.sympauthy.security.SecurityRule.HAS_STATE
 import com.sympauthy.security.stateOrNull
 import io.micronaut.http.HttpRequest

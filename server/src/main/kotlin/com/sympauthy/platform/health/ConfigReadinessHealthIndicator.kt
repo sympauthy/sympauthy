@@ -1,8 +1,8 @@
 package com.sympauthy.platform.health
 
 import com.sympauthy.config.ConfigReadiness
+import com.sympauthy.platform.getKeyAndLocalizedMessage
 import com.sympauthy.platform.server.ErrorMessages
-import com.sympauthy.platform.util.getKeyAndLocalizedMessage
 import io.micronaut.context.MessageSource
 import io.micronaut.health.HealthStatus.DOWN
 import io.micronaut.health.HealthStatus.UP

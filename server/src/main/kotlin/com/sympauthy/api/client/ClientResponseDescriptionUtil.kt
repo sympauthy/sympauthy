@@ -1,6 +1,6 @@
 package com.sympauthy.api.client
 
-import com.sympauthy.api.util.UNAUTHORIZED_RESPONSE_DESCRIPTION
+import com.sympauthy.api.UNAUTHORIZED_RESPONSE_DESCRIPTION
 
 /**
  * What the published specification says about the `401` of an operation whose body carries an end-user's

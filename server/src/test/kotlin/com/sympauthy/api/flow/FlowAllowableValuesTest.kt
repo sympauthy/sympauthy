@@ -1,5 +1,7 @@
 package com.sympauthy.api.flow
 
+import com.sympauthy.api.allowableValuesOf
+import com.sympauthy.api.assertEveryStandardClaimGroupDescribed
 import com.sympauthy.api.flow.step.claims.ClaimValueResource
 import com.sympauthy.api.flow.step.claimsvalidation.ClaimValidationInputResource
 import com.sympauthy.api.flow.step.claimsvalidation.ClaimsValidationFlowResource
@@ -7,14 +9,12 @@ import com.sympauthy.api.flow.step.claimsvalidation.ResendClaimsValidationCodeRe
 import com.sympauthy.api.flow.step.claimsvalidation.ResendClaimsValidationInputResource
 import com.sympauthy.api.flow.step.claimsvalidation.ValidationCodeResource
 import com.sympauthy.api.flow.step.confirm.ConfirmFlowResource
-import com.sympauthy.api.resource.allowableValuesOf
-import com.sympauthy.api.resource.assertEveryStandardClaimGroupDescribed
 import com.sympauthy.business.claim.ClaimDataType
 import com.sympauthy.business.flow.step.confirm.ConfirmActionType
 import com.sympauthy.business.mfa.MfaMethodType
 import com.sympauthy.business.password.PasswordRuleType
 import com.sympauthy.business.validationcode.ValidationCodeMedia
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import kotlin.reflect.KClass

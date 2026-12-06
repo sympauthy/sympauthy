@@ -5,7 +5,7 @@ import com.sympauthy.business.claim.ClaimPublicationPlace
 import com.sympauthy.business.claim.isEnabled
 import com.sympauthy.config.auth.AuthConfig
 import com.sympauthy.config.auth.orThrow
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 

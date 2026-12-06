@@ -3,7 +3,7 @@ package com.sympauthy.api.admin.user
 import com.sympauthy.business.claim.CollectedClaim
 import com.sympauthy.business.user.User
 import com.sympauthy.business.user.UserStatus
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 import jakarta.inject.Singleton
 
 @Singleton

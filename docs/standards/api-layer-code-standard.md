@@ -3,68 +3,16 @@ description: The Kotlin an API surface is made of — resources, mappers, contro
   error handlers.
 paths:
   - "server/src/main/kotlin/com/sympauthy/api/**"
+  - "server/src/main/kotlin/com/sympauthy/platform/cors/**"
+  - "server/src/main/kotlin/com/sympauthy/platform/telemetry/ObservedRequestFilter.kt"
 ---
 
 # The `api` layer code standard
 
 One of the [code standards](general-code-standard.md). This one covers the Kotlin an API surface is
 made of: the resource, the mapper, the controller, and the classes that sit around them. What those
-classes turn into on the wire is [the API standard](api-standard.md).
-
-## Where a class goes
-
-**`api` gives each surface a package at its root, named for the surface**, with no package grouping
-the surfaces by who calls them:
-
-| Package | Serves |
-| --- | --- |
-| `api.oauth2`, `api.openid` | the relying parties; `openid` keeps its `discovery` |
-| `api.openapi` | the OpenAPI document and the Swagger UI |
-| `api.client`, `api.user` | the applications a deployment serves |
-| `api.flow` | the person in an interactive flow, with the pages it is served from |
-| `api.admin` | the operator, with the console it serves |
-
-**A surface's package holds its controllers, its resources, its mappers and its utilities
-together**, with no package of a role. The names pair a controller with its resources and its
-mappers once the folder is sorted.
-
-**A surface whose routes are about the concepts of `business` gives each concept a package under
-it** — `api.admin.user`, `api.client.invitation`. A route goes to the concept
-its path names first after the surface's prefix, so an account's claims, second factors and
-provider links sit in `user`, beside the account.
-
-**A resource or a mapper goes to the concept it describes**, even where another concept's routes
-read it, as the grants read `AdminUserResource`. What describes none of them stays at the surface's
-root, as the admin surface's collection resources do.
-
-**A protocol surface gives no concept a package.** Its routes are the endpoints its specification
-names, and each cuts across concepts — the token endpoint reaches authorizations, grants, tokens,
-clients, scopes and claims — so the specification is its layout. `openid` keeps `discovery`, which
-is a document of its own.
-
-**The flow surface answers each step's page from a package of its own, `api.flow.step.<step>`**,
-holding the step's controller with its resources and mappers beside it. What frames every page, and
-what more than one step's page uses, stays in `api.flow`; a type has no package there, since its
-start is a route of the surface of whoever starts it.
-
-**What the server serves to drive a surface sits with that surface**, as the admin console's
-controller sits in `api.admin` and the flow's pages in `api.flow`. Its routes stay outside
-the surface's prefix.
-
-**What every surface shares stays at the root of `api`**: the exceptions, the definition of the
-OpenAPI document, and a resource, a mapper or a utility more than one
-surface uses.
-
-**A route no surface owns gets a package named for what it serves, at the root of `api`**, holding
-its controller with its resources, as `api.branding` and `api.version` do.
-
-**The error handlers sit together in `api.error`, with the error resources and their mappers.**
-Turning a failure into a status and a body is one concern every surface shares, so it gets one
-package rather than a handler package and a resource and a mapper at the root.
-
-**A route on a surface is declared in that surface's package, or in a package under it.**
-`SurfaceGateTest` fails on one that is not, unless it lists the route outside the surfaces, as it
-does the console's routes, the OpenAPI document and the discovery documents.
+classes turn into on the wire is [the API standard](api-standard.md), and where each goes is [the
+code organization standard](code-organization-standard.md#api).
 
 ## The resource
 
@@ -213,10 +161,6 @@ collaborator, is a bean they share.** Name it for what it resolves or refuses.
 status or reading a credential off a header is what earns a utility.
 
 ## Filters and error handlers
-
-**A filter is a mechanism of `platform`, not a class of `api`.** The CORS filters sit in
-`platform.cors` and the one reading where a request came from in `platform.telemetry`, each allowed
-the imports [the general standard](general-code-standard.md#dependency-rules) lists for it.
 
 **CORS is answered by this server's own filters, ordered ahead of everything else, and the
 framework's own handling stays off.** A surface whose allow-list the configuration decides has a

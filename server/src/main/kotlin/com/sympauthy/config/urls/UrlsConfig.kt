@@ -3,7 +3,7 @@ package com.sympauthy.config.urls
 import com.sympauthy.config.Config
 import com.sympauthy.config.exception.ConfigurationException
 import com.sympauthy.config.invalidConfig
-import com.sympauthy.platform.util.hasLocalHost
+import com.sympauthy.platform.hasLocalHost
 import io.micronaut.http.uri.UriBuilder
 import java.net.URI
 

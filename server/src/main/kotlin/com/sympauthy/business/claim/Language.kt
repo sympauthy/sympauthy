@@ -1,6 +1,6 @@
 package com.sympauthy.business.claim
 
-import com.sympauthy.platform.util.parseLanguageTagOrNull
+import com.sympauthy.platform.parseLanguageTagOrNull
 import java.util.Locale
 
 /**

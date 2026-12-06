@@ -1,7 +1,7 @@
 package com.sympauthy.api.user.claim
 
+import com.sympauthy.api.CollectedClaimUpdateMapper
 import com.sympauthy.api.exception.AccessTokenChallengeException
-import com.sympauthy.api.mapper.CollectedClaimUpdateMapper
 import com.sympauthy.business.audience.Audience
 import com.sympauthy.business.claim.ClaimAcl
 import com.sympauthy.business.claim.ClaimAclManager

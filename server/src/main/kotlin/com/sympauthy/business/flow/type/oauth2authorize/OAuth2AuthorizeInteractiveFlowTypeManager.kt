@@ -36,9 +36,9 @@ import com.sympauthy.business.scope.ScopeManager
 import com.sympauthy.business.scope.granting.GrantedBy
 import com.sympauthy.data.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2AuthorizeEntity
 import com.sympauthy.data.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2AuthorizeRepository
+import com.sympauthy.platform.parseLanguageTagOrNull
 import com.sympauthy.platform.telemetry.FlowMetrics
 import com.sympauthy.platform.telemetry.Outcome
-import com.sympauthy.platform.util.parseLanguageTagOrNull
 import io.micronaut.http.HttpStatus.BAD_REQUEST
 import io.micronaut.http.uri.UriBuilder
 import io.micronaut.transaction.annotation.Transactional

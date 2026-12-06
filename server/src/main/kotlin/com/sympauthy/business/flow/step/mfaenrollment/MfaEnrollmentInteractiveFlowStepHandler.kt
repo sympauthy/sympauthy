@@ -11,7 +11,7 @@ import com.sympauthy.business.flow.PreparedUndo
 import com.sympauthy.business.flow.mfaPassedDateOrNull
 import com.sympauthy.business.flow.userIdOrNull
 import com.sympauthy.business.mfa.TotpManager
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 

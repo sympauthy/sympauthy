@@ -1,6 +1,6 @@
 package com.sympauthy.config
 
-import com.sympauthy.api.util.SecurityContextUtil
+import com.sympauthy.api.SecurityContextUtil
 import com.sympauthy.business.securitycontext.edge.CALLER_IP
 import com.sympauthy.business.securitycontext.edge.FORGED_IP
 import com.sympauthy.business.securitycontext.edge.GeoProvider

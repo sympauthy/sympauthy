@@ -1,9 +1,9 @@
 package com.sympauthy.api.client.invitation
 
+import com.sympauthy.api.collectionRequest
+import com.sympauthy.api.defaultPaginationUtil
 import com.sympauthy.api.exception.LocalizedHttpException
-import com.sympauthy.api.util.collectionRequest
-import com.sympauthy.api.util.defaultPaginationUtil
-import com.sympauthy.api.util.noCapabilities
+import com.sympauthy.api.noCapabilities
 import com.sympauthy.business.audience.Audience
 import com.sympauthy.business.claim.ClaimAclContext
 import com.sympauthy.business.claim.ClaimAclManager

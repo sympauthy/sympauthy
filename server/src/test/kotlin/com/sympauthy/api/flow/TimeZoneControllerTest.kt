@@ -1,8 +1,8 @@
 package com.sympauthy.api.flow
 
+import com.sympauthy.api.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.api.exception.LocalizedHttpException
 import com.sympauthy.api.exception.httpExceptionOf
-import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.claim.ClaimDataType
 import com.sympauthy.business.claim.ClaimManager
 import com.sympauthy.business.claim.EnabledClaim

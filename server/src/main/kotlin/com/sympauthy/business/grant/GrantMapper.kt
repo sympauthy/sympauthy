@@ -7,9 +7,9 @@ import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.scope.granting.GrantedBy
 import com.sympauthy.data.grant.GrantEntity
+import com.sympauthy.platform.enumValueOfWireNameOrNull
 import com.sympauthy.platform.telemetry.SpanReference
-import com.sympauthy.platform.util.enumValueOfWireNameOrNull
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 import jakarta.inject.Singleton
 
 @Singleton

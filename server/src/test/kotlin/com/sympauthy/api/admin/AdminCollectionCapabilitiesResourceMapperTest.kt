@@ -8,7 +8,7 @@ import com.sympauthy.business.collection.CollectionFieldType.STRING
 import com.sympauthy.business.collection.CollectionFieldValue
 import com.sympauthy.business.collection.CollectionOperator
 import com.sympauthy.business.collection.CollectionSortKey
-import com.sympauthy.platform.util.DEFAULT_LOCALE
+import com.sympauthy.platform.DEFAULT_LOCALE
 import io.micronaut.context.i18n.ResourceBundleMessageSource
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull

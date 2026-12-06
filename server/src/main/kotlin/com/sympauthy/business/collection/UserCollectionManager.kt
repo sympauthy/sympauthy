@@ -183,7 +183,7 @@ class UserCollectionManager(
 
         /**
          * The names a claim may not take a field under: the account's own fields, and the four
-         * parameters [com.sympauthy.api.util.collectionCriteriaOf] reads for something other than a
+         * parameters [com.sympauthy.api.collectionCriteriaOf] reads for something other than a
          * criterion.
          */
         val SHADOWED_CLAIM_IDS = setOf(

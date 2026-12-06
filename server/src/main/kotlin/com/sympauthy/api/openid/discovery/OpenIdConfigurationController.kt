@@ -22,7 +22,7 @@ import com.sympauthy.config.auth.orThrow
 import com.sympauthy.config.urls.UrlsConfig
 import com.sympauthy.config.urls.getUri
 import com.sympauthy.config.urls.orThrow
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 import io.micronaut.http.annotation.Controller
 import io.micronaut.http.annotation.Get
 import io.micronaut.security.annotation.Secured

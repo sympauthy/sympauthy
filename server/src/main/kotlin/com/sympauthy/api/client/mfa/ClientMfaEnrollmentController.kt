@@ -1,14 +1,14 @@
 package com.sympauthy.api.client.mfa
 
+import com.sympauthy.api.BODY_BAD_REQUEST_DESCRIPTION
+import com.sympauthy.api.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.CLIENT_SURFACE
+import com.sympauthy.api.InteractiveAuthFlowSessionControllerUtil
+import com.sympauthy.api.InteractiveFlowStepPageUriMapper
+import com.sympauthy.api.RETURN_URI_BAD_REQUEST_DESCRIPTION
+import com.sympauthy.api.RETURN_URL_DESCRIPTION
+import com.sympauthy.api.TemporarilyUnavailableResponse
 import com.sympauthy.api.client.CLIENT_TOKEN_UNAUTHORIZED_RESPONSE_DESCRIPTION
-import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
-import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
-import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
-import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
-import com.sympauthy.api.util.RETURN_URI_BAD_REQUEST_DESCRIPTION
-import com.sympauthy.api.util.RETURN_URL_DESCRIPTION
-import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.business.client.ClientRedirectUriManager
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.flow.AuthorizationFlowManager

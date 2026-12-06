@@ -7,8 +7,8 @@ import com.sympauthy.business.scope.GrantableUserScope
 import com.sympauthy.business.scope.granting.ScopeGrantingRule
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.exception.configExceptionOf
+import com.sympauthy.expression.ScopeGrantingRuleExpressions
 import com.sympauthy.expression.exception.InvalidRuleExpressionException
-import com.sympauthy.expression.manager.ScopeGrantingRuleExpressions
 import jakarta.inject.Singleton
 
 @Singleton

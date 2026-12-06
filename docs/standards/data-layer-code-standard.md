@@ -3,6 +3,7 @@ description: The entity and the repository, what each may hold, and the per-dial
   implementations every repository needs.
 paths:
   - "server/src/main/kotlin/com/sympauthy/data/**"
+  - "server/src/main/kotlin/com/sympauthy/platform/database/**"
 ---
 
 # The `data` layer code standard
@@ -10,24 +11,6 @@ paths:
 One of the [code standards](general-code-standard.md). This one covers the components the
 `data` layer contributes: the entity and the repository. The shape of the table underneath them is
 [the database standard](database-standard.md).
-
-## Where a table goes
-
-**A table's entity, its repository and each dialect's implementation sit together, in a package of
-`data` named for the concept owning the table** — `data.user`, `data.lock`, [named as the general
-standard has it](general-code-standard.md#where-a-package-goes). A column added to a table touches
-all of them, so a reader opens one folder.
-
-**A table an interactive flow session's type or step owns sits in the package named for its
-owner** — `data.flow.step.confirm`, as `business.flow` names the step. The session's own table sits
-in `data.flow` itself, and a part several steps share in `data.flow.<part>`.
-
-**What wires a dialect is `platform.database`'s, not `data`'s**: the condition selecting it, its
-datasource factory, its migration support and the connection's monitoring, as [the general
-standard](general-code-standard.md#where-a-package-goes) has it. A dialect's implementation of a
-repository is chosen by the annotation and the condition it carries, never by its package.
-
-**What more than one table shares sits at the root of `data`**, as `SessionScoped` does.
 
 ## The entity
 

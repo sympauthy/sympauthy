@@ -5,7 +5,7 @@ import com.sympauthy.business.scope.Scope
 import com.sympauthy.business.scope.ScopeType
 import com.sympauthy.business.scope.isEnabled
 import com.sympauthy.business.scope.origin
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 import jakarta.inject.Singleton
 
 @Singleton

@@ -1,12 +1,12 @@
 package com.sympauthy.api.admin.user
 
+import com.sympauthy.api.InteractiveAuthFlowSessionControllerUtil
+import com.sympauthy.api.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.admin.AdminCollectionCapabilitiesResourceMapper
+import com.sympauthy.api.collectionRequest
+import com.sympauthy.api.defaultPaginationUtil
 import com.sympauthy.api.exception.LocalizedHttpException
-import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
-import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
-import com.sympauthy.api.util.collectionRequest
-import com.sympauthy.api.util.defaultPaginationUtil
-import com.sympauthy.api.util.noCapabilities
+import com.sympauthy.api.noCapabilities
 import com.sympauthy.business.client.Client
 import com.sympauthy.business.client.ClientManager
 import com.sympauthy.business.client.ClientRedirectUriManager

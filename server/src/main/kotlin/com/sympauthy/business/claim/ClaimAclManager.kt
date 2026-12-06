@@ -5,9 +5,9 @@ import com.sympauthy.business.client.Client
 import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.scope.EnabledScope
 import com.sympauthy.business.token.WwwAuthenticateChallenge
+import com.sympauthy.expression.ClaimAclExpressions
+import com.sympauthy.expression.evaluateRuleExpression
 import com.sympauthy.expression.exception.InvalidRuleExpressionException
-import com.sympauthy.expression.manager.ClaimAclExpressions
-import com.sympauthy.expression.manager.evaluateRuleExpression
 import jakarta.inject.Singleton
 import java.time.Duration
 import java.time.LocalDateTime

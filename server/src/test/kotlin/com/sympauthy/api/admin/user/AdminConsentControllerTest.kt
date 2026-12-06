@@ -2,9 +2,9 @@ package com.sympauthy.api.admin.user
 
 import com.sympauthy.api.admin.AdminCollectionCapabilitiesResourceMapper
 import com.sympauthy.api.admin.client.AdminClientReferenceResource
-import com.sympauthy.api.util.collectionRequest
-import com.sympauthy.api.util.defaultPaginationUtil
-import com.sympauthy.api.util.noCapabilities
+import com.sympauthy.api.collectionRequest
+import com.sympauthy.api.defaultPaginationUtil
+import com.sympauthy.api.noCapabilities
 import com.sympauthy.business.client.ClientReference
 import com.sympauthy.business.collection.ConsentCollectionManager
 import com.sympauthy.business.collection.ConsentCollectionManager.ConsentWithClient

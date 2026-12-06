@@ -17,7 +17,7 @@ import com.sympauthy.config.auth.orThrow
 import com.sympauthy.data.token.AuthenticationTokenEntity
 import com.sympauthy.data.token.AuthenticationTokenRepository
 import com.sympauthy.platform.telemetry.CustomSpanTracer
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.time.LocalDateTime

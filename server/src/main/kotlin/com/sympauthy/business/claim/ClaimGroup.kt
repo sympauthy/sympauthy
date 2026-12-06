@@ -1,7 +1,7 @@
 package com.sympauthy.business.claim
 
 import com.sympauthy.business.collection.CollectionFieldValue
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 
 /**
  * A group of related claims, organizing the claims a person is shown when the flow collects them: one

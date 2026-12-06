@@ -1,10 +1,10 @@
 package com.sympauthy.api.flow.step.passwordreset
 
+import com.sympauthy.api.InteractiveAuthFlowSessionControllerUtil
+import com.sympauthy.api.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.flow.CollectableClaimResource
 import com.sympauthy.api.flow.CollectableClaimResourceMapper
 import com.sympauthy.api.flow.InteractiveFlowRoute
-import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
-import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.claim.ClaimManager
 import com.sympauthy.business.claim.EnabledClaim
 import com.sympauthy.business.flow.InteractiveFlow

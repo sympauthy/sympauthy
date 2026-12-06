@@ -1,6 +1,6 @@
 package com.sympauthy.platform.telemetry
 
-import com.sympauthy.api.util.SecurityContextUtil
+import com.sympauthy.api.SecurityContextUtil
 import com.sympauthy.platform.telemetry.ObservedRequestFilter.Companion.OBSERVED_REQUEST
 import io.micronaut.core.order.Ordered
 import io.micronaut.http.HttpRequest

@@ -1,9 +1,9 @@
 package com.sympauthy.api.error
 
+import com.sympauthy.exception.LocalizedError
+import com.sympauthy.exception.LocalizedErrorMapper
 import com.sympauthy.exception.LocalizedException
-import com.sympauthy.exception.mapper.LocalizedErrorMapper
-import com.sympauthy.exception.model.LocalizedError
-import com.sympauthy.exception.model.LocalizedPropertyError
+import com.sympauthy.exception.LocalizedPropertyError
 import io.micronaut.http.HttpStatus.BAD_REQUEST
 import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs

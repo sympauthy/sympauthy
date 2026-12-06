@@ -1,7 +1,7 @@
 package com.sympauthy.api.client.mfa
 
-import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
-import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
+import com.sympauthy.api.InteractiveAuthFlowSessionControllerUtil
+import com.sympauthy.api.InteractiveFlowStepPageUriMapper
 import com.sympauthy.business.client.Client
 import com.sympauthy.business.client.ClientRedirectUriManager
 import com.sympauthy.business.exception.BusinessException

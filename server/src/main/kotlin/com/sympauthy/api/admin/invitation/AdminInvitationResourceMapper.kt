@@ -7,7 +7,7 @@ import com.sympauthy.business.collection.InvitationCollectionManager.InvitationS
 import com.sympauthy.business.invitation.Invitation
 import com.sympauthy.business.invitation.InvitationActor
 import com.sympauthy.business.user.UserWithIdentifierClaims
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 

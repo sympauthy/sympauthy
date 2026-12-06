@@ -1,9 +1,9 @@
 package com.sympauthy.api.oauth2
 
 import com.sympauthy.api.OAUTH2_SURFACE
+import com.sympauthy.api.TemporarilyUnavailableResponse
 import com.sympauthy.api.exception.oauth2ExceptionOf
 import com.sympauthy.api.oauth2.TokenController.Companion.OAUTH2_TOKEN_ENDPOINT
-import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.business.client.GrantType
 import com.sympauthy.business.oauth2.OAuth2ErrorCode.*
 import com.sympauthy.business.token.DpopBoundRequest
@@ -12,7 +12,7 @@ import com.sympauthy.business.token.TokenRequest
 import com.sympauthy.business.token.TokenRequestManager
 import com.sympauthy.config.auth.AuthConfig
 import com.sympauthy.config.auth.orThrow
-import com.sympauthy.platform.util.enumValueOfWireNameOrNull
+import com.sympauthy.platform.enumValueOfWireNameOrNull
 import io.micronaut.http.HttpRequest
 import io.micronaut.http.MediaType.APPLICATION_FORM_URLENCODED
 import io.micronaut.http.annotation.Controller

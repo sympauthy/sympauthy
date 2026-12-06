@@ -1,6 +1,6 @@
 package com.sympauthy.business.collection
 
-import com.sympauthy.api.util.criteriaOf
+import com.sympauthy.api.criteriaOf
 import com.sympauthy.business.provider.ProviderClaimsManager
 import com.sympauthy.business.provider.ProviderUserInfo
 import com.sympauthy.business.provider.RawProviderClaims

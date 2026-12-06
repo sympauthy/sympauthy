@@ -9,7 +9,7 @@ import com.sympauthy.exception.toOutcome
 import com.sympauthy.platform.telemetry.Outcome
 import com.sympauthy.platform.telemetry.TokenMetrics
 import com.sympauthy.platform.telemetry.measureOutcome
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 

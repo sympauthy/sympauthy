@@ -5,7 +5,7 @@ import com.sympauthy.business.claim.DeclaredClaimGroup
 import com.sympauthy.business.claim.EnabledClaim
 import com.sympauthy.business.invitation.LockedClaim
 import com.sympauthy.platform.server.DisplayMessages
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 import io.micronaut.context.MessageSource
 import jakarta.inject.Inject
 import jakarta.inject.Singleton

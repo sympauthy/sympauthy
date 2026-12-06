@@ -8,8 +8,8 @@ import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.flow.DebugInformation
 import com.sympauthy.business.flow.InteractiveFlowSessionSecurityContext
 import com.sympauthy.business.flow.InteractiveFlowStepProgress
-import com.sympauthy.exception.mapper.LocalizedErrorMapper
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.exception.LocalizedErrorMapper
+import com.sympauthy.platform.wireName
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.util.Locale

@@ -15,8 +15,8 @@ import com.sympauthy.api.admin.user.AdminUserClaimResource
 import com.sympauthy.api.admin.user.AdminUserDetailResource
 import com.sympauthy.api.admin.user.AdminUserMfaMethodResource
 import com.sympauthy.api.admin.user.AdminUserResource
-import com.sympauthy.api.resource.allowableValuesOf
-import com.sympauthy.api.resource.assertEveryStandardClaimGroupDescribed
+import com.sympauthy.api.allowableValuesOf
+import com.sympauthy.api.assertEveryStandardClaimGroupDescribed
 import com.sympauthy.business.claim.ClaimDataType
 import com.sympauthy.business.claim.ClaimKind
 import com.sympauthy.business.claim.ClaimOrigin
@@ -36,7 +36,7 @@ import com.sympauthy.business.scope.ScopeOrigin
 import com.sympauthy.business.scope.ScopeType
 import com.sympauthy.business.scope.granting.GrantedBy
 import com.sympauthy.business.user.UserStatus
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import kotlin.enums.EnumEntries

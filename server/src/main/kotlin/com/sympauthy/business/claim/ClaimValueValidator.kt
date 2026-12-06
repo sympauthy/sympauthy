@@ -3,7 +3,7 @@ package com.sympauthy.business.claim
 import com.sympauthy.business.claim.ClaimDataType.*
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.math.BigDecimal

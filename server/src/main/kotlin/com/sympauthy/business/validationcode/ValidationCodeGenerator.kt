@@ -7,8 +7,8 @@ import com.sympauthy.config.advanced.AdvancedConfig
 import com.sympauthy.config.advanced.ValidationCodeConfig
 import com.sympauthy.config.advanced.orThrow
 import com.sympauthy.data.validationcode.ValidationCodeRepository
+import com.sympauthy.platform.min
 import com.sympauthy.platform.random.RandomGenerator
-import com.sympauthy.platform.util.min
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.time.LocalDateTime

@@ -1,7 +1,7 @@
 package com.sympauthy.api.admin
 
 import com.sympauthy.api.admin.AdminUiController.Companion.ADMIN_UI_ENDPOINT
-import com.sympauthy.api.util.orNotFound
+import com.sympauthy.api.orNotFound
 import io.micronaut.context.annotation.Requires
 import io.micronaut.core.io.ResourceResolver
 import io.micronaut.http.MediaType.TEXT_HTML

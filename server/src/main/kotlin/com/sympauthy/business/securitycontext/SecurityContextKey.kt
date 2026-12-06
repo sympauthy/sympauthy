@@ -1,6 +1,6 @@
 package com.sympauthy.business.securitycontext
 
-import com.sympauthy.platform.util.inetAddressOfLiteralOrNull
+import com.sympauthy.platform.inetAddressOfLiteralOrNull
 import java.security.MessageDigest
 import java.util.HexFormat
 

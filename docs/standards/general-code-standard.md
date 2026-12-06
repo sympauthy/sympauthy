@@ -17,6 +17,7 @@ does with its own components is a standard per layer:
 | [`business` layer](business-layer-code-standard.md) | models, mappers, managers |
 | [`data` layer](data-layer-code-standard.md) | entities and repositories |
 | [`config` layer](config-layer-code-standard.md) | properties, parsers, validators, factories |
+| [Code organization](code-organization-standard.md) | where a package and a class go, in every layer |
 | [Exceptions](exception-code-standard.md) | which exception a layer throws, and what it becomes |
 | [Comments](comment-standard.md) | what a KDoc carries, and where the rest of the rationale goes |
 | [Testing](testing-standard.md) | what is tested where, and how a test is named |
@@ -48,84 +49,6 @@ does with its own components is a standard per layer:
 **A feature is built from the rows above that it needs.** A component fitting none of them is a
 change to this table before it is a class.
 
-## Where a package goes
-
-**`business` holds authentication**: the accounts and their claims, the clients and what they were
-granted, the tokens, and the flows a person signs in through.
-
-**A subject the server needs that is not authentication, but knows it, is a top-level package of
-its own**, named for the subject. It sits beside `business` rather than inside it, so that
-`business` stays the one place a reader looks for what the server is for.
-
-**A mail a use case sends sits beside that use case, and the mechanism carrying it is
-`platform.mail`'s.** `ValidationCodeMailSender` sits in `business.validationcode`, beside
-the `ValidationCodeMediaSender` it implements; the queue, the templates, the deliverer and the
-reading of a failed attempt are `platform.mail`, which names the brand only through
-`MailBrandSource`.
-
-**A mechanism the server needs and no audience sees is a package of `platform`** — `lock`, `queue`,
-`health`. A lock held for a transaction, an item delivered after the commit, a condition
-reported to `/health` and a scope cancelled when the server stops are what every subject rests on,
-and none of them is what a deployment chose SympAuthy for.
-
-**What tells a subject from a mechanism is whether the package knows authentication.** One that
-names an account, a client, a token or a flow by import is a subject; one that would work unchanged
-under another product is `platform`.
-
-**`platform` names a product concept as a value, never by import.** `LeasedJob` lists the jobs,
-`LockKey` the rows locked and `Condition` the dependencies watched, each by name or identifier, and
-each stays sealed, so that a `when` over one is checked and a new member is one place to edit.
-
-**Every scheduled job is in `cron`, and so are `platform`'s**, as its routes are in `api`. A job
-keeping a mechanism running, as `RenewJobLeaseCron` does, hands the work to that mechanism the way a
-sweep hands a domain's to its manager.
-
-**`business`, `config` and `data` are laid out by concept, and so is a surface of `api` whose
-routes are about the concepts of `business`.** A concept's package is named as `business` names the
-concept, in every layer that has one: a reader following claims opens `business.claim`,
-`config.claim`, `data.claim` and `api.admin.claim`. A package for something `business` has
-no concept of — a configuration domain such as `advanced` or `urls`, a table of `platform`'s such as
-the lock's — is named for what it holds, as `platform` names it.
-
-**The layer stays the first segment of every package**, so that [the dependency
-rules](#dependency-rules) are read off an import.
-
-**A layer holds what is about its subject, and what wires it, observes it or connects it is a
-mechanism of `platform`.** `api` holds the routes, resources and mappers of its surfaces, while the
-filters every request passes before it is routed sit in `platform.cors` and `platform.telemetry`.
-`data` holds the entities, the repositories and what they use, while the dialect's condition and
-datasource, the migrations' runner and the connection's monitoring sit in `platform.database`.
-
-**No package is named for a role: there is no `manager`, `model`, `mapper`, `entity`, `repository`
-or `controller` package.** A concept's package keeps its classes together in every layer, and so
-does a step or a type of the flow and a surface of `api` without concepts. The suffix of a class
-names its role, as [the table above](#what-a-feature-is-made-of) has it, so a package of one role
-adds nothing a reader cannot see in the file list, and parts a class from what it works with.
-
-**A part of a concept is a package under it, laid out the same way** — `business.scope.granting`.
-
-**What more than one concept shares sits at the root of `business`**, as `Expirable` does, and its
-exceptions in `business.exception`, as each layer's exceptions sit in an `exception` package of its
-own.
-
-**A subject's package is laid out as one concept of `business` is**, and contributes the
-`business` rows of the table above. [The `business` layer standard](business-layer-code-standard.md)
-holds its components as it holds `business`'s.
-
-**A package of `platform` is flat: every class sits at its root, whatever its role.** Most of what a
-mechanism holds is what the framework calls — an appender, a customizer, a health indicator — and
-plays no role of `business`, and the few classes that do sit beside what they work with.
-
-**A class the framework calls to put a subject in place sits at the root of the subject's
-package.** A logback appender, an SDK customizer, a bean factory and a health indicator neither
-model the subject nor run one of its use cases, so none of them is named as a manager.
-
-**A subject's routes are controllers in `api` and its tables are entities and repositories in
-`data`, and so are `platform`'s**, so that every surface is gated in one tree and every schema is
-one set of migrations. `api` is laid out by surface, as [the `api` layer
-standard](api-layer-code-standard.md#where-a-class-goes) holds, and `data` by the concept owning
-each table, as [the `data` layer standard](data-layer-code-standard.md#where-a-table-goes) holds.
-
 ## Dependency rules
 
 | From | May import | Never |
@@ -137,9 +60,9 @@ each table, as [the `data` layer standard](data-layer-code-standard.md#where-a-t
 | `expression` | the models of `business`, the Micronaut framework, the JDK | the rest of `business`, `config`, `data`, `api` |
 | `platform.lock` | `data`, `exception`, the rest of `platform`, the Micronaut framework, the JDK | what knows authentication |
 | `platform.queue` | `data`, `config`, `exception`, the rest of `platform`, the Micronaut framework, the JDK | what knows authentication |
-| `platform.health` | `config`, `platform.log`, `platform.telemetry`, `platform.server`, `platform.util`, the R2DBC SPI and r2dbc-proxy, OpenTelemetry, the Micronaut framework, the JDK | `data`, and what knows authentication |
+| `platform.health` | `config`, `platform.log`, `platform.telemetry`, `platform.server`, the root of `platform`, the R2DBC SPI and r2dbc-proxy, OpenTelemetry, the Micronaut framework, the JDK | `data`, and what knows authentication |
 | `platform.log` | `platform.health`, logback, SLF4J, the JDK | `data`, and what knows authentication |
-| `platform.telemetry` | `platform.health`, `SecurityContextUtil` of `api.util`, logback, SLF4J, the R2DBC SPI and r2dbc-proxy, OpenTelemetry, Netty, the Micronaut framework, the JDK | `data`, and the rest of what knows authentication |
+| `platform.telemetry` | `platform.health`, `SecurityContextUtil` of `api`, logback, SLF4J, the R2DBC SPI and r2dbc-proxy, OpenTelemetry, Netty, the Micronaut framework, the JDK | `data`, and the rest of what knows authentication |
 | `platform.database` | `config`, the rest of `platform`, Micronaut Data, the R2DBC SPI and drivers, Flyway, the JDBC drivers, the Micronaut framework, the JDK | `data`, and what knows authentication |
 | `platform.cors` | `config`, the surface prefixes of `api`, the flow model of `business.flow`, the Micronaut framework, the JDK | `data`, and the rest of what knows authentication |
 | the rest of `platform` | `config`, `exception`, the rest of `platform`, the Micronaut framework, the JDK | what knows authentication |

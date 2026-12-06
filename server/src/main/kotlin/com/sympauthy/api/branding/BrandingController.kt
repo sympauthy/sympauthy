@@ -4,7 +4,7 @@ import com.sympauthy.api.branding.BrandingController.Companion.BRANDING_ENDPOINT
 import com.sympauthy.business.branding.BrandAsset
 import com.sympauthy.business.branding.BrandImageName
 import com.sympauthy.business.branding.BrandManager
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 import io.micronaut.http.HttpHeaders
 import io.micronaut.http.HttpRequest
 import io.micronaut.http.HttpResponse

@@ -1,12 +1,12 @@
 package com.sympauthy.api.admin.flow
 
-import com.sympauthy.api.resource.allowableValuesOf
+import com.sympauthy.api.allowableValuesOf
 import com.sympauthy.business.flow.DebugInformationType
 import com.sympauthy.business.flow.InteractiveFlowSessionStatus
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.InteractiveFlowStepStatus
 import com.sympauthy.business.flow.InteractiveFlowType
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 

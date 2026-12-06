@@ -23,7 +23,7 @@ import com.sympauthy.config.auth.InteractiveFlowConfig
 import com.sympauthy.config.auth.TokenConfig
 import com.sympauthy.config.urls.EnabledUrlsConfig
 import com.sympauthy.config.urls.UrlsConfig
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs

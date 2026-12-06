@@ -2,7 +2,7 @@ package com.sympauthy.api.admin.user
 
 import com.sympauthy.business.mfa.MfaMethodType
 import com.sympauthy.business.mfa.TotpEnrollment
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 import jakarta.inject.Singleton
 
 @Singleton

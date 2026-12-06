@@ -1,7 +1,7 @@
 package com.sympauthy.business.claim
 
 import com.sympauthy.business.authorization.RequestedClaims
-import com.sympauthy.platform.util.PublishedUnderAnotherName
+import com.sympauthy.platform.PublishedUnderAnotherName
 
 /**
  * A claim configured on this authorization server: an [EnabledClaim] this server serves, or a

@@ -36,12 +36,12 @@ import com.sympauthy.config.urls.UrlsConfig
 import com.sympauthy.config.urls.getOrNull
 import com.sympauthy.config.urls.getUri
 import com.sympauthy.config.urls.orThrow
+import com.sympauthy.platform.DEFAULT_ENVIRONMENT
+import com.sympauthy.platform.getKeyAndLocalizedMessage
+import com.sympauthy.platform.isDefaultActive
 import com.sympauthy.platform.log.loggerForClass
+import com.sympauthy.platform.pluralize
 import com.sympauthy.platform.server.ErrorMessages
-import com.sympauthy.platform.util.DEFAULT_ENVIRONMENT
-import com.sympauthy.platform.util.getKeyAndLocalizedMessage
-import com.sympauthy.platform.util.isDefaultActive
-import com.sympauthy.platform.util.pluralize
 import io.micronaut.context.MessageSource
 import io.micronaut.context.env.Environment
 import io.micronaut.context.event.ApplicationEventListener

@@ -10,7 +10,7 @@ import com.sympauthy.business.collection.CollectionOperator.LT
 import com.sympauthy.business.collection.CollectionOperator.LTE
 import com.sympauthy.business.collection.CollectionOperator.NE
 import com.sympauthy.business.collection.CollectionOperator.STARTS_WITH
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 
 /**
  * The fields of one collection, each bound to the value it reads off a row.

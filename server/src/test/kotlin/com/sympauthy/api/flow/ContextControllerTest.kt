@@ -1,6 +1,6 @@
 package com.sympauthy.api.flow
 
-import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
+import com.sympauthy.api.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.flow.FailedInteractiveFlowSession
 import com.sympauthy.business.securitycontext.edge.observedRequestOf
 import com.sympauthy.security.StateAuthentication

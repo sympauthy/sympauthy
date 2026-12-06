@@ -1,9 +1,9 @@
 package com.sympauthy.api.client
 
+import com.sympauthy.api.allowableValuesOf
 import com.sympauthy.api.client.invitation.ClientInvitationResource
-import com.sympauthy.api.resource.allowableValuesOf
 import com.sympauthy.business.invitation.InvitationStatus
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 

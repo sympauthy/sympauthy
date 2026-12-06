@@ -1,8 +1,8 @@
 package com.sympauthy.api.error
 
+import com.sympauthy.exception.LocalizedErrorMapper
 import com.sympauthy.exception.LocalizedException
-import com.sympauthy.exception.mapper.LocalizedErrorMapper
-import com.sympauthy.exception.model.LocalizedPropertyError
+import com.sympauthy.exception.LocalizedPropertyError
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.util.*

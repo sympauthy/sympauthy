@@ -1,13 +1,13 @@
 package com.sympauthy.api.flow.step.signup
 
+import com.sympauthy.api.CollectedClaimUpdateMapper
+import com.sympauthy.api.InteractiveAuthFlowSessionControllerUtil
+import com.sympauthy.api.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.flow.CollectableClaimResourceMapper
 import com.sympauthy.api.flow.InteractiveFlowRoute
 import com.sympauthy.api.flow.PasswordRuleResource
 import com.sympauthy.api.flow.PasswordRuleResourceMapper
 import com.sympauthy.api.flow.SimpleFlowResource
-import com.sympauthy.api.mapper.CollectedClaimUpdateMapper
-import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
-import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.business.claim.ClaimManager
 import com.sympauthy.business.claim.CollectedClaimUpdate
 import com.sympauthy.business.claim.EnabledClaim

@@ -1,8 +1,8 @@
 package com.sympauthy.api.oauth2
 
 import com.sympauthy.api.OAUTH2_SURFACE
+import com.sympauthy.api.TemporarilyUnavailableResponse
 import com.sympauthy.api.oauth2.IntrospectionController.Companion.OAUTH2_INTROSPECTION_ENDPOINT
-import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.business.claim.ClaimAclContext
 import com.sympauthy.business.claim.ClaimAclManager
 import com.sympauthy.business.claim.ClaimPublicationPlace

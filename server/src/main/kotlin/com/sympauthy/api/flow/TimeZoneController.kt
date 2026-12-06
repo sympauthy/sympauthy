@@ -1,9 +1,9 @@
 package com.sympauthy.api.flow
 
 import com.sympauthy.api.FLOW_SURFACE
-import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
-import com.sympauthy.api.util.TemporarilyUnavailableResponse
-import com.sympauthy.api.util.orNotFound
+import com.sympauthy.api.InteractiveAuthFlowSessionControllerUtil
+import com.sympauthy.api.TemporarilyUnavailableResponse
+import com.sympauthy.api.orNotFound
 import com.sympauthy.business.claim.ClaimDataType
 import com.sympauthy.business.claim.ClaimManager
 import com.sympauthy.business.claim.TimeZoneClaimValueProvider

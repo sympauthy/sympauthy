@@ -5,7 +5,7 @@ import com.sympauthy.business.client.Client
 import com.sympauthy.business.client.ClientReference
 import com.sympauthy.business.client.GrantType
 import com.sympauthy.business.scope.Scope
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 import jakarta.inject.Singleton
 
 @Singleton

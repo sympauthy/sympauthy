@@ -3,8 +3,8 @@ package com.sympauthy.api.error
 import com.sympauthy.api.exception.OAuth2Exception
 import com.sympauthy.config.features.FeaturesConfig
 import com.sympauthy.config.features.orNull
+import com.sympauthy.platform.renderOrNull
 import com.sympauthy.platform.server.ErrorMessages
-import com.sympauthy.platform.util.renderOrNull
 import io.micronaut.context.MessageSource
 import jakarta.inject.Inject
 import jakarta.inject.Singleton

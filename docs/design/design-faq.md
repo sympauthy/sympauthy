@@ -3777,11 +3777,11 @@ is named for a role: a concept's package keeps its managers, models and mappers 
 
 A feature slice would spread the admin surface over a dozen packages, and the parts most likely to
 change — the flow engine and token issuance — would cut across slices exactly as they cut across
-packages today. The concept at the top of the tree fails the same way, and also spreads each
-surface and its gate over a package per concept, which [one tree per
-surface](../standards/general-code-standard.md#where-a-package-goes) exists to keep in one place;
-with the layer no longer the first segment of an import, the dependency rules would need a test
-before a reader could trust them. Grouping `business` by audience fails on its first manager:
+packages today. The concept at the top of the tree fails the same way, and also spreads each surface
+and its gate over a package per concept, which [one tree per
+surface](../standards/code-organization-standard.md#the-top-of-the-tree) exists to keep in one
+place; with the layer no longer the first segment of an import, the dependency rules would need a
+test before a reader could trust them. Grouping `business` by audience fails on its first manager:
 `ConsentManager` is called from the admin surface, the client surface, the token refresh and the
 authorization flow, and [the split stops at `api`](architecture.md#the-split-stops-at-api) because a
 second copy of the domain would drift.
@@ -3821,7 +3821,7 @@ document describes the protocol's, and Swagger UI is that document rendered; an 
 no more than a client's developer does. The admin console is the admin surface's own client, so a
 reader changing what an operator sees opens one package for both. The definition of the document
 declares the security schemes every surface's routes reference, so it is shared by every surface and
-stays where [the `api` layer standard](../standards/api-layer-code-standard.md#where-a-class-goes)
+stays where [the code organization standard](../standards/code-organization-standard.md#api)
 puts what they share.
 
 ### Are the surfaces of `api` grouped by audience, and do they sit under `api`?

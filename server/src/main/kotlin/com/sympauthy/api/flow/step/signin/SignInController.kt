@@ -1,6 +1,11 @@
 package com.sympauthy.api.flow.step.signin
 
+import com.sympauthy.api.BODY_BAD_REQUEST_DESCRIPTION
+import com.sympauthy.api.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.FLOW_SURFACE
+import com.sympauthy.api.InteractiveAuthFlowSessionControllerUtil
+import com.sympauthy.api.InteractiveFlowStepPageUriMapper
+import com.sympauthy.api.TemporarilyUnavailableResponse
 import com.sympauthy.api.flow.CollectableClaimResourceMapper
 import com.sympauthy.api.flow.FLOW_FAILURE_DESCRIPTION
 import com.sympauthy.api.flow.FLOW_HEADER_STATE_UNAUTHORIZED_DESCRIPTION
@@ -14,11 +19,6 @@ import com.sympauthy.api.flow.PasswordResource
 import com.sympauthy.api.flow.ProvidersController.Companion.FLOW_PROVIDER_AUTHORIZE_ENDPOINT
 import com.sympauthy.api.flow.ProvidersController.Companion.FLOW_PROVIDER_ENDPOINTS
 import com.sympauthy.api.flow.SimpleFlowResource
-import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
-import com.sympauthy.api.util.BODY_BAD_REQUEST_DESCRIPTION
-import com.sympauthy.api.util.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
-import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
-import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.business.claim.ClaimManager
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.flow.InteractiveFlow
@@ -42,8 +42,8 @@ import com.sympauthy.config.urls.EnabledUrlsConfig
 import com.sympauthy.config.urls.UrlsConfig
 import com.sympauthy.config.urls.getUri
 import com.sympauthy.config.urls.orThrow
+import com.sympauthy.platform.orDefault
 import com.sympauthy.platform.telemetry.ObservedRequestFilter.Companion.OBSERVED_REQUEST
-import com.sympauthy.platform.util.orDefault
 import com.sympauthy.security.SecurityRule.HAS_STATE
 import com.sympauthy.security.stateOrNull
 import io.micronaut.http.HttpRequest

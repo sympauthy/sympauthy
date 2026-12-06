@@ -8,7 +8,7 @@ import com.sympauthy.business.claim.EnabledClaim
 import com.sympauthy.business.collection.UserClaimCollectionManager.CollectedUserClaim
 import com.sympauthy.business.collection.UserClaimCollectionManager.GeneratedUserClaim
 import com.sympauthy.business.collection.UserClaimCollectionManager.UserClaim
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 import jakarta.inject.Singleton
 
 @Singleton

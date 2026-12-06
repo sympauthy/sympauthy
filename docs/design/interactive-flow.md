@@ -691,14 +691,13 @@ of them.
 
 ## Where the code is
 
-**Each type and each step is a package of its own, in `business` and in `api`.** A reader changing
-a step finds its page's controller, its handler and its manager under the step's one name, and
-adding a step adds packages rather than editing a shared one. [The `business` layer
-standard](../standards/business-layer-code-standard.md#composition) and [the `api` layer
-standard](../standards/api-layer-code-standard.md#where-a-class-goes) lay the packages out. The
-engine, the session, the registry and the credential dispatch stay in `business.flow`'s own
-packages, and a part several steps share — the round trip to a provider, deciding which second
-factor an account calls for — is a package of its own beside them.
+**Each type and each step is a package of its own, in `business` and in `api`.** A reader changing a
+step finds its page's controller, its handler and its manager under the step's one name, and adding
+a step adds packages rather than editing a shared one. [The code organization
+standard](../standards/code-organization-standard.md#business) lays the packages out. The engine,
+the session, the registry and the credential dispatch stay in `business.flow` itself, and a part
+several steps share — the round trip to a provider, deciding which second factor an account calls
+for — is a package of its own beside them.
 
 ## Extending the engine
 

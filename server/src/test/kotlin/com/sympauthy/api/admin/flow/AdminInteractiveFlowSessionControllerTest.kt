@@ -1,10 +1,10 @@
 package com.sympauthy.api.admin.flow
 
 import com.sympauthy.api.admin.AdminCollectionCapabilitiesResourceMapper
+import com.sympauthy.api.collectionRequest
+import com.sympauthy.api.defaultPaginationUtil
 import com.sympauthy.api.exception.LocalizedHttpException
-import com.sympauthy.api.util.collectionRequest
-import com.sympauthy.api.util.defaultPaginationUtil
-import com.sympauthy.api.util.noCapabilities
+import com.sympauthy.api.noCapabilities
 import com.sympauthy.business.collection.CollectionCapabilities
 import com.sympauthy.business.collection.CollectionCriteria
 import com.sympauthy.business.collection.CollectionField
@@ -22,7 +22,7 @@ import com.sympauthy.business.flow.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.InteractiveFlowSessionSecurityContext
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.InteractiveFlowType
-import com.sympauthy.platform.util.DEFAULT_LOCALE
+import com.sympauthy.platform.DEFAULT_LOCALE
 import io.micronaut.http.HttpHeaders.ACCEPT_LANGUAGE
 import io.micronaut.http.HttpRequest
 import io.micronaut.http.HttpStatus

@@ -9,7 +9,7 @@ import com.sympauthy.business.flow.ResetPasswordPages
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.exception.configExceptionOf
 import com.sympauthy.config.flow.AuthorizationFlowConfigurationProperties.Companion.AUTHORIZATION_FLOWS_KEY
-import com.sympauthy.platform.util.mergeUri
+import com.sympauthy.platform.mergeUri
 import io.micronaut.http.uri.UriBuilder
 import jakarta.inject.Singleton
 import java.net.URI

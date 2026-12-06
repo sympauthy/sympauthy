@@ -21,18 +21,8 @@ with a YAML file, so every mistake in it is made by an operator who cannot read 
 | factory | creates the context, calls the other two, assembles | do any of their work |
 | model | the validated result other code injects | be constructible from an invalid one |
 
-**A domain's artifacts sit together, in a package of `config` named for the domain** —
-`config.claim`, `config.urls` — [as `business` names the concept, or for what it holds where
-`business` has none](general-code-standard.md#where-a-package-goes). A setting is changed in all
-five, in the order the table gives them, so a reader adding a key opens one folder.
-
-**A domain's package holds every section of the file that configures its concept** — the claims and
-the claim templates in `config.claim`; the scopes, their templates and the rules granting them in
-`config.scope`. Name it for the concept its model describes, not for the key a section sits under.
-
-**What more than one domain uses sits at the root of `config`** — the parser, the readiness, the
-declared keys, a check several validators run such as `validatePositiveDuration`. The exceptions
-keep `config.exception`.
+**Where a domain's artifacts go is [the code organization
+standard's](code-organization-standard.md#config).**
 
 **A property prefix is written in kebab-case.** Micronaut hyphenates whatever a properties class
 declares, so `rules.act_as` is published as `rules.act-as`, and a file written the way the constant

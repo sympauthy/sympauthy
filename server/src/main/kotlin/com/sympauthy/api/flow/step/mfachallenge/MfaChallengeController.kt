@@ -1,6 +1,9 @@
 package com.sympauthy.api.flow.step.mfachallenge
 
 import com.sympauthy.api.FLOW_SURFACE
+import com.sympauthy.api.InteractiveAuthFlowSessionControllerUtil
+import com.sympauthy.api.InteractiveFlowStepPageUriMapper
+import com.sympauthy.api.TemporarilyUnavailableResponse
 import com.sympauthy.api.flow.FLOW_OFF_STEP_GET_DESCRIPTION
 import com.sympauthy.api.flow.FLOW_QUERY_STATE_UNAUTHORIZED_DESCRIPTION
 import com.sympauthy.api.flow.FLOW_SIGNED_IN_SESSION_BAD_REQUEST_DESCRIPTION
@@ -8,16 +11,13 @@ import com.sympauthy.api.flow.FLOW_STATE_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.flow.InteractiveFlowRoute
 import com.sympauthy.api.flow.MfaFlowResource
 import com.sympauthy.api.flow.MfaMethodResource
-import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
-import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
-import com.sympauthy.api.util.TemporarilyUnavailableResponse
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.mfa.MfaAutoRedirect
 import com.sympauthy.business.flow.mfa.MfaMethodSelection
 import com.sympauthy.business.flow.step.mfachallenge.MfaChallengeInteractiveFlowStepManager
 import com.sympauthy.business.securitycontext.ObservedRequest
 import com.sympauthy.platform.telemetry.ObservedRequestFilter.Companion.OBSERVED_REQUEST
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 import com.sympauthy.security.SecurityRule.HAS_STATE
 import com.sympauthy.security.stateOrNull
 import io.micronaut.http.annotation.Controller

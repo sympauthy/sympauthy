@@ -1,7 +1,7 @@
 package com.sympauthy.api.client.user
 
+import com.sympauthy.api.CollectedClaimUpdateMapper
 import com.sympauthy.api.exception.LocalizedHttpException
-import com.sympauthy.api.mapper.CollectedClaimUpdateMapper
 import com.sympauthy.business.audience.Audience
 import com.sympauthy.business.claim.ClaimAclContext
 import com.sympauthy.business.claim.ClaimAclManager

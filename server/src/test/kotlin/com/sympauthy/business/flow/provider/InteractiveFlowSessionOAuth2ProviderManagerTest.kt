@@ -38,7 +38,7 @@ import com.sympauthy.business.securitycontext.edge.observedRequestOf
 import com.sympauthy.business.user.TakenIdentifier
 import com.sympauthy.business.user.UserManager
 import com.sympauthy.client.oauth2.TokenEndpointClient
-import com.sympauthy.client.oauth2.model.TokenEndpointResponse
+import com.sympauthy.client.oauth2.TokenEndpointResponse
 import com.sympauthy.config.auth.EnabledAuthConfig
 import com.sympauthy.data.lock.ObjectLockRepository
 import com.sympauthy.platform.health.RemoteCallMonitor

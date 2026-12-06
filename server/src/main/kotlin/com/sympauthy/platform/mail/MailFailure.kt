@@ -1,6 +1,6 @@
 package com.sympauthy.platform.mail
 
-import com.sympauthy.platform.util.remoteErrorType
+import com.sympauthy.platform.remoteErrorType
 import jakarta.mail.AuthenticationFailedException
 import jakarta.mail.MessagingException
 import org.eclipse.angus.mail.smtp.SMTPAddressFailedException

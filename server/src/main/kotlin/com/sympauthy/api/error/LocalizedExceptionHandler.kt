@@ -15,11 +15,11 @@ import com.sympauthy.business.oauth2.OAuth2ErrorCode.INVALID_REQUEST
 import com.sympauthy.business.oauth2.OAuth2ErrorCode.SERVER_ERROR
 import com.sympauthy.business.oauth2.OAuth2ErrorCode.TEMPORARILY_UNAVAILABLE
 import com.sympauthy.config.isInvalidConfig
+import com.sympauthy.exception.LocalizedErrorMapper
 import com.sympauthy.exception.LocalizedException
-import com.sympauthy.exception.mapper.LocalizedErrorMapper
 import com.sympauthy.platform.health.ConditionMonitor
 import com.sympauthy.platform.log.loggerForClass
-import com.sympauthy.platform.util.orDefault
+import com.sympauthy.platform.orDefault
 import com.sympauthy.security.SecurityRule
 import io.micronaut.http.HttpRequest
 import io.micronaut.http.HttpResponse

@@ -172,11 +172,12 @@ second caller exists to show which layer would have used it. `platform` imports 
 authentication but what the CORS filters and the filter reading where a request came from read, and
 every other package may import it.
 
-**`platform` names a product concept as a value, never by import.** The jobs it leases, the rows
-it locks and the dependencies it watches are each listed by name or identifier, in a sealed type a
-`when` is still checked over. Its rows are `data`'s and its routes `api`'s, as a subject's are.
-[The general standard](../standards/general-code-standard.md#where-a-package-goes) holds the rules,
-and which way each package depends.
+**`platform` names a product concept as a value, never by import**, but for what the CORS filters
+and the filter reading where a request came from read. The jobs it leases, the rows it locks and the
+dependencies it watches are each listed by name or identifier, in a sealed type a `when` is still
+checked over. Its rows are `data`'s and its routes `api`'s, as a subject's are. [The code
+organization standard](../standards/code-organization-standard.md) holds the rules, and [the general
+standard](../standards/general-code-standard.md#dependency-rules) which way each package depends.
 
 ### Beside the layers
 
@@ -185,10 +186,10 @@ every case: **a package belongs beside the layers when it owns no layer's model.
 is what says which are there; what the test looks like in practice is easiest to read off two of
 them.
 
-- **`client/`** — requests *leaving* this server, one package per protocol, each with its own
-  `model/` of response types. Those types are a foreign contract, exactly as a database row is, and
-  they get the rule `data` already lives under: a client's response type does not reach a manager
-  unmapped. It is beside the layers because it owns none of theirs.
+- **`client/`** — requests *leaving* this server, one package per protocol, each holding its
+  response types beside the client reading them. Those types are a foreign contract, exactly as a
+  database row is, and they get the rule `data` already lives under: a client's response type does
+  not reach a manager unmapped. It is beside the layers because it owns none of theirs.
 - **`expression/`** — the small language a deployment writes its rules in: the functions an
   expression may call, and the compiler that turns one into a boolean or a failure. It is beside the
   layers because `config` refuses an expression when the file is read and `business` evaluates one
@@ -231,7 +232,6 @@ sympauthy/
 │   │   │   ├── admin/          the back office, with the console it serves
 │   │   │   ├── branding/       the brand, answered outside every surface
 │   │   │   ├── version/        the server's version, answered outside every surface
-│   │   │   ├── mapper/         business model → a resource more than one surface shares
 │   │   │   ├── error/          exception → status and localized body, with its resources
 │   │   │   └── exception/      the HTTP and OAuth2 exceptions
 │   │   ├── business/
@@ -244,7 +244,7 @@ sympauthy/
 │   │   ├── security/           the authentications and the token validator
 │   │   ├── client/             outbound HTTP, one package per protocol
 │   │   ├── exception/          LocalizedException and its mapper
-│   │   ├── expression/         manager/ model/ exception/ — the rule language
+│   │   ├── expression/         the rule language, with its exception/
 │   │   ├── platform/           lock/ queue/ database/ mail/ cors/ … — what no audience sees
 │   │   ├── cron/               every scheduled job
 │   │   └── Application.kt

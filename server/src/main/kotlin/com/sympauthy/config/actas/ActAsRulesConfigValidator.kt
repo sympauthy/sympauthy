@@ -3,8 +3,8 @@ package com.sympauthy.config.actas
 import com.sympauthy.business.actas.ActAsRule
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.exception.configExceptionOf
+import com.sympauthy.expression.ActAsRuleExpressions
 import com.sympauthy.expression.exception.InvalidRuleExpressionException
-import com.sympauthy.expression.manager.ActAsRuleExpressions
 import jakarta.inject.Singleton
 
 @Singleton

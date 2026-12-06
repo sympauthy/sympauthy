@@ -13,8 +13,8 @@ import com.sympauthy.business.flow.InteractiveFlowStepProgress
 import com.sympauthy.business.flow.InteractiveFlowStepStatus
 import com.sympauthy.business.flow.InteractiveFlowType
 import com.sympauthy.config.features.EnabledFeaturesConfig
-import com.sympauthy.exception.mapper.LocalizedErrorMapper
-import com.sympauthy.platform.util.DEFAULT_LOCALE
+import com.sympauthy.exception.LocalizedErrorMapper
+import com.sympauthy.platform.DEFAULT_LOCALE
 import io.micronaut.context.StaticMessageSource
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull

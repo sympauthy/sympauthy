@@ -7,7 +7,7 @@ import com.sympauthy.business.collection.CollectionOperator
 import com.sympauthy.business.collection.CollectionSortKey
 import com.sympauthy.platform.server.AdminMessages
 import com.sympauthy.platform.server.DisplayMessages
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 import io.micronaut.context.MessageSource
 import jakarta.inject.Inject
 import jakarta.inject.Singleton

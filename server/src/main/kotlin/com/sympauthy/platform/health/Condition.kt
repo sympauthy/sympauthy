@@ -2,7 +2,7 @@ package com.sympauthy.platform.health
 
 import com.sympauthy.config.advanced.CircuitBreakerConfig
 import com.sympauthy.config.advanced.CircuitBreakersConfig
-import com.sympauthy.platform.util.pluralize
+import com.sympauthy.platform.pluralize
 import io.r2dbc.spi.R2dbcNonTransientResourceException
 import io.r2dbc.spi.R2dbcPermissionDeniedException
 import io.r2dbc.spi.R2dbcTimeoutException

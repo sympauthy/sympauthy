@@ -5,7 +5,7 @@ import com.sympauthy.api.admin.user.AdminUserResourceMapper
 import com.sympauthy.business.authorization.RequestedClaims
 import com.sympauthy.business.collection.GrantCollectionManager.GrantWithUserAndClient
 import com.sympauthy.business.grant.GrantRevokedBy
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 

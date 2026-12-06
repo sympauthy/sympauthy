@@ -1,6 +1,6 @@
 package com.sympauthy.platform.mail
 
-import com.sympauthy.platform.util.renderOrNull
+import com.sympauthy.platform.renderOrNull
 import freemarker.template.TemplateMethodModelEx
 import freemarker.template.TemplateModelException
 import freemarker.template.TemplateScalarModel

@@ -1,7 +1,7 @@
 package com.sympauthy.api.error
 
 import com.sympauthy.api.exception.OAuth2Exception
-import com.sympauthy.platform.util.orDefault
+import com.sympauthy.platform.orDefault
 import io.micronaut.http.HttpHeaders
 import io.micronaut.http.HttpRequest
 import io.micronaut.http.HttpResponse

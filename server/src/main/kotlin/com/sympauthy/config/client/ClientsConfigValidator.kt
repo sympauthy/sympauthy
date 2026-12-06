@@ -10,7 +10,7 @@ import com.sympauthy.config.client.ClientConfigurationProperties.Companion.CLIEN
 import com.sympauthy.config.client.ClientTemplateConfigurationProperties.Companion.TEMPLATES_CLIENTS_KEY
 import com.sympauthy.config.exception.configExceptionOf
 import com.sympauthy.config.refuseReservedIdentifier
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 

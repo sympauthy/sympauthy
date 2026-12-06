@@ -343,7 +343,7 @@ const val CANCELLED_DETAILS_ID = "auth.interactive_flow_session.cancelled"
 /**
  * Detail id of the failure [interactiveFlowSessionConcurrentModificationExceptionOf] builds, for the flow's
  * error handling to tell it apart (see
- * [com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil.handleException]).
+ * [com.sympauthy.api.InteractiveAuthFlowSessionControllerUtil.handleException]).
  */
 const val CONCURRENT_MODIFICATION_DETAILS_ID = "auth.interactive_flow_session.concurrent_modification"
 

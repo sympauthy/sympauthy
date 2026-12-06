@@ -64,7 +64,7 @@ so confirm it with `gh pr view <n> --json state`, delete the remote branch with
 `git push origin --delete <branch>`, remove the worktree and its branch, and pull `main` in the main
 clone.
 
-## Architecture — `docs/design/architecture.md`, `docs/standards/general-code-standard.md`
+## Architecture — `docs/design/architecture.md`, `docs/standards/code-organization-standard.md`
 
 - **`api`** — HTTP boundary, a package per surface: `oauth2`, `openid`, `client`, `user`, `flow`,
   `admin`.
@@ -74,7 +74,7 @@ clone.
 - **`config`** — properties → parser → validator → factory → model.
 - **`security`** — the authentications and the token validator.
 - **`platform`** — what every layer rests on and no audience sees: the lock, the queue, health,
-  telemetry, the log.
+  telemetry, the log, the database wiring, the request filters, the mail mechanism.
 
 **Every API surface is gated differently**: `/api/oauth2` and `/api/openid` by the protocol's own
 rules, `/api/v1/flow` by `ROLE_STATE`, `/api/v1/client` by a client scope — except its claim

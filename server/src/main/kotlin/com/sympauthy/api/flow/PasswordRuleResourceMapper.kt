@@ -1,7 +1,7 @@
 package com.sympauthy.api.flow
 
 import com.sympauthy.business.password.PasswordRule
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.platform.wireName
 import jakarta.inject.Singleton
 
 /**
