@@ -195,7 +195,7 @@ one. The configuration builds the list of rules once, in the order a password is
 **`PasswordResetInteractiveFlowStepManager` decides what each identifier is sent, and
 `PasswordResetChoiceInteractiveFlowStepHandler` applies the reset.** The new password waits, hashed,
 on the session's own reset record until then, and the mails go through `PasswordResetMessageSender`,
-which the `mail` package implements.
+which `PasswordResetMailSender` implements beside it.
 
 ## What this document does not settle
 

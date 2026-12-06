@@ -1,7 +1,8 @@
-package com.sympauthy.mail.manager
+package com.sympauthy.platform.mail
 
 import com.sympauthy.business.branding.manager.BrandManager
 import com.sympauthy.business.branding.manager.BrandTokenResolver
+import com.sympauthy.business.branding.manager.MailBrandResolver
 import com.sympauthy.business.branding.model.Brand
 import com.sympauthy.business.branding.model.BrandAsset
 import com.sympauthy.business.branding.model.DarkMode
@@ -10,7 +11,6 @@ import com.sympauthy.config.ui.EnabledUIConfig
 import com.sympauthy.config.ui.ThemeConfig
 import com.sympauthy.config.urls.DisabledUrlsConfig
 import com.sympauthy.config.urls.EnabledUrlsConfig
-import com.sympauthy.mail.model.Mail
 import freemarker.template.Configuration
 import io.micronaut.context.i18n.ResourceBundleMessageSource
 import io.micronaut.core.io.ResourceResolver
@@ -64,7 +64,7 @@ class MailKitTest {
         val factory = TemplatedMailBuilderFactory(
             defaultFrom = null,
             messageSource = ResourceBundleMessageSource("mail_messages"),
-            mailBrandResolver = MailBrandResolver(tokenResolver, brandManager, urls)
+            mailBrandSource = MailBrandResolver(tokenResolver, brandManager, urls)
         )
         val model = factory.builder(
             template = "mails/$template",

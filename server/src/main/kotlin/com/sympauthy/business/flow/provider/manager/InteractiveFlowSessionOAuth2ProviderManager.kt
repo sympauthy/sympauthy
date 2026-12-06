@@ -25,12 +25,12 @@ import com.sympauthy.business.securitycontext.model.ObservedRequest
 import com.sympauthy.client.oauth2.INVALID_GRANT
 import com.sympauthy.client.oauth2.TokenEndpointClient
 import com.sympauthy.client.oauth2.tokenEndpointErrorOrNull
-import com.sympauthy.client.remoteOutcome
 import com.sympauthy.platform.health.Condition
 import com.sympauthy.platform.health.RemoteCallMonitor
 import com.sympauthy.platform.telemetry.AuthenticationMetrics
 import com.sympauthy.platform.telemetry.AuthenticationMetrics.Companion.PROVIDER
 import com.sympauthy.platform.telemetry.AuthenticationMetrics.Companion.SIGN_IN
+import com.sympauthy.platform.util.remoteOutcome
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import kotlinx.coroutines.CancellationException

@@ -1,4 +1,4 @@
-package com.sympauthy.client
+package com.sympauthy.platform.util
 
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.platform.telemetry.Outcome

@@ -9,9 +9,6 @@ import com.sympauthy.business.branding.model.BrandImageName.LOGO
 import com.sympauthy.business.branding.model.BrandImageName.LOGO_DARK
 import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.client.branding.BrandImageClient
-import com.sympauthy.client.remoteErrorType
-import com.sympauthy.client.remoteOutcome
-import com.sympauthy.client.remoteResponseOrNull
 import com.sympauthy.config.ui.ConfiguredBrandImage
 import com.sympauthy.config.ui.EnabledUIConfig
 import com.sympauthy.config.ui.LocalBrandImage
@@ -24,6 +21,9 @@ import com.sympauthy.platform.health.RemoteCallMonitor
 import com.sympauthy.platform.log.loggerForClass
 import com.sympauthy.platform.telemetry.Outcome
 import com.sympauthy.platform.util.configName
+import com.sympauthy.platform.util.remoteErrorType
+import com.sympauthy.platform.util.remoteOutcome
+import com.sympauthy.platform.util.remoteResponseOrNull
 import io.micronaut.context.annotation.Context
 import io.micronaut.core.io.ResourceResolver
 import io.micronaut.http.HttpStatus

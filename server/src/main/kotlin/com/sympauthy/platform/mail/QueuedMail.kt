@@ -1,4 +1,4 @@
-package com.sympauthy.mail.model
+package com.sympauthy.platform.mail
 
 import java.util.*
 

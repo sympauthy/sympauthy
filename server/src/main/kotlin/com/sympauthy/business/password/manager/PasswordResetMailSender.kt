@@ -1,10 +1,10 @@
-package com.sympauthy.mail.manager
+package com.sympauthy.business.password.manager
 
-import com.sympauthy.business.password.manager.PasswordResetMessageSender
 import com.sympauthy.business.validationcode.model.ValidationCode
 import com.sympauthy.config.advanced.AdvancedConfig
 import com.sympauthy.config.advanced.orThrow
-import com.sympauthy.mail.model.Mail
+import com.sympauthy.platform.mail.Mail
+import com.sympauthy.platform.mail.MailQueue
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.time.Duration

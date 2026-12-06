@@ -1,4 +1,4 @@
-package com.sympauthy.mail.manager
+package com.sympauthy.platform.mail
 
 import io.micronaut.context.i18n.ResourceBundleMessageSource
 import io.mockk.every
@@ -13,7 +13,7 @@ class TemplatedMailBuilderFactoryTest {
 
     private val brand = mapOf("displayName" to "Acme Corp")
 
-    private val mailBrandResolver = mockk<MailBrandResolver> {
+    private val mailBrandSource = mockk<MailBrandSource> {
         every { resolve() } returns brand
         every { displayName } returns "Acme Corp"
     }
@@ -21,7 +21,7 @@ class TemplatedMailBuilderFactoryTest {
     private val factory = TemplatedMailBuilderFactory(
         defaultFrom = null,
         messageSource = ResourceBundleMessageSource("mail_messages"),
-        mailBrandResolver = mailBrandResolver
+        mailBrandSource = mailBrandSource
     )
 
     @Test

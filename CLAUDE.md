@@ -86,4 +86,4 @@ prefixes are named by their specifications and are not versioned.
 **A model per layer, translated at every boundary.** A manager never returns an entity.
 
 **Dependency rules**: `api` never imports `data`; `business` never imports `api` *except* the OAuth2
-exception carve-out; `data` imports neither.
+exception carve-out and the `/branding` path a mail links to; `data` imports neither.

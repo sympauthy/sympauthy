@@ -1,9 +1,9 @@
-package com.sympauthy.mail.model
+package com.sympauthy.platform.mail
 
-import com.sympauthy.mail.model.MailFailure.MailServerUnwell
-import com.sympauthy.mail.model.MailFailure.PermanentRefusal
-import com.sympauthy.mail.model.MailFailure.TemporaryRefusal
-import com.sympauthy.mail.model.MailFailure.Unclassified
+import com.sympauthy.platform.mail.MailFailure.MailServerUnwell
+import com.sympauthy.platform.mail.MailFailure.PermanentRefusal
+import com.sympauthy.platform.mail.MailFailure.TemporaryRefusal
+import com.sympauthy.platform.mail.MailFailure.Unclassified
 import io.micronaut.email.EmailException
 import jakarta.mail.AuthenticationFailedException
 import jakarta.mail.MessagingException

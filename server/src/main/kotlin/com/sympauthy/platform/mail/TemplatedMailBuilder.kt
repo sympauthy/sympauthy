@@ -1,4 +1,4 @@
-package com.sympauthy.mail.manager
+package com.sympauthy.platform.mail
 
 import com.sympauthy.platform.util.renderOrNull
 import freemarker.template.TemplateMethodModelEx

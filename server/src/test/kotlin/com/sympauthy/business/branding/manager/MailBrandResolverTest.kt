@@ -1,7 +1,5 @@
-package com.sympauthy.mail.manager
+package com.sympauthy.business.branding.manager
 
-import com.sympauthy.business.branding.manager.BrandManager
-import com.sympauthy.business.branding.manager.BrandTokenResolver
 import com.sympauthy.business.branding.model.Brand
 import com.sympauthy.business.branding.model.BrandAsset
 import com.sympauthy.business.branding.model.BrandImageName.LOGO

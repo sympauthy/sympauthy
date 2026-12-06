@@ -10,12 +10,12 @@ import com.sympauthy.business.provider.oauth2.model.ProviderOAuth2Tokens
 import com.sympauthy.business.provider.openidconnect.manager.ProviderIdTokenClaimsExtractor
 import com.sympauthy.business.provider.openidconnect.manager.ProviderIdTokenManager
 import com.sympauthy.client.UserInfoEndpointClient
-import com.sympauthy.client.remoteErrorType
-import com.sympauthy.client.remoteOutcome
-import com.sympauthy.client.remoteResponseOrNull
 import com.sympauthy.platform.health.Condition
 import com.sympauthy.platform.health.RemoteCallMonitor
 import com.sympauthy.platform.telemetry.Outcome
+import com.sympauthy.platform.util.remoteErrorType
+import com.sympauthy.platform.util.remoteOutcome
+import com.sympauthy.platform.util.remoteResponseOrNull
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import kotlinx.coroutines.CancellationException

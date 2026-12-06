@@ -3,7 +3,7 @@ description: What the `business` layer contributes — the model, the mapper, an
   owns the transaction — and every package laid out as it is.
 paths:
   - "server/src/main/kotlin/com/sympauthy/business/**"
-  - "server/src/main/kotlin/com/sympauthy/mail/**"
+  - "server/src/main/kotlin/com/sympauthy/platform/mail/**"
   - "server/src/main/kotlin/com/sympauthy/expression/**"
   - "server/src/main/kotlin/com/sympauthy/platform/lock/**"
   - "server/src/main/kotlin/com/sympauthy/platform/health/**"

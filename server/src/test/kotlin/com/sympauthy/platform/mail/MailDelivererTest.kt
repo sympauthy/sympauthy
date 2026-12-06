@@ -1,8 +1,5 @@
-package com.sympauthy.mail.manager
+package com.sympauthy.platform.mail
 
-import com.sympauthy.mail.mapper.QueuedMailMapper
-import com.sympauthy.mail.model.Mail
-import com.sympauthy.mail.model.QueuedMail
 import com.sympauthy.platform.health.Condition
 import com.sympauthy.platform.health.ConditionMonitor
 import com.sympauthy.platform.health.RemoteCallMonitor

@@ -1,4 +1,4 @@
-package com.sympauthy.mail.manager
+package com.sympauthy.platform.mail
 
 import com.sympauthy.platform.server.MailMessages
 import io.micronaut.context.MessageSource
@@ -13,7 +13,7 @@ import java.util.*
 class TemplatedMailBuilderFactory(
     @param:Value("\${javamail.properties.mail.from}") private val defaultFrom: String?,
     @Inject @param:MailMessages private val messageSource: MessageSource,
-    @Inject private val mailBrandResolver: MailBrandResolver
+    @Inject private val mailBrandSource: MailBrandSource
 ) {
 
     /**
@@ -35,8 +35,8 @@ class TemplatedMailBuilderFactory(
         )
         defaultFrom?.let(builder::sender)
         parameters.forEach { (key, value) -> builder.set(key, value) }
-        builder.set(TemplatedMailBuilder.BRAND_MODEL_KEY, mailBrandResolver.resolve())
-        builder.set(TemplatedMailBuilder.DISPLAY_NAME_MODEL_KEY, mailBrandResolver.displayName)
+        builder.set(TemplatedMailBuilder.BRAND_MODEL_KEY, mailBrandSource.resolve())
+        builder.set(TemplatedMailBuilder.DISPLAY_NAME_MODEL_KEY, mailBrandSource.displayName)
         expirationDate?.let {
             val left = Duration.between(LocalDateTime.now(), it)
             builder.set(TemplatedMailBuilder.EXPIRY_MINUTES_MODEL_KEY, left.toMinutesRoundedUp().toString())

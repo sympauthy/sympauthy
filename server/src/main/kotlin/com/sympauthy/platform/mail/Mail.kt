@@ -1,4 +1,4 @@
-package com.sympauthy.mail.model
+package com.sympauthy.platform.mail
 
 /**
  * A mail this server sends, by the template it is drawn from.

@@ -1,9 +1,7 @@
-package com.sympauthy.mail.mapper
+package com.sympauthy.platform.mail
 
-import com.sympauthy.business.exception.BusinessException
-import com.sympauthy.business.exception.internalBusinessExceptionOf
-import com.sympauthy.mail.model.Mail
-import com.sympauthy.mail.model.QueuedMail
+import com.sympauthy.platform.exception.PlatformException
+import com.sympauthy.platform.exception.platformExceptionOf
 import com.sympauthy.platform.queue.QueueItem
 import io.micronaut.serde.ObjectMapper
 import io.micronaut.serde.annotation.Serdeable
@@ -50,11 +48,11 @@ class QueuedMailMapper(
         )
     }
 
-    private fun invalidProperty(invalidProperty: String, cause: Throwable? = null): BusinessException =
-        internalBusinessExceptionOf(
+    private fun invalidProperty(invalidProperty: String, cause: Throwable? = null): PlatformException =
+        platformExceptionOf(
             detailsId = "mapper.queued_mail.invalid_property",
             throwable = cause,
-            values = arrayOf("property" to invalidProperty)
+            "property" to invalidProperty
         )
 
     /**

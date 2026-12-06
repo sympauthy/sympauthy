@@ -1,9 +1,10 @@
-package com.sympauthy.mail.manager
+package com.sympauthy.business.validationcode.manager
 
 import com.sympauthy.business.validationcode.model.ValidationCode
 import com.sympauthy.business.validationcode.model.ValidationCodeMedia.EMAIL
 import com.sympauthy.business.validationcode.model.ValidationCodeReason.EMAIL_CLAIM
-import com.sympauthy.mail.model.Mail
+import com.sympauthy.platform.mail.Mail
+import com.sympauthy.platform.mail.MailQueue
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every

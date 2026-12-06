@@ -1,10 +1,6 @@
-package com.sympauthy.mail.manager
+package com.sympauthy.platform.mail
 
 import com.sympauthy.exception.toOutcome
-import com.sympauthy.mail.mapper.QueuedMailMapper
-import com.sympauthy.mail.model.Mail
-import com.sympauthy.mail.model.MailFailure
-import com.sympauthy.mail.model.QueuedMail
 import com.sympauthy.platform.health.Condition
 import com.sympauthy.platform.health.ConditionDeclarer
 import com.sympauthy.platform.health.ConditionMonitor

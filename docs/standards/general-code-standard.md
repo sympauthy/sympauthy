@@ -54,8 +54,14 @@ change to this table before it is a class.
 granted, the tokens, and the flows a person signs in through.
 
 **A subject the server needs that is not authentication, but knows it, is a top-level package of
-its own**, named for the subject — `mail`. It sits beside `business` rather than inside it, so that
+its own**, named for the subject. It sits beside `business` rather than inside it, so that
 `business` stays the one place a reader looks for what the server is for.
+
+**A mail a use case sends sits beside that use case, and the mechanism carrying it is
+`platform.mail`'s.** `ValidationCodeMailSender` sits in `business.validationcode.manager`, beside
+the `ValidationCodeMediaSender` it implements; the queue, the templates, the deliverer and the
+reading of a failed attempt are `platform.mail`, which names the brand only through
+`MailBrandSource`.
 
 **A mechanism the server needs and no audience sees is a package of `platform`** — `lock`, `queue`,
 `health`. A lock held for a transaction, an item delivered after the commit, a condition
@@ -133,7 +139,6 @@ each table, as [the `data` layer standard](data-layer-code-standard.md#where-a-t
 | `data` | Micronaut Data, `platform` and the JDK | `business`, `api` |
 | `config` | the `model` packages of `business`, the JDK | the rest of `business`, `data`, `api` |
 | `expression` | the `model` packages of `business`, the Micronaut framework, the JDK | the rest of `business`, `config`, `data`, `api` |
-| `mail` | `business`, `config`, `client`, `platform`, the Micronaut framework, the JDK | `api` |
 | `platform.lock` | `data`, `exception`, the rest of `platform`, the Micronaut framework, the JDK | what knows authentication |
 | `platform.queue` | `data`, `config`, `exception`, the rest of `platform`, the Micronaut framework, the JDK | what knows authentication |
 | `platform.health` | `config`, `platform.log`, `platform.telemetry`, `platform.server`, `platform.util`, the R2DBC SPI and r2dbc-proxy, OpenTelemetry, the Micronaut framework, the JDK | `data`, and what knows authentication |
@@ -143,7 +148,7 @@ each table, as [the `data` layer standard](data-layer-code-standard.md#where-a-t
 | `platform.cors` | `config`, the surface prefixes of `api`, the `model` package of `business.flow`, the Micronaut framework, the JDK | `data`, and the rest of what knows authentication |
 | the rest of `platform` | `config`, `exception`, the rest of `platform`, the Micronaut framework, the JDK | what knows authentication |
 
-**No package of `platform` imports `business`, `api`, `security`, `mail`, `client`, `expression` or
+**No package of `platform` imports `business`, `api`, `security`, `client`, `expression` or
 `cron`, and every other package may import `platform`,** except for what the filters of
 `platform.cors` and `platform.telemetry` read. Those are the packages that know authentication, and
 the column every row of `platform` shares.
@@ -157,10 +162,10 @@ configured, read as `config` reads them.
 came from is read once, for every request, ahead of authentication, and the reading is the one a
 handler is given, so the filter calls the utility rather than a second copy of it.
 
-**`business` may import `api` in exactly one case**: a manager in `business.grant.manager`,
-`business.authorization.manager` or `business.token.manager` throws the protocol's own error type,
-which lives in `api` because an OAuth2 error code is a wire format. [The exception
-standard](exception-code-standard.md) argues that carve-out, and nothing else uses it.
+**`business` may import `api`'s exceptions in exactly one case**: a manager in
+`business.grant.manager`, `business.authorization.manager` or `business.token.manager` throws the
+protocol's own error type, which lives in `api` because an OAuth2 error code is a wire format. [The
+exception standard](exception-code-standard.md) argues that carve-out, and nothing else uses it.
 
 **`config` may import the `model` packages of `business`.** A validated configuration is a domain
 value, and a concept's model and the configuration declaring it are one layer with two names.
@@ -175,8 +180,8 @@ the mechanism.
 **A validator takes what it needs from elsewhere as a parameter**, resolved by its factory. No
 manager, no mapper and no business exception reaches `config`.
 
-**`business` never imports `mail`.** A manager reaches a mail through an interface `business`
-declares and `mail` implements, as `ValidationCodeMediaSender` is, so a use case says that a message
+**A manager reaches a mail through an interface its concept declares, implemented beside it**, as
+`ValidationCodeMailSender` implements `ValidationCodeMediaSender`, so a use case says that a message
 goes out without depending on how it is composed, drawn or delivered.
 
 **`platform.health` imports `config` for two things: the verdict on the configuration** its
@@ -190,8 +195,9 @@ server cancels then.
 implements `QueueItemDeliverer`, which the queue is handed by injection, so an item's payload is
 read only by the package that wrote it.
 
-**`mail` may import `api` in exactly one case**: the path of `/branding`, which a mail links to, so
-that the address a mail carries and the route answering it are one constant.
+**`business.branding.manager` may import the path of `/branding` from `api`**, which a mail links
+to, so that the address a mail carries and the route answering it are one constant. It is the one
+import of `api` `business` makes beside the OAuth2 carve-out.
 
 **An embedded language lives in `expression`, below the layer that checks it and the layer that runs
 it.** It defines the functions, turns a string into a boolean or a failure, and is handed the values

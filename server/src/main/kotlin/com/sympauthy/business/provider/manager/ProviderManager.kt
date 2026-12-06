@@ -6,9 +6,7 @@ import com.sympauthy.business.provider.config.model.ProviderOpenIdConnectConfig
 import com.sympauthy.business.provider.model.DisabledProvider
 import com.sympauthy.business.provider.model.EnabledProvider
 import com.sympauthy.business.provider.model.Provider
-import com.sympauthy.client.isRemoteFailure
 import com.sympauthy.client.openidconnect.OpenIdConnectDiscoveryClient
-import com.sympauthy.client.remoteOutcome
 import com.sympauthy.config.provider.EnabledProvidersConfig
 import com.sympauthy.config.provider.ProviderConfig
 import com.sympauthy.config.provider.ProviderOAuth2InputConfig
@@ -21,6 +19,8 @@ import com.sympauthy.platform.health.ConditionMonitor
 import com.sympauthy.platform.health.RemoteCallMonitor
 import com.sympauthy.platform.health.refusedCallOrNull
 import com.sympauthy.platform.log.loggerForClass
+import com.sympauthy.platform.util.isRemoteFailure
+import com.sympauthy.platform.util.remoteOutcome
 import jakarta.annotation.PostConstruct
 import jakarta.annotation.PreDestroy
 import jakarta.inject.Inject

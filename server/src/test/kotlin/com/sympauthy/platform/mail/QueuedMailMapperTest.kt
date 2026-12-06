@@ -1,8 +1,6 @@
-package com.sympauthy.mail.mapper
+package com.sympauthy.platform.mail
 
-import com.sympauthy.business.exception.BusinessException
-import com.sympauthy.mail.model.Mail
-import com.sympauthy.mail.model.QueuedMail
+import com.sympauthy.platform.exception.PlatformException
 import com.sympauthy.platform.queue.QueueItem
 import io.micronaut.serde.ObjectMapper
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -33,7 +31,7 @@ class QueuedMailMapperTest {
     fun `toQueuedMail - Refuses a kind this build sends no mail of`() {
         val item = item(kind = "retired_mail", payload = mapper.toPayload(queuedMail))
 
-        val exception = assertThrows<BusinessException> { mapper.toQueuedMail(item) }
+        val exception = assertThrows<PlatformException> { mapper.toQueuedMail(item) }
 
         assertEquals("mapper.queued_mail.invalid_property", exception.detailsId)
         assertEquals("kind", exception.values["property"])
@@ -43,7 +41,7 @@ class QueuedMailMapperTest {
     fun `toQueuedMail - Refuses a payload that does not read as a mail's`() {
         val item = item(kind = Mail.CLAIM_VALIDATION.kind, payload = """{"parameters":{}}""")
 
-        val exception = assertThrows<BusinessException> { mapper.toQueuedMail(item) }
+        val exception = assertThrows<PlatformException> { mapper.toQueuedMail(item) }
 
         assertEquals("mapper.queued_mail.invalid_property", exception.detailsId)
         assertEquals("payload", exception.values["property"])

@@ -1,8 +1,6 @@
-package com.sympauthy.mail.manager
+package com.sympauthy.business.branding.manager
 
 import com.sympauthy.api.branding.BrandingController.Companion.BRANDING_ENDPOINT
-import com.sympauthy.business.branding.manager.BrandManager
-import com.sympauthy.business.branding.manager.BrandTokenResolver
 import com.sympauthy.business.branding.model.BrandColorValue
 import com.sympauthy.business.branding.model.BrandImageName
 import com.sympauthy.business.branding.model.BrandImageName.LOGO
@@ -13,6 +11,7 @@ import com.sympauthy.config.urls.EnabledUrlsConfig
 import com.sympauthy.config.urls.UrlsConfig
 import com.sympauthy.config.urls.buildUponRoot
 import com.sympauthy.config.urls.getOrNull
+import com.sympauthy.platform.mail.MailBrandSource
 import com.sympauthy.platform.util.wireName
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
@@ -30,7 +29,7 @@ class MailBrandResolver(
     @Inject private val brandTokenResolver: BrandTokenResolver,
     @Inject private val brandManager: BrandManager,
     @Inject private val uncheckedUrlsConfig: UrlsConfig
-) {
+) : MailBrandSource {
 
     private val theme get() = brandTokenResolver.theme
 
@@ -42,12 +41,12 @@ class MailBrandResolver(
     /**
      * The name a mail is signed under: the deployment's, or SympAuthy's where it configured none.
      */
-    val displayName: String get() = brandManager.brand.displayName ?: DEFAULT_DISPLAY_NAME
+    override val displayName: String get() = brandManager.brand.displayName ?: DEFAULT_DISPLAY_NAME
 
     /**
      * The `brand` model of a mail. The logos are read at every mail, since a remote one resolves after startup.
      */
-    fun resolve(): Map<String, Any> = buildMap {
+    override fun resolve(): Map<String, Any> = buildMap {
         put("displayName", displayName)
         put("isSympAuthy", brandManager.brand.displayName == null)
         put("darkMode", theme.darkMode.wireName)

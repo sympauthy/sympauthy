@@ -13,11 +13,11 @@ import com.nimbusds.jwt.proc.DefaultJWTProcessor
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.jwt.model.HashAlgorithm
 import com.sympauthy.business.provider.config.model.ProviderOpenIdConnectConfig
-import com.sympauthy.client.remoteOutcome
 import com.sympauthy.platform.health.Condition
 import com.sympauthy.platform.health.RefusedCallException
 import com.sympauthy.platform.health.RemoteCallMonitor
 import com.sympauthy.platform.telemetry.LibraryHttpCallTracer
+import com.sympauthy.platform.util.remoteOutcome
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import kotlinx.coroutines.Dispatchers

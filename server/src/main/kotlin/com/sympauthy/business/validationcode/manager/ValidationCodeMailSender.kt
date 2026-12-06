@@ -1,12 +1,12 @@
-package com.sympauthy.mail.manager
+package com.sympauthy.business.validationcode.manager
 
 import com.sympauthy.business.user.model.User
-import com.sympauthy.business.validationcode.manager.ValidationCodeMediaSender
 import com.sympauthy.business.validationcode.model.ValidationCode
 import com.sympauthy.business.validationcode.model.ValidationCodeMedia.EMAIL
 import com.sympauthy.config.features.FeaturesConfig
 import com.sympauthy.config.features.orThrow
-import com.sympauthy.mail.model.Mail
+import com.sympauthy.platform.mail.Mail
+import com.sympauthy.platform.mail.MailQueue
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.time.Duration

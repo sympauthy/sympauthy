@@ -14,7 +14,6 @@ import com.sympauthy.business.scope.model.GrantableUserScope
 import com.sympauthy.client.authorization.webhook.AuthorizationWebhookClient
 import com.sympauthy.client.authorization.webhook.model.AuthorizationWebhookRequest
 import com.sympauthy.client.authorization.webhook.model.AuthorizationWebhookResult
-import com.sympauthy.client.remoteErrorType
 import com.sympauthy.config.client.ClientsConfig
 import com.sympauthy.config.client.EnabledClientsConfig
 import com.sympauthy.platform.health.Condition
@@ -23,6 +22,7 @@ import com.sympauthy.platform.health.RefusedCallException
 import com.sympauthy.platform.health.RemoteCallMonitor
 import com.sympauthy.platform.log.loggerForClass
 import com.sympauthy.platform.telemetry.Outcome
+import com.sympauthy.platform.util.remoteErrorType
 import jakarta.inject.Inject
 import jakarta.inject.Provider
 import jakarta.inject.Singleton

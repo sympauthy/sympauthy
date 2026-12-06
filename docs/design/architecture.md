@@ -136,24 +136,17 @@ model whether an administrator asked for it or the person did, so managers are d
 — user, client, consent, token, flow — never by caller. An `admin/` package below the HTTP boundary
 would be a second copy of the domain, and the two copies would drift.
 
-### A subject that is not authentication
+### A mail a use case sends
 
-**`business` is authentication, and every other subject the server needs is a package of its own
-at the top of the tree.** Composing a validation code or a password reset in a deployment's brand
-is work the server cannot sign anybody in without, and none of it is what the server is for. Kept
-out of `business`, it leaves `business` reading as the domain a deployment chose SympAuthy for,
-while a reader looking for what a mail says still finds it beside the use case that sends it.
-
-**A subject's package is laid out as a concept of `business` is** — `manager/`, `model/`, `mapper/`,
-`exception/` — because it is the same kind of code: use cases over a model of its own, translated
-from the rows it keeps. Its rows are still `data`'s and its routes still `api`'s, so that a schema
-is one set of migrations and a surface is gated in one tree. [The general
-standard](../standards/general-code-standard.md#where-a-package-goes) holds the rules, and which way
-each depends.
-
-**`mail/`** is the one so far: the mails a manager sends, drawn in the brand and handed to the mail
-server by `mail`'s own deliverer. A manager decides that a message goes out through an interface
-`business` declares, and `mail` implements it, as [mail](mail.md) describes.
+**A mail sits beside the use case that sends it, and the mechanism carrying it is `platform`'s.**
+The sender of a validation code sits in `business/validationcode/manager/`, beside the
+`ValidationCodeMediaSender` it implements, the sender of a password reset in
+`business/password/manager/`, and the brand a mail is drawn in in `business/branding/manager/`.
+What queues a mail, draws its template, hands it to the mail server and reads a failed attempt is
+`platform/mail/`, which would work unchanged under another product and names the brand only
+through `MailBrandSource`. A reader looking for what a mail says finds it beside the use case that
+sends it, and one looking for how a mail leaves the server opens one package, as [mail](mail.md)
+describes.
 
 ### A mechanism no audience sees
 
@@ -167,8 +160,8 @@ show what the test looks like.
   takes, which [the locking standard](../standards/locking-standard.md) holds.
 - **`platform/queue/`** — what the server promised somebody not waiting on the request: writing an
   item with the change it reports, and delivering it through the deliverer its destination's
-  package implements, as [delivery](delivery.md) describes. It knows no destination: `mail` hands it
-  a payload and reads it back.
+  package implements, as [delivery](delivery.md) describes. It knows no destination:
+  `platform/mail/` hands it a payload and reads it back.
 - **`platform/health/`** — the conditions `/health` reports, as [logging](logging.md) describes,
   beside `platform/telemetry/`, which exports them to a collector as [telemetry](telemetry.md)
   describes.
@@ -254,8 +247,7 @@ sympauthy/
 │   │   ├── client/             outbound HTTP, one package per protocol
 │   │   ├── exception/          LocalizedException and its mapper
 │   │   ├── expression/         manager/ model/ exception/ — the rule language
-│   │   ├── mail/               manager/ model/ mapper/ — the mails a manager sends
-│   │   ├── platform/           lock/ queue/ database/ cors/ telemetry/ … — what no audience sees
+│   │   ├── platform/           lock/ queue/ database/ mail/ cors/ … — what no audience sees
 │   │   ├── cron/               every scheduled job
 │   │   └── Application.kt
 │   └── src/main/resources/

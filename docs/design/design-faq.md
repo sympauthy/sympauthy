@@ -3872,6 +3872,29 @@ costs is a written exception: the CORS filters read the surface prefixes of `api
 configured flows' model, and the filter observing a request calls `SecurityContextUtil`, so [the
 dependency rules](../standards/general-code-standard.md#dependency-rules) name both.
 
+### Does a mail sit in a package of its own, or beside the use case that sends it?
+
+**Decision:** Beside the use case. A mail's sender sits in the `manager` package of the concept
+sending it, beside the interface it implements, and the brand a mail is drawn in in
+`business.branding.manager`. What queues, draws and delivers a mail is `platform.mail`.
+
+**Options considered:**
+
+- **A top-level `mail` package**, a subject of its own beside `business` — the layout it had.
+- **All of it in `platform.mail`.**
+- **The senders beside their use cases, the mechanism in `platform.mail`.**
+
+**Rationale:**
+
+A mail's sender reads the concept that sends it — a validation code, a reset's expiry — and changes
+with it, so it sits where a reader changing that use case already is. The queue, the templates, the
+deliverer and the reading of a failed attempt know no account and would work under another product,
+which is the test [a mechanism no audience
+sees](architecture.md#a-mechanism-no-audience-sees) applies; in a package of their own beside
+`business`, they had a layer of role packages for one mechanism. All of it in `platform` would have
+`platform` import the concepts it sends for. The brand is read through `MailBrandSource`, which
+`platform.mail` declares and `business.branding` implements, so the mechanism names no concept.
+
 ### Does `OAuth2Exception` move into `business`, to end the carve-out?
 
 **Decision:** No. It stays in `api.exception`, and [the

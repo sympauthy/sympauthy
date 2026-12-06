@@ -1,4 +1,4 @@
-package com.sympauthy.mail.manager
+package com.sympauthy.platform.mail
 
 import io.micronaut.context.annotation.Requires
 import io.micronaut.email.Email
