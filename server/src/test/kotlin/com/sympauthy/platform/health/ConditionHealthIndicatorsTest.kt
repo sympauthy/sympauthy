@@ -1,7 +1,7 @@
 package com.sympauthy.platform.health
 
-import com.sympauthy.config.model.CircuitBreakerConfig
-import com.sympauthy.config.model.CircuitBreakersConfig
+import com.sympauthy.config.advanced.CircuitBreakerConfig
+import com.sympauthy.config.advanced.CircuitBreakersConfig
 import io.micronaut.health.HealthStatus
 import io.micronaut.management.health.indicator.HealthResult
 import kotlinx.coroutines.reactive.awaitFirstOrNull

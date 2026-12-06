@@ -3,6 +3,7 @@ description: What a client sees — how a route is spelled, what the JSON looks 
   a failure.
 paths:
   - "server/src/main/kotlin/com/sympauthy/api/**"
+  - "server/src/main/kotlin/com/sympauthy/platform/cors/**"
 ---
 
 # API standard

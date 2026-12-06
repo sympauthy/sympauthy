@@ -3,7 +3,7 @@ description: What the `business` layer contributes — the model, the mapper, an
   owns the transaction — and every package laid out as it is.
 paths:
   - "server/src/main/kotlin/com/sympauthy/business/**"
-  - "server/src/main/kotlin/com/sympauthy/mail/**"
+  - "server/src/main/kotlin/com/sympauthy/platform/mail/**"
   - "server/src/main/kotlin/com/sympauthy/expression/**"
   - "server/src/main/kotlin/com/sympauthy/platform/lock/**"
   - "server/src/main/kotlin/com/sympauthy/platform/health/**"
@@ -16,7 +16,7 @@ paths:
 One of the [code standards](general-code-standard.md). This one covers the components the
 `business` layer contributes: the model, the mapper, and the manager. A subject's package is held
 to it too, and so is a model, a mapper or a manager in [a package of
-`platform`](general-code-standard.md#where-a-package-goes), all but where it puts them.
+`platform`](code-organization-standard.md#inside-a-layer), all but where it puts them.
 
 ## The model
 
@@ -30,12 +30,13 @@ granted by a rule and one only a client may hold each become a type under one su
 then has to say what it does about the disabled case in order to compile.
 
 **A model one manager alone builds is declared inside it.** `ScopeCollectionManager.ScopeWithClaims`
-is a row of that manager's answer and nothing else assembles one, so the model package keeps what
-more than one caller shares.
+is a row of that manager's answer and nothing else assembles one, so a top-level model is what more
+than one caller shares.
 
-**A model another component takes as a parameter is in the model package, whoever builds it.** The
-ACL's doors are built by `ClaimAclManager` alone and handed on to the managers that read through
-them, and a signature naming one of them then names a model rather than another manager's insides.
+**A model another component takes as a parameter is a top-level type of its concept, whoever builds
+it.** The ACL's doors are built by `ClaimAclManager` alone and handed on to the managers that read
+through them, and a signature naming one of them then names a model rather than another manager's
+insides.
 
 ## The mapper
 
@@ -155,26 +156,12 @@ the transaction cannot reach a `private` one.
 **Managers are split by domain and compose by injection.** One manager per concept, and a use case
 spanning two injects the other rather than reaching into its repository.
 
-**A manager sits in the `manager` package of the one concept it serves.** Name the concept's
-package in the word the design documents use for it — `grant`, `claim`, `securitycontext` — and
-split one a sentence can only describe with *and*.
-
-**A concept's subpackage holds a part of it**: a type or a step of the flow, a way a scope is
-granted, a part several steps share. It holds a `manager` and a `model` package of its own, as
-`business.flow.step.passwordreset` does.
-
-**The flow gives each type a package under `business.flow.type` and each step one under
-`business.flow.step`.** A type's holds its handler, its manager and its record where it keeps one; a
-step's the same, and the component applying a credential where it takes one. What several steps
-share without being any one of them is a part of its own under `business.flow`, and the engine stays
-in `business.flow`'s own packages.
+**Where a manager, a mapper and a part of a concept go is [the code organization
+standard's](code-organization-standard.md#business)**, the flow's types and steps included.
 
 **A type and a step have one manager each, `<Type>InteractiveFlowTypeManager` or
 `<Step>InteractiveFlowStepManager`, and it alone reads and writes the record.** Another step needing
 that record asks the owner's manager for it, never the repository.
-
-**A mapper sits in the `mapper` package of the concept whose model it builds**, beside that model
-rather than beside the entity it reads.
 
 **Reading a collection a surface pages is one method.** It takes the criteria a caller asked for
 plus the `PageParams`, and answers a `Page` it ordered itself, so that the criteria, the order and
@@ -184,10 +171,8 @@ the slice can become one query.
 owns the concept or reading the repositories where it is that manager. A manager whose whole subject
 is that one collection reads it itself, the way `ClientUserManager` does.
 
-**Every `…CollectionManager` sits in `business.collection.manager`**, whichever concept it reads,
-beside the criteria, the fields and the `Page` it answers in `business.collection.model`. What one
-declares, what its criteria mean and what it publishes about itself are [the collection
-standard's](collection-standard.md).
+What a `…CollectionManager` declares, what its criteria mean and what it publishes about itself
+are [the collection standard's](collection-standard.md).
 
 **A row a `…CollectionManager` assembles is read one at a time by that same manager.** A surface
 publishing one of those rows on its own calls its `find…OrNull`, rather than fetching the concept

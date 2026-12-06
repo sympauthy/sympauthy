@@ -1,15 +1,14 @@
 package com.sympauthy.api.flow
 
-import com.sympauthy.api.flow.resource.SimpleFlowResource
-import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
-import com.sympauthy.business.flow.manager.InteractiveFlowBackManager
-import com.sympauthy.business.flow.model.InteractiveFlow
-import com.sympauthy.business.flow.model.InteractiveFlowCurrentStep
-import com.sympauthy.business.flow.model.InteractiveFlowSession
-import com.sympauthy.business.flow.model.InteractiveFlowStep
-import com.sympauthy.business.flow.model.InteractiveFlowStepPage
-import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
+import com.sympauthy.api.InteractiveAuthFlowSessionControllerUtil
+import com.sympauthy.business.flow.InteractiveFlow
+import com.sympauthy.business.flow.InteractiveFlowBackManager
+import com.sympauthy.business.flow.InteractiveFlowCurrentStep
+import com.sympauthy.business.flow.InteractiveFlowSession
+import com.sympauthy.business.flow.InteractiveFlowStep
+import com.sympauthy.business.flow.InteractiveFlowStepPage
+import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
+import com.sympauthy.business.securitycontext.edge.observedRequestOf
 import com.sympauthy.security.StateAuthentication
 import io.mockk.coEvery
 import io.mockk.coVerify

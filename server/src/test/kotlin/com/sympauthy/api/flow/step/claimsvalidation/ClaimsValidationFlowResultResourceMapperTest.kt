@@ -1,8 +1,8 @@
 package com.sympauthy.api.flow.step.claimsvalidation
 
-import com.sympauthy.business.validationcode.model.ValidationCode
-import com.sympauthy.business.validationcode.model.ValidationCodeMedia
-import com.sympauthy.business.validationcode.model.ValidationCodeReason
+import com.sympauthy.business.validationcode.ValidationCode
+import com.sympauthy.business.validationcode.ValidationCodeMedia
+import com.sympauthy.business.validationcode.ValidationCodeReason
 import io.micronaut.serde.ObjectMapper
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull

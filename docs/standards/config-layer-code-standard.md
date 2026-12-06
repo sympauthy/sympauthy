@@ -21,6 +21,9 @@ with a YAML file, so every mistake in it is made by an operator who cannot read 
 | factory | creates the context, calls the other two, assembles | do any of their work |
 | model | the validated result other code injects | be constructible from an invalid one |
 
+**Where a domain's artifacts go is [the code organization
+standard's](code-organization-standard.md#config).**
+
 **A property prefix is written in kebab-case.** Micronaut hyphenates whatever a properties class
 declares, so `rules.act_as` is published as `rules.act-as`, and a file written the way the constant
 reads leaves the fields unbound. A key at a fixed path under it is then missing and reported, and
@@ -32,8 +35,8 @@ like a boolean, a number or a duration. The parser converts it, and names the ke
 **A nullable property of a properties interface is annotated `@get:Nullable`.** The interface's
 implementation is generated, and the generator does not read Kotlin's `?` there: a key the YAML
 leaves out fails the bean instead of reaching the parser as null, so the server never starts and no
-key is named. `NullableGetterTest` holds every interface in the package to it; a properties class
-bound through its setters needs nothing.
+key is named. `NullableGetterTest` holds every annotated properties interface to it, whichever
+domain's package it sits in; a properties class bound through its setters needs nothing.
 
 **A value that cannot apply where it was written is refused, not ignored.** The validator records an
 error naming the key, so a setting that will not take effect is never accepted in silence. It is
@@ -126,10 +129,10 @@ names beside either: what an operator writes is resolved against what the contai
 the interface the setting selects from, so the set exists once, where the code implementing it does,
 and adding an implementation is adding an implementation.
 
-**The interface the setting selects from lives in its concept's `model` package**, because that is
-[the only part of `business` this layer may name](general-code-standard.md#dependency-rules). Its
-implementations stay in the concept's `manager` package, each published under the word an operator
-writes.
+**The interface the setting selects from lives in its concept's package of `business`, beside its
+implementations**, because a model is [the only part of `business` this layer may
+name](general-code-standard.md#dependency-rules). Each implementation is published under the word an
+operator writes.
 
 **A qualifier matches `[a-z0-9]+(-[a-z0-9]+)*`** — lowercase letters and digits, words separated by
 a single dash, as `auto-increment` is. The container passes the name through verbatim, so this is

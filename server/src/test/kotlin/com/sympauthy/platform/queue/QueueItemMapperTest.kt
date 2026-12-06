@@ -1,6 +1,6 @@
 package com.sympauthy.platform.queue
 
-import com.sympauthy.data.model.QueueItemEntity
+import com.sympauthy.data.queue.QueueItemEntity
 import com.sympauthy.platform.exception.PlatformException
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test

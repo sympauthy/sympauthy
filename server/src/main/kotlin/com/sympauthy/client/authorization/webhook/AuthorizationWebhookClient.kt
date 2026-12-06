@@ -1,11 +1,8 @@
 package com.sympauthy.client.authorization.webhook
 
-import com.sympauthy.business.client.model.AuthorizationWebhook
-import com.sympauthy.client.authorization.webhook.model.AuthorizationWebhookRequest
-import com.sympauthy.client.authorization.webhook.model.AuthorizationWebhookResponse
-import com.sympauthy.client.authorization.webhook.model.AuthorizationWebhookResult
-import com.sympauthy.config.model.AdvancedConfig
-import com.sympauthy.config.model.orThrow
+import com.sympauthy.business.client.AuthorizationWebhook
+import com.sympauthy.config.advanced.AdvancedConfig
+import com.sympauthy.config.advanced.orThrow
 import io.micronaut.http.HttpRequest
 import io.micronaut.http.MediaType.APPLICATION_JSON
 import io.micronaut.http.client.HttpClient

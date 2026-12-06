@@ -1,10 +1,10 @@
 package com.sympauthy.config
 
-import com.sympauthy.business.key.model.CryptoKeysGenerationStrategy
-import com.sympauthy.business.securitycontext.edge.model.GeoProvider
-import com.sympauthy.business.securitycontext.edge.model.IpProvider
+import com.sympauthy.business.key.CryptoKeysGenerationStrategy
+import com.sympauthy.business.securitycontext.edge.GeoProvider
+import com.sympauthy.business.securitycontext.edge.IpProvider
+import com.sympauthy.config.advanced.AdvancedConfig
 import com.sympauthy.config.exception.ConfigurationException
-import com.sympauthy.config.model.AdvancedConfig
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest
 import jakarta.inject.Inject
 import jakarta.inject.Named
@@ -27,12 +27,12 @@ class PublishedImplementationReaderTest {
     lateinit var reader: PublishedImplementationReader
 
     /**
-     * The map [com.sympauthy.business.key.manager.CryptoKeysManager] resolves a strategy out of.
+     * The map [com.sympauthy.business.key.CryptoKeysManager] resolves a strategy out of.
      */
     @Inject
     lateinit var generationStrategies: Map<String, CryptoKeysGenerationStrategy>
 
-    /** The maps [com.sympauthy.api.util.SecurityContextUtil] resolves an edge out of. */
+    /** The maps [com.sympauthy.api.SecurityContextUtil] resolves an edge out of. */
     @Inject
     lateinit var ipProviders: Map<String, IpProvider>
 

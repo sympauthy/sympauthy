@@ -113,15 +113,16 @@ the delivery attempts it, so a retried code says how many minutes it has left at
 template under `views/mails`, and its strings are keyed by that template in
 `mail_messages.properties`.
 
-**`ValidationCodeMailSender` and `PasswordResetMailSender` are where a mail is queued**, behind the
-interfaces `business` declares for them, and each sets the expiry of the mails it queues.
+**`ValidationCodeMailSender` and `PasswordResetMailSender` are where a mail is queued**, each beside
+the interface its concept of `business` declares for it, and each sets the expiry of the mails it
+queues.
 `MailQueue` writes the mail into the caller's transaction as a queue item whose kind is the `Mail`
 it is, and `QueuedMailMapper` is the one writer and reader of what its payload holds.
 
 **`MailDeliverer` is the mail server's deliverer**, which [the
 queue](delivery.md#what-implements-it) hands each mail to attempt. `TemplatedMailBuilderFactory`
 draws the mail then, writing what is read at the attempt over what was queued, and
-`MailBrandResolver` is the brand it draws in.
+`MailBrandResolver` is the brand it draws in, read through `MailBrandSource`.
 
 **`MailFailure` is the authority on how a failed attempt is read off what JavaMail raised**, and its
 KDoc on each case.

@@ -1,6 +1,5 @@
 package com.sympauthy.client.openidconnect
 
-import com.sympauthy.client.openidconnect.model.OpenIdConnectDiscoveryResponse
 import com.sympauthy.exception.LocalizedException
 import io.micronaut.http.HttpRequest
 import io.micronaut.http.MediaType.APPLICATION_JSON

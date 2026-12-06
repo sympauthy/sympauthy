@@ -3,8 +3,8 @@ description: What a paged collection answers with and what a caller may ask of o
   the paging, the filter, order and search grammar, and what each collection publishes about itself.
 paths:
   - "server/src/main/kotlin/com/sympauthy/business/collection/**"
-  - "server/src/main/kotlin/com/sympauthy/api/operator/admin/**"
-  - "server/src/main/kotlin/com/sympauthy/api/application/client/**"
+  - "server/src/main/kotlin/com/sympauthy/api/admin/**"
+  - "server/src/main/kotlin/com/sympauthy/api/client/**"
 ---
 
 # Collection standard
@@ -272,11 +272,9 @@ filter, search and order every collection that holds its rows in memory.
 **A collection whose criteria reach the database interprets them itself.** It declares the same
 fields under the operators it can answer, and turns the criteria it is handed into its query.
 
-**A collection that is a concept of its own is a `…CollectionManager`, and every one of them lives
-in `business.collection.manager`.** What one *is* stays [the business layer
-standard's](business-layer-code-standard.md#composition); this is where it goes, so that what
-answers the same question for every collection is in one place and the next one has an obvious
-package to join.
+**A collection that is a concept of its own is a `…CollectionManager`.** What one *is* stays [the
+business layer standard's](business-layer-code-standard.md#composition), and where it goes [the code
+organization standard's](code-organization-standard.md#business).
 
 **`capabilities` is a reserved identifier, whatever its case, for every configured item a route
 names by a string.** One named by that word would be unreachable through its own item route, so the

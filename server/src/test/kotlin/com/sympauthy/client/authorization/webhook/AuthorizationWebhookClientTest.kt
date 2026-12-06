@@ -1,11 +1,9 @@
 package com.sympauthy.client.authorization.webhook
 
-import com.sympauthy.business.client.model.AuthorizationWebhook
-import com.sympauthy.business.client.model.AuthorizationWebhookOnFailure
-import com.sympauthy.client.authorization.webhook.model.AuthorizationWebhookRequest
-import com.sympauthy.client.authorization.webhook.model.AuthorizationWebhookResult
-import com.sympauthy.config.model.AdvancedConfig
-import com.sympauthy.config.model.AuthorizationWebhookAdvancedConfig
+import com.sympauthy.business.client.AuthorizationWebhook
+import com.sympauthy.business.client.AuthorizationWebhookOnFailure
+import com.sympauthy.config.advanced.AdvancedConfig
+import com.sympauthy.config.advanced.AuthorizationWebhookAdvancedConfig
 import io.micronaut.http.client.HttpClient
 import io.micronaut.serde.ObjectMapper
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest
@@ -101,7 +99,7 @@ class AuthorizationWebhookClientTest {
     @Test
     fun `callWebhook - returns Failure on timeout`() = runBlocking<Unit> {
         val shortTimeoutConfig = AuthorizationWebhookAdvancedConfig(timeout = Duration.ofMillis(100))
-        val timeoutAdvancedConfig = io.mockk.mockk<com.sympauthy.config.model.EnabledAdvancedConfig>()
+        val timeoutAdvancedConfig = io.mockk.mockk<com.sympauthy.config.advanced.EnabledAdvancedConfig>()
         io.mockk.every { timeoutAdvancedConfig.authorizationWebhook } returns shortTimeoutConfig
         val httpClient = HttpClient.create(mockWebServer.url("/").toUrl())
         val timeoutClient = AuthorizationWebhookClient(httpClient, objectMapper, timeoutAdvancedConfig)

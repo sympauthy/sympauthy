@@ -1,0 +1,129 @@
+package com.sympauthy.business.flow.step.signin
+
+import com.sympauthy.business.flow.InteractiveFlowSessionManager
+import com.sympauthy.business.flow.InteractiveFlowStep
+import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.PreparedUndo
+import com.sympauthy.business.flow.mfa.InteractiveFlowSessionMfaManager
+import com.sympauthy.business.flow.step.passwordreset.PasswordResetInteractiveFlowStepManager
+import com.sympauthy.business.flow.step.reauthentication.ReauthenticationInteractiveFlowStepManager
+import com.sympauthy.business.user.ProvisionalAccountManager
+import io.mockk.coEvery
+import io.mockk.coJustRun
+import io.mockk.coVerify
+import io.mockk.coVerifyOrder
+import io.mockk.every
+import io.mockk.impl.annotations.InjectMockKs
+import io.mockk.impl.annotations.MockK
+import io.mockk.junit5.MockKExtension
+import io.mockk.mockk
+import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import java.util.UUID
+
+@ExtendWith(MockKExtension::class)
+class AccountEstablishingStepUndoerTest {
+
+    @MockK
+    lateinit var sessionManager: InteractiveFlowSessionManager
+
+    @MockK
+    lateinit var mfaManager: InteractiveFlowSessionMfaManager
+
+    @MockK
+    lateinit var passwordResetManager: PasswordResetInteractiveFlowStepManager
+
+    @MockK
+    lateinit var reauthenticationManager: ReauthenticationInteractiveFlowStepManager
+
+    @MockK
+    lateinit var provisionalAccountManager: ProvisionalAccountManager
+
+    @InjectMockKs
+    lateinit var undoer: AccountEstablishingStepUndoer
+
+    private val userId = UUID.randomUUID()
+
+    private fun session(
+        signedUp: Boolean = false,
+        steps: List<InteractiveFlowStep> = listOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.CLAIMS)
+    ) = mockk<OnGoingInteractiveFlowSession> {
+        every { userId } returns this@AccountEstablishingStepUndoerTest.userId
+        every { this@mockk.signedUp } returns signedUp
+        every { this@mockk.steps } returns steps
+    }
+
+    @Test
+    fun `prepareUndo - Unsets the account signed in to after the second factor that followed it`() = runTest {
+        val session = session()
+        val unset = mockk<OnGoingInteractiveFlowSession>()
+        val signedOut = mockk<OnGoingInteractiveFlowSession>()
+        coEvery { sessionManager.unsetAuthenticatedUserId(session) } returns unset
+        coEvery { mfaManager.withdrawSecondFactor(unset) } returns signedOut
+
+        val undo = undoer.prepareUndo(session) as PreparedUndo.Apply
+
+        assertSame(signedOut, undo.apply(session))
+        coVerify(exactly = 0) { provisionalAccountManager.discard(any(), any()) }
+    }
+
+    @Test
+    fun `prepareUndo - Discards the account signed up once the session no longer names it`() = runTest {
+        val session = session(signedUp = true)
+        val unset = mockk<OnGoingInteractiveFlowSession>()
+        val signedOut = mockk<OnGoingInteractiveFlowSession>()
+        coEvery { sessionManager.unsetAuthenticatedUserId(session) } returns unset
+        coEvery { mfaManager.withdrawSecondFactor(unset) } returns signedOut
+        coJustRun { provisionalAccountManager.discard(signedOut, userId) }
+
+        val undo = undoer.prepareUndo(session) as PreparedUndo.Apply
+
+        assertSame(signedOut, undo.apply(session))
+        coVerifyOrder {
+            mfaManager.withdrawSecondFactor(unset)
+            provisionalAccountManager.discard(signedOut, userId)
+        }
+    }
+
+    @Test
+    fun `prepareUndo - Passes where the session holds no account`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession> { every { userId } returns null }
+
+        assertEquals(PreparedUndo.Pass, undoer.prepareUndo(session))
+    }
+
+    @Test
+    fun `prepareUndo - Passes where a password reset's code gave the session its account`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession> {
+            every { userId } returns this@AccountEstablishingStepUndoerTest.userId
+            every { steps } returns listOf(
+                InteractiveFlowStep.PASSWORD_RESET,
+                InteractiveFlowStep.PASSWORD_RESET_VALIDATION,
+                InteractiveFlowStep.PASSWORD_RESET_CHOICE,
+                InteractiveFlowStep.SIGN_IN
+            )
+        }
+        coEvery { passwordResetManager.isAccountProvenByCode(session) } returns true
+
+        assertEquals(PreparedUndo.Pass, undoer.prepareUndo(session))
+    }
+
+    @Test
+    fun `prepareUndo - Passes where a re-authentication's proof gave the session its account`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession> {
+            every { userId } returns this@AccountEstablishingStepUndoerTest.userId
+            every { steps } returns listOf(
+                InteractiveFlowStep.REAUTHENTICATION,
+                InteractiveFlowStep.LINK_PROVIDER,
+                InteractiveFlowStep.SIGN_IN
+            )
+        }
+        coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns
+            mockk { every { primaryCredentialProven } returns true }
+
+        assertEquals(PreparedUndo.Pass, undoer.prepareUndo(session))
+    }
+}

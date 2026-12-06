@@ -1,7 +1,7 @@
 package com.sympauthy.api
 
-import com.sympauthy.business.scope.model.AdminScope
-import com.sympauthy.business.scope.model.BuiltInClientScope
+import com.sympauthy.business.scope.AdminScope
+import com.sympauthy.business.scope.BuiltInClientScope
 import com.sympauthy.compiledClassesOf
 import com.sympauthy.security.SecurityRule.HAS_STATE
 import com.sympauthy.security.SecurityRule.IS_CLIENT
@@ -65,12 +65,12 @@ class SurfaceGateTest {
      * The package each surface's controllers are declared in, the packages under it included.
      */
     private val surfacePackages = mapOf(
-        "com.sympauthy.api.operator.admin" to ADMIN_SURFACE,
-        "com.sympauthy.api.application.client" to CLIENT_SURFACE,
+        "com.sympauthy.api.admin" to ADMIN_SURFACE,
+        "com.sympauthy.api.client" to CLIENT_SURFACE,
         "com.sympauthy.api.flow" to FLOW_SURFACE,
-        "com.sympauthy.api.application.user" to USER_SURFACE,
-        "com.sympauthy.api.protocol.oauth2" to OAUTH2_SURFACE,
-        "com.sympauthy.api.protocol.openid" to OPENID_SURFACE,
+        "com.sympauthy.api.user" to USER_SURFACE,
+        "com.sympauthy.api.oauth2" to OAUTH2_SURFACE,
+        "com.sympauthy.api.openid" to OPENID_SURFACE,
     )
 
     private val routes: List<Route> by lazy {

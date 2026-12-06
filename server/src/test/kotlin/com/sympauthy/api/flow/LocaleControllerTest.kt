@@ -1,18 +1,16 @@
 package com.sympauthy.api.flow
 
+import com.sympauthy.api.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.api.exception.LocalizedHttpException
 import com.sympauthy.api.exception.httpExceptionOf
-import com.sympauthy.api.flow.mapper.LocaleResourceMapper
-import com.sympauthy.api.flow.resource.LocaleResource
-import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
-import com.sympauthy.business.claim.manager.ClaimManager
-import com.sympauthy.business.claim.manager.LocaleClaimValueProvider
-import com.sympauthy.business.claim.model.ClaimDataType
-import com.sympauthy.business.claim.model.EnabledClaim
-import com.sympauthy.business.claim.model.Language
-import com.sympauthy.business.flow.model.InteractiveFlow
-import com.sympauthy.business.flow.model.OnGoingInteractiveFlowSession
-import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
+import com.sympauthy.business.claim.ClaimDataType
+import com.sympauthy.business.claim.ClaimManager
+import com.sympauthy.business.claim.EnabledClaim
+import com.sympauthy.business.claim.Language
+import com.sympauthy.business.claim.LocaleClaimValueProvider
+import com.sympauthy.business.flow.InteractiveFlow
+import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
+import com.sympauthy.business.securitycontext.edge.observedRequestOf
 import com.sympauthy.security.StateAuthentication
 import io.micronaut.http.HttpStatus
 import io.mockk.Called

@@ -1,23 +1,23 @@
 package com.sympauthy.api.flow.step.confirm
 
 import com.sympauthy.api.FLOW_SURFACE
-import com.sympauthy.api.filter.ObservedRequestFilter.Companion.OBSERVED_REQUEST
-import com.sympauthy.api.flow.resource.SimpleFlowResource
-import com.sympauthy.api.flow.util.FLOW_FAILURE_DESCRIPTION
-import com.sympauthy.api.flow.util.FLOW_HEADER_STATE_UNAUTHORIZED_DESCRIPTION
-import com.sympauthy.api.flow.util.FLOW_OFF_STEP_ACTION_DESCRIPTION
-import com.sympauthy.api.flow.util.FLOW_OFF_STEP_GET_DESCRIPTION
-import com.sympauthy.api.flow.util.FLOW_QUERY_STATE_UNAUTHORIZED_DESCRIPTION
-import com.sympauthy.api.flow.util.FLOW_REDIRECT_RESPONSE_DESCRIPTION
-import com.sympauthy.api.flow.util.FLOW_STATE_BAD_REQUEST_DESCRIPTION
-import com.sympauthy.api.flow.util.InteractiveFlowRoute
-import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
-import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
-import com.sympauthy.api.util.TemporarilyUnavailableResponse
-import com.sympauthy.business.flow.model.InteractiveFlowStep
-import com.sympauthy.business.flow.step.confirm.manager.ConfirmInteractiveFlowStepManager
-import com.sympauthy.business.securitycontext.model.ObservedRequest
-import com.sympauthy.platform.util.wireName
+import com.sympauthy.api.InteractiveAuthFlowSessionControllerUtil
+import com.sympauthy.api.InteractiveFlowStepPageUriMapper
+import com.sympauthy.api.TemporarilyUnavailableResponse
+import com.sympauthy.api.flow.FLOW_FAILURE_DESCRIPTION
+import com.sympauthy.api.flow.FLOW_HEADER_STATE_UNAUTHORIZED_DESCRIPTION
+import com.sympauthy.api.flow.FLOW_OFF_STEP_ACTION_DESCRIPTION
+import com.sympauthy.api.flow.FLOW_OFF_STEP_GET_DESCRIPTION
+import com.sympauthy.api.flow.FLOW_QUERY_STATE_UNAUTHORIZED_DESCRIPTION
+import com.sympauthy.api.flow.FLOW_REDIRECT_RESPONSE_DESCRIPTION
+import com.sympauthy.api.flow.FLOW_STATE_BAD_REQUEST_DESCRIPTION
+import com.sympauthy.api.flow.InteractiveFlowRoute
+import com.sympauthy.api.flow.SimpleFlowResource
+import com.sympauthy.business.flow.InteractiveFlowStep
+import com.sympauthy.business.flow.step.confirm.ConfirmInteractiveFlowStepManager
+import com.sympauthy.business.securitycontext.ObservedRequest
+import com.sympauthy.platform.telemetry.ObservedRequestFilter.Companion.OBSERVED_REQUEST
+import com.sympauthy.platform.wireName
 import com.sympauthy.security.SecurityRule.HAS_STATE
 import com.sympauthy.security.stateOrNull
 import io.micronaut.http.annotation.Controller
@@ -33,7 +33,7 @@ import jakarta.inject.Inject
 /**
  * Drives the confirmation step of an interactive flow: the signed-in end-user must explicitly approve an
  * action a client (or an administrator) initiated on their behalf (an
- * [com.sympauthy.business.flow.model.InteractiveFlowStep.CONFIRM] gate)
+ * [com.sympauthy.business.flow.InteractiveFlowStep.CONFIRM] gate)
  * before the rest of the flow runs. Denial is the end-user leaving the flow through the step's `cancel_url`.
  */
 @TemporarilyUnavailableResponse

@@ -3,8 +3,8 @@ package com.sympauthy.platform.lock
 import com.sympauthy.data.BASE_DATE
 import com.sympauthy.data.Database
 import com.sympauthy.data.bean
-import com.sympauthy.data.model.UserEntity
-import com.sympauthy.data.repository.UserRepository
+import com.sympauthy.data.user.UserEntity
+import com.sympauthy.data.user.UserRepository
 import com.sympauthy.data.withFixture
 import com.sympauthy.platform.exception.PlatformException
 import io.micronaut.transaction.annotation.Transactional
@@ -26,7 +26,7 @@ import org.junit.jupiter.api.assertThrows
  *
  * The transaction is observed by what it undoes: a row written inside a failing block survives an
  * autocommit and does not survive a rollback. That the lock is then held for the length of that
- * transaction is [com.sympauthy.data.repository.ObjectLockRepositoryTest]'s.
+ * transaction is [com.sympauthy.data.lock.ObjectLockRepositoryTest]'s.
  *
  * A case about a second lock is one a double cannot reach at all: which calls share a transaction
  * is decided by the container.

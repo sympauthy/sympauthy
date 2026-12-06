@@ -1,6 +1,6 @@
 package com.sympauthy.platform.lock
 
-import com.sympauthy.data.repository.ObjectLockRepository
+import com.sympauthy.data.lock.ObjectLockRepository
 import com.sympauthy.platform.exception.platformExceptionOf
 import com.sympauthy.platform.telemetry.LockMetrics
 import com.sympauthy.platform.telemetry.Outcome

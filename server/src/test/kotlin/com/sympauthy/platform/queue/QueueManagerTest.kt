@@ -3,7 +3,7 @@ package com.sympauthy.platform.queue
 import com.sympauthy.data.Database
 import com.sympauthy.data.RepositoryFixture
 import com.sympauthy.data.bean
-import com.sympauthy.data.repository.QueueItemRepository
+import com.sympauthy.data.queue.QueueItemRepository
 import com.sympauthy.data.withFixture
 import io.micronaut.transaction.annotation.Transactional
 import io.mockk.every

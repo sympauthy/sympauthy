@@ -1,19 +1,14 @@
 package com.sympauthy.api.flow
 
 import com.sympauthy.api.FLOW_SURFACE
-import com.sympauthy.api.filter.ObservedRequestFilter.Companion.OBSERVED_REQUEST
-import com.sympauthy.api.flow.mapper.TimeZoneResourceMapper
-import com.sympauthy.api.flow.resource.TimeZoneResource
-import com.sympauthy.api.flow.util.FLOW_ONGOING_SESSION_BAD_REQUEST_DESCRIPTION
-import com.sympauthy.api.flow.util.FLOW_QUERY_STATE_UNAUTHORIZED_DESCRIPTION
-import com.sympauthy.api.flow.util.FLOW_STATE_BAD_REQUEST_DESCRIPTION
-import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
-import com.sympauthy.api.util.TemporarilyUnavailableResponse
-import com.sympauthy.api.util.orNotFound
-import com.sympauthy.business.claim.manager.ClaimManager
-import com.sympauthy.business.claim.manager.TimeZoneClaimValueProvider
-import com.sympauthy.business.claim.model.ClaimDataType
-import com.sympauthy.business.securitycontext.model.ObservedRequest
+import com.sympauthy.api.InteractiveAuthFlowSessionControllerUtil
+import com.sympauthy.api.TemporarilyUnavailableResponse
+import com.sympauthy.api.orNotFound
+import com.sympauthy.business.claim.ClaimDataType
+import com.sympauthy.business.claim.ClaimManager
+import com.sympauthy.business.claim.TimeZoneClaimValueProvider
+import com.sympauthy.business.securitycontext.ObservedRequest
+import com.sympauthy.platform.telemetry.ObservedRequestFilter.Companion.OBSERVED_REQUEST
 import com.sympauthy.security.SecurityRule.HAS_STATE
 import com.sympauthy.security.stateOrNull
 import io.micronaut.http.annotation.Controller

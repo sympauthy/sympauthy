@@ -41,7 +41,7 @@ does not cover. If you end a deferral, say there why.
 MICRONAUT_CONFIG_FILES=$(pwd)/config/application.yml \
   MICRONAUT_ENVIRONMENTS=default,admin ./gradlew :server:run
 
-./gradlew test --tests 'com.sympauthy.business.scope.manager.ScopeManagerTest'
+./gradlew test --tests 'com.sympauthy.business.scope.ScopeManagerTest'
 ```
 
 Integration tests never run in `build`/`check`/`test`. They point at an image tag, not at your
@@ -64,16 +64,17 @@ so confirm it with `gh pr view <n> --json state`, delete the remote branch with
 `git push origin --delete <branch>`, remove the worktree and its branch, and pull `main` in the main
 clone.
 
-## Architecture — `docs/design/architecture.md`, `docs/standards/general-code-standard.md`
+## Architecture — `docs/design/architecture.md`, `docs/standards/code-organization-standard.md`
 
-- **`api`** — HTTP boundary, laid out by audience: `protocol`, `application`, `flow`, `operator`.
-- **`business`** — laid out by concept, each holding its managers (use cases + transaction
-  boundary), models and entity mappers.
+- **`api`** — HTTP boundary, a package per surface: `oauth2`, `openid`, `client`, `user`, `flow`,
+  `admin`.
+- **`business`** — laid out by concept, each package holding its managers (use cases + transaction
+  boundary), models and entity mappers together: no package is named for a role.
 - **`data`** — R2DBC entities and repositories, with a PostgreSQL and an H2 twin for each.
 - **`config`** — properties → parser → validator → factory → model.
 - **`security`** — the authentications and the token validator.
 - **`platform`** — what every layer rests on and no audience sees: the lock, the queue, health,
-  telemetry, the log.
+  telemetry, the log, the database wiring, the request filters, the mail mechanism.
 
 **Every API surface is gated differently**: `/api/oauth2` and `/api/openid` by the protocol's own
 rules, `/api/v1/flow` by `ROLE_STATE`, `/api/v1/client` by a client scope — except its claim
@@ -85,4 +86,4 @@ prefixes are named by their specifications and are not versioned.
 **A model per layer, translated at every boundary.** A manager never returns an entity.
 
 **Dependency rules**: `api` never imports `data`; `business` never imports `api` *except* the OAuth2
-exception carve-out; `data` imports neither.
+exception carve-out and the `/branding` path a mail links to; `data` imports neither.

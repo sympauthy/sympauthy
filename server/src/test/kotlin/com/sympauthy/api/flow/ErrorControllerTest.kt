@@ -1,13 +1,11 @@
 package com.sympauthy.api.flow
 
-import com.sympauthy.api.flow.mapper.FlowErrorResourceMapper
-import com.sympauthy.api.flow.resource.FlowErrorResource
-import com.sympauthy.api.mapper.InteractiveFlowStepPageUriMapper
-import com.sympauthy.api.util.InteractiveAuthFlowSessionControllerUtil
+import com.sympauthy.api.InteractiveAuthFlowSessionControllerUtil
+import com.sympauthy.api.InteractiveFlowStepPageUriMapper
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.businessExceptionOf
-import com.sympauthy.business.flow.model.InteractiveFlowSession
-import com.sympauthy.business.securitycontext.edge.model.observedRequestOf
+import com.sympauthy.business.flow.InteractiveFlowSession
+import com.sympauthy.business.securitycontext.edge.observedRequestOf
 import com.sympauthy.security.StateAuthentication
 import io.micronaut.http.HttpRequest
 import io.mockk.coEvery

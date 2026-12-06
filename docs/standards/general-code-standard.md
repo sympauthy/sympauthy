@@ -17,6 +17,7 @@ does with its own components is a standard per layer:
 | [`business` layer](business-layer-code-standard.md) | models, mappers, managers |
 | [`data` layer](data-layer-code-standard.md) | entities and repositories |
 | [`config` layer](config-layer-code-standard.md) | properties, parsers, validators, factories |
+| [Code organization](code-organization-standard.md) | where a package and a class go, in every layer |
 | [Exceptions](exception-code-standard.md) | which exception a layer throws, and what it becomes |
 | [Comments](comment-standard.md) | what a KDoc carries, and where the rest of the rationale goes |
 | [Testing](testing-standard.md) | what is tested where, and how a test is named |
@@ -35,7 +36,7 @@ does with its own components is a standard per layer:
 | `api` | mapper | `…ResourceMapper` | model → resource |
 | `api` | controller | `…Controller` | routing and status codes, and nothing else |
 | `api` | utility | `…Util` | a rule the controllers of a surface apply identically |
-| `api` | filter | `…Filter` | what every request under a path is answered with before it is routed |
+| `platform` | filter | `…Filter` | what every request under a path is answered with before it is routed |
 | `api` | error handler | `…ExceptionHandler` | a failure turned into a status and a body |
 | `config` | properties | `…ConfigurationProperties` | the raw YAML, all of it nullable |
 | `config` | parser | `…ConfigParser` | text into types |
@@ -48,58 +49,6 @@ does with its own components is a standard per layer:
 **A feature is built from the rows above that it needs.** A component fitting none of them is a
 change to this table before it is a class.
 
-## Where a package goes
-
-**`business` holds authentication**: the accounts and their claims, the clients and what they were
-granted, the tokens, and the flows a person signs in through.
-
-**A subject the server needs that is not authentication, but knows it, is a top-level package of
-its own**, named for the subject — `mail`. It sits beside `business` rather than inside it, so that
-`business` stays the one place a reader looks for what the server is for.
-
-**A mechanism the server needs and no audience sees is a package of `platform`** — `lock`, `queue`,
-`health`. A lock held for a transaction, an item delivered after the commit, a condition
-reported to `/health` and a scope cancelled when the server stops are what every subject rests on,
-and none of them is what a deployment chose SympAuthy for.
-
-**What tells a subject from a mechanism is whether the package knows authentication.** One that
-names an account, a client, a token or a flow by import is a subject; one that would work unchanged
-under another product is `platform`.
-
-**`platform` names a product concept as a value, never by import.** `LeasedJob` lists the jobs,
-`LockKey` the rows locked and `Condition` the dependencies watched, each by name or identifier, and
-each stays sealed, so that a `when` over one is checked and a new member is one place to edit.
-
-**Every scheduled job is in `cron`, and so are `platform`'s**, as its routes are in `api`. A job
-keeping a mechanism running, as `RenewJobLeaseCron` does, hands the work to that mechanism the way a
-sweep hands a domain's to its manager.
-
-**`business` is laid out by concept, and a concept's package holds a `manager`, a `model`, a
-`mapper` and an `exception` package**, each where it has one — `business.scope.manager`,
-`business.scope.model`. A part of a concept is a package under it, laid out the same way:
-`business.scope.granting.manager`.
-
-**What more than one concept shares sits at the root of `business`, in the package of its role** —
-`BusinessException` in `business.exception`, `Expirable` in `business.model`.
-
-**A subject's package is laid out as one concept of `business` is**, and contributes the
-`business` rows of the table above. [The `business` layer standard](business-layer-code-standard.md)
-holds its components as it holds `business`'s.
-
-**A package of `platform` is flat: every class sits at its root, whatever its role.** Most of what a
-mechanism holds is what the framework calls — an appender, a customizer, a health indicator — and
-plays no role of `business`, so a `manager` or a `model` package would only part the few that do
-from what they work with.
-
-**A class the framework calls to put a subject in place sits at the root of the subject's
-package.** A logback appender, an SDK customizer, a bean factory and a health indicator neither
-model the subject nor run one of its use cases, so none of them goes in `manager`.
-
-**A subject's routes are controllers in `api` and its tables are entities and repositories in
-`data`, and so are `platform`'s**, so that every surface is gated in one tree and every schema is
-one set of migrations. `api` is laid out by the audience its surfaces answer, as [the `api` layer
-standard](api-layer-code-standard.md#where-a-class-goes) holds, and `data` by component.
-
 ## Dependency rules
 
 | From | May import | Never |
@@ -107,40 +56,53 @@ standard](api-layer-code-standard.md#where-a-class-goes) holds, and `data` by co
 | `api` | `business`, `config`, `security`, `platform` | `data` — no entity, no repository |
 | `business` | `data`, `config`, `client`, `platform` | `api` |
 | `data` | Micronaut Data, `platform` and the JDK | `business`, `api` |
-| `config` | the `model` packages of `business`, the JDK | the rest of `business`, `data`, `api` |
-| `expression` | the `model` packages of `business`, the Micronaut framework, the JDK | the rest of `business`, `config`, `data`, `api` |
-| `mail` | `business`, `config`, `client`, `platform`, the Micronaut framework, the JDK | `api` |
+| `config` | the models of `business`, the JDK | the rest of `business`, `data`, `api` |
+| `expression` | the models of `business`, the Micronaut framework, the JDK | the rest of `business`, `config`, `data`, `api` |
 | `platform.lock` | `data`, `exception`, the rest of `platform`, the Micronaut framework, the JDK | what knows authentication |
 | `platform.queue` | `data`, `config`, `exception`, the rest of `platform`, the Micronaut framework, the JDK | what knows authentication |
-| `platform.health` | `config`, `platform.log`, `platform.telemetry`, `platform.server`, `platform.util`, the R2DBC SPI and r2dbc-proxy, OpenTelemetry, the Micronaut framework, the JDK | `data`, and what knows authentication |
+| `platform.health` | `config`, `platform.log`, `platform.telemetry`, `platform.server`, the root of `platform`, the R2DBC SPI and r2dbc-proxy, OpenTelemetry, the Micronaut framework, the JDK | `data`, and what knows authentication |
 | `platform.log` | `platform.health`, logback, SLF4J, the JDK | `data`, and what knows authentication |
-| `platform.telemetry` | `platform.health`, logback, SLF4J, the R2DBC SPI and r2dbc-proxy, OpenTelemetry, Netty, the Micronaut framework, the JDK | `data`, and what knows authentication |
+| `platform.telemetry` | `platform.health`, `SecurityContextUtil` of `api`, logback, SLF4J, the R2DBC SPI and r2dbc-proxy, OpenTelemetry, Netty, the Micronaut framework, the JDK | `data`, and the rest of what knows authentication |
+| `platform.database` | `config`, the rest of `platform`, Micronaut Data, the R2DBC SPI and drivers, Flyway, the JDBC drivers, the Micronaut framework, the JDK | `data`, and what knows authentication |
+| `platform.cors` | `config`, the surface prefixes of `api`, the flow model of `business.flow`, the Micronaut framework, the JDK | `data`, and the rest of what knows authentication |
 | the rest of `platform` | `config`, `exception`, the rest of `platform`, the Micronaut framework, the JDK | what knows authentication |
 
-**No package of `platform` imports `business`, `api`, `security`, `mail`, `client`, `expression` or
-`cron`, and every other package may import `platform`.** Those are the packages that know
-authentication, and the column every row of `platform` shares.
+**No package of `platform` imports `business`, `api`, `security`, `client`, `expression` or
+`cron`, and every other package may import `platform`,** except for what the filters of
+`platform.cors` and `platform.telemetry` read. Those are the packages that know authentication, and
+the column every row of `platform` shares.
 
-**`business` may import `api` in exactly one case**: a manager in `business.grant.manager`,
-`business.authorization.manager` or `business.token.manager` throws the protocol's own error type,
-which lives in `api` because an OAuth2 error code is a wire format. [The exception
-standard](exception-code-standard.md) argues that carve-out, and nothing else uses it.
+**`platform.cors` imports the surface prefixes of `api` and the configured flows' model.** A CORS
+filter answers a path before it is routed, so it matches the prefix the controllers declare rather
+than a copy of it, and the flow surface's allow-list is the origins of the flows a deployment
+configured, read as `config` reads them.
 
-**`config` may import the `model` packages of `business`.** A validated configuration is a domain
-value, and a concept's model and the configuration declaring it are one layer with two names.
+**`platform.telemetry` imports `SecurityContextUtil` for `ObservedRequestFilter`.** Where a request
+came from is read once, for every request, ahead of authentication, and the reading is the one a
+handler is given, so the filter calls the utility rather than a second copy of it.
 
-**An interface a setting selects an implementation from lives in its concept's `model` package.** A
-setting of that shape names the interface it selects from, and a `model` package is the only part
-of `business` a parser may name; the implementations stay in the concept's `manager` package, where
-the work they do belongs.
+**`business` may import `api`'s exceptions in exactly one case**: a manager in
+`business.grant`, `business.authorization` or `business.token` throws the
+protocol's own error type, which lives in `api` because an OAuth2 error code is a wire format. [The
+exception standard](exception-code-standard.md) argues that carve-out, and nothing else uses it.
+
+**`config` may import the models of `business`, and nothing else of it.** A validated
+configuration is a domain value, and a concept's model and the configuration declaring it are one
+layer with two names. A model is a type no bean is — a data class, an enum, a sealed type, an
+interface — so the breach is an import of a `…Manager` or a `…Mapper`, read off the class's name.
+
+**An interface a setting selects an implementation from lives in its concept's package, beside its
+implementations.** A setting of that shape names the interface it selects from, a model being the
+only part of `business` a parser may name, and the implementations sit beside it, where the work
+they do belongs.
 [The `config` standard](config-layer-code-standard.md#a-setting-that-selects-an-implementation) owns
 the mechanism.
 
 **A validator takes what it needs from elsewhere as a parameter**, resolved by its factory. No
 manager, no mapper and no business exception reaches `config`.
 
-**`business` never imports `mail`.** A manager reaches a mail through an interface `business`
-declares and `mail` implements, as `ValidationCodeMediaSender` is, so a use case says that a message
+**A manager reaches a mail through an interface its concept declares, implemented beside it**, as
+`ValidationCodeMailSender` implements `ValidationCodeMediaSender`, so a use case says that a message
 goes out without depending on how it is composed, drawn or delivered.
 
 **`platform.health` imports `config` for two things: the verdict on the configuration** its
@@ -154,8 +116,9 @@ server cancels then.
 implements `QueueItemDeliverer`, which the queue is handed by injection, so an item's payload is
 read only by the package that wrote it.
 
-**`mail` may import `api` in exactly one case**: the path of `/branding`, which a mail links to, so
-that the address a mail carries and the route answering it are one constant.
+**`business.branding` may import the path of `/branding` from `api`**, which a mail links
+to, so that the address a mail carries and the route answering it are one constant. It is the one
+import of `api` `business` makes beside the OAuth2 carve-out.
 
 **An embedded language lives in `expression`, below the layer that checks it and the layer that runs
 it.** It defines the functions, turns a string into a boolean or a failure, and is handed the values

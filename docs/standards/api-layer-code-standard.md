@@ -3,43 +3,16 @@ description: The Kotlin an API surface is made of — resources, mappers, contro
   error handlers.
 paths:
   - "server/src/main/kotlin/com/sympauthy/api/**"
+  - "server/src/main/kotlin/com/sympauthy/platform/cors/**"
+  - "server/src/main/kotlin/com/sympauthy/platform/telemetry/ObservedRequestFilter.kt"
 ---
 
 # The `api` layer code standard
 
 One of the [code standards](general-code-standard.md). This one covers the Kotlin an API surface is
 made of: the resource, the mapper, the controller, and the classes that sit around them. What those
-classes turn into on the wire is [the API standard](api-standard.md).
-
-## Where a class goes
-
-**`api` is laid out by the audience its surfaces answer, and a surface keeps its own package under
-it:**
-
-| Package | Audience | Surfaces |
-| --- | --- | --- |
-| `api.protocol` | the relying parties | `oauth2`, `openid` with its `discovery` |
-| `api.application` | the applications a deployment serves | `client`, `user` |
-| `api.flow` | the person in an interactive flow | the flow, with the pages it is served from |
-| `api.operator` | the operator | `admin`, and the `console` driving it |
-
-**A surface's package holds its controllers at its root, its resources in `resource`, its mappers
-in `mapper` and its utilities in `util`**, each where it has one. A filter applying to one surface
-sits at that surface's root.
-
-**The flow surface answers each step's page from a package of its own, `api.flow.step.<step>`**,
-holding the step's controller with its resources and mappers beside it. What frames every page, and
-what more than one step's page uses, stays in `api.flow` laid out as any surface is; a type has no
-package there, since its start is a route of the surface of whoever starts it.
-
-**What every surface shares stays at the root of `api`**: the error handlers with the error
-resources and their mappers, the exceptions, the filters every request passes, the definition of
-the OpenAPI document, and a resource, a mapper or a utility more than one surface uses. So does a
-route no surface owns, such as `/branding`.
-
-**A route on a surface is declared in that surface's package.** `SurfaceGateTest` fails on one that
-is not, unless it lists the route outside the surfaces, as it does the console's routes and the
-discovery documents.
+classes turn into on the wire is [the API standard](api-standard.md), and where each goes is [the
+code organization standard](code-organization-standard.md#api).
 
 ## The resource
 

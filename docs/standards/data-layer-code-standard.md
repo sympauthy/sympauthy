@@ -3,6 +3,7 @@ description: The entity and the repository, what each may hold, and the per-dial
   implementations every repository needs.
 paths:
   - "server/src/main/kotlin/com/sympauthy/data/**"
+  - "server/src/main/kotlin/com/sympauthy/platform/database/**"
 ---
 
 # The `data` layer code standard
@@ -58,12 +59,7 @@ rule written here is one no reader of the `business` layer can see.
 `interactive_flow_session_step_confirm` is `InteractiveFlowSessionStepConfirmEntity` and
 `InteractiveFlowSessionStepConfirmRepository`, and each dialect's twin prefixes the dialect.
 
-**A table an interactive flow session's type or step owns sits in a package named for its owner,
-under each component.** `…step.confirm` is the subpackage in `data.model.flow`,
-`data.repository.flow` and each dialect's `repository.flow`, as `business.flow` names the step; the
-session's own table sits in `flow` itself, and a part several steps share in `flow.<part>`.
-
-**A repository has an empty implementation in every dialect package.** Each extends the shared
+**A repository has an empty implementation per dialect, beside it.** Each extends the shared
 interface and carries the dialect annotation and the condition that selects it from the configured
 datasource.
 

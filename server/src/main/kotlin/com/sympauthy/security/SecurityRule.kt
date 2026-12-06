@@ -1,7 +1,7 @@
 package com.sympauthy.security
 
-import com.sympauthy.business.scope.model.AdminScopeId
-import com.sympauthy.business.scope.model.BuiltInClientScopeId
+import com.sympauthy.business.scope.AdminScopeId
+import com.sympauthy.business.scope.BuiltInClientScopeId
 
 object SecurityRule {
 

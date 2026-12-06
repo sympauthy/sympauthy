@@ -1,0 +1,12 @@
+package com.sympauthy.config.auth
+
+import java.time.Duration
+
+data class InteractiveFlowConfig(
+    /**
+     * How long a person has to get through an interactive flow session — signing in, the claims collected,
+     * a second factor — from when it starts, whatever type it runs. A session past it is expired, and
+     * collected.
+     */
+    val expiration: Duration
+)

@@ -1,9 +1,8 @@
 package com.sympauthy.config
 
 import com.sympauthy.config.exception.configExceptionOf
-import com.sympauthy.config.model.ConfiguredImplementation
-import com.sympauthy.platform.util.configName
-import com.sympauthy.platform.util.toAbsoluteUri
+import com.sympauthy.platform.configName
+import com.sympauthy.platform.toAbsoluteUri
 import io.micronaut.core.convert.ConversionService
 import io.micronaut.http.exceptions.UriSyntaxException
 import io.micronaut.http.uri.UriBuilder
