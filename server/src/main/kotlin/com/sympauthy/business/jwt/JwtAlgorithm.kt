@@ -27,8 +27,9 @@ import com.sympauthy.business.key.getImpl
  * - RS256: RSA PKCS#1 v1.5 with SHA-256
  * - ES256: ECDSA with P-256 and SHA-256
  * - PS256: RSASSA-PSS with SHA-256
+ * - HS256: HMAC with SHA-256
  *
- * Which of them signs an id token, and why RS256 is not the default, is `docs/design/security.md`'s.
+ * Which of them each key may sign with, and why, is `docs/design/cryptography.md`'s.
  */
 enum class JwtAlgorithm(
     /**
@@ -37,21 +38,15 @@ enum class JwtAlgorithm(
     val keyAlgorithm: KeyAlgorithm,
     val impl: JwtAlgorithmImpl,
     /**
-     * True if signing the same payload with the same key always produces the same signature.
-     * Deterministic algorithms are required for the private JWT algorithm because the provider
-     * nonce flow relies on reconstructing an identical JWT at callback time.
-     */
-    val deterministic: Boolean,
-    /**
      * Digest this algorithm signs with, and so the one an `at_hash` beside a token it signed is computed
      * with. A new member names its own, which is the size its own name ends in.
      */
     val hashAlgorithm: HashAlgorithm
 ) {
-    RS256(RSA, RSAAlgorithmImpl(JWSAlgorithm.RS256), deterministic = true, hashAlgorithm = SHA256),
-    PS256(RSA, RSAAlgorithmImpl(JWSAlgorithm.PS256), deterministic = false, hashAlgorithm = SHA256),
-    ES256(EC, ES256AlgorithmImpl(), deterministic = false, hashAlgorithm = SHA256),
-    HS256(HMAC, HS256AlgorithmImpl(), deterministic = true, hashAlgorithm = SHA256)
+    RS256(RSA, RSAAlgorithmImpl(JWSAlgorithm.RS256), hashAlgorithm = SHA256),
+    PS256(RSA, RSAAlgorithmImpl(JWSAlgorithm.PS256), hashAlgorithm = SHA256),
+    ES256(EC, ES256AlgorithmImpl(), hashAlgorithm = SHA256),
+    HS256(HMAC, HS256AlgorithmImpl(), hashAlgorithm = SHA256)
 }
 
 /**

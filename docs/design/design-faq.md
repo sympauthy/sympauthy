@@ -57,6 +57,119 @@ What it costs is a column holding a value that means no value, which is what the
 
 ---
 
+## Cryptographic algorithms
+
+### Is ML-DSA offered before the JWT library implements it?
+
+**Decision:** No. ML-DSA-65 and ML-DSA-87 are added as values of `advanced.jwt.public-alg` and
+`advanced.jwt.access-alg` once Nimbus JOSE + JWT implements RFC 9964.
+
+**Options considered:**
+
+- **A signer of our own over Bouncy Castle, plugged into Nimbus** — Bouncy Castle and the JDK both
+  implement ML-DSA, and Nimbus takes a signer it does not ship.
+- **A second JOSE library that implements it** — sign ML-DSA tokens with it and the rest with
+  Nimbus.
+- **Wait for Nimbus.**
+
+**Rationale:**
+
+[Technology](technology.md#nimbus-jose--jwt) keeps Nimbus the only JWT library so that one place
+answers which algorithms are accepted. A second library breaks that outright, and a signer of our
+own does so in part: Nimbus reads no `AKP` key, so the key set would serialize one key outside the
+library publishing the others, and the code checking a signature would be ours.
+
+Waiting costs less than it would for an encryption: [a forged signature needs the machine at the
+moment of forging](cryptography.md#what-a-quantum-computer-changes), so the threat is met by being
+able to switch once it is near. Few clients verify ML-DSA yet, so the algorithm would sit behind a
+deployment's opt-in in either case.
+
+---
+
+### Which ML-DSA parameter sets are offered?
+
+**Decision:** ML-DSA-65 and ML-DSA-87. ML-DSA-44 is not.
+
+**Options considered:**
+
+- **All three** — leave the choice to the deployment.
+- **ML-DSA-44 alone** — the smallest token.
+- **ML-DSA-87 alone** — the widest margin.
+- **ML-DSA-65 and ML-DSA-87.**
+
+**Rationale:**
+
+ML-DSA-44 has the module of lowest rank, which [the quantum attack on
+Module-LWE](cryptography.md#what-a-quantum-computer-changes) leaves the least margin, and the
+Cryptography Incident Review Group's advice is to adopt the highest level an application supports.
+
+ML-DSA-87 alone would make every access token about 7 KB once encoded, close to the 8 KB many
+proxies allow a header line, where ML-DSA-65 makes it about 5 KB. Offering both leaves a deployment
+whose path allows the larger header the larger margin, and one whose path does not a set that fits.
+
+---
+
+### Is a composite ML-DSA and ECDSA signature offered?
+
+**Decision:** No, while the composite signatures for JOSE are an Internet-Draft.
+
+**Options considered:**
+
+- **Offer the composite** — a token stays valid unless both ML-DSA and ECDSA break.
+- **Offer ML-DSA alone, and revisit the composite once it is an RFC.**
+
+**Rationale:**
+
+A composite hedges against either half breaking, which is what the Cryptography Incident Review
+Group encourages. The draft's algorithm names and key format can still change, and a client
+verifies what the key set names, so a token signed under a draft name may stop verifying when the
+RFC renames it.
+ML-DSA alone rests on RFC 9964, which is published.
+
+---
+
+### Is EdDSA offered?
+
+**Decision:** No.
+
+**Options considered:**
+
+- **Offer EdDSA beside ES256** — FAPI 2.0 §5.4.1 lists it, and its signatures do not depend on a
+  random number.
+- **Keep ES256 and PS256.**
+
+**Rationale:**
+
+EdDSA falls to a quantum computer exactly as ES256 does, so it adds an algorithm without adding
+margin against the threat that moves the choice. ES256 is in the same FAPI list, so a FAPI client is
+served without it, and Nimbus signs Ed25519 only with Google Tink on the classpath, a dependency the
+server does not otherwise need.
+
+---
+
+### Can the key the server alone verifies be chosen from several algorithms?
+
+**Decision:** No. `advanced.jwt.private-alg` accepts `hs256` alone, and stays a key.
+
+**Options considered:**
+
+- **Keep RS256 beside HS256** — what the key accepted before.
+- **Remove `advanced.jwt.private-alg`** — one value needs no key.
+- **Add HS384 and HS512.**
+- **HS256 alone, the key kept.**
+
+**Rationale:**
+
+Nothing outside this server verifies a refresh token, a flow's state or a provider nonce, so a
+public half buys nothing, and RSA is what a quantum computer forges. A 256-bit HMAC key keeps 128
+bits against Grover's search, the margin the rest of the server is held to, so a longer digest adds
+nothing a forger has to cross.
+
+Removing the key would refuse every deployment that wrote the default as a key binding to nothing,
+and an algorithm added for these tokens later would need the key back.
+
+---
+
 ## MFA
 
 ### Should clients control whether MFA is required, and which methods are enabled?

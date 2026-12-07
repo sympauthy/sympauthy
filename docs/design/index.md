@@ -31,6 +31,9 @@ to change it, and why it was settled that way. The rules a change is held to are
 - **[Security](security.md)** — what each surface's gate does and does not protect, what a scope is
   allowed to mean, how a credential becomes an authentication, what a token carries and how it is
   checked, and when a person was last active.
+- **[Cryptography](cryptography.md)** — every signature the server makes and checks: the
+  algorithm each uses, the post-quantum one it offers next, the ones it refuses, and what a quantum
+  computer changes.
 - **[Passwords](passwords.md)** — the credential a person chooses: the form it is compared in, the
   length it is held to, where that is checked and where it is not, and how a forgotten one is reset
   from the sign-in step.

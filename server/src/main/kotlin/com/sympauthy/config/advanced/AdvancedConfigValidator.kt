@@ -16,6 +16,7 @@ import com.sympauthy.config.advanced.SecurityContextIpConfigurationProperties.Co
 import com.sympauthy.config.advanced.ValidationCodeConfigurationProperties.Companion.VALIDATION_CODE_KEY
 import com.sympauthy.config.exception.configExceptionOf
 import com.sympauthy.config.validatePositiveDuration
+import com.sympauthy.platform.configName
 import jakarta.inject.Singleton
 import java.time.Duration
 
@@ -103,7 +104,7 @@ class AdvancedConfigValidator {
                     "config.advanced.jwt.public_alg.unsupported_public_key",
                     "algorithms" to JwtAlgorithm.entries
                         .filter { it.keyAlgorithm.supportsPublicKey }
-                        .joinToString(", ")
+                        .joinToString(", ") { it.configName }
                 )
             )
         }
@@ -117,21 +118,21 @@ class AdvancedConfigValidator {
                     "config.advanced.jwt.access_alg.unsupported_public_key",
                     "algorithms" to JwtAlgorithm.entries
                         .filter { it.keyAlgorithm.supportsPublicKey }
-                        .joinToString(", ")
+                        .joinToString(", ") { it.configName }
                 )
             )
         }
     }
 
     private fun validatePrivateKeyAlgorithm(ctx: ConfigParsingContext, algorithm: JwtAlgorithm?) {
-        if (algorithm != null && !algorithm.deterministic) {
+        if (algorithm != null && algorithm.keyAlgorithm.supportsPublicKey) {
             ctx.addError(
                 configExceptionOf(
                     "$JWT_KEY.private-alg",
-                    "config.advanced.jwt.private_alg.not_deterministic",
+                    "config.advanced.jwt.private_alg.not_symmetric",
                     "algorithms" to JwtAlgorithm.entries
-                        .filter { it.deterministic }
-                        .joinToString(", ")
+                        .filter { !it.keyAlgorithm.supportsPublicKey }
+                        .joinToString(", ") { it.configName }
                 )
             )
         }
