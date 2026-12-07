@@ -56,5 +56,14 @@ data class CollectableClaimResource(
         description = "Value the invitation locks this claim to, which the user will hold. Absent unless " +
             "`locked` is true."
     )
-    val value: Any? = null
+    val value: Any? = null,
+    @get:Schema(
+        name = "suggested_value",
+        description = "Value to offer the end-user as a default they may change: the one the invitation the flow " +
+            "was started with proposes. The user holds no value the invitation proposes unless the end-user " +
+            "submits it. Absent when the invitation proposes none, and when the claim is `locked`. Only the " +
+            "sign-up step answers a claim with one."
+    )
+    @get:JsonProperty("suggested_value")
+    val suggestedValue: Any? = null
 )

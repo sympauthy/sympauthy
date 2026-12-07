@@ -110,11 +110,17 @@ class SignUpController(
     ): SignUpFlowResource {
         val password = if (signUpManager.signUpEnabled) {
             val identifierClaims = claimManager.listIdentifierClaims()
+            val invitationClaims = authorizationManager.listInvitationClaims(
+                session = session,
+                oauth2 = authorizationManager.fetchOAuth2(session),
+                claims = identifierClaims
+            )
             PasswordResource(
                 identifierClaims = collectableClaimResourceMapper.toResources(
                     claims = identifierClaims,
                     locale = locale,
-                    lockedClaims = authorizationManager.listLockedClaims(session, identifierClaims)
+                    lockedClaims = invitationClaims.lockedClaims,
+                    proposedClaims = invitationClaims.proposedClaims
                 ),
                 passwordRules = passwordRuleMapper.toResources(passwordManager.getPasswordRules())
             )
@@ -136,7 +142,8 @@ class SignUpController(
             "sign the end-user in as that user. Any other claim in the request is not saved. An identifier " +
             "claim the step answers `locked` may be left out, or sent as its `value` in any case, and the user " +
             "holds its `value`; another value is refused. Where another user already holds that `value`, the " +
-            "interactive flow session fails with `flow.sign_up.locked_claim_taken`. " +
+            "interactive flow session fails with `flow.sign_up.locked_claim_taken`. An identifier claim the step " +
+            "answers with a `suggested_value` is held to what the end-user submits, like any other. " +
             FLOW_OFF_STEP_ACTION_DESCRIPTION + " " + FLOW_FAILURE_DESCRIPTION,
         responses = [
             ApiResponse(

@@ -199,7 +199,9 @@ audience setting `name` would be choosing what every other audience is told a pe
 the person's head and with the person never asked; restricted to one audience, the value leaves this
 server to that audience alone, and the clients of an audience already trust each other with what it
 owns. A shared personal claim whose client write door is opened by anything but the literal
-`"false"` is refused at startup, naming the claim and the key.
+`"false"` is refused at startup, naming the claim and the key. An identifier claim a client
+[pre-assigns in an invitation](#writing-a-claim) is no write of this kind: it reaches only the
+account the invitation's sign-up creates, and the person is shown it there.
 
 **A claim is refused for a write it takes from its template as readily as for one it wrote.** The
 ACL the rule reads is the resolved one, so a deployment declaring `kind: personal` over the
@@ -321,13 +323,25 @@ name whatever the ACL opens, rather than dropping it, and the manager behind eac
 same way the interactive flow already does. Why no surface changes one afterwards is
 [security's](security.md#what-this-document-does-not-settle).
 
+**A client holding `invitations:write` pre-assigns an identifier claim in the invitations it
+creates, whatever the claim's ACL opens.** An invitation reaches no existing account: its values are
+written only onto [the account its own sign-up
+creates](security.md#what-this-document-does-not-settle), so the value is one the person redeeming
+it could have typed themselves, and a permission of its own would guard nothing they do not already
+have. The person is shown it on the sign-up step, [locked](#a-value-an-invitation-locks) or
+[proposed](#a-value-an-invitation-proposes), and where the deployment validates the claim the code
+goes to the value the account ends with. Every other claim an invitation pre-assigns is held to the
+client's write door, and [the design
+FAQ](design-faq.md#may-a-client-pre-assign-an-identifier-claim-in-an-invitation) holds what else
+could have opened this.
+
 ## A value an invitation locks
 
 **Whoever creates an invitation may lock a value it pre-assigns, claim by claim, and the person
-redeeming it signs up under that value knowing it.** An invitation's values are written onto the
-account its sign-up creates, so an address the person was invited at ends on the account whatever
-they typed. A lock makes that visible: the flow draws the claim filled in and not editable, and a
-step submitting another value for it is refused. It is chosen per claim because an invitation
+redeeming it signs up under that value knowing it.** A locked value is written onto the account the
+invitation's sign-up creates, so an address the person was invited at ends on the account whatever
+they typed, and the flow shows it: it draws the claim filled in and not editable, and a step
+submitting another value for it is refused. It is chosen per claim because an invitation
 carries values of two natures — an address the person must not change, and a name the inviter
 happened to know that the person may want to correct. A claim pre-assigned without a lock is
 [proposed or written](#a-value-an-invitation-proposes), and [the design
@@ -337,8 +351,8 @@ have done.
 **A locked claim is one the invitation pre-assigns a value to, and nothing else.** Locking a claim
 absent from the invitation's values, or present with a blank one, is refused where the invitation
 is created — by the API answering the request, or at startup for one the configuration declares. A
-client therefore locks only what it may already pre-assign, which never includes an identifier
-claim.
+client therefore locks only what it may already pre-assign, [an identifier claim](#writing-a-claim)
+included.
 
 **A lock reaches only the account the session signs up, and only a value that account receives.**
 That is the one account an invitation's values are written to, so a session that signs in to an
@@ -369,15 +383,23 @@ invitation; the sign-up's own substitution and the refusal of a submitted value 
 ## A value an invitation proposes
 
 **A value an invitation pre-assigns without locking it is proposed to the person rather than written
-onto the account, where the flow collects the claim on a scope they consent to.** The claims step
-offers it filled in and editable, and the account holds what the person submits there: the value
-kept, another one, or none. A claim [the flow's door](#a-personal-claim-1) does not let through for
-this person — a scope they did not consent to, or a door asking for another client too — gets
-neither the proposal nor the value, since the step lists only what the door lets through. Every
-other value an invitation pre-assigns — an application's claim, an identifier claim
-— is written onto the account its sign-up creates, and [the design
+onto the account, where the flow collects the claim on a scope they consent to or the claim is an
+identifier claim.** The step collecting the claim offers it filled in and editable, and the account
+holds what the person submits there — on the claims step, the value kept, another one, or none. A
+claim [the flow's door](#a-personal-claim-1) does not let through for this person — a scope they did
+not consent to, or a door asking for another client too — gets neither the proposal nor the value,
+since the claims step lists only what the door lets through. Every other value an invitation
+pre-assigns — an application's claim for one — is written onto the account its sign-up creates, and
+[the design
 FAQ](design-faq.md#what-becomes-of-a-value-an-invitation-pre-assigns-without-locking-it) holds why
 the line is drawn there.
+
+**An identifier claim is proposed on the sign-up step, and the account holds the value the person
+submits.** They may keep the invitation's or type another, and either is held to what [a sign-up
+holds any identifier to](identifier-claims.md#collecting-them-at-sign-up): leaving it out is
+refused, and so is a value another account holds. The invitation's value is not written, whoever
+created the invitation — an address replaced without a word after the person typed theirs is what
+the proposal exists to stop.
 
 **The flow holds the claims step until the person answers every proposal.** The step is otherwise
 served only while a required claim is missing, and a proposal for an optional claim would then be
@@ -387,11 +409,14 @@ blank value would, and one leaving out a claim already answered leaves it as it 
 
 **A provider's value is suggested over the invitation's.** Where a provider the person signed up
 with asserts a value for a claim the invitation proposes, the step suggests the provider's, and the
-invitation's is neither shown nor written.
+invitation's is neither shown nor written. A sign-up through a provider shows the person no
+identifier claim, so the account holds the provider's value for one the invitation proposes, and a
+provider asserting none is refused as it would be without the invitation.
 
-**A proposal reaches only the account the session signs up**, as a lock does, and only a value that
-account would have received. `InvitationManager.getProposedClaims` is what tells a proposed claim
-from a written one.
+**A proposal reaches only the account the session signs up**, as a lock does — while no account is
+on the session yet, and then the one it signed up — and only a value the claim still accepts, for a
+claim of the invitation's audience. `InvitationManager.getProposedClaims` is what tells a proposed
+claim from a written one.
 
 ## Configuration
 

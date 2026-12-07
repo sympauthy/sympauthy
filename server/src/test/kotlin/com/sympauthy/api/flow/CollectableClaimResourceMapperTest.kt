@@ -8,6 +8,8 @@ import com.sympauthy.business.claim.ClaimPublicationPlace
 import com.sympauthy.business.claim.DeclaredClaimGroup
 import com.sympauthy.business.claim.PersonalClaim
 import com.sympauthy.business.claim.StandardClaimGroup
+import com.sympauthy.business.invitation.LockedClaim
+import com.sympauthy.business.invitation.ProposedClaim
 import io.micronaut.context.MessageSource
 import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs
@@ -58,6 +60,36 @@ class CollectableClaimResourceMapperTest {
     @BeforeEach
     fun defineNoHint() {
         every { displayMessageSource.getMessage(any<String>(), any<Locale>()) } returns Optional.empty()
+    }
+
+    @Test
+    fun `toResources - Suggest the value the invitation proposes, unlocked`() {
+        val claim = employeeId()
+
+        val resource = mapper.toResources(
+            claims = listOf(claim),
+            locale = Locale.ENGLISH,
+            proposedClaims = listOf(ProposedClaim(claim = claim, value = "E-1234"))
+        ).single()
+
+        assertEquals(false, resource.locked)
+        assertNull(resource.value)
+        assertEquals("E-1234", resource.suggestedValue)
+    }
+
+    @Test
+    fun `toResources - Carry the value the invitation locks, with no suggestion`() {
+        val claim = employeeId()
+
+        val resource = mapper.toResources(
+            claims = listOf(claim),
+            locale = Locale.ENGLISH,
+            lockedClaims = listOf(LockedClaim(claim = claim, value = "E-1234"))
+        ).single()
+
+        assertEquals(true, resource.locked)
+        assertEquals("E-1234", resource.value)
+        assertNull(resource.suggestedValue)
     }
 
     @Test

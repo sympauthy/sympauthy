@@ -234,6 +234,7 @@ class InvitationManagerTest {
     fun `validateAndCleanClaims - Throws when client does not have write access to claim`() {
         val claim = createClaim()
         every { claimManager.findByIdOrNull("custom_role") } returns claim
+        noIdentifierClaims()
         val doors = mockk<ClaimAclTokenDoors> {
             every { canBeWrittenByClient(claim) } returns false
         }
@@ -247,6 +248,35 @@ class InvitationManagerTest {
         }
         assertEquals("invitation.claim_not_writable", exception.detailsId)
         assertTrue(exception.recoverable)
+    }
+
+    @Test
+    fun `validateAndCleanClaims - Accepts an identifier claim whatever the doors open`() {
+        val email = createClaim()
+        every { claimManager.findByIdOrNull("email") } returns email
+        every { claimManager.listIdentifierClaims() } returns listOf(email)
+        every { claimValueValidator.validateAndCleanValueForClaim(email, "Jane@Enterprise.com") } returns
+            Optional.of("jane@enterprise.com")
+        val doors = mockk<ClaimAclTokenDoors>()
+
+        val result = manager.validateAndCleanClaims(mapOf("email" to "Jane@Enterprise.com"), AUDIENCE, doors)
+
+        assertEquals(mapOf("email" to "jane@enterprise.com"), result)
+        verify(exactly = 0) { doors.canBeWrittenByClient(any()) }
+    }
+
+    @Test
+    fun `validateAndCleanClaims - Refuses an identifier claim value the claim refuses`() {
+        val email = createClaim()
+        every { claimManager.findByIdOrNull("email") } returns email
+        every { claimManager.listIdentifierClaims() } returns listOf(email)
+        every { claimValueValidator.validateAndCleanValueForClaim(email, "not-an-email") } throws
+            BusinessException(recoverable = true, detailsId = "user.claim_value_validator.invalid_email")
+
+        val exception = assertThrows<BusinessException> {
+            manager.validateAndCleanClaims(mapOf("email" to "not-an-email"), AUDIENCE, mockk())
+        }
+        assertEquals("user.claim_value_validator.invalid_email", exception.detailsId)
     }
 
     @Test
@@ -558,9 +588,27 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `applyInvitationClaims - Writes a consentable identifier claim`() = runTest {
+    fun `applyInvitationClaims - Leaves an identifier claim it does not lock to the sign-up`() = runTest {
         val invitation = createInvitation(claims = mapOf("email" to "jane@enterprise.com"))
-        val email = createStoredClaim(id = "email", collectedInFlowOnConsent = true)
+        val email = createStoredClaim(id = "email")
+        cleansStoredTextOf(email)
+        val user = provisionalUser()
+
+        every { claimManager.listIdentifierClaims() } returns listOf(email)
+        every { claimManager.findByIdOrNull("email") } returns email
+
+        manager.applyInvitationClaims(invitation, user)
+
+        coVerify(exactly = 0) { collectedClaimManager.update(any(), any()) }
+    }
+
+    @Test
+    fun `applyInvitationClaims - Writes an identifier claim it locks`() = runTest {
+        val invitation = createInvitation(
+            claims = mapOf("email" to "jane@enterprise.com"),
+            lockedClaims = listOf("email")
+        )
+        val email = createStoredClaim(id = "email")
         cleansStoredTextOf(email)
         val user = provisionalUser()
 
@@ -574,24 +622,37 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `getProposedClaims - Answers the consentable claims it does not lock, with their value`() {
+    fun `getProposedClaims - Answers the identifier and consentable claims it does not lock, with their value`() {
         val invitation = createInvitation(
-            claims = mapOf("email" to "jane@enterprise.com", "given_name" to "Jane", "family_name" to "Doe"),
+            claims = mapOf(
+                "email" to "jane@enterprise.com",
+                "given_name" to "Jane",
+                "family_name" to "Doe",
+                "custom_role" to "admin"
+            ),
             lockedClaims = listOf("family_name")
         )
-        val email = createStoredClaim(id = "email", collectedInFlowOnConsent = true)
+        val email = createStoredClaim(id = "email")
         val givenName = createStoredClaim(id = "given_name", collectedInFlowOnConsent = true)
         val familyName = createStoredClaim(id = "family_name", collectedInFlowOnConsent = true)
-        listOf(email, givenName, familyName).forEach(::cleansStoredTextOf)
+        val customRole = createStoredClaim(collectedInFlowOnConsent = false)
+        listOf(email, givenName, familyName, customRole).forEach(::cleansStoredTextOf)
 
         every { claimManager.listIdentifierClaims() } returns listOf(email)
         every { claimManager.findByIdOrNull("email") } returns email
         every { claimManager.findByIdOrNull("given_name") } returns givenName
         every { claimManager.findByIdOrNull("family_name") } returns familyName
+        every { claimManager.findByIdOrNull("custom_role") } returns customRole
 
         val proposedClaims = manager.getProposedClaims(invitation)
 
-        assertEquals(listOf(ProposedClaim(claim = givenName, value = "Jane")), proposedClaims)
+        assertEquals(
+            listOf(
+                ProposedClaim(claim = email, value = "jane@enterprise.com"),
+                ProposedClaim(claim = givenName, value = "Jane")
+            ),
+            proposedClaims
+        )
     }
 
     @Test

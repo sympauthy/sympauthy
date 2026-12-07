@@ -1450,18 +1450,55 @@ Marking the value verified would have the server assert it verified an address i
 The creator choosing a value proves nothing about who controls it; what proves that is
 [the claim's validation](claims.md#a-value-and-what-is-known-about-it).
 
+### May a client pre-assign an identifier claim in an invitation?
+
+**Decision:** Yes, with `invitations:write` and nothing more, locked or not. The client write door
+of every other claim is still asked, and so is the claim's own validation of the value.
+
+**Options considered:**
+
+- **Refused** — what a client was answered before, `invitation.claim_not_writable`, since no client
+  writes an identifier claim.
+- **A client scope of its own** — one more scope for a deployment to grant.
+- **A door of the claim's ACL for pre-assignment** — the deployment choosing per claim.
+- **Refused unless locked, under a code of its own** — a client's invitation and an
+  administrator's behaving differently.
+
+**Rationale:**
+
+No client writes an identifier claim because a write verifies nothing, so a client able to set one
+could repoint an existing account's sign-in at an address it holds. An invitation reaches no
+existing account: its values land only on the account its own sign-up creates, and on that account
+the value is one the person redeeming it could have typed themselves. A scope or a door of its own
+would therefore guard nothing the person does not already have, and an application inviting the
+people it knows by their address had to leave the address out.
+
+A door of the ACL would also sit beside one nobody can open: an identifier claim belongs to every
+audience, and a personal claim of every audience opening a client write door is refused at startup.
+
+Refusing an unlocked value would make an invitation behave differently depending on who created it,
+where letting the person change it answers the same worry for everyone. What guarantees that only
+the holder of the address completes the sign-up is the claim's validation, which sends the code to
+the value the account ends with, and not who created the invitation.
+
 ### What becomes of a value an invitation pre-assigns without locking it?
 
 **Decision:** Where the flow collects the claim on a scope the person consents to, the value is
 proposed on the claims step rather than written, and the account holds what the person submits
-there. Any other claim is written when the sign-up creates the account. Where a provider the person
-signed up with asserts a value too, the provider's is the one suggested.
+there. An identifier claim is proposed on the sign-up step the same way, whoever created the
+invitation. Any other claim is written when the sign-up creates the account. Where a provider
+the person signed up with asserts a value too, the provider's is the one suggested, and for an
+identifier claim the one the account holds.
 
 **Options considered:**
 
 - **Written when the account is created, and shown editable on the claims step** — what an unlocked
   value did before.
-- **Every unlocked value proposed** — an application's claim and an identifier claim too.
+- **Every unlocked value proposed** — an application's claim too.
+- **An identifier claim written over what the person submitted or a provider asserted** — what an
+  unlocked identifier did before.
+- **An identifier claim proposed only in an invitation a client created** — an administrator's
+  invitation left writing it.
 - **The invitation's value suggested over a provider's** — the inviter's word over an assertion.
 
 **Rationale:**
@@ -1473,8 +1510,13 @@ the claim is collected on is the person's to agree to, and a value for it is the
 the flow holds the step until they answer.
 
 An application's claim has no consent to ask and is never collected from the person, so there is
-nothing for them to confirm. An identifier claim is never listed on the claims step, and proposing
-one at sign-up is a decision of its own.
+nothing for them to confirm.
+
+An identifier claim written over what the person submitted chose what every audience signs them in
+as over their head, and replaced without a word the address they had just typed. The sign-up step
+already asks the person for it, so proposing it there costs the flow nothing it does not draw. It
+holds of every invitation because an invitation behaves the same whoever created it, and the silent
+write misled the person whoever chose the value; an operator wanting the person held to it locks it.
 
 A provider's value is one the person keeps up to date themselves; the invitation's is one the
 inviter happened to know when they wrote it. A lock is what makes the inviter's word win, and it is

@@ -87,7 +87,8 @@ class ClientInvitationController(
                     "not enabled.\n" +
                     "- `invitation.claim_of_another_audience`: `claims` names a claim restricted to another " +
                     "audience.\n" +
-                    "- `invitation.claim_not_writable`: `claims` names a claim this client may not write.\n" +
+                    "- `invitation.claim_not_writable`: `claims` names a claim this client may not write, other " +
+                    "than an identifier claim.\n" +
                     "- `invitation.locked_claim_not_assigned`: `locked_claims` names a claim absent from " +
                     "`claims`, or present there with a blank value.\n" +
                     CLAIM_VALUE_BAD_REQUEST_DESCRIPTION + "\n" +

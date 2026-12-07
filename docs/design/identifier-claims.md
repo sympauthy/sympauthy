@@ -82,6 +82,11 @@ can change on the page gets them past it, so the session fails rather than keepi
 and it fails the same way when a typed value is taken beside it, since correcting that one would not
 get them through.
 
+**An identifier claim an invitation pre-assigns without locking it is no exception.** The step
+[proposes](claims.md#a-value-an-invitation-proposes) the invitation's value filled in, and what the
+person submits is held to every rule above as a typed value is: left out or blank, it is refused, and
+the account holds the value submitted rather than the invitation's.
+
 ## What a provider asserts
 
 **A provider link checks whatever subset of the set the provider asserts.** Linking writes no
@@ -103,6 +108,11 @@ invited at is let through, and where the claim is validated the code goes to the
 Whether the value is free is asked of the invitation's value, and the look-up for an account to link
 is given only what the provider asserted, since the invitation's value says nothing about the
 identity the provider vouches for.
+
+**An identifier claim an invitation pre-assigns without locking it gives way to the provider.** The
+account holds the value the provider asserts, and a provider asserting none, or one the claim
+refuses, is refused as it would be without the invitation: the invitation's value
+[proposes](claims.md#a-value-an-invitation-proposes) and fills nothing in.
 
 ## How a value resolves to an account
 

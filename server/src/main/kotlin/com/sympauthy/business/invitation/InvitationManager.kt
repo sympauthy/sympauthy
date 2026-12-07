@@ -113,9 +113,13 @@ class InvitationManager(
      * whatever [doors] say. Why is `docs/design/claims.md`.
      *
      * When [doors] are provided (client API), additionally checks that the client's write door of each
-     * claim is open through them. No person consented to anything for an account not yet created, so the
-     * doors are built in a context carrying no consented scope. When null (admin API, bootstrap), no ACL check
-     * is performed.
+     * claim other than an identifier claim is open through them. No person consented to anything for an account
+     * not yet created, so the doors are built in a context carrying no consented scope. When null (admin API,
+     * bootstrap), no ACL check is performed.
+     *
+     * An identifier claim is pre-assigned whatever [doors] open: an invitation's values reach only the account its
+     * own sign-up creates, so the value is one the person redeeming it could have typed themselves. Why is
+     * `docs/design/claims.md`.
      *
      * Returns a new map with cleaned values.
      */
@@ -142,7 +146,7 @@ class InvitationManager(
                     "audience" to audienceId
                 )
             }
-            if (doors != null && !doors.canBeWrittenByClient(claim)) {
+            if (doors != null && claim !in claimManager.listIdentifierClaims() && !doors.canBeWrittenByClient(claim)) {
                 throw recoverableBusinessExceptionOf(
                     detailsId = "invitation.claim_not_writable",
                     descriptionId = "description.invitation.claim_not_writable",
@@ -309,8 +313,9 @@ class InvitationManager(
      * provisional as the account they land on, and [consumeInvitation] spends the invitation only when the
      * session completes, for the reason `docs/design/provisional-user.md` gives.
      *
-     * The claims written are the ones [partitionClaimValues] does not propose: a proposed one is written by the
-     * claims step, from what the person submits there.
+     * The claims written are the ones [partitionClaimValues] does not propose: a proposed one is written from what
+     * the person submits, on the claims step or, for an identifier claim, on the sign-up step, and a provider's
+     * value stands in for a proposed identifier claim.
      */
     suspend fun applyInvitationClaims(invitation: Invitation, user: User) {
         val (writtenClaimValues, proposedClaimValues) = partitionClaimValues(invitation)
@@ -368,18 +373,18 @@ class InvitationManager(
 
     /**
      * Whether the [invitation] proposes its value for [claim] to the person rather than writing it onto the
-     * account: the flow collects [claim] on a scope the person consents to, the [invitation] does not lock it,
-     * and it is none of the [identifierClaims], which the claims step never lists.
+     * account: the [invitation] does not lock it, and it is one of the [identifierClaims], which the sign-up step
+     * proposes, or the flow collects it on a scope the person consents to, which the claims step proposes.
      *
-     * A value the person consents to give is theirs to confirm, so it is shown to them before it is written;
-     * `docs/design/claims.md` holds the rule.
+     * A value the person consents to give is theirs to confirm, and an identifier is what every audience signs
+     * them in as, so either is shown to them before it is written; `docs/design/claims.md` holds the rule.
      */
     private fun isProposed(
         invitation: Invitation,
         claim: EnabledClaim,
         identifierClaims: Set<EnabledClaim>
     ): Boolean {
-        return claim.collectedInFlowOnConsent && claim.id !in invitation.lockedClaims && claim !in identifierClaims
+        return (claim in identifierClaims || claim.collectedInFlowOnConsent) && claim.id !in invitation.lockedClaims
     }
 
     /**
