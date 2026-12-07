@@ -15,6 +15,7 @@ import com.sympauthy.config.flow.AuthorizationFlowsConfig
 import com.sympauthy.config.invitation.BootstrapInvitationsConfig
 import com.sympauthy.config.mfa.MfaConfig
 import com.sympauthy.config.provider.ProvidersConfig
+import com.sympauthy.config.receiver.ReceiversConfig
 import com.sympauthy.config.scope.ScopeGrantingRulesConfig
 import com.sympauthy.config.scope.ScopeTemplatesConfig
 import com.sympauthy.config.scope.ScopesConfig
@@ -58,6 +59,7 @@ class ConfigReadiness(
     @Inject private val uiConfig: UIConfig,
     @Inject private val urlsConfig: UrlsConfig,
     @Inject private val providersConfig: ProvidersConfig,
+    @Inject private val receiversConfig: ReceiversConfig,
     @Inject private val bootstrapInvitationsConfig: BootstrapInvitationsConfig
 ) {
     /**
@@ -79,7 +81,8 @@ class ConfigReadiness(
         scopesConfig,
         uiConfig,
         urlsConfig,
-        providersConfig
+        providersConfig,
+        receiversConfig
     )
 
     /**

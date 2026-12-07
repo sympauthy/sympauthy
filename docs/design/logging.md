@@ -53,7 +53,7 @@ sets](../standards/logging-standard.md#levels) for one.
 
 **A dependency the server cannot fully work without is a condition, operational or degraded.** It is
 anything reached outside this process on a request's behalf — the database, the mail sender, a
-provider, a client's authorization webhook — the console's own queue, whose dropping a line is the
+provider, a [receiver](receivers.md) — the console's own queue, whose dropping a line is the
 server failing to say what it was asked to, and the collector its telemetry is exported to, whose
 refusing an export is the same failure on the other channel. So is the host of an image a
 deployment configured, though no request waits on it, because a sign-in page showing the wrong brand
@@ -79,10 +79,10 @@ let anybody degrade the server with bad input. It is an answer all the same, and
 condition's quiet period as a success does. An image host's `408` and `429` are the exception
 [branding](branding.md#an-image-host-being-down-does-not-take-sign-ins-down) argues.
 
-**A `4xx` from a client's authorization webhook counts.** The request is composed by this server
-alone, from what it has already validated, so a refusal says the webhook or the secret it shares is
-wrong; not counting it would let a webhook answering every call with a `401` deny every
-authorization in silence. A webhook refusing one person's claims degrades its condition for
+**A `4xx` answering the authorization webhook counts.** The request is composed by this server
+alone, from what it has already validated, so a refusal says the receiver or the secret it shares is
+wrong; not counting it would let a receiver answering every call with a `401` deny every
+authorization in silence. A receiver refusing one person's claims degrades its condition for
 everybody, at most once per quiet period.
 
 **A provider that cannot be reached at startup starts degraded**, and recovers like any other
@@ -99,9 +99,9 @@ answered with something unusable is the same case: [one ERROR, and a restart](#w
 ### What `/health` publishes
 
 **Each dependency is an indicator of its own, named as its condition**: `database`, `mail`,
-`console`, `collector`, `providers`, `authorization-webhooks` and `brand-images`. `database` and
-`console` always appear, and every other once the configuration declares a dependency of its kind —
-a mail server, an exported telemetry, a provider, a client's webhook, an image fetched from a host.
+`console`, `collector`, `providers`, `receivers` and `brand-images`. `database` and `console`
+always appear, and every other once the configuration declares a dependency of its kind — a mail
+server, an exported telemetry, a provider, a receiver, an image fetched from a host.
 Each reports `UP` until its dependency fails, whether or not it has been called.
 
 **Each indicator publishes what its dependency's outage does to serving**, under `impact`, fixed by
@@ -110,13 +110,13 @@ the server rather than by the deployment:
 | Indicator | `impact` | What its outage does |
 | --- | --- | --- |
 | `collector`, `console` | `none` | nothing: requests are served as before |
-| `providers`, `authorization-webhooks`, `mail`, `brand-images` | `feature` | the feature that uses it fails |
+| `providers`, `receivers`, `mail`, `brand-images` | `feature` | the feature that uses it fails |
 | `database` | `requests` | requests are cut |
 
 **Beside `impact`, an indicator says what is degraded.** One holding a single dependency carries
-`degraded-since`; `providers`, `authorization-webhooks` and `brand-images` list each degraded one by
-its id, or by the name the image is configured under, with its own. A provider and a client may
-share an id, which is one reason each kind is an indicator of its own.
+`degraded-since`; `providers`, `receivers` and `brand-images` list each degraded one by its id, or
+by the name the image is configured under, with its own. A provider and a receiver may share an id,
+which is one reason each kind is an indicator of its own.
 
 **An indicator reports one of three statuses, and every one of them answers `200`.**
 
@@ -150,8 +150,10 @@ degraded readiness as ready.
 
 **A condition is published by name and state, never with its failure.** The details of `/health` are
 visible anonymously, and an exception message carries hostnames, internal addresses and response
-bodies. The names say nothing the sign-in pages do not — a provider's id, a client's id, `database`
-— and the failure is in the ERROR line, for whoever reads the console.
+bodies. The names are a provider's id, a receiver's id, the name an image is configured under and
+fixed names such as `database`, and the failure is in the ERROR line, for whoever reads the console.
+All but a receiver's say nothing the sign-in pages do not, and a receiver's is published so that one
+server is reported once, [whatever clients it serves](receivers.md#a-receiver-is-one-dependency).
 
 **Each instance publishes what it observed itself.** Two instances may disagree for the length of a
 quiet period, each answering for the calls it made.
@@ -161,9 +163,9 @@ quiet period, each answering for the calls it made.
 **A dependency a request waits on has a circuit breaker, and every call to it goes through it**,
 whoever makes it — [the general code standard](../standards/general-code-standard.md#calls-outside-the-process)
 holds which dependencies those are. The database has one whatever its dialect, H2 in the server's
-own process included; each provider and each client's authorization webhook has its own, so one
-provider down cuts the sign-ins through it alone. A dependency no request waits on keeps its
-condition and nothing more.
+own process included; each provider and each receiver has its own, so one provider down cuts the
+sign-ins through it alone, and one receiver down opens one breaker for every client referencing it.
+A dependency no request waits on keeps its condition and nothing more.
 
 **A breaker is its condition's next state, not a second one.** A dependency with one goes through
 one sequence, read by everything that reads its condition — the ERROR line, the recovery line,
@@ -210,8 +212,8 @@ the run while the database is degraded.
 for as long as one has seen failures the other has not.
 
 **`advanced.circuit-breakers.<id>.failure-threshold` and `.open-duration` are the operator's**, for
-each of `database`, `providers` and `authorization-webhooks`, the values under `providers` holding
-for every provider's breaker and those under `authorization-webhooks` for every client's. A breaker
+each of `database`, `providers` and `receivers`, the values under `providers` holding for every
+provider's breaker and those under `receivers` for every receiver's. A breaker
 can bring a server down — the database's cuts every request that needs it — so how many failures
 that takes, and for how long, is the operator's to fit to the dependencies they run. While a key
 under `advanced` is refused, the breakers keep running on the values the `default` environment

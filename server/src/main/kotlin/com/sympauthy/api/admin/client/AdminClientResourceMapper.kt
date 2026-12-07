@@ -1,15 +1,18 @@
 package com.sympauthy.api.admin.client
 
-import com.sympauthy.business.client.AuthorizationWebhook
+import com.sympauthy.api.admin.receiver.AdminReceiverResourceMapper
 import com.sympauthy.business.client.Client
 import com.sympauthy.business.client.ClientReference
 import com.sympauthy.business.client.GrantType
 import com.sympauthy.business.scope.Scope
 import com.sympauthy.platform.wireName
+import jakarta.inject.Inject
 import jakarta.inject.Singleton
 
 @Singleton
-class AdminClientResourceMapper {
+class AdminClientResourceMapper(
+    @Inject private val receiverMapper: AdminReceiverResourceMapper
+) {
 
     fun toSummaryResource(client: Client): AdminClientSummaryResource {
         return AdminClientSummaryResource(
@@ -35,7 +38,8 @@ class AdminClientResourceMapper {
             returnUri = client.returnUri,
             allowedReturnUris = client.allowedReturnUris,
             allowedPostLogoutRedirectUris = client.allowedPostLogoutRedirectUris,
-            authorizationWebhook = toWebhookResource(client.authorizationWebhook),
+            receivers = client.receivers.map(receiverMapper::toResource),
+            onFailure = client.authorizationWebhook?.onFailure?.wireName,
         )
     }
 
@@ -53,13 +57,4 @@ class AdminClientResourceMapper {
     fun toScope(scope: Scope): String = scope.scope
 
     fun toGrantType(grantType: GrantType): String = grantType.wireName
-
-    fun toWebhookResource(webhook: AuthorizationWebhook?): AdminAuthorizationWebhookResource? {
-        return webhook?.let {
-            AdminAuthorizationWebhookResource(
-                url = it.url.toString(),
-                onFailure = it.onFailure.wireName,
-            )
-        }
-    }
 }

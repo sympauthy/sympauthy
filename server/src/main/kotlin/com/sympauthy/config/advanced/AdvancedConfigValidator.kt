@@ -61,14 +61,14 @@ class AdvancedConfigValidator {
     ): CircuitBreakersConfig? {
         val database = validateCircuitBreakerConfig(ctx, parsed.database)
         val providers = validateCircuitBreakerConfig(ctx, parsed.providers)
-        val authorizationWebhooks = validateCircuitBreakerConfig(ctx, parsed.authorizationWebhooks)
-        if (database == null || providers == null || authorizationWebhooks == null) {
+        val receivers = validateCircuitBreakerConfig(ctx, parsed.receivers)
+        if (database == null || providers == null || receivers == null) {
             return null
         }
         return CircuitBreakersConfig(
             database = database,
             providers = providers,
-            authorizationWebhooks = authorizationWebhooks
+            receivers = receivers
         )
     }
 

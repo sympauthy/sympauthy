@@ -67,7 +67,8 @@ class AdminClientControllerTest {
         returnUri = null,
         allowedReturnUris = emptyList(),
         allowedPostLogoutRedirectUris = emptyList(),
-        authorizationWebhook = null
+        receivers = emptyList(),
+        onFailure = null
     )
 
     @Test

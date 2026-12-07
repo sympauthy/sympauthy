@@ -24,7 +24,7 @@ sealed class Condition {
 
     /**
      * The value the condition is recorded under on a metric's `condition`: its [name], prefixed with its kind
-     * where `/health` publishes that kind under a key of its own, since a provider and a client may share an id.
+     * where `/health` publishes that kind under a key of its own, since a provider and a receiver may share an id.
      */
     open val metricName: String get() = name
 
@@ -125,12 +125,16 @@ sealed class Condition {
         override fun circuitBreakerOf(circuitBreakers: CircuitBreakersConfig) = circuitBreakers.providers
     }
 
-    data class AuthorizationWebhook(val clientId: String) : Condition() {
-        override val name get() = clientId
-        override val subject get() = "The authorization webhook of client '$clientId'"
-        override val metricName get() = "webhook:$clientId"
+    /**
+     * A server of the deployment's receiving callbacks, one dependency whichever client or callback a call to it
+     * was made for.
+     */
+    data class Receiver(val receiverId: String) : Condition() {
+        override val name get() = receiverId
+        override val subject get() = "Receiver '$receiverId'"
+        override val metricName get() = "receiver:$receiverId"
 
-        override fun circuitBreakerOf(circuitBreakers: CircuitBreakersConfig) = circuitBreakers.authorizationWebhooks
+        override fun circuitBreakerOf(circuitBreakers: CircuitBreakersConfig) = circuitBreakers.receivers
     }
 
     /**

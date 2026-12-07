@@ -1493,6 +1493,72 @@ the protocol's answer, parsed by client libraries that do not know this server, 
 
 ---
 
+## Receivers
+
+### Is a receiver only for the callbacks a queue delivers?
+
+**Decision:** No. A callback a request waits on, such as the authorization webhook, goes through a
+receiver too, and the per-client `webhooks.authorization.url` and `.secret` are removed.
+
+**Options considered:**
+
+- **Receivers for the queued callbacks only**, the webhooks a request waits on staying on the
+  client.
+- **Every callback through a receiver.**
+
+**Rationale:**
+
+The one callback built is one a request waits on. Keeping it on the client would leave it apart
+from the declaration meant to hold every callback, move nothing that exists, and keep a server two
+clients share reported, and broken, once per client.
+
+### Are a receiver's credentials its own, or each client's?
+
+**Decision:** The receiver's own, shared by every client referencing it.
+
+**Options considered:**
+
+- **Credentials on a client's reference to the receiver.**
+- **Credentials on the receiver.**
+
+**Rationale:**
+
+A credential proves to the receiver that the call comes from this server, not from a particular
+client, and every callback already names its client in what it sends. Clients sharing a template
+were once refused a shared header because nobody decided to share it; here the deployment decides
+it, by writing the reference.
+
+### Is `on-failure` a receiver's, or a client's?
+
+**Decision:** The client's, at `clients.<id>.webhooks.authorization.on-failure`, unchanged.
+
+**Options considered:**
+
+- **On the receiver**, beside the URL the callback is sent to.
+- **On the client.**
+
+**Rationale:**
+
+What an authorization does without an answer is a property of the client's authorization rather
+than of the server answering it, and two clients sharing a receiver may want different policies.
+
+### Is a degraded receiver listed by its id, or by its clients?
+
+**Decision:** By its id, under the `receivers` indicator, which makes a receiver's id public.
+
+**Options considered:**
+
+- **Under the ids of the clients referencing it**, which are already public.
+- **Under its own id.**
+
+**Rationale:**
+
+Listing it by its clients would report one server once per client again, which is what a receiver
+exists to end. The id is the first name on `/health` nothing else makes public, so an operator
+names a receiver knowing that.
+
+---
+
 ## Claims
 
 ### Is an administrator held to an invitation's audience?

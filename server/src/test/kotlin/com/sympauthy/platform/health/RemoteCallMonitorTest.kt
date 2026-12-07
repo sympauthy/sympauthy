@@ -72,18 +72,18 @@ class RemoteCallMonitorTest {
     @Test
     fun `observe - Times the call under the condition it was made to, with how it ended`() = runTest {
         assertThrows<IllegalStateException> {
-            remoteCallMonitor.observe(Condition.AuthorizationWebhook("app"), "authorize", { Outcome.Error("401") }) {
+            remoteCallMonitor.observe(Condition.Receiver("backend"), "authorize", { Outcome.Error("401") }) {
                 error("unauthorized")
             }
         }
 
-        assertTrue(conditionMonitor.isDegraded(Condition.AuthorizationWebhook("app")))
+        assertTrue(conditionMonitor.isDegraded(Condition.Receiver("backend")))
         assertEquals(
             1,
             metrics.count(
                 REMOTE_CALL_DURATION,
                 attributes(
-                    "condition" to "webhook:app",
+                    "condition" to "receiver:backend",
                     "operation" to "authorize",
                     "outcome" to "error",
                     "error.type" to "401"
@@ -120,12 +120,12 @@ class RemoteCallMonitorTest {
         val failure = IOException("502")
 
         val result = remoteCallMonitor.observe(
-            Condition.AuthorizationWebhook("app"), "authorize", { Outcome.Success },
+            Condition.Receiver("backend"), "authorize", { Outcome.Success },
             { _: String -> RemoteCallMonitor.Verdict(Outcome.Error("502"), failure) }
         ) { "failed" }
 
         assertEquals("failed", result)
-        assertTrue(conditionMonitor.isDegraded(Condition.AuthorizationWebhook("app")))
+        assertTrue(conditionMonitor.isDegraded(Condition.Receiver("backend")))
     }
 
     @Test
@@ -147,7 +147,7 @@ class RemoteCallMonitorTest {
         runTest {
             val breaker = ConditionMonitor(
                 CircuitBreakerConfig(failureThreshold = 1, openDuration = Duration.ofSeconds(30)).let {
-                    CircuitBreakersConfig(database = it, providers = it, authorizationWebhooks = it)
+                    CircuitBreakersConfig(database = it, providers = it, receivers = it)
                 }
             )
             val monitor = RemoteCallMonitor(breaker, metrics.openTelemetry)

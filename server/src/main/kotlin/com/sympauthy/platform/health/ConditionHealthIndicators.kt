@@ -170,7 +170,7 @@ class CollectorHealthIndicator(
 }
 
 /**
- * Every provider, each degraded one listed by its id: a provider and a client may share one, which is why each kind
+ * Every provider, each degraded one listed by its id: a provider and a receiver may share one, which is why each kind
  * is an indicator of its own.
  */
 @Singleton
@@ -183,14 +183,14 @@ class ProvidersHealthIndicator(
 }
 
 /**
- * Every client's authorization webhook, each degraded one listed by the client's id.
+ * Every receiver, each degraded one listed by its id, once for every client referencing it.
  */
 @Singleton
-class AuthorizationWebhooksHealthIndicator(
+class ReceiversHealthIndicator(
     conditionMonitor: ConditionMonitor,
     declarers: List<ConditionDeclarer>
-) : ConditionHealthIndicator(conditionMonitor, declarers, "authorization-webhooks", Impact.FEATURE) {
-    internal override fun publishes(condition: Condition) = condition is Condition.AuthorizationWebhook
+) : ConditionHealthIndicator(conditionMonitor, declarers, "receivers", Impact.FEATURE) {
+    internal override fun publishes(condition: Condition) = condition is Condition.Receiver
     override fun detailsOf(degraded: List<DegradedCondition>) = namedDetailsOf(degraded)
 }
 

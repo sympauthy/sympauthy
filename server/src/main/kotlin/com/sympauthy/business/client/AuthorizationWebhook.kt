@@ -1,25 +1,22 @@
 package com.sympauthy.business.client
 
-import java.net.URI
+import com.sympauthy.business.receiver.Callback
+import com.sympauthy.business.receiver.Receiver
 
 /**
- * Configuration for delegating authorization decisions to an external HTTP server via webhook.
- *
- * When configured on a client, the authorization server will call the webhook endpoint
- * to determine which scopes to grant or deny during the authorization flow.
+ * A client's authorization webhook: the [Callback.AUTHORIZATION] callback of the one receiver of the client
+ * declaring it, called to determine which scopes to grant or deny during the authorization flow, and what the
+ * client's authorization does without its answer.
  */
 data class AuthorizationWebhook(
     /**
-     * The URL of the external server's webhook endpoint.
+     * The receiver the callback is sent to, which every client referencing it shares.
      */
-    val url: URI,
+    val receiver: Receiver,
     /**
-     * The HMAC-SHA256 signing key used to sign the request body.
-     * The signature is sent in the `X-SympAuthy-Signature` header.
-     */
-    val secret: String,
-    /**
-     * The behavior to adopt when the webhook call fails (network error, timeout, non-2xx response).
+     * The behavior to adopt when the webhook call fails (network error, timeout, non-2xx response), or the
+     * receiver's circuit breaker refuses to make it. The client's own, since clients sharing a receiver may want
+     * different policies.
      */
     val onFailure: AuthorizationWebhookOnFailure,
 )

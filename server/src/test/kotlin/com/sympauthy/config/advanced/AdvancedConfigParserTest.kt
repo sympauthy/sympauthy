@@ -369,11 +369,10 @@ class AdvancedConfigParserTest {
             override val failureThreshold = "5"
             override val openDuration = "30s"
         },
-        authorizationWebhooksCircuitBreakerProperties =
-            object : AuthorizationWebhooksCircuitBreakerConfigurationProperties {
-                override val failureThreshold = "5"
-                override val openDuration = "30s"
-            }
+        receiversCircuitBreakerProperties = object : ReceiversCircuitBreakerConfigurationProperties {
+            override val failureThreshold = "5"
+            override val openDuration = "30s"
+        }
     )
 
     /**

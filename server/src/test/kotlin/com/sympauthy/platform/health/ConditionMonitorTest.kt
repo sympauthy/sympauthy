@@ -195,7 +195,7 @@ class ConditionMonitorTest {
 
     private val breaker = ConditionMonitor(
         CircuitBreakerConfig(failureThreshold = 3, openDuration = Duration.ofSeconds(30)).let {
-            CircuitBreakersConfig(database = it, providers = it, authorizationWebhooks = it)
+            CircuitBreakersConfig(database = it, providers = it, receivers = it)
         }
     )
 

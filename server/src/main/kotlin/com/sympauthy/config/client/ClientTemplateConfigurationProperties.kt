@@ -25,6 +25,7 @@ class ClientTemplateConfigurationProperties(
     var allowedPostLogoutRedirectUris: List<String>? = null
     var allowedScopes: List<String>? = null
     var defaultScopes: List<String>? = null
+    var receivers: List<String>? = null
     var authorizationWebhook: AuthorizationWebhookConfig? = null
 
     @ConfigurationProperties("webhooks.authorization")

@@ -1,6 +1,7 @@
 package com.sympauthy.config.client
 
 import com.sympauthy.business.flow.AuthorizationFlow
+import com.sympauthy.business.receiver.Receiver
 import com.sympauthy.business.scope.EnabledScope
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.client.ClientTemplateConfigurationProperties.Companion.TEMPLATES_CLIENTS_KEY
@@ -16,10 +17,11 @@ class ClientTemplatesConfigValidator(
         ctx: ConfigParsingContext,
         parsed: List<ParsedClientTemplate>,
         scopesById: Map<String, EnabledScope>,
-        flowsById: Map<String, AuthorizationFlow>
+        flowsById: Map<String, AuthorizationFlow>,
+        receiversById: Map<String, Receiver>
     ): Map<String, ClientTemplate> {
         val templates = parsed.mapNotNull { template ->
-            validateTemplate(ctx, template, scopesById, flowsById)
+            validateTemplate(ctx, template, scopesById, flowsById, receiversById)
         }
         return templates.associateBy { it.id }
     }
@@ -28,7 +30,8 @@ class ClientTemplatesConfigValidator(
         ctx: ConfigParsingContext,
         parsed: ParsedClientTemplate,
         scopesById: Map<String, EnabledScope>,
-        flowsById: Map<String, AuthorizationFlow>
+        flowsById: Map<String, AuthorizationFlow>,
+        receiversById: Map<String, Receiver>
     ): ClientTemplate? {
         val configKeyPrefix = "$TEMPLATES_CLIENTS_KEY.${parsed.id}"
         val subCtx = ctx.child()
@@ -45,7 +48,16 @@ class ClientTemplatesConfigValidator(
         val defaultScopes = fieldValidator.validateDefaultScopes(
             subCtx, "$configKeyPrefix.default-scopes", parsed.defaultScopes, scopesById
         )
-        val authorizationWebhook = fieldValidator.validateWebhook(parsed.authorizationWebhook)
+        val receivers = fieldValidator.validateReceivers(
+            subCtx, "$configKeyPrefix.receivers", parsed.receivers, receiversById
+        )
+        // A template writing no list may still set every client's policy, each client listing its own receivers.
+        if (parsed.receivers != null) {
+            fieldValidator.validateOnFailure(
+                subCtx, "$configKeyPrefix.webhooks.authorization.on-failure",
+                parsed.authorizationWebhookOnFailure, receivers
+            )
+        }
 
         ctx.merge(subCtx)
         if (subCtx.hasErrors) return null
@@ -62,7 +74,8 @@ class ClientTemplatesConfigValidator(
             allowedPostLogoutRedirectUris = parsed.allowedPostLogoutRedirectUris,
             allowedScopes = allowedScopes,
             defaultScopes = defaultScopes,
-            authorizationWebhook = authorizationWebhook
+            receivers = receivers,
+            authorizationWebhookOnFailure = parsed.authorizationWebhookOnFailure
         )
     }
 }

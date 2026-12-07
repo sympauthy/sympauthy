@@ -34,7 +34,7 @@ class AdvancedConfigFactory(
         queueRetryProperties: QueueRetryConfigurationProperties,
         databaseCircuitBreakerProperties: DatabaseCircuitBreakerConfigurationProperties,
         providersCircuitBreakerProperties: ProvidersCircuitBreakerConfigurationProperties,
-        authorizationWebhooksCircuitBreakerProperties: AuthorizationWebhooksCircuitBreakerConfigurationProperties,
+        receiversCircuitBreakerProperties: ReceiversCircuitBreakerConfigurationProperties,
     ): AdvancedConfig {
         val ctx = ConfigParsingContext()
         val parsed = advancedParser.parse(
@@ -48,7 +48,7 @@ class AdvancedConfigFactory(
             publishedImplementationReader.read(GeoProvider::class),
             queueProperties, queueRetryProperties,
             databaseCircuitBreakerProperties, providersCircuitBreakerProperties,
-            authorizationWebhooksCircuitBreakerProperties
+            receiversCircuitBreakerProperties
         )
         val config = advancedValidator.validate(ctx, parsed)
         return config ?: DisabledAdvancedConfig(ctx.errors)

@@ -1,8 +1,9 @@
 package com.sympauthy.config.client
 
-import com.sympauthy.business.client.AuthorizationWebhook
+import com.sympauthy.business.client.AuthorizationWebhookOnFailure
 import com.sympauthy.business.client.GrantType
 import com.sympauthy.business.flow.AuthorizationFlow
+import com.sympauthy.business.receiver.Receiver
 import com.sympauthy.business.scope.EnabledScope
 import com.sympauthy.config.Config
 import com.sympauthy.config.INVALID_CONFIG_DETAILS_ID
@@ -57,5 +58,10 @@ data class ClientTemplate(
     val allowedPostLogoutRedirectUris: List<String>?,
     val allowedScopes: Set<EnabledScope>?,
     val defaultScopes: List<EnabledScope>?,
-    val authorizationWebhook: AuthorizationWebhook?
+    /**
+     * The receivers every client built from this template references unless it writes a list of its own, which
+     * replaces this one whole.
+     */
+    val receivers: List<Receiver>?,
+    val authorizationWebhookOnFailure: AuthorizationWebhookOnFailure?
 )

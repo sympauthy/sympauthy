@@ -1,14 +1,19 @@
 package com.sympauthy.config.client
 
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.client.AuthorizationWebhook
+import com.sympauthy.business.client.AuthorizationWebhookOnFailure
 import com.sympauthy.business.client.Client
 import com.sympauthy.business.client.GrantType
 import com.sympauthy.business.flow.AuthorizationFlow
+import com.sympauthy.business.receiver.Callback
+import com.sympauthy.business.receiver.Receiver
 import com.sympauthy.business.scope.EnabledScope
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.client.ClientConfigurationProperties.Companion.CLIENTS_KEY
 import com.sympauthy.config.client.ClientTemplateConfigurationProperties.Companion.TEMPLATES_CLIENTS_KEY
 import com.sympauthy.config.exception.configExceptionOf
+import com.sympauthy.config.receiver.ReceiverConfigurationProperties.Companion.RECEIVERS_KEY
 import com.sympauthy.config.refuseReservedIdentifier
 import com.sympauthy.platform.wireName
 import jakarta.inject.Inject
@@ -24,11 +29,14 @@ class ClientsConfigValidator(
         parsed: List<ParsedClient>,
         audiencesById: Map<String, Audience>,
         scopesById: Map<String, EnabledScope>,
-        flowsById: Map<String, AuthorizationFlow>
+        flowsById: Map<String, AuthorizationFlow>,
+        receiversById: Map<String, Receiver>
     ): List<Client> {
-        return parsed.mapNotNull { client ->
-            validateClient(ctx, client, audiencesById, scopesById, flowsById)
+        val clients = parsed.mapNotNull { client ->
+            validateClient(ctx, client, audiencesById, scopesById, flowsById, receiversById)
         }
+        validateReceiversAreReferenced(ctx, parsed, receiversById)
+        return clients
     }
 
     private fun validateClient(
@@ -36,7 +44,8 @@ class ClientsConfigValidator(
         parsed: ParsedClient,
         audiencesById: Map<String, Audience>,
         scopesById: Map<String, EnabledScope>,
-        flowsById: Map<String, AuthorizationFlow>
+        flowsById: Map<String, AuthorizationFlow>,
+        receiversById: Map<String, Receiver>
     ): Client? {
         val subCtx = ctx.child()
         val configKeyPrefix = "$CLIENTS_KEY.${parsed.id}"
@@ -144,8 +153,25 @@ class ClientsConfigValidator(
             validateDefaultScopesAreAllowed(subCtx, configKeyPrefix, parsed, allowedScopes, defaultScopes)
         }
 
-        // Validate webhook (already resolved with template fallback by parser).
-        val authorizationWebhook = fieldValidator.validateWebhook(parsed.authorizationWebhook)
+        // A client's own list replaces its template's whole, and an empty one references none.
+        val receivers = if (parsed.receivers != null) {
+            fieldValidator.validateReceivers(subCtx, "$configKeyPrefix.receivers", parsed.receivers, receiversById)
+        } else {
+            parsed.template?.receivers.orEmpty()
+        }
+        // Only a policy written on the client is refused: one it inherits was written nowhere it could not apply.
+        fieldValidator.validateOnFailure(
+            subCtx, "$configKeyPrefix.webhooks.authorization.on-failure",
+            parsed.authorizationWebhookOnFailure, receivers
+        )
+        val authorizationWebhook = receivers?.firstOrNull { it.receives(Callback.AUTHORIZATION) }?.let {
+            AuthorizationWebhook(
+                receiver = it,
+                onFailure = parsed.authorizationWebhookOnFailure
+                    ?: parsed.template?.authorizationWebhookOnFailure
+                    ?: AuthorizationWebhookOnFailure.DENY_ALL
+            )
+        }
 
         ctx.merge(subCtx)
         if (subCtx.hasErrors) return null
@@ -164,6 +190,7 @@ class ClientsConfigValidator(
             allowedPostLogoutRedirectUris = allowedPostLogoutRedirectUris,
             allowedScopes = allowedScopes,
             defaultScopes = defaultScopes,
+            receivers = receivers!!,
             authorizationWebhook = authorizationWebhook
         )
     }
@@ -268,6 +295,24 @@ class ClientsConfigValidator(
         val templateId = parsed.template?.id
         return if (inherited && templateId != null) "$TEMPLATES_CLIENTS_KEY.$templateId.$name"
         else "$configKeyPrefix.$name"
+    }
+
+    /**
+     * Refuse every receiver of [receiversById] that no client of [parsed] references, through the list it writes or
+     * the one its template gives it, under `config.receiver.unreferenced`: it would be a condition on `/health` that
+     * nothing ever calls.
+     */
+    private fun validateReceiversAreReferenced(
+        ctx: ConfigParsingContext,
+        parsed: List<ParsedClient>,
+        receiversById: Map<String, Receiver>
+    ) {
+        val referenced = parsed.flatMapTo(mutableSetOf()) { client ->
+            client.receivers ?: client.template?.receivers?.map(Receiver::id).orEmpty()
+        }
+        receiversById.keys.filter { it !in referenced }.forEach { receiverId ->
+            ctx.addError(configExceptionOf("$RECEIVERS_KEY.$receiverId", "config.receiver.unreferenced"))
+        }
     }
 
     private fun validateAndResolveAudience(

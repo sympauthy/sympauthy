@@ -1,7 +1,6 @@
 package com.sympauthy.api.admin
 
 import com.sympauthy.api.admin.claim.AdminClaimResource
-import com.sympauthy.api.admin.client.AdminAuthorizationWebhookResource
 import com.sympauthy.api.admin.client.AdminClientResource
 import com.sympauthy.api.admin.flow.AdminInteractiveFlowSessionAllowableValuesTest
 import com.sympauthy.api.admin.grant.AdminGrantDetailResource
@@ -9,6 +8,7 @@ import com.sympauthy.api.admin.grant.AdminGrantSummaryResource
 import com.sympauthy.api.admin.invitation.AdminInvitationActorResource
 import com.sympauthy.api.admin.invitation.AdminInvitationDetailResource
 import com.sympauthy.api.admin.invitation.AdminInvitationSummaryResource
+import com.sympauthy.api.admin.receiver.AdminReceiverResource
 import com.sympauthy.api.admin.scope.AdminScopeResource
 import com.sympauthy.api.admin.user.AdminConsentResource
 import com.sympauthy.api.admin.user.AdminUserClaimResource
@@ -32,6 +32,7 @@ import com.sympauthy.business.grant.GrantStatus
 import com.sympauthy.business.invitation.InvitationActorKind
 import com.sympauthy.business.invitation.InvitationStatus
 import com.sympauthy.business.mfa.MfaMethodType
+import com.sympauthy.business.receiver.Callback
 import com.sympauthy.business.scope.ScopeOrigin
 import com.sympauthy.business.scope.ScopeType
 import com.sympauthy.business.scope.granting.GrantedBy
@@ -129,12 +130,13 @@ class AdminAllowableValuesTest {
     }
 
     @Test
-    fun `Every behaviour on a failed webhook call is published on the webhook`() {
-        assertPublished(
-            AuthorizationWebhookOnFailure.entries,
-            AdminAuthorizationWebhookResource::class,
-            "onFailure"
-        )
+    fun `Every behaviour on a failed webhook call is published on the client`() {
+        assertPublished(AuthorizationWebhookOnFailure.entries, AdminClientResource::class, "onFailure")
+    }
+
+    @Test
+    fun `Every callback is published on the receiver`() {
+        assertPublished(Callback.entries, AdminReceiverResource::class, "callbacks")
     }
 
     @Test

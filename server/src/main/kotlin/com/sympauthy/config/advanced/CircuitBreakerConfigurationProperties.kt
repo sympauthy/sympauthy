@@ -1,9 +1,9 @@
 package com.sympauthy.config.advanced
 
 import com.sympauthy.config.advanced.AdvancedConfigurationProperties.Companion.ADVANCED_KEY
-import com.sympauthy.config.advanced.CircuitBreakerConfigurationProperties.Companion.AUTHORIZATION_WEBHOOKS_CIRCUIT_BREAKER_KEY
 import com.sympauthy.config.advanced.CircuitBreakerConfigurationProperties.Companion.DATABASE_CIRCUIT_BREAKER_KEY
 import com.sympauthy.config.advanced.CircuitBreakerConfigurationProperties.Companion.PROVIDERS_CIRCUIT_BREAKER_KEY
+import com.sympauthy.config.advanced.CircuitBreakerConfigurationProperties.Companion.RECEIVERS_CIRCUIT_BREAKER_KEY
 import io.micronaut.context.annotation.ConfigurationProperties
 import io.micronaut.core.annotation.Nullable
 
@@ -22,7 +22,7 @@ interface CircuitBreakerConfigurationProperties {
         const val CIRCUIT_BREAKERS_KEY = "$ADVANCED_KEY.circuit-breakers"
         const val DATABASE_CIRCUIT_BREAKER_KEY = "$CIRCUIT_BREAKERS_KEY.database"
         const val PROVIDERS_CIRCUIT_BREAKER_KEY = "$CIRCUIT_BREAKERS_KEY.providers"
-        const val AUTHORIZATION_WEBHOOKS_CIRCUIT_BREAKER_KEY = "$CIRCUIT_BREAKERS_KEY.authorization-webhooks"
+        const val RECEIVERS_CIRCUIT_BREAKER_KEY = "$CIRCUIT_BREAKERS_KEY.receivers"
     }
 }
 
@@ -32,5 +32,5 @@ interface DatabaseCircuitBreakerConfigurationProperties : CircuitBreakerConfigur
 @ConfigurationProperties(PROVIDERS_CIRCUIT_BREAKER_KEY)
 interface ProvidersCircuitBreakerConfigurationProperties : CircuitBreakerConfigurationProperties
 
-@ConfigurationProperties(AUTHORIZATION_WEBHOOKS_CIRCUIT_BREAKER_KEY)
-interface AuthorizationWebhooksCircuitBreakerConfigurationProperties : CircuitBreakerConfigurationProperties
+@ConfigurationProperties(RECEIVERS_CIRCUIT_BREAKER_KEY)
+interface ReceiversCircuitBreakerConfigurationProperties : CircuitBreakerConfigurationProperties

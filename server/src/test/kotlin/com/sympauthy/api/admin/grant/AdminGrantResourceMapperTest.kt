@@ -1,6 +1,7 @@
 package com.sympauthy.api.admin.grant
 
 import com.sympauthy.api.admin.client.AdminClientResourceMapper
+import com.sympauthy.api.admin.receiver.AdminReceiverResourceMapper
 import com.sympauthy.api.admin.user.AdminUserResourceMapper
 import com.sympauthy.business.authorization.RequestedClaims
 import com.sympauthy.business.claim.CollectedClaim
@@ -27,7 +28,9 @@ import java.util.*
 
 class AdminGrantResourceMapperTest {
 
-    private val mapper = AdminGrantResourceMapper(AdminUserResourceMapper(), AdminClientResourceMapper())
+    private val mapper = AdminGrantResourceMapper(
+        AdminUserResourceMapper(), AdminClientResourceMapper(AdminReceiverResourceMapper())
+    )
 
     private val createdAt: LocalDateTime = LocalDateTime.of(2026, 1, 1, 0, 0)
 
