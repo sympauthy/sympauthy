@@ -5,6 +5,7 @@ import com.sympauthy.config.ConfigParser
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.ConfigTemplateResolver
 import com.sympauthy.config.receiver.ReceiverConfigurationProperties.Companion.RECEIVERS_KEY
+import io.micronaut.http.uri.UriBuilder
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.net.URI
@@ -12,7 +13,11 @@ import java.net.URI
 data class ParsedReceiver(
     val id: String,
     val url: URI?,
+    /** Whether a URL was written, so that one missing is told from one the parser refused. */
+    val hasUrl: Boolean,
     val secret: String?,
+    /** Whether a secret was written, so that one missing is told from one the parser refused. */
+    val hasSecret: Boolean,
     /**
      * The callbacks as written, each null where it named none the server makes; null where no list was written.
      */
@@ -44,37 +49,33 @@ class ReceiversConfigParser(
         val callbacks = properties.callbacks?.mapIndexed { index, callback ->
             ctx.parse { parser.convertToEnum<Callback>("$configKeyPrefix.callbacks[$index]", callback) }
         }
-        // What a receiver needs to be reached is required only by a callback that reaches it with it.
-        val authorization = callbacks?.contains(Callback.AUTHORIZATION) == true
 
-        // A receiver belongs to no single client, so `urls.root` is the one variable it resolves.
-        val url = ctx.parse {
-            val unresolved = if (authorization) {
-                parser.getOrThrow(properties, "$configKeyPrefix.url", ReceiverConfigurationProperties::url)
-            } else {
-                properties.url
-            }
-            unresolved?.let {
-                val resolved = templateResolver.resolve(
-                    it, mapOf("urls.root" to rootUri.toString()), "$configKeyPrefix.url"
+        // A receiver belongs to no single client, so `urls.root` is the one variable it resolves, and it is a server
+        // this one calls, so it is reached over HTTP.
+        val url = properties.url?.let { unresolved ->
+            ctx.parse {
+                val resolved = templateResolver.resolveAbsoluteUrl(
+                    unresolved, mapOf("urls.root" to rootUri.toString()), "$configKeyPrefix.url", HTTP_SCHEMES
                 )
-                parser.getAbsoluteUriOrThrow(resolved, "$configKeyPrefix.url") { value -> value }
+                UriBuilder.of(resolved).build()
             }
         }
 
         val secret = ctx.parse {
-            if (authorization) {
-                parser.getStringOrThrow(properties, "$configKeyPrefix.secret", ReceiverConfigurationProperties::secret)
-            } else {
-                parser.getString(properties, "$configKeyPrefix.secret", ReceiverConfigurationProperties::secret)
-            }
+            parser.getString(properties, "$configKeyPrefix.secret", ReceiverConfigurationProperties::secret)
         }
 
         return ParsedReceiver(
             id = properties.id,
             url = url,
+            hasUrl = properties.url != null,
             secret = secret,
+            hasSecret = properties.secret != null,
             callbacks = callbacks
         )
+    }
+
+    private companion object {
+        val HTTP_SCHEMES = listOf("http", "https")
     }
 }

@@ -67,4 +67,14 @@ class ClientConfigFieldParserTest {
         assertNull(result)
         assertEquals("clients.app.allowed-return-uris[1]", ctx.errors.single().key)
     }
+
+    @Test
+    fun `parseUri - Accepts a URL of an app of the client's own that names no host`() {
+        val ctx = ConfigParsingContext()
+
+        val result = fieldParser.parseUri(ctx, "clients.app.return-uri", uris, "com.example.app:/callback", rootUri)
+
+        assertEquals("com.example.app:/callback", result)
+        assertFalse(ctx.hasErrors)
+    }
 }

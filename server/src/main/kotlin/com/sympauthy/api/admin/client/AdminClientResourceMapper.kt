@@ -39,7 +39,8 @@ class AdminClientResourceMapper(
             allowedReturnUris = client.allowedReturnUris,
             allowedPostLogoutRedirectUris = client.allowedPostLogoutRedirectUris,
             receivers = client.receivers.map(receiverMapper::toResource),
-            onFailure = client.authorizationWebhook?.onFailure?.wireName,
+            onFailure = client.authorizationWebhookOnFailure.wireName
+                .takeIf { client.authorizationWebhookReceiver != null },
         )
     }
 

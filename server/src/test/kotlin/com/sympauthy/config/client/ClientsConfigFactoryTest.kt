@@ -1,7 +1,6 @@
 package com.sympauthy.config.client
 
 import com.sympauthy.business.audience.Audience
-import com.sympauthy.business.client.AuthorizationWebhook
 import com.sympauthy.business.client.AuthorizationWebhookOnFailure
 import com.sympauthy.business.client.GrantType
 import com.sympauthy.business.flow.AuthorizationFlow
@@ -217,9 +216,8 @@ class ClientsConfigFactoryTest {
         val clients = assertInstanceOf(EnabledClientsConfig::class.java, result).clients
         clients.forEach { client ->
             assertEquals(listOf(backend), client.receivers)
-            assertEquals(
-                AuthorizationWebhook(backend, AuthorizationWebhookOnFailure.DENY_ALL), client.authorizationWebhook
-            )
+            assertEquals(backend, client.authorizationWebhookReceiver)
+            assertEquals(AuthorizationWebhookOnFailure.DENY_ALL, client.authorizationWebhookOnFailure)
         }
     }
 
@@ -233,9 +231,8 @@ class ClientsConfigFactoryTest {
         val result = factory.provideClients(listOf(clientReferencing("app-c", null))).first()
 
         val client = assertInstanceOf(EnabledClientsConfig::class.java, result).clients.single()
-        assertEquals(
-            AuthorizationWebhook(backend, AuthorizationWebhookOnFailure.FALLBACK_TO_RULES), client.authorizationWebhook
-        )
+        assertEquals(backend, client.authorizationWebhookReceiver)
+        assertEquals(AuthorizationWebhookOnFailure.FALLBACK_TO_RULES, client.authorizationWebhookOnFailure)
     }
 
     @Test
@@ -250,7 +247,7 @@ class ClientsConfigFactoryTest {
 
         val clients = assertInstanceOf(EnabledClientsConfig::class.java, result).clients.associateBy { it.id }
         assertEquals(listOf(other), clients.getValue("app-d").receivers)
-        assertEquals(other, clients.getValue("app-d").authorizationWebhook?.receiver)
+        assertEquals(other, clients.getValue("app-d").authorizationWebhookReceiver)
     }
 
     @Test
@@ -266,7 +263,7 @@ class ClientsConfigFactoryTest {
 
         val clients = assertInstanceOf(EnabledClientsConfig::class.java, result).clients.associateBy { it.id }
         assertEquals(emptyList<Receiver>(), clients.getValue("app-e").receivers)
-        assertNull(clients.getValue("app-e").authorizationWebhook)
+        assertNull(clients.getValue("app-e").authorizationWebhookReceiver)
     }
 
     @Test
@@ -317,6 +314,23 @@ class ClientsConfigFactoryTest {
             errorsOf(result)
         )
     }
+
+    @Test
+    fun `provideClients - Client naming a template that does not exist is not refused for what it inherits`() =
+        runTest {
+            val factory = factoryReferencing(listOf(receiver("backend")), apps())
+
+            val result = factory.provideClients(
+                listOf(
+                    clientReferencing("app-a", null, onFailure = "fallback-to-rules").apply { template = "wbe" }
+                )
+            ).first()
+
+            val messageIds = errorsOf(result).map { it.second }
+            assertTrue("config.client.template.not_found" in messageIds)
+            assertFalse("config.receiver.unreferenced" in messageIds)
+            assertFalse("config.client.webhooks.authorization.on_failure.unnecessary" in messageIds)
+        }
 
     @Test
     fun `provideClients - Receiver no client references is refused`() = runTest {

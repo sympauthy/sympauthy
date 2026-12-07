@@ -97,10 +97,16 @@ data class Client(
     val receivers: List<Receiver> = emptyList(),
 
     /**
-     * The webhook delegating authorization decisions to the one of [receivers] declaring
-     * [Callback.AUTHORIZATION], called before applying scope granting rules. null where none of them declares it.
+     * What an authorization does when [authorizationWebhookReceiver] cannot answer. Followed only where there is one.
      */
-    val authorizationWebhook: AuthorizationWebhook? = null
+    val authorizationWebhookOnFailure: AuthorizationWebhookOnFailure = AuthorizationWebhookOnFailure.DENY_ALL
 ) {
+    /**
+     * The one of [receivers] declaring [Callback.AUTHORIZATION], which authorization decisions are delegated to
+     * before scope granting rules apply. null where none of them declares it.
+     */
+    val authorizationWebhookReceiver: Receiver?
+        get() = receivers.firstOrNull { it.receives(Callback.AUTHORIZATION) }
+
     fun supportsGrantType(grantType: GrantType): Boolean = grantType in allowedGrantTypes
 }

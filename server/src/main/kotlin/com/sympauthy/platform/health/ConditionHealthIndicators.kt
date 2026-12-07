@@ -91,7 +91,10 @@ abstract class ConditionHealthIndicator(
     }
 
     companion object {
-        private const val IMPACT = "impact"
+        /**
+         * The key an indicator publishes its [Impact] under, beside the dependencies it lists by name.
+         */
+        const val IMPACT = "impact"
         private const val DEGRADED_SINCE = "degraded-since"
 
         /**
@@ -183,7 +186,7 @@ class ProvidersHealthIndicator(
 }
 
 /**
- * Every receiver, each degraded one listed by its id, once for every client referencing it.
+ * Every receiver, each degraded one listed once by its id, whichever clients reference it.
  */
 @Singleton
 class ReceiversHealthIndicator(

@@ -116,7 +116,8 @@ the server rather than by the deployment:
 **Beside `impact`, an indicator says what is degraded.** One holding a single dependency carries
 `degraded-since`; `providers`, `receivers` and `brand-images` list each degraded one by its id, or
 by the name the image is configured under, with its own. A provider and a receiver may share an id,
-which is one reason each kind is an indicator of its own.
+which is one reason each kind is an indicator of its own. Neither may be named `impact`, which the
+configuration refuses: listed beside the indicator's own `impact`, it would be hidden by it.
 
 **An indicator reports one of three statuses, and every one of them answers `200`.**
 

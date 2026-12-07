@@ -81,8 +81,8 @@ FAQ](design-faq.md#is-a-degraded-receiver-listed-by-its-id-or-by-its-clients).
 ## What implements it
 
 **`Receiver` and its `Callback` are the model, and `Callback`'s KDoc is the authoritative list of
-the callbacks this server makes.** A client carries the receivers it resolved, and its
-`AuthorizationWebhook` pairs the one receiving `authorization` with the client's policy.
+the callbacks this server makes.** A client carries the receivers it resolved and its own policy, and
+reads the one receiving `authorization` off its receivers rather than holding a second copy of it.
 
 **`config.receiver` builds the receivers, and `config.client` resolves the references.** The
 clients and the templates are validated against the receivers declared, so the refusal of a

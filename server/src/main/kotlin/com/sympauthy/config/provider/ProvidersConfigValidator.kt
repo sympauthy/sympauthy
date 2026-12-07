@@ -6,6 +6,7 @@ import com.sympauthy.business.scope.OpenIdConnectScope
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.exception.configExceptionOf
 import com.sympauthy.config.provider.ProviderConfigurationProperties.Companion.PROVIDERS_KEY
+import com.sympauthy.config.refuseHealthReservedIdentifier
 import com.sympauthy.config.refuseReservedIdentifier
 import jakarta.inject.Singleton
 
@@ -40,6 +41,7 @@ class ProvidersConfigValidator {
         val keyPrefix = "$PROVIDERS_KEY.${parsed.id}"
 
         subCtx.refuseReservedIdentifier(keyPrefix, parsed.id)
+        subCtx.refuseHealthReservedIdentifier(keyPrefix, parsed.id)
 
         // Validate auth section present.
         if (!parsed.hasOidc && !parsed.hasOAuth2) {

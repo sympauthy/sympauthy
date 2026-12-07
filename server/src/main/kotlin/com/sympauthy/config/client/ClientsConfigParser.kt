@@ -18,6 +18,11 @@ data class ParsedClient(
     val isPublic: Boolean,
     val secret: String?,
     val template: ClientTemplate?,
+    /**
+     * Whether the client names a template that could not be resolved, so that what it would have inherited is
+     * unknown rather than empty.
+     */
+    val hasUnresolvedTemplate: Boolean,
     val allowedGrantTypes: Set<GrantType>?,
     val authorizationFlowId: String?,
     val allowedRedirectUris: List<String>?,
@@ -127,6 +132,7 @@ class ClientsConfigParser(
             isPublic = isPublic,
             secret = secret,
             template = template,
+            hasUnresolvedTemplate = properties.template != null && template == null,
             allowedGrantTypes = allowedGrantTypes,
             authorizationFlowId = properties.authorizationFlow,
             allowedRedirectUris = allowedRedirectUris,

@@ -109,4 +109,20 @@ class ReceiversConfigFactoryTest {
             errorsOf(properties(callbacks = listOf("authorization", "nothing", "authorization")))
         )
     }
+
+    @Test
+    fun `provideReceivers - Refuse a URL of a scheme other than HTTP, or naming no host`() {
+        assertEquals(
+            listOf("receivers.backend.url" to "config.invalid_url", "receivers.other.url" to "config.invalid_url"),
+            errorsOf(properties(url = "ftp://backend.example.com"), properties(id = "other", url = "https:/hook"))
+        )
+    }
+
+    @Test
+    fun `provideReceivers - Refuse a receiver named after the key health publishes its impact under`() {
+        assertEquals(
+            listOf("receivers.impact" to "config.health_reserved_identifier"),
+            errorsOf(properties(id = "impact"))
+        )
+    }
 }

@@ -1,12 +1,10 @@
 package com.sympauthy.config.client
 
 import com.sympauthy.business.audience.Audience
-import com.sympauthy.business.client.AuthorizationWebhook
 import com.sympauthy.business.client.AuthorizationWebhookOnFailure
 import com.sympauthy.business.client.Client
 import com.sympauthy.business.client.GrantType
 import com.sympauthy.business.flow.AuthorizationFlow
-import com.sympauthy.business.receiver.Callback
 import com.sympauthy.business.receiver.Receiver
 import com.sympauthy.business.scope.EnabledScope
 import com.sympauthy.config.ConfigParsingContext
@@ -160,16 +158,12 @@ class ClientsConfigValidator(
             parsed.template?.receivers.orEmpty()
         }
         // Only a policy written on the client is refused: one it inherits was written nowhere it could not apply.
-        fieldValidator.validateOnFailure(
-            subCtx, "$configKeyPrefix.webhooks.authorization.on-failure",
-            parsed.authorizationWebhookOnFailure, receivers
-        )
-        val authorizationWebhook = receivers?.firstOrNull { it.receives(Callback.AUTHORIZATION) }?.let {
-            AuthorizationWebhook(
-                receiver = it,
-                onFailure = parsed.authorizationWebhookOnFailure
-                    ?: parsed.template?.authorizationWebhookOnFailure
-                    ?: AuthorizationWebhookOnFailure.DENY_ALL
+        // A client inheriting from a template that could not be found has receivers nobody knows, and the template
+        // it names is already refused.
+        if (!parsed.hasUnresolvedTemplate || parsed.receivers != null) {
+            fieldValidator.validateOnFailure(
+                subCtx, "$configKeyPrefix.webhooks.authorization.on-failure",
+                parsed.authorizationWebhookOnFailure, receivers
             )
         }
 
@@ -191,7 +185,9 @@ class ClientsConfigValidator(
             allowedScopes = allowedScopes,
             defaultScopes = defaultScopes,
             receivers = receivers!!,
-            authorizationWebhook = authorizationWebhook
+            authorizationWebhookOnFailure = parsed.authorizationWebhookOnFailure
+                ?: parsed.template?.authorizationWebhookOnFailure
+                ?: AuthorizationWebhookOnFailure.DENY_ALL
         )
     }
 
@@ -301,12 +297,16 @@ class ClientsConfigValidator(
      * Refuse every receiver of [receiversById] that no client of [parsed] references, through the list it writes or
      * the one its template gives it, under `config.receiver.unreferenced`: it would be a condition on `/health` that
      * nothing ever calls.
+     *
+     * Nothing is refused while a client inheriting its list names a template that could not be found: the template it
+     * meant may be the one referencing the receiver, and the name it wrote is already refused.
      */
     private fun validateReceiversAreReferenced(
         ctx: ConfigParsingContext,
         parsed: List<ParsedClient>,
         receiversById: Map<String, Receiver>
     ) {
+        if (parsed.any { it.hasUnresolvedTemplate && it.receivers == null }) return
         val referenced = parsed.flatMapTo(mutableSetOf()) { client ->
             client.receivers ?: client.template?.receivers?.map(Receiver::id).orEmpty()
         }

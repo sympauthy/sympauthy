@@ -26,9 +26,8 @@ import jakarta.inject.Singleton
  * Scope granting method that delegates authorization decisions to an external HTTP server
  * via a synchronous webhook call.
  *
- * When a client has an [AuthorizationWebhook][com.sympauthy.business.client.AuthorizationWebhook] configured,
- * this manager calls the webhook endpoint with the user context and requested scopes,
- * and maps the response to grant or deny decisions.
+ * When one of a client's receivers declares the authorization callback, this manager calls that receiver with the
+ * user context and requested scopes, and maps the response to grant or deny decisions.
  *
  * A failed call is reported to the condition of the receiver the webhook is sent to, whichever client it was made
  * for; what the authorization gets on it is the client's `on-failure` policy, at once where the receiver's circuit
@@ -66,7 +65,7 @@ class AuthorizationWebhookUserScopeGrantingManager(
         val onGoingSession = session as OnGoingInteractiveFlowSession
         val clientId = authorizationManager.fetchOAuth2(session).clientId
         val client = clientManagerProvider.get().findClientById(clientId)
-        val authorizationWebhook = client.authorizationWebhook
+        val receiver = client.authorizationWebhookReceiver
             ?: return ScopeGrantingMethodResult()
 
         val request = AuthorizationWebhookRequest(
@@ -78,12 +77,12 @@ class AuthorizationWebhookUserScopeGrantingManager(
 
         val result = try {
             remoteCallMonitor.observe(
-                Condition.Receiver(authorizationWebhook.receiver.id), WEBHOOK_OPERATION, Outcome::errorOf, ::verdictOf
+                Condition.Receiver(receiver.id), WEBHOOK_OPERATION, Outcome::errorOf, ::verdictOf
             ) {
-                authorizationWebhookClient.callWebhook(authorizationWebhook.receiver, request)
+                authorizationWebhookClient.callWebhook(receiver, request)
             }
         } catch (_: RefusedCallException) {
-            return onFailure(authorizationWebhook.onFailure, requestedScopes)
+            return onFailure(client.authorizationWebhookOnFailure, requestedScopes)
         }
         return when (result) {
             is AuthorizationWebhookResult.Success -> {
@@ -123,7 +122,7 @@ class AuthorizationWebhookUserScopeGrantingManager(
                 )
             }
 
-            is AuthorizationWebhookResult.Failure -> onFailure(authorizationWebhook.onFailure, requestedScopes)
+            is AuthorizationWebhookResult.Failure -> onFailure(client.authorizationWebhookOnFailure, requestedScopes)
         }
     }
 

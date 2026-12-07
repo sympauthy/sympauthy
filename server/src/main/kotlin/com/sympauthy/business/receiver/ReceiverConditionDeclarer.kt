@@ -9,7 +9,7 @@ import jakarta.inject.Singleton
 
 /**
  * Declares every receiver the configuration declares, once whatever number of clients reference it, and none where
- * the configuration is invalid.
+ * the receivers it declares are invalid.
  */
 @Singleton
 class ReceiverConditionDeclarer(

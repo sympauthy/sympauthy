@@ -8,7 +8,6 @@ import com.sympauthy.config.ConfigTemplateResolver
 import com.sympauthy.config.exception.configExceptionOf
 import com.sympauthy.platform.enumValueOfWireNameOrNull
 import com.sympauthy.platform.wireName
-import io.micronaut.http.uri.UriBuilder
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.net.URI
@@ -88,13 +87,8 @@ class ClientConfigFieldParser(
         return ctx.parse { resolveAbsoluteUri(unparsedUri, buildTemplateContext(uris, rootUri), configKey) }
     }
 
-    private fun resolveAbsoluteUri(uri: String, templateContext: Map<String, String>, configKey: String): String {
-        val resolved = templateResolver.resolve(uri, templateContext, configKey)
-        if (UriBuilder.of(resolved).build().scheme.isNullOrBlank()) {
-            throw configExceptionOf(configKey, "config.invalid_url")
-        }
-        return resolved
-    }
+    private fun resolveAbsoluteUri(uri: String, templateContext: Map<String, String>, configKey: String): String =
+        templateResolver.resolveAbsoluteUrl(uri, templateContext, configKey)
 
     /**
      * Parse the `on-failure` policy [webhookConfig] writes under [configKey], or null where it writes none.

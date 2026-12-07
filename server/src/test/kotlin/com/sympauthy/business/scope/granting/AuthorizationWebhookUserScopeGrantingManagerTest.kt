@@ -1,7 +1,6 @@
 package com.sympauthy.business.scope.granting
 
 import com.sympauthy.business.audience.Audience
-import com.sympauthy.business.client.AuthorizationWebhook
 import com.sympauthy.business.client.AuthorizationWebhookOnFailure
 import com.sympauthy.business.client.Client
 import com.sympauthy.business.client.ClientManager
@@ -94,7 +93,8 @@ class AuthorizationWebhookUserScopeGrantingManagerTest {
 
     private fun mockClient(
         id: String = "test-client",
-        authorizationWebhook: AuthorizationWebhook? = null,
+        receivers: List<Receiver> = emptyList(),
+        onFailure: AuthorizationWebhookOnFailure = AuthorizationWebhookOnFailure.DENY_ALL,
         allowedScopes: Set<EnabledScope>? = null
     ): Client {
         return Client(
@@ -103,7 +103,8 @@ class AuthorizationWebhookUserScopeGrantingManagerTest {
             audience = Audience(id = "test-audience", tokenAudience = "test-audience"),
             allowedGrantTypes = setOf(GrantType.AUTHORIZATION_CODE),
             authorizationFlow = null,
-            authorizationWebhook = authorizationWebhook,
+            receivers = receivers,
+            authorizationWebhookOnFailure = onFailure,
             allowedScopes = allowedScopes
         )
     }
@@ -114,12 +115,6 @@ class AuthorizationWebhookUserScopeGrantingManagerTest {
         secret = "test-secret",
         callbacks = setOf(Callback.AUTHORIZATION)
     )
-
-    private fun mockWebhookConfig(
-        onFailure: AuthorizationWebhookOnFailure = AuthorizationWebhookOnFailure.DENY_ALL
-    ): AuthorizationWebhook {
-        return AuthorizationWebhook(receiver = receiver, onFailure = onFailure)
-    }
 
     @Test
     fun `applyAuthorizationWebhookScopeGranting - returns empty result when no webhook configured`() = runTest {
@@ -138,7 +133,7 @@ class AuthorizationWebhookUserScopeGrantingManagerTest {
     @Test
     fun `applyAuthorizationWebhookScopeGranting - grants and denies scopes based on webhook response`() = runTest {
         val session = mockSession()
-        val client = mockClient(authorizationWebhook = mockWebhookConfig())
+        val client = mockClient(receivers = listOf(receiver))
         coEvery { clientManager.findClientById("test-client") } returns client
         coEvery {
             authorizationWebhookClient.callWebhook(any(), any<AuthorizationWebhookRequest>())
@@ -159,7 +154,7 @@ class AuthorizationWebhookUserScopeGrantingManagerTest {
     @Test
     fun `applyAuthorizationWebhookScopeGranting - unspecified scopes in response default to deny`() = runTest {
         val session = mockSession()
-        val client = mockClient(authorizationWebhook = mockWebhookConfig())
+        val client = mockClient(receivers = listOf(receiver))
         coEvery { clientManager.findClientById("test-client") } returns client
         coEvery {
             authorizationWebhookClient.callWebhook(any(), any<AuthorizationWebhookRequest>())
@@ -182,7 +177,7 @@ class AuthorizationWebhookUserScopeGrantingManagerTest {
         runTest {
             val session = mockSession()
             val client = mockClient(
-                authorizationWebhook = mockWebhookConfig(onFailure = AuthorizationWebhookOnFailure.DENY_ALL)
+                receivers = listOf(receiver), onFailure = AuthorizationWebhookOnFailure.DENY_ALL
             )
             coEvery { clientManager.findClientById("test-client") } returns client
             coEvery {
@@ -202,7 +197,7 @@ class AuthorizationWebhookUserScopeGrantingManagerTest {
     fun `applyAuthorizationWebhookScopeGranting - Degrades the receiver's condition on a 4xx`() = runTest {
         val session = mockSession()
         coEvery { clientManager.findClientById("test-client") } returns mockClient(
-            authorizationWebhook = mockWebhookConfig(onFailure = AuthorizationWebhookOnFailure.DENY_ALL)
+            receivers = listOf(receiver), onFailure = AuthorizationWebhookOnFailure.DENY_ALL
         )
         coEvery {
             authorizationWebhookClient.callWebhook(any(), any<AuthorizationWebhookRequest>())
@@ -221,7 +216,7 @@ class AuthorizationWebhookUserScopeGrantingManagerTest {
         runTest {
             val session = mockSession()
             coEvery { clientManager.findClientById("test-client") } returns mockClient(
-                authorizationWebhook = mockWebhookConfig(onFailure = AuthorizationWebhookOnFailure.DENY_ALL)
+                receivers = listOf(receiver), onFailure = AuthorizationWebhookOnFailure.DENY_ALL
             )
             coEvery {
                 authorizationWebhookClient.callWebhook(any(), any<AuthorizationWebhookRequest>())
@@ -244,7 +239,7 @@ class AuthorizationWebhookUserScopeGrantingManagerTest {
         runTest {
             val session = mockSession()
             val client = mockClient(
-                authorizationWebhook = mockWebhookConfig(onFailure = AuthorizationWebhookOnFailure.FALLBACK_TO_RULES)
+                receivers = listOf(receiver), onFailure = AuthorizationWebhookOnFailure.FALLBACK_TO_RULES
             )
             coEvery { clientManager.findClientById("test-client") } returns client
             coEvery {
@@ -265,7 +260,7 @@ class AuthorizationWebhookUserScopeGrantingManagerTest {
         val extraScope = GrantableUserScope("extra-scope", publishedIn = emptySet())
         val session = mockSession()
         val client = mockClient(
-            authorizationWebhook = mockWebhookConfig(),
+            receivers = listOf(receiver),
             allowedScopes = setOf(scope1, scope2, extraScope)
         )
         coEvery { clientManager.findClientById("test-client") } returns client
@@ -290,7 +285,7 @@ class AuthorizationWebhookUserScopeGrantingManagerTest {
         val extraScope = GrantableUserScope("extra-scope", publishedIn = emptySet())
         val session = mockSession()
         val client = mockClient(
-            authorizationWebhook = mockWebhookConfig(),
+            receivers = listOf(receiver),
             allowedScopes = setOf(scope1)
         )
         coEvery { clientManager.findClientById("test-client") } returns client
@@ -316,10 +311,10 @@ class AuthorizationWebhookUserScopeGrantingManagerTest {
             val sessionA = mockSession(clientId = "app-a")
             val sessionB = mockSession(clientId = "app-b")
             coEvery { clientManager.findClientById("app-a") } returns mockClient(
-                id = "app-a", authorizationWebhook = mockWebhookConfig()
+                id = "app-a", receivers = listOf(receiver)
             )
             coEvery { clientManager.findClientById("app-b") } returns mockClient(
-                id = "app-b", authorizationWebhook = mockWebhookConfig()
+                id = "app-b", receivers = listOf(receiver)
             )
             coEvery {
                 authorizationWebhookClient.callWebhook(receiver, any<AuthorizationWebhookRequest>())

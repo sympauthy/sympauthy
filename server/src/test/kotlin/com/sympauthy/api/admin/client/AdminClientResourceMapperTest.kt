@@ -3,7 +3,6 @@ package com.sympauthy.api.admin.client
 import com.sympauthy.api.admin.receiver.AdminReceiverResource
 import com.sympauthy.api.admin.receiver.AdminReceiverResourceMapper
 import com.sympauthy.business.audience.Audience
-import com.sympauthy.business.client.AuthorizationWebhook
 import com.sympauthy.business.client.AuthorizationWebhookOnFailure
 import com.sympauthy.business.client.Client
 import com.sympauthy.business.client.GrantType
@@ -30,7 +29,7 @@ class AdminClientResourceMapperTest {
     private fun client(
         allowedScopes: Set<EnabledScope>? = null,
         receivers: List<Receiver> = emptyList(),
-        authorizationWebhook: AuthorizationWebhook? = null
+        onFailure: AuthorizationWebhookOnFailure = AuthorizationWebhookOnFailure.DENY_ALL
     ) = Client(
         id = "my-app",
         secret = "secret",
@@ -39,7 +38,7 @@ class AdminClientResourceMapperTest {
         authorizationFlow = null,
         allowedScopes = allowedScopes,
         receivers = receivers,
-        authorizationWebhook = authorizationWebhook
+        authorizationWebhookOnFailure = onFailure
     )
 
     @Test
@@ -66,10 +65,7 @@ class AdminClientResourceMapperTest {
     @Test
     fun `toResource - Publish the receivers of the client without their secret, and its policy`() {
         val resource = mapper.toResource(
-            client(
-                receivers = listOf(receiver),
-                authorizationWebhook = AuthorizationWebhook(receiver, AuthorizationWebhookOnFailure.FALLBACK_TO_RULES)
-            )
+            client(receivers = listOf(receiver), onFailure = AuthorizationWebhookOnFailure.FALLBACK_TO_RULES)
         )
 
         assertEquals(
@@ -87,7 +83,7 @@ class AdminClientResourceMapperTest {
 
     @Test
     fun `toResource - Leave the policy absent for a client no receiver authorizes for`() {
-        val resource = mapper.toResource(client())
+        val resource = mapper.toResource(client(onFailure = AuthorizationWebhookOnFailure.FALLBACK_TO_RULES))
 
         assertEquals(emptyList<AdminReceiverResource>(), resource.receivers)
         assertNull(resource.onFailure)
