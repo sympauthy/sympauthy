@@ -43,6 +43,9 @@ to change it, and why it was settled that way. The rules a change is held to are
 - **[Delivery](delivery.md)** — what the server promised somebody not waiting on the request: when
   an item leaves, how long it is retried against its destination, how the instances share the work,
   and what an operator sees of it.
+- **[Receivers](receivers.md)** — the servers of a deployment's this server calls about a client:
+  what one declares once and a client references, whose credentials and whose failure policy each
+  is, and why a receiver is one dependency whichever clients it serves.
 - **[Mail](mail.md)** — the mails the server sends: what each commits with and how long it stays
   worth sending, what the mail server's answers mean for one, and how a mail is drawn in the brand.
 - **[Branding](branding.md)** — what a deployment's sign-in pages and admin show of it: the colours,

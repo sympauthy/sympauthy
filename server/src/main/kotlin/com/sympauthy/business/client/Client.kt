@@ -2,6 +2,8 @@ package com.sympauthy.business.client
 
 import com.sympauthy.business.audience.Audience
 import com.sympauthy.business.flow.AuthorizationFlow
+import com.sympauthy.business.receiver.Callback
+import com.sympauthy.business.receiver.Receiver
 import com.sympauthy.business.scope.EnabledScope
 
 data class Client(
@@ -89,10 +91,22 @@ data class Client(
     val defaultScopes: List<EnabledScope>? = null,
 
     /**
-     * Optional webhook configuration for delegating authorization decisions to an external server.
-     * When set, the webhook is called before applying scope granting rules.
+     * The receivers this client's callbacks go to, written on the client or inherited from its template. Each
+     * receives every callback it declares, for this client.
      */
-    val authorizationWebhook: AuthorizationWebhook? = null
+    val receivers: List<Receiver> = emptyList(),
+
+    /**
+     * What an authorization does when [authorizationWebhookReceiver] cannot answer. Followed only where there is one.
+     */
+    val authorizationWebhookOnFailure: AuthorizationWebhookOnFailure = AuthorizationWebhookOnFailure.DENY_ALL
 ) {
+    /**
+     * The one of [receivers] declaring [Callback.AUTHORIZATION], which authorization decisions are delegated to
+     * before scope granting rules apply. null where none of them declares it.
+     */
+    val authorizationWebhookReceiver: Receiver?
+        get() = receivers.firstOrNull { it.receives(Callback.AUTHORIZATION) }
+
     fun supportsGrantType(grantType: GrantType): Boolean = grantType in allowedGrantTypes
 }

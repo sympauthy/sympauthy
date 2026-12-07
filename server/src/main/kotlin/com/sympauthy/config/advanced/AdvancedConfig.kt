@@ -140,9 +140,9 @@ data class CircuitBreakersConfig(
      */
     val providers: CircuitBreakerConfig,
     /**
-     * What every client's authorization webhook's breaker opens on, each client having a breaker of its own.
+     * What every receiver's breaker opens on, each receiver having a breaker of its own.
      */
-    val authorizationWebhooks: CircuitBreakerConfig,
+    val receivers: CircuitBreakerConfig,
 ) {
     companion object {
         /**
@@ -154,7 +154,7 @@ data class CircuitBreakersConfig(
          * the outage the breaker exists to bound.
          */
         val SHIPPED = CircuitBreakerConfig(failureThreshold = 5, openDuration = Duration.ofSeconds(30)).let {
-            CircuitBreakersConfig(database = it, providers = it, authorizationWebhooks = it)
+            CircuitBreakersConfig(database = it, providers = it, receivers = it)
         }
     }
 }

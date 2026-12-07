@@ -17,7 +17,7 @@ class ConditionHealthIndicatorsTest {
 
     private val conditionMonitor = ConditionMonitor(
         CircuitBreakerConfig(failureThreshold = 1, openDuration = Duration.ofSeconds(30)).let {
-            CircuitBreakersConfig(database = it, providers = it, authorizationWebhooks = it)
+            CircuitBreakersConfig(database = it, providers = it, receivers = it)
         }
     )
 
@@ -78,14 +78,14 @@ class ConditionHealthIndicatorsTest {
     }
 
     @Test
-    fun `getResult - Lists a provider and a client sharing an id under their own indicator`() = runTest {
-        conditionMonitor.reportFailure(Condition.AuthorizationWebhook("google"), null, since)
+    fun `getResult - Lists a provider and a receiver sharing an id under their own indicator`() = runTest {
+        conditionMonitor.reportFailure(Condition.Receiver("google"), null, since)
 
         val providers = ProvidersHealthIndicator(conditionMonitor, declaring(Condition.Provider("google"))).read()
-        val webhooks = AuthorizationWebhooksHealthIndicator(conditionMonitor, emptyList()).read()
+        val receivers = ReceiversHealthIndicator(conditionMonitor, emptyList()).read()
 
         assertEquals(HealthStatus.UP, providers?.status)
-        assertEquals(ConditionHealthIndicator.DEGRADED, webhooks?.status)
+        assertEquals(ConditionHealthIndicator.DEGRADED, receivers?.status)
     }
 
     @Test
@@ -134,7 +134,7 @@ class ConditionHealthIndicatorsTest {
             MailHealthIndicator(conditionMonitor, emptyList()),
             CollectorHealthIndicator(conditionMonitor, emptyList()),
             ProvidersHealthIndicator(conditionMonitor, emptyList()),
-            AuthorizationWebhooksHealthIndicator(conditionMonitor, emptyList()),
+            ReceiversHealthIndicator(conditionMonitor, emptyList()),
             BrandImagesHealthIndicator(conditionMonitor, emptyList())
         )
 

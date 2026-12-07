@@ -124,7 +124,8 @@ class AuthorizationFlowManagerTest {
             allowedPostLogoutRedirectUris = null,
             allowedScopes = null,
             defaultScopes = null,
-            authorizationWebhook = null
+            receivers = null,
+            authorizationWebhookOnFailure = null
         )
         return AuthorizationFlowManager(
             authorizationFlowsConfig = EnabledAuthorizationFlowsConfig(bundledFlow, configuredFlows.toList()),

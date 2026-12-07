@@ -1,6 +1,7 @@
 package com.sympauthy.api.admin.client
 
 import com.fasterxml.jackson.annotation.JsonProperty
+import com.sympauthy.api.admin.receiver.AdminReceiverResource
 import io.micronaut.serde.annotation.Serdeable
 import io.swagger.v3.oas.annotations.media.ArraySchema
 import io.swagger.v3.oas.annotations.media.Schema
@@ -81,9 +82,18 @@ data class AdminClientResource(
     @get:JsonProperty("allowed_post_logout_redirect_uris")
     val allowedPostLogoutRedirectUris: List<String>,
     @get:Schema(
-        description = "Webhook this server calls to decide which scopes to grant the client. Absent when none " +
-                "is configured."
+        description = "Receivers this server sends the client's callbacks to, written on the client or inherited " +
+                "from its template. The receiver receiving `authorization` is called during an authorization to " +
+                "decide which scopes to grant, before the scope granting rules."
     )
-    @get:JsonProperty("authorization_webhook")
-    val authorizationWebhook: AdminAuthorizationWebhookResource?
+    @get:JsonProperty("receivers")
+    val receivers: List<AdminReceiverResource>,
+    @get:Schema(
+        description = "What this server does when the `authorization` callback fails, for example on a timeout " +
+                "or an error response. `deny_all` denies every requested scope; `fallback_to_rules` applies the " +
+                "scope granting rules instead. Absent unless one of `receivers` receives `authorization`.",
+        allowableValues = ["deny_all", "fallback_to_rules"]
+    )
+    @get:JsonProperty("on_failure")
+    val onFailure: String?
 )

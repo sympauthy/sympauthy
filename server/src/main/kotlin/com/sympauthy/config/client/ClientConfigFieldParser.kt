@@ -1,6 +1,5 @@
 package com.sympauthy.config.client
 
-import com.sympauthy.business.client.AuthorizationWebhook
 import com.sympauthy.business.client.AuthorizationWebhookOnFailure
 import com.sympauthy.business.client.GrantType
 import com.sympauthy.config.ConfigParser
@@ -9,16 +8,9 @@ import com.sympauthy.config.ConfigTemplateResolver
 import com.sympauthy.config.exception.configExceptionOf
 import com.sympauthy.platform.enumValueOfWireNameOrNull
 import com.sympauthy.platform.wireName
-import io.micronaut.http.uri.UriBuilder
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.net.URI
-
-data class ParsedAuthorizationWebhook(
-    val url: URI?,
-    val secret: String?,
-    val onFailure: AuthorizationWebhookOnFailure?
-)
 
 /**
  * Parsing methods for the fields a client and the template it takes its defaults from both declare:
@@ -95,59 +87,19 @@ class ClientConfigFieldParser(
         return ctx.parse { resolveAbsoluteUri(unparsedUri, buildTemplateContext(uris, rootUri), configKey) }
     }
 
-    private fun resolveAbsoluteUri(uri: String, templateContext: Map<String, String>, configKey: String): String {
-        val resolved = templateResolver.resolve(uri, templateContext, configKey)
-        if (UriBuilder.of(resolved).build().scheme.isNullOrBlank()) {
-            throw configExceptionOf(configKey, "config.invalid_url")
-        }
-        return resolved
-    }
+    private fun resolveAbsoluteUri(uri: String, templateContext: Map<String, String>, configKey: String): String =
+        templateResolver.resolveAbsoluteUrl(uri, templateContext, configKey)
 
     /**
-     * Parse webhook configuration fields with per-field template fallback.
+     * Parse the `on-failure` policy [webhookConfig] writes under [configKey], or null where it writes none.
      */
-    fun parseWebhook(
+    fun parseOnFailure(
         ctx: ConfigParsingContext,
         configKey: String,
-        webhookConfig: ClientAuthorizationWebhookProperties?,
-        templateWebhook: AuthorizationWebhook?
-    ): ParsedAuthorizationWebhook? {
-        if (webhookConfig == null && templateWebhook == null) return null
-
-        val subCtx = ctx.child()
-        val url = if (webhookConfig?.url != null) {
-            subCtx.parse {
-                parser.getAbsoluteUriOrThrow(
-                    webhookConfig, "$configKey.url", ClientAuthorizationWebhookProperties::url
-                )
-            }
-        } else {
-            templateWebhook?.url
-        }
-        val secret = if (webhookConfig?.secret != null) {
-            subCtx.parse {
-                parser.getStringOrThrow(
-                    webhookConfig, "$configKey.secret", ClientAuthorizationWebhookProperties::secret
-                )
-            }
-        } else {
-            templateWebhook?.secret
-        }
-        val onFailure = if (webhookConfig?.onFailure != null) {
-            subCtx.parse {
-                parser.getEnum(
-                    webhookConfig, "$configKey.on-failure",
-                    AuthorizationWebhookOnFailure.DENY_ALL,
-                    ClientAuthorizationWebhookProperties::onFailure
-                )
-            }
-        } else {
-            templateWebhook?.onFailure ?: AuthorizationWebhookOnFailure.DENY_ALL
-        }
-        ctx.merge(subCtx)
-        if (subCtx.hasErrors) return null
-
-        return ParsedAuthorizationWebhook(url = url, secret = secret, onFailure = onFailure)
+        webhookConfig: ClientAuthorizationWebhookProperties?
+    ): AuthorizationWebhookOnFailure? {
+        val onFailure = webhookConfig?.onFailure ?: return null
+        return ctx.parse { parser.convertToEnum<AuthorizationWebhookOnFailure>("$configKey.on-failure", onFailure) }
     }
 
     private fun buildTemplateContext(uris: Map<String, String>?, rootUri: URI): Map<String, String> {

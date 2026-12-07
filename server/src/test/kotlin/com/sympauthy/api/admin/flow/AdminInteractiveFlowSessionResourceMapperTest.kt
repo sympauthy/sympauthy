@@ -1,6 +1,7 @@
 package com.sympauthy.api.admin.flow
 
 import com.sympauthy.api.admin.client.AdminClientResourceMapper
+import com.sympauthy.api.admin.receiver.AdminReceiverResourceMapper
 import com.sympauthy.api.admin.user.AdminUserResourceMapper
 import com.sympauthy.business.client.ClientReference
 import com.sympauthy.business.collection.InteractiveFlowSessionCollectionManager.InteractiveFlowSessionDetail
@@ -55,7 +56,7 @@ class AdminInteractiveFlowSessionResourceMapperTest {
 
     private val mapper = AdminInteractiveFlowSessionResourceMapper(
         userMapper = AdminUserResourceMapper(),
-        clientMapper = AdminClientResourceMapper(),
+        clientMapper = AdminClientResourceMapper(AdminReceiverResourceMapper()),
         localizedErrorMapper = localizedErrorMapper
     )
 

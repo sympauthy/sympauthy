@@ -10,9 +10,9 @@ import com.sympauthy.config.ConfiguredImplementation
 import com.sympauthy.config.PublishedImplementations
 import com.sympauthy.config.advanced.AdvancedConfigurationProperties.Companion.ADVANCED_KEY
 import com.sympauthy.config.advanced.AuthorizationWebhookConfigurationProperties.Companion.AUTHORIZATION_WEBHOOK_KEY
-import com.sympauthy.config.advanced.CircuitBreakerConfigurationProperties.Companion.AUTHORIZATION_WEBHOOKS_CIRCUIT_BREAKER_KEY
 import com.sympauthy.config.advanced.CircuitBreakerConfigurationProperties.Companion.DATABASE_CIRCUIT_BREAKER_KEY
 import com.sympauthy.config.advanced.CircuitBreakerConfigurationProperties.Companion.PROVIDERS_CIRCUIT_BREAKER_KEY
+import com.sympauthy.config.advanced.CircuitBreakerConfigurationProperties.Companion.RECEIVERS_CIRCUIT_BREAKER_KEY
 import com.sympauthy.config.advanced.HashConfigurationProperties.Companion.HASH_KEY
 import com.sympauthy.config.advanced.InvitationConfigurationProperties.Companion.INVITATION_KEY
 import com.sympauthy.config.advanced.InvitationHashConfigurationProperties.Companion.INVITATION_HASH_KEY
@@ -46,7 +46,7 @@ data class ParsedAdvancedConfig(
 data class ParsedCircuitBreakersConfig(
     val database: ParsedCircuitBreakerConfig,
     val providers: ParsedCircuitBreakerConfig,
-    val authorizationWebhooks: ParsedCircuitBreakerConfig
+    val receivers: ParsedCircuitBreakerConfig
 )
 
 data class ParsedCircuitBreakerConfig(
@@ -152,7 +152,7 @@ class AdvancedConfigParser(
         queueRetryProperties: QueueRetryConfigurationProperties,
         databaseCircuitBreakerProperties: DatabaseCircuitBreakerConfigurationProperties,
         providersCircuitBreakerProperties: ProvidersCircuitBreakerConfigurationProperties,
-        authorizationWebhooksCircuitBreakerProperties: AuthorizationWebhooksCircuitBreakerConfigurationProperties
+        receiversCircuitBreakerProperties: ReceiversCircuitBreakerConfigurationProperties
     ): ParsedAdvancedConfig {
         val keysGenerationStrategy = ctx.parse {
             parser.getImplementationOrThrow(
@@ -224,8 +224,8 @@ class AdvancedConfigParser(
                 providers = parseCircuitBreakerConfig(
                     ctx, PROVIDERS_CIRCUIT_BREAKER_KEY, providersCircuitBreakerProperties
                 ),
-                authorizationWebhooks = parseCircuitBreakerConfig(
-                    ctx, AUTHORIZATION_WEBHOOKS_CIRCUIT_BREAKER_KEY, authorizationWebhooksCircuitBreakerProperties
+                receivers = parseCircuitBreakerConfig(
+                    ctx, RECEIVERS_CIRCUIT_BREAKER_KEY, receiversCircuitBreakerProperties
                 )
             )
         )

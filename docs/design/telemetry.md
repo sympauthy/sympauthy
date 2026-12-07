@@ -116,7 +116,7 @@ counts each kind of event an operator watches with a metric of its own.
 | `sympauthy.validation_code.checks` | a validation code being guessed |
 | `sympauthy.password.hash.duration`, `.active` | the CPU sign-ins cost, and the size of an attack |
 | `sympauthy.condition.degraded` | what `/health` reports, as a number an alert can watch |
-| `sympauthy.remote_call.duration` | a slow or failing provider, authorization webhook or mail server |
+| `sympauthy.remote_call.duration` | a slow or failing provider, receiver or mail server |
 | `sympauthy.mail.sends` | which mails go out, and a sweep of addresses through the password reset |
 | `sympauthy.queue.pending`, `.oldest_age` | a destination that is not keeping up with what is queued for it |
 | `sympauthy.queue.given_up` | what was promised and never delivered, because it expired or could not be built |
@@ -180,8 +180,8 @@ check is the exception, counted by the validator in `security`, which makes it b
 
 **A condition is published by its state, and a remote call by its report.**
 `sympauthy.condition.degraded` is `1` exactly while `/health` reports the condition degraded, its
-breaker open or not, under its name there — a provider's as `provider:<id>`, a webhook's as
-`webhook:<client id>`. A call made outside
+breaker open or not, under its name there — a provider's as `provider:<id>`, a receiver's as
+`receiver:<id>`, whichever client a call to it was made for. A call made outside
 the process goes through `RemoteCallMonitor`, which times it and reports how it ended to its
 condition: a remote call is always a condition's, and a condition such as the console's queue is not
 always reached by a call — see [the design
@@ -189,7 +189,7 @@ FAQ](design-faq.md#are-a-condition-and-the-calls-reported-to-it-one-metric). `er
 call that degraded its condition, and `refused` an answer to what was sent, which recovers it as a
 success does. `error` is typed by the status, `timeout` or `connection`; `refused` by the `4xx`, or
 by the error code of an answer that could not be used; either by the failure's class where none of
-these applies. A call a provider's or a webhook's [circuit
+these applies. A call a provider's or a receiver's [circuit
 breaker](logging.md#when-a-dependency-keeps-failing) refused is recorded under `rejected`, with the
 condition and the operation it would have carried, no `error.type`, and the time the refusal took:
 those calls appearing is what tells an open breaker from a degraded one, and no metric family is
@@ -499,7 +499,7 @@ every lull in traffic while every span export still failed.
 
 **Every failed export counts, whatever the collector answered.** The request is composed by this
 server alone, so a refusal says the collector, or what this server was configured to reach it with,
-is wrong — the reason a client's authorization webhook's `4xx` counts too.
+is wrong — the reason a `4xx` answering the authorization webhook counts too.
 
 **The recovery line says what the outage lost.** It counts the spans and log records in every export
 that failed. A metric loses nothing worth counting, since each is exported as its running total and

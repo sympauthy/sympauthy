@@ -33,7 +33,7 @@ class DatabaseCallMonitorTest {
 
     private val conditionMonitor = ConditionMonitor(
         CircuitBreakerConfig(failureThreshold = 1, openDuration = Duration.ofSeconds(30)).let {
-            CircuitBreakersConfig(database = it, providers = it, authorizationWebhooks = it)
+            CircuitBreakersConfig(database = it, providers = it, receivers = it)
         }
     )
 

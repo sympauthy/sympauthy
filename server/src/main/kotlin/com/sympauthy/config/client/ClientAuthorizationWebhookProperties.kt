@@ -15,9 +15,5 @@ import io.micronaut.core.annotation.Nullable
  */
 interface ClientAuthorizationWebhookProperties {
     @get:Nullable
-    val url: String?
-    @get:Nullable
-    val secret: String?
-    @get:Nullable
     val onFailure: String?
 }

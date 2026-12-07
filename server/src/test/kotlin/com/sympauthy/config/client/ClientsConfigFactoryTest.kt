@@ -1,9 +1,12 @@
 package com.sympauthy.config.client
 
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.client.AuthorizationWebhookOnFailure
 import com.sympauthy.business.client.GrantType
 import com.sympauthy.business.flow.AuthorizationFlow
 import com.sympauthy.business.flow.InteractiveFlow
+import com.sympauthy.business.receiver.Callback
+import com.sympauthy.business.receiver.Receiver
 import com.sympauthy.business.scope.ClientScope
 import com.sympauthy.business.scope.ConsentableUserScope
 import com.sympauthy.business.scope.DisabledScope
@@ -11,9 +14,11 @@ import com.sympauthy.business.scope.EnabledScope
 import com.sympauthy.business.scope.Scope
 import com.sympauthy.business.scope.ScopeType
 import com.sympauthy.config.ConfigParser
+import com.sympauthy.config.ConfigTemplateResolver
 import com.sympauthy.config.audience.EnabledAudiencesConfig
 import com.sympauthy.config.exception.ConfigurationException
 import com.sympauthy.config.flow.EnabledAuthorizationFlowsConfig
+import com.sympauthy.config.receiver.EnabledReceiversConfig
 import com.sympauthy.config.scope.EnabledScopesConfig
 import com.sympauthy.config.urls.EnabledUrlsConfig
 import io.mockk.coEvery
@@ -39,8 +44,8 @@ class ClientsConfigFactoryTest {
 
     private val parser = ConfigParser()
 
-    private fun setUpFieldValidator() {
-        coEvery { fieldValidator.validateWebhook(any()) } returns null
+    private fun setUpFieldParser() {
+        coEvery { fieldParser.parseOnFailure(any(), any(), any()) } returns null
     }
 
     /**
@@ -93,7 +98,9 @@ class ClientsConfigFactoryTest {
         allowedReturnUris: List<String>? = null,
         allowedPostLogoutRedirectUris: List<String>? = null,
         allowedScopes: Set<EnabledScope>? = null,
-        defaultScopes: List<EnabledScope>? = null
+        defaultScopes: List<EnabledScope>? = null,
+        receivers: List<Receiver>? = null,
+        authorizationWebhookOnFailure: AuthorizationWebhookOnFailure? = null
     ): ClientTemplate {
         return ClientTemplate(
             id = id,
@@ -107,12 +114,13 @@ class ClientsConfigFactoryTest {
             allowedPostLogoutRedirectUris = allowedPostLogoutRedirectUris,
             allowedScopes = allowedScopes,
             defaultScopes = defaultScopes,
-            authorizationWebhook = null
+            receivers = receivers,
+            authorizationWebhookOnFailure = authorizationWebhookOnFailure
         )
     }
 
     private fun factory(vararg templates: ClientTemplate): ClientsConfigFactory {
-        setUpFieldValidator()
+        setUpFieldParser()
         val templatesConfig = EnabledClientTemplatesConfig(templates.associateBy { it.id })
         val templatesFlow = flowOf<ClientTemplatesConfig>(templatesConfig)
         val audiencesConfig = EnabledAudiencesConfig(listOf(testAudience))
@@ -123,7 +131,8 @@ class ClientsConfigFactoryTest {
             audiencesConfig,
             EnabledScopesConfig(emptyList()),
             EnabledAuthorizationFlowsConfig(mockk<InteractiveFlow>(relaxed = true), emptyList()),
-            EnabledUrlsConfig(root = URI.create("https://auth.example.com"))
+            EnabledUrlsConfig(root = URI.create("https://auth.example.com")),
+            EnabledReceiversConfig(emptyList())
         )
     }
 
@@ -132,6 +141,7 @@ class ClientsConfigFactoryTest {
      * out. It is what decides whether a client may name a scope the deployment turned off.
      */
     private fun factoryServing(scopes: List<Scope>, vararg templates: ClientTemplate): ClientsConfigFactory {
+        setUpFieldParser()
         val templatesConfig = EnabledClientTemplatesConfig(templates.associateBy { it.id })
         return ClientsConfigFactory(
             ClientsConfigParser(parser, fieldParser),
@@ -140,8 +150,195 @@ class ClientsConfigFactoryTest {
             EnabledAudiencesConfig(listOf(testAudience)),
             EnabledScopesConfig(scopes),
             EnabledAuthorizationFlowsConfig(mockk<InteractiveFlow>(relaxed = true), emptyList()),
-            EnabledUrlsConfig(root = URI.create("https://auth.example.com"))
+            EnabledUrlsConfig(root = URI.create("https://auth.example.com")),
+            EnabledReceiversConfig(emptyList())
         )
+    }
+
+    /**
+     * A factory resolving a client's receivers and its `on-failure` against [receivers] for real, every other field
+     * of a client being given by its template.
+     */
+    private fun factoryReferencing(receivers: List<Receiver>, vararg templates: ClientTemplate): ClientsConfigFactory {
+        return ClientsConfigFactory(
+            ClientsConfigParser(parser, ClientConfigFieldParser(parser, ConfigTemplateResolver())),
+            ClientsConfigValidator(ClientConfigFieldValidator()),
+            flowOf<ClientTemplatesConfig>(EnabledClientTemplatesConfig(templates.associateBy { it.id })),
+            EnabledAudiencesConfig(listOf(testAudience)),
+            EnabledScopesConfig(emptyList()),
+            EnabledAuthorizationFlowsConfig(mockk<InteractiveFlow>(relaxed = true), emptyList()),
+            EnabledUrlsConfig(root = URI.create("https://auth.example.com")),
+            EnabledReceiversConfig(receivers)
+        )
+    }
+
+    private fun receiver(id: String, vararg callbacks: Callback = arrayOf(Callback.AUTHORIZATION)) = Receiver(
+        id = id,
+        url = URI.create("https://$id.example.com/authorization"),
+        secret = "$id-secret",
+        callbacks = callbacks.toSet()
+    )
+
+    private fun apps(
+        receivers: List<Receiver>? = null,
+        onFailure: AuthorizationWebhookOnFailure? = null
+    ) = clientTemplate(
+        id = "default",
+        allowedGrantTypes = setOf(GrantType.AUTHORIZATION_CODE),
+        allowedRedirectUris = listOf("https://example.com/callback"),
+        receivers = receivers,
+        authorizationWebhookOnFailure = onFailure
+    )
+
+    private fun clientReferencing(id: String, receivers: List<String>?, onFailure: String? = null) =
+        clientProperties(id = id, secret = "secret").apply {
+            this.receivers = receivers
+            this.authorizationWebhook = onFailure?.let {
+                object : ClientConfigurationProperties.AuthorizationWebhookConfig {
+                    override val onFailure = it
+                }
+            }
+        }
+
+    private fun errorsOf(result: ClientsConfig) = assertInstanceOf(DisabledClientsConfig::class.java, result)
+        .configurationErrors!!
+        .map { (it as ConfigurationException).key to it.messageId }
+
+    @Test
+    fun `provideClients - Clients sharing a receiver both send their authorization callback to it`() = runTest {
+        val backend = receiver("backend")
+        val factory = factoryReferencing(listOf(backend), apps())
+
+        val result = factory.provideClients(
+            listOf(clientReferencing("app-a", listOf("backend")), clientReferencing("app-b", listOf("backend")))
+        ).first()
+
+        val clients = assertInstanceOf(EnabledClientsConfig::class.java, result).clients
+        clients.forEach { client ->
+            assertEquals(listOf(backend), client.receivers)
+            assertEquals(backend, client.authorizationWebhookReceiver)
+            assertEquals(AuthorizationWebhookOnFailure.DENY_ALL, client.authorizationWebhookOnFailure)
+        }
+    }
+
+    @Test
+    fun `provideClients - Client writing no list inherits the receivers and the policy of its template`() = runTest {
+        val backend = receiver("backend")
+        val factory = factoryReferencing(
+            listOf(backend), apps(listOf(backend), AuthorizationWebhookOnFailure.FALLBACK_TO_RULES)
+        )
+
+        val result = factory.provideClients(listOf(clientReferencing("app-c", null))).first()
+
+        val client = assertInstanceOf(EnabledClientsConfig::class.java, result).clients.single()
+        assertEquals(backend, client.authorizationWebhookReceiver)
+        assertEquals(AuthorizationWebhookOnFailure.FALLBACK_TO_RULES, client.authorizationWebhookOnFailure)
+    }
+
+    @Test
+    fun `provideClients - Client list replaces the one of its template`() = runTest {
+        val backend = receiver("backend")
+        val other = receiver("other")
+        val factory = factoryReferencing(listOf(backend, other), apps(listOf(backend)))
+
+        val result = factory.provideClients(
+            listOf(clientReferencing("app-c", null), clientReferencing("app-d", listOf("other")))
+        ).first()
+
+        val clients = assertInstanceOf(EnabledClientsConfig::class.java, result).clients.associateBy { it.id }
+        assertEquals(listOf(other), clients.getValue("app-d").receivers)
+        assertEquals(other, clients.getValue("app-d").authorizationWebhookReceiver)
+    }
+
+    @Test
+    fun `provideClients - Client writing an empty list references none, and may inherit a policy`() = runTest {
+        val backend = receiver("backend")
+        val factory = factoryReferencing(
+            listOf(backend), apps(listOf(backend), AuthorizationWebhookOnFailure.FALLBACK_TO_RULES)
+        )
+
+        val result = factory.provideClients(
+            listOf(clientReferencing("app-c", null), clientReferencing("app-e", emptyList()))
+        ).first()
+
+        val clients = assertInstanceOf(EnabledClientsConfig::class.java, result).clients.associateBy { it.id }
+        assertEquals(emptyList<Receiver>(), clients.getValue("app-e").receivers)
+        assertNull(clients.getValue("app-e").authorizationWebhookReceiver)
+    }
+
+    @Test
+    fun `provideClients - Client referencing an undeclared or repeated receiver is refused`() = runTest {
+        val factory = factoryReferencing(listOf(receiver("backend")), apps())
+
+        val result = factory.provideClients(
+            listOf(clientReferencing("app-a", listOf("backend", "nowhere", "backend")))
+        ).first()
+
+        assertEquals(
+            listOf(
+                "clients.app-a.receivers[1]" to "config.client.receiver.not_found",
+                "clients.app-a.receivers[2]" to "config.client.receivers.duplicate"
+            ),
+            errorsOf(result)
+        )
+    }
+
+    @Test
+    fun `provideClients - Client referencing two receivers of the authorization callback is refused`() = runTest {
+        val factory = factoryReferencing(listOf(receiver("backend"), receiver("other")), apps())
+
+        val result = factory.provideClients(listOf(clientReferencing("app-a", listOf("backend", "other")))).first()
+
+        assertEquals(
+            listOf("clients.app-a.receivers" to "config.client.receivers.authorization_declared_twice"),
+            errorsOf(result)
+        )
+    }
+
+    @Test
+    fun `provideClients - Client writing a policy no receiver of its follows is refused`() = runTest {
+        val factory = factoryReferencing(listOf(receiver("backend")), apps())
+
+        val result = factory.provideClients(
+            listOf(
+                clientReferencing("app-a", listOf("backend")),
+                clientReferencing("app-e", emptyList(), onFailure = "fallback-to-rules")
+            )
+        ).first()
+
+        assertEquals(
+            listOf(
+                "clients.app-e.webhooks.authorization.on-failure" to
+                    "config.client.webhooks.authorization.on_failure.unnecessary"
+            ),
+            errorsOf(result)
+        )
+    }
+
+    @Test
+    fun `provideClients - Client naming a template that does not exist is not refused for what it inherits`() =
+        runTest {
+            val factory = factoryReferencing(listOf(receiver("backend")), apps())
+
+            val result = factory.provideClients(
+                listOf(
+                    clientReferencing("app-a", null, onFailure = "fallback-to-rules").apply { template = "wbe" }
+                )
+            ).first()
+
+            val messageIds = errorsOf(result).map { it.second }
+            assertTrue("config.client.template.not_found" in messageIds)
+            assertFalse("config.receiver.unreferenced" in messageIds)
+            assertFalse("config.client.webhooks.authorization.on_failure.unnecessary" in messageIds)
+        }
+
+    @Test
+    fun `provideClients - Receiver no client references is refused`() = runTest {
+        val factory = factoryReferencing(listOf(receiver("backend"), receiver("unused")), apps())
+
+        val result = factory.provideClients(listOf(clientReferencing("app-a", listOf("backend")))).first()
+
+        assertEquals(listOf("receivers.unused" to "config.receiver.unreferenced"), errorsOf(result))
     }
 
     @Test

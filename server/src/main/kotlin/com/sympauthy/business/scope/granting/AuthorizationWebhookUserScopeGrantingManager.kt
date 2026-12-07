@@ -12,10 +12,7 @@ import com.sympauthy.business.scope.ScopeManager
 import com.sympauthy.client.authorization.webhook.AuthorizationWebhookClient
 import com.sympauthy.client.authorization.webhook.AuthorizationWebhookRequest
 import com.sympauthy.client.authorization.webhook.AuthorizationWebhookResult
-import com.sympauthy.config.client.ClientsConfig
-import com.sympauthy.config.client.EnabledClientsConfig
 import com.sympauthy.platform.health.Condition
-import com.sympauthy.platform.health.ConditionDeclarer
 import com.sympauthy.platform.health.RefusedCallException
 import com.sympauthy.platform.health.RemoteCallMonitor
 import com.sympauthy.platform.log.loggerForClass
@@ -24,19 +21,17 @@ import com.sympauthy.platform.telemetry.Outcome
 import jakarta.inject.Inject
 import jakarta.inject.Provider
 import jakarta.inject.Singleton
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.firstOrNull
 
 /**
  * Scope granting method that delegates authorization decisions to an external HTTP server
  * via a synchronous webhook call.
  *
- * When a client has an [AuthorizationWebhook][com.sympauthy.business.client.AuthorizationWebhook] configured,
- * this manager calls the webhook endpoint with the user context and requested scopes,
- * and maps the response to grant or deny decisions.
+ * When one of a client's receivers declares the authorization callback, this manager calls that receiver with the
+ * user context and requested scopes, and maps the response to grant or deny decisions.
  *
- * A failed call is reported to the client's authorization webhook condition; what the authorization gets
- * on it is the client's `on-failure` policy, at once where the webhook's circuit breaker refuses to call it.
+ * A failed call is reported to the condition of the receiver the webhook is sent to, whichever client it was made
+ * for; what the authorization gets on it is the client's `on-failure` policy, at once where the receiver's circuit
+ * breaker refuses to call it.
  *
  * This method is inserted before the rule-based granting in the
  * [UserScopeGrantingManager] pipeline.
@@ -49,9 +44,8 @@ class AuthorizationWebhookUserScopeGrantingManager(
     @Inject private val scopeManager: ScopeManager,
     @Inject private val authorizationWebhookClient: AuthorizationWebhookClient,
     @Inject private val authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager,
-    @Inject private val remoteCallMonitor: RemoteCallMonitor,
-    @Inject private val uncheckedClientsConfig: Flow<ClientsConfig>
-) : ConditionDeclarer {
+    @Inject private val remoteCallMonitor: RemoteCallMonitor
+) {
 
     private val logger = loggerForClass()
 
@@ -71,7 +65,7 @@ class AuthorizationWebhookUserScopeGrantingManager(
         val onGoingSession = session as OnGoingInteractiveFlowSession
         val clientId = authorizationManager.fetchOAuth2(session).clientId
         val client = clientManagerProvider.get().findClientById(clientId)
-        val authorizationWebhook = client.authorizationWebhook
+        val receiver = client.authorizationWebhookReceiver
             ?: return ScopeGrantingMethodResult()
 
         val request = AuthorizationWebhookRequest(
@@ -83,12 +77,12 @@ class AuthorizationWebhookUserScopeGrantingManager(
 
         val result = try {
             remoteCallMonitor.observe(
-                Condition.AuthorizationWebhook(client.id), WEBHOOK_OPERATION, Outcome::errorOf, ::verdictOf
+                Condition.Receiver(receiver.id), WEBHOOK_OPERATION, Outcome::errorOf, ::verdictOf
             ) {
-                authorizationWebhookClient.callWebhook(authorizationWebhook, request)
+                authorizationWebhookClient.callWebhook(receiver, request)
             }
         } catch (_: RefusedCallException) {
-            return onFailure(authorizationWebhook.onFailure, requestedScopes)
+            return onFailure(client.authorizationWebhookOnFailure, requestedScopes)
         }
         return when (result) {
             is AuthorizationWebhookResult.Success -> {
@@ -128,7 +122,7 @@ class AuthorizationWebhookUserScopeGrantingManager(
                 )
             }
 
-            is AuthorizationWebhookResult.Failure -> onFailure(authorizationWebhook.onFailure, requestedScopes)
+            is AuthorizationWebhookResult.Failure -> onFailure(client.authorizationWebhookOnFailure, requestedScopes)
         }
     }
 
@@ -162,15 +156,6 @@ class AuthorizationWebhookUserScopeGrantingManager(
             source = GrantedBy.WEBHOOK
         )
     }
-
-    /**
-     * The authorization webhook of every client the configuration gives one, and none where the configuration is
-     * invalid.
-     */
-    override suspend fun listDeclared(): List<Condition> =
-        (uncheckedClientsConfig.firstOrNull() as? EnabledClientsConfig)?.clients.orEmpty()
-            .filter { it.authorizationWebhook != null }
-            .map { Condition.AuthorizationWebhook(it.id) }
 
     companion object {
         private const val GRANT = "grant"

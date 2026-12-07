@@ -1,8 +1,10 @@
 package com.sympauthy.config.client
 
-import com.sympauthy.business.client.AuthorizationWebhook
+import com.sympauthy.business.client.AuthorizationWebhookOnFailure
 import com.sympauthy.business.client.GrantType
 import com.sympauthy.business.flow.AuthorizationFlow
+import com.sympauthy.business.receiver.Callback
+import com.sympauthy.business.receiver.Receiver
 import com.sympauthy.business.scope.ClientScope
 import com.sympauthy.business.scope.EnabledScope
 import com.sympauthy.config.ConfigParsingContext
@@ -131,16 +133,75 @@ class ClientConfigFieldValidator {
     }
 
     /**
-     * Build the final [AuthorizationWebhook] from parsed webhook data.
+     * Look up the receivers [receiverIds] lists among the [receiversById] the deployment declares.
+     *
+     * An id no receiver carries is refused under `config.client.receiver.not_found`, listing the receivers declared,
+     * and an id listed twice under `config.client.receivers.duplicate`, each against the index it was written at.
+     * A list in which two receivers declare [Callback.AUTHORIZATION] is refused under
+     * `config.client.receivers.authorization_declared_twice` against [key]: an authorization waits on one answer.
+     *
+     * Returns null where [receiverIds] is null, and where the list was refused.
      */
-    fun validateWebhook(
-        parsed: ParsedAuthorizationWebhook?
-    ): AuthorizationWebhook? {
-        if (parsed == null) return null
-        return AuthorizationWebhook(
-            url = parsed.url!!,
-            secret = parsed.secret!!,
-            onFailure = parsed.onFailure!!
-        )
+    fun validateReceivers(
+        ctx: ConfigParsingContext,
+        key: String,
+        receiverIds: List<String>?,
+        receiversById: Map<String, Receiver>
+    ): List<Receiver>? {
+        if (receiverIds == null) return null
+        val subCtx = ctx.child()
+        val seen = mutableSetOf<String>()
+        val receivers = receiverIds.mapIndexedNotNull { index, receiverId ->
+            if (!seen.add(receiverId)) {
+                subCtx.addError(
+                    configExceptionOf(
+                        "$key[$index]", "config.client.receivers.duplicate",
+                        "receiver" to receiverId
+                    )
+                )
+                return@mapIndexedNotNull null
+            }
+            val receiver = receiversById[receiverId]
+            if (receiver == null) {
+                subCtx.addError(
+                    configExceptionOf(
+                        "$key[$index]", "config.client.receiver.not_found",
+                        "receiver" to receiverId,
+                        "availableReceivers" to receiversById.keys.joinToString(", ")
+                    )
+                )
+            }
+            receiver
+        }
+        val authorizationReceivers = receivers.filter { it.receives(Callback.AUTHORIZATION) }
+        if (authorizationReceivers.size > 1) {
+            subCtx.addError(
+                configExceptionOf(
+                    key, "config.client.receivers.authorization_declared_twice",
+                    "receivers" to authorizationReceivers.joinToString(", ") { it.id }
+                )
+            )
+        }
+        ctx.merge(subCtx)
+        return receivers.takeIf { !subCtx.hasErrors }
+    }
+
+    /**
+     * Refuse the [onFailure] policy written at [key] under
+     * `config.client.webhooks.authorization.on_failure.unnecessary` where none of [receivers] declares
+     * [Callback.AUTHORIZATION], since no authorization would ever follow it.
+     *
+     * A policy that was not written, or a list of [receivers] that could not be resolved, has nothing to refuse.
+     */
+    fun validateOnFailure(
+        ctx: ConfigParsingContext,
+        key: String,
+        onFailure: AuthorizationWebhookOnFailure?,
+        receivers: List<Receiver>?
+    ) {
+        if (onFailure == null || receivers == null) return
+        if (receivers.none { it.receives(Callback.AUTHORIZATION) }) {
+            ctx.addError(configExceptionOf(key, "config.client.webhooks.authorization.on_failure.unnecessary"))
+        }
     }
 }

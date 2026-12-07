@@ -180,8 +180,8 @@ final by default, and the modifier is written by hand.
 
 **A dependency a request waits on has a circuit breaker, and every call to it goes through it**,
 whoever makes the call: a request, a scheduled job or the instance's own work. The database, each
-provider and each client's authorization webhook are such dependencies, and what their breakers do
-is [logging](../design/logging.md#when-a-dependency-keeps-failing)'s.
+provider and each [receiver](../design/receivers.md) are such dependencies, and what their breakers
+do is [logging](../design/logging.md#when-a-dependency-keeps-failing)'s.
 
 **A dependency no request waits on has none** — one only a delivery, an export or a fetch retried
 from startup reaches, such as the mail server, the collector, the console's queue and the host of a

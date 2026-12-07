@@ -14,7 +14,7 @@ advanced:
     providers:
       failure-threshold: 5
       open-duration: 30s
-    authorization-webhooks:
+    receivers:
       failure-threshold: 5
       open-duration: 30s
   hash:

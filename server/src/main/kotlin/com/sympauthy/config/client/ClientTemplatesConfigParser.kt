@@ -1,5 +1,6 @@
 package com.sympauthy.config.client
 
+import com.sympauthy.business.client.AuthorizationWebhookOnFailure
 import com.sympauthy.business.client.GrantType
 import com.sympauthy.config.ConfigParser
 import com.sympauthy.config.ConfigParsingContext
@@ -20,7 +21,8 @@ data class ParsedClientTemplate(
     val allowedPostLogoutRedirectUris: List<String>?,
     val allowedScopes: List<String>?,
     val defaultScopes: List<String>?,
-    val authorizationWebhook: ParsedAuthorizationWebhook?
+    val receivers: List<String>?,
+    val authorizationWebhookOnFailure: AuthorizationWebhookOnFailure?
 )
 
 @Singleton
@@ -75,8 +77,8 @@ class ClientTemplatesConfigParser(
             properties.allowedPostLogoutRedirectUris, rootUri
         )
 
-        val authorizationWebhook = fieldParser.parseWebhook(
-            ctx, "$configKeyPrefix.webhooks.authorization", properties.authorizationWebhook, null
+        val authorizationWebhookOnFailure = fieldParser.parseOnFailure(
+            ctx, "$configKeyPrefix.webhooks.authorization", properties.authorizationWebhook
         )
 
         return ParsedClientTemplate(
@@ -91,7 +93,8 @@ class ClientTemplatesConfigParser(
             allowedPostLogoutRedirectUris = allowedPostLogoutRedirectUris,
             allowedScopes = properties.allowedScopes,
             defaultScopes = properties.defaultScopes,
-            authorizationWebhook = authorizationWebhook
+            receivers = properties.receivers,
+            authorizationWebhookOnFailure = authorizationWebhookOnFailure
         )
     }
 }

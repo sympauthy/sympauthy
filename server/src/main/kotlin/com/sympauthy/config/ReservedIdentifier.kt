@@ -1,6 +1,7 @@
 package com.sympauthy.config
 
 import com.sympauthy.config.exception.configExceptionOf
+import com.sympauthy.platform.health.ConditionHealthIndicator
 
 /**
  * The word every collection publishes what it accepts under, which
@@ -26,5 +27,18 @@ fun ConfigParsingContext.refuseReservedIdentifier(key: String, identifier: Strin
     if (!isReservedIdentifier(identifier)) return
     addError(
         configExceptionOf(key, "config.reserved_identifier", "identifier" to identifier)
+    )
+}
+
+/**
+ * Record `config.health_reserved_identifier` under [key] where [identifier] is the key `/health` publishes an
+ * indicator's impact under: a dependency an indicator lists by that id would be hidden by it when it degrades.
+ *
+ * The comparison keeps the case, since the keys of `/health` do.
+ */
+fun ConfigParsingContext.refuseHealthReservedIdentifier(key: String, identifier: String) {
+    if (identifier != ConditionHealthIndicator.IMPACT) return
+    addError(
+        configExceptionOf(key, "config.health_reserved_identifier", "identifier" to identifier)
     )
 }

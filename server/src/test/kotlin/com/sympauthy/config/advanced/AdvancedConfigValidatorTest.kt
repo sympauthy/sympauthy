@@ -5,9 +5,9 @@ import com.sympauthy.business.key.CryptoKeysGenerationStrategy
 import com.sympauthy.business.securitycontext.edge.GeoProvider
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.ConfiguredImplementation
-import com.sympauthy.config.advanced.CircuitBreakerConfigurationProperties.Companion.AUTHORIZATION_WEBHOOKS_CIRCUIT_BREAKER_KEY
 import com.sympauthy.config.advanced.CircuitBreakerConfigurationProperties.Companion.DATABASE_CIRCUIT_BREAKER_KEY
 import com.sympauthy.config.advanced.CircuitBreakerConfigurationProperties.Companion.PROVIDERS_CIRCUIT_BREAKER_KEY
+import com.sympauthy.config.advanced.CircuitBreakerConfigurationProperties.Companion.RECEIVERS_CIRCUIT_BREAKER_KEY
 import com.sympauthy.config.exception.configExceptionOf
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -515,7 +515,7 @@ class AdvancedConfigValidatorTest {
             circuitBreakers = ParsedCircuitBreakersConfig(
                 database = databaseCircuitBreaker,
                 providers = shippedCircuitBreaker(PROVIDERS_CIRCUIT_BREAKER_KEY),
-                authorizationWebhooks = shippedCircuitBreaker(AUTHORIZATION_WEBHOOKS_CIRCUIT_BREAKER_KEY)
+                receivers = shippedCircuitBreaker(RECEIVERS_CIRCUIT_BREAKER_KEY)
             )
         )
     }

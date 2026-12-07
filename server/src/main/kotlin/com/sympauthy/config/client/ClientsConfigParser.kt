@@ -1,5 +1,6 @@
 package com.sympauthy.config.client
 
+import com.sympauthy.business.client.AuthorizationWebhookOnFailure
 import com.sympauthy.business.client.GrantType
 import com.sympauthy.config.ConfigParser
 import com.sympauthy.config.ConfigParsingContext
@@ -17,6 +18,11 @@ data class ParsedClient(
     val isPublic: Boolean,
     val secret: String?,
     val template: ClientTemplate?,
+    /**
+     * Whether the client names a template that could not be resolved, so that what it would have inherited is
+     * unknown rather than empty.
+     */
+    val hasUnresolvedTemplate: Boolean,
     val allowedGrantTypes: Set<GrantType>?,
     val authorizationFlowId: String?,
     val allowedRedirectUris: List<String>?,
@@ -29,7 +35,10 @@ data class ParsedClient(
     val hasExplicitPostLogoutRedirectUris: Boolean,
     val allowedScopes: List<String>?,
     val defaultScopes: List<String>?,
-    val authorizationWebhook: ParsedAuthorizationWebhook?
+    /** The receivers written on the client: null where it writes no list and inherits its template's. */
+    val receivers: List<String>?,
+    /** The `on-failure` policy written on the client: null where it writes none and inherits its template's. */
+    val authorizationWebhookOnFailure: AuthorizationWebhookOnFailure?
 )
 
 @Singleton
@@ -112,9 +121,8 @@ class ClientsConfigParser(
             template?.allowedPostLogoutRedirectUris
         }
 
-        val authorizationWebhook = fieldParser.parseWebhook(
-            ctx, "$configKeyPrefix.webhooks.authorization",
-            properties.authorizationWebhook, template?.authorizationWebhook
+        val authorizationWebhookOnFailure = fieldParser.parseOnFailure(
+            ctx, "$configKeyPrefix.webhooks.authorization", properties.authorizationWebhook
         )
 
         return ParsedClient(
@@ -124,6 +132,7 @@ class ClientsConfigParser(
             isPublic = isPublic,
             secret = secret,
             template = template,
+            hasUnresolvedTemplate = properties.template != null && template == null,
             allowedGrantTypes = allowedGrantTypes,
             authorizationFlowId = properties.authorizationFlow,
             allowedRedirectUris = allowedRedirectUris,
@@ -134,7 +143,8 @@ class ClientsConfigParser(
             hasExplicitPostLogoutRedirectUris = properties.allowedPostLogoutRedirectUris != null,
             allowedScopes = properties.allowedScopes,
             defaultScopes = properties.defaultScopes,
-            authorizationWebhook = authorizationWebhook
+            receivers = properties.receivers,
+            authorizationWebhookOnFailure = authorizationWebhookOnFailure
         )
     }
 

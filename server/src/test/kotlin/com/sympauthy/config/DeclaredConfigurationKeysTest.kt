@@ -20,7 +20,7 @@ class DeclaredConfigurationKeysTest {
             "clients.*.allowed-scopes",
             "clients.*.default-scopes",
             "clients.*.uris.**",
-            "clients.*.webhooks.authorization.url",
+            "clients.*.webhooks.authorization.on-failure",
             "rules.user[*].name",
             "rules.user[*].scopes",
             "templates.clients.*.authorization-flow",
@@ -171,8 +171,8 @@ class DeclaredConfigurationKeysTest {
     @Test
     fun `nearestKeyOrNull - A segment the server split into several is answered by all of them`() {
         assertEquals(
-            "clients.admin.webhooks.authorization.url",
-            keys.nearestKeyOrNull("clients.admin.authorization-webhook.url")
+            "clients.admin.webhooks.authorization.on-failure",
+            keys.nearestKeyOrNull("clients.admin.authorization-webhook.on-failure")
         )
     }
 

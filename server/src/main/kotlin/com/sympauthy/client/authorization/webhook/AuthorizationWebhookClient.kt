@@ -1,6 +1,6 @@
 package com.sympauthy.client.authorization.webhook
 
-import com.sympauthy.business.client.AuthorizationWebhook
+import com.sympauthy.business.receiver.Receiver
 import com.sympauthy.config.advanced.AdvancedConfig
 import com.sympauthy.config.advanced.orThrow
 import io.micronaut.http.HttpRequest
@@ -35,21 +35,21 @@ class AuthorizationWebhookClient(
 ) {
 
     /**
-     * Post the user context and requested scopes [request] carries to the URL [authorizationWebhook] names,
-     * signed with the secret it holds alongside that URL, and return the parsed answer as an
+     * Post the user context and requested scopes [request] carries to the URL [receiver] names, signed with the
+     * secret it holds alongside that URL, and return the parsed answer as an
      * [AuthorizationWebhookResult.Success] — or, for any of the failures this class turns into a value rather
      * than an exception, an [AuthorizationWebhookResult.Failure] carrying what went wrong.
      */
     suspend fun callWebhook(
-        authorizationWebhook: AuthorizationWebhook,
+        receiver: Receiver,
         request: AuthorizationWebhookRequest
     ): AuthorizationWebhookResult {
         val body = objectMapper.writeValueAsString(request)
-        val signature = computeHmacSha256(authorizationWebhook.secret, body)
+        val signature = computeHmacSha256(receiver.secret, body)
         val timeout = advancedConfig.orThrow().authorizationWebhook.timeout
 
         val httpRequest = HttpRequest
-            .POST(authorizationWebhook.url, body)
+            .POST(receiver.url, body)
             .contentType(APPLICATION_JSON)
             .accept(APPLICATION_JSON)
             .header(SIGNATURE_HEADER, "$SIGNATURE_PREFIX$signature")

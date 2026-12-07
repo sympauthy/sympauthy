@@ -116,8 +116,20 @@ class ProvidersConfigValidatorTest {
         assertTrue(ctx.errors.isEmpty())
     }
 
-    private fun oauth2Provider(vararg mapped: ProviderUserInfoPathKey) = ParsedProviderConfig(
-        id = "discord",
+    @Test
+    fun `validate - Refuse a provider named after the key health publishes its impact under`() {
+        val ctx = ConfigParsingContext()
+
+        validator.validate(ctx, listOf(oauth2Provider(id = "impact")), requiredIdentifierClaims = emptyList())
+
+        assertEquals(
+            listOf("providers.impact" to "config.health_reserved_identifier"),
+            ctx.errors.map { it.key to it.messageId }
+        )
+    }
+
+    private fun oauth2Provider(vararg mapped: ProviderUserInfoPathKey, id: String = "discord") = ParsedProviderConfig(
+        id = id,
         name = "Discord",
         hasOidc = false,
         hasOAuth2 = true,
