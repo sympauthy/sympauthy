@@ -79,10 +79,10 @@ answers which algorithms are accepted. A second library breaks that outright, an
 own does so in part: Nimbus reads no `AKP` key, so the key set would serialize one key outside the
 library publishing the others, and the code checking a signature would be ours.
 
-Waiting costs less than it would for an encryption. A forged signature needs a quantum computer at
-the moment of forging, and a token is trusted for minutes, so nothing signed today is forged with a
-machine that exists later; the threat is met by being able to switch once it is near. Few clients
-verify ML-DSA yet, so the algorithm would sit behind a deployment's opt-in in either case.
+Waiting costs less than it would for an encryption: [a forged signature needs the machine at the
+moment of forging](cryptography.md#what-a-quantum-computer-changes), so the threat is met by being
+able to switch once it is near. Few clients verify ML-DSA yet, so the algorithm would sit behind a
+deployment's opt-in in either case.
 
 ---
 
@@ -99,10 +99,9 @@ verify ML-DSA yet, so the algorithm would sit behind a deployment's opt-in in ei
 
 **Rationale:**
 
-The quantum attack on Module-LWE published in 2026 is not practical against any of the three, and
-its cost grows with the module's rank, which is lowest in ML-DSA-44. The Cryptography Incident
-Review Group's advice is to adopt the highest level an application supports, and ML-DSA-44 is the set that
-assessment leaves with the least margin.
+ML-DSA-44 has the module of lowest rank, which [the quantum attack on
+Module-LWE](cryptography.md#what-a-quantum-computer-changes) leaves the least margin, and the
+Cryptography Incident Review Group's advice is to adopt the highest level an application supports.
 
 ML-DSA-87 alone would make every access token about 7 KB once encoded, close to the 8 KB many
 proxies allow a header line, where ML-DSA-65 makes it about 5 KB. Offering both leaves a deployment
@@ -122,8 +121,9 @@ whose path allows the larger header the larger margin, and one whose path does n
 **Rationale:**
 
 A composite hedges against either half breaking, which is what the Cryptography Incident Review
-Group encourages. The draft's algorithm names and key format can still change, and a client verifies what
-the key set names, so a token signed under a draft name may stop verifying when the RFC renames it.
+Group encourages. The draft's algorithm names and key format can still change, and a client
+verifies what the key set names, so a token signed under a draft name may stop verifying when the
+RFC renames it.
 ML-DSA alone rests on RFC 9964, which is published.
 
 ---

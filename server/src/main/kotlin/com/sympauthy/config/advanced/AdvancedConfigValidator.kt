@@ -104,7 +104,7 @@ class AdvancedConfigValidator {
                     "config.advanced.jwt.public_alg.unsupported_public_key",
                     "algorithms" to JwtAlgorithm.entries
                         .filter { it.keyAlgorithm.supportsPublicKey }
-                        .joinToString(", ")
+                        .joinToString(", ") { it.configName }
                 )
             )
         }
@@ -118,7 +118,7 @@ class AdvancedConfigValidator {
                     "config.advanced.jwt.access_alg.unsupported_public_key",
                     "algorithms" to JwtAlgorithm.entries
                         .filter { it.keyAlgorithm.supportsPublicKey }
-                        .joinToString(", ")
+                        .joinToString(", ") { it.configName }
                 )
             )
         }

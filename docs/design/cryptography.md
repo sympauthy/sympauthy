@@ -35,7 +35,7 @@ that length is the one choice here that [a quantum computer](#what-a-quantum-com
 leaves standing. The nonce is rebuilt at the provider's callback and compared to the one sent, which
 needs a signature that does not vary, and HMAC's does not.
 
-**A file naming any other algorithm for it is refused at startup**, with
+**A file naming another algorithm the server signs with is refused at startup**, with
 `config.advanced.jwt.private_alg.not_symmetric`. [The design
 FAQ](design-faq.md#can-the-key-the-server-alone-verifies-be-chosen-from-several-algorithms) holds
 the options that lost, among them removing the key.
@@ -50,7 +50,8 @@ follow what is deployed rather than what this server would pick. Neither holds a
 **No list a signature is checked against holds a symmetric algorithm beside an asymmetric one.** A
 token naming HS256 in its header cannot then be checked with a provider's RSA public key read as an
 HMAC secret, which is the algorithm confusion RFC 8725 §2.1 describes. The server's own tokens are
-checked with the algorithm their key was made for, whatever their header names.
+checked with the verifier of the key configured for them, which accepts no algorithm of another key
+family, whatever their header names.
 
 ## The post-quantum signature
 
