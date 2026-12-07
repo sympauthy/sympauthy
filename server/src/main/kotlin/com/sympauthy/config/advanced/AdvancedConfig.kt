@@ -19,12 +19,11 @@ data class EnabledAdvancedConfig(
     val publicJwtAlgorithm: JwtAlgorithm,
     val accessJwtAlgorithm: JwtAlgorithm,
     /**
-     * Algorithm used to sign internal JWTs (refresh tokens, provider nonces, state tokens).
+     * Algorithm signing the JWTs this server alone verifies (refresh tokens, provider nonces, state
+     * tokens), always one with no public key.
      *
-     * Must be deterministic (same key + same payload = same signature) because the provider nonce
-     * flow reconstructs a JWT at callback time and compares it to the one originally sent to the
-     * provider. A non-deterministic algorithm (e.g. ES256, PS256) would produce a different
-     * signature each time, causing nonce mismatch errors.
+     * The provider nonce is rebuilt at callback time and compared to the one sent to the provider,
+     * which holds only because an HMAC signs the same payload the same way every time.
      */
     val privateJwtAlgorithm: JwtAlgorithm,
     val hashConfig: HashConfig,

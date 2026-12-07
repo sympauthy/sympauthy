@@ -362,6 +362,33 @@ class AdvancedConfigValidatorTest {
     }
 
     @Test
+    fun `validate - Keep hs256 as the private algorithm`() {
+        val ctx = ConfigParsingContext()
+
+        val config = validator.validate(ctx, parsedConfig(privateJwtAlgorithm = JwtAlgorithm.HS256))
+
+        assertNotNull(config)
+        assertEquals(JwtAlgorithm.HS256, config!!.privateJwtAlgorithm)
+    }
+
+    @Test
+    fun `validate - Refuse a private algorithm with a public key`() {
+        listOf(JwtAlgorithm.RS256, JwtAlgorithm.ES256, JwtAlgorithm.PS256).forEach { algorithm ->
+            val ctx = ConfigParsingContext()
+
+            val config = validator.validate(ctx, parsedConfig(privateJwtAlgorithm = algorithm))
+
+            assertNull(config, "$algorithm")
+            assertEquals(
+                listOf("advanced.jwt.private-alg" to "config.advanced.jwt.private_alg.not_symmetric"),
+                ctx.errors.map { it.key to it.messageId },
+                "$algorithm"
+            )
+            assertEquals("hs256", ctx.errors.single().values["algorithms"], "$algorithm")
+        }
+    }
+
+    @Test
     fun `validate - Keep the salt length in bytes`() {
         val ctx = ConfigParsingContext()
 
@@ -415,7 +442,8 @@ class AdvancedConfigValidatorTest {
         queue: ParsedQueueConfig = shippedQueue,
         databaseCircuitBreaker: ParsedCircuitBreakerConfig = shippedCircuitBreaker(DATABASE_CIRCUIT_BREAKER_KEY),
         saltLength: Int = 256,
-        invitationSaltLength: Int = 256
+        invitationSaltLength: Int = 256,
+        privateJwtAlgorithm: JwtAlgorithm = JwtAlgorithm.HS256
     ): ParsedAdvancedConfig {
         val hash = ParsedHashConfig(
             costParameter = 16_384,
@@ -428,7 +456,7 @@ class AdvancedConfigValidatorTest {
             keysGenerationStrategy = ConfiguredImplementation(CryptoKeysGenerationStrategy::class, "auto-increment"),
             publicJwtAlgorithm = JwtAlgorithm.ES256,
             accessJwtAlgorithm = JwtAlgorithm.ES256,
-            privateJwtAlgorithm = JwtAlgorithm.HS256,
+            privateJwtAlgorithm = privateJwtAlgorithm,
             hash = hash,
             invitation = ParsedInvitationConfig(
                 tokenLength = 32,
