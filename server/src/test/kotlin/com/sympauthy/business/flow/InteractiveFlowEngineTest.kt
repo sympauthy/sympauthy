@@ -475,10 +475,11 @@ class InteractiveFlowEngineTest {
             coEvery { confirmHandler.followUpSteps(any()) } returns emptyList()
             coEvery { reauthHandler.nextPageOrNull(any()) } returns SIGN_IN_ANY_ACCOUNT
 
-            assertEquals(
-                InteractiveFlowCurrentStep(InteractiveFlowStep.REAUTHENTICATION, SIGN_IN_ANY_ACCOUNT),
-                engine.currentStepOrNull(session)
-            )
+            val current = engine.currentStepOrNull(session)
+
+            assertEquals(InteractiveFlowStep.REAUTHENTICATION, current?.step)
+            assertEquals(SIGN_IN_ANY_ACCOUNT, current?.page)
+            assertEquals(listOf(InteractiveFlowStep.CONFIRM), current?.session?.completedSteps)
             coVerify(exactly = 0) { sessionManager.markStepAsCompleted(any(), any()) }
             coVerify(exactly = 0) { sessionManager.insertStepAfter(any(), any(), any()) }
         }
@@ -502,13 +503,15 @@ class InteractiveFlowEngineTest {
                 mfaHandler.nextPageOrNull(match { InteractiveFlowStep.MFA_CHALLENGE in it.steps })
             } returns InteractiveFlowStepPage.MfaSelectionForChallenge
 
+            val current = engine.currentStepOrNull(session)
+
+            assertEquals(InteractiveFlowStep.MFA_CHALLENGE, current?.step)
+            assertEquals(InteractiveFlowStepPage.MfaSelectionForChallenge, current?.page)
             assertEquals(
-                InteractiveFlowCurrentStep(
-                    InteractiveFlowStep.MFA_CHALLENGE,
-                    InteractiveFlowStepPage.MfaSelectionForChallenge
-                ),
-                engine.currentStepOrNull(session)
+                listOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.MFA_CHALLENGE, InteractiveFlowStep.CLAIMS),
+                current?.session?.steps
             )
+            assertEquals(setOf(InteractiveFlowStep.SIGN_IN), current?.session?.completedSteps?.toSet())
             coVerify(exactly = 0) { handlerRegistry.getForStep(InteractiveFlowStep.CLAIMS) }
             coVerify(exactly = 0) { sessionManager.markStepAsCompleted(any(), any()) }
             coVerify(exactly = 0) { sessionManager.insertStepAfter(any(), any(), any()) }
@@ -529,13 +532,10 @@ class InteractiveFlowEngineTest {
         val advancedSession = advanced.session as OnGoingInteractiveFlowSession
 
         assertEquals(standing.expectedStep, current?.step)
-        assertEquals(
-            InteractiveFlowCurrentStep(
-                advancedSession.steps.first { it !in advancedSession.completedSteps },
-                advanced.page
-            ),
-            current
-        )
+        assertEquals(advancedSession.steps.first { it !in advancedSession.completedSteps }, current?.step)
+        assertEquals(advanced.page, current?.page)
+        assertEquals(advancedSession.steps, current?.session?.steps)
+        assertEquals(advancedSession.completedSteps, current?.session?.completedSteps)
     }
 
     /**

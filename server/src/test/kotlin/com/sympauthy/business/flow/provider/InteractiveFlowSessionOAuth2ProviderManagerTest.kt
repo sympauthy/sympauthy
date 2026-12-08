@@ -221,7 +221,8 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
             InteractiveFlowStep.PASSWORD_RESET -> InteractiveFlowStepPage.ResetPassword
             InteractiveFlowStep.PASSWORD_RESET_VALIDATION -> InteractiveFlowStepPage.ResetPasswordValidate
             InteractiveFlowStep.PASSWORD_RESET_CHOICE -> InteractiveFlowStepPage.ResetPasswordChoose
-        }
+        },
+        mockk()
     )
 
     /** The link [session] makes names its provider and no subject, as one a client started does. */

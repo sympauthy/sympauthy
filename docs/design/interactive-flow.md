@@ -479,16 +479,6 @@ from two is deciding from neither. The walk `advance` takes after the work is un
 FAQ](design-faq.md#is-the-current-step-read-where-each-branch-asks-or-once-per-request) holds the
 shapes that lost.
 
-**Where a session stands is read from its facts, never from a write a request makes after them.**
-A credential is written first, and the follow-up it calls for is inserted by the advance after it,
-in writes nothing holds together; a reading between them, or after an advance that failed, would
-find the step past the second factor if it trusted the step list. So the reading takes the walk
-`advance` takes, inserting the follow-ups a settled step calls for on its own copy of the session,
-and stops where `advance` would. The step list records the order the steps run in and how far the
-session went, and what a request is served is worked out from the facts each time. [The design
-FAQ](design-faq.md#does-the-current-step-wait-for-the-advance-to-insert-a-follow-up) holds the
-shapes that lost.
-
 **A page is abstract and carries no URI.** `InteractiveFlowStepPage` is a sealed set of the pages a
 step presents — sign in, confirm, collect claims, validate them, answer a TOTP challenge, authorize
 with a provider — and turning one into a URL happens at the API boundary, from the page addresses a

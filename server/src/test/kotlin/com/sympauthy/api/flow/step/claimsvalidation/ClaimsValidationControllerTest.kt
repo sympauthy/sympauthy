@@ -67,7 +67,9 @@ class ClaimsValidationControllerTest {
     private val session = mockk<OnGoingInteractiveFlowSession>()
     private val flow = mockk<InteractiveFlow>()
     private val current = InteractiveFlowCurrentStep(
-        InteractiveFlowStep.CLAIMS_VALIDATION, InteractiveFlowStepPage.ValidateClaims(ValidationCodeMedia.EMAIL)
+        InteractiveFlowStep.CLAIMS_VALIDATION,
+        InteractiveFlowStepPage.ValidateClaims(ValidationCodeMedia.EMAIL),
+        session
     )
     private val user = mockk<User>()
 

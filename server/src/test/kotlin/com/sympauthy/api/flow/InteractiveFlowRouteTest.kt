@@ -33,13 +33,14 @@ class InteractiveFlowRouteTest {
 
     private val resetCodeStep = InteractiveFlowCurrentStep(
         InteractiveFlowStep.PASSWORD_RESET_VALIDATION,
-        InteractiveFlowStepPage.ResetPasswordValidate
+        InteractiveFlowStepPage.ResetPasswordValidate,
+        mockk()
     )
 
     @Test
     fun `servedOn - Serves the sign-up, the reset and the providers beside a sign-in allowing them`() {
         val served = InteractiveFlowRoute.servedOn(
-            InteractiveFlowCurrentStep(InteractiveFlowStep.SIGN_IN, SIGN_IN_ANY_ACCOUNT),
+            InteractiveFlowCurrentStep(InteractiveFlowStep.SIGN_IN, SIGN_IN_ANY_ACCOUNT, mockk()),
             mockk(),
             mockk()
         )
@@ -60,7 +61,8 @@ class InteractiveFlowRouteTest {
         val served = InteractiveFlowRoute.servedOn(
             InteractiveFlowCurrentStep(
                 InteractiveFlowStep.REAUTHENTICATION,
-                InteractiveFlowStepPage.SignIn(UUID.randomUUID(), signUpAllowed = false, passwordResetAllowed = false)
+                InteractiveFlowStepPage.SignIn(UUID.randomUUID(), signUpAllowed = false, passwordResetAllowed = false),
+                mockk()
             ),
             mockk(),
             mockk()
@@ -71,8 +73,8 @@ class InteractiveFlowRouteTest {
 
     @Test
     fun `servedOn - Serves the sign-up on the sign-in route only where the flow declares no sign-up page`() {
-        val signUp = InteractiveFlowCurrentStep(InteractiveFlowStep.SIGN_UP, InteractiveFlowStepPage.SignUp)
         val session = mockk<OnGoingInteractiveFlowSession>()
+        val signUp = InteractiveFlowCurrentStep(InteractiveFlowStep.SIGN_UP, InteractiveFlowStepPage.SignUp, session)
 
         assertEquals(
             setOf(
@@ -152,7 +154,8 @@ class InteractiveFlowRouteTest {
             InteractiveFlowRoute.servedOn(
                 InteractiveFlowCurrentStep(
                     InteractiveFlowStep.MFA_CHALLENGE,
-                    InteractiveFlowStepPage.MfaSelectionForChallenge
+                    InteractiveFlowStepPage.MfaSelectionForChallenge,
+                    session
                 ),
                 session,
                 flow
@@ -163,7 +166,8 @@ class InteractiveFlowRouteTest {
             InteractiveFlowRoute.servedOn(
                 InteractiveFlowCurrentStep(
                     InteractiveFlowStep.TOTP_CHALLENGE,
-                    InteractiveFlowStepPage.MfaTotpChallenge
+                    InteractiveFlowStepPage.MfaTotpChallenge,
+                    session
                 ),
                 session,
                 flow
@@ -181,7 +185,8 @@ class InteractiveFlowRouteTest {
             InteractiveFlowRoute.servedOn(
                 InteractiveFlowCurrentStep(
                     InteractiveFlowStep.CLAIMS_VALIDATION,
-                    InteractiveFlowStepPage.ValidateClaims(null)
+                    InteractiveFlowStepPage.ValidateClaims(null),
+                    session
                 ),
                 session,
                 flow
@@ -190,7 +195,7 @@ class InteractiveFlowRouteTest {
         assertEquals(
             setOf(InteractiveFlowRoute.CLAIMS),
             InteractiveFlowRoute.servedOn(
-                InteractiveFlowCurrentStep(InteractiveFlowStep.CLAIMS, InteractiveFlowStepPage.CollectClaims),
+                InteractiveFlowCurrentStep(InteractiveFlowStep.CLAIMS, InteractiveFlowStepPage.CollectClaims, session),
                 session,
                 flow
             )

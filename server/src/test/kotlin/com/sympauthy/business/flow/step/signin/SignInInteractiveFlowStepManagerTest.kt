@@ -140,11 +140,11 @@ class SignInInteractiveFlowStepManagerTest {
     )
 
     /** Where a session stands while nobody is signed in to it and it establishes its account by signing in. */
-    private val signingIn = InteractiveFlowCurrentStep(InteractiveFlowStep.SIGN_IN, SIGN_IN_ANY_ACCOUNT)
+    private val signingIn = InteractiveFlowCurrentStep(InteractiveFlowStep.SIGN_IN, SIGN_IN_ANY_ACCOUNT, mockk())
 
     /** Where a session whose account is fixed stands while its second factor is challenged. */
     private val challenging = InteractiveFlowCurrentStep(
-        InteractiveFlowStep.MFA_CHALLENGE, InteractiveFlowStepPage.MfaSelectionForChallenge
+        InteractiveFlowStep.MFA_CHALLENGE, InteractiveFlowStepPage.MfaSelectionForChallenge, mockk()
     )
 
     /**
@@ -173,7 +173,8 @@ class SignInInteractiveFlowStepManagerTest {
         coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns reauthentication
         return InteractiveFlowCurrentStep(
             InteractiveFlowStep.REAUTHENTICATION,
-            InteractiveFlowStepPage.SignIn(userId = accountId, signUpAllowed = false, passwordResetAllowed = false)
+            InteractiveFlowStepPage.SignIn(userId = accountId, signUpAllowed = false, passwordResetAllowed = false),
+            session
         )
     }
 
@@ -334,7 +335,7 @@ class SignInInteractiveFlowStepManagerTest {
 
         val result = manager.signInWithPassword(
             session,
-            InteractiveFlowCurrentStep(InteractiveFlowStep.SIGN_UP, InteractiveFlowStepPage.SignUp),
+            InteractiveFlowCurrentStep(InteractiveFlowStep.SIGN_UP, InteractiveFlowStepPage.SignUp, session),
             login,
             password,
             observedRequestOf()
@@ -359,7 +360,7 @@ class SignInInteractiveFlowStepManagerTest {
         val result = manager.signInWithPassword(
             session,
             InteractiveFlowCurrentStep(
-                InteractiveFlowStep.PASSWORD_RESET_VALIDATION, InteractiveFlowStepPage.ResetPasswordValidate
+                InteractiveFlowStep.PASSWORD_RESET_VALIDATION, InteractiveFlowStepPage.ResetPasswordValidate, session
             ),
             login,
             password,

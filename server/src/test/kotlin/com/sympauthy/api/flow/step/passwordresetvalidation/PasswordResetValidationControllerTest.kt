@@ -58,7 +58,8 @@ class PasswordResetValidationControllerTest {
     private val flow = mockk<InteractiveFlow>()
     private val current = InteractiveFlowCurrentStep(
         InteractiveFlowStep.PASSWORD_RESET_VALIDATION,
-        InteractiveFlowStepPage.ResetPasswordValidate
+        InteractiveFlowStepPage.ResetPasswordValidate,
+        session
     )
     private val redirectUri = URI.create("https://flow.example.com/reset/password?state=encoded-state")
 

@@ -48,7 +48,8 @@ class ConfirmControllerTest {
 
     private val session = mockk<OnGoingInteractiveFlowSession>()
     private val flow = mockk<InteractiveFlow>()
-    private val current = InteractiveFlowCurrentStep(InteractiveFlowStep.CONFIRM, InteractiveFlowStepPage.Confirm)
+    private val current =
+        InteractiveFlowCurrentStep(InteractiveFlowStep.CONFIRM, InteractiveFlowStepPage.Confirm, session)
 
     @Test
     fun `getConfirmation - Returns the action context (no re-auth ahead) while the confirmation is pending`() =

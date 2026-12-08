@@ -67,7 +67,7 @@ class InteractiveFlowCredentialDispatcherTest {
         }
 
     private fun currentOf(step: InteractiveFlowStep, page: InteractiveFlowStepPage) =
-        InteractiveFlowCurrentStep(step, page)
+        InteractiveFlowCurrentStep(step, page, mockk())
 
     private val reauthenticating = currentOf(
         InteractiveFlowStep.REAUTHENTICATION,

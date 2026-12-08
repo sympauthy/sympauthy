@@ -480,8 +480,8 @@ open class InteractiveFlowSessionManager(
         session: OnGoingInteractiveFlowSession,
         step: InteractiveFlowStep
     ): OnGoingInteractiveFlowSession {
-        if (step in session.completedSteps) return session
         val completed = session.withStepCompleted(step)
+        if (completed === session) return session
         val updated = sessionRepository.updateCompletedSteps(
             id = session.id,
             completedSteps = completed.completedSteps.map(InteractiveFlowStep::name).toTypedArray(),

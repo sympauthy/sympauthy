@@ -59,8 +59,8 @@ open class InteractiveFlowEngine(
     }
 
     /**
-     * Return where [session] stands — the step [advance] would stop on, and that page — or null when every step has
-     * resolved.
+     * Return where [session] stands — the step [advance] would stop on, that page, and the session as that walk left
+     * it — or null when every step has resolved.
      *
      * It is the walk [advance] takes, recording what that walk writes on [session] alone rather than persisting it:
      * a settled step is marked complete and its follow-ups inserted on the copy the walk goes on with, so a follow-up
@@ -69,7 +69,7 @@ open class InteractiveFlowEngine(
      */
     suspend fun currentStepOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowCurrentStep? {
         return when (val walked = walk(session, InMemoryStepRecord)) {
-            is StepResolution.Page -> InteractiveFlowCurrentStep(walked.step, walked.page)
+            is StepResolution.Page -> InteractiveFlowCurrentStep(walked.step, walked.page, walked.session)
             is StepResolution.Resolved -> null
         }
     }
@@ -142,8 +142,8 @@ open class InteractiveFlowEngine(
     }
 
     /**
-     * Where a walk records what it does to the session: the database for [advance], the session it is walking alone
-     * for [currentStepOrNull]. Each answers the session the walk goes on with.
+     * Where a walk records what it does to the session, persisted or on the session it is walking alone, and whether
+     * resolving a step opens a span. Each write answers the session the walk goes on with.
      */
     private interface StepRecord {
         suspend fun <T> resolving(step: InteractiveFlowStep, block: suspend () -> T): T
