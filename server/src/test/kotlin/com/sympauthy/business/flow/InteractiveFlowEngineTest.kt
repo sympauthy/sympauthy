@@ -20,6 +20,8 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import java.net.URI
 import java.time.LocalDateTime
 import java.util.*
@@ -444,7 +446,8 @@ class InteractiveFlowEngineTest {
         every { handlerRegistry.getForStep(InteractiveFlowStep.CONFIRM) } returns confirmHandler
         every { handlerRegistry.getForStep(InteractiveFlowStep.REAUTHENTICATION) } returns reauthHandler
         coEvery { confirmHandler.nextPageOrNull(session) } returns null
-        coEvery { reauthHandler.nextPageOrNull(session) } returns SIGN_IN_ANY_ACCOUNT
+        coEvery { confirmHandler.followUpSteps(any()) } returns emptyList()
+        coEvery { reauthHandler.nextPageOrNull(any()) } returns SIGN_IN_ANY_ACCOUNT
 
         assertEquals(InteractiveFlowStep.REAUTHENTICATION, engine.currentStepOrNull(session)?.step)
     }
@@ -469,7 +472,8 @@ class InteractiveFlowEngineTest {
             every { handlerRegistry.getForStep(InteractiveFlowStep.CONFIRM) } returns confirmHandler
             every { handlerRegistry.getForStep(InteractiveFlowStep.REAUTHENTICATION) } returns reauthHandler
             coEvery { confirmHandler.nextPageOrNull(session) } returns null
-            coEvery { reauthHandler.nextPageOrNull(session) } returns SIGN_IN_ANY_ACCOUNT
+            coEvery { confirmHandler.followUpSteps(any()) } returns emptyList()
+            coEvery { reauthHandler.nextPageOrNull(any()) } returns SIGN_IN_ANY_ACCOUNT
 
             assertEquals(
                 InteractiveFlowCurrentStep(InteractiveFlowStep.REAUTHENTICATION, SIGN_IN_ANY_ACCOUNT),
@@ -480,11 +484,152 @@ class InteractiveFlowEngineTest {
         }
 
     @Test
+    fun `currentStepOrNull - Walks the follow-up a settled step declares before any request inserted it`() =
+        runTest {
+            // The sign-in is settled, its account written, but the advance inserting the second factor after it
+            // has not run: the claims after it are still not where the session stands.
+            val session = onGoingSession(
+                listOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.CLAIMS),
+                userId = UUID.randomUUID()
+            )
+            val signInHandler = mockk<InteractiveFlowStepHandler>()
+            val mfaHandler = mockk<InteractiveFlowStepHandler>()
+            every { handlerRegistry.getForStep(InteractiveFlowStep.SIGN_IN) } returns signInHandler
+            every { handlerRegistry.getForStep(InteractiveFlowStep.MFA_CHALLENGE) } returns mfaHandler
+            coEvery { signInHandler.nextPageOrNull(session) } returns null
+            coEvery { signInHandler.followUpSteps(any()) } returns listOf(InteractiveFlowStep.MFA_CHALLENGE)
+            coEvery {
+                mfaHandler.nextPageOrNull(match { InteractiveFlowStep.MFA_CHALLENGE in it.steps })
+            } returns InteractiveFlowStepPage.MfaSelectionForChallenge
+
+            assertEquals(
+                InteractiveFlowCurrentStep(
+                    InteractiveFlowStep.MFA_CHALLENGE,
+                    InteractiveFlowStepPage.MfaSelectionForChallenge
+                ),
+                engine.currentStepOrNull(session)
+            )
+            coVerify(exactly = 0) { handlerRegistry.getForStep(InteractiveFlowStep.CLAIMS) }
+            coVerify(exactly = 0) { sessionManager.markStepAsCompleted(any(), any()) }
+            coVerify(exactly = 0) { sessionManager.insertStepAfter(any(), any(), any()) }
+        }
+
+    @ParameterizedTest
+    @EnumSource(Standing::class)
+    fun `currentStepOrNull - Answers the step advance stops on`(standing: Standing) = runTest {
+        val session = standing.session()
+        givenStepHandlersReadingFacts()
+        givenStepWritesRecordedOnTheSession(standing.advanceWrites)
+
+        val current = engine.currentStepOrNull(session)
+        coVerify(exactly = 0) { sessionManager.markStepAsCompleted(any(), any()) }
+        coVerify(exactly = 0) { sessionManager.markStepAsIncomplete(any(), any()) }
+        coVerify(exactly = 0) { sessionManager.insertStepAfter(any(), any(), any()) }
+        val advanced = engine.advance(session)
+        val advancedSession = advanced.session as OnGoingInteractiveFlowSession
+
+        assertEquals(standing.expectedStep, current?.step)
+        assertEquals(
+            InteractiveFlowCurrentStep(
+                advancedSession.steps.first { it !in advancedSession.completedSteps },
+                advanced.page
+            ),
+            current
+        )
+    }
+
+    /**
+     * Where a session stands on facts alone — an account set, a second factor passed — whatever its step list holds
+     * of the follow-ups those facts call for.
+     */
+    enum class Standing(
+        val steps: List<InteractiveFlowStep>,
+        val signedIn: Boolean,
+        val mfaPassed: Boolean,
+        val expectedStep: InteractiveFlowStep,
+        val advanceWrites: Set<StepWrite>,
+        val completedSteps: List<InteractiveFlowStep> = emptyList(),
+    ) {
+        NOBODY_SIGNED_IN(
+            steps = listOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.CLAIMS),
+            signedIn = false,
+            mfaPassed = false,
+            expectedStep = InteractiveFlowStep.SIGN_IN,
+            advanceWrites = emptySet(),
+        ),
+        SIGNED_IN_BEFORE_THE_SECOND_FACTOR_IS_INSERTED(
+            steps = listOf(
+                InteractiveFlowStep.SIGN_IN,
+                InteractiveFlowStep.CLAIMS,
+                InteractiveFlowStep.CLAIMS_VALIDATION
+            ),
+            signedIn = true,
+            mfaPassed = false,
+            expectedStep = InteractiveFlowStep.MFA_CHALLENGE,
+            advanceWrites = setOf(StepWrite.COMPLETE, StepWrite.INSERT),
+        ),
+        PROVEN_BEFORE_THE_SECOND_FACTOR_IS_INSERTED(
+            steps = listOf(InteractiveFlowStep.REAUTHENTICATION, InteractiveFlowStep.LINK_PROVIDER),
+            signedIn = true,
+            mfaPassed = false,
+            expectedStep = InteractiveFlowStep.MFA_CHALLENGE,
+            advanceWrites = setOf(StepWrite.COMPLETE, StepWrite.INSERT),
+        ),
+        SECOND_FACTOR_INSERTED(
+            steps = listOf(
+                InteractiveFlowStep.SIGN_IN,
+                InteractiveFlowStep.MFA_CHALLENGE,
+                InteractiveFlowStep.CLAIMS
+            ),
+            signedIn = true,
+            mfaPassed = false,
+            expectedStep = InteractiveFlowStep.MFA_CHALLENGE,
+            advanceWrites = setOf(StepWrite.COMPLETE),
+        ),
+        SECOND_FACTOR_PASSED(
+            steps = listOf(
+                InteractiveFlowStep.SIGN_IN,
+                InteractiveFlowStep.MFA_CHALLENGE,
+                InteractiveFlowStep.CLAIMS
+            ),
+            signedIn = true,
+            mfaPassed = true,
+            expectedStep = InteractiveFlowStep.CLAIMS,
+            advanceWrites = setOf(StepWrite.COMPLETE),
+        ),
+        RECORDED_COMPLETE_BUT_NEEDING_ITS_PAGE_AGAIN(
+            steps = listOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.CLAIMS),
+            signedIn = true,
+            mfaPassed = true,
+            expectedStep = InteractiveFlowStep.CLAIMS,
+            advanceWrites = setOf(StepWrite.COMPLETE, StepWrite.REOPEN),
+            completedSteps = listOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.CLAIMS),
+        );
+
+        fun session() = OnGoingInteractiveFlowSession(
+            id = UUID.randomUUID(),
+            steps = steps,
+            completedSteps = completedSteps,
+            flowType = InteractiveFlowType.OAUTH2_AUTHORIZE,
+            initiatingClientId = null,
+            uiLocales = emptyList(),
+            flowId = "flow-id",
+            expirationDate = LocalDateTime.now().plusHours(1),
+            startedBy = null,
+            handBack = null,
+            sessionDate = LocalDateTime.now(),
+            userId = if (signedIn) UUID.randomUUID() else null,
+            mfaPassedDate = if (mfaPassed) LocalDateTime.now() else null,
+        )
+    }
+
+    @Test
     fun `currentStepOrNull - Returns null when every step has resolved`() = runTest {
         val session = onGoingSession(listOf(InteractiveFlowStep.SIGN_IN))
         val handler = mockk<InteractiveFlowStepHandler>()
         every { handlerRegistry.getForStep(InteractiveFlowStep.SIGN_IN) } returns handler
         coEvery { handler.nextPageOrNull(session) } returns null
+        coEvery { handler.followUpSteps(any()) } returns emptyList()
 
         assertNull(engine.currentStepOrNull(session))
     }
@@ -627,6 +772,74 @@ class InteractiveFlowEngineTest {
             sessionManager.markStepAsCompleted(afterFirst, InteractiveFlowStep.MFA_CHALLENGE)
         } returns afterSecond
         coEvery { mfaHandler.followUpSteps(afterSecond) } returns emptyList()
+    }
+
+    /**
+     * A write the walk of [InteractiveFlowEngine.advance] makes on the session.
+     */
+    enum class StepWrite { COMPLETE, REOPEN, INSERT }
+
+    /**
+     * Register a handler for every step a [Standing] reaches, each settled or not by the session's facts alone: the
+     * sign-in and the re-authentication by its account, which then calls for a challenge until a second factor is
+     * passed, and that challenge by the second factor. The claims and what follows always need their page.
+     */
+    private fun givenStepHandlersReadingFacts() {
+        val untilSignedIn = { session: OnGoingInteractiveFlowSession ->
+            if (session.userId == null) SIGN_IN_ANY_ACCOUNT else null
+        }
+        val secondFactor = { session: OnGoingInteractiveFlowSession ->
+            if (session.mfaPassed) emptyList() else listOf(InteractiveFlowStep.MFA_CHALLENGE)
+        }
+        val handlers = listOf(
+            FactStepHandler(InteractiveFlowStep.SIGN_IN, secondFactor, untilSignedIn),
+            FactStepHandler(InteractiveFlowStep.REAUTHENTICATION, secondFactor, untilSignedIn),
+            FactStepHandler(InteractiveFlowStep.MFA_CHALLENGE) { session ->
+                if (session.mfaPassed) null else InteractiveFlowStepPage.MfaSelectionForChallenge
+            },
+            FactStepHandler(InteractiveFlowStep.CLAIMS) { InteractiveFlowStepPage.CollectClaims },
+            FactStepHandler(InteractiveFlowStep.CLAIMS_VALIDATION) { InteractiveFlowStepPage.ValidateClaims(null) },
+            FactStepHandler(InteractiveFlowStep.LINK_PROVIDER) {
+                InteractiveFlowStepPage.AuthorizeProvider("provider")
+            },
+        ).associateBy { it.step }
+        every { handlerRegistry.getForStep(any()) } answers { handlers.getValue(firstArg()) }
+    }
+
+    /**
+     * Answer each of the [writes] the walk makes on the session with the session it would read back, as the database
+     * would. Only those the walk makes are stubbed, since a stub it never reaches fails the test.
+     */
+    private fun givenStepWritesRecordedOnTheSession(writes: Set<StepWrite>) {
+        if (StepWrite.COMPLETE in writes) {
+            coEvery { sessionManager.markStepAsCompleted(any(), any()) } answers {
+                firstArg<OnGoingInteractiveFlowSession>().withStepCompleted(secondArg())
+            }
+        }
+        if (StepWrite.REOPEN in writes) {
+            coEvery { sessionManager.markStepAsIncomplete(any(), any()) } answers {
+                firstArg<OnGoingInteractiveFlowSession>().withStepIncomplete(secondArg())
+            }
+        }
+        if (StepWrite.INSERT in writes) {
+            coEvery { sessionManager.insertStepAfter(any(), any(), any()) } answers {
+                firstArg<OnGoingInteractiveFlowSession>().withStepInsertedAfter(secondArg(), thirdArg())
+            }
+        }
+    }
+
+    /**
+     * A step settled by [page] answering null on the session, adding [followUps] once it is.
+     */
+    private class FactStepHandler(
+        override val step: InteractiveFlowStep,
+        private val followUps: (OnGoingInteractiveFlowSession) -> List<InteractiveFlowStep> = { emptyList() },
+        private val page: (OnGoingInteractiveFlowSession) -> InteractiveFlowStepPage?
+    ) : InteractiveFlowStepHandler {
+        override suspend fun nextPageOrNull(session: OnGoingInteractiveFlowSession) = page(session)
+        override suspend fun followUpSteps(session: OnGoingInteractiveFlowSession) = followUps(session)
+        override suspend fun prepareUndo(session: OnGoingInteractiveFlowSession) = PreparedUndo.Pass
+        override suspend fun debugInformation(session: InteractiveFlowSession) = emptyList<DebugInformation>()
     }
 
     /**

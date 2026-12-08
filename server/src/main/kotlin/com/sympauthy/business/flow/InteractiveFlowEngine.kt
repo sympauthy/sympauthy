@@ -59,37 +59,49 @@ open class InteractiveFlowEngine(
     }
 
     /**
-     * Return where [session] stands — the first step, in order, whose handler still needs its page, and that
-     * page — or null when every step has resolved.
+     * Return where [session] stands — the step [advance] would stop on, and that page — or null when every step has
+     * resolved.
      *
-     * Read-only counterpart of the [advanceOnGoing] walk: it neither records a step complete, nor inserts a
-     * follow-up, nor completes the session, so a request can read it before its work without advancing the flow.
+     * It is the walk [advance] takes, recording what that walk writes on [session] alone rather than persisting it:
+     * a settled step is marked complete and its follow-ups inserted on the copy the walk goes on with, so a follow-up
+     * a request has not inserted yet is walked all the same. Nothing is written, nothing completes the session, and a
+     * request can read it before its work without advancing the flow.
      */
     suspend fun currentStepOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowCurrentStep? {
-        return session.steps.firstNotNullOfOrNull { step ->
-            handlerRegistry.getForStep(step).nextPageOrNull(session)
-                ?.let { InteractiveFlowCurrentStep(step, it) }
+        return when (val walked = walk(session, InMemoryStepRecord)) {
+            is StepResolution.Page -> InteractiveFlowCurrentStep(walked.step, walked.page)
+            is StepResolution.Resolved -> null
         }
     }
 
     private suspend fun advanceOnGoing(session: OnGoingInteractiveFlowSession): InteractiveFlowStepResult {
-        // Walk the steps in order; the first one that still needs its page yields it. `steps` is re-read
-        // every iteration so follow-up steps inserted while resolving are visited too.
+        return when (val walked = walk(session, persistedStepRecord)) {
+            is StepResolution.Page -> InteractiveFlowStepResult(walked.session, walked.page)
+            is StepResolution.Resolved -> customSpanTracer.completeFlow { complete(walked.session) }
+        }
+    }
+
+    /**
+     * Walk the steps of [session] in order, through [record], to the first that still needs its page, or to the
+     * session every step resolved into.
+     */
+    private suspend fun walk(session: OnGoingInteractiveFlowSession, record: StepRecord): StepResolution {
+        // `steps` is re-read every iteration so follow-up steps inserted while resolving are visited too.
         var current = session
         var index = 0
         while (index < current.steps.size) {
-            when (val resolution = resolve(current, current.steps[index])) {
-                is StepResolution.Page -> return InteractiveFlowStepResult(resolution.session, resolution.page)
+            when (val resolution = resolve(current, current.steps[index], record)) {
+                is StepResolution.Page -> return resolution
                 is StepResolution.Resolved -> current = resolution.session
             }
             index++
         }
-        return customSpanTracer.completeFlow { complete(current) }
+        return StepResolution.Resolved(current)
     }
 
     /**
      * Ask the handler of [step] for the page it still needs in [session], or, once it needs none, mark it
-     * complete and insert the follow-up steps it declares right after it.
+     * complete and insert the follow-up steps it declares right after it, through [record].
      *
      * Completion is recorded one step at a time as the engine hands off, even when a later step still yields
      * a page and the session as a whole is not yet complete. A step recorded as completed that needs its page
@@ -98,20 +110,21 @@ open class InteractiveFlowEngine(
      */
     private suspend fun resolve(
         session: OnGoingInteractiveFlowSession,
-        step: InteractiveFlowStep
-    ): StepResolution = customSpanTracer.resolveStep(step.metricName) {
+        step: InteractiveFlowStep,
+        record: StepRecord
+    ): StepResolution = record.resolving(step) {
         val handler = handlerRegistry.getForStep(step)
         val page = handler.nextPageOrNull(session)
         if (page != null) {
             val current = if (step in session.completedSteps) {
-                sessionManager.markStepAsIncomplete(session, step)
+                record.markStepAsIncomplete(session, step)
             } else {
                 session
             }
-            StepResolution.Page(current, page)
+            StepResolution.Page(current, step, page)
         } else {
-            val completed = sessionManager.markStepAsCompleted(session, step)
-            StepResolution.Resolved(insertFollowUpsAfter(completed, step, handler))
+            val completed = record.markStepAsCompleted(session, step)
+            StepResolution.Resolved(insertFollowUpsAfter(completed, step, handler, record))
         }
     }
 
@@ -119,25 +132,91 @@ open class InteractiveFlowEngine(
      * What resolving a step came to: the [Page] it still needs, or the session it [Resolved] into.
      */
     private sealed interface StepResolution {
-        class Page(val session: OnGoingInteractiveFlowSession, val page: InteractiveFlowStepPage) : StepResolution
+        class Page(
+            val session: OnGoingInteractiveFlowSession,
+            val step: InteractiveFlowStep,
+            val page: InteractiveFlowStepPage
+        ) : StepResolution
+
         class Resolved(val session: OnGoingInteractiveFlowSession) : StepResolution
     }
 
     /**
+     * Where a walk records what it does to the session: the database for [advance], the session it is walking alone
+     * for [currentStepOrNull]. Each answers the session the walk goes on with.
+     */
+    private interface StepRecord {
+        suspend fun <T> resolving(step: InteractiveFlowStep, block: suspend () -> T): T
+
+        suspend fun markStepAsCompleted(
+            session: OnGoingInteractiveFlowSession,
+            step: InteractiveFlowStep
+        ): OnGoingInteractiveFlowSession
+
+        suspend fun markStepAsIncomplete(
+            session: OnGoingInteractiveFlowSession,
+            step: InteractiveFlowStep
+        ): OnGoingInteractiveFlowSession
+
+        suspend fun insertStepAfter(
+            session: OnGoingInteractiveFlowSession,
+            step: InteractiveFlowStep,
+            afterStep: InteractiveFlowStep
+        ): OnGoingInteractiveFlowSession
+    }
+
+    private val persistedStepRecord = object : StepRecord {
+        override suspend fun <T> resolving(step: InteractiveFlowStep, block: suspend () -> T): T =
+            customSpanTracer.resolveStep(step.metricName, block)
+
+        override suspend fun markStepAsCompleted(session: OnGoingInteractiveFlowSession, step: InteractiveFlowStep) =
+            sessionManager.markStepAsCompleted(session, step)
+
+        override suspend fun markStepAsIncomplete(session: OnGoingInteractiveFlowSession, step: InteractiveFlowStep) =
+            sessionManager.markStepAsIncomplete(session, step)
+
+        override suspend fun insertStepAfter(
+            session: OnGoingInteractiveFlowSession,
+            step: InteractiveFlowStep,
+            afterStep: InteractiveFlowStep
+        ) = sessionManager.insertStepAfter(session, step, afterStep)
+    }
+
+    /**
+     * Records on the session the walk goes on with, and opens no span: the walk is no `advance flow`.
+     */
+    private object InMemoryStepRecord : StepRecord {
+        override suspend fun <T> resolving(step: InteractiveFlowStep, block: suspend () -> T): T = block()
+
+        override suspend fun markStepAsCompleted(session: OnGoingInteractiveFlowSession, step: InteractiveFlowStep) =
+            session.withStepCompleted(step)
+
+        override suspend fun markStepAsIncomplete(session: OnGoingInteractiveFlowSession, step: InteractiveFlowStep) =
+            session.withStepIncomplete(step)
+
+        override suspend fun insertStepAfter(
+            session: OnGoingInteractiveFlowSession,
+            step: InteractiveFlowStep,
+            afterStep: InteractiveFlowStep
+        ) = session.withStepInsertedAfter(step, afterStep)
+    }
+
+    /**
      * Insert the follow-up steps [handler] declares for [session] — that are not already present —
-     * immediately after the just-resolved [afterStep], in declared order, persisting each, and return the
-     * possibly-grown session. Why right after it rather than at the end is `docs/design/interactive-flow.md`.
+     * immediately after the just-resolved [afterStep], in declared order, recording each through [record], and return
+     * the possibly-grown session. Why right after it rather than at the end is `docs/design/interactive-flow.md`.
      */
     private suspend fun insertFollowUpsAfter(
         session: OnGoingInteractiveFlowSession,
         afterStep: InteractiveFlowStep,
-        handler: InteractiveFlowStepHandler
+        handler: InteractiveFlowStepHandler,
+        record: StepRecord
     ): OnGoingInteractiveFlowSession {
         var current = session
         var previous = afterStep
         for (step in handler.followUpSteps(current)) {
             if (step !in current.steps) {
-                current = sessionManager.insertStepAfter(current, step, previous)
+                current = record.insertStepAfter(current, step, previous)
             }
             // Advance the anchor to `step` whether or not it was inserted, so several follow-ups keep their
             // declared order after the resolving step — a later new follow-up lands after an already-present

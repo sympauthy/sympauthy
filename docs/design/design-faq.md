@@ -3863,6 +3863,30 @@ step](#is-a-route-answered-only-where-the-session-stands-on-its-step) answers, a
 callback, before its work: it stops at the step the session stands on, and reads everything that
 step and the steps before it depend on; the walk that follows the work reads it again.
 
+### Does the current step wait for the advance to insert a follow-up?
+
+**Decision:** No. The read walks the follow-ups a settled step calls for on its own copy of the
+session, so it answers the step `advance` stops on whether or not a request has inserted them.
+
+**Options considered:**
+
+- **Reading the step list as written** — what the read did first.
+- **Writing the credential and the advance in one transaction.**
+- **A lock on the session**, held from a credential's write to its advance, and taken by every
+  request reading the step.
+- **Walking the follow-ups on a copy.**
+
+**Rationale:**
+
+Reading the list as written answers the step after the second factor between a credential's write
+and its advance, and for good after an advance that failed: a provider's authorize route sent a
+link-provider session to the provider before its challenge existed. One transaction cannot span
+the advance, which prepares a completion's effects outside any transaction and [opens its own to
+apply them](interactive-flow.md#the-engine), and it would not stop a read that takes no lock. A
+lock every read takes serialises every request on a session to close a window nobody can widen.
+Walking on a copy writes nothing, costs the handlers of the follow-ups it walks, and is the walk
+`advance` takes, so the two cannot disagree.
+
 ### Is a credential applied by its step's handler?
 
 **Decision:** No. Each step a credential can be applied under has a component of its own beside its

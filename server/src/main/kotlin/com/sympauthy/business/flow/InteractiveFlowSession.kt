@@ -159,6 +159,31 @@ class OnGoingInteractiveFlowSession(
      */
     val mfaPassed: Boolean get() = mfaPassedDate != null
 
+    /**
+     * This session with [step] among its [completedSteps], written nowhere.
+     */
+    fun withStepCompleted(step: InteractiveFlowStep): OnGoingInteractiveFlowSession =
+        if (step in completedSteps) this else copy(completedSteps = completedSteps + step)
+
+    /**
+     * This session with [step] taken out of its [completedSteps], written nowhere.
+     */
+    fun withStepIncomplete(step: InteractiveFlowStep): OnGoingInteractiveFlowSession =
+        copy(completedSteps = completedSteps - step)
+
+    /**
+     * This session with [step] inserted into its [steps] immediately after [afterStep], or at the end where
+     * [afterStep] is not among them, written nowhere.
+     */
+    fun withStepInsertedAfter(
+        step: InteractiveFlowStep,
+        afterStep: InteractiveFlowStep
+    ): OnGoingInteractiveFlowSession {
+        val afterIndex = steps.indexOf(afterStep)
+        val insertAt = if (afterIndex >= 0) afterIndex + 1 else steps.size
+        return copy(steps = steps.toMutableList().apply { add(insertAt, step) }.toList())
+    }
+
     fun copy(
         steps: List<InteractiveFlowStep> = this.steps,
         completedSteps: List<InteractiveFlowStep> = this.completedSteps,
