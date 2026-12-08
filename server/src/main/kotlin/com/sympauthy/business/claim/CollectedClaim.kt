@@ -99,7 +99,7 @@ private fun addressMemberOf(addressClaims: List<CollectedClaim>): Map<String, St
  * This claim's value as the JSON type its claim is published as, or null where it holds none and where this
  * server has no wire form for the one it holds.
  */
-val CollectedClaim.encodedValue: Any?
+private val CollectedClaim.encodedValue: Any?
     get() = value?.let { encodeOrNull(claim.dataType, it) }
 
 /**

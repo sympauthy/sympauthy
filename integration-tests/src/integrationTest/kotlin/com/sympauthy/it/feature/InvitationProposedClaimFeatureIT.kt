@@ -42,7 +42,7 @@ class InvitationProposedClaimFeatureIT : AbstractSympauthyIT() {
             signUpThenSubmitClaims(sympauthy, registry, mutableMapOf("given_name" to SUBMITTED))
 
             val stored = signInThenReadUserInfo(sympauthy, registry)
-            assertEquals(SUBMITTED, stored?.givenName, "the account should hold the name the person submitted")
+            assertEquals(SUBMITTED, stored?.get("given_name"), "the account should hold the name the person submitted")
         }
     }
 
@@ -53,7 +53,7 @@ class InvitationProposedClaimFeatureIT : AbstractSympauthyIT() {
             signUpThenSubmitClaims(sympauthy, registry, mutableMapOf())
 
             val stored = signInThenReadUserInfo(sympauthy, registry)
-            assertNull(stored?.givenName, "the account should hold no name, the invitation's included")
+            assertNull(stored?.get("given_name"), "the account should hold no name, the invitation's included")
         }
     }
 

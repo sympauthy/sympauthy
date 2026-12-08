@@ -168,7 +168,7 @@ class InvitationIdentifierClaimFeatureIT : AbstractSympauthyIT() {
         val tokens = exchange(sympauthy, registry, signedIn)
         return withApiClient(sympauthy, token = tokens.accessToken) { ctx ->
             ctx.getBean(OpenidApi::class.java).getUserInfo().block()
-        }?.email
+        }?.get("email") as? String
     }
 
     /**

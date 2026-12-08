@@ -1750,6 +1750,14 @@ rule so much as the specification answering first: every member of the `address`
 under OpenID Connect Core §5.1.1, so a component is rendered rather than published as its own type —
 and rendered rather than dropped, which is what a `postal_code` configured as a number used to be.
 
+`/userinfo` is held to it by typing no claim in its schema. Two other shapes lost. Keeping a
+property per standard claim, typed as OpenID Connect Core §5.1 types it, publishes a schema the
+configuration contradicts the moment a deployment declares `email` as `json`: the response carries
+an object where a generated client binds a string, and that client loses the whole response rather
+than one member. Refusing a declaration whose type contradicts §5.1 would keep the schema true, but
+takes back the type a deployment may declare on any claim, and the id token would still have to
+answer the declarations already written.
+
 ### Where does a deployment keep a document about a person this server does not model?
 
 **Decision:** In a claim of type `json`, holding a JSON object and no other JSON value, written

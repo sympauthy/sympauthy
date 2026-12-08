@@ -43,7 +43,7 @@ class IdentifierSpellingFeatureIT : AbstractSympauthyIT() {
             requireNotNull(stored) { "userinfo returned an empty body" }
 
             assertEquals(
-                WRITTEN, stored.email,
+                WRITTEN, stored["email"],
                 "the address comes back as it was written, trimmed and otherwise untouched",
             )
             assertEquals(
@@ -94,7 +94,7 @@ class IdentifierSpellingFeatureIT : AbstractSympauthyIT() {
             requireNotNull(stored) { "userinfo returned an empty body" }
 
             assertEquals(
-                WRITTEN_USERNAME, stored.preferredUsername,
+                WRITTEN_USERNAME, stored["preferred_username"],
                 "the username keeps the capitalisation its owner chose",
             )
             assertEquals(

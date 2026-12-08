@@ -80,12 +80,12 @@ class ClaimPublicationFeatureIT : AbstractSympauthyIT() {
             }
             requireNotNull(userInfo) { "userinfo returned an empty body" }
 
-            assertEquals(FULL_NAME, userInfo.name, "an OpenID claim, under the property this resource declares")
+            assertEquals(FULL_NAME, userInfo["name"], "an OpenID claim naming /userinfo")
             assertEquals(GOLD, userInfo["loyalty_tier"], "a claim naming both channels")
             assertEquals(DARK, userInfo["preferences"], "a claim naming /userinfo")
             assertNull(userInfo["internal_ref"], "a claim naming the id token alone")
             assertNull(userInfo["internal_note"], "a claim naming no channel at all")
-            assertNull(userInfo.nickname, "an OpenID claim the deployment publishes nowhere")
+            assertNull(userInfo["nickname"], "an OpenID claim the deployment publishes nowhere")
         }
     }
 

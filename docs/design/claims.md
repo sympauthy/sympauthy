@@ -814,10 +814,13 @@ surface built for them rather than by decoding a token. Publication is the part 
 other reader — what the ACL permits shows up in the consent a person is asked for, and where a value
 goes shows up nowhere else.
 
-**`/userinfo` carries a claim it declares no property for.** `UserInfoResource` lists the properties
-the specification names, and a deployment's own claim is serialized beside them out of the claims
-naming `userinfo`. What it may carry is still what the person may read, consent alone, and the
-shipped `application` claim template leaves that false.
+**`/userinfo` declares no property for a claim, a standard one included.** Its schema names `sub`
+and `updated_at`, and every claim it carries is serialized beside them from `publishedMembers`: the
+type a claim travels as is the deployment's to declare, and a property fixed when the server is
+built states one a configuration can contradict, which a client generated from it fails to read —
+[the design FAQ](design-faq.md#what-form-does-a-claims-value-take-once-it-leaves-this-server) holds
+what lost. What it may carry is still what the person may read, consent alone, and the shipped
+`application` claim template leaves that false.
 
 **Nothing refuses a configuration that makes a large token.** What an audience publishes is what the
 token carries, and no ceiling is imposed on that — [the design
