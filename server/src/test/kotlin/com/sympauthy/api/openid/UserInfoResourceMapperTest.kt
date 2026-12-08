@@ -5,6 +5,7 @@ import com.sympauthy.business.claim.ClaimAcl
 import com.sympauthy.business.claim.ClaimAclExpression
 import com.sympauthy.business.claim.ClaimDataType
 import com.sympauthy.business.claim.ClaimDataType.EMAIL
+import com.sympauthy.business.claim.ClaimDataType.JSON
 import com.sympauthy.business.claim.ClaimDataType.NUMBER
 import com.sympauthy.business.claim.ClaimDataType.STRING
 import com.sympauthy.business.claim.ClaimGroup
@@ -161,6 +162,28 @@ class UserInfoResourceMapperTest {
 
         assertEquals("ada@example.com", resource.email)
         assertEquals(emptyMap<String, Any>(), resource.additionalClaims)
+    }
+
+    @Test
+    fun `toResource - Carry a standard claim declared under a string type whatever it holds`() = runTest {
+        stubGenerated()
+
+        val claim = claim(OpenIdConnectClaimId.BIRTHDATE, STRING)
+        val resource = mapper.toResource(userId, listOf(collected(claim, "10/12/1815")))
+
+        assertEquals("10/12/1815", resource.birthdate)
+    }
+
+    @Test
+    fun `toResource - Carry a standard claim its property cannot carry as the type it was declared`() = runTest {
+        stubGenerated()
+
+        val claim = claim(OpenIdConnectClaimId.EMAIL, JSON)
+        val document = mapOf("work" to "ada@example.com")
+        val resource = mapper.toResource(userId, listOf(collected(claim, document)))
+
+        assertNull(resource.email)
+        assertEquals(mapOf(OpenIdConnectClaimId.EMAIL to document), resource.additionalClaims)
     }
 
     @Test

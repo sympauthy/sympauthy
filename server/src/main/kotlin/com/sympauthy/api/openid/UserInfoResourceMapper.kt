@@ -6,15 +6,14 @@ import com.sympauthy.business.claim.CollectedClaim
 import com.sympauthy.business.claim.GeneratedClaimsManager
 import com.sympauthy.business.claim.OpenIdConnectClaimId
 import com.sympauthy.business.claim.StandardClaimGroup
+import com.sympauthy.business.claim.encodedValue
 import jakarta.inject.Singleton
-import java.time.LocalDate
 import java.util.*
 
 @Singleton
 class UserInfoResourceMapper(
     private val generatedClaimsManager: GeneratedClaimsManager
 ) {
-
 
     /**
      * The `/userinfo` answer for [userId], built from the [claims] a caller may read.
@@ -30,6 +29,11 @@ class UserInfoResourceMapper(
      * A `<claim>_verified` companion is answered beside the claim it answers for and is false where that
      * value is unverified, which is what the id token claims for the same account — a client reading one
      * endpoint and then the other is owed the same shape from both.
+     *
+     * A standard claim is read the way every place encodes it, as the type the deployment declared. One
+     * declared under a type its property cannot carry — a `number` `gender`, a `json` `email` — leaves the
+     * property empty and is published under the same name among the additional claims, rather than left out
+     * or read as a type it does not hold.
      */
     suspend fun toResource(
         userId: UUID,
@@ -41,38 +45,56 @@ class UserInfoResourceMapper(
         }
         val claimById = publishedClaims.associateBy { it.claim.id }
         val addressClaims = publishedClaims.filter { it.claim.group == StandardClaimGroup.ADDRESS }
+        val retypedClaims = mutableMapOf<String, Any>()
 
         return UserInfoResource(
             sub = generatedClaimsManager.computeSubject(userId),
-            name = claimById.stringOrNull(OpenIdConnectClaimId.NAME),
-            givenName = claimById.stringOrNull(OpenIdConnectClaimId.GIVEN_NAME),
-            familyName = claimById.stringOrNull(OpenIdConnectClaimId.FAMILY_NAME),
-            middleName = claimById.stringOrNull(OpenIdConnectClaimId.MIDDLE_NAME),
-            nickname = claimById.stringOrNull(OpenIdConnectClaimId.NICKNAME),
-            preferredUsername = claimById.stringOrNull(OpenIdConnectClaimId.PREFERRED_USERNAME),
-            profile = claimById.stringOrNull(OpenIdConnectClaimId.PROFILE),
-            picture = claimById.stringOrNull(OpenIdConnectClaimId.PICTURE),
-            website = claimById.stringOrNull(OpenIdConnectClaimId.WEBSITE),
-            email = claimById.stringOrNull(OpenIdConnectClaimId.EMAIL),
+            name = claimById.declaredOrNull(OpenIdConnectClaimId.NAME, retypedClaims),
+            givenName = claimById.declaredOrNull(OpenIdConnectClaimId.GIVEN_NAME, retypedClaims),
+            familyName = claimById.declaredOrNull(OpenIdConnectClaimId.FAMILY_NAME, retypedClaims),
+            middleName = claimById.declaredOrNull(OpenIdConnectClaimId.MIDDLE_NAME, retypedClaims),
+            nickname = claimById.declaredOrNull(OpenIdConnectClaimId.NICKNAME, retypedClaims),
+            preferredUsername = claimById.declaredOrNull(OpenIdConnectClaimId.PREFERRED_USERNAME, retypedClaims),
+            profile = claimById.declaredOrNull(OpenIdConnectClaimId.PROFILE, retypedClaims),
+            picture = claimById.declaredOrNull(OpenIdConnectClaimId.PICTURE, retypedClaims),
+            website = claimById.declaredOrNull(OpenIdConnectClaimId.WEBSITE, retypedClaims),
+            email = claimById.declaredOrNull(OpenIdConnectClaimId.EMAIL, retypedClaims),
             emailVerified = claimById[OpenIdConnectClaimId.EMAIL]?.let { it.verified ?: false },
-            gender = claimById.stringOrNull(OpenIdConnectClaimId.GENDER),
-            birthdate = claimById.stringOrNull(OpenIdConnectClaimId.BIRTHDATE)?.let(LocalDate::parse),
-            zoneinfo = claimById.stringOrNull(OpenIdConnectClaimId.ZONEINFO),
-            locale = claimById.stringOrNull(OpenIdConnectClaimId.LOCALE),
-            phoneNumber = claimById.stringOrNull(OpenIdConnectClaimId.PHONE_NUMBER),
+            gender = claimById.declaredOrNull(OpenIdConnectClaimId.GENDER, retypedClaims),
+            birthdate = claimById.declaredOrNull(OpenIdConnectClaimId.BIRTHDATE, retypedClaims),
+            zoneinfo = claimById.declaredOrNull(OpenIdConnectClaimId.ZONEINFO, retypedClaims),
+            locale = claimById.declaredOrNull(OpenIdConnectClaimId.LOCALE, retypedClaims),
+            phoneNumber = claimById.declaredOrNull(OpenIdConnectClaimId.PHONE_NUMBER, retypedClaims),
             phoneNumberVerified = claimById[OpenIdConnectClaimId.PHONE_NUMBER]?.let { it.verified ?: false },
             address = toAddressResource(addressClaims),
             updatedAt = generatedClaimsManager.computeUpdatedAt(userId),
-            additionalClaims = toAdditionalClaims(publishedClaims)
+            // Last, so every standard claim the properties above turned away is in it.
+            additionalClaims = toAdditionalClaims(publishedClaims) + retypedClaims
         )
+    }
+
+    /**
+     * The value of the standard claim [claimId] as its declared property carries it, or null where it is
+     * not published or holds no value — and where it is declared under a type the property cannot carry,
+     * in which case its value is put in [retypedClaims] under [claimId] instead.
+     */
+    private inline fun <reified T : Any> Map<String, CollectedClaim>.declaredOrNull(
+        claimId: String,
+        retypedClaims: MutableMap<String, Any>
+    ): T? {
+        val value = this[claimId]?.encodedValue ?: return null
+        if (value is T) return value
+        retypedClaims[claimId] = value
+        return null
     }
 
     /**
      * The [claims] this resource declares no property for, as the JSON properties they are published as.
      *
      * Every claim of the specification has a declared property of its own, so what is left is a deployment's
-     * own — and one carrying a `<claim>_verified` companion publishes it beside the value it answers for,
-     * the way the declared properties above do. A claim whose value was deleted publishes neither.
+     * own, as the type it declared — and one carrying a `<claim>_verified` companion publishes it beside the
+     * value it answers for, the way the declared properties above do. A claim whose value was deleted
+     * publishes neither.
      *
      * A name [UserInfoResource] declares itself is left out rather than written twice, however a claim or a
      * companion comes to carry one. The declared property is the one the contract promises, and the
@@ -81,7 +103,7 @@ class UserInfoResourceMapper(
     private fun toAdditionalClaims(claims: List<CollectedClaim>): Map<String, Any> {
         val additionalClaims = mutableMapOf<String, Any>()
         claims.forEach { collectedClaim ->
-            val value = collectedClaim.value ?: return@forEach
+            val value = collectedClaim.encodedValue ?: return@forEach
             additionalClaims.putUndeclared(collectedClaim.claim.id, value)
             collectedClaim.claim.verifiedId?.let {
                 additionalClaims.putUndeclared(it, collectedClaim.verified ?: false)
@@ -130,9 +152,5 @@ class UserInfoResourceMapper(
             postalCode = postalCode,
             country = country
         )
-    }
-
-    private fun Map<String, CollectedClaim>.stringOrNull(claimId: String): String? {
-        return this[claimId]?.value as? String
     }
 }

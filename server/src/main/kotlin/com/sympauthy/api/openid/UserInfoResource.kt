@@ -25,7 +25,6 @@ import com.sympauthy.business.claim.OpenIdConnectClaimId.WEBSITE
 import com.sympauthy.business.claim.OpenIdConnectClaimId.ZONEINFO
 import io.micronaut.serde.annotation.Serdeable
 import io.swagger.v3.oas.annotations.media.Schema
-import java.time.LocalDate
 
 /**
  * What the published specification says about when a claim of the userinfo response is left out, on every
@@ -37,7 +36,8 @@ internal const val USERINFO_CLAIM_ABSENT_DESCRIPTION = " Absent when the user ho
 @Schema(
     description = "Claims of the end-user the access token was issued for, OpenID Connect Core 1.0 §5.1. " +
         "Beside the properties declared here, the response carries the claims the configuration defines " +
-        "beyond these, each under its identifier.",
+        "beyond these, each under its identifier. A claim declared here that the configuration declares " +
+        "under another type is carried as that type.",
     additionalProperties = Schema.AdditionalPropertiesValue.TRUE
 )
 @Serdeable
@@ -110,10 +110,11 @@ data class UserInfoResource(
     @get:JsonProperty(GENDER)
     val gender: String?,
     @get:Schema(
-        description = "Birthday of the end-user, as an ISO 8601 date." + USERINFO_CLAIM_ABSENT_DESCRIPTION
+        description = "Birthday of the end-user, as an ISO 8601 date." + USERINFO_CLAIM_ABSENT_DESCRIPTION,
+        format = "date"
     )
     @get:JsonProperty(BIRTHDATE)
-    val birthdate: LocalDate?,
+    val birthdate: String?,
     @get:Schema(
         description = "Time zone of the end-user, from the IANA time zone database, for example " +
             "`Europe/Paris`." + USERINFO_CLAIM_ABSENT_DESCRIPTION

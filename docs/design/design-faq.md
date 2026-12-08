@@ -1750,15 +1750,6 @@ rule so much as the specification answering first: every member of the `address`
 under OpenID Connect Core §5.1.1, so a component is rendered rather than published as its own type —
 and rendered rather than dropped, which is what a `postal_code` configured as a number used to be.
 
-**`/userinfo` is not held to this for a standard claim yet, and that is a limitation rather than a
-decision.** `UserInfoResource` declares each standard claim as a fixed property whose scalar fields
-are `String?`, so `UserInfoResourceMapper` reads each one with `value as? String` and a standard
-claim a deployment retyped — `gender` as a `number`, say — is published in the id token and silently
-absent there. A deployment's own claims are published beside those properties as the value they
-hold, so they are held to it already; what a retyped standard claim would need is a declared
-property able to carry the claim's own type. The address and the two `_verified` companions are held
-to it, because those it could express.
-
 ### Where does a deployment keep a document about a person this server does not model?
 
 **Decision:** In a claim of type `json`, holding a JSON object and no other JSON value, written
