@@ -97,6 +97,23 @@ would request, so a scope representing authority — administrating, say — is 
 evaluated against the user and the client, never by the request. Making it a different type means
 the code path that grants it and the code path that reads a request cannot be confused.
 
+**`openid` and `offline_access` are the grantable scopes a request does ask for.** Each is one a
+specification has a client send to say what it wants back — an identity, a refresh token — so
+neither represents authority a rule could weigh: the request asks, the client's `allowed-scopes`
+decides whether it may, and `BuiltInGrantableScope` marks them granted on that alone. No scope
+granting rule decides either, and the authorization webhook is told of neither. `offline_access` is
+granted for no other reason than the request: a user granting rule naming it is refused at startup,
+and the webhook cannot grant it to a request that did not name it. Every deployment serves both, and
+none may declare either.
+
+**`offline_access` is dropped, not refused, where no refresh token can be issued.** Where the
+deployment issues none or the client is not allowed the `refresh_token` grant, the scope is left
+out of the scopes granted as a scope a rule declines is, and the rest of the request is served as it
+would have been; OpenID Connect Core §11 has a server ignore an `offline_access` it cannot honour,
+and the `scope` a client is answered with tells it what it got. A client not allowed the
+`refresh_token` grant that names `offline_access` in its own lists is a contradiction refused at
+startup instead.
+
 **A client scope never reaches a user's token.** The two live in different grants: client
 credentials produce a client authentication, an authorization code produces a user one, and a scope
 of the wrong kind in either is a token authorizing something nobody consented to.
@@ -288,6 +305,13 @@ client was allowed, and every token of an authorization stands under it however 
 refreshed: a revocation reaches the grant rather than one token, and a lifetime set on the grant
 ends every token under it. What a grant records, how a revocation and a lifetime reach it and what
 collects it are [the grants](grants.md).
+
+**A refresh token is issued only for a grant carrying `offline_access`**, at the authorization-code
+exchange, and only where the deployment issues refresh tokens and the client is allowed the
+`refresh_token` grant. It is the longest-lived credential this server hands out, and a client that
+never asked to act while the person is away is not left holding one. [The design
+FAQ](design-faq.md#is-a-grant-that-did-not-ask-for-offline_access-owed-a-refresh-token) argues the
+alternatives.
 
 **A revoked grant stops every token under it at once**, because revocation is a row rather than a
 shorter expiry. This is the deliberate cost of not being purely stateless: every request presenting
@@ -608,6 +632,12 @@ access token, and on a `GET` it travels as a query parameter rather than under a
 scheme, so neither [challenge](#a-refused-token-is-challenged) applies to it. RFC 9110 §15.5.2 asks
 one of every `401` all the same. Answering it is the flow's decision — a `State` challenge naming the
 scheme a `POST` already presents it under, or a status other than `401` — and it has not been taken.
+
+**It does not ask the person's consent to offline access.** OpenID Connect Core §11 has a server
+obtain it for `offline_access` unless other conditions permit offline access; here the deployment
+allowing a client to refresh and to ask for the scope is that condition, since every consent is
+given automatically. What the person is asked about offline access is the consent step's to decide
+once there is a page to ask on.
 
 **It does not change the identifier an account signs in with.** An account takes its identifier
 claims at sign-up and keeps them. No surface writes one afterwards — not the client claim endpoint

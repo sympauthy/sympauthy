@@ -30,11 +30,14 @@ class PublicClientRevokesItsRefreshTokenIT : AbstractSympauthyIT() {
         val refreshAllowed = mapOf(
             "auth" to mapOf("token" to mapOf("refresh-enabled" to true)),
             "clients" to mapOf(
-                clientId to mapOf("allowed-grant-types" to listOf("authorization_code", "refresh_token")),
+                clientId to mapOf(
+                    "allowed-grant-types" to listOf("authorization_code", "refresh_token"),
+                    "allowed-scopes" to REFRESHABLE_SCOPES,
+                ),
             ),
         )
 
-        withContainer(database, refreshAllowed) { sympauthy, registry ->
+        withContainer(database, refreshAllowed, scopes = REFRESHABLE_SCOPES) { sympauthy, registry ->
             val tokens = signUpAndExchange(sympauthy, registry)
             val issued = checkNotNull(tokens.refreshToken) { "the refresh grant should yield a refresh token" }
 

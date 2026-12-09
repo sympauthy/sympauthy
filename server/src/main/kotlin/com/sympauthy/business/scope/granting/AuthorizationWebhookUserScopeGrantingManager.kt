@@ -6,6 +6,7 @@ import com.sympauthy.business.client.ClientManager
 import com.sympauthy.business.flow.InteractiveFlowSession
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.type.oauth2authorize.OAuth2AuthorizeInteractiveFlowTypeManager
+import com.sympauthy.business.scope.BuiltInGrantableScopeId
 import com.sympauthy.business.scope.EnabledScope
 import com.sympauthy.business.scope.GrantableUserScope
 import com.sympauthy.business.scope.ScopeManager
@@ -55,7 +56,8 @@ class AuthorizationWebhookUserScopeGrantingManager(
      * If no webhook is configured on the client, returns an empty result so scopes flow to the next method.
      *
      * The webhook may grant additional grantable scopes beyond those requested, as long as they are within
-     * the client's `allowed-scopes` configuration.
+     * the client's `allowed-scopes` configuration, except `offline_access`, which is granted on the request
+     * alone.
      */
     suspend fun applyAuthorizationWebhookScopeGranting(
         session: InteractiveFlowSession,
@@ -105,7 +107,10 @@ class AuthorizationWebhookUserScopeGrantingManager(
                     .filter { (scopeId, decision) -> decision == GRANT && scopeId !in requestedScopeIds }
                     .forEach { (scopeId, _) ->
                         val scope = scopeManager.find(scopeId)
-                        if (scope is GrantableUserScope && (allowedScopeIds == null || scopeId in allowedScopeIds)) {
+                        if (scope is GrantableUserScope &&
+                            scopeId != BuiltInGrantableScopeId.OFFLINE_ACCESS &&
+                            (allowedScopeIds == null || scopeId in allowedScopeIds)
+                        ) {
                             granted.add(scope)
                         }
                     }

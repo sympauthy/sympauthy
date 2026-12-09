@@ -1,6 +1,7 @@
 package com.sympauthy.business.token
 
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.client.Client
 import com.sympauthy.business.client.GrantType
 import com.sympauthy.business.grant.Grant
 import com.sympauthy.business.jwt.JwtManager
@@ -25,6 +26,17 @@ class RefreshTokenGenerator(
     @Inject private val authConfig: AuthConfig,
     @Inject private val customSpanTracer: CustomSpanTracer
 ) {
+
+    /**
+     * Return true if [client] can be issued a refresh token at all: the [authConfig] issues them, and the
+     * [client] is allowed the [GrantType.REFRESH_TOKEN] grant type.
+     *
+     * An authorization is issued one only where this holds and it was granted `offline_access`, which is
+     * dropped from the scopes granted where this does not hold; see `docs/design/security.md`.
+     */
+    fun canIssueRefreshToken(client: Client): Boolean {
+        return authConfig.orThrow().token.refreshEnabled && client.supportsGrantType(GrantType.REFRESH_TOKEN)
+    }
 
     /**
      * Generate a new refresh token under the [grant], recorded as issued by [grantType] — the grant type that

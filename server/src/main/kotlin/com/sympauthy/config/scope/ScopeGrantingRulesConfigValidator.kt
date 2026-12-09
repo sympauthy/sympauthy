@@ -1,5 +1,6 @@
 package com.sympauthy.config.scope
 
+import com.sympauthy.business.scope.BuiltInGrantableScopeId
 import com.sympauthy.business.scope.ClientScope
 import com.sympauthy.business.scope.ConsentableUserScope
 import com.sympauthy.business.scope.EnabledScope
@@ -109,7 +110,14 @@ class ScopeGrantingRulesConfigValidator {
                 configExceptionOf("$key[$index]", "config.rule.scope.client_scope_not_allowed", "scope" to scope.scope)
             )
 
-            is GrantableUserScope -> {} // Valid
+            // Granted on the request alone, so no rule could ever decide it.
+            is GrantableUserScope -> if (scope.scope == BuiltInGrantableScopeId.OFFLINE_ACCESS) {
+                ctx.addError(
+                    configExceptionOf(
+                        "$key[$index]", "config.rule.scope.offline_access_not_allowed", "scope" to scope.scope
+                    )
+                )
+            }
         }
     }
 

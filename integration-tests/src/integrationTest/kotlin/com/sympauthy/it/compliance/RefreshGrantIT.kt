@@ -31,7 +31,7 @@ class RefreshGrantIT : AbstractSympauthyIT() {
         val refreshEnabled = mapOf("auth" to mapOf("token" to mapOf("refresh-enabled" to true)))
         val confidentialClient = Client.confidentialClient(clientId, CLIENT_SECRET)
 
-        withContainer(database, refreshEnabled, confidentialClient) { sympauthy, registry ->
+        withContainer(database, refreshEnabled, confidentialClient, REFRESHABLE_SCOPES) { sympauthy, registry ->
             val tokens = signUpAndExchange(sympauthy, registry)
             val idToken = requireIdToken(tokens.idToken)
             val refreshToken = checkNotNull(tokens.refreshToken) { "refresh-enabled should yield a refresh token" }

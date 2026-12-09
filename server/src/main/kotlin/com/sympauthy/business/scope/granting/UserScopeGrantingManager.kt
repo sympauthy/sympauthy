@@ -1,13 +1,16 @@
 package com.sympauthy.business.scope.granting
 
 import com.sympauthy.business.claim.CollectedClaim
+import com.sympauthy.business.client.ClientManager
 import com.sympauthy.business.flow.InteractiveFlowSession
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.scope.BuiltInGrantableScope
+import com.sympauthy.business.scope.BuiltInGrantableScopeId
 import com.sympauthy.business.scope.EnabledScope
 import com.sympauthy.business.scope.GrantableUserScope
 import com.sympauthy.business.scope.ScopeManager
+import com.sympauthy.business.token.RefreshTokenGenerator
 import com.sympauthy.config.features.FeaturesConfig
 import com.sympauthy.config.features.orThrow
 import jakarta.inject.Inject
@@ -30,6 +33,8 @@ import jakarta.inject.Singleton
 @Singleton
 class UserScopeGrantingManager(
     @Inject private val scopeManager: ScopeManager,
+    @Inject private val clientManager: ClientManager,
+    @Inject private val refreshTokenGenerator: RefreshTokenGenerator,
     @Inject private val authorizationWebhookScopeGrantingManager: AuthorizationWebhookUserScopeGrantingManager,
     @Inject private val scopeGrantingRuleManager: ScopeGrantingRuleManager,
     @Inject private val featuresConfig: FeaturesConfig
@@ -40,7 +45,8 @@ class UserScopeGrantingManager(
      * granting methods. Consentable and client scopes are excluded from this pipeline.
      *
      * Built-in grantable scopes marked as [BuiltInGrantableScope.autoGranted] (e.g. `openid`) are automatically
-     * granted when requested, without going through the granting rules.
+     * granted when requested, without going through the granting rules. `offline_access` is declined instead
+     * where the client cannot be issued a refresh token, as [RefreshTokenGenerator.canIssueRefreshToken] says.
      *
      * Some methods may require access to the claims collected by the authorization flow during the authorization
      * process, it should be provided in the [audienceClaims] parameter. They are the claims of the audience
@@ -65,14 +71,18 @@ class UserScopeGrantingManager(
             .filter { it.autoGranted }
             .map { it.scope }
             .toSet()
-        val (autoGranted, needsRules) = requestedGrantableScopes.partition { it.scope in autoGrantedScopeIds }
+        val (autoGrantable, needsRules) = requestedGrantableScopes.partition { it.scope in autoGrantedScopeIds }
+        val (autoGranted, autoDeclined) = autoGrantable.partition {
+            it.scope != BuiltInGrantableScopeId.OFFLINE_ACCESS ||
+                    refreshTokenGenerator.canIssueRefreshToken(clientManager.findClientById(oauth2.clientId))
+        }
 
         val results = mutableListOf<ScopeGrantingMethodResult>()
-        if (autoGranted.isNotEmpty()) {
+        if (autoGrantable.isNotEmpty()) {
             results.add(
                 ScopeGrantingMethodResult(
                     grantedScopes = autoGranted,
-                    declinedScopes = emptyList()
+                    declinedScopes = autoDeclined
                 )
             )
         }

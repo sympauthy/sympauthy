@@ -6,6 +6,7 @@ import com.sympauthy.business.client.Client
 import com.sympauthy.business.client.GrantType
 import com.sympauthy.business.flow.AuthorizationFlow
 import com.sympauthy.business.receiver.Receiver
+import com.sympauthy.business.scope.BuiltInGrantableScopeId
 import com.sympauthy.business.scope.EnabledScope
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.client.ClientConfigurationProperties.Companion.CLIENTS_KEY
@@ -150,6 +151,10 @@ class ClientsConfigValidator(
         if (subCtx.errors.size == errorsBeforeScopes) {
             validateDefaultScopesAreAllowed(subCtx, configKeyPrefix, parsed, allowedScopes, defaultScopes)
         }
+        if (allowedGrantTypes != null && GrantType.REFRESH_TOKEN !in allowedGrantTypes) {
+            refuseOfflineAccess(subCtx, configKeyPrefix, parsed, "allowed-scopes", parsed.allowedScopes, allowedScopes)
+            refuseOfflineAccess(subCtx, configKeyPrefix, parsed, "default-scopes", parsed.defaultScopes, defaultScopes)
+        }
 
         // A client's own list replaces its template's whole, and an empty one references none.
         val receivers = if (parsed.receivers != null) {
@@ -273,6 +278,45 @@ class ClientsConfigValidator(
                     "defaultScopesKey" to defaultScopesKey,
                     "allowedScopesKey" to allowedScopesKey,
                     "allowedScopes" to allowed
+                )
+            )
+        }
+    }
+
+    /**
+     * Refuse the client, not allowed the refresh token grant, when its list of [name] names `offline_access`: it
+     * could never be issued the refresh token the scope asks for.
+     *
+     * [ownScopes] is the list the client wrote, null where it inherits [resolvedScopes] from its template. The error
+     * is against the client either way, naming the key the list was written at, for the reason
+     * [validateDefaultScopesAreAllowed] gives: a template's lists are not held to the template's own grant types,
+     * since a client built from it may name its own.
+     */
+    private fun refuseOfflineAccess(
+        ctx: ConfigParsingContext,
+        configKeyPrefix: String,
+        parsed: ParsedClient,
+        name: String,
+        ownScopes: List<String>?,
+        resolvedScopes: Collection<EnabledScope>?
+    ) {
+        val scopesKey = scopesKey(configKeyPrefix, parsed, name, inherited = ownScopes == null)
+        val keys = if (ownScopes != null) {
+            ownScopes.withIndex()
+                .filter { it.value == BuiltInGrantableScopeId.OFFLINE_ACCESS }
+                .map { "$configKeyPrefix.$name[${it.index}]" }
+        } else if (resolvedScopes?.any { it.scope == BuiltInGrantableScopeId.OFFLINE_ACCESS } == true) {
+            listOf("$configKeyPrefix.$name")
+        } else {
+            emptyList()
+        }
+        keys.forEach { key ->
+            ctx.addError(
+                configExceptionOf(
+                    key,
+                    "config.client.scope.offline_access_requires_refresh_token",
+                    "scope" to BuiltInGrantableScopeId.OFFLINE_ACCESS,
+                    "scopesKey" to scopesKey
                 )
             )
         }

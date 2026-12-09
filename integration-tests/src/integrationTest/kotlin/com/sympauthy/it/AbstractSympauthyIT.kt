@@ -112,7 +112,9 @@ abstract class AbstractSympauthyIT {
      * Password auth with an email identifier, plus the client the tests own — wired to the mock
      * frontend's callback and flow id. The client is public or confidential according to
      * [InteractiveFlowRegistry.client]; a confidential client also carries its secret and the
-     * `refresh_token` grant. Only the `flows.<id>` definition is contributed by `withFlows`.
+     * `refresh_token` grant, and is allowed `offline_access` beside `openid`, which a scenario asks for
+     * through [REFRESHABLE_SCOPES] to be issued a refresh token. Only the `flows.<id>` definition is
+     * contributed by `withFlows`.
      */
     protected fun config(registry: InteractiveFlowRegistry): Map<String, Any> {
         val clientConfig = if (registry.client().isPublic) {
@@ -123,7 +125,7 @@ abstract class AbstractSympauthyIT {
                 "secret" to registry.clientSecret(),
                 "authorizationFlow" to registry.flowId(),
                 "allowed-grant-types" to listOf("authorization_code", "refresh_token"),
-                "allowed-scopes" to listOf("openid"),
+                "allowed-scopes" to REFRESHABLE_SCOPES,
                 "default-scopes" to listOf("openid"),
                 "allowed-redirect-uris" to listOf(registry.redirectUri()),
             )
@@ -974,6 +976,12 @@ abstract class AbstractSympauthyIT {
 
         /** The `state` [authorizeUrl] sends, which the server echoes back on the redirect it ends at. */
         const val CLIENT_STATE = "integration-test-state"
+
+        /**
+         * The scopes a scenario asks for to be issued a refresh token beside its id token, OpenID Connect Core
+         * §11.
+         */
+        val REFRESHABLE_SCOPES: List<String> = listOf("openid", "offline_access")
 
         /**
          * A deployment whose configuration is otherwise whole, so that `/health` says what the server's dependencies

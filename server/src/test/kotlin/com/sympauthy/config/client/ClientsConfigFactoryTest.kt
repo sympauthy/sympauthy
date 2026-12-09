@@ -7,10 +7,12 @@ import com.sympauthy.business.flow.AuthorizationFlow
 import com.sympauthy.business.flow.InteractiveFlow
 import com.sympauthy.business.receiver.Callback
 import com.sympauthy.business.receiver.Receiver
+import com.sympauthy.business.scope.BuiltInGrantableScopeId
 import com.sympauthy.business.scope.ClientScope
 import com.sympauthy.business.scope.ConsentableUserScope
 import com.sympauthy.business.scope.DisabledScope
 import com.sympauthy.business.scope.EnabledScope
+import com.sympauthy.business.scope.GrantableUserScope
 import com.sympauthy.business.scope.Scope
 import com.sympauthy.business.scope.ScopeType
 import com.sympauthy.config.ConfigParser
@@ -636,6 +638,94 @@ class ClientsConfigFactoryTest {
         val client = (result as EnabledClientsConfig).clients.first()
         assertNull(client.allowedScopes)
         assertEquals(listOf("my-scope"), client.defaultScopes?.map { it.scope })
+    }
+
+    @Test
+    fun `provideClients - Client allowed the refresh_token grant may name offline_access`() = runTest {
+        val offlineAccess = GrantableUserScope(BuiltInGrantableScopeId.OFFLINE_ACCESS, publishedIn = emptySet())
+        val factory = factoryServing(
+            listOf(offlineAccess),
+            clientTemplate(
+                id = "default",
+                allowedGrantTypes = setOf(GrantType.AUTHORIZATION_CODE, GrantType.REFRESH_TOKEN),
+                allowedRedirectUris = listOf("https://example.com/callback")
+            )
+        )
+        val clients = listOf(
+            clientProperties(
+                id = "my-app",
+                secret = "secret",
+                allowedScopes = listOf(BuiltInGrantableScopeId.OFFLINE_ACCESS),
+                defaultScopes = listOf(BuiltInGrantableScopeId.OFFLINE_ACCESS)
+            )
+        )
+
+        val result = factory.provideClients(clients).first()
+
+        assertInstanceOf(EnabledClientsConfig::class.java, result)
+    }
+
+    @Test
+    fun `provideClients - Client not allowed the refresh_token grant may not name offline_access`() = runTest {
+        val offlineAccess = GrantableUserScope(BuiltInGrantableScopeId.OFFLINE_ACCESS, publishedIn = emptySet())
+        val factory = factoryServing(
+            listOf(ConsentableUserScope("my-scope"), offlineAccess),
+            clientTemplate(
+                id = "default",
+                allowedGrantTypes = setOf(GrantType.AUTHORIZATION_CODE),
+                allowedRedirectUris = listOf("https://example.com/callback")
+            )
+        )
+        val clients = listOf(
+            clientProperties(
+                id = "my-app",
+                secret = "secret",
+                allowedScopes = listOf("my-scope", BuiltInGrantableScopeId.OFFLINE_ACCESS),
+                defaultScopes = listOf(BuiltInGrantableScopeId.OFFLINE_ACCESS)
+            )
+        )
+
+        val result = factory.provideClients(clients).first()
+
+        val errors = assertInstanceOf(DisabledClientsConfig::class.java, result).configurationErrors!!
+            .filterIsInstance<ConfigurationException>()
+        assertEquals(
+            listOf(
+                "clients.my-app.allowed-scopes[1]" to "clients.my-app.allowed-scopes",
+                "clients.my-app.default-scopes[0]" to "clients.my-app.default-scopes"
+            ),
+            errors.map { it.key to it.values["scopesKey"] }
+        )
+        errors.forEach {
+            assertEquals("config.client.scope.offline_access_requires_refresh_token", it.messageId)
+        }
+    }
+
+    @Test
+    fun `provideClients - Client not allowed the refresh_token grant may not inherit offline_access`() = runTest {
+        val offlineAccess = GrantableUserScope(BuiltInGrantableScopeId.OFFLINE_ACCESS, publishedIn = emptySet())
+        val factory = factoryServing(
+            listOf(offlineAccess),
+            clientTemplate(
+                id = "default",
+                allowedGrantTypes = setOf(GrantType.AUTHORIZATION_CODE, GrantType.REFRESH_TOKEN),
+                allowedRedirectUris = listOf("https://example.com/callback"),
+                defaultScopes = listOf(offlineAccess)
+            )
+        )
+        val clients = listOf(
+            clientProperties(id = "my-app", secret = "secret", allowedGrantTypes = listOf("authorization_code"))
+        )
+        coEvery { fieldParser.parseGrantTypes(any(), any(), any()) } returns setOf(GrantType.AUTHORIZATION_CODE)
+
+        val result = factory.provideClients(clients).first()
+
+        val error = assertInstanceOf(DisabledClientsConfig::class.java, result).configurationErrors!!
+            .filterIsInstance<ConfigurationException>()
+            .single()
+        assertEquals("config.client.scope.offline_access_requires_refresh_token", error.messageId)
+        assertEquals("clients.my-app.default-scopes", error.key)
+        assertEquals("templates.clients.default.default-scopes", error.values["scopesKey"])
     }
 
     @Test
