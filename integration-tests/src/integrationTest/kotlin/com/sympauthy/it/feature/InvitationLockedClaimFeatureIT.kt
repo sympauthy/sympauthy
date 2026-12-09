@@ -71,7 +71,10 @@ class InvitationLockedClaimFeatureIT : AbstractSympauthyIT() {
             val stored = withApiClient(sympauthy, token = tokens.accessToken) { ctx ->
                 ctx.getBean(OpenidApi::class.java).getUserInfo().block()
             }
-            assertEquals(INVITED, stored?.email, "the account should hold the address as the invitation spells it")
+            assertEquals(
+                INVITED, stored?.get("email"),
+                "the account should hold the address as the invitation spells it",
+            )
         }
     }
 

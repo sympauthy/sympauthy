@@ -1705,8 +1705,10 @@ chosen per claim for exactly that.
 
 **Decision:** The type the deployment declared. `ClaimDataType.typeClass` is the type a validated
 value is held in, the type a stored one is read back as, and the JSON type a published one takes,
-and the id token switches on `Claim.dataType` exhaustively rather than on the type the value is
-carrying. A `boolean` claim is therefore the JSON `true`, not the string `"true"` it used to be.
+and every place publishes through the one `publishedMembers` rather than switching on the type the
+value is carrying. A `boolean` claim is therefore the JSON `true`, not the string `"true"` it used
+to be, and `/userinfo` types no claim in its schema, since no type fixed at build time holds for
+every declaration.
 
 A claim's `<claim>_verified` companion goes with that: it is claimed only beside a value, where it
 used to be claimed whether or not one was published. `foo_verified: true` with no `foo` is this
@@ -1720,6 +1722,10 @@ reading an assertion about nothing.
   of a `boolean` claim left as every deployment already reads it.
 - **The declared type, exhaustively** — one `when` per publisher over `ClaimDataType`, with no
   `else`.
+- **For `/userinfo`, a typed property per standard claim** — the types OpenID Connect Core §5.1
+  gives them, kept in the published schema.
+- **For `/userinfo`, refusing a type that contradicts §5.1** — a standard claim declarable only
+  under the JSON type the specification gives it.
 
 **Rationale:**
 
@@ -1750,14 +1756,33 @@ rule so much as the specification answering first: every member of the `address`
 under OpenID Connect Core §5.1.1, so a component is rendered rather than published as its own type —
 and rendered rather than dropped, which is what a `postal_code` configured as a number used to be.
 
-**`/userinfo` is not held to this for a standard claim yet, and that is a limitation rather than a
-decision.** `UserInfoResource` declares each standard claim as a fixed property whose scalar fields
-are `String?`, so `UserInfoResourceMapper` reads each one with `value as? String` and a standard
-claim a deployment retyped — `gender` as a `number`, say — is published in the id token and silently
-absent there. A deployment's own claims are published beside those properties as the value they
-hold, so they are held to it already; what a retyped standard claim would need is a declared
-property able to carry the claim's own type. The address and the two `_verified` companions are held
-to it, because those it could express.
+`/userinfo` is held to it by typing no claim in its schema. A property per standard claim, typed as
+§5.1 types it, publishes a schema the configuration contradicts the moment a deployment declares
+`gender` as a `number` or `birthdate` as a `string`: the response carries what a generated client
+cannot bind, and that client loses the whole response rather than one member. Refusing such a
+declaration would keep the schema true, but takes back the type a deployment may declare on any
+claim.
+
+### Where is a clash between two members' names settled?
+
+**Decision:** At startup. A `verified-id` naming a claim, another claim's companion or `address`,
+and a claim named `address` or `formatted`, are refused by `ClaimsConfigValidator`.
+
+**Options considered:**
+
+- **Nowhere** — `publishedMembers` writes the later member over the earlier.
+- **In each place** — every place leaves out a member named after one it carries itself, as
+  `/userinfo` did for the names its resource declared.
+- **At startup** — the configuration naming two members alike is refused.
+
+**Rationale:**
+
+Nowhere leaves the answer to the order the rows were read in, which differs between databases: a
+`work_email` whose companion is also named `email_verified` can have a place claim the person's
+unverified `email` verified. Settling it in each place answers it once per place, and the id token,
+the access token and introspection did not; one place filtering and the others not is two answers to
+one account. Two members under one name are a configuration that says two things where one can be
+meant, which is what a startup refusal is for, and it reaches every place at once.
 
 ### Where does a deployment keep a document about a person this server does not model?
 

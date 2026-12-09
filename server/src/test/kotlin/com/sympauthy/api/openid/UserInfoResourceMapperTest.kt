@@ -22,7 +22,6 @@ import io.mockk.impl.annotations.MockK
 import io.mockk.junit5.MockKExtension
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import java.time.LocalDateTime
@@ -49,7 +48,7 @@ class UserInfoResourceMapperTest {
 
         val resource = mapper.toResource(userId, listOf(collected(emailClaim, "ada@example.com", true)))
 
-        assertEquals(true, resource.emailVerified)
+        assertEquals(true, resource.claims[OpenIdConnectClaimId.EMAIL_VERIFIED])
     }
 
     @Test
@@ -59,7 +58,7 @@ class UserInfoResourceMapperTest {
 
         val resource = mapper.toResource(userId, listOf(collected(emailClaim, "ada@example.com", null)))
 
-        assertEquals(false, resource.emailVerified)
+        assertEquals(false, resource.claims[OpenIdConnectClaimId.EMAIL_VERIFIED])
     }
 
     @Test
@@ -68,7 +67,16 @@ class UserInfoResourceMapperTest {
 
         val resource = mapper.toResource(userId, emptyList())
 
-        assertNull(resource.emailVerified)
+        assertEquals(emptyMap<String, Any>(), resource.claims)
+    }
+
+    @Test
+    fun `toResource - Carry neither a standard claim whose value was cleared nor its companion`() = runTest {
+        stubGenerated()
+
+        val resource = mapper.toResource(userId, listOf(collected(emailClaim, null, true)))
+
+        assertEquals(emptyMap<String, Any>(), resource.claims)
     }
 
     @Test
@@ -77,7 +85,7 @@ class UserInfoResourceMapperTest {
 
         val resource = mapper.toResource(userId, listOf(collected(published("loyalty_tier"), "gold")))
 
-        assertEquals(mapOf("loyalty_tier" to "gold"), resource.additionalClaims)
+        assertEquals(mapOf("loyalty_tier" to "gold"), resource.claims)
     }
 
     @Test
@@ -86,7 +94,7 @@ class UserInfoResourceMapperTest {
 
         val resource = mapper.toResource(userId, listOf(collected(publishedElsewhere("loyalty_tier"), "gold")))
 
-        assertEquals(emptyMap<String, Any>(), resource.additionalClaims)
+        assertEquals(emptyMap<String, Any>(), resource.claims)
     }
 
     @Test
@@ -99,7 +107,7 @@ class UserInfoResourceMapperTest {
             requesting("loyalty_tier")
         )
 
-        assertEquals(mapOf("loyalty_tier" to "gold"), resource.additionalClaims)
+        assertEquals(mapOf("loyalty_tier" to "gold"), resource.claims)
     }
 
     @Test
@@ -108,7 +116,7 @@ class UserInfoResourceMapperTest {
 
         val resource = mapper.toResource(userId, listOf(collected(publishedHereOnRequest("loyalty_tier"), "gold")))
 
-        assertEquals(emptyMap<String, Any>(), resource.additionalClaims)
+        assertEquals(emptyMap<String, Any>(), resource.claims)
     }
 
     @Test
@@ -121,7 +129,7 @@ class UserInfoResourceMapperTest {
             requesting("loyalty_tier")
         )
 
-        assertEquals(emptyMap<String, Any>(), resource.additionalClaims)
+        assertEquals(emptyMap<String, Any>(), resource.claims)
     }
 
     @Test
@@ -139,7 +147,7 @@ class UserInfoResourceMapperTest {
             requesting(OpenIdConnectClaimId.EMAIL)
         )
 
-        assertEquals("ada@example.com", resource.email)
+        assertEquals(mapOf(OpenIdConnectClaimId.EMAIL to "ada@example.com"), resource.claims)
     }
 
     @Test
@@ -149,18 +157,26 @@ class UserInfoResourceMapperTest {
         val claim = claim(OpenIdConnectClaimId.EMAIL, EMAIL, publishedIn = setOf(ClaimPublicationPlace.ID_TOKEN))
         val resource = mapper.toResource(userId, listOf(collected(claim, "ada@example.com")))
 
-        assertNull(resource.email)
-        assertEquals(emptyMap<String, Any>(), resource.additionalClaims)
+        assertEquals(emptyMap<String, Any>(), resource.claims)
     }
 
     @Test
-    fun `toResource - Carry a standard claim under its declared property rather than beside it`() = runTest {
+    fun `toResource - Carry a standard claim declared as a string whatever it holds`() = runTest {
         stubGenerated()
 
-        val resource = mapper.toResource(userId, listOf(collected(emailClaim, "ada@example.com", true)))
+        val claim = claim(OpenIdConnectClaimId.BIRTHDATE, STRING)
+        val resource = mapper.toResource(userId, listOf(collected(claim, "10/12/1815")))
 
-        assertEquals("ada@example.com", resource.email)
-        assertEquals(emptyMap<String, Any>(), resource.additionalClaims)
+        assertEquals(mapOf(OpenIdConnectClaimId.BIRTHDATE to "10/12/1815"), resource.claims)
+    }
+
+    @Test
+    fun `toResource - Carry a standard claim as the type it was declared`() = runTest {
+        stubGenerated()
+
+        val resource = mapper.toResource(userId, listOf(collected(claim(OpenIdConnectClaimId.GENDER, NUMBER), 2L)))
+
+        assertEquals(mapOf(OpenIdConnectClaimId.GENDER to 2L), resource.claims)
     }
 
     @Test
@@ -170,26 +186,7 @@ class UserInfoResourceMapperTest {
         val claim = published("employee_id", verifiedId = "employee_id_verified")
         val resource = mapper.toResource(userId, listOf(collected(claim, "42", true)))
 
-        assertEquals(mapOf("employee_id" to "42", "employee_id_verified" to true), resource.additionalClaims)
-    }
-
-    @Test
-    fun `toResource - Carry no property beside one this resource declares itself`() = runTest {
-        stubGenerated()
-
-        val resource = mapper.toResource(userId, listOf(collected(published("address"), "12 Mill Lane")))
-
-        assertEquals(emptyMap<String, Any>(), resource.additionalClaims)
-    }
-
-    @Test
-    fun `toResource - Carry no verified companion named after a declared property`() = runTest {
-        stubGenerated()
-
-        val claim = published("company_email", verifiedId = OpenIdConnectClaimId.EMAIL_VERIFIED)
-        val resource = mapper.toResource(userId, listOf(collected(claim, "ada@example.com", true)))
-
-        assertEquals(mapOf("company_email" to "ada@example.com"), resource.additionalClaims)
+        assertEquals(mapOf("employee_id" to "42", "employee_id_verified" to true), resource.claims)
     }
 
     @Test
@@ -199,7 +196,7 @@ class UserInfoResourceMapperTest {
         val claim = published("employee_id", verifiedId = "employee_id_verified")
         val resource = mapper.toResource(userId, listOf(collected(claim, null, true)))
 
-        assertEquals(emptyMap<String, Any>(), resource.additionalClaims)
+        assertEquals(emptyMap<String, Any>(), resource.claims)
     }
 
     @Test
@@ -215,9 +212,9 @@ class UserInfoResourceMapperTest {
             )
         )
 
-        val address = requireNotNull(resource.address)
-        assertEquals("1000", address.postalCode)
-        assertEquals("5 Rue Ada\nBrussels, 1000", address.formatted)
+        val address = resource.claims[OpenIdConnectClaimId.ADDRESS] as Map<*, *>
+        assertEquals("1000", address[OpenIdConnectClaimId.POSTAL_CODE])
+        assertEquals("5 Rue Ada\nBrussels, 1000", address[OpenIdConnectClaimId.FORMATTED])
     }
 
     @Test
@@ -229,7 +226,7 @@ class UserInfoResourceMapperTest {
             listOf(collected(addressClaim(OpenIdConnectClaimId.LOCALITY, STRING), null))
         )
 
-        assertNull(resource.address)
+        assertEquals(emptyMap<String, Any>(), resource.claims)
     }
 
     private fun stubGenerated() {

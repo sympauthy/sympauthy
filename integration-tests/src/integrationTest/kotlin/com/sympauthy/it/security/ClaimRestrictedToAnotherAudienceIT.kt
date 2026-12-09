@@ -97,9 +97,9 @@ class ClaimRestrictedToAnotherAudienceIT : AbstractSympauthyIT() {
         }
         requireNotNull(userInfo) { "userinfo returned an empty body" }
 
-        assertEquals(NAME, userInfo.name, "a claim restricted to no audience reaches every client")
+        assertEquals(NAME, userInfo["name"], "a claim restricted to no audience reaches every client")
         assertNull(
-            userInfo.nickname,
+            userInfo["nickname"],
             "userinfo read with a token of a client in 'default' must not carry a claim restricted to 'billing'",
         )
     }
