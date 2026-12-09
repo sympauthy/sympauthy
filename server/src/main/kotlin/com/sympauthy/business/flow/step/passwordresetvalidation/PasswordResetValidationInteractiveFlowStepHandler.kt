@@ -5,6 +5,7 @@ import com.sympauthy.business.flow.InteractiveFlowSession
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.InteractiveFlowStepHandler
 import com.sympauthy.business.flow.InteractiveFlowStepPage
+import com.sympauthy.business.flow.InteractiveFlowWalkContext
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.PreparedUndo
 import com.sympauthy.business.flow.step.passwordreset.PasswordResetInteractiveFlowStepManager
@@ -29,7 +30,10 @@ class PasswordResetValidationInteractiveFlowStepHandler(
      * The code page until a code proves the account. A session whose user was established otherwise — the end-user
      * went back and signed in before proving any code — needs it no more, and neither does one carrying no reset.
      */
-    override suspend fun nextPageOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStepPage? {
+    override suspend fun nextPageOrNull(
+        session: OnGoingInteractiveFlowSession,
+        walkContext: InteractiveFlowWalkContext
+    ): InteractiveFlowStepPage? {
         val passwordReset = passwordResetManager.fetchPasswordResetOrNull(session) ?: return null
         return if (passwordReset.codeProvenDate == null && session.userId == null) {
             InteractiveFlowStepPage.ResetPasswordValidate

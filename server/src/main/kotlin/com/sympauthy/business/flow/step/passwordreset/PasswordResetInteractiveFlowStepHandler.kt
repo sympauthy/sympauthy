@@ -6,6 +6,7 @@ import com.sympauthy.business.flow.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.InteractiveFlowStepHandler
 import com.sympauthy.business.flow.InteractiveFlowStepPage
+import com.sympauthy.business.flow.InteractiveFlowWalkContext
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.PreparedUndo
 import com.sympauthy.business.flow.acceptsAnyUser
@@ -38,7 +39,10 @@ class PasswordResetInteractiveFlowStepHandler(
      * A session given an account another way meanwhile — a sign-in through the link the reset's pages offer, a code
      * typed on a stale page — leaves the reset behind: its page would only send the end-user back to itself.
      */
-    override suspend fun nextPageOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStepPage? {
+    override suspend fun nextPageOrNull(
+        session: OnGoingInteractiveFlowSession,
+        walkContext: InteractiveFlowWalkContext
+    ): InteractiveFlowStepPage? {
         return if (
             passwordResetManager.fetchPasswordResetOrNull(session) == null ||
             (session.reopenedStep == step && session.acceptsAnyUser)

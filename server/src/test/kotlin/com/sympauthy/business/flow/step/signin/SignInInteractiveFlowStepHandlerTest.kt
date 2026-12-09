@@ -45,12 +45,12 @@ class SignInInteractiveFlowStepHandlerTest {
 
     @Test
     fun `nextPageOrNull - Returns the sign-in page while the session holds no account`() = runTest {
-        assertEquals(SIGN_IN_ANY_ACCOUNT, handler.nextPageOrNull(sessionOf(userId = null)))
+        assertEquals(SIGN_IN_ANY_ACCOUNT, handler.nextPageOrNull(sessionOf(userId = null), mockk()))
     }
 
     @Test
     fun `nextPageOrNull - Returns null once the session holds an account`() = runTest {
-        assertNull(handler.nextPageOrNull(sessionOf(userId = UUID.randomUUID())))
+        assertNull(handler.nextPageOrNull(sessionOf(userId = UUID.randomUUID()), mockk()))
     }
 
     @Test

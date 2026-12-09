@@ -56,7 +56,7 @@ class ConfirmInteractiveFlowStepHandlerTest {
     fun `nextPageOrNull - Returns Confirm when the session carries no confirm record`() = runTest {
         coEvery { confirmManager.fetchConfirmOrNull(session) } returns null
 
-        assertEquals(InteractiveFlowStepPage.Confirm, handler.nextPageOrNull(session))
+        assertEquals(InteractiveFlowStepPage.Confirm, handler.nextPageOrNull(session, mockk()))
     }
 
     @Test
@@ -64,7 +64,7 @@ class ConfirmInteractiveFlowStepHandlerTest {
         val confirm = mockk<InteractiveFlowSessionStepConfirm> { coEvery { confirmed } returns false }
         coEvery { confirmManager.fetchConfirmOrNull(session) } returns confirm
 
-        assertEquals(InteractiveFlowStepPage.Confirm, handler.nextPageOrNull(session))
+        assertEquals(InteractiveFlowStepPage.Confirm, handler.nextPageOrNull(session, mockk()))
     }
 
     @Test
@@ -72,7 +72,7 @@ class ConfirmInteractiveFlowStepHandlerTest {
         val confirm = mockk<InteractiveFlowSessionStepConfirm> { coEvery { confirmed } returns true }
         coEvery { confirmManager.fetchConfirmOrNull(session) } returns confirm
 
-        assertNull(handler.nextPageOrNull(session))
+        assertNull(handler.nextPageOrNull(session, mockk()))
     }
 
     @Test

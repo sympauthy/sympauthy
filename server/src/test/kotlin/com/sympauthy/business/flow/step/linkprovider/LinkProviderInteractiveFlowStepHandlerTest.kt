@@ -66,7 +66,7 @@ class LinkProviderInteractiveFlowStepHandlerTest {
             InteractiveFlowSessionStepLinkProvider(sessionId = session.id, providerId = "target-provider")
         coEvery { providerClaimsManager.findByUserIdAndProviderIdOrNull(userId, "target-provider") } returns null
 
-        val step = handler.nextPageOrNull(session)
+        val step = handler.nextPageOrNull(session, mockk())
 
         assertEquals(InteractiveFlowStepPage.AuthorizeProvider("target-provider"), step)
     }
@@ -80,7 +80,7 @@ class LinkProviderInteractiveFlowStepHandlerTest {
         coEvery { providerClaimsManager.findByUserIdAndProviderIdOrNull(userId, "target-provider") } returns
             mockk<ProviderUserInfo>()
 
-        assertNull(handler.nextPageOrNull(session))
+        assertNull(handler.nextPageOrNull(session, mockk()))
     }
 
     @Test
@@ -90,7 +90,7 @@ class LinkProviderInteractiveFlowStepHandlerTest {
         coEvery { linkProviderManager.fetchLinkProviderOrNull(session) } returns
             InteractiveFlowSessionStepLinkProvider(sessionId = session.id, providerId = "target-provider")
 
-        assertNull(handler.nextPageOrNull(session))
+        assertNull(handler.nextPageOrNull(session, mockk()))
         coVerify(exactly = 0) { providerClaimsManager.findByUserIdAndProviderIdOrNull(any(), any()) }
     }
 

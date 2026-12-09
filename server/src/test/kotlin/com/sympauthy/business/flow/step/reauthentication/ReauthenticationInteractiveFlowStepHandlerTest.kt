@@ -127,7 +127,7 @@ class ReauthenticationInteractiveFlowStepHandlerTest {
 
         assertEquals(
             InteractiveFlowStepPage.SignIn(userId = null, signUpAllowed = false, passwordResetAllowed = false),
-            handler.nextPageOrNull(session)
+            handler.nextPageOrNull(session, mockk())
         )
     }
 
@@ -143,7 +143,7 @@ class ReauthenticationInteractiveFlowStepHandlerTest {
 
             assertEquals(
                 InteractiveFlowStepPage.SignIn(userId = accountId, signUpAllowed = false, passwordResetAllowed = false),
-                handler.nextPageOrNull(session)
+                handler.nextPageOrNull(session, mockk())
             )
         }
 
@@ -154,7 +154,7 @@ class ReauthenticationInteractiveFlowStepHandlerTest {
         }
         coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns record
 
-        assertNull(handler.nextPageOrNull(session))
+        assertNull(handler.nextPageOrNull(session, mockk()))
     }
 
     @Test

@@ -96,21 +96,21 @@ class MfaChallengeInteractiveFlowStepHandlerTest {
     fun `nextPageOrNull - Presents the selection page where the account enrolled several methods`() = runTest {
         coEvery { challengeManager.isChoiceOffered(userId) } returns true
 
-        assertEquals(InteractiveFlowStepPage.MfaSelectionForChallenge, handler.nextPageOrNull(session()))
+        assertEquals(InteractiveFlowStepPage.MfaSelectionForChallenge, handler.nextPageOrNull(session(), mockk()))
     }
 
     @Test
     fun `nextPageOrNull - Presents no page where the account enrolled a single method`() = runTest {
         coEvery { challengeManager.isChoiceOffered(userId) } returns false
 
-        assertNull(handler.nextPageOrNull(session()))
+        assertNull(handler.nextPageOrNull(session(), mockk()))
     }
 
     @Test
     fun `nextPageOrNull - Presents the selection page to a session holding no account`() = runTest {
         assertEquals(
             InteractiveFlowStepPage.MfaSelectionForChallenge,
-            handler.nextPageOrNull(session(userId = null))
+            handler.nextPageOrNull(session(userId = null), mockk())
         )
         coVerify(exactly = 0) { challengeManager.isChoiceOffered(any()) }
     }
@@ -126,7 +126,7 @@ class MfaChallengeInteractiveFlowStepHandlerTest {
             )
         }
 
-        assertNull(handler.nextPageOrNull(session))
+        assertNull(handler.nextPageOrNull(session, mockk()))
         coVerify(exactly = 0) { challengeManager.isChoiceOffered(any()) }
     }
 
@@ -134,7 +134,7 @@ class MfaChallengeInteractiveFlowStepHandlerTest {
     fun `nextPageOrNull - Is settled once MFA is passed`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns true }
 
-        assertNull(handler.nextPageOrNull(session))
+        assertNull(handler.nextPageOrNull(session, mockk()))
         coVerify(exactly = 0) { challengeManager.isChoiceOffered(any()) }
     }
 

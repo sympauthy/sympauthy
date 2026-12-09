@@ -38,14 +38,14 @@ class TotpEnrollmentInteractiveFlowStepHandlerTest {
     fun `nextPageOrNull - Presents the TOTP enrollment page while MFA is not passed`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns false }
 
-        assertEquals(InteractiveFlowStepPage.MfaTotpEnroll, handler.nextPageOrNull(session))
+        assertEquals(InteractiveFlowStepPage.MfaTotpEnroll, handler.nextPageOrNull(session, mockk()))
     }
 
     @Test
     fun `nextPageOrNull - Is settled once MFA is passed`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns true }
 
-        assertNull(handler.nextPageOrNull(session))
+        assertNull(handler.nextPageOrNull(session, mockk()))
     }
 
     @Test

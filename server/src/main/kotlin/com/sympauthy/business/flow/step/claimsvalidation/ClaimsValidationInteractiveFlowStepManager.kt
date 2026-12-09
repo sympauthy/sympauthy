@@ -10,7 +10,6 @@ import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.flow.InteractiveFlowSession
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.mfa.InteractiveFlowSessionMfaManager
-import com.sympauthy.business.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.flow.type.oauth2authorize.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.user.User
 import com.sympauthy.business.validationcode.ValidationCode
@@ -23,7 +22,6 @@ import com.sympauthy.exception.toOutcome
 import com.sympauthy.platform.telemetry.AuthenticationMetrics
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
-import java.util.UUID
 
 /**
  * Manager of the claim validation step: the codes sent to validate the claims collected during an interactive auth
@@ -88,24 +86,14 @@ class ClaimsValidationInteractiveFlowStepManager(
     }
 
     /**
-     * Return the media a claim of the account [userId] holding a value waits to be validated by, in the flow the
-     * client [oauth2] names started, as [getReasonsToSendValidationCode] answers them, each once. None once nothing is
-     * left to validate.
-     *
-     * The claims are read through [ConsentAwareCollectedClaimManager.findByUserIdAndCollectedInFlow], the same read the
-     * claims step's missing claims are drawn from, so the two steps answer from one list.
+     * Return the media a claim among [collectedClaims] holding a value waits to be validated by, in a flow for
+     * [audience], as [getReasonsToSendValidationCode] answers them, each once. None once nothing is left to validate.
      */
     internal suspend fun listMediaToValidate(
-        userId: UUID,
-        oauth2: InteractiveFlowSessionTypeOAuth2Authorize
+        audience: Audience,
+        collectedClaims: List<CollectedClaim>
     ): List<ValidationCodeMedia> {
-        val client = authorizationManager.getClient(oauth2)
-        val collectedClaims = consentAwareCollectedClaimManager.findByUserIdAndCollectedInFlow(
-            userId = userId,
-            client = client,
-            consentedScopes = oauth2.consentedScopes ?: emptyList()
-        )
-        return getReasonsToSendValidationCode(client.audience, collectedClaims)
+        return getReasonsToSendValidationCode(audience, collectedClaims)
             .map(ValidationCodeReason::media)
             .distinct()
     }

@@ -1,8 +1,14 @@
 package com.sympauthy.business.flow
 
+import com.sympauthy.business.claim.CollectedClaim
+import com.sympauthy.business.claim.ConsentAwareCollectedClaimManager
+import com.sympauthy.business.client.Client
 import com.sympauthy.business.exception.BusinessException
+import com.sympauthy.business.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2Authorize
+import com.sympauthy.business.flow.type.oauth2authorize.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.securitycontext.UserSecurityContextManager
 import com.sympauthy.business.user.ProvisionalAccountManager
+import com.sympauthy.business.validationcode.ValidationCodeMedia
 import com.sympauthy.platform.telemetry.CustomSpanTracer
 import com.sympauthy.platform.telemetry.FlowMetrics.SessionEnding.COMPLETED
 import io.mockk.coEvery
@@ -33,11 +39,14 @@ class InteractiveFlowEngineTest {
     private val sessionManager = mockk<InteractiveFlowSessionManager>()
     private val provisionalAccountManager = mockk<ProvisionalAccountManager>(relaxed = true)
     private val userSecurityContextManager = mockk<UserSecurityContextManager>(relaxed = true)
+    private val authorizationManager = mockk<OAuth2AuthorizeInteractiveFlowTypeManager>()
+    private val consentAwareCollectedClaimManager = mockk<ConsentAwareCollectedClaimManager>()
     private val engine = InteractiveFlowEngine(
         handlerRegistry,
         sessionManager,
         provisionalAccountManager,
         userSecurityContextManager,
+        InteractiveFlowWalkContextOpener(authorizationManager, consentAwareCollectedClaimManager),
         CustomSpanTracer(OpenTelemetry.noop())
     )
 
@@ -92,7 +101,7 @@ class InteractiveFlowEngineTest {
         val session = onGoingSession(listOf(InteractiveFlowStep.SIGN_IN))
         val handler = mockk<InteractiveFlowStepHandler>()
         every { handlerRegistry.getForStep(InteractiveFlowStep.SIGN_IN) } returns handler
-        coEvery { handler.nextPageOrNull(session) } returns SIGN_IN_ANY_ACCOUNT
+        coEvery { handler.nextPageOrNull(session, any()) } returns SIGN_IN_ANY_ACCOUNT
 
         val result = engine.advance(session)
 
@@ -109,7 +118,7 @@ class InteractiveFlowEngineTest {
         val reopened = onGoingSession(listOf(InteractiveFlowStep.CLAIMS))
         val handler = mockk<InteractiveFlowStepHandler>()
         every { handlerRegistry.getForStep(InteractiveFlowStep.CLAIMS) } returns handler
-        coEvery { handler.nextPageOrNull(session) } returns InteractiveFlowStepPage.CollectClaims
+        coEvery { handler.nextPageOrNull(session, any()) } returns InteractiveFlowStepPage.CollectClaims
         coEvery { sessionManager.markStepAsIncomplete(session, InteractiveFlowStep.CLAIMS) } returns reopened
 
         val result = engine.advance(session)
@@ -125,7 +134,7 @@ class InteractiveFlowEngineTest {
         val completed = completedSession()
         val handler = mockk<InteractiveFlowStepHandler>()
         every { handlerRegistry.getForStep(InteractiveFlowStep.SIGN_IN) } returns handler
-        coEvery { handler.nextPageOrNull(session) } returns null
+        coEvery { handler.nextPageOrNull(session, any()) } returns null
         coEvery { sessionManager.markStepAsCompleted(session, InteractiveFlowStep.SIGN_IN) } returns marked
         coEvery { handler.followUpSteps(marked) } returns emptyList()
         val effect = mockk<PreparedTerminalEffect.Apply>(relaxed = true)
@@ -149,7 +158,7 @@ class InteractiveFlowEngineTest {
         val failed = failedSession()
         val handler = mockk<InteractiveFlowStepHandler>()
         every { handlerRegistry.getForStep(InteractiveFlowStep.SIGN_IN) } returns handler
-        coEvery { handler.nextPageOrNull(session) } returns null
+        coEvery { handler.nextPageOrNull(session, any()) } returns null
         coEvery { sessionManager.markStepAsCompleted(session, InteractiveFlowStep.SIGN_IN) } returns marked
         coEvery { handler.followUpSteps(marked) } returns emptyList()
         coEvery { handler.prepareTerminalEffect(marked) } returns PreparedTerminalEffect.Fail(error)
@@ -174,16 +183,67 @@ class InteractiveFlowEngineTest {
         val mfaHandler = mockk<InteractiveFlowStepHandler>()
         every { handlerRegistry.getForStep(InteractiveFlowStep.CONFIRM) } returns confirmHandler
         every { handlerRegistry.getForStep(InteractiveFlowStep.MFA_ENROLLMENT) } returns mfaHandler
-        coEvery { confirmHandler.nextPageOrNull(session) } returns null
+        coEvery { confirmHandler.nextPageOrNull(session, any()) } returns null
         coEvery { sessionManager.markStepAsCompleted(session, InteractiveFlowStep.CONFIRM) } returns afterConfirm
         coEvery { confirmHandler.followUpSteps(afterConfirm) } returns emptyList()
-        coEvery { mfaHandler.nextPageOrNull(afterConfirm) } returns InteractiveFlowStepPage.MfaSelectionForEnrollment
+        coEvery {
+            mfaHandler.nextPageOrNull(afterConfirm, any())
+        } returns InteractiveFlowStepPage.MfaSelectionForEnrollment
 
         val result = engine.advance(session)
 
         assertSame(afterConfirm, result.session)
         assertEquals(InteractiveFlowStepPage.MfaSelectionForEnrollment, result.page)
     }
+
+    @Test
+    fun `advance - Reads the record and the claims once for the claims step and the claim validation step`() =
+        runTest {
+            val userId = UUID.randomUUID()
+            val session = onGoingSession(
+                listOf(InteractiveFlowStep.CLAIMS, InteractiveFlowStep.CLAIMS_VALIDATION),
+                userId = userId
+            )
+            val afterClaims = onGoingSession(
+                listOf(InteractiveFlowStep.CLAIMS, InteractiveFlowStep.CLAIMS_VALIDATION),
+                userId = userId
+            )
+            val oauth2 = mockk<InteractiveFlowSessionTypeOAuth2Authorize> {
+                every { consentedScopes } returns listOf("profile")
+            }
+            val client = mockk<Client>()
+            val collectedClaims = listOf(mockk<CollectedClaim>())
+            coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
+            coEvery { authorizationManager.getClient(oauth2) } returns client
+            coEvery {
+                consentAwareCollectedClaimManager.findByUserIdAndCollectedInFlow(userId, client, listOf("profile"))
+            } returns collectedClaims
+            val claimsHandler = mockk<InteractiveFlowStepHandler>()
+            val validationHandler = mockk<InteractiveFlowStepHandler>()
+            every { handlerRegistry.getForStep(InteractiveFlowStep.CLAIMS) } returns claimsHandler
+            every { handlerRegistry.getForStep(InteractiveFlowStep.CLAIMS_VALIDATION) } returns validationHandler
+            coEvery { claimsHandler.nextPageOrNull(session, any()) } coAnswers {
+                secondArg<InteractiveFlowWalkContext>().findClaimsCollectedInFlow()
+                null
+            }
+            coEvery { sessionManager.markStepAsCompleted(session, InteractiveFlowStep.CLAIMS) } returns afterClaims
+            coEvery { claimsHandler.followUpSteps(afterClaims) } returns emptyList()
+            coEvery { validationHandler.nextPageOrNull(afterClaims, any()) } coAnswers {
+                val walkContext = secondArg<InteractiveFlowWalkContext>()
+                assertSame(collectedClaims, walkContext.findClaimsCollectedInFlow())
+                assertSame(oauth2, walkContext.fetchOAuth2())
+                assertSame(client, walkContext.getClient())
+                InteractiveFlowStepPage.ValidateClaims(ValidationCodeMedia.EMAIL)
+            }
+
+            engine.advance(session)
+
+            coVerify(exactly = 1) { authorizationManager.fetchOAuth2(any()) }
+            coVerify(exactly = 1) { authorizationManager.getClient(any()) }
+            coVerify(exactly = 1) {
+                consentAwareCollectedClaimManager.findByUserIdAndCollectedInFlow(any(), any(), any())
+            }
+        }
 
     @Test
     fun `advance - Inserts a follow-up step right after the resolving one then visits it`() = runTest {
@@ -194,13 +254,13 @@ class InteractiveFlowEngineTest {
         val mfaHandler = mockk<InteractiveFlowStepHandler>()
         every { handlerRegistry.getForStep(InteractiveFlowStep.SIGN_IN) } returns signInHandler
         every { handlerRegistry.getForStep(InteractiveFlowStep.MFA_CHALLENGE) } returns mfaHandler
-        coEvery { signInHandler.nextPageOrNull(session) } returns null
+        coEvery { signInHandler.nextPageOrNull(session, any()) } returns null
         coEvery { sessionManager.markStepAsCompleted(session, InteractiveFlowStep.SIGN_IN) } returns marked
         coEvery { signInHandler.followUpSteps(marked) } returns listOf(InteractiveFlowStep.MFA_CHALLENGE)
         coEvery {
             sessionManager.insertStepAfter(marked, InteractiveFlowStep.MFA_CHALLENGE, InteractiveFlowStep.SIGN_IN)
         } returns grown
-        coEvery { mfaHandler.nextPageOrNull(grown) } returns InteractiveFlowStepPage.MfaSelectionForChallenge
+        coEvery { mfaHandler.nextPageOrNull(grown, any()) } returns InteractiveFlowStepPage.MfaSelectionForChallenge
 
         val result = engine.advance(session)
 
@@ -237,10 +297,10 @@ class InteractiveFlowEngineTest {
         every { handlerRegistry.getForStep(InteractiveFlowStep.CONFIRM) } returns confirmHandler
         every { handlerRegistry.getForStep(InteractiveFlowStep.REAUTHENTICATION) } returns reauthHandler
         every { handlerRegistry.getForStep(InteractiveFlowStep.MFA_CHALLENGE) } returns mfaChallengeHandler
-        coEvery { confirmHandler.nextPageOrNull(session) } returns null
+        coEvery { confirmHandler.nextPageOrNull(session, any()) } returns null
         coEvery { sessionManager.markStepAsCompleted(session, InteractiveFlowStep.CONFIRM) } returns afterConfirm
         coEvery { confirmHandler.followUpSteps(afterConfirm) } returns emptyList()
-        coEvery { reauthHandler.nextPageOrNull(afterConfirm) } returns null
+        coEvery { reauthHandler.nextPageOrNull(afterConfirm, any()) } returns null
         coEvery {
             sessionManager.markStepAsCompleted(afterConfirm, InteractiveFlowStep.REAUTHENTICATION)
         } returns afterReauth
@@ -252,7 +312,9 @@ class InteractiveFlowEngineTest {
                 InteractiveFlowStep.REAUTHENTICATION,
             )
         } returns grown
-        coEvery { mfaChallengeHandler.nextPageOrNull(grown) } returns InteractiveFlowStepPage.MfaSelectionForChallenge
+        coEvery {
+            mfaChallengeHandler.nextPageOrNull(grown, any())
+        } returns InteractiveFlowStepPage.MfaSelectionForChallenge
 
         val result = engine.advance(session)
 
@@ -279,7 +341,7 @@ class InteractiveFlowEngineTest {
         val mfaEnrollmentHandler = mockk<InteractiveFlowStepHandler>()
         every { handlerRegistry.getForStep(InteractiveFlowStep.SIGN_IN) } returns signInHandler
         every { handlerRegistry.getForStep(InteractiveFlowStep.MFA_ENROLLMENT) } returns mfaEnrollmentHandler
-        coEvery { signInHandler.nextPageOrNull(session) } returns null
+        coEvery { signInHandler.nextPageOrNull(session, any()) } returns null
         coEvery { sessionManager.markStepAsCompleted(session, InteractiveFlowStep.SIGN_IN) } returns marked
         coEvery { signInHandler.followUpSteps(marked) } returns listOf(
             InteractiveFlowStep.MFA_ENROLLMENT,
@@ -293,7 +355,7 @@ class InteractiveFlowEngineTest {
             )
         } returns grown
         coEvery {
-            mfaEnrollmentHandler.nextPageOrNull(grown)
+            mfaEnrollmentHandler.nextPageOrNull(grown, any())
         } returns InteractiveFlowStepPage.MfaSelectionForEnrollment
 
         val result = engine.advance(session)
@@ -316,10 +378,10 @@ class InteractiveFlowEngineTest {
         val mfaHandler = mockk<InteractiveFlowStepHandler>()
         every { handlerRegistry.getForStep(InteractiveFlowStep.SIGN_IN) } returns signInHandler
         every { handlerRegistry.getForStep(InteractiveFlowStep.MFA_CHALLENGE) } returns mfaHandler
-        coEvery { signInHandler.nextPageOrNull(session) } returns null
+        coEvery { signInHandler.nextPageOrNull(session, any()) } returns null
         coEvery { sessionManager.markStepAsCompleted(session, InteractiveFlowStep.SIGN_IN) } returns marked
         coEvery { signInHandler.followUpSteps(marked) } returns listOf(InteractiveFlowStep.MFA_CHALLENGE)
-        coEvery { mfaHandler.nextPageOrNull(marked) } returns InteractiveFlowStepPage.MfaSelectionForChallenge
+        coEvery { mfaHandler.nextPageOrNull(marked, any()) } returns InteractiveFlowStepPage.MfaSelectionForChallenge
 
         val result = engine.advance(session)
 
@@ -401,7 +463,7 @@ class InteractiveFlowEngineTest {
         val failed = failedSession()
         val handler = mockk<InteractiveFlowStepHandler>()
         every { handlerRegistry.getForStep(InteractiveFlowStep.SIGN_IN) } returns handler
-        coEvery { handler.nextPageOrNull(session) } returns null
+        coEvery { handler.nextPageOrNull(session, any()) } returns null
         coEvery { sessionManager.markStepAsCompleted(session, InteractiveFlowStep.SIGN_IN) } returns marked
         coEvery { handler.followUpSteps(marked) } returns emptyList()
         val stepEffect = mockk<PreparedTerminalEffect.Apply>(relaxed = true)
@@ -425,7 +487,7 @@ class InteractiveFlowEngineTest {
         val error = mockk<BusinessException>()
         val handler = mockk<InteractiveFlowStepHandler>()
         every { handlerRegistry.getForStep(InteractiveFlowStep.SIGN_IN) } returns handler
-        coEvery { handler.nextPageOrNull(session) } returns null
+        coEvery { handler.nextPageOrNull(session, any()) } returns null
         coEvery { sessionManager.markStepAsCompleted(session, InteractiveFlowStep.SIGN_IN) } returns marked
         coEvery { handler.followUpSteps(marked) } returns emptyList()
         coEvery { handler.prepareTerminalEffect(marked) } returns PreparedTerminalEffect.Fail(error)
@@ -445,9 +507,9 @@ class InteractiveFlowEngineTest {
         val reauthHandler = mockk<InteractiveFlowStepHandler>()
         every { handlerRegistry.getForStep(InteractiveFlowStep.CONFIRM) } returns confirmHandler
         every { handlerRegistry.getForStep(InteractiveFlowStep.REAUTHENTICATION) } returns reauthHandler
-        coEvery { confirmHandler.nextPageOrNull(session) } returns null
+        coEvery { confirmHandler.nextPageOrNull(session, any()) } returns null
         coEvery { confirmHandler.followUpSteps(any()) } returns emptyList()
-        coEvery { reauthHandler.nextPageOrNull(any()) } returns SIGN_IN_ANY_ACCOUNT
+        coEvery { reauthHandler.nextPageOrNull(any(), any()) } returns SIGN_IN_ANY_ACCOUNT
 
         assertEquals(InteractiveFlowStep.REAUTHENTICATION, engine.currentStepOrNull(session)?.step)
     }
@@ -458,7 +520,7 @@ class InteractiveFlowEngineTest {
         val session = onGoingSession(listOf(InteractiveFlowStep.CONFIRM, InteractiveFlowStep.REAUTHENTICATION))
         val confirmHandler = mockk<InteractiveFlowStepHandler>()
         every { handlerRegistry.getForStep(InteractiveFlowStep.CONFIRM) } returns confirmHandler
-        coEvery { confirmHandler.nextPageOrNull(session) } returns InteractiveFlowStepPage.Confirm
+        coEvery { confirmHandler.nextPageOrNull(session, any()) } returns InteractiveFlowStepPage.Confirm
 
         assertEquals(InteractiveFlowStep.CONFIRM, engine.currentStepOrNull(session)?.step)
     }
@@ -471,9 +533,9 @@ class InteractiveFlowEngineTest {
             val reauthHandler = mockk<InteractiveFlowStepHandler>()
             every { handlerRegistry.getForStep(InteractiveFlowStep.CONFIRM) } returns confirmHandler
             every { handlerRegistry.getForStep(InteractiveFlowStep.REAUTHENTICATION) } returns reauthHandler
-            coEvery { confirmHandler.nextPageOrNull(session) } returns null
+            coEvery { confirmHandler.nextPageOrNull(session, any()) } returns null
             coEvery { confirmHandler.followUpSteps(any()) } returns emptyList()
-            coEvery { reauthHandler.nextPageOrNull(any()) } returns SIGN_IN_ANY_ACCOUNT
+            coEvery { reauthHandler.nextPageOrNull(any(), any()) } returns SIGN_IN_ANY_ACCOUNT
 
             val current = engine.currentStepOrNull(session)
 
@@ -497,10 +559,10 @@ class InteractiveFlowEngineTest {
             val mfaHandler = mockk<InteractiveFlowStepHandler>()
             every { handlerRegistry.getForStep(InteractiveFlowStep.SIGN_IN) } returns signInHandler
             every { handlerRegistry.getForStep(InteractiveFlowStep.MFA_CHALLENGE) } returns mfaHandler
-            coEvery { signInHandler.nextPageOrNull(session) } returns null
+            coEvery { signInHandler.nextPageOrNull(session, any()) } returns null
             coEvery { signInHandler.followUpSteps(any()) } returns listOf(InteractiveFlowStep.MFA_CHALLENGE)
             coEvery {
-                mfaHandler.nextPageOrNull(match { InteractiveFlowStep.MFA_CHALLENGE in it.steps })
+                mfaHandler.nextPageOrNull(match { InteractiveFlowStep.MFA_CHALLENGE in it.steps }, any())
             } returns InteractiveFlowStepPage.MfaSelectionForChallenge
 
             val current = engine.currentStepOrNull(session)
@@ -628,10 +690,38 @@ class InteractiveFlowEngineTest {
         val session = onGoingSession(listOf(InteractiveFlowStep.SIGN_IN))
         val handler = mockk<InteractiveFlowStepHandler>()
         every { handlerRegistry.getForStep(InteractiveFlowStep.SIGN_IN) } returns handler
-        coEvery { handler.nextPageOrNull(session) } returns null
+        coEvery { handler.nextPageOrNull(session, any()) } returns null
         coEvery { handler.followUpSteps(any()) } returns emptyList()
 
         assertNull(engine.currentStepOrNull(session))
+    }
+
+    @Test
+    fun `currentStepOrNull - Reads the claims again on the next walk`() = runTest {
+        val userId = UUID.randomUUID()
+        val session = onGoingSession(listOf(InteractiveFlowStep.CLAIMS), userId = userId)
+        val oauth2 = mockk<InteractiveFlowSessionTypeOAuth2Authorize> {
+            every { consentedScopes } returns null
+        }
+        val client = mockk<Client>()
+        coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
+        coEvery { authorizationManager.getClient(oauth2) } returns client
+        coEvery {
+            consentAwareCollectedClaimManager.findByUserIdAndCollectedInFlow(userId, client, emptyList())
+        } returns emptyList()
+        val handler = mockk<InteractiveFlowStepHandler>()
+        every { handlerRegistry.getForStep(InteractiveFlowStep.CLAIMS) } returns handler
+        coEvery { handler.nextPageOrNull(session, any()) } coAnswers {
+            secondArg<InteractiveFlowWalkContext>().findClaimsCollectedInFlow()
+            InteractiveFlowStepPage.CollectClaims
+        }
+
+        engine.currentStepOrNull(session)
+        engine.currentStepOrNull(session)
+
+        coVerify(exactly = 2) {
+            consentAwareCollectedClaimManager.findByUserIdAndCollectedInFlow(any(), any(), any())
+        }
     }
 
     @Test
@@ -643,7 +733,7 @@ class InteractiveFlowEngineTest {
             val completed = completedSession()
             val handler = mockk<InteractiveFlowStepHandler>()
             every { handlerRegistry.getForStep(InteractiveFlowStep.SIGN_IN) } returns handler
-            coEvery { handler.nextPageOrNull(session) } returns null
+            coEvery { handler.nextPageOrNull(session, any()) } returns null
             coEvery { sessionManager.markStepAsCompleted(session, InteractiveFlowStep.SIGN_IN) } returns marked
             coEvery { handler.followUpSteps(marked) } returns emptyList()
             val effect = mockk<PreparedTerminalEffect.Apply>(relaxed = true)
@@ -672,7 +762,7 @@ class InteractiveFlowEngineTest {
         val error = mockk<BusinessException>()
         val handler = mockk<InteractiveFlowStepHandler>()
         every { handlerRegistry.getForStep(InteractiveFlowStep.SIGN_IN) } returns handler
-        coEvery { handler.nextPageOrNull(session) } returns null
+        coEvery { handler.nextPageOrNull(session, any()) } returns null
         coEvery { sessionManager.markStepAsCompleted(session, InteractiveFlowStep.SIGN_IN) } returns marked
         coEvery { handler.followUpSteps(marked) } returns emptyList()
         coEvery { handler.prepareTerminalEffect(marked) } returns PreparedTerminalEffect.Fail(error)
@@ -692,7 +782,7 @@ class InteractiveFlowEngineTest {
         val completed = completedSession()
         val handler = mockk<InteractiveFlowStepHandler>()
         every { handlerRegistry.getForStep(InteractiveFlowStep.SIGN_IN) } returns handler
-        coEvery { handler.nextPageOrNull(session) } returns null
+        coEvery { handler.nextPageOrNull(session, any()) } returns null
         coEvery { sessionManager.markStepAsCompleted(session, InteractiveFlowStep.SIGN_IN) } returns marked
         coEvery { handler.followUpSteps(marked) } returns emptyList()
         coEvery { handler.prepareTerminalEffect(marked) } returns PreparedTerminalEffect.None
@@ -712,7 +802,7 @@ class InteractiveFlowEngineTest {
         val marked = onGoingSession(listOf(InteractiveFlowStep.SIGN_IN))
         val handler = mockk<InteractiveFlowStepHandler>()
         every { handlerRegistry.getForStep(InteractiveFlowStep.SIGN_IN) } returns handler
-        coEvery { handler.nextPageOrNull(session) } returns null
+        coEvery { handler.nextPageOrNull(session, any()) } returns null
         coEvery { sessionManager.markStepAsCompleted(session, InteractiveFlowStep.SIGN_IN) } returns marked
         coEvery { handler.followUpSteps(marked) } returns emptyList()
         val effect = mockk<PreparedTerminalEffect.Apply>(relaxed = true)
@@ -764,10 +854,10 @@ class InteractiveFlowEngineTest {
     ) {
         every { handlerRegistry.getForStep(InteractiveFlowStep.SIGN_IN) } returns signInHandler
         every { handlerRegistry.getForStep(InteractiveFlowStep.MFA_CHALLENGE) } returns mfaHandler
-        coEvery { signInHandler.nextPageOrNull(session) } returns null
+        coEvery { signInHandler.nextPageOrNull(session, any()) } returns null
         coEvery { sessionManager.markStepAsCompleted(session, InteractiveFlowStep.SIGN_IN) } returns afterFirst
         coEvery { signInHandler.followUpSteps(afterFirst) } returns emptyList()
-        coEvery { mfaHandler.nextPageOrNull(afterFirst) } returns null
+        coEvery { mfaHandler.nextPageOrNull(afterFirst, any()) } returns null
         coEvery {
             sessionManager.markStepAsCompleted(afterFirst, InteractiveFlowStep.MFA_CHALLENGE)
         } returns afterSecond
@@ -836,7 +926,10 @@ class InteractiveFlowEngineTest {
         private val followUps: (OnGoingInteractiveFlowSession) -> List<InteractiveFlowStep> = { emptyList() },
         private val page: (OnGoingInteractiveFlowSession) -> InteractiveFlowStepPage?
     ) : InteractiveFlowStepHandler {
-        override suspend fun nextPageOrNull(session: OnGoingInteractiveFlowSession) = page(session)
+        override suspend fun nextPageOrNull(
+            session: OnGoingInteractiveFlowSession,
+            walkContext: InteractiveFlowWalkContext
+        ) = page(session)
         override suspend fun followUpSteps(session: OnGoingInteractiveFlowSession) = followUps(session)
         override suspend fun prepareUndo(session: OnGoingInteractiveFlowSession) = PreparedUndo.Pass
         override suspend fun debugInformation(session: InteractiveFlowSession) = emptyList<DebugInformation>()

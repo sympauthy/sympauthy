@@ -1,15 +1,15 @@
 package com.sympauthy.business.flow.step.claimsvalidation
 
 import com.sympauthy.business.exception.BusinessException
-import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.flow.DebugInformation
 import com.sympauthy.business.flow.InteractiveFlowSession
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.InteractiveFlowStepHandler
 import com.sympauthy.business.flow.InteractiveFlowStepPage
+import com.sympauthy.business.flow.InteractiveFlowWalkContext
+import com.sympauthy.business.flow.InteractiveFlowWalkContextOpener
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.PreparedUndo
-import com.sympauthy.business.flow.type.oauth2authorize.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.validationcode.ValidationCodeMedia
 import com.sympauthy.platform.wireName
 import jakarta.inject.Inject
@@ -24,8 +24,8 @@ import jakarta.inject.Singleton
  */
 @Singleton
 class ClaimsValidationInteractiveFlowStepHandler(
-    @Inject private val authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager,
     @Inject private val claimValidationManager: ClaimsValidationInteractiveFlowStepManager,
+    @Inject private val walkContextOpener: InteractiveFlowWalkContextOpener,
 ) : InteractiveFlowStepHandler {
 
     override val step = InteractiveFlowStep.CLAIMS_VALIDATION
@@ -36,9 +36,11 @@ class ClaimsValidationInteractiveFlowStepHandler(
      * Throws the internal `flow.claims.missing_user` for a session holding no account, for the reason
      * [com.sympauthy.business.flow.step.claims.ClaimsInteractiveFlowStepHandler] gives.
      */
-    override suspend fun nextPageOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStepPage? {
-        val userId = session.userId ?: throw internalBusinessExceptionOf("flow.claims.missing_user")
-        val media = claimValidationManager.listMediaToValidate(userId, authorizationManager.fetchOAuth2(session))
+    override suspend fun nextPageOrNull(
+        session: OnGoingInteractiveFlowSession,
+        walkContext: InteractiveFlowWalkContext
+    ): InteractiveFlowStepPage? {
+        val media = listMediaToValidate(walkContext)
         return media.firstOrNull()?.let { InteractiveFlowStepPage.ValidateClaims(it) }
     }
 
@@ -60,13 +62,22 @@ class ClaimsValidationInteractiveFlowStepHandler(
         return listOf(DebugInformation.TextList("validation_media", media?.map { it.wireName }))
     }
 
+    /**
+     * Read outside any walk, so with a context of its own: a session no step can be walked on refuses with a
+     * [BusinessException], answered here as nothing to say.
+     */
     private suspend fun listMediaToValidateOrNull(session: OnGoingInteractiveFlowSession): List<ValidationCodeMedia>? {
-        val userId = session.userId ?: return null
-        val oauth2 = authorizationManager.fetchReadableOAuth2OrNull(session) ?: return null
+        session.userId ?: return null
         return try {
-            claimValidationManager.listMediaToValidate(userId, oauth2)
+            listMediaToValidate(walkContextOpener.open(session))
         } catch (_: BusinessException) {
             null
         }
+    }
+
+    private suspend fun listMediaToValidate(walkContext: InteractiveFlowWalkContext): List<ValidationCodeMedia> {
+        // The claims first: they refuse a session holding no account before the record is read.
+        val collectedClaims = walkContext.findClaimsCollectedInFlow()
+        return claimValidationManager.listMediaToValidate(walkContext.getClient().audience, collectedClaims)
     }
 }

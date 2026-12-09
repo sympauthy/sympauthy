@@ -46,12 +46,12 @@ class SignUpInteractiveFlowStepHandlerTest {
 
     @Test
     fun `nextPageOrNull - Returns the sign-up page while the session holds no account`() = runTest {
-        assertEquals(InteractiveFlowStepPage.SignUp, handler.nextPageOrNull(sessionOf(userId = null)))
+        assertEquals(InteractiveFlowStepPage.SignUp, handler.nextPageOrNull(sessionOf(userId = null), mockk()))
     }
 
     @Test
     fun `nextPageOrNull - Returns null once the session holds an account, however it came to hold it`() = runTest {
-        assertNull(handler.nextPageOrNull(sessionOf(userId = UUID.randomUUID(), signedUp = false)))
+        assertNull(handler.nextPageOrNull(sessionOf(userId = UUID.randomUUID(), signedUp = false), mockk()))
     }
 
     @Test

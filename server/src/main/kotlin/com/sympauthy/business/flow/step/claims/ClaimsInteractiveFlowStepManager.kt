@@ -1,9 +1,11 @@
 package com.sympauthy.business.flow.step.claims
 
+import com.sympauthy.business.claim.CollectedClaim
 import com.sympauthy.business.claim.CollectedClaimUpdate
 import com.sympauthy.business.claim.ConsentAwareClaimManager
 import com.sympauthy.business.claim.ConsentAwareCollectedClaimManager
 import com.sympauthy.business.claim.EnabledClaim
+import com.sympauthy.business.client.Client
 import com.sympauthy.business.flow.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
@@ -14,7 +16,6 @@ import com.sympauthy.business.flow.type.oauth2authorize.SessionInvitationClaims
 import com.sympauthy.business.user.User
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
-import java.util.UUID
 
 /**
  * Manager of the claims step: the claims the claims page collects from the account of an interactive flow session,
@@ -96,10 +97,14 @@ class ClaimsInteractiveFlowStepManager(
     }
 
     /**
-     * Return the claims the account [userId] of [session] still owes the audience of the client [oauth2] names: the
-     * identifier claims and the claims the audience requires within the scopes consented that hold no value, then the
-     * claims the invitation proposes that the end-user has not answered. None once the claims page has nothing left
-     * to ask.
+     * Return the claims the account of [session] still owes the audience of the [client] its authorization [oauth2]
+     * names: the identifier claims and the claims the audience requires within the scopes consented that hold no
+     * value, then the claims the invitation proposes that the end-user has not answered. None once the claims page has
+     * nothing left to ask.
+     *
+     * [collectedClaims] are the claims of the account the flow collects, as
+     * [ConsentAwareCollectedClaimManager.findByUserIdAndCollectedInFlow] answers them for [client] and the scopes
+     * [oauth2] consented.
      *
      * A claim restricted to another audience never holds up a flow that did not start from it. A claim the session's
      * invitation proposes is awaited until the person answers it on the claims page, with a value or without one: the
@@ -107,16 +112,11 @@ class ClaimsInteractiveFlowStepManager(
      */
     internal suspend fun listMissingClaims(
         session: OnGoingInteractiveFlowSession,
-        userId: UUID,
-        oauth2: InteractiveFlowSessionTypeOAuth2Authorize
+        oauth2: InteractiveFlowSessionTypeOAuth2Authorize,
+        client: Client,
+        collectedClaims: List<CollectedClaim>
     ): List<EnabledClaim> {
         val consentedScopes = oauth2.consentedScopes ?: emptyList()
-        val client = authorizationManager.getClient(oauth2)
-        val collectedClaims = consentAwareCollectedClaimManager.findByUserIdAndCollectedInFlow(
-            userId = userId,
-            client = client,
-            consentedScopes = consentedScopes
-        )
         val missingClaims = consentAwareCollectedClaimManager.listMissingIdentifierAndRequiredClaimsInFlow(
             collectedClaims, client, consentedScopes
         )
