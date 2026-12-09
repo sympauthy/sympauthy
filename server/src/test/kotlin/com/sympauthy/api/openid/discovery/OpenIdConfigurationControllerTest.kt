@@ -1,6 +1,7 @@
 package com.sympauthy.api.openid.discovery
 
 import com.sympauthy.business.authorization.CodeChallengeMethod
+import com.sympauthy.business.authorization.Prompt
 import com.sympauthy.business.authorization.ResponseType
 import com.sympauthy.business.claim.ClaimAcl
 import com.sympauthy.business.claim.ClaimAclExpression
@@ -122,6 +123,14 @@ class OpenIdConfigurationControllerTest {
 
         assertEquals(listOf("S256"), configuration.codeChallengeMethodsSupported)
         assertEquals(CodeChallengeMethod.entries.map { it.value }, configuration.codeChallengeMethodsSupported)
+    }
+
+    @Test
+    fun `getConfiguration - Advertises the prompt values the authorization endpoint serves`() = runTest {
+        val configuration = configuration()
+
+        assertEquals(listOf("none", "login", "select_account"), configuration.promptValuesSupported)
+        assertEquals(Prompt.entries.map { it.wireName }, configuration.promptValuesSupported)
     }
 
     @Test

@@ -83,6 +83,18 @@ enum class OAuth2ErrorCode(
     ),
 
     /**
+     * The authorization request carries `prompt=none`, and the end-user cannot be signed in without being shown a
+     * page.
+     *
+     * @see <a href="https://openid.net/specs/openid-connect-core-1_0.html#AuthError">OpenID Connect Core §3.1.2.6</a>
+     */
+    LOGIN_REQUIRED(
+        BAD_REQUEST,
+        "login_required",
+        "description.oauth2.invalid"
+    ),
+
+    /**
      * The provided authorization grant (e.g., authorization code, resource owner credentials)
      * or refresh token is invalid, expired, revoked, does not match the redirection URI used in
      * the authorization request, or was issued to another client.

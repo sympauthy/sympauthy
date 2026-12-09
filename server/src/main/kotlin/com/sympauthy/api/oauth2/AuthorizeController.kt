@@ -10,6 +10,7 @@ import com.sympauthy.api.oauth2.AuthorizeController.Companion.OAUTH2_AUTHORIZE_E
 import com.sympauthy.business.authorization.ResponseType
 import com.sympauthy.business.authorization.UncheckedAuthorizationRequest
 import com.sympauthy.business.flow.InteractiveFlowEngine
+import com.sympauthy.business.flow.InteractiveFlowStepPage
 import com.sympauthy.business.flow.type.oauth2authorize.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.oauth2.OAuth2ErrorCode.UNSUPPORTED_RESPONSE_TYPE
 import com.sympauthy.business.securitycontext.ObservedRequest
@@ -175,6 +176,20 @@ open class AuthorizeController(
                 )
             ),
             Parameter(
+                name = "prompt",
+                `in` = QUERY,
+                description = "Whether the end-user may be shown a page, as values separated by spaces, OpenID " +
+                    "Connect Core 1.0 §3.1.2.1. With `none`, the end-user is shown no page: this server signs the " +
+                    "end-user in on every authorization request, so the browser is sent to `redirect_uri` with " +
+                    "`error` set to `login_required`, or to the error answering why the authorization request " +
+                    "failed. `none` beside any other value fails the authorization request. `login` and " +
+                    "`select_account` are met by the sign-in every authorization request starts with. Any other " +
+                    "value is ignored. When absent, the end-user is shown the flow.",
+                schema = Schema(
+                    type = "string"
+                )
+            ),
+            Parameter(
                 name = "request",
                 `in` = QUERY,
                 description = "Request object carrying the authorization request as a JWT, OpenID Connect Core 1.0 " +
@@ -204,6 +219,8 @@ open class AuthorizeController(
                     "refused as its description says — the interactive flow session fails and the browser is " +
                     "sent to the error page of the flow instead of `redirect_uri`. The error page leads to " +
                     "`redirect_uri` only when the end-user leaves it, and never where `client_id` or " +
+                    "`redirect_uri` was refused. Where `prompt` holds `none`, the browser is sent to " +
+                    "`redirect_uri` with `error` and `state` instead of the error page, unless `client_id` or " +
                     "`redirect_uri` was refused."
             ),
             ApiResponse(
@@ -253,6 +270,8 @@ open class AuthorizeController(
         uncheckedClaims: String?,
         @QueryValue("ui_locales")
         uncheckedUiLocales: String? = null,
+        @QueryValue("prompt")
+        uncheckedPrompt: String? = null,
         @QueryValue("request")
         uncheckedRequest: String? = null,
         @QueryValue("request_uri")
@@ -276,6 +295,7 @@ open class AuthorizeController(
                     maxAge = uncheckedMaxAge,
                     claims = uncheckedClaims,
                     uiLocales = uncheckedUiLocales,
+                    prompt = uncheckedPrompt,
                     requestObject = uncheckedRequest,
                     requestObjectUri = uncheckedRequestUri
                 )
@@ -289,10 +309,12 @@ open class AuthorizeController(
     }
 
     /**
-     * Start the flow answering [authorizationRequest], or, where the database's circuit breaker cut it before its
-     * session was written, send the browser back to the client with `temporarily_unavailable`: a `503` would reach
-     * the end-user rather than the client. An authorization request whose client or `redirect_uri` is not validated
-     * cannot be sent back, and is answered the `503`, and so is one cut once its session was written.
+     * Start the flow answering [authorizationRequest] and send the browser to its first page, or, where it was
+     * refused and forbids any page, back to the client's `redirect_uri` with the refusal. Where the database's
+     * circuit breaker cut it before its session was written, send the browser back to the client with
+     * `temporarily_unavailable`: a `503` would reach the end-user rather than the client. An authorization request
+     * whose client or `redirect_uri` is not validated cannot be sent back, and is answered the `503`, and so is one
+     * cut once its session was written.
      */
     private suspend fun authorizeWithCodeFlow(
         observedRequest: ObservedRequest,
@@ -312,6 +334,11 @@ open class AuthorizeController(
         interactiveAuthFlowSessionControllerUtil.observeStartedSession(session, observedRequest)
 
         val (steppedSession, page) = engine.advance(session)
+        // A request forbidding any page is not shown the error page either: its refusal goes straight to the
+        // client, as leaving the failed session would send it, wherever the client's redirect URI was validated.
+        if (page == InteractiveFlowStepPage.Error && authorizationManager.isSilent(authorizationRequest)) {
+            pageUriMapper.getLeaveUriOrNull(steppedSession)?.let { return HttpResponse.seeOther<Any>(it) }
+        }
         val redirectUri = pageUriMapper.toRedirectUri(
             session = steppedSession,
             flow = flow,

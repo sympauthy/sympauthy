@@ -2,6 +2,7 @@ package com.sympauthy.business.flow.type.oauth2authorize
 
 import com.sympauthy.business.audience.Audience
 import com.sympauthy.business.authorization.CodeChallengeMethod
+import com.sympauthy.business.authorization.Prompt
 import com.sympauthy.business.authorization.RequestedClaims
 import com.sympauthy.business.authorization.RequestedClaimsManager
 import com.sympauthy.business.authorization.UncheckedAuthorizationRequest
@@ -39,6 +40,7 @@ import com.sympauthy.data.flow.type.oauth2authorize.InteractiveFlowSessionTypeOA
 import com.sympauthy.platform.parseLanguageTagOrNull
 import com.sympauthy.platform.telemetry.FlowMetrics
 import com.sympauthy.platform.telemetry.Outcome
+import com.sympauthy.platform.wireName
 import io.micronaut.http.HttpStatus.BAD_REQUEST
 import io.micronaut.http.uri.UriBuilder
 import io.micronaut.transaction.annotation.Transactional
@@ -162,6 +164,10 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
 
         val maxAgeException = checkMaxAge(authorizationRequest.maxAge)
 
+        val promptValues = parsePromptValues(authorizationRequest.prompt)
+        val promptException = checkPrompt(promptValues)
+        val loginRequiredException = checkLoginRequired(promptValues)
+
         val invitationToken = authorizationRequest.invitationToken
         val (invitation, invitationException) = if (!invitationToken.isNullOrBlank() && client != null) {
             try {
@@ -190,7 +196,9 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
             pkceException to OAuth2ErrorCode.INVALID_REQUEST,
             invitationException to OAuth2ErrorCode.INVALID_REQUEST,
             maxAgeException to OAuth2ErrorCode.INVALID_REQUEST,
-            requestedClaimsException to OAuth2ErrorCode.INVALID_REQUEST
+            requestedClaimsException to OAuth2ErrorCode.INVALID_REQUEST,
+            promptException to OAuth2ErrorCode.INVALID_REQUEST,
+            loginRequiredException to OAuth2ErrorCode.LOGIN_REQUIRED
         ).firstNotNullOfOrNull { (exception, error) -> exception?.let { it to error } }
 
         val session = startOAuth2Session(
@@ -335,6 +343,59 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
             )
         }
         return null
+    }
+
+    /**
+     * Return whether [authorizationRequest] forbids showing the end-user any page, as `prompt=none` does, alone or
+     * beside other values, OpenID Connect Core §3.1.2.1. A refusal of such a request is answered on the client's
+     * `redirect_uri` rather than on the error page, wherever that `redirect_uri` was validated — see
+     * `docs/design/oauth2-authorization.md`.
+     */
+    fun isSilent(authorizationRequest: UncheckedAuthorizationRequest): Boolean =
+        Prompt.NONE.wireName in parsePromptValues(authorizationRequest.prompt)
+
+    /**
+     * Return the values [uncheckedPrompt] holds, OpenID Connect Core §3.1.2.1: each space-separated value as the
+     * client wrote it, case included, an empty one and a repeated one dropped. Empty where it holds none, which is
+     * how a `prompt` sent with nothing after the `=`, or holding only spaces, is treated as not sent.
+     *
+     * A value not in [Prompt] is kept: it is ignored only once `none` is checked, beside which it is another value.
+     */
+    internal fun parsePromptValues(uncheckedPrompt: String?): Set<String> {
+        if (uncheckedPrompt.isNullOrBlank()) return emptySet()
+        return uncheckedPrompt.split(' ')
+            .filter { it.isNotEmpty() }
+            .toSet()
+    }
+
+    /**
+     * Return the refusal of [promptValues] holding `none` beside another value, which OpenID Connect Core
+     * §3.1.2.1 has refused, or null where they do not. A value this server does not understand counts as another
+     * value, so `none NONE` is refused.
+     */
+    internal fun checkPrompt(promptValues: Set<String>): BusinessException? {
+        if (Prompt.NONE.wireName !in promptValues || promptValues.size == 1) return null
+        return businessExceptionOf(
+            detailsId = "authorize.prompt.none_with_other_values",
+            descriptionId = "description.authorize.prompt.invalid",
+            values = arrayOf("prompt" to promptValues.joinToString(" "))
+        )
+    }
+
+    /**
+     * Return the refusal of [promptValues] holding `none` alone, or null where they do not.
+     *
+     * `none` asks that the end-user be signed in without being shown a page, and this server keeps no session
+     * between authorizations to sign them in from, so every such request is refused with `login_required`.
+     * `login` and `select_account` are met by every authorization, which signs the end-user in anew on the
+     * sign-in page; see `docs/design/oauth2-authorization.md`.
+     */
+    internal fun checkLoginRequired(promptValues: Set<String>): BusinessException? {
+        if (promptValues != setOf(Prompt.NONE.wireName)) return null
+        return businessExceptionOf(
+            detailsId = "authorize.prompt.login_required",
+            descriptionId = "description.authorize.prompt.login_required"
+        )
     }
 
     /**

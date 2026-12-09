@@ -19,6 +19,7 @@ import io.micronaut.http.HttpStatus
 import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK
 import io.mockk.junit5.MockKExtension
@@ -183,6 +184,7 @@ class AuthorizeControllerTest {
                     maxAge = null,
                     claims = null,
                     uiLocales = null,
+                    prompt = null,
                     requestObject = null,
                     requestObjectUri = null
                 )
@@ -252,6 +254,53 @@ class AuthorizeControllerTest {
         assertSame(failure, thrown)
     }
 
+    @Test
+    fun `authorize - Sends a refused request forbidding any page to its redirect_uri`() = runTest {
+        val session = mockk<InteractiveFlowSession>()
+        val clientUri = URI("https://example.com/callback?error=login_required&state=my-state")
+        coEvery { authorizationManager.startAuthorizationWith(any()) } returns (session to mockk<InteractiveFlow>())
+        coEvery { engine.advance(session) } returns InteractiveFlowStepResult(session, InteractiveFlowStepPage.Error)
+        every { authorizationManager.isSilent(any()) } returns true
+        coEvery { pageUriMapper.getLeaveUriOrNull(session) } returns clientUri
+
+        val result = authorizeValidCodeRequest()
+
+        assertEquals(HttpStatus.SEE_OTHER, result.status)
+        assertEquals(clientUri, result.header("Location")?.let { URI(it) })
+        coVerify { interactiveAuthFlowSessionControllerUtil.observeStartedSession(session, observed) }
+    }
+
+    @Test
+    fun `authorize - Sends a refused request forbidding any page to the error page where it cannot reach the client`() =
+        runTest {
+            val session = mockk<InteractiveFlowSession>()
+            val flow = mockk<InteractiveFlow>()
+            val errorUri = URI("https://auth.example.com/error?state=abc")
+            coEvery { authorizationManager.startAuthorizationWith(any()) } returns (session to flow)
+            stubCurrentStep(session, flow, InteractiveFlowStepPage.Error, errorUri)
+            every { authorizationManager.isSilent(any()) } returns true
+            coEvery { pageUriMapper.getLeaveUriOrNull(session) } returns null
+
+            val result = authorizeValidCodeRequest()
+
+            assertEquals(errorUri, result.header("Location")?.let { URI(it) })
+        }
+
+    @Test
+    fun `authorize - Sends a refused request allowing pages to the error page`() = runTest {
+        val session = mockk<InteractiveFlowSession>()
+        val flow = mockk<InteractiveFlow>()
+        val errorUri = URI("https://auth.example.com/error?state=abc")
+        coEvery { authorizationManager.startAuthorizationWith(any()) } returns (session to flow)
+        stubCurrentStep(session, flow, InteractiveFlowStepPage.Error, errorUri)
+        every { authorizationManager.isSilent(any()) } returns false
+
+        val result = authorizeValidCodeRequest()
+
+        assertEquals(errorUri, result.header("Location")?.let { URI(it) })
+        coVerify(exactly = 0) { pageUriMapper.getLeaveUriOrNull(any()) }
+    }
+
     private suspend fun authorizeValidCodeRequest() = controller.authorize(
         observedRequest = observed,
         responseType = "code",
@@ -287,6 +336,7 @@ class AuthorizeControllerTest {
                     maxAge = null,
                     claims = null,
                     uiLocales = null,
+                    prompt = "login",
                     requestObject = null,
                     requestObjectUri = null
                 )
@@ -307,7 +357,8 @@ class AuthorizeControllerTest {
             uncheckedCodeChallengeMethod = "S256",
             uncheckedInvitationToken = null,
             uncheckedMaxAge = null,
-            uncheckedClaims = null
+            uncheckedClaims = null,
+            uncheckedPrompt = "login"
         )
 
         coVerify(exactly = 1) {
@@ -324,6 +375,7 @@ class AuthorizeControllerTest {
                     maxAge = null,
                     claims = null,
                     uiLocales = null,
+                    prompt = "login",
                     requestObject = null,
                     requestObjectUri = null
                 )
@@ -351,6 +403,7 @@ class AuthorizeControllerTest {
                     maxAge = null,
                     claims = null,
                     uiLocales = null,
+                    prompt = null,
                     requestObject = "eyJhbGciOiJub25lIn0.e30.",
                     requestObjectUri = "https://client.example.com/request.jwt"
                 )
@@ -390,6 +443,7 @@ class AuthorizeControllerTest {
                     maxAge = null,
                     claims = null,
                     uiLocales = null,
+                    prompt = null,
                     requestObject = "eyJhbGciOiJub25lIn0.e30.",
                     requestObjectUri = "https://client.example.com/request.jwt"
                 )
@@ -417,6 +471,7 @@ class AuthorizeControllerTest {
                     maxAge = null,
                     claims = null,
                     uiLocales = null,
+                    prompt = null,
                     requestObject = null,
                     requestObjectUri = null
                 )
@@ -454,6 +509,7 @@ class AuthorizeControllerTest {
                     maxAge = null,
                     claims = null,
                     uiLocales = null,
+                    prompt = null,
                     requestObject = null,
                     requestObjectUri = null
                 )

@@ -275,6 +275,15 @@ data class OpenIdConfigurationResource(
     val codeChallengeMethodsSupported: List<String>,
     @get:ArraySchema(
         arraySchema = Schema(
+            description = "`prompt` values the authorization endpoint serves, OpenID Connect Prompt Create 1.0 §4.2. " +
+                "Any other value in an authorization request is ignored."
+        ),
+        schema = Schema(allowableValues = ["none", "login", "select_account"])
+    )
+    @get:JsonProperty("prompt_values_supported")
+    val promptValuesSupported: List<String>,
+    @get:ArraySchema(
+        arraySchema = Schema(
             description = "Algorithms a DPoP proof sent to the token endpoint may be signed with, RFC 9449 §5.1."
         ),
         schema = Schema(
