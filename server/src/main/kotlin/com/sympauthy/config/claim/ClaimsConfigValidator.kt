@@ -10,6 +10,7 @@ import com.sympauthy.business.claim.ClaimPublicationPlace
 import com.sympauthy.business.claim.DisabledClaim
 import com.sympauthy.business.claim.GeneratedClaim
 import com.sympauthy.business.claim.GeneratedOpenIdConnectClaim
+import com.sympauthy.business.claim.OpenIdConnectClaimId
 import com.sympauthy.business.claim.PersonalClaim
 import com.sympauthy.business.scope.Scope
 import com.sympauthy.config.ConfigParsingContext
@@ -37,6 +38,7 @@ class ClaimsConfigValidator(
         identifierClaims: List<String>?
     ): List<Claim> {
         refuseKeysWrittenOnAGeneratedClaim(ctx, writtenKeys)
+        refuseACompanionNamedAsAnotherMember(ctx, parsed)
 
         val identifierClaimIds = identifierClaims.orEmpty().toSet()
         val claims = parsed.mapNotNull { parsedClaim ->
@@ -87,6 +89,46 @@ class ClaimsConfigValidator(
                 configExceptionOf(key, "config.claim.generated.not_configurable", "claim" to claimId)
             )
         }
+    }
+
+    /**
+     * Record an error against the `verified-id` of every enabled claim naming its companion after a
+     * member another enabled claim is already published under: a claim's own identifier, the companion
+     * of another claim, or the `address` object. Every place publishes a person's claims as the members
+     * of one object, so two of them under one name would leave whichever was written last, in the
+     * order the rows were read — `docs/design/claims.md` says why it is refused here rather than
+     * settled by a place.
+     *
+     * A disabled claim is published nowhere, so it takes no name. A companion two claims share is
+     * refused on both, since either may be the one to rename.
+     */
+    private fun refuseACompanionNamedAsAnotherMember(ctx: ConfigParsingContext, parsed: List<ParsedClaim>) {
+        val enabledClaims = parsed.filter { it.enabled }
+        val memberNames = enabledClaims.map { it.id }.toSet() + OpenIdConnectClaimId.ADDRESS
+        val companionCounts = enabledClaims.mapNotNull { it.verifiedId }.groupingBy { it }.eachCount()
+        enabledClaims.forEach { claim ->
+            val companion = claim.verifiedId ?: return@forEach
+            if (companion !in memberNames && companionCounts.getValue(companion) == 1) return@forEach
+            ctx.addError(
+                configExceptionOf(
+                    "$CLAIMS_KEY.${claim.id}.verified-id",
+                    "config.claim.verified_id.taken",
+                    "claim" to claim.id,
+                    "companion" to companion
+                )
+            )
+        }
+    }
+
+    /**
+     * Record an error where [parsed] is named `address` or `formatted`, the names OpenID Connect Core
+     * §5.1.1 gives the address object and the line it assembles. Every place publishing an address
+     * builds both out of the claims of the address group, so a claim of either name would be replaced
+     * by them, or replace them.
+     */
+    private fun refuseAnAddressName(ctx: ConfigParsingContext, parsed: ParsedClaim, configKeyPrefix: String) {
+        if (parsed.id != OpenIdConnectClaimId.ADDRESS && parsed.id != OpenIdConnectClaimId.FORMATTED) return
+        ctx.addError(configExceptionOf(configKeyPrefix, "config.claim.address_name", "claim" to parsed.id))
     }
 
     /**
@@ -320,6 +362,8 @@ class ClaimsConfigValidator(
         val configKeyPrefix = "$CLAIMS_KEY.${parsed.id}"
 
         ctx.refuseReservedIdentifier(configKeyPrefix, parsed.id)
+
+        refuseAnAddressName(ctx, parsed, configKeyPrefix)
 
         refuseAdvertisedWithoutACarrier(ctx, parsed, configKeyPrefix)
 

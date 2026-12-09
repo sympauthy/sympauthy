@@ -5,7 +5,6 @@ import com.sympauthy.business.claim.ClaimAcl
 import com.sympauthy.business.claim.ClaimAclExpression
 import com.sympauthy.business.claim.ClaimDataType
 import com.sympauthy.business.claim.ClaimDataType.EMAIL
-import com.sympauthy.business.claim.ClaimDataType.JSON
 import com.sympauthy.business.claim.ClaimDataType.NUMBER
 import com.sympauthy.business.claim.ClaimDataType.STRING
 import com.sympauthy.business.claim.ClaimGroup
@@ -175,10 +174,9 @@ class UserInfoResourceMapperTest {
     fun `toResource - Carry a standard claim as the type it was declared`() = runTest {
         stubGenerated()
 
-        val document = mapOf("work" to "ada@example.com")
-        val resource = mapper.toResource(userId, listOf(collected(claim(OpenIdConnectClaimId.EMAIL, JSON), document)))
+        val resource = mapper.toResource(userId, listOf(collected(claim(OpenIdConnectClaimId.GENDER, NUMBER), 2L)))
 
-        assertEquals(mapOf(OpenIdConnectClaimId.EMAIL to document), resource.claims)
+        assertEquals(mapOf(OpenIdConnectClaimId.GENDER to 2L), resource.claims)
     }
 
     @Test
@@ -189,25 +187,6 @@ class UserInfoResourceMapperTest {
         val resource = mapper.toResource(userId, listOf(collected(claim, "42", true)))
 
         assertEquals(mapOf("employee_id" to "42", "employee_id_verified" to true), resource.claims)
-    }
-
-    @Test
-    fun `toResource - Carry no claim under a member this resource declares itself`() = runTest {
-        stubGenerated()
-
-        val resource = mapper.toResource(userId, listOf(collected(published(OpenIdConnectClaimId.SUB), "forged")))
-
-        assertEquals(emptyMap<String, Any>(), resource.claims)
-    }
-
-    @Test
-    fun `toResource - Carry no verified companion named after a member this resource declares`() = runTest {
-        stubGenerated()
-
-        val claim = published("company_email", verifiedId = OpenIdConnectClaimId.UPDATED_AT)
-        val resource = mapper.toResource(userId, listOf(collected(claim, "ada@example.com", true)))
-
-        assertEquals(mapOf("company_email" to "ada@example.com"), resource.claims)
     }
 
     @Test

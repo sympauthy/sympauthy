@@ -650,6 +650,13 @@ claim declares one, and the claims of the address group assembled into the singl
 OpenID Connect Core §5.1.1 defines. A place naming its own spelling for any of those would answer a
 client differently depending on which of them it read.
 
+**A name is published by one member, so two may not share it.** Every place writes a person's claims
+into one object, so a companion named after a claim, after another claim's companion or after
+`address`, and a claim named `address` or `formatted`, would leave whichever the place wrote last.
+Each is refused at startup on the key that names it, which settles it once for every place rather
+than in each — [the design FAQ](design-faq.md#where-is-a-clash-between-two-members-names-settled)
+holds what lost. A disabled claim is published nowhere, so it takes no name.
+
 **A claim never displaces what a place states about the authorization.** A token says what it is —
 its subject, its audience, its scopes, its binding — and an introspection response says the same in
 RFC 7662's own members; a claim a deployment happens to have named after one of those is left out
@@ -815,12 +822,11 @@ other reader — what the ACL permits shows up in the consent a person is asked 
 goes shows up nowhere else.
 
 **`/userinfo` declares no property for a claim, a standard one included.** Its schema names `sub`
-and `updated_at`, and every claim it carries is serialized beside them from `publishedMembers`: the
-type a claim travels as is the deployment's to declare, and a property fixed when the server is
-built states one a configuration can contradict, which a client generated from it fails to read —
-[the design FAQ](design-faq.md#what-form-does-a-claims-value-take-once-it-leaves-this-server) holds
-what lost. What it may carry is still what the person may read, consent alone, and the shipped
-`application` claim template leaves that false.
+and `updated_at`, and every claim it carries is an additional property, since the type a claim
+travels as is the deployment's to declare — [the design
+FAQ](design-faq.md#what-form-does-a-claims-value-take-once-it-leaves-this-server) holds what lost.
+What it may carry is still what the person may read, consent alone, and the shipped `application`
+claim template leaves that false.
 
 **Nothing refuses a configuration that makes a large token.** What an audience publishes is what the
 token carries, and no ceiling is imposed on that — [the design

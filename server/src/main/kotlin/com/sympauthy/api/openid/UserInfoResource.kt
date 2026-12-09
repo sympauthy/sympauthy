@@ -9,16 +9,25 @@ import io.swagger.v3.oas.annotations.ExternalDocumentation
 import io.swagger.v3.oas.annotations.media.Schema
 
 /**
+ * What the response carries beside the members [UserInfoResource] declares, on the resource and on the
+ * operation answering it.
+ */
+internal const val USERINFO_CLAIMS_DESCRIPTION = "The response holds the claims of the end-user that the " +
+    "end-user may read and the configuration publishes in it: always (`claims.<id>.published-in`), or when the " +
+    "`userinfo` member of the `claims` parameter of the authorization request named them " +
+    "(`claims.<id>.published-in-when-requested`). Each is carried under its identifier and as the type the " +
+    "configuration declares it, and is absent where the user holds no value for it."
+
+/**
  * The claims are declared as additional properties rather than one property each, because the type a claim
  * is published as is the one the configuration declares it under, which a schema fixed at build time cannot
  * state. See `docs/design/claims.md`.
  */
 @Schema(
     description = "Claims of the end-user the access token was issued for, OpenID Connect Core 1.0 §5.1. " +
-        "Beside the members declared here, the response carries each claim the end-user consented to share " +
-        "that the configuration publishes in it, under its identifier and as the type the configuration " +
-        "declares it: the standard claims such as `name`, `email` with `email_verified`, and `address`, and " +
-        "the claims the configuration defines beyond them. A claim the user holds no value for is absent.",
+        USERINFO_CLAIMS_DESCRIPTION + " Beside the members declared here, they are the standard claims such " +
+        "as `name`, `email` with `email_verified`, and `address`, and the claims the configuration defines " +
+        "beyond them.",
     externalDocs = ExternalDocumentation(
         description = "OpenID Connect Core 1.0, §5.1",
         url = "https://openid.net/specs/openid-connect-core-1_0.html#StandardClaims"

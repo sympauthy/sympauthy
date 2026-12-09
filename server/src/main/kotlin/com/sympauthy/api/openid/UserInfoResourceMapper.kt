@@ -24,8 +24,9 @@ class UserInfoResourceMapper(
      * request. It never adds one the caller was handed no row for, so the ACL and the audience are
      * already settled by the time it is asked.
      *
-     * What is left is published as every place publishes it, so a client reading the id token and then
-     * this endpoint is owed the same members, of the same types, from both.
+     * What is left is published in the wire form every place shares, so a claim the id token carries is
+     * answered here under the same name and as the same type. What each place leaves out differs: this
+     * endpoint reserves only the members [UserInfoResource] declares.
      */
     suspend fun toResource(
         userId: UUID,

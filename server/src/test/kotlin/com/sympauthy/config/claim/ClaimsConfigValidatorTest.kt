@@ -25,6 +25,7 @@ class ClaimsConfigValidatorTest {
 
     private fun parsedClaim(
         id: String,
+        enabled: Boolean = true,
         audienceId: String? = null,
         verifiedId: String? = null,
         publishedIn: Set<ClaimPublicationPlace> = ClaimPublicationPlace.entries.toSet(),
@@ -40,7 +41,7 @@ class ClaimsConfigValidatorTest {
         maxSize: Int? = null
     ) = ParsedClaim(
         id = id,
-        enabled = true,
+        enabled = enabled,
         dataType = dataType,
         group = group,
         required = required,
@@ -80,6 +81,68 @@ class ClaimsConfigValidatorTest {
 
         assertEquals(listOf("config.reserved_identifier"), ctx.errors.map { it.messageId })
         assertEquals(listOf("claims.capabilities"), ctx.errors.map { it.key })
+    }
+
+    @Test
+    fun `validate - Refuse a companion named after another claim`() {
+        val ctx = validate(
+            listOf(
+                parsedClaim("email", verifiedId = "email_verified"),
+                parsedClaim("email_verified", dataType = ClaimDataType.BOOLEAN)
+            )
+        )
+
+        assertEquals(listOf("config.claim.verified_id.taken"), ctx.errors.map { it.messageId })
+        assertEquals(listOf("claims.email.verified-id"), ctx.errors.map { it.key })
+    }
+
+    @Test
+    fun `validate - Refuse a companion two claims share, on both`() {
+        val ctx = validate(
+            listOf(
+                parsedClaim("email", verifiedId = "email_verified"),
+                parsedClaim("work_email", verifiedId = "email_verified")
+            )
+        )
+
+        assertEquals(
+            listOf("claims.email.verified-id", "claims.work_email.verified-id"),
+            ctx.errors.map { it.key }
+        )
+    }
+
+    @Test
+    fun `validate - Refuse a companion named after the address object`() {
+        val ctx = validate(listOf(parsedClaim("email", verifiedId = "address")))
+
+        assertEquals(listOf("claims.email.verified-id"), ctx.errors.map { it.key })
+    }
+
+    @Test
+    fun `validate - Accept a companion named after a disabled claim`() {
+        val ctx = validate(
+            listOf(
+                parsedClaim("email", verifiedId = "email_verified"),
+                parsedClaim("email_verified", enabled = false, dataType = ClaimDataType.BOOLEAN)
+            )
+        )
+
+        assertFalse(ctx.hasErrors)
+    }
+
+    @Test
+    fun `validate - Refuse a claim named as the address object`() {
+        val ctx = validate(listOf(parsedClaim("address", dataType = ClaimDataType.STRING)))
+
+        assertEquals(listOf("config.claim.address_name"), ctx.errors.map { it.messageId })
+        assertEquals(listOf("claims.address"), ctx.errors.map { it.key })
+    }
+
+    @Test
+    fun `validate - Refuse a claim named as the line the address object assembles`() {
+        val ctx = validate(listOf(parsedClaim("formatted", dataType = ClaimDataType.STRING)))
+
+        assertEquals(listOf("claims.formatted"), ctx.errors.map { it.key })
     }
 
     @Test
