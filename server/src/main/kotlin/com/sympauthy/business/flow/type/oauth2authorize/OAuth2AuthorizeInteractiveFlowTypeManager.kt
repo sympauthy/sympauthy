@@ -76,9 +76,24 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
 ) {
 
     /**
+     * An authorization request started as its session, with the [flow] the session runs in and whether the request
+     * forbids showing the end-user any page.
+     */
+    data class StartedAuthorization(
+        val session: InteractiveFlowSession,
+        val flow: InteractiveFlow,
+        /**
+         * Whether the request forbids showing the end-user any page, as `prompt` holding `none` does, alone or
+         * beside other values, OpenID Connect Core §3.1.2.1.
+         */
+        val silent: Boolean
+    )
+
+    /**
      * Create a new [InteractiveFlowSession] for the end-user, answering [authorizationRequest], and return it
      * with the [InteractiveFlow] it runs in: the one the [Client] is configured with, or the default one where
-     * there is no client or its flow cannot be found.
+     * there is no client or its flow cannot be found. Whether the request forbids showing the end-user any page is
+     * returned beside them.
      *
      * Every parameter is checked, and the first refusal, in the order `docs/design/oauth2-authorization.md`
      * gives, is recorded on a session created already failed rather than thrown, with the OAuth2 error
@@ -91,7 +106,7 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
      */
     suspend fun startAuthorizationWith(
         authorizationRequest: UncheckedAuthorizationRequest
-    ): Pair<InteractiveFlowSession, InteractiveFlow> {
+    ): StartedAuthorization {
         val (client, clientException) = try {
             clientManager.parseRequestedClient(authorizationRequest.clientId) to null
         } catch (e: BusinessException) {
@@ -216,7 +231,11 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
             error = refusal?.first,
             requestError = refusal?.second
         )
-        return session to flow
+        return StartedAuthorization(
+            session = session,
+            flow = flow,
+            silent = Prompt.NONE.wireName in promptValues
+        )
     }
 
     /**
@@ -346,18 +365,9 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
     }
 
     /**
-     * Return whether [authorizationRequest] forbids showing the end-user any page, as `prompt=none` does, alone or
-     * beside other values, OpenID Connect Core §3.1.2.1. A refusal of such a request is answered on the client's
-     * `redirect_uri` rather than on the error page, wherever that `redirect_uri` was validated — see
-     * `docs/design/oauth2-authorization.md`.
-     */
-    fun isSilent(authorizationRequest: UncheckedAuthorizationRequest): Boolean =
-        Prompt.NONE.wireName in parsePromptValues(authorizationRequest.prompt)
-
-    /**
      * Return the values [uncheckedPrompt] holds, OpenID Connect Core §3.1.2.1: each space-separated value as the
-     * client wrote it, case included, an empty one and a repeated one dropped. Empty where it holds none, which is
-     * how a `prompt` sent with nothing after the `=`, or holding only spaces, is treated as not sent.
+     * client wrote it, case included, an empty one and a repeated one dropped. Empty where it holds no value, which
+     * is how a `prompt` sent with nothing after the `=`, or holding only spaces, is treated as not sent.
      *
      * A value not in [Prompt] is kept: it is ignored only once `none` is checked, beside which it is another value.
      */

@@ -149,8 +149,9 @@ disagreeing.
 
 **The languages a client named for the pages are kept on the session too**, set once and never
 written again. They frame every page of the session, its error page among them, and a request
-refused before the person saw anything still sends them to that error page — which reads no attached
-record, so the languages cannot live on the record of the type whose request named them. Only an
+refused before the person saw anything still sends them to that error page, unless it asked for no
+page at all — which reads no attached record, so the languages cannot live on the record of the type
+whose request named them. Only an
 authorization request names them today, as [its
 `ui_locales`](oauth2-authorization.md#what-a-request-becomes).
 

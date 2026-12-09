@@ -343,18 +343,6 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `isSilent - Answer true where prompt holds none, alone or beside another value`() {
-        assertTrue(manager.isSilent(promptRequest("none")))
-        assertTrue(manager.isSilent(promptRequest("login none")))
-    }
-
-    @Test
-    fun `isSilent - Answer false where prompt holds no none`() {
-        assertFalse(manager.isSilent(promptRequest(null)))
-        assertFalse(manager.isSilent(promptRequest("NONE login")))
-    }
-
-    @Test
     fun `parseUiLocales - Keep every well-formed tag as written, in order, a repeated one each time`() {
         assertEquals(listOf("fr-CA", "fr", "en"), manager.parseUiLocales("fr-CA fr en"))
         assertEquals(listOf("FR-ca", "fr", "FR"), manager.parseUiLocales("FR-ca fr FR"))
@@ -1301,15 +1289,32 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
         assertNull(requestErrorSlot.captured)
     }
 
+    @Test
+    fun `startAuthorizationWith - Answers silent where prompt holds none, alone or beside another value`() =
+        runTest {
+            assertTrue(startWithPrompt("none").third.silent)
+            assertTrue(startWithPrompt("login none").third.silent)
+        }
+
+    @Test
+    fun `startAuthorizationWith - Answers not silent where prompt holds no none`() = runTest {
+        assertFalse(startWithPrompt("NONE login").third.silent)
+        assertFalse(startWithPrompt("login select_account").third.silent)
+    }
+
     /**
      * Start an authorization for a valid client, carrying [prompt], and capture the refusal and the OAuth2 error
-     * it is started with.
+     * it is started with, beside what the start answered.
      */
     private suspend fun startWithPrompt(
         prompt: String,
         codeChallenge: String? = "challenge",
         maxAge: String? = null
-    ): Pair<CapturingSlot<BusinessException?>, CapturingSlot<OAuth2ErrorCode?>> {
+    ): Triple<
+        CapturingSlot<BusinessException?>,
+        CapturingSlot<OAuth2ErrorCode?>,
+        OAuth2AuthorizeInteractiveFlowTypeManager.StartedAuthorization
+    > {
         val client = mockk<Client> {
             every { authorizationFlow } returns null
             every { supportsGrantType(any()) } returns true
@@ -1336,33 +1341,26 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
             )
         } returns mockk()
 
-        manager.startAuthorizationWith(
-            promptRequest(prompt).copy(
+        val started = manager.startAuthorizationWith(
+            UncheckedAuthorizationRequest(
                 clientId = "client",
                 redirectUri = "https://example.com/callback",
+                scopes = null,
+                state = null,
+                nonce = null,
                 codeChallenge = codeChallenge,
-                maxAge = maxAge
+                codeChallengeMethod = null,
+                invitationToken = null,
+                maxAge = maxAge,
+                claims = null,
+                uiLocales = null,
+                prompt = prompt,
+                requestObject = null,
+                requestObjectUri = null
             )
         )
-        return errorSlot to requestErrorSlot
+        return Triple(errorSlot, requestErrorSlot, started)
     }
-
-    private fun promptRequest(prompt: String?) = UncheckedAuthorizationRequest(
-        clientId = null,
-        redirectUri = null,
-        scopes = null,
-        state = null,
-        nonce = null,
-        codeChallenge = null,
-        codeChallengeMethod = null,
-        invitationToken = null,
-        maxAge = null,
-        claims = null,
-        uiLocales = null,
-        prompt = prompt,
-        requestObject = null,
-        requestObjectUri = null
-    )
 
     @Test
     fun `startAuthorizationWith - Passes nonce to startOAuth2Session`() = runTest {

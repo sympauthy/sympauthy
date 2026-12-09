@@ -179,12 +179,14 @@ open class AuthorizeController(
                 name = "prompt",
                 `in` = QUERY,
                 description = "Whether the end-user may be shown a page, as values separated by spaces, OpenID " +
-                    "Connect Core 1.0 §3.1.2.1. With `none`, the end-user is shown no page: this server signs the " +
-                    "end-user in on every authorization request, so the browser is sent to `redirect_uri` with " +
-                    "`error` set to `login_required`, or to the error answering why the authorization request " +
-                    "failed. `none` beside any other value fails the authorization request. `login` and " +
+                    "Connect Core 1.0 §3.1.2.1. With `none`, this server signs the end-user in on every " +
+                    "authorization request, so the browser is sent to `redirect_uri` with `error` set to " +
+                    "`login_required`, or to the error answering why the authorization request failed, without " +
+                    "showing the end-user a page. Where `client_id` or `redirect_uri` is refused, the browser is " +
+                    "sent to the error page of the flow instead, and where `response_type` is, this server answers " +
+                    "`400`. `none` beside any other value fails the authorization request. `login` and " +
                     "`select_account` are met by the sign-in every authorization request starts with. Any other " +
-                    "value is ignored. When absent, the end-user is shown the flow.",
+                    "value is ignored, except beside `none`. When absent, the end-user is shown the flow.",
                 schema = Schema(
                     type = "string"
                 )
@@ -320,7 +322,7 @@ open class AuthorizeController(
         observedRequest: ObservedRequest,
         authorizationRequest: UncheckedAuthorizationRequest
     ): HttpResponse<*> {
-        val (session, flow) = try {
+        val (session, flow, silent) = try {
             authorizationManager.startAuthorizationWith(authorizationRequest)
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -336,7 +338,7 @@ open class AuthorizeController(
         val (steppedSession, page) = engine.advance(session)
         // A request forbidding any page is not shown the error page either: its refusal goes straight to the
         // client, as leaving the failed session would send it, wherever the client's redirect URI was validated.
-        if (page == InteractiveFlowStepPage.Error && authorizationManager.isSilent(authorizationRequest)) {
+        if (page == InteractiveFlowStepPage.Error && silent) {
             pageUriMapper.getLeaveUriOrNull(steppedSession)?.let { return HttpResponse.seeOther<Any>(it) }
         }
         val redirectUri = pageUriMapper.toRedirectUri(

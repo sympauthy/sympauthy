@@ -16,8 +16,9 @@ use the authorization code grant, the flow it is configured with, a request obje
 redirect URI, the PKCE challenge, an invitation, `max_age`, the `claims` parameter and `prompt` are
 each checked, and the first refusal in that order is recorded on a session created already failed.
 The person is sent to the error page, which reads the refusal off that session like any other
-failure, and an operator finds it among the sessions with the rest. The OAuth2 record is written for
-it too, holding whatever was known, so the session carries the error that explains it.
+failure, unless the request carried `prompt=none`, as below, and an operator finds it among the
+sessions with the rest. The OAuth2 record is written for it too, holding whatever was known, so the
+session carries the error that explains it.
 
 **`prompt=none` is answered `login_required`, since nobody can be signed in without a page.** A
 client sends it to learn, from a hidden iframe or a background redirect, whether the person can be
@@ -46,7 +47,7 @@ account they sign in to, and the id token states [when](security.md#when-the-per
 `consent`, `create` and a value this server does not understand are served as if absent, as
 §3.1.2.1 recommends, and the discovery document lists `none`, `login` and `select_account` under
 `prompt_values_supported`. The values are read as the client wrote them, case included, an empty
-and a repeated one dropped, and a `prompt` holding none is not sent.
+and a repeated one dropped, and a `prompt` holding no value is not sent.
 
 **A request the database's circuit breaker cuts becomes no session**, since the session cannot be
 written. Once its client and `redirect_uri` are validated, which needs only the configuration, it is

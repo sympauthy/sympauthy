@@ -5,7 +5,8 @@ package com.sympauthy.business.authorization
  *
  * This set is what the discovery document advertises under `prompt_values_supported`, and what the authorize
  * endpoint reads: a value missing from it is ignored, as §3.1.2.1 lets a server ignore a value it does not
- * understand. What each value is answered with is `docs/design/oauth2-authorization.md`.
+ * understand, except beside `none`, where it is another value and the request is refused. What each value is
+ * answered with is `docs/design/oauth2-authorization.md`.
  *
  * @see <a href="https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest">Authentication Request</a>
  */

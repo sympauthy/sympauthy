@@ -276,7 +276,8 @@ data class OpenIdConfigurationResource(
     @get:ArraySchema(
         arraySchema = Schema(
             description = "`prompt` values the authorization endpoint serves, OpenID Connect Prompt Create 1.0 §4.2. " +
-                "Any other value in an authorization request is ignored."
+                "Any other value in an authorization request is ignored, except beside `none`, where it fails " +
+                "the authorization request."
         ),
         schema = Schema(allowableValues = ["none", "login", "select_account"])
     )

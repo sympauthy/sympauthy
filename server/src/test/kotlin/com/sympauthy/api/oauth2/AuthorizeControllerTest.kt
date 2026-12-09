@@ -11,6 +11,7 @@ import com.sympauthy.business.flow.InteractiveFlowStepPage
 import com.sympauthy.business.flow.InteractiveFlowStepResult
 import com.sympauthy.business.flow.SIGN_IN_ANY_ACCOUNT
 import com.sympauthy.business.flow.type.oauth2authorize.OAuth2AuthorizeInteractiveFlowTypeManager
+import com.sympauthy.business.flow.type.oauth2authorize.OAuth2AuthorizeInteractiveFlowTypeManager.StartedAuthorization
 import com.sympauthy.business.oauth2.OAuth2ErrorCode.UNSUPPORTED_RESPONSE_TYPE
 import com.sympauthy.business.securitycontext.edge.observedRequestOf
 import com.sympauthy.platform.health.Condition
@@ -19,7 +20,6 @@ import io.micronaut.http.HttpStatus
 import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
-import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK
 import io.mockk.junit5.MockKExtension
@@ -189,7 +189,7 @@ class AuthorizeControllerTest {
                     requestObjectUri = null
                 )
             )
-        } returns (session to flow)
+        } returns StartedAuthorization(session, flow, silent = false)
 
         stubCurrentStep(session, flow, SIGN_IN_ANY_ACCOUNT, signInUri)
 
@@ -233,7 +233,8 @@ class AuthorizeControllerTest {
     fun `authorize - Rethrows a cut that came once the session was written, to be answered 503`() = runTest {
         val session = mockk<InteractiveFlowSession>()
         val failure = IllegalStateException(RefusedCallException(Condition.Database, Duration.ofSeconds(10)))
-        coEvery { authorizationManager.startAuthorizationWith(any()) } returns (session to mockk<InteractiveFlow>())
+        coEvery { authorizationManager.startAuthorizationWith(any()) } returns
+            StartedAuthorization(session, mockk<InteractiveFlow>(), silent = false)
         coEvery { engine.advance(session) } throws failure
 
         val thrown = assertThrows<IllegalStateException> { authorizeValidCodeRequest() }
@@ -258,9 +259,9 @@ class AuthorizeControllerTest {
     fun `authorize - Sends a refused request forbidding any page to its redirect_uri`() = runTest {
         val session = mockk<InteractiveFlowSession>()
         val clientUri = URI("https://example.com/callback?error=login_required&state=my-state")
-        coEvery { authorizationManager.startAuthorizationWith(any()) } returns (session to mockk<InteractiveFlow>())
+        coEvery { authorizationManager.startAuthorizationWith(any()) } returns
+            StartedAuthorization(session, mockk<InteractiveFlow>(), silent = true)
         coEvery { engine.advance(session) } returns InteractiveFlowStepResult(session, InteractiveFlowStepPage.Error)
-        every { authorizationManager.isSilent(any()) } returns true
         coEvery { pageUriMapper.getLeaveUriOrNull(session) } returns clientUri
 
         val result = authorizeValidCodeRequest()
@@ -276,9 +277,9 @@ class AuthorizeControllerTest {
             val session = mockk<InteractiveFlowSession>()
             val flow = mockk<InteractiveFlow>()
             val errorUri = URI("https://auth.example.com/error?state=abc")
-            coEvery { authorizationManager.startAuthorizationWith(any()) } returns (session to flow)
+            coEvery { authorizationManager.startAuthorizationWith(any()) } returns
+                StartedAuthorization(session, flow, silent = true)
             stubCurrentStep(session, flow, InteractiveFlowStepPage.Error, errorUri)
-            every { authorizationManager.isSilent(any()) } returns true
             coEvery { pageUriMapper.getLeaveUriOrNull(session) } returns null
 
             val result = authorizeValidCodeRequest()
@@ -291,9 +292,9 @@ class AuthorizeControllerTest {
         val session = mockk<InteractiveFlowSession>()
         val flow = mockk<InteractiveFlow>()
         val errorUri = URI("https://auth.example.com/error?state=abc")
-        coEvery { authorizationManager.startAuthorizationWith(any()) } returns (session to flow)
+        coEvery { authorizationManager.startAuthorizationWith(any()) } returns
+            StartedAuthorization(session, flow, silent = false)
         stubCurrentStep(session, flow, InteractiveFlowStepPage.Error, errorUri)
-        every { authorizationManager.isSilent(any()) } returns false
 
         val result = authorizeValidCodeRequest()
 
@@ -341,7 +342,7 @@ class AuthorizeControllerTest {
                     requestObjectUri = null
                 )
             )
-        } returns (session to flow)
+        } returns StartedAuthorization(session, flow, silent = false)
 
         stubCurrentStep(session, flow, SIGN_IN_ANY_ACCOUNT, signInUri)
 
@@ -408,7 +409,7 @@ class AuthorizeControllerTest {
                     requestObjectUri = "https://client.example.com/request.jwt"
                 )
             )
-        } returns (session to flow)
+        } returns StartedAuthorization(session, flow, silent = false)
 
         stubCurrentStep(session, flow, SIGN_IN_ANY_ACCOUNT, signInUri)
 
@@ -476,7 +477,7 @@ class AuthorizeControllerTest {
                     requestObjectUri = null
                 )
             )
-        } returns (session to flow)
+        } returns StartedAuthorization(session, flow, silent = false)
 
         stubCurrentStep(session, flow, SIGN_IN_ANY_ACCOUNT, signInUri)
 
