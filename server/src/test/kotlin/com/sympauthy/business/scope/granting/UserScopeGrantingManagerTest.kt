@@ -2,7 +2,6 @@ package com.sympauthy.business.scope.granting
 
 import com.sympauthy.business.claim.CollectedClaim
 import com.sympauthy.business.client.Client
-import com.sympauthy.business.client.ClientManager
 import com.sympauthy.business.flow.InteractiveFlowSession
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2Authorize
@@ -31,9 +30,6 @@ class UserScopeGrantingManagerTest {
 
     @MockK
     lateinit var scopeManager: ScopeManager
-
-    @MockK
-    lateinit var clientManager: ClientManager
 
     @MockK
     lateinit var refreshTokenGenerator: RefreshTokenGenerator
@@ -97,6 +93,7 @@ class UserScopeGrantingManagerTest {
         val result = scopeGrantingManager.grantScopes(
             session = session,
             oauth2 = oauth2,
+            client = mockk(),
             audienceClaims = emptyList()
         )
 
@@ -125,10 +122,9 @@ class UserScopeGrantingManagerTest {
             ScopeGrantingMethodResult(source = GrantedBy.RULE)
         }
         coEvery { scopeManager.findOrThrow(BuiltInGrantableScopeId.OFFLINE_ACCESS) } returns offlineAccess
-        coEvery { clientManager.findClientById("test-client") } returns client
         every { scopeGrantingManager.getScopeGrantingMethods() } returns listOf(method)
 
-        val result = scopeGrantingManager.grantScopes(mockk(), oauth2, emptyList())
+        val result = scopeGrantingManager.grantScopes(mockk(), oauth2, client, emptyList())
 
         assertEquals(listOf(emptyList<EnabledScope>()), handedToMethods)
         return result

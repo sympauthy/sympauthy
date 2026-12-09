@@ -97,22 +97,22 @@ would request, so a scope representing authority — administrating, say — is 
 evaluated against the user and the client, never by the request. Making it a different type means
 the code path that grants it and the code path that reads a request cannot be confused.
 
-**`openid` and `offline_access` are the grantable scopes a request does ask for.** Each is one a
-specification has a client send to say what it wants back — an identity, a refresh token — so
-neither represents authority a rule could weigh: the request asks, the client's `allowed-scopes`
-decides whether it may, and `BuiltInGrantableScope` marks them granted on that alone. No scope
-granting rule decides either, and the authorization webhook is told of neither. `offline_access` is
-granted for no other reason than the request: a user granting rule naming it is refused at startup,
-and the webhook cannot grant it to a request that did not name it. Every deployment serves both, and
-none may declare either.
+**A grantable scope a specification has a client send is one the request does ask for.** It says
+what the client wants back — `openid` an identity, `offline_access` a refresh token — so it
+represents no authority a rule could weigh: the request asks, the client's `allowed-scopes` decides
+whether it may, and `BuiltInGrantableScope`, the authoritative list, marks it granted on that alone.
+No scope granting rule decides one, and the authorization webhook is told of none. Every deployment
+serves them, and none may declare one. `offline_access` is granted for no other reason than the
+request: a user granting rule naming it is refused at startup, and the webhook cannot grant it to a
+request that did not name it.
 
 **`offline_access` is dropped, not refused, where no refresh token can be issued.** Where the
 deployment issues none or the client is not allowed the `refresh_token` grant, the scope is left
 out of the scopes granted as a scope a rule declines is, and the rest of the request is served as it
 would have been; OpenID Connect Core §11 has a server ignore an `offline_access` it cannot honour,
 and the `scope` a client is answered with tells it what it got. A client not allowed the
-`refresh_token` grant that names `offline_access` in its own lists is a contradiction refused at
-startup instead.
+`refresh_token` grant whose lists name `offline_access`, its own or those its template gives it, is
+a contradiction refused at startup instead.
 
 **A client scope never reaches a user's token.** The two live in different grants: client
 credentials produce a client authentication, an authorization code produces a user one, and a scope

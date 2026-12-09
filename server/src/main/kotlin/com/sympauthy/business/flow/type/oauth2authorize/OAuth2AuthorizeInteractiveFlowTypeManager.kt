@@ -658,27 +658,13 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
     }
 
     /**
-     * Return the client that started the [oauth2] request, which the flow's door of a claim's ACL may ask
-     * about.
+     * Return the client that started the [oauth2] request.
      *
      * Throws an unrecoverable [BusinessException] carrying ```client.invalid_client_id``` where the client the
      * authorization named is no longer configured.
      */
     suspend fun getClient(oauth2: InteractiveFlowSessionTypeOAuth2Authorize): Client {
         return clientManager.findClientById(oauth2.clientId)
-    }
-
-    /**
-     * Return the audience the [oauth2] request is for — the audience of the client that started it.
-     *
-     * Consent is recorded per audience, so this is the audience [InteractiveFlowSessionTypeOAuth2Authorize.consentedScopes]
-     * were consented for, and the one every consent-scoped read of that session's claims is made for.
-     *
-     * Throws an unrecoverable [BusinessException] carrying ```client.invalid_client_id``` where the client the
-     * authorization named is no longer configured.
-     */
-    suspend fun getAudience(oauth2: InteractiveFlowSessionTypeOAuth2Authorize): Audience {
-        return getClient(oauth2).audience
     }
 
     /**

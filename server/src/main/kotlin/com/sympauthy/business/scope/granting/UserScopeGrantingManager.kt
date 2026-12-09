@@ -1,7 +1,7 @@
 package com.sympauthy.business.scope.granting
 
 import com.sympauthy.business.claim.CollectedClaim
-import com.sympauthy.business.client.ClientManager
+import com.sympauthy.business.client.Client
 import com.sympauthy.business.flow.InteractiveFlowSession
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2Authorize
@@ -33,7 +33,6 @@ import jakarta.inject.Singleton
 @Singleton
 class UserScopeGrantingManager(
     @Inject private val scopeManager: ScopeManager,
-    @Inject private val clientManager: ClientManager,
     @Inject private val refreshTokenGenerator: RefreshTokenGenerator,
     @Inject private val authorizationWebhookScopeGrantingManager: AuthorizationWebhookUserScopeGrantingManager,
     @Inject private val scopeGrantingRuleManager: ScopeGrantingRuleManager,
@@ -46,18 +45,20 @@ class UserScopeGrantingManager(
      *
      * Built-in grantable scopes marked as [BuiltInGrantableScope.autoGranted] (e.g. `openid`) are automatically
      * granted when requested, without going through the granting rules. `offline_access` is declined instead
-     * where the client cannot be issued a refresh token, as [RefreshTokenGenerator.canIssueRefreshToken] says.
+     * where [client] cannot be issued a refresh token, as [RefreshTokenGenerator.canIssueRefreshToken] says.
      *
      * Some methods may require access to the claims collected by the authorization flow during the authorization
      * process, it should be provided in the [audienceClaims] parameter. They are the claims of the audience
      * [oauth2] is an authorization for, read for that audience alone, as `docs/design/claims.md` has every
      * configured rule see them.
      *
-     * [oauth2] is the record the caller already fetched, so this loads nothing it was handed.
+     * [oauth2] and [client], the client it names, are the records the caller already resolved, so this loads
+     * nothing it was handed.
      */
     suspend fun grantScopes(
         session: OnGoingInteractiveFlowSession,
         oauth2: InteractiveFlowSessionTypeOAuth2Authorize,
+        client: Client,
         audienceClaims: List<CollectedClaim>
     ): UserGrantScopesResult {
         val allRequestedScopes = oauth2.requestedScopes.map {
@@ -73,8 +74,7 @@ class UserScopeGrantingManager(
             .toSet()
         val (autoGrantable, needsRules) = requestedGrantableScopes.partition { it.scope in autoGrantedScopeIds }
         val (autoGranted, autoDeclined) = autoGrantable.partition {
-            it.scope != BuiltInGrantableScopeId.OFFLINE_ACCESS ||
-                    refreshTokenGenerator.canIssueRefreshToken(clientManager.findClientById(oauth2.clientId))
+            it.scope != BuiltInGrantableScopeId.OFFLINE_ACCESS || refreshTokenGenerator.canIssueRefreshToken(client)
         }
 
         val results = mutableListOf<ScopeGrantingMethodResult>()

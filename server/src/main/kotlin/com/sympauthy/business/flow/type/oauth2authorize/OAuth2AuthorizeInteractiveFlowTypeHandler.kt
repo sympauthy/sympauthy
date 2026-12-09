@@ -103,16 +103,18 @@ class OAuth2AuthorizeInteractiveFlowTypeHandler(
 
         val userId = session.userId
             ?: throw internalBusinessExceptionOf("flow.authorization_flow.complete.missing_user")
-        // The audience is resolved once here and threaded downward: the granting pipeline and the consent
-        // recorded after it both answer for it, and neither resolves it again.
+        // The client is resolved once here and threaded downward: the granting pipeline answers for it, the
+        // consent recorded after it for its audience, and neither resolves it again.
         val oauth2 = authorizationManager.fetchOAuth2(session)
-        val audience = authorizationManager.getAudience(oauth2)
+        val client = authorizationManager.getClient(oauth2)
+        val audience = client.audience
         val audienceClaims = collectedClaimManager.findByUserIdAndAudience(userId, audience.id)
 
         // Grant only grantable scopes through the granting pipeline
         val grantScopesResult = scopeGrantingManager.grantScopes(
             session = session,
             oauth2 = oauth2,
+            client = client,
             audienceClaims = audienceClaims
         )
 

@@ -37,7 +37,8 @@ data class TokenResource(
         description = "Refresh token the client presents on the `refresh_token` grant. On that grant, the one " +
             "presented unless this server issued a new one. Absent on the `client_credentials` and token " +
             "exchange grants, and on the `authorization_code` grant unless the grant carries the " +
-            "`offline_access` scope."
+            "`offline_access` scope and, at the exchange, this server issues refresh tokens and the client is " +
+            "still allowed the `refresh_token` grant."
     )
     @get:JsonProperty("refresh_token")
     val refreshToken: String? = null,

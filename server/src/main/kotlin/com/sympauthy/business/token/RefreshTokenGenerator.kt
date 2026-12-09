@@ -30,9 +30,6 @@ class RefreshTokenGenerator(
     /**
      * Return true if [client] can be issued a refresh token at all: the [authConfig] issues them, and the
      * [client] is allowed the [GrantType.REFRESH_TOKEN] grant type.
-     *
-     * An authorization is issued one only where this holds and it was granted `offline_access`, which is
-     * dropped from the scopes granted where this does not hold; see `docs/design/security.md`.
      */
     fun canIssueRefreshToken(client: Client): Boolean {
         return authConfig.orThrow().token.refreshEnabled && client.supportsGrantType(GrantType.REFRESH_TOKEN)
