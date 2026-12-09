@@ -18,6 +18,16 @@ enum class BuiltInGrantableScope(
         BuiltInGrantableScopeId.OPENID,
         publishedIn = setOf(ScopePublicationPlace.DISCOVERY),
         autoGranted = true
+    ),
+
+    /**
+     * Asks for a refresh token, as OpenID Connect Core §11 defines it. Granted on the request alone, and only
+     * where the client can be issued one; see `docs/design/security.md`.
+     */
+    OFFLINE_ACCESS(
+        BuiltInGrantableScopeId.OFFLINE_ACCESS,
+        publishedIn = setOf(ScopePublicationPlace.DISCOVERY),
+        autoGranted = true
     );
 }
 
@@ -28,4 +38,5 @@ fun String.isBuiltInGrantableScope(): Boolean = BuiltInGrantableScope.entries.an
 
 object BuiltInGrantableScopeId {
     const val OPENID = "openid"
+    const val OFFLINE_ACCESS = "offline_access"
 }

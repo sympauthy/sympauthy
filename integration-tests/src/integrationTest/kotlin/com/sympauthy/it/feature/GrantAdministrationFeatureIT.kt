@@ -97,6 +97,7 @@ class GrantAdministrationFeatureIT : AbstractSympauthyIT() {
             InteractiveFlowRegistry.forClient(Client.publicClient(ADMIN_CLIENT_ID)).use { admin ->
                 InteractiveFlowRegistry.forClient(Client.confidentialClient(APP_CLIENT_ID, APP_CLIENT_SECRET))
                     .withFlowId(APP_FLOW_ID)
+                    .withScopes(*REFRESHABLE_SCOPES.toTypedArray())
                     .use { app ->
                         val refreshEnabled = mapOf("auth" to mapOf("token" to mapOf("refresh-enabled" to true)))
                         container(fixture, config(app) and refreshEnabled, admin, app)

@@ -68,7 +68,7 @@ class AuthenticationTimeIT : AbstractSympauthyIT() {
     @ParameterizedTest(name = "a refresh reissues the original authentication time on {0}")
     @EnumSource(Database::class)
     fun refreshReissuesTheOriginalAuthenticationTime(database: Database) {
-        withContainer(database, REFRESH_ENABLED, confidentialClient()) { sympauthy, registry ->
+        withContainer(database, REFRESH_ENABLED, confidentialClient(), REFRESHABLE_SCOPES) { sympauthy, registry ->
             val tokens = signUpAndExchange(sympauthy, registry)
             val idToken = requireIdToken(tokens.idToken)
             val refreshToken = checkNotNull(tokens.refreshToken) { "refresh-enabled should yield a refresh token" }

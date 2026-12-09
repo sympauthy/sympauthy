@@ -20,8 +20,8 @@ import org.junit.jupiter.params.provider.EnumSource
  * that never asked to know the person hands it a credential it can present to anything trusting this
  * issuer, over an authorization the person gave for something else.
  *
- * A confidential client allowed one custom scope and not `openid` signs a user up, exchanges the
- * code, then presents its refresh token. Neither response may carry an `id_token`. That the two
+ * A confidential client asking for one custom scope and `offline_access`, and not `openid`, signs a
+ * user up, exchanges the code, then presents its refresh token. Neither response may carry an `id_token`. That the two
  * answer alike is half the point: they disagreed until issue #453.
  *
  * Source: [OpenID Connect Core 1.0 §3.1.2.1 (Authentication Request)](https://openid.net/specs/openid-connect-core-1_0.html#AuthRequest)
@@ -42,20 +42,20 @@ class IdTokenOnlyForOpenIdGrantIT : AbstractSympauthyIT() {
             // allowed ones, and the base config allows and defaults to `openid` alone.
             "clients" to mapOf(
                 clientId to mapOf(
-                    "allowed-scopes" to listOf(REPORTS_SCOPE),
+                    "allowed-scopes" to SCOPES,
                     "default-scopes" to listOf(REPORTS_SCOPE),
                 ),
             ),
         )
         val confidentialClient = Client.confidentialClient(clientId, CLIENT_SECRET)
 
-        withContainer(database, plainOAuth2, confidentialClient, listOf(REPORTS_SCOPE)) { sympauthy, registry ->
+        withContainer(database, plainOAuth2, confidentialClient, SCOPES) { sympauthy, registry ->
             val tokens = signUpAndExchange(sympauthy, registry)
 
             assertNotNull(tokens.accessToken, "a plain OAuth 2.0 grant should still yield an access token")
             assertEquals(
-                REPORTS_SCOPE,
-                tokens.scope,
+                SCOPES.toSet(),
+                tokens.scope?.split(" ")?.toSet(),
                 "the grant under test must be a real one, and not an OpenID Connect one",
             )
             assertNull(tokens.idToken, "a grant without openid must receive no id_token at the code exchange")
@@ -73,5 +73,8 @@ class IdTokenOnlyForOpenIdGrantIT : AbstractSympauthyIT() {
     private companion object {
         const val CLIENT_SECRET = "confidential-flow-secret-value"
         const val REPORTS_SCOPE = "reports"
+
+        /** A plain OAuth 2.0 request, asking for a refresh token beside the custom scope. */
+        val SCOPES = listOf(REPORTS_SCOPE, "offline_access")
     }
 }

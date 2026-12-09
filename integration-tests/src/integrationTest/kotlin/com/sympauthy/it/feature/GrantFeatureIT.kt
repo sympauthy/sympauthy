@@ -70,7 +70,7 @@ class GrantFeatureIT : AbstractSympauthyIT() {
         )
         val confidentialClient = Client.confidentialClient(clientId, CLIENT_SECRET)
 
-        withContainer(database, shortGrants, confidentialClient) { sympauthy, registry ->
+        withContainer(database, shortGrants, confidentialClient, REFRESHABLE_SCOPES) { sympauthy, registry ->
             val tokens = signUpAndExchange(sympauthy, registry)
             val refreshToken = checkNotNull(tokens.refreshToken) { "refresh-enabled should yield a refresh token" }
 
@@ -107,7 +107,7 @@ class GrantFeatureIT : AbstractSympauthyIT() {
         val refreshEnabled = mapOf("auth" to mapOf("token" to mapOf("refresh-enabled" to true)))
         val confidentialClient = Client.confidentialClient(clientId, CLIENT_SECRET)
 
-        withContainer(database, refreshEnabled, confidentialClient) { sympauthy, registry ->
+        withContainer(database, refreshEnabled, confidentialClient, REFRESHABLE_SCOPES) { sympauthy, registry ->
             val tokens = signUpAndExchange(sympauthy, registry)
             val refreshToken = checkNotNull(tokens.refreshToken) { "refresh-enabled should yield a refresh token" }
             val accessTokens = listOf(tokens.accessToken) +

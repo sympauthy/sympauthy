@@ -66,6 +66,9 @@ clients:
     return-uri: "${urls.root}/admin"
     allowed-scopes:
       - openid
+      # The console renews its tokens across an administrator's working session rather than sending them
+      # back to sign in each time an access token expires.
+      - offline_access
       - profile
       - admin:config:read
       - admin:users:read
@@ -80,6 +83,7 @@ clients:
       - admin:interactive-flow-sessions:read
     default-scopes:
       - openid
+      - offline_access
       - profile
       - admin:config:read
       - admin:users:read

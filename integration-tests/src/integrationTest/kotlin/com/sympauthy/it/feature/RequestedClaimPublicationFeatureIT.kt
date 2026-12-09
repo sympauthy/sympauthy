@@ -259,7 +259,7 @@ class RequestedClaimPublicationFeatureIT : AbstractSympauthyIT() {
         const val CROSS_TIER = "platinum"
         const val CROSS_REF = "CRM-7781"
 
-        val SCOPES = listOf("openid", "profile")
+        val SCOPES = listOf("openid", "offline_access", "profile")
 
         /**
          * Three claims for the id token and two for `/userinfo`, as §5.5 spells the parameter. The

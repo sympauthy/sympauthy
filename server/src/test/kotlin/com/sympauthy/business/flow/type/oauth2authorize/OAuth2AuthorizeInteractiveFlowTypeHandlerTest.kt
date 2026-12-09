@@ -5,6 +5,7 @@ import com.sympauthy.business.authorization.AuthorizationCodeManager
 import com.sympauthy.business.authorization.CodeChallengeMethod
 import com.sympauthy.business.claim.CollectedClaim
 import com.sympauthy.business.claim.CollectedClaimManager
+import com.sympauthy.business.client.Client
 import com.sympauthy.business.consent.ConsentManager
 import com.sympauthy.business.consent.ConsentedBy
 import com.sympauthy.business.exception.BusinessException
@@ -85,6 +86,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     lateinit var handler: OAuth2AuthorizeInteractiveFlowTypeHandler
 
     private val testAudience = Audience(id = "test-audience", tokenAudience = "test-audience")
+    private val testClient = mockk<Client> { every { audience } returns testAudience }
     private val testUser = mockk<User>()
 
     /** Stubs opening the grant of [userId] for the audience and generating the code of [session] under it. */
@@ -108,7 +110,9 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
 
         coEvery { userManager.findById(userId) } returns testUser
         val oauth2 = stubAudienceClaims(session, userId, emptyList())
-        coEvery { scopeGrantingManager.grantScopes(session, oauth2, emptyList()) } returns grantScopesResultOf(
+        coEvery {
+            scopeGrantingManager.grantScopes(session, oauth2, testClient, emptyList())
+        } returns grantScopesResultOf(
             grantedScopeObjects
         )
         coEvery {
@@ -130,7 +134,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
         effect.apply()
 
         coVerifyOrder {
-            scopeGrantingManager.grantScopes(session, oauth2, emptyList())
+            scopeGrantingManager.grantScopes(session, oauth2, testClient, emptyList())
             authorizationManager.setGrantedScopes(session, grantedScopeObjects, any())
             consentManager.saveConsent(testUser, testAudience, "client-id", any())
             grantManager.createAuthorizationCodeGrant(session, oauth2AfterGranted, userId, testAudience.id)
@@ -150,7 +154,9 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
 
             coEvery { userManager.findById(userId) } returns testUser
             val oauth2 = stubAudienceClaims(session, userId, emptyList())
-            coEvery { scopeGrantingManager.grantScopes(session, oauth2, emptyList()) } returns grantScopesResultOf(
+            coEvery {
+                scopeGrantingManager.grantScopes(session, oauth2, testClient, emptyList())
+            } returns grantScopesResultOf(
                 grantedScopeObjects
             )
             coEvery {
@@ -181,7 +187,9 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
 
         coEvery { userManager.findById(userId) } returns testUser
         val oauth2 = stubAudienceClaims(session, userId, emptyList())
-        coEvery { scopeGrantingManager.grantScopes(session, oauth2, emptyList()) } returns grantScopesResultOf(
+        coEvery {
+            scopeGrantingManager.grantScopes(session, oauth2, testClient, emptyList())
+        } returns grantScopesResultOf(
             grantedScopeObjects
         )
         coEvery {
@@ -216,7 +224,9 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
 
             coEvery { userManager.findById(userId) } returns testUser
             val oauth2 = stubAudienceClaims(session, userId, emptyList())
-            coEvery { scopeGrantingManager.grantScopes(session, oauth2, emptyList()) } returns grantScopesResultOf(
+            coEvery {
+                scopeGrantingManager.grantScopes(session, oauth2, testClient, emptyList())
+            } returns grantScopesResultOf(
                 grantedScopeObjects
             )
             coEvery {
@@ -258,7 +268,9 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
 
         coEvery { userManager.findById(userId) } returns testUser
         val oauth2 = stubAudienceClaims(session, userId, emptyList())
-        coEvery { scopeGrantingManager.grantScopes(session, oauth2, emptyList()) } returns grantScopesResultOf(
+        coEvery {
+            scopeGrantingManager.grantScopes(session, oauth2, testClient, emptyList())
+        } returns grantScopesResultOf(
             grantedScopeObjects
         )
         coEvery {
@@ -284,7 +296,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
 
         every { uncheckedFeaturesConfig.allowAccessToClientWithoutScope } returns false
         val oauth2 = stubAudienceClaims(session, userId, emptyList())
-        coEvery { scopeGrantingManager.grantScopes(session, oauth2, emptyList()) } returns
+        coEvery { scopeGrantingManager.grantScopes(session, oauth2, testClient, emptyList()) } returns
             grantScopesResultOf(emptyList())
 
         val result = handler.prepareTerminalEffect(session)
@@ -309,7 +321,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
         every { uncheckedFeaturesConfig.allowAccessToClientWithoutScope } returns true
         coEvery { userManager.findById(userId) } returns testUser
         val oauth2 = stubAudienceClaims(session, userId, emptyList())
-        coEvery { scopeGrantingManager.grantScopes(session, oauth2, emptyList()) } returns
+        coEvery { scopeGrantingManager.grantScopes(session, oauth2, testClient, emptyList()) } returns
             grantScopesResultOf(emptyList())
         coEvery { authorizationManager.setGrantedScopes(session, emptyList(), any()) } returns oauth2AfterGranted
         coEvery { consentManager.saveConsent(testUser, any(), "client-id", any()) } returns mockk()
@@ -328,7 +340,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
         val session = createOnGoingSession(userId = userId)
 
         val oauth2 = stubAudienceClaims(session, userId, emptyList(), consentedScopes = listOf("profile"))
-        coEvery { scopeGrantingManager.grantScopes(session, oauth2, emptyList()) } returns
+        coEvery { scopeGrantingManager.grantScopes(session, oauth2, testClient, emptyList()) } returns
             grantScopesResultOf(emptyList())
 
         assertInstanceOf(PreparedTerminalEffect.Apply::class.java, handler.prepareTerminalEffect(session))
@@ -341,11 +353,11 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
         val audienceClaims = listOf(mockk<CollectedClaim>())
 
         val oauth2 = stubAudienceClaims(session, userId, audienceClaims)
-        coEvery { scopeGrantingManager.grantScopes(session, oauth2, audienceClaims) } returns
+        coEvery { scopeGrantingManager.grantScopes(session, oauth2, testClient, audienceClaims) } returns
             grantScopesResultOf(listOf(mockk<EnabledScope>()))
 
         assertInstanceOf(PreparedTerminalEffect.Apply::class.java, handler.prepareTerminalEffect(session))
-        coVerify { scopeGrantingManager.grantScopes(session, oauth2, audienceClaims) }
+        coVerify { scopeGrantingManager.grantScopes(session, oauth2, testClient, audienceClaims) }
     }
 
     @Test
@@ -464,8 +476,8 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
         }
 
     /**
-     * The record the audience is resolved from before anything is granted, and the read made with it. Nothing
-     * stubs `findByUserId`, so a handler reading the claims unnarrowed reaches no stub at all.
+     * The record the client and its audience are resolved from before anything is granted, and the read made
+     * with it. Nothing stubs `findByUserId`, so a handler reading the claims unnarrowed reaches no stub at all.
      */
     private fun stubAudienceClaims(
         session: OnGoingInteractiveFlowSession,
@@ -475,7 +487,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     ): InteractiveFlowSessionTypeOAuth2Authorize {
         val oauth2 = oauth2Of(clientId = "client-id", consentedScopes = consentedScopes)
         coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
-        coEvery { authorizationManager.getAudience(oauth2) } returns testAudience
+        coEvery { authorizationManager.getClient(oauth2) } returns testClient
         coEvery { collectedClaimManager.findByUserIdAndAudience(userId, testAudience.id) } returns audienceClaims
         return oauth2
     }

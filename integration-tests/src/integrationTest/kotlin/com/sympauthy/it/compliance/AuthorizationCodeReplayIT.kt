@@ -38,7 +38,7 @@ class AuthorizationCodeReplayIT : AbstractSympauthyIT() {
         val refreshEnabled = mapOf("auth" to mapOf("token" to mapOf("refresh-enabled" to true)))
         val confidentialClient = Client.confidentialClient(clientId, CLIENT_SECRET)
 
-        withContainer(database, refreshEnabled, confidentialClient) { sympauthy, registry ->
+        withContainer(database, refreshEnabled, confidentialClient, REFRESHABLE_SCOPES) { sympauthy, registry ->
             val result = signUp(registry)
             val tokens = exchange(sympauthy, registry, result)
             val accessToken = tokens.accessToken

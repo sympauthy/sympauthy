@@ -265,6 +265,55 @@ the other is refused at startup.
 
 ---
 
+### Is a grant that did not ask for `offline_access` owed a refresh token?
+
+**Decision:** No. A refresh token is issued at the authorization-code exchange where the grant
+carries `offline_access`, the deployment issues refresh tokens and the client is allowed the
+`refresh_token` grant. `offline_access` is granted on the request alone, where the client may ask
+for it, and dropped from the scopes granted where no refresh token can be issued.
+
+**Options considered:**
+
+- **Gate it on `offline_access`, for every client** — what OpenID Connect Core §11 defines the scope
+  for, and what Okta, Auth0, Ory Hydra and Microsoft Entra ID do.
+- **Keep issuing one to every client allowed the refresh grant** — what the server did, under a
+  default client template allowing that grant to every client.
+- **A per-client setting choosing between the two.**
+- **Issue one always, and make `offline_access` a refresh token surviving sign-out**, as Keycloak
+  does.
+- **A scope the person consents to**, rather than one granted on the request.
+- **Refuse `offline_access` with `invalid_scope` where no refresh token can be issued.**
+
+**Rationale:**
+
+A refresh token is the longest-lived credential this server hands out, and one held by a client
+that only wanted to know who the person is acts for them for a month with nobody there. That is
+[the id token's question](#is-a-grant-that-did-not-ask-for-openid-owed-an-id-token) asked of a
+longer-lived credential, and it is answered the same way: a client is not answered with something
+it never asked for, and the break reaches only deployments of a server with no stable release.
+
+A per-client setting leaves two behaviours for one scope, and a client could not tell from the
+specification which one it is under. Keycloak's split separates a refresh token tied to a session
+with the server from one that is not, and [this server keeps no session between
+authorizations](oauth2-authorization.md#what-this-document-does-not-settle): every refresh token is
+already usable while the person is away. While every consent is given automatically, a consented
+`offline_access` would be obtained on request exactly as a built-in one is, and what the person is
+asked about offline access is the consent step's to decide once there is a page to ask on.
+Refusing the request is what §11 has a server not do: it ignores an `offline_access` it cannot
+honour, and the `scope` a client is answered with tells it what it was granted.
+
+**What is not checked again.** A refresh does not ask for `offline_access` a second time: only a
+grant carrying it holds a refresh token, so the check would refuse nothing.
+
+**What a deployment sees.** A client asking for `offline_access` is issued a refresh token as
+before. One that does not is answered with an access token, and an id token where it asked for
+`openid`, and signs the person in again when its access token expires. The default client template
+does not default to `offline_access`, since every client built from it would then be issued a
+refresh token without asking; the shipped admin client does, so the console renews its tokens
+across an administrator's working session.
+
+---
+
 ### Does a refresh issue a new id token?
 
 **Decision:** Yes, where the grant is one an id token is owed at all. The refresh response carries

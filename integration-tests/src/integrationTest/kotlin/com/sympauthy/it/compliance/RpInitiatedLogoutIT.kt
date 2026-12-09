@@ -31,7 +31,7 @@ class RpInitiatedLogoutIT : AbstractSympauthyIT() {
     @ParameterizedTest(name = "a logout revokes what the id token was issued under on {0}")
     @EnumSource(Database::class)
     fun logoutRevokesTheGrantOfTheIdToken(database: Database) {
-        withContainer(database, logoutAllowed) { sympauthy, registry ->
+        withContainer(database, logoutAllowed, scopes = REFRESHABLE_SCOPES) { sympauthy, registry ->
             val tokens = signUpAndExchange(sympauthy, registry)
             val idToken = requireIdToken(tokens.idToken)
             val refreshToken = checkNotNull(tokens.refreshToken) { "the refresh grant should yield a refresh token" }
@@ -63,7 +63,7 @@ class RpInitiatedLogoutIT : AbstractSympauthyIT() {
     @ParameterizedTest(name = "a logout sent as a form revokes what the id token was issued under on {0}")
     @EnumSource(Database::class)
     fun logoutSentAsFormRevokesTheGrantOfTheIdToken(database: Database) {
-        withContainer(database, logoutAllowed) { sympauthy, registry ->
+        withContainer(database, logoutAllowed, scopes = REFRESHABLE_SCOPES) { sympauthy, registry ->
             val tokens = signUpAndExchange(sympauthy, registry)
             val refreshToken = checkNotNull(tokens.refreshToken) { "the refresh grant should yield a refresh token" }
             val endpoint = checkNotNull(discovery(sympauthy).endSessionEndpoint)
@@ -90,6 +90,7 @@ class RpInitiatedLogoutIT : AbstractSympauthyIT() {
         "clients" to mapOf(
             clientId to mapOf(
                 "allowed-grant-types" to listOf("authorization_code", "refresh_token"),
+                "allowed-scopes" to REFRESHABLE_SCOPES,
                 "allowed-post-logout-redirect-uris" to listOf(SIGNED_OUT_URI),
             ),
         ),

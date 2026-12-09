@@ -17,6 +17,7 @@ import com.sympauthy.business.grant.Grant
 import com.sympauthy.business.grant.GrantManager
 import com.sympauthy.business.grant.GrantRevokedBy
 import com.sympauthy.business.oauth2.OAuth2ErrorCode.INVALID_GRANT
+import com.sympauthy.business.scope.BuiltInGrantableScopeId
 import com.sympauthy.business.user.UserManager
 import com.sympauthy.data.lock.ObjectLockRepository
 import com.sympauthy.platform.lock.HeldStripes
@@ -97,9 +98,8 @@ class CodeExchangeManagerTest {
     @InjectMockKs
     lateinit var manager: CodeExchangeManager
 
-    private fun mockClientWithGrantTypes(vararg grantTypes: GrantType): Client {
+    private fun mockClient(): Client {
         return mockk {
-            every { supportsGrantType(any()) } answers { grantTypes.contains(firstArg()) }
             every { audience } returns mockk {
                 every { id } returns "test-audience"
             }
@@ -133,9 +133,14 @@ class CodeExchangeManagerTest {
      * Stubs the doors of a token issued under [grant] to [client], bound where [dpopJkt] is set, as [doors]: a
      * generator handed any other set was handed doors the response did not build for it.
      */
-    private fun stubDoors(grant: Grant, client: Client, dpopJkt: String?) {
+    private fun stubDoors(
+        grant: Grant,
+        client: Client,
+        dpopJkt: String?,
+        grantedScopes: List<String> = emptyList()
+    ) {
         every { grant.consentedScopes } returns emptyList()
-        every { grant.grantedScopes } returns emptyList()
+        every { grant.grantedScopes } returns grantedScopes
         every { grant.clientScopes } returns emptyList()
         every { grant.authenticationDate } returns null
         val context = ClaimAclContext.of(grant, client, dpopJkt)
@@ -172,7 +177,7 @@ class CodeExchangeManagerTest {
     fun `exchangeCode - Generate all tokens under the grant the code names`() = runTest {
         val userId = UUID.randomUUID()
         val code = code()
-        val client = mockClientWithGrantTypes(*GrantType.entries.toTypedArray())
+        val client = mockClient()
         val audience = client.audience
         val grant = mockGrant(grantType = GrantType.AUTHORIZATION_CODE)
         val accessToken = mockk<EncodedAuthenticationToken>()
@@ -182,7 +187,8 @@ class CodeExchangeManagerTest {
 
         stubExchangeableCode(code, userId, grant)
         coEvery { authorizationCodeManager.markExchanged(code) } returns true
-        stubDoors(grant, client, null)
+        stubDoors(grant, client, null, grantedScopes = listOf(BuiltInGrantableScopeId.OFFLINE_ACCESS))
+        every { refreshTokenGenerator.canIssueRefreshToken(client) } returns true
         coEvery {
             accessTokenGenerator.generateAccessToken(grant, audience, doors, GrantType.AUTHORIZATION_CODE, null)
         } returns accessToken
@@ -217,7 +223,7 @@ class CodeExchangeManagerTest {
 
     @Test
     fun `generateTokensUnder - Starts the id token before the access token is issued`() = runTest {
-        val client = mockClientWithGrantTypes(GrantType.AUTHORIZATION_CODE)
+        val client = mockClient()
         val audience = client.audience
         val grant = mockk<Grant> { every { grantType } returns GrantType.AUTHORIZATION_CODE }
         val accessToken = mockk<EncodedAuthenticationToken>()
@@ -250,6 +256,35 @@ class CodeExchangeManagerTest {
 
         accessTokenIssued.complete(Unit)
         assertSame(accessToken, tokens.await().accessToken)
+    }
+
+    @Test
+    fun `generateTokensUnder - Issues no refresh token under a grant not carrying offline_access`() = runTest {
+        val client = mockClient()
+        val grant = mockk<Grant> { every { grantType } returns GrantType.AUTHORIZATION_CODE }
+        stubDoors(grant, client, null, grantedScopes = listOf("openid"))
+        coEvery { accessTokenGenerator.generateAccessToken(grant, any(), doors, any(), null) } returns mockk()
+        coEvery { idTokenGenerator.generateIdToken(grant, any(), any(), doors, any(), null) } returns null
+
+        val tokens = manager.generateTokensUnder(grant, null, client, null)
+
+        assertNull(tokens.refreshToken)
+        coVerify(exactly = 0) { refreshTokenGenerator.generateRefreshToken(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `generateTokensUnder - Issues no refresh token to a client that cannot be issued one`() = runTest {
+        val client = mockClient()
+        val grant = mockk<Grant> { every { grantType } returns GrantType.AUTHORIZATION_CODE }
+        stubDoors(grant, client, null, grantedScopes = listOf(BuiltInGrantableScopeId.OFFLINE_ACCESS))
+        every { refreshTokenGenerator.canIssueRefreshToken(client) } returns false
+        coEvery { accessTokenGenerator.generateAccessToken(grant, any(), doors, any(), null) } returns mockk()
+        coEvery { idTokenGenerator.generateIdToken(grant, any(), any(), doors, any(), null) } returns null
+
+        val tokens = manager.generateTokensUnder(grant, null, client, null)
+
+        assertNull(tokens.refreshToken)
+        coVerify(exactly = 0) { refreshTokenGenerator.generateRefreshToken(any(), any(), any(), any()) }
     }
 
     @Test

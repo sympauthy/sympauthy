@@ -8,12 +8,12 @@ import com.sympauthy.business.authorization.PkceManager
 import com.sympauthy.business.claim.ClaimAclContext
 import com.sympauthy.business.claim.ClaimAclManager
 import com.sympauthy.business.client.Client
-import com.sympauthy.business.client.GrantType
 import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.grant.Grant
 import com.sympauthy.business.grant.GrantManager
 import com.sympauthy.business.grant.GrantRevokedBy
 import com.sympauthy.business.oauth2.OAuth2ErrorCode.INVALID_GRANT
+import com.sympauthy.business.scope.BuiltInGrantableScopeId
 import com.sympauthy.platform.lock.LockKey
 import com.sympauthy.platform.lock.LockManager
 import com.sympauthy.platform.telemetry.CustomSpanTracer
@@ -94,9 +94,9 @@ open class CodeExchangeManager(
      * [GrantManager.checkUserPromoted] throws where that user is one no sign-up finished.
      *
      * Always generates an access token. An id token is generated where the grant carries the `openid`
-     * scope, repeating the `nonce` [code] carries, and a refresh token where the [client] supports the
-     * [GrantType.REFRESH_TOKEN] grant type. A grant that is no longer live, as [GrantManager.checkLive] says,
-     * issues nothing and leaves the code unspent.
+     * scope, repeating the `nonce` [code] carries, and a refresh token where the grant carries the
+     * `offline_access` scope and [RefreshTokenGenerator.canIssueRefreshToken] holds of the [client]. A grant
+     * that is no longer live, as [GrantManager.checkLive] says, issues nothing and leaves the code unspent.
      *
      * Answers null where a client already exchanged the code, having issued nothing and revoked its grant,
      * under the replay rule of `docs/design/oauth2-authorization.md`.
@@ -155,7 +155,10 @@ open class CodeExchangeManager(
                 dpopJkt = dpopJkt
             )
         }
-        val deferredRefreshToken = if (client.supportsGrantType(GrantType.REFRESH_TOKEN)) {
+        val deferredRefreshToken = if (
+            grant.grantedScopes.contains(BuiltInGrantableScopeId.OFFLINE_ACCESS) &&
+            refreshTokenGenerator.canIssueRefreshToken(client)
+        ) {
             async {
                 refreshTokenGenerator.generateRefreshToken(
                     grant = grant,

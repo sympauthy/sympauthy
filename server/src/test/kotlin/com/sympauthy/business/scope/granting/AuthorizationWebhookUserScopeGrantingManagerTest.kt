@@ -10,6 +10,7 @@ import com.sympauthy.business.flow.type.oauth2authorize.InteractiveFlowSessionTy
 import com.sympauthy.business.flow.type.oauth2authorize.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.receiver.Callback
 import com.sympauthy.business.receiver.Receiver
+import com.sympauthy.business.scope.BuiltInGrantableScopeId
 import com.sympauthy.business.scope.EnabledScope
 import com.sympauthy.business.scope.GrantableUserScope
 import com.sympauthy.business.scope.ScopeManager
@@ -304,6 +305,29 @@ class AuthorizationWebhookUserScopeGrantingManagerTest {
 
         assertEquals(listOf(scope1), result.grantedScopes)
     }
+
+    @Test
+    fun `applyAuthorizationWebhookScopeGranting - does not grant offline_access beyond the requested scopes`() =
+        runTest {
+            val offlineAccess = GrantableUserScope(BuiltInGrantableScopeId.OFFLINE_ACCESS, publishedIn = emptySet())
+            val session = mockSession()
+            val client = mockClient(receivers = listOf(receiver))
+            coEvery { clientManager.findClientById("test-client") } returns client
+            coEvery { scopeManager.find(BuiltInGrantableScopeId.OFFLINE_ACCESS) } returns offlineAccess
+            coEvery {
+                authorizationWebhookClient.callWebhook(any(), any<AuthorizationWebhookRequest>())
+            } returns AuthorizationWebhookResult.Success(
+                AuthorizationWebhookResponse(
+                    scopes = mapOf("scope1" to "grant", BuiltInGrantableScopeId.OFFLINE_ACCESS to "grant")
+                )
+            )
+
+            val result = manager.applyAuthorizationWebhookScopeGranting(
+                session, listOf(scope1), emptyList()
+            )
+
+            assertEquals(listOf(scope1), result.grantedScopes)
+        }
 
     @Test
     fun `applyAuthorizationWebhookScopeGranting - Opens one breaker for the clients sharing a receiver`() =
