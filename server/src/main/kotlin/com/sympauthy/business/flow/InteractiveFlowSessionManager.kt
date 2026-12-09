@@ -305,16 +305,14 @@ open class InteractiveFlowSessionManager(
         step: InteractiveFlowStep,
         afterStep: InteractiveFlowStep
     ): OnGoingInteractiveFlowSession {
-        val afterIndex = session.steps.indexOf(afterStep)
-        val insertAt = if (afterIndex >= 0) afterIndex + 1 else session.steps.size
-        val steps = session.steps.toMutableList().apply { add(insertAt, step) }.toList()
+        val inserted = session.withStepInsertedAfter(step, afterStep)
         val updated = sessionRepository.updateSteps(
             id = session.id,
-            steps = steps.map(InteractiveFlowStep::name).toTypedArray(),
+            steps = inserted.steps.map(InteractiveFlowStep::name).toTypedArray(),
             expectedVersion = session.version
         )
         if (updated == 0) throw interactiveFlowSessionConcurrentModificationExceptionOf(session)
-        return session.copy(steps = steps, version = session.version + 1)
+        return inserted.copy(version = session.version + 1)
     }
 
     /**
@@ -482,15 +480,15 @@ open class InteractiveFlowSessionManager(
         session: OnGoingInteractiveFlowSession,
         step: InteractiveFlowStep
     ): OnGoingInteractiveFlowSession {
-        if (step in session.completedSteps) return session
-        val completedSteps = session.completedSteps + step
+        val completed = session.withStepCompleted(step)
+        if (completed === session) return session
         val updated = sessionRepository.updateCompletedSteps(
             id = session.id,
-            completedSteps = completedSteps.map(InteractiveFlowStep::name).toTypedArray(),
+            completedSteps = completed.completedSteps.map(InteractiveFlowStep::name).toTypedArray(),
             expectedVersion = session.version
         )
         if (updated == 0) throw interactiveFlowSessionConcurrentModificationExceptionOf(session)
-        return session.copy(completedSteps = completedSteps, version = session.version + 1)
+        return completed.copy(version = session.version + 1)
     }
 
     /**
@@ -506,14 +504,14 @@ open class InteractiveFlowSessionManager(
         session: OnGoingInteractiveFlowSession,
         step: InteractiveFlowStep
     ): OnGoingInteractiveFlowSession {
-        val completedSteps = session.completedSteps - step
+        val incomplete = session.withStepIncomplete(step)
         val updated = sessionRepository.updateCompletedSteps(
             id = session.id,
-            completedSteps = completedSteps.map(InteractiveFlowStep::name).toTypedArray(),
+            completedSteps = incomplete.completedSteps.map(InteractiveFlowStep::name).toTypedArray(),
             expectedVersion = session.version
         )
         if (updated == 0) throw interactiveFlowSessionConcurrentModificationExceptionOf(session)
-        return session.copy(completedSteps = completedSteps, version = session.version + 1)
+        return incomplete.copy(version = session.version + 1)
     }
 
     /**

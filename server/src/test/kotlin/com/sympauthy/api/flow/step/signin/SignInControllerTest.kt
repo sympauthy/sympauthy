@@ -97,15 +97,17 @@ class SignInControllerTest {
     private val httpRequest = mockk<HttpRequest<*>> { every { locale } returns Optional.empty() }
 
     /** Where a session stands while nobody is signed in to it and it establishes its account by signing in. */
-    private val signingIn = InteractiveFlowCurrentStep(InteractiveFlowStep.SIGN_IN, SIGN_IN_ANY_ACCOUNT)
+    private val signingIn = InteractiveFlowCurrentStep(InteractiveFlowStep.SIGN_IN, SIGN_IN_ANY_ACCOUNT, session)
 
     /** Where a session stands while it establishes its account by signing up. */
-    private val signingUp = InteractiveFlowCurrentStep(InteractiveFlowStep.SIGN_UP, InteractiveFlowStepPage.SignUp)
+    private val signingUp =
+        InteractiveFlowCurrentStep(InteractiveFlowStep.SIGN_UP, InteractiveFlowStepPage.SignUp, session)
 
     /** Where a session stands while a re-authentication names [userId] as the account to prove. */
     private fun reauthenticating(userId: UUID) = InteractiveFlowCurrentStep(
         InteractiveFlowStep.REAUTHENTICATION,
-        InteractiveFlowStepPage.SignIn(userId = userId, signUpAllowed = false, passwordResetAllowed = false)
+        InteractiveFlowStepPage.SignIn(userId = userId, signUpAllowed = false, passwordResetAllowed = false),
+        session
     )
 
     @Test
@@ -138,7 +140,7 @@ class SignInControllerTest {
 
         val result = getSignInConfiguration(
             InteractiveFlowCurrentStep(
-                InteractiveFlowStep.PASSWORD_RESET_VALIDATION, InteractiveFlowStepPage.ResetPasswordValidate
+                InteractiveFlowStep.PASSWORD_RESET_VALIDATION, InteractiveFlowStepPage.ResetPasswordValidate, session
             )
         )
 

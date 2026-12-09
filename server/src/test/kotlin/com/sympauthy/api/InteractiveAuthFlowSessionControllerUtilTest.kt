@@ -188,7 +188,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
             val flow = mockk<InteractiveFlow>()
             val refusal = businessExceptionOf("user.promote.identifier_taken")
             stubFlowOf(session, flow)
-            coEvery { engine.currentStepOrNull(session) } returns confirmStep
+            coEvery { engine.currentStepOrNull(session) } returns confirmStep(session)
             coEvery { engine.advance(updated) } throws refusal
             coEvery { sessionManager.markAsFailedIfNotRecoverable(updated, refusal) } returns failed
             coEvery { engine.advance(failed) } returns InteractiveFlowStepResult(failed, InteractiveFlowStepPage.Error)
@@ -214,7 +214,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
             val flow = mockk<InteractiveFlow>()
             val failure = platformExceptionOf("lock.second")
             stubFlowOf(session, flow)
-            coEvery { engine.currentStepOrNull(session) } returns confirmStep
+            coEvery { engine.currentStepOrNull(session) } returns confirmStep(session)
             coEvery { sessionManager.markAsFailedIfNotRecoverable(session, failure) } returns failed
             coEvery { engine.advance(failed) } returns InteractiveFlowStepResult(failed, InteractiveFlowStepPage.Error)
             coEvery { pageUriMapper.toRedirectUri(failed, flow, InteractiveFlowStepPage.Error) } returns errorUri
@@ -238,7 +238,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
             val updated = mockk<OnGoingInteractiveFlowSession>()
             val flow = mockk<InteractiveFlow>()
             val current = InteractiveFlowCurrentStep(
-                InteractiveFlowStep.SIGN_IN, SIGN_IN_ANY_ACCOUNT
+                InteractiveFlowStep.SIGN_IN, SIGN_IN_ANY_ACCOUNT, session
             )
             stubFlowOf(session, flow)
             coEvery { engine.currentStepOrNull(session) } returns current
@@ -297,7 +297,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
                 "property" to "status"
             )
             stubFlowOf(session, flow)
-            coEvery { engine.currentStepOrNull(session) } returns totpChallengeStep
+            coEvery { engine.currentStepOrNull(session) } returns totpChallengeStep(session)
             coEvery { sessionManager.getUser(session) } throws failure
             coEvery { sessionManager.markAsFailedIfNotRecoverable(session, failure) } returns failed
             coEvery { engine.advance(failed) } returns InteractiveFlowStepResult(failed, InteractiveFlowStepPage.Error)
@@ -322,7 +322,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
             val session = ongoingInFlow(UUID.randomUUID())
             val flow = mockk<InteractiveFlow>()
             stubFlowOf(session, flow)
-            coEvery { engine.currentStepOrNull(session) } returns signInStep
+            coEvery { engine.currentStepOrNull(session) } returns signInStep(session)
             coEvery { engine.advance(session) } returns
                 InteractiveFlowStepResult(session, SIGN_IN_ANY_ACCOUNT)
             coEvery {
@@ -353,7 +353,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
                 "property" to "status"
             )
             stubFlowOf(session, flow)
-            coEvery { engine.currentStepOrNull(session) } returns totpChallengeStep
+            coEvery { engine.currentStepOrNull(session) } returns totpChallengeStep(session)
             coEvery { sessionManager.getUser(session) } throws failure
             coEvery { sessionManager.markAsFailedIfNotRecoverable(session, failure) } returns failed
             coEvery { engine.advance(failed) } returns InteractiveFlowStepResult(failed, InteractiveFlowStepPage.Error)
@@ -378,7 +378,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
             val session = ongoingInFlow(UUID.randomUUID())
             val flow = mockk<InteractiveFlow>()
             stubFlowOf(session, flow)
-            coEvery { engine.currentStepOrNull(session) } returns signInStep
+            coEvery { engine.currentStepOrNull(session) } returns signInStep(session)
             coEvery { engine.advance(session) } returns
                 InteractiveFlowStepResult(session, SIGN_IN_ANY_ACCOUNT)
             coEvery {
@@ -428,7 +428,8 @@ class InteractiveAuthFlowSessionControllerUtilTest {
             val flow = mockk<InteractiveFlow>()
             val current = InteractiveFlowCurrentStep(
                 InteractiveFlowStep.CLAIMS_VALIDATION,
-                InteractiveFlowStepPage.ValidateClaims(null)
+                InteractiveFlowStepPage.ValidateClaims(null),
+                session
             )
             stubFlowOf(session, flow)
             coEvery { engine.currentStepOrNull(session) } returns current
@@ -446,6 +447,58 @@ class InteractiveAuthFlowSessionControllerUtilTest {
             coVerify(exactly = 1) { engine.currentStepOrNull(any()) }
         }
 
+    /** The enrollment's follow-up is walked before any request persisted it, so only the walked session holds it. */
+    @Test
+    fun `fetchOnGoingSessionThenRunAndRedirect - Runs the route on the session the step was read from`() =
+        runTest {
+            val session = ongoingInFlow(UUID.randomUUID())
+            val walked = mockk<OnGoingInteractiveFlowSession>()
+            val flow = mockk<InteractiveFlow>()
+            stubFlowOf(session, flow)
+            coEvery { engine.currentStepOrNull(session) } returns InteractiveFlowCurrentStep(
+                InteractiveFlowStep.MFA_ENROLLMENT,
+                InteractiveFlowStepPage.MfaSelectionForEnrollment,
+                walked
+            )
+
+            val result = util.fetchOnGoingSessionThenRunAndRedirect<String, String>(
+                state = "encoded-state",
+                observedRequest = observed,
+                route = InteractiveFlowRoute.TOTP_ENROLLMENT,
+                run = { handed, _, _ -> "totp".also { assertSame(walked, handed) } },
+                mapRedirectUriToResource = { fail("Redirected a route served beside the step") },
+                mapResultToResource = { it }
+            )
+
+            assertEquals("totp", result)
+        }
+
+    @Test
+    fun `fetchOnGoingSessionThenUpdateAndRedirect - Applies the update to the session the step was read from`() =
+        runTest {
+            val stepUri = URI.create("https://flow.example.com/claims?state=encoded-state")
+            val session = ongoingInFlow(UUID.randomUUID())
+            val walked = mockk<OnGoingInteractiveFlowSession>()
+            val updated = mockk<OnGoingInteractiveFlowSession>()
+            val flow = mockk<InteractiveFlow>()
+            stubFlowOf(session, flow)
+            coEvery { engine.currentStepOrNull(session) } returns totpChallengeStep(walked)
+            coEvery { engine.advance(updated) } returns
+                InteractiveFlowStepResult(updated, InteractiveFlowStepPage.CollectClaims)
+            coEvery { pageUriMapper.toRedirectUri(updated, flow, InteractiveFlowStepPage.CollectClaims) } returns
+                stepUri
+
+            val result = util.fetchOnGoingSessionThenUpdateAndRedirect(
+                state = "encoded-state",
+                observedRequest = observed,
+                route = InteractiveFlowRoute.TOTP_CHALLENGE,
+                update = { handed, _, _ -> updated.also { assertSame(walked, handed) } },
+                mapRedirectUriToResource = { it }
+            )
+
+            assertEquals(stepUri, result)
+        }
+
     @Test
     fun `fetchOnGoingSessionWithUserThenRunOrRedirect - Runs a route served beside the step, handing the step read`() =
         runTest {
@@ -454,7 +507,8 @@ class InteractiveAuthFlowSessionControllerUtilTest {
             val user = mockk<User>()
             val current = InteractiveFlowCurrentStep(
                 InteractiveFlowStep.MFA_CHALLENGE,
-                InteractiveFlowStepPage.MfaSelectionForChallenge
+                InteractiveFlowStepPage.MfaSelectionForChallenge,
+                session
             )
             stubFlowOf(session, flow)
             coEvery { engine.currentStepOrNull(session) } returns current
@@ -485,7 +539,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
             val flow = mockk<InteractiveFlow>()
             stubFlowOf(session, flow)
             coEvery { engine.currentStepOrNull(session) } returns
-                InteractiveFlowCurrentStep(InteractiveFlowStep.CLAIMS, InteractiveFlowStepPage.CollectClaims)
+                InteractiveFlowCurrentStep(InteractiveFlowStep.CLAIMS, InteractiveFlowStepPage.CollectClaims, session)
             coEvery { engine.advance(session) } returns
                 InteractiveFlowStepResult(session, InteractiveFlowStepPage.CollectClaims)
             coEvery { pageUriMapper.toRedirectUri(session, flow, InteractiveFlowStepPage.CollectClaims) } returns
@@ -526,7 +580,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
     fun `fetchOnGoingSessionThenRun - Answers off its step without running`() = runTest {
         val session = ongoingInFlow(UUID.randomUUID())
         stubFlowOf(session, mockk())
-        coEvery { engine.currentStepOrNull(session) } returns signInStep
+        coEvery { engine.currentStepOrNull(session) } returns signInStep(session)
 
         val result = util.fetchOnGoingSessionThenRun(
             state = "encoded-state",
@@ -573,7 +627,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
             val completed = mockk<CompletedInteractiveFlowSession>()
             val flow = mockk<InteractiveFlow>()
             stubFlowOf(session, flow)
-            coEvery { engine.currentStepOrNull(session) } returns confirmStep
+            coEvery { engine.currentStepOrNull(session) } returns confirmStep(session)
             coEvery { engine.advance(updated) } throws businessExceptionOf(concurrentModification)
             coEvery { sessionManager.fetchByIdOrNull(updated.id) } returns completed
             coEvery { engine.advance(completed) } returns
@@ -716,7 +770,8 @@ class InteractiveAuthFlowSessionControllerUtilTest {
     @Test
     fun `getBackUrlOrNull - Links back from the page where the session stands, offering it`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
-        val current = InteractiveFlowCurrentStep(InteractiveFlowStep.CLAIMS, InteractiveFlowStepPage.CollectClaims)
+        val current =
+            InteractiveFlowCurrentStep(InteractiveFlowStep.CLAIMS, InteractiveFlowStepPage.CollectClaims, session)
         val backUri = URI.create("https://auth.example.com/api/v1/flow/back?page=claims&state=state")
         coEvery { backManager.prepareBack(session, current, InteractiveFlowStep.CLAIMS) } returns
             PreparedBack.Undo(PreparedUndo.Apply { it })
@@ -732,7 +787,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
     fun `getBackUrlOrNull - Links back from a page served beside the step the session stands on`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
         val current = InteractiveFlowCurrentStep(
-            InteractiveFlowStep.MFA_CHALLENGE, InteractiveFlowStepPage.MfaSelectionForChallenge
+            InteractiveFlowStep.MFA_CHALLENGE, InteractiveFlowStepPage.MfaSelectionForChallenge, session
         )
         val backUri = URI.create("https://auth.example.com/api/v1/flow/back?page=totp_challenge&state=state")
         coEvery { backManager.prepareBack(session, current, InteractiveFlowStep.TOTP_CHALLENGE) } returns
@@ -814,7 +869,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
             coEvery { authorizationFlowManager.findInteractiveFlowById("flow-id") } returns flow
             coEvery { engine.currentStepOrNull(session) } returns
                 InteractiveFlowCurrentStep(
-                    InteractiveFlowStep.SIGN_IN, SIGN_IN_ANY_ACCOUNT
+                    InteractiveFlowStep.SIGN_IN, SIGN_IN_ANY_ACCOUNT, session
                 )
             coEvery {
                 pageUriMapper.toRedirectUri(session, flow, SIGN_IN_ANY_ACCOUNT)
@@ -909,13 +964,16 @@ class InteractiveAuthFlowSessionControllerUtilTest {
         every { flowId } returns "flow-id"
     }
 
-    private val confirmStep = InteractiveFlowCurrentStep(InteractiveFlowStep.CONFIRM, InteractiveFlowStepPage.Confirm)
+    private fun confirmStep(session: OnGoingInteractiveFlowSession) =
+        InteractiveFlowCurrentStep(InteractiveFlowStep.CONFIRM, InteractiveFlowStepPage.Confirm, session)
 
-    private val signInStep = InteractiveFlowCurrentStep(InteractiveFlowStep.SIGN_IN, SIGN_IN_ANY_ACCOUNT)
+    private fun signInStep(session: OnGoingInteractiveFlowSession) =
+        InteractiveFlowCurrentStep(InteractiveFlowStep.SIGN_IN, SIGN_IN_ANY_ACCOUNT, session)
 
-    private val totpChallengeStep = InteractiveFlowCurrentStep(
+    private fun totpChallengeStep(session: OnGoingInteractiveFlowSession) = InteractiveFlowCurrentStep(
         InteractiveFlowStep.TOTP_CHALLENGE,
-        InteractiveFlowStepPage.MfaTotpChallenge
+        InteractiveFlowStepPage.MfaTotpChallenge,
+        session
     )
 
     private fun stubFlowOf(session: OnGoingInteractiveFlowSession, flow: InteractiveFlow) {

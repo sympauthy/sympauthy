@@ -79,7 +79,7 @@ class SignUpControllerTest {
 
     private val session = mockk<OnGoingInteractiveFlowSession>()
     private val flow = mockk<InteractiveFlow>()
-    private val current = InteractiveFlowCurrentStep(InteractiveFlowStep.SIGN_IN, SIGN_IN_ANY_ACCOUNT)
+    private val current = InteractiveFlowCurrentStep(InteractiveFlowStep.SIGN_IN, SIGN_IN_ANY_ACCOUNT, session)
     private val httpRequest = mockk<HttpRequest<*>> { every { locale } returns Optional.empty() }
 
     private val signInUri = URI.create("https://flow.example.com/sign-in?state=encoded-state")

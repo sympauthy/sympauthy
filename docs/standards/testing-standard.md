@@ -59,6 +59,10 @@ once, in the constant the code publishes it from, and assert what the code does 
 row failed before anything acted on it, that a session was left untouched when the step was not
 settled.
 
+**A read answering what an operation would do is tested against the operation.** Run both over the
+same states, the read first, and assert that it wrote nothing and answered what the operation then
+did.
+
 **A bundle message is not rendered in a test.** Assert the code and the values at the throw site; a
 bundle is content, edited for editorial reasons, so a test reading one fails on a rewrite that broke
 nothing.

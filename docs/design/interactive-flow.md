@@ -473,10 +473,9 @@ is said on its handler.
 **A request reads the step the session stands on once, before its work, and the reading writes
 nothing.** Every route [the gate](#which-step-a-route-answers) answers, and a provider's callback,
 is handed the step driving the session and the page it presents, from one walk of the steps that
-marks none settled and inserts nothing; the gate decides from that reading, and so does every
-branch in the request. Two readings of one session disagree when another request moves it between
-them, so a request deciding from two is deciding from neither. The walk `advance` takes after the
-work is unchanged. [The design
+writes nothing; the gate decides from that reading, and so does every branch in the request. Two
+readings of one session disagree when another request moves it between them, so a request deciding
+from two is deciding from neither. The walk `advance` takes after the work is unchanged. [The design
 FAQ](design-faq.md#is-the-current-step-read-where-each-branch-asks-or-once-per-request) holds the
 shapes that lost.
 

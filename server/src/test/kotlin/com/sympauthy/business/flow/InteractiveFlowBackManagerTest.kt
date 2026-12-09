@@ -79,7 +79,7 @@ class InteractiveFlowBackManagerTest {
     )
 
     private fun currentOf(step: InteractiveFlowStep) =
-        InteractiveFlowCurrentStep(step, InteractiveFlowStepPage.MfaTotpChallenge)
+        InteractiveFlowCurrentStep(step, InteractiveFlowStepPage.MfaTotpChallenge, mockk())
 
     @Test
     fun `prepareBack - Undoes the last step the end-user acted on, passing over those they did not`() =

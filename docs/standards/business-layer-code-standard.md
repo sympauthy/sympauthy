@@ -205,6 +205,10 @@ under the lock the write holds.
 | a protocol endpoint | the specification names the answer to a value that does not resolve |
 | a sign-in by identifier and password | an unknown identifier, a disabled account and a wrong password are one answer |
 
+**A read answering what an operation would do runs that operation, handed where to write.** The
+operation takes its writes as a parameter, and the read passes one applying them to its own copy of
+the model; a read-only copy of the logic drifts from the operation the day it does one more thing.
+
 **A cycle between two managers is broken with field injection, and it is a smell.** The two usually
 share a concept that wants to be a third manager.
 

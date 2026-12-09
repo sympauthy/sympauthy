@@ -34,7 +34,8 @@ class BackControllerTest {
     private val controller by lazy { BackController(backManager, interactiveAuthFlowSessionControllerUtil) }
 
     private val session = mockk<OnGoingInteractiveFlowSession>()
-    private val current = InteractiveFlowCurrentStep(InteractiveFlowStep.CLAIMS, InteractiveFlowStepPage.CollectClaims)
+    private val current =
+        InteractiveFlowCurrentStep(InteractiveFlowStep.CLAIMS, InteractiveFlowStepPage.CollectClaims, session)
     private val redirectUri = URI.create("https://ui.example.com/sign-in?state=encoded-state")
 
     /** The session the update answered, as the helper hands it to the engine. */

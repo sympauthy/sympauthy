@@ -98,7 +98,8 @@ class InteractiveAuthFlowSessionControllerUtil(
      * is not served on that step, or where every step has resolved.
      *
      * The step is read once, and without advancing anything, so the route's work decides from the same reading the
-     * gate did.
+     * gate did. That work runs on [InteractiveFlowCurrentStep.session], where the step it was served on is one of the
+     * steps even before a request has persisted it.
      */
     private suspend fun servedCurrentStepOrNull(
         session: OnGoingInteractiveFlowSession,
@@ -106,7 +107,7 @@ class InteractiveAuthFlowSessionControllerUtil(
         route: InteractiveFlowRoute
     ): InteractiveFlowCurrentStep? {
         return engine.currentStepOrNull(session)
-            ?.takeIf { route in InteractiveFlowRoute.servedOn(it, session, flow) }
+            ?.takeIf { route in InteractiveFlowRoute.servedOn(it, it.session, flow) }
     }
 
     /**
@@ -169,7 +170,7 @@ class InteractiveAuthFlowSessionControllerUtil(
             return@fetchOnGoingSessionThenRun mapOffStepToResource(handleException(session, e), flow)
         }
         if (current != null) {
-            run(session, flow, current)
+            run(current.session, flow, current)
         } else {
             mapOffStepToResource(session, flow)
         }
@@ -256,7 +257,7 @@ class InteractiveAuthFlowSessionControllerUtil(
         val (runResult, runException) = if (onGoingSession != null) {
             try {
                 servedCurrentStepOrNull(onGoingSession, flow, route)
-                    ?.let { run(onGoingSession, flow, it) } to null
+                    ?.let { run(it.session, flow, it) } to null
             } catch (e: LocalizedException) {
                 null to e
             }
@@ -321,7 +322,10 @@ class InteractiveAuthFlowSessionControllerUtil(
     ): FlowResource = updateAndRedirect(
         state = state,
         observedRequest = observedRequest,
-        update = { session, flow -> update(session, flow, engine.currentStepOrNull(session)) },
+        update = { session, flow ->
+            val current = engine.currentStepOrNull(session)
+            update(current?.session ?: session, flow, current)
+        },
         mapRedirectUriToResource = mapRedirectUriToResource
     )
 
@@ -353,7 +357,7 @@ class InteractiveAuthFlowSessionControllerUtil(
         state = state,
         observedRequest = observedRequest,
         update = { session, flow ->
-            servedCurrentStepOrNull(session, flow, route)?.let { update(session, flow, it) } ?: session
+            servedCurrentStepOrNull(session, flow, route)?.let { update(it.session, flow, it) } ?: session
         },
         mapRedirectUriToResource = mapRedirectUriToResource
     )

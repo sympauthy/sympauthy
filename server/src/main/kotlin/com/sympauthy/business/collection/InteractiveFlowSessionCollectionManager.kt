@@ -11,6 +11,7 @@ import com.sympauthy.business.collection.CollectionFieldType.NUMBER
 import com.sympauthy.business.collection.CollectionFieldType.STRING
 import com.sympauthy.business.collection.CollectionFieldType.TIMEZONE
 import com.sympauthy.business.flow.DebugInformation
+import com.sympauthy.business.flow.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.InteractiveFlowEngine
 import com.sympauthy.business.flow.InteractiveFlowHandlerRegistry
 import com.sympauthy.business.flow.InteractiveFlowSession
@@ -160,8 +161,11 @@ class InteractiveFlowSessionCollectionManager(
         val entity = sessionRepository.findById(id) ?: return null
         val status = sessionMapper.toStatus(entity)
         val session = sessionMapper.toInteractiveFlowSessionAs(entity, status)
-        val completedSteps = sessionMapper.toCompletedSteps(entity).toSet()
-        val currentStep = currentStepOrNull(session)
+        // Where the walk stands on a follow-up no request has persisted yet, its steps are the ones the session
+        // stands among, so the step it stalled on is one of them.
+        val current = currentStepOrNull(session)
+        val steps = current?.session?.steps ?: session.steps
+        val completedSteps = current?.session?.completedSteps ?: sessionMapper.toCompletedSteps(entity).toSet()
         // An expired session carries no error columns — nothing failed, the person stopped — so the
         // failure it ended with is the one the flow synthesises to route them, read from where that
         // one is named rather than from a row nothing wrote.
@@ -183,11 +187,11 @@ class InteractiveFlowSessionCollectionManager(
             errorDescriptionId = expired?.descriptionId ?: entity.errorDescriptionId,
             errorValues = expired?.values ?: entity.errorValues,
             debugInformation = handlerRegistry.getForFlowType(session.flowType).debugInformation(session),
-            steps = session.steps.map { step ->
+            steps = steps.map { step ->
                 InteractiveFlowStepProgress(
                     step = step,
                     status = when {
-                        step == currentStep -> InteractiveFlowStepStatus.CURRENT
+                        step == current?.step -> InteractiveFlowStepStatus.CURRENT
                         step in completedSteps -> InteractiveFlowStepStatus.COMPLETED
                         else -> InteractiveFlowStepStatus.PENDING
                     },
@@ -216,7 +220,7 @@ class InteractiveFlowSessionCollectionManager(
     }
 
     /**
-     * The step driving [session], or null where none does — which is every terminal session, since the
+     * Where [session] stands, or null where no step drives it — which is every terminal session, since the
      * engine's walk is over an ongoing one — and where the walk could not answer.
      *
      * A session that was ongoing when it expired is built as ongoing and does have one: which step it
@@ -238,10 +242,10 @@ class InteractiveFlowSessionCollectionManager(
      * the second one was already missing. What is not caught is a cancellation, which says the request this
      * was answering for is gone, and the log is what keeps a swallowed failure from being invisible.
      */
-    internal suspend fun currentStepOrNull(session: InteractiveFlowSession): InteractiveFlowStep? {
+    internal suspend fun currentStepOrNull(session: InteractiveFlowSession): InteractiveFlowCurrentStep? {
         val ongoing = session as? OnGoingInteractiveFlowSession ?: return null
         return try {
-            engine.currentStepOrNull(ongoing)?.step
+            engine.currentStepOrNull(ongoing)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
@@ -403,7 +407,7 @@ class InteractiveFlowSessionCollectionManager(
         id = row.id,
         status = row.status,
         flowType = row.flowType,
-        currentStep = currentStepOrNull(session),
+        currentStep = currentStepOrNull(session)?.step,
         initiatingClient = row.initiatingClientId?.let(clients::getValue),
         signedUp = row.signedUp,
         user = row.userId?.let(users::get),
