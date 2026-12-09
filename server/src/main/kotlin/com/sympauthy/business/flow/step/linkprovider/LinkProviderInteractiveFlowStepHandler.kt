@@ -5,6 +5,7 @@ import com.sympauthy.business.flow.InteractiveFlowSession
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.InteractiveFlowStepHandler
 import com.sympauthy.business.flow.InteractiveFlowStepPage
+import com.sympauthy.business.flow.InteractiveFlowWalkContext
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.PreparedUndo
 import com.sympauthy.business.flow.provider.InteractiveFlowSessionProviderManager
@@ -34,7 +35,10 @@ class LinkProviderInteractiveFlowStepHandler(
 
     override val step = InteractiveFlowStep.LINK_PROVIDER
 
-    override suspend fun nextPageOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStepPage? {
+    override suspend fun nextPageOrNull(
+        session: OnGoingInteractiveFlowSession,
+        walkContext: InteractiveFlowWalkContext
+    ): InteractiveFlowStepPage? {
         val providerId = linkProviderManager.fetchLinkProviderOrNull(session)?.providerId ?: return null
         val userId = session.userId ?: return null
         val alreadyLinked = providerClaimsManager.findByUserIdAndProviderIdOrNull(userId, providerId) != null

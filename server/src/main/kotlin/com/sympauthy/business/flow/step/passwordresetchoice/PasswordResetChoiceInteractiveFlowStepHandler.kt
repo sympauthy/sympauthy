@@ -6,6 +6,7 @@ import com.sympauthy.business.flow.InteractiveFlowSession
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.InteractiveFlowStepHandler
 import com.sympauthy.business.flow.InteractiveFlowStepPage
+import com.sympauthy.business.flow.InteractiveFlowWalkContext
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.PreparedTerminalEffect
 import com.sympauthy.business.flow.PreparedUndo
@@ -44,7 +45,10 @@ class PasswordResetChoiceInteractiveFlowStepHandler(
      * user is established otherwise, by a sign-in before any code was proven, needs it no more: the reset has nothing
      * to apply there.
      */
-    override suspend fun nextPageOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStepPage? {
+    override suspend fun nextPageOrNull(
+        session: OnGoingInteractiveFlowSession,
+        walkContext: InteractiveFlowWalkContext
+    ): InteractiveFlowStepPage? {
         val passwordReset = passwordResetManager.fetchPasswordResetOrNull(session) ?: return null
         return when {
             passwordReset.codeProvenDate == null -> null

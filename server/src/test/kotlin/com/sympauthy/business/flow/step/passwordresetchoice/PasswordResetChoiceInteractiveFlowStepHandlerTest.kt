@@ -107,7 +107,7 @@ class PasswordResetChoiceInteractiveFlowStepHandlerTest {
     fun `nextPageOrNull - Is settled before a code proved the account`() = runTest {
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset()
 
-        assertNull(handler.nextPageOrNull(session))
+        assertNull(handler.nextPageOrNull(session, mockk()))
     }
 
     @Test
@@ -115,7 +115,7 @@ class PasswordResetChoiceInteractiveFlowStepHandlerTest {
         every { session.userId } returns userId
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset(codeProvenDate = provenDate)
 
-        assertEquals(InteractiveFlowStepPage.ResetPasswordChoose, handler.nextPageOrNull(session))
+        assertEquals(InteractiveFlowStepPage.ResetPasswordChoose, handler.nextPageOrNull(session, mockk()))
     }
 
     @Test
@@ -124,7 +124,7 @@ class PasswordResetChoiceInteractiveFlowStepHandlerTest {
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns
             reset(codeProvenDate = provenDate, newPassword = newPassword)
 
-        assertNull(handler.nextPageOrNull(session))
+        assertNull(handler.nextPageOrNull(session, mockk()))
     }
 
     @Test
@@ -132,14 +132,14 @@ class PasswordResetChoiceInteractiveFlowStepHandlerTest {
         every { session.userId } returns UUID.randomUUID()
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset(codeProvenDate = provenDate)
 
-        assertNull(handler.nextPageOrNull(session))
+        assertNull(handler.nextPageOrNull(session, mockk()))
     }
 
     @Test
     fun `nextPageOrNull - Is settled where the session holds no reset`() = runTest {
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns null
 
-        assertNull(handler.nextPageOrNull(session))
+        assertNull(handler.nextPageOrNull(session, mockk()))
     }
 
     @Test

@@ -58,7 +58,10 @@ class InteractiveFlowBackManagerTest {
         private val withdrawal: PreparedUndo.Apply?,
         override val pageServedBeside: Set<InteractiveFlowStep>
     ) : InteractiveFlowStepHandler {
-        override suspend fun nextPageOrNull(session: OnGoingInteractiveFlowSession) = error("Not asked.")
+        override suspend fun nextPageOrNull(
+            session: OnGoingInteractiveFlowSession,
+            walkContext: InteractiveFlowWalkContext
+        ) = error("Not asked.")
         override suspend fun debugInformation(session: InteractiveFlowSession) = error("Not asked.")
         override suspend fun prepareUndo(session: OnGoingInteractiveFlowSession) = undo
         override suspend fun prepareWithdrawal(session: OnGoingInteractiveFlowSession) = withdrawal

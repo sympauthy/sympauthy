@@ -6,6 +6,7 @@ import com.sympauthy.business.flow.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.InteractiveFlowStepHandler
 import com.sympauthy.business.flow.InteractiveFlowStepPage
+import com.sympauthy.business.flow.InteractiveFlowWalkContext
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.PreparedUndo
 import com.sympauthy.business.flow.mfaPassedDateOrNull
@@ -39,7 +40,10 @@ class MfaChallengeInteractiveFlowStepHandler(
      * The selection page while the session holding an account enrolled in several methods has not answered one. A
      * session holding no account is shown it too rather than let through: nothing passes a challenge for nobody.
      */
-    override suspend fun nextPageOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStepPage? {
+    override suspend fun nextPageOrNull(
+        session: OnGoingInteractiveFlowSession,
+        walkContext: InteractiveFlowWalkContext
+    ): InteractiveFlowStepPage? {
         if (session.mfaPassed || InteractiveFlowStep.TOTP_CHALLENGE in session.steps) return null
         val userId = session.userId ?: return InteractiveFlowStepPage.MfaSelectionForChallenge
         return if (challengeManager.isChoiceOffered(userId)) InteractiveFlowStepPage.MfaSelectionForChallenge else null

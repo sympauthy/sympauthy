@@ -2,16 +2,16 @@ package com.sympauthy.business.flow.step.claims
 
 import com.sympauthy.business.claim.EnabledClaim
 import com.sympauthy.business.exception.BusinessException
-import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.flow.DebugInformation
 import com.sympauthy.business.flow.InteractiveFlowSession
 import com.sympauthy.business.flow.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.InteractiveFlowStepHandler
 import com.sympauthy.business.flow.InteractiveFlowStepPage
+import com.sympauthy.business.flow.InteractiveFlowWalkContext
+import com.sympauthy.business.flow.InteractiveFlowWalkContextOpener
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.PreparedUndo
-import com.sympauthy.business.flow.type.oauth2authorize.OAuth2AuthorizeInteractiveFlowTypeManager
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 
@@ -25,9 +25,9 @@ import jakarta.inject.Singleton
  */
 @Singleton
 class ClaimsInteractiveFlowStepHandler(
-    @Inject private val authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager,
     @Inject private val claimsManager: ClaimsInteractiveFlowStepManager,
     @Inject private val sessionManager: InteractiveFlowSessionManager,
+    @Inject private val walkContextOpener: InteractiveFlowWalkContextOpener,
 ) : InteractiveFlowStepHandler {
 
     override val step = InteractiveFlowStep.CLAIMS
@@ -41,9 +41,11 @@ class ClaimsInteractiveFlowStepHandler(
      * Throws the internal `flow.claims.missing_user` for a session holding no account: the step establishing one
      * stands in front of this one in every type carrying it, so the walk reaches it only with one.
      */
-    override suspend fun nextPageOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStepPage? {
-        val userId = session.userId ?: throw internalBusinessExceptionOf("flow.claims.missing_user")
-        val missingClaims = claimsManager.listMissingClaims(session, userId, authorizationManager.fetchOAuth2(session))
+    override suspend fun nextPageOrNull(
+        session: OnGoingInteractiveFlowSession,
+        walkContext: InteractiveFlowWalkContext
+    ): InteractiveFlowStepPage? {
+        val missingClaims = listMissingClaims(session, walkContext)
         return if (missingClaims.isNotEmpty() || session.reopenedStep == step) {
             InteractiveFlowStepPage.CollectClaims
         } else {
@@ -76,13 +78,30 @@ class ClaimsInteractiveFlowStepHandler(
         return listOf(DebugInformation.TextList("missing_claims", missingClaims?.map(EnabledClaim::id)))
     }
 
+    /**
+     * Read outside any walk, so with a context of its own: a session no step can be walked on refuses with a
+     * [BusinessException], answered here as nothing to say.
+     */
     private suspend fun listMissingClaimsOrNull(session: OnGoingInteractiveFlowSession): List<EnabledClaim>? {
-        val userId = session.userId ?: return null
-        val oauth2 = authorizationManager.fetchReadableOAuth2OrNull(session) ?: return null
+        session.userId ?: return null
         return try {
-            claimsManager.listMissingClaims(session, userId, oauth2)
+            listMissingClaims(session, walkContextOpener.open(session))
         } catch (_: BusinessException) {
             null
         }
+    }
+
+    private suspend fun listMissingClaims(
+        session: OnGoingInteractiveFlowSession,
+        walkContext: InteractiveFlowWalkContext
+    ): List<EnabledClaim> {
+        // The claims first: they refuse a session holding no account before the record is read.
+        val collectedClaims = walkContext.findClaimsCollectedInFlow()
+        return claimsManager.listMissingClaims(
+            session = session,
+            oauth2 = walkContext.fetchOAuth2(),
+            client = walkContext.getClient(),
+            collectedClaims = collectedClaims
+        )
     }
 }

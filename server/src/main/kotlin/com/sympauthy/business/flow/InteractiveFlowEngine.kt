@@ -24,6 +24,7 @@ open class InteractiveFlowEngine(
     @Inject private val sessionManager: InteractiveFlowSessionManager,
     @Inject private val provisionalAccountManager: ProvisionalAccountManager,
     @Inject private val userSecurityContextManager: UserSecurityContextManager,
+    @Inject private val walkContextOpener: InteractiveFlowWalkContextOpener,
     @Inject private val customSpanTracer: CustomSpanTracer
 ) {
 
@@ -83,14 +84,15 @@ open class InteractiveFlowEngine(
 
     /**
      * Walk the steps of [session] in order, through [record], to the first that still needs its page, or to the
-     * session every step resolved into.
+     * session every step resolved into, with one [InteractiveFlowWalkContext] for the walk.
      */
     private suspend fun walk(session: OnGoingInteractiveFlowSession, record: StepRecord): StepResolution {
         // `steps` is re-read every iteration so follow-up steps inserted while resolving are visited too.
+        val walkContext = walkContextOpener.open(session)
         var current = session
         var index = 0
         while (index < current.steps.size) {
-            when (val resolution = resolve(current, current.steps[index], record)) {
+            when (val resolution = resolve(current, current.steps[index], record, walkContext)) {
                 is StepResolution.Page -> return resolution
                 is StepResolution.Resolved -> current = resolution.session
             }
@@ -111,10 +113,11 @@ open class InteractiveFlowEngine(
     private suspend fun resolve(
         session: OnGoingInteractiveFlowSession,
         step: InteractiveFlowStep,
-        record: StepRecord
+        record: StepRecord,
+        walkContext: InteractiveFlowWalkContext
     ): StepResolution = record.resolving(step) {
         val handler = handlerRegistry.getForStep(step)
-        val page = handler.nextPageOrNull(session)
+        val page = handler.nextPageOrNull(session, walkContext)
         if (page != null) {
             val current = if (step in session.completedSteps) {
                 record.markStepAsIncomplete(session, step)

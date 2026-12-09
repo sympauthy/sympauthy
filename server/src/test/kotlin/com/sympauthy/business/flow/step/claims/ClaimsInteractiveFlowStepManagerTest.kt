@@ -55,33 +55,28 @@ class ClaimsInteractiveFlowStepManagerTest {
     lateinit var manager: ClaimsInteractiveFlowStepManager
 
     private val session = mockk<OnGoingInteractiveFlowSession>()
-    private val userId = UUID.randomUUID()
 
     @Test
-    fun `listMissingClaims - Names the identifier and required claims missing from the flow's own read`() = runTest {
-        // The client's half of the ACL is left unstubbed, and the stub below matches on the exact list the flow's
-        // read answered: reaching the assertion proves that list reached it, and that the read which would have
-        // dropped a claim disclosed to no client was never made.
+    fun `listMissingClaims - Names the identifier and required claims missing from the claims handed`() = runTest {
         val oauth2 = oauth2Of()
         val collectedInFlow = listOf(mockk<CollectedClaim>())
         val email = mockk<EnabledClaim>()
-        stubCollectedInFlow(oauth2, collectedInFlow)
         every {
             consentAwareCollectedClaimManager.listMissingIdentifierAndRequiredClaimsInFlow(
                 collectedInFlow, client, CONSENTED_SCOPES
             )
         } returns listOf(email)
 
-        assertEquals(listOf(email), manager.listMissingClaims(session, userId, oauth2))
+        assertEquals(listOf(email), manager.listMissingClaims(session, oauth2, client, collectedInFlow))
     }
 
     @Test
     fun `listMissingClaims - Names none once every claim is collected on an authorization with no invitation`() =
         runTest {
             val oauth2 = oauth2Of()
-            stubMissingIdentifierAndRequiredClaims(oauth2, emptyList())
+            stubMissingIdentifierAndRequiredClaims(emptyList())
 
-            assertTrue(manager.listMissingClaims(session, userId, oauth2).isEmpty())
+            assertTrue(manager.listMissingClaims(session, oauth2, client, emptyList()).isEmpty())
             coVerify(exactly = 0) { authorizationManager.listInvitationClaims(any(), any(), any()) }
         }
 
@@ -91,30 +86,30 @@ class ClaimsInteractiveFlowStepManagerTest {
             val oauth2 = oauth2Of(invitationId = UUID.randomUUID())
             val email = mockk<EnabledClaim>()
             val givenName = mockk<EnabledClaim>()
-            stubMissingIdentifierAndRequiredClaims(oauth2, listOf(email))
+            stubMissingIdentifierAndRequiredClaims(listOf(email))
             stubProposedClaims(oauth2, listOf(email, givenName), proposedClaims = listOf(givenName))
 
-            assertEquals(listOf(email, givenName), manager.listMissingClaims(session, userId, oauth2))
+            assertEquals(listOf(email, givenName), manager.listMissingClaims(session, oauth2, client, emptyList()))
         }
 
     @Test
     fun `listMissingClaims - Names once a claim both required and proposed`() = runTest {
         val oauth2 = oauth2Of(invitationId = UUID.randomUUID())
         val givenName = mockk<EnabledClaim>()
-        stubMissingIdentifierAndRequiredClaims(oauth2, listOf(givenName))
+        stubMissingIdentifierAndRequiredClaims(listOf(givenName))
         stubProposedClaims(oauth2, listOf(givenName), proposedClaims = listOf(givenName))
 
-        assertEquals(listOf(givenName), manager.listMissingClaims(session, userId, oauth2))
+        assertEquals(listOf(givenName), manager.listMissingClaims(session, oauth2, client, emptyList()))
     }
 
     @Test
     fun `listMissingClaims - Names none once every proposed claim is answered`() = runTest {
         val oauth2 = oauth2Of(invitationId = UUID.randomUUID())
         val givenName = mockk<EnabledClaim>()
-        stubMissingIdentifierAndRequiredClaims(oauth2, emptyList())
+        stubMissingIdentifierAndRequiredClaims(emptyList())
         stubProposedClaims(oauth2, listOf(givenName), proposedClaims = emptyList())
 
-        assertTrue(manager.listMissingClaims(session, userId, oauth2).isEmpty())
+        assertTrue(manager.listMissingClaims(session, oauth2, client, emptyList()).isEmpty())
     }
 
     @Test
@@ -195,21 +190,7 @@ class ClaimsInteractiveFlowStepManagerTest {
         coVerify(exactly = 0) { consentAwareCollectedClaimManager.updateInFlow(any(), any(), any(), any()) }
     }
 
-    private fun stubCollectedInFlow(
-        oauth2: InteractiveFlowSessionTypeOAuth2Authorize,
-        collectedInFlow: List<CollectedClaim>
-    ) {
-        coEvery { authorizationManager.getClient(oauth2) } returns client
-        coEvery {
-            consentAwareCollectedClaimManager.findByUserIdAndCollectedInFlow(userId, client, CONSENTED_SCOPES)
-        } returns collectedInFlow
-    }
-
-    private fun stubMissingIdentifierAndRequiredClaims(
-        oauth2: InteractiveFlowSessionTypeOAuth2Authorize,
-        missingClaims: List<EnabledClaim>
-    ) {
-        stubCollectedInFlow(oauth2, emptyList())
+    private fun stubMissingIdentifierAndRequiredClaims(missingClaims: List<EnabledClaim>) {
         every {
             consentAwareCollectedClaimManager.listMissingIdentifierAndRequiredClaimsInFlow(
                 emptyList(), client, CONSENTED_SCOPES

@@ -50,7 +50,7 @@ class PasswordResetInteractiveFlowStepHandlerTest {
     fun `nextPageOrNull - Presents the reset page while the session holds no reset`() = runTest {
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns null
 
-        assertEquals(InteractiveFlowStepPage.ResetPassword, handler.nextPageOrNull(session))
+        assertEquals(InteractiveFlowStepPage.ResetPassword, handler.nextPageOrNull(session, mockk()))
     }
 
     @Test
@@ -58,7 +58,7 @@ class PasswordResetInteractiveFlowStepHandlerTest {
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset()
         every { session.reopenedStep } returns null
 
-        assertNull(handler.nextPageOrNull(session))
+        assertNull(handler.nextPageOrNull(session, mockk()))
     }
 
     @Test
@@ -66,7 +66,7 @@ class PasswordResetInteractiveFlowStepHandlerTest {
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset(userId = null)
         every { session.reopenedStep } returns null
 
-        assertNull(handler.nextPageOrNull(session))
+        assertNull(handler.nextPageOrNull(session, mockk()))
     }
 
     @Test
@@ -77,7 +77,7 @@ class PasswordResetInteractiveFlowStepHandlerTest {
             every { session.userId } returns null
             every { session.steps } returns PasswordResetInteractiveFlowStepManager.RESET_STEPS
 
-            assertEquals(InteractiveFlowStepPage.ResetPassword, handler.nextPageOrNull(session))
+            assertEquals(InteractiveFlowStepPage.ResetPassword, handler.nextPageOrNull(session, mockk()))
         }
 
     @Test
@@ -87,7 +87,7 @@ class PasswordResetInteractiveFlowStepHandlerTest {
             every { session.reopenedStep } returns InteractiveFlowStep.PASSWORD_RESET
             every { session.userId } returns userId
 
-            assertNull(handler.nextPageOrNull(session))
+            assertNull(handler.nextPageOrNull(session, mockk()))
         }
 
     @Test

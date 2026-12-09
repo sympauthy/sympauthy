@@ -70,7 +70,7 @@ class PasswordResetValidationInteractiveFlowStepHandlerTest {
         every { session.userId } returns null
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset()
 
-        assertEquals(InteractiveFlowStepPage.ResetPasswordValidate, handler.nextPageOrNull(session))
+        assertEquals(InteractiveFlowStepPage.ResetPasswordValidate, handler.nextPageOrNull(session, mockk()))
     }
 
     @Test
@@ -78,7 +78,7 @@ class PasswordResetValidationInteractiveFlowStepHandlerTest {
         every { session.userId } returns null
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset(userId = null)
 
-        assertEquals(InteractiveFlowStepPage.ResetPasswordValidate, handler.nextPageOrNull(session))
+        assertEquals(InteractiveFlowStepPage.ResetPasswordValidate, handler.nextPageOrNull(session, mockk()))
     }
 
     @Test
@@ -86,7 +86,7 @@ class PasswordResetValidationInteractiveFlowStepHandlerTest {
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns
             reset(codeProvenDate = requestedDate.plusMinutes(1))
 
-        assertNull(handler.nextPageOrNull(session))
+        assertNull(handler.nextPageOrNull(session, mockk()))
     }
 
     @Test
@@ -94,14 +94,14 @@ class PasswordResetValidationInteractiveFlowStepHandlerTest {
         every { session.userId } returns UUID.randomUUID()
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset()
 
-        assertNull(handler.nextPageOrNull(session))
+        assertNull(handler.nextPageOrNull(session, mockk()))
     }
 
     @Test
     fun `nextPageOrNull - Is settled where the session holds no reset`() = runTest {
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns null
 
-        assertNull(handler.nextPageOrNull(session))
+        assertNull(handler.nextPageOrNull(session, mockk()))
     }
 
     @Test

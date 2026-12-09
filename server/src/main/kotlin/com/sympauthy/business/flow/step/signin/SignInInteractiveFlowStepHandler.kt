@@ -5,6 +5,7 @@ import com.sympauthy.business.flow.InteractiveFlowSession
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.InteractiveFlowStepHandler
 import com.sympauthy.business.flow.InteractiveFlowStepPage
+import com.sympauthy.business.flow.InteractiveFlowWalkContext
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.PreparedUndo
 import com.sympauthy.business.flow.SIGN_IN_ANY_ACCOUNT
@@ -28,7 +29,10 @@ class SignInInteractiveFlowStepHandler(
 
     override val step = InteractiveFlowStep.SIGN_IN
 
-    override suspend fun nextPageOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStepPage? {
+    override suspend fun nextPageOrNull(
+        session: OnGoingInteractiveFlowSession,
+        walkContext: InteractiveFlowWalkContext
+    ): InteractiveFlowStepPage? {
         return if (session.userId == null) SIGN_IN_ANY_ACCOUNT else null
     }
 

@@ -89,7 +89,7 @@ class MfaEnrollmentInteractiveFlowStepHandlerTest {
         val session = session()
         coEvery { enrollmentManager.isEnrollmentSkippable(session) } returns true
 
-        assertEquals(InteractiveFlowStepPage.MfaSelectionForEnrollment, handler.nextPageOrNull(session))
+        assertEquals(InteractiveFlowStepPage.MfaSelectionForEnrollment, handler.nextPageOrNull(session, mockk()))
     }
 
     @Test
@@ -97,7 +97,7 @@ class MfaEnrollmentInteractiveFlowStepHandlerTest {
         val session = session()
         coEvery { enrollmentManager.isEnrollmentSkippable(session) } returns false
 
-        assertNull(handler.nextPageOrNull(session))
+        assertNull(handler.nextPageOrNull(session, mockk()))
     }
 
     @Test
@@ -110,7 +110,7 @@ class MfaEnrollmentInteractiveFlowStepHandlerTest {
             )
         )
 
-        assertNull(handler.nextPageOrNull(session))
+        assertNull(handler.nextPageOrNull(session, mockk()))
         coVerify(exactly = 0) { enrollmentManager.isEnrollmentSkippable(any()) }
     }
 
@@ -118,7 +118,7 @@ class MfaEnrollmentInteractiveFlowStepHandlerTest {
     fun `nextPageOrNull - Is settled once MFA is passed`() = runTest {
         val session = session(mfaPassed = true)
 
-        assertNull(handler.nextPageOrNull(session))
+        assertNull(handler.nextPageOrNull(session, mockk()))
         coVerify(exactly = 0) { enrollmentManager.isEnrollmentSkippable(any()) }
     }
 

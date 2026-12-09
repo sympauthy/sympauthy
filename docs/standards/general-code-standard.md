@@ -32,6 +32,7 @@ does with its own components is a standard per layer:
 | `business` | mapper | `…Mapper` | entity ↔ model |
 | `business` | manager | `…Manager` | the use case, and the transaction around it |
 | `business` | collaborator | its role — `…Generator`, `…Cleaner`, `…Resolver` | one step of a use case a manager delegates to |
+| `business` | walk context | `…WalkContext` | what the steps of one walk of a flow share, each read once for that walk |
 | `api` | resource | `…Resource`, `…InputResource` | one surface's JSON contract |
 | `api` | mapper | `…ResourceMapper` | model → resource |
 | `api` | controller | `…Controller` | routing and status codes, and nothing else |
@@ -216,7 +217,9 @@ failing is the client's own, and each instance keeps its own breakers, as it kee
 conditions.
 
 **Caching.** What the configuration determines, or the server fetched once at startup, is held until
-a restart. Nothing a request fetches from a third party is memoised, a provider's key set included.
+a restart. What the steps of one walk of an interactive flow share is read once for that walk and
+dropped with it, as [the interactive flow](../design/interactive-flow.md#a-step-is-one-page) holds.
+Nothing a request fetches from a third party is memoised, a provider's key set included.
 
 **Size thresholds.** No length is set for a function or a class, and no rule says which literal
 deserves a name; the detekt rules that would hold either stay off until one is argued for here.

@@ -24,8 +24,15 @@ interface InteractiveFlowStepHandler {
      *
      * A pure query: the page is abstract, and mapping it to a concrete redirect (web) or another transport
      * happens at the API boundary.
+     *
+     * [walkContext] is the walk asking, and what this step shares with another is read from it rather than on its
+     * own. It is required rather than defaulted, so that no caller reads again without saying so; a step sharing
+     * nothing ignores it.
      */
-    suspend fun nextPageOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStepPage?
+    suspend fun nextPageOrNull(
+        session: OnGoingInteractiveFlowSession,
+        walkContext: InteractiveFlowWalkContext
+    ): InteractiveFlowStepPage?
 
     /**
      * The follow-up steps that must run once this step is resolved (e.g. a sign-in requiring the second factor

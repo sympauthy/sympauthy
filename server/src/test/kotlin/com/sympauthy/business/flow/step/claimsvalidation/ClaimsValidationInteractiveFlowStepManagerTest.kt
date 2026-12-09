@@ -170,32 +170,21 @@ class ClaimsValidationInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `listMediaToValidate - Names the media of each claim left to validate, from the flow's own read`() =
-        runTest {
-            // The stub below matches on the exact list the flow's read answered: reaching the assertion proves that
-            // list reached it, and that no other read of the claims was made.
-            val userId = UUID.randomUUID()
-            val oauth2 = oauth2()
-            val collectedClaims = listOf(mockk<CollectedClaim>())
+    fun `listMediaToValidate - Names the media of each claim left to validate, once each`() = runTest {
+        val collectedClaims = listOf(mockk<CollectedClaim>())
+        every {
+            manager.getReasonsToSendValidationCode(audience, collectedClaims)
+        } returns listOf(PHONE_NUMBER_CLAIM, EMAIL_CLAIM)
 
-            stubCollectedClaims(oauth2, userId, collectedClaims)
-            every {
-                manager.getReasonsToSendValidationCode(audience, collectedClaims)
-            } returns listOf(PHONE_NUMBER_CLAIM, EMAIL_CLAIM)
-
-            assertEquals(listOf(SMS, EMAIL), manager.listMediaToValidate(userId, oauth2))
-        }
+        assertEquals(listOf(SMS, EMAIL), manager.listMediaToValidate(audience, collectedClaims))
+    }
 
     @Test
     fun `listMediaToValidate - Names none once nothing is left to validate`() = runTest {
-        val userId = UUID.randomUUID()
-        val oauth2 = oauth2()
         val collectedClaims = listOf(mockk<CollectedClaim>())
-
-        stubCollectedClaims(oauth2, userId, collectedClaims)
         every { manager.getReasonsToSendValidationCode(audience, collectedClaims) } returns emptyList()
 
-        assertTrue(manager.listMediaToValidate(userId, oauth2).isEmpty())
+        assertTrue(manager.listMediaToValidate(audience, collectedClaims).isEmpty())
     }
 
     @Test

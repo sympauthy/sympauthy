@@ -5,6 +5,7 @@ import com.sympauthy.business.flow.InteractiveFlowSession
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.InteractiveFlowStepHandler
 import com.sympauthy.business.flow.InteractiveFlowStepPage
+import com.sympauthy.business.flow.InteractiveFlowWalkContext
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.PreparedUndo
 import com.sympauthy.business.flow.mfaPassedDateOrNull
@@ -24,7 +25,10 @@ class TotpEnrollmentInteractiveFlowStepHandler : InteractiveFlowStepHandler {
 
     override val pageServedBeside = setOf(InteractiveFlowStep.MFA_ENROLLMENT)
 
-    override suspend fun nextPageOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStepPage? {
+    override suspend fun nextPageOrNull(
+        session: OnGoingInteractiveFlowSession,
+        walkContext: InteractiveFlowWalkContext
+    ): InteractiveFlowStepPage? {
         return if (session.mfaPassed) null else InteractiveFlowStepPage.MfaTotpEnroll
     }
 

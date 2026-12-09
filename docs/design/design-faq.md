@@ -3888,6 +3888,38 @@ step](#is-a-route-answered-only-where-the-session-stands-on-its-step) answers, a
 callback, before its work: it stops at the step the session stands on, and reads everything that
 step and the steps before it depend on; the walk that follows the work reads it again.
 
+### Is what two steps share read by each of them, or once per walk?
+
+**Decision:** Once per walk. The engine opens a context where a walk starts, which reads the
+authorization's record, its client and the account's claims collected in the flow on first use, and
+hands it to every handler it asks. A handler takes it as a required parameter.
+
+**Options considered:**
+
+- **Each step reading on its own** — what the claims step and the claim validation step did, each
+  reading the same record and the same claims.
+- **A context with a default value**, sparing the handlers that ignore it and their tests.
+- **A cache in the two step managers**, keyed by session.
+- **A cache held for the request.**
+- **One handler covering both pages.**
+- **A context per walk, required of every handler.**
+
+**Rationale:**
+
+Each step reading on its own doubled the reads on the path every flow request takes, and kept the
+two steps answering from one list only as long as two reads agreed. A default would let a caller
+leave the context out and read again without anything saying so, turning that guarantee back into
+a convention. A cache in the managers puts state in a singleton, which then needs an expiry and an
+invalidation whenever the claims page writes, while the engine already knows where a walk starts
+and ends. Nothing in the server holds a value for the length of a request, so a request cache would
+be new infrastructure that the admin listing and the read-only walk open and close by hand, and a
+handler reading from it would not say so in its signature. One handler covering both pages breaks
+[one page per step](#may-a-step-span-several-pages).
+
+Nothing a walk does between two steps writes the record or a claim — it marks steps settled and
+inserts follow-ups — so a value read once holds for the walk. What the admin detail describes is
+read step by step outside any walk, each reading for itself.
+
 ### Is a credential applied by its step's handler?
 
 **Decision:** No. Each step a credential can be applied under has a component of its own beside its

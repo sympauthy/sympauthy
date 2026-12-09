@@ -53,6 +53,15 @@ password reset, proving its code and choosing the new password. Each step is the
 can be stopped at, and an operator reads which page that is rather than which part of a larger
 step. [The design FAQ](design-faq.md#may-a-step-span-several-pages) holds the shape that lost.
 
+**A walk carries what its steps share, and a step never asks another.** Collecting the claims and
+validating them answer from the same claims of the account, and the same record and client of the
+authorization they are collected for. The engine reads each once per walk of the steps, on first
+use, and hands that `InteractiveFlowWalkContext` to every step it asks, so the two answer from one
+read rather than from two that agree. Nothing a walk does between two steps writes what it holds,
+and nothing it holds outlives the walk: the next request reads afresh. [The design
+FAQ](design-faq.md#is-what-two-steps-share-read-by-each-of-them-or-once-per-walk) holds the shapes
+that lost.
+
 **Signing in and signing up are two steps, settled by one fact**: the session holding an account,
 however it came to hold it. Each can then be put in a type without the other — a type that must sign
 an existing account in carries the sign-in alone, one an invitation sends a person to the sign-up

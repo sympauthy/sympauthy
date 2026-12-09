@@ -1,6 +1,9 @@
 package com.sympauthy.business.flow.step.claims
 
+import com.sympauthy.business.claim.CollectedClaim
+import com.sympauthy.business.claim.ConsentAwareCollectedClaimManager
 import com.sympauthy.business.claim.EnabledClaim
+import com.sympauthy.business.client.Client
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.exception.coAssertThrowsBusinessException
 import com.sympauthy.business.flow.DebugInformation
@@ -8,13 +11,13 @@ import com.sympauthy.business.flow.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.InteractiveFlowStepPage
+import com.sympauthy.business.flow.InteractiveFlowWalkContextOpener
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.PreparedUndo
 import com.sympauthy.business.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.flow.type.oauth2authorize.OAuth2AuthorizeInteractiveFlowTypeManager
 import io.mockk.coEvery
 import io.mockk.every
-import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK
 import io.mockk.junit5.MockKExtension
 import io.mockk.mockk
@@ -36,31 +39,43 @@ class ClaimsInteractiveFlowStepHandlerTest {
     lateinit var claimsManager: ClaimsInteractiveFlowStepManager
 
     @MockK
+    lateinit var consentAwareCollectedClaimManager: ConsentAwareCollectedClaimManager
+
+    @MockK
     lateinit var sessionManager: InteractiveFlowSessionManager
 
-    @InjectMockKs
-    lateinit var handler: ClaimsInteractiveFlowStepHandler
+    private val walkContextOpener by lazy {
+        InteractiveFlowWalkContextOpener(authorizationManager, consentAwareCollectedClaimManager)
+    }
+
+    private val handler by lazy {
+        ClaimsInteractiveFlowStepHandler(claimsManager, sessionManager, walkContextOpener)
+    }
 
     private val accountId = UUID.randomUUID()
     private val oauth2 = mockk<InteractiveFlowSessionTypeOAuth2Authorize>()
+    private val client = mockk<Client>()
+    private val collectedClaims = listOf(mockk<CollectedClaim>())
 
     @Test
     fun `nextPageOrNull - Returns CollectClaims while a claim is missing`() = runTest {
         val session = sessionHoldingAnAccount()
-        coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
-        coEvery { claimsManager.listMissingClaims(session, accountId, oauth2) } returns listOf(mockk<EnabledClaim>())
+        givenClaimsCollected(session)
+        coEvery {
+            claimsManager.listMissingClaims(session, oauth2, client, collectedClaims)
+        } returns listOf(mockk<EnabledClaim>())
 
-        assertEquals(InteractiveFlowStepPage.CollectClaims, handler.nextPageOrNull(session))
+        assertEquals(InteractiveFlowStepPage.CollectClaims, handler.nextPageOrNull(session, walkContextOf(session)))
     }
 
     @Test
     fun `nextPageOrNull - Returns null once no claim is missing`() = runTest {
         val session = sessionHoldingAnAccount()
         every { session.reopenedStep } returns null
-        coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
-        coEvery { claimsManager.listMissingClaims(session, accountId, oauth2) } returns emptyList()
+        givenClaimsCollected(session)
+        coEvery { claimsManager.listMissingClaims(session, oauth2, client, collectedClaims) } returns emptyList()
 
-        assertNull(handler.nextPageOrNull(session))
+        assertNull(handler.nextPageOrNull(session, walkContextOf(session)))
     }
 
     @Test
@@ -68,10 +83,13 @@ class ClaimsInteractiveFlowStepHandlerTest {
         runTest {
             val session = sessionHoldingAnAccount()
             every { session.reopenedStep } returns InteractiveFlowStep.CLAIMS
-            coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
-            coEvery { claimsManager.listMissingClaims(session, accountId, oauth2) } returns emptyList()
+            givenClaimsCollected(session)
+            coEvery { claimsManager.listMissingClaims(session, oauth2, client, collectedClaims) } returns emptyList()
 
-            assertEquals(InteractiveFlowStepPage.CollectClaims, handler.nextPageOrNull(session))
+            assertEquals(
+                InteractiveFlowStepPage.CollectClaims,
+                handler.nextPageOrNull(session, walkContextOf(session))
+            )
         }
 
     @Test
@@ -102,15 +120,15 @@ class ClaimsInteractiveFlowStepHandlerTest {
         }
 
         coAssertThrowsBusinessException("flow.claims.missing_user") {
-            handler.nextPageOrNull(session)
+            handler.nextPageOrNull(session, walkContextOf(session))
         }
     }
 
     @Test
     fun `debugInformation - Names the claims still missing`() = runTest {
         val session = sessionHoldingAnAccount()
-        coEvery { authorizationManager.fetchReadableOAuth2OrNull(session) } returns oauth2
-        coEvery { claimsManager.listMissingClaims(session, accountId, oauth2) } returns listOf(
+        givenClaimsCollected(session)
+        coEvery { claimsManager.listMissingClaims(session, oauth2, client, collectedClaims) } returns listOf(
             claimOf("email"),
             claimOf("given_name")
         )
@@ -124,8 +142,8 @@ class ClaimsInteractiveFlowStepHandlerTest {
     @Test
     fun `debugInformation - Names no claim once none is missing`() = runTest {
         val session = sessionHoldingAnAccount()
-        coEvery { authorizationManager.fetchReadableOAuth2OrNull(session) } returns oauth2
-        coEvery { claimsManager.listMissingClaims(session, accountId, oauth2) } returns emptyList()
+        givenClaimsCollected(session)
+        coEvery { claimsManager.listMissingClaims(session, oauth2, client, collectedClaims) } returns emptyList()
 
         assertEquals(
             listOf(DebugInformation.TextList("missing_claims", emptyList())),
@@ -153,7 +171,9 @@ class ClaimsInteractiveFlowStepHandlerTest {
     @Test
     fun `debugInformation - Emits the code with no value for a session carrying no OAuth2 record`() = runTest {
         val session = sessionHoldingAnAccount()
-        coEvery { authorizationManager.fetchReadableOAuth2OrNull(session) } returns null
+        coEvery { authorizationManager.fetchOAuth2(session) } throws businessExceptionOf(
+            "auth.interactive_flow_session.oauth2.missing"
+        )
 
         assertEquals(UNSET, handler.debugInformation(session))
     }
@@ -161,10 +181,8 @@ class ClaimsInteractiveFlowStepHandlerTest {
     @Test
     fun `debugInformation - Emits the code with no value where the client is no longer configured`() = runTest {
         val session = sessionHoldingAnAccount()
-        coEvery { authorizationManager.fetchReadableOAuth2OrNull(session) } returns oauth2
-        coEvery { claimsManager.listMissingClaims(session, accountId, oauth2) } throws businessExceptionOf(
-            "client.invalid_client_id"
-        )
+        coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
+        coEvery { authorizationManager.getClient(oauth2) } throws businessExceptionOf("client.invalid_client_id")
 
         assertEquals(UNSET, handler.debugInformation(session))
     }
@@ -173,11 +191,23 @@ class ClaimsInteractiveFlowStepHandlerTest {
         every { userId } returns accountId
     }
 
+    private fun walkContextOf(session: OnGoingInteractiveFlowSession) = walkContextOpener.open(session)
+
+    private fun givenClaimsCollected(session: OnGoingInteractiveFlowSession) {
+        every { oauth2.consentedScopes } returns SCOPES
+        coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
+        coEvery { authorizationManager.getClient(oauth2) } returns client
+        coEvery {
+            consentAwareCollectedClaimManager.findByUserIdAndCollectedInFlow(accountId, client, SCOPES)
+        } returns collectedClaims
+    }
+
     private fun claimOf(id: String) = mockk<EnabledClaim> {
         every { this@mockk.id } returns id
     }
 
     private companion object {
+        val SCOPES = listOf("profile")
         val UNSET = listOf(DebugInformation.TextList("missing_claims", null))
     }
 }

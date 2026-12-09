@@ -5,6 +5,7 @@ import com.sympauthy.business.flow.InteractiveFlowSession
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.InteractiveFlowStepHandler
 import com.sympauthy.business.flow.InteractiveFlowStepPage
+import com.sympauthy.business.flow.InteractiveFlowWalkContext
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.PreparedTerminalEffect
 import com.sympauthy.business.flow.PreparedUndo
@@ -44,7 +45,10 @@ class ReauthenticationInteractiveFlowStepHandler(
      * The sign-in page, as the account the gate names, until a credential proves it. Nothing lets the end-user
      * leave it to sign up or reset a password: either would give the session an account other than the one named.
      */
-    override suspend fun nextPageOrNull(session: OnGoingInteractiveFlowSession): InteractiveFlowStepPage? {
+    override suspend fun nextPageOrNull(
+        session: OnGoingInteractiveFlowSession,
+        walkContext: InteractiveFlowWalkContext
+    ): InteractiveFlowStepPage? {
         val reauthentication = reauthenticationManager.fetchReauthenticationOrNull(session)
         if (reauthentication?.primaryCredentialProven == true) return null
         return InteractiveFlowStepPage.SignIn(
