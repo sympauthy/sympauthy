@@ -13,11 +13,41 @@ user](provisional-user.md).
 
 **Every authorization request becomes a session, a refused one too.** The client and whether it may
 use the authorization code grant, the flow it is configured with, a request object, the scopes, the
-redirect URI, the PKCE challenge, an invitation, `max_age` and the `claims` parameter are each
-checked, and the first refusal in that order is recorded on a session created already failed. The
-person is sent to the error page, which reads the refusal off that session like any other failure,
-and an operator finds it among the sessions with the rest. The OAuth2 record is written for it too,
-holding whatever was known, so the session carries the error that explains it.
+redirect URI, the PKCE challenge, an invitation, `max_age`, the `claims` parameter and `prompt` are
+each checked, and the first refusal in that order is recorded on a session created already failed.
+The person is sent to the error page, which reads the refusal off that session like any other
+failure, unless the request carried `prompt=none`, as below, and an operator finds it among the
+sessions with the rest. The OAuth2 record is written for it too, holding whatever was known, so the
+session carries the error that explains it.
+
+**`prompt=none` is answered `login_required`, since nobody can be signed in without a page.** A
+client sends it to learn, from a hidden iframe or a background redirect, whether the person can be
+signed in silently, and OpenID Connect Core §3.1.2.1 forbids showing them anything. With no session
+kept between authorizations, every one signs the person in anew, so the answer is always no. It is
+checked last: a request refused for anything else is answered with the error the client can correct,
+rather than told to send the person through a flow that would refuse it. `none` beside any other
+value is refused with `invalid_request`, as §3.1.2.1 requires, ranked after every other parameter
+and ahead of `login_required`; a value this server does not understand is another value there, so
+`none NONE` is refused. [The design
+FAQ](design-faq.md#how-is-prompt-answered-when-no-session-is-kept-between-authorizations) holds the
+answers that lost.
+
+**A refused request carrying `prompt=none` is sent back to the client, not to the error page.** The
+error page is a page, which `none` forbids, so the browser goes straight to the `redirect_uri` with
+the error and the client's `state`, as leaving that failed session would send it. The session is
+still written and counted among those started; only where the browser goes changes. A request whose
+client or `redirect_uri` was refused still goes to the error page, `none` or not: RFC 6749 §4.1.2.1
+forbids redirecting to a URI that was not validated, so there is nowhere else to answer it. A
+`response_type` this server does not serve is answered `400` by the endpoint itself, before the
+request is read as an authorization, whatever `prompt` holds.
+
+**`login` and `select_account` are met by every authorization, and any other value is ignored.**
+Every authorization starts at the sign-in page, where the person proves a credential of whichever
+account they sign in to, and the id token states [when](security.md#when-the-person-authenticated).
+`consent`, `create` and a value this server does not understand are served as if absent, as
+§3.1.2.1 recommends, and the discovery document lists `none`, `login` and `select_account` under
+`prompt_values_supported`. The values are read as the client wrote them, case included, an empty
+and a repeated one dropped, and a `prompt` holding no value is not sent.
 
 **A request the database's circuit breaker cuts becomes no session**, since the session cannot be
 written. Once its client and `redirect_uri` are validated, which needs only the configuration, it is
@@ -105,7 +135,8 @@ the request.** That endpoint knows which parameter it refused, so it records the
 specifications name for it beside the request — `invalid_scope` for a scope,
 `unauthorized_client` for a client not allowed the `authorization_code` grant,
 `request_not_supported` or `request_uri_not_supported` for a request object, `server_error` for an
-authorization flow the configuration no longer declares, `invalid_request` for any other parameter.
+authorization flow the configuration no longer declares, `login_required` for `prompt=none`,
+`invalid_request` for any other parameter.
 Anything that ended the authorization once the person was going through the flow, including its
 expiry, answers `access_denied`: the client could not have corrected it, so nothing is recorded
 then, and the code a failure was raised with is never read for the answer.
@@ -210,8 +241,13 @@ there to be reached.
 ## What this document does not settle
 
 **It does not keep a session between authorizations.** Every authorization signs the person in
-anew, which is what makes `max_age` satisfied by construction —
-[security](security.md#when-the-person-authenticated) argues it.
+anew, which is what makes `max_age`, `prompt=login` and `prompt=select_account` satisfied by
+construction and `prompt=none` never — [security](security.md#when-the-person-authenticated) argues
+it.
+
+**It does not serve `prompt=consent` or `prompt=create`.** The first needs a page asking the
+person's consent and the second a start on the sign-up page, and neither exists yet; until one does,
+each is ignored rather than refused, since clients already send `prompt=consent`.
 
 **It does not serve two submissions racing to complete it.** One that loses the version check while
 the other is still completing fails the session, as [any conflict

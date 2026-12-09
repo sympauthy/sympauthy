@@ -191,6 +191,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
         maxAge = null,
         claims = null,
         uiLocales = null,
+        prompt = null,
         requestObject = null,
         requestObjectUri = null
     )
@@ -292,6 +293,53 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
 
         assertNotNull(error)
         assertEquals("authorize.max_age.invalid", error!!.detailsId)
+    }
+
+    @Test
+    fun `parsePromptValues - Keep each value as written, dropping an empty one and a repeated one`() {
+        assertEquals(setOf("none", "NONE"), manager.parsePromptValues("none  NONE none"))
+    }
+
+    @Test
+    fun `parsePromptValues - Treat a value sent empty or of spaces only as not sent`() {
+        assertEquals(emptySet<String>(), manager.parsePromptValues(null))
+        assertEquals(emptySet<String>(), manager.parsePromptValues(""))
+        assertEquals(emptySet<String>(), manager.parsePromptValues("   "))
+    }
+
+    @Test
+    fun `checkPrompt - Accept none alone`() {
+        assertNull(manager.checkPrompt(setOf("none")))
+    }
+
+    @Test
+    fun `checkPrompt - Accept values without none, whether this server understands them or not`() {
+        assertNull(manager.checkPrompt(setOf("login", "select_account", "consent")))
+    }
+
+    @Test
+    fun `checkPrompt - Refuse none beside another value`() {
+        val error = manager.checkPrompt(setOf("none", "login"))
+
+        assertNotNull(error)
+        assertEquals("authorize.prompt.none_with_other_values", error!!.detailsId)
+        assertEquals("none login", error.values["prompt"])
+    }
+
+    @Test
+    fun `checkPrompt - Refuse none beside a value this server does not understand`() {
+        assertEquals("authorize.prompt.none_with_other_values", manager.checkPrompt(setOf("none", "NONE"))?.detailsId)
+    }
+
+    @Test
+    fun `checkLoginRequired - Refuse none alone`() {
+        assertEquals("authorize.prompt.login_required", manager.checkLoginRequired(setOf("none"))?.detailsId)
+    }
+
+    @Test
+    fun `checkLoginRequired - Accept login, select_account and no value at all`() {
+        assertNull(manager.checkLoginRequired(setOf("login", "select_account")))
+        assertNull(manager.checkLoginRequired(emptySet()))
     }
 
     @Test
@@ -399,6 +447,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
                 maxAge = null,
                 claims = null,
                 uiLocales = null,
+                prompt = null,
                 requestObject = null,
                 requestObjectUri = null
             )
@@ -442,6 +491,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
                 maxAge = null,
                 claims = null,
                 uiLocales = null,
+                prompt = null,
                 requestObject = null,
                 requestObjectUri = null
             )
@@ -486,6 +536,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
                 maxAge = null,
                 claims = null,
                 uiLocales = "fr @@ en",
+                prompt = null,
                 requestObject = null,
                 requestObjectUri = null
             )
@@ -532,6 +583,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
                 maxAge = null,
                 claims = null,
                 uiLocales = null,
+                prompt = null,
                 requestObject = null,
                 requestObjectUri = null
             )
@@ -588,6 +640,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
                 maxAge = null,
                 claims = null,
                 uiLocales = null,
+                prompt = null,
                 requestObject = null,
                 requestObjectUri = null
             )
@@ -641,6 +694,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
                     maxAge = null,
                     claims = null,
                     uiLocales = null,
+                    prompt = null,
                     requestObject = null,
                     requestObjectUri = null
                 )
@@ -685,6 +739,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
                 maxAge = null,
                 claims = null,
                 uiLocales = null,
+                prompt = null,
                 requestObject = null,
                 requestObjectUri = null
             )
@@ -735,6 +790,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
                 maxAge = null,
                 claims = null,
                 uiLocales = null,
+                prompt = null,
                 requestObject = null,
                 requestObjectUri = null
             )
@@ -787,6 +843,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
                     maxAge = null,
                     claims = null,
                     uiLocales = null,
+                    prompt = null,
                     requestObject = null,
                     requestObjectUri = "https://client.example.com/request.jwt"
                 )
@@ -831,6 +888,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
                 maxAge = null,
                 claims = null,
                 uiLocales = null,
+                prompt = null,
                 requestObject = null,
                 requestObjectUri = null
             )
@@ -881,6 +939,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
                 maxAge = null,
                 claims = null,
                 uiLocales = null,
+                prompt = null,
                 requestObject = null,
                 requestObjectUri = null
             )
@@ -928,6 +987,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
                 maxAge = null,
                 claims = null,
                 uiLocales = null,
+                prompt = null,
                 requestObject = null,
                 requestObjectUri = null
             )
@@ -973,6 +1033,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
                 maxAge = null,
                 claims = null,
                 uiLocales = null,
+                prompt = null,
                 requestObject = null,
                 requestObjectUri = null
             )
@@ -1028,6 +1089,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
                 maxAge = null,
                 claims = null,
                 uiLocales = null,
+                prompt = null,
                 requestObject = null,
                 requestObjectUri = null
             )
@@ -1075,6 +1137,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
                 maxAge = null,
                 claims = null,
                 uiLocales = null,
+                prompt = null,
                 requestObject = null,
                 requestObjectUri = null
             )
@@ -1125,6 +1188,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
                 maxAge = null,
                 claims = claims,
                 uiLocales = null,
+                prompt = null,
                 requestObject = null,
                 requestObjectUri = null
             )
@@ -1175,12 +1239,127 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
                 maxAge = null,
                 claims = "not-json",
                 uiLocales = null,
+                prompt = null,
                 requestObject = null,
                 requestObjectUri = null
             )
         )
 
         assertEquals("claim.parse_requested.invalid", errorSlot.captured?.detailsId)
+    }
+
+    @Test
+    fun `startAuthorizationWith - Refuses a request otherwise valid with login_required under prompt=none`() =
+        runTest {
+            val (errorSlot, requestErrorSlot) = startWithPrompt("none")
+
+            assertEquals("authorize.prompt.login_required", errorSlot.captured?.detailsId)
+            assertEquals(OAuth2ErrorCode.LOGIN_REQUIRED, requestErrorSlot.captured)
+        }
+
+    @Test
+    fun `startAuthorizationWith - Stores the refusal of another parameter ahead of login_required`() = runTest {
+        val (errorSlot, requestErrorSlot) = startWithPrompt("none", codeChallenge = null)
+
+        assertEquals("authorize.pkce.missing_code_challenge", errorSlot.captured?.detailsId)
+        assertEquals(OAuth2ErrorCode.INVALID_REQUEST, requestErrorSlot.captured)
+    }
+
+    @Test
+    fun `startAuthorizationWith - Refuses none beside another value with invalid_request`() = runTest {
+        val (errorSlot, requestErrorSlot) = startWithPrompt("none login")
+
+        assertEquals("authorize.prompt.none_with_other_values", errorSlot.captured?.detailsId)
+        assertEquals(OAuth2ErrorCode.INVALID_REQUEST, requestErrorSlot.captured)
+    }
+
+    @Test
+    fun `startAuthorizationWith - Stores the refusal of another parameter ahead of none beside another value`() =
+        runTest {
+            val (errorSlot, _) = startWithPrompt("none login", maxAge = "-1")
+
+            assertEquals("authorize.max_age.invalid", errorSlot.captured?.detailsId)
+        }
+
+    @Test
+    fun `startAuthorizationWith - Serves login and select_account as a request without prompt`() = runTest {
+        val (errorSlot, requestErrorSlot) = startWithPrompt("login select_account")
+
+        assertNull(errorSlot.captured)
+        assertNull(requestErrorSlot.captured)
+    }
+
+    @Test
+    fun `startAuthorizationWith - Answers silent where prompt holds none, alone or beside another value`() =
+        runTest {
+            assertTrue(startWithPrompt("none").third.silent)
+            assertTrue(startWithPrompt("login none").third.silent)
+        }
+
+    @Test
+    fun `startAuthorizationWith - Answers not silent where prompt holds no none`() = runTest {
+        assertFalse(startWithPrompt("NONE login").third.silent)
+        assertFalse(startWithPrompt("login select_account").third.silent)
+    }
+
+    /**
+     * Start an authorization for a valid client, carrying [prompt], and capture the refusal and the OAuth2 error
+     * it is started with, beside what the start answered.
+     */
+    private suspend fun startWithPrompt(
+        prompt: String,
+        codeChallenge: String? = "challenge",
+        maxAge: String? = null
+    ): Triple<
+        CapturingSlot<BusinessException?>,
+        CapturingSlot<OAuth2ErrorCode?>,
+        OAuth2AuthorizeInteractiveFlowTypeManager.StartedAuthorization
+    > {
+        val client = mockk<Client> {
+            every { authorizationFlow } returns null
+            every { supportsGrantType(any()) } returns true
+        }
+        setupDefaultFlow()
+        setupValidClient(client)
+        val errorSlot = slot<BusinessException?>()
+        val requestErrorSlot = slot<OAuth2ErrorCode?>()
+        coEvery {
+            manager.startOAuth2Session(
+                client = any(),
+                clientState = any(),
+                clientNonce = any(),
+                flow = any(),
+                scopes = any(),
+                requestedClaims = any(),
+                redirectUri = any(),
+                codeChallenge = any(),
+                codeChallengeMethod = any(),
+                invitationId = any(),
+                uiLocales = any(),
+                error = captureNullable(errorSlot),
+                requestError = captureNullable(requestErrorSlot)
+            )
+        } returns mockk()
+
+        val started = manager.startAuthorizationWith(
+            UncheckedAuthorizationRequest(
+                clientId = "client",
+                redirectUri = "https://example.com/callback",
+                scopes = null,
+                state = null,
+                nonce = null,
+                codeChallenge = codeChallenge,
+                codeChallengeMethod = null,
+                invitationToken = null,
+                maxAge = maxAge,
+                claims = null,
+                uiLocales = null,
+                prompt = prompt,
+                requestObject = null,
+                requestObjectUri = null
+            )
+        )
+        return Triple(errorSlot, requestErrorSlot, started)
     }
 
     @Test
@@ -1221,6 +1400,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
                 maxAge = null,
                 claims = null,
                 uiLocales = null,
+                prompt = null,
                 requestObject = null,
                 requestObjectUri = null
             )

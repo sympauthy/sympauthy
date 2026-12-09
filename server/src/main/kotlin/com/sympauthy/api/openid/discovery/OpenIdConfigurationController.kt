@@ -8,6 +8,7 @@ import com.sympauthy.api.openid.OpenIdLogoutController.Companion.OPENID_LOGOUT_E
 import com.sympauthy.api.openid.OpenIdUserInfoController.Companion.OPENID_USERINFO_ENDPOINT
 import com.sympauthy.api.openid.discovery.PublicKeySetController.Companion.OPENID_JWKS_ENDPOINT
 import com.sympauthy.business.authorization.CodeChallengeMethod
+import com.sympauthy.business.authorization.Prompt
 import com.sympauthy.business.authorization.ResponseType
 import com.sympauthy.business.claim.ClaimManager
 import com.sympauthy.business.claim.ClaimPublicationPlace
@@ -38,10 +39,11 @@ import jakarta.inject.Inject
  * Every capability here is read from the set that serves it, so that changing what the server does
  * changes what it advertises. `response_types_supported` and `grant_types_supported` are
  * [ResponseType] and [GrantType], the closed sets the authorization and token endpoints branch on
- * exhaustively: a value added to either does not compile until its endpoint implements it. The
- * document is the contract a conforming client configures itself from, so a capability listed and
- * not served puts the failure on a correct client doing what it was told, and one served and not
- * listed cannot be found by a client that reads capabilities rather than documentation.
+ * exhaustively: a value added to either does not compile until its endpoint implements it.
+ * `prompt_values_supported` is [Prompt], the values the authorization endpoint serves rather than
+ * ignores. The document is the contract a conforming client configures itself from, so a capability
+ * listed and not served puts the failure on a correct client doing what it was told, and one served
+ * and not listed cannot be found by a client that reads capabilities rather than documentation.
  *
  * Leaving a member out is not saying no. OpenID Connect Discovery 1.0 §3 and RFC 8414 §2 give some
  * members a value an absent one takes, and a client reads that value exactly as if it had been
@@ -129,6 +131,7 @@ class OpenIdConfigurationController(
             requestUriParameterSupported = false,
             requireRequestUriRegistration = false,
             codeChallengeMethodsSupported = CodeChallengeMethod.entries.map { it.value },
+            promptValuesSupported = Prompt.entries.map { it.wireName },
             dpopSigningAlgValuesSupported = DpopManager.SUPPORTED_ALGORITHMS.toList()
         )
     }

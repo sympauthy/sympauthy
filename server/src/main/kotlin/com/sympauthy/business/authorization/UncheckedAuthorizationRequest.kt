@@ -27,6 +27,10 @@ data class UncheckedAuthorizationRequest(
      */
     val uiLocales: String?,
     /**
+     * The `prompt` parameter, OpenID Connect Core §3.1.2.1: values separated by spaces.
+     */
+    val prompt: String?,
+    /**
      * The request object the `request` parameter carries, OpenID Connect Core §6.1.
      */
     val requestObject: String?,

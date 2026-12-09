@@ -3506,6 +3506,50 @@ languages are not the languages those pages translate, so the optional member st
 
 ---
 
+## The `prompt` of an authorization
+
+### How is `prompt` answered when no session is kept between authorizations?
+
+**Decision:** `prompt=none` is refused with `login_required`, ranked after every other refusal, on a
+session written already failed, and the browser is sent straight to the client's `redirect_uri` —
+as is every other refusal of a request carrying `none` whose `redirect_uri` was validated. `none`
+beside another value is refused with `invalid_request`. `login` and `select_account` are met by the
+sign-in every authorization starts with; `consent`, `create` and any value not understood are
+ignored. The discovery document lists `none`, `login` and `select_account` under
+`prompt_values_supported`.
+
+**Options considered:**
+
+- **No session written for `prompt=none`**, as for a request the database's circuit breaker cuts.
+- **A `prompt=none` request refused for another parameter sent to the error page**, as every other
+  refused request is.
+- **`login_required` answered ahead of the other refusals.**
+- **`consent`, `create` and any value not understood refused with `invalid_request`**, as OpenID
+  Connect Prompt Create 1.0 §4.1 recommends for a value missing from `prompt_values_supported`.
+- **No `prompt_values_supported`**, as the document publishes no `ui_locales_supported`.
+
+**Rationale:**
+
+A request the breaker cuts writes no session only because the database cannot be written. Writing
+none for `prompt=none` would hide every silent check from an operator and leave it out of the
+sessions counted as started.
+
+`none` forbids any page, and the error page is one: a client waiting in a hidden iframe would wait
+on it until it gave up. So every refusal that can reach the client does, and only a client or a
+`redirect_uri` that could not be validated still sends the person to the error page, since RFC 6749
+§4.1.2.1 leaves nowhere else to answer it.
+
+A request refused anyway is answered with the error the client can correct. Answering
+`login_required` first would tell it to send the person through a flow that would then refuse it.
+
+Clients already send `prompt=consent`, often beside `offline_access`, and refusing it would refuse
+them before any consent step exists; OpenID Connect Core recommends ignoring a value a server does
+not understand. `ui_locales_supported` is withheld because the server cannot know which languages
+the pages translate, while it knows which `prompt` values it serves, and a value served and not
+listed cannot be found by a client reading the document.
+
+---
+
 ## Leaving a flow
 
 ### How does a person leave a flow?

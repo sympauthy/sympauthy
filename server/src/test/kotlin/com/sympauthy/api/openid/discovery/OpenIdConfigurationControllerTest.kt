@@ -125,6 +125,13 @@ class OpenIdConfigurationControllerTest {
     }
 
     @Test
+    fun `getConfiguration - Advertises the prompt values the authorization endpoint serves`() = runTest {
+        val configuration = configuration()
+
+        assertEquals(listOf("none", "login", "select_account"), configuration.promptValuesSupported)
+    }
+
+    @Test
     fun `getConfiguration - Advertises the one response mode the authorization endpoint answers with`() = runTest {
         assertEquals(listOf("query"), configuration().responseModesSupported)
     }
