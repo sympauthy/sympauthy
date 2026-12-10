@@ -24,6 +24,7 @@ import com.sympauthy.business.flow.InteractiveFlowRedirectType
 import com.sympauthy.business.flow.InteractiveFlowSession
 import com.sympauthy.business.flow.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.InteractiveFlowStep
+import com.sympauthy.business.flow.InteractiveFlowStepPage
 import com.sympauthy.business.flow.InteractiveFlowType
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.metricName
@@ -35,6 +36,8 @@ import com.sympauthy.business.scope.EnabledScope
 import com.sympauthy.business.scope.Scope
 import com.sympauthy.business.scope.ScopeManager
 import com.sympauthy.business.scope.granting.GrantedBy
+import com.sympauthy.config.auth.AuthConfig
+import com.sympauthy.config.auth.orThrow
 import com.sympauthy.data.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2AuthorizeEntity
 import com.sympauthy.data.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2AuthorizeRepository
 import com.sympauthy.platform.parseLanguageTagOrNull
@@ -72,12 +75,13 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
     @Inject private val collectedClaimManager: CollectedClaimManager,
     @Inject private val scopeManager: ScopeManager,
     @Inject private val clientRedirectUriManager: ClientRedirectUriManager,
+    @Inject private val uncheckedAuthConfig: AuthConfig,
     @Inject private val flowMetrics: FlowMetrics,
 ) {
 
     /**
-     * An authorization request started as its session, with the [flow] the session runs in and whether the request
-     * forbids showing the end-user any page.
+     * An authorization request started as its session, with the [flow] the session runs in, whether the request
+     * forbids showing the end-user any page, and whether it opens on the sign-up page.
      */
     data class StartedAuthorization(
         val session: InteractiveFlowSession,
@@ -86,14 +90,36 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
          * Whether the request forbids showing the end-user any page, as `prompt` holding `none` does, alone or
          * beside other values, OpenID Connect Core §3.1.2.1.
          */
-        val silent: Boolean
-    )
+        val silent: Boolean,
+        /**
+         * Whether the end-user is sent to the sign-up page rather than the sign-in page the session stands on, as
+         * `prompt` holding `create` asks, OpenID Connect Prompt Create 1.0 §4. The session is the same either way:
+         * the sign-up page is served beside the sign-in, as when the end-user follows the sign-in page's link to it.
+         */
+        val opensOnSignUp: Boolean
+    ) {
+
+        /**
+         * Return the page the end-user is sent to where the session stands on [page]: the sign-up page in place of
+         * a sign-in that lets the end-user sign up, where the request [opensOnSignUp], and [page] otherwise.
+         * Sending the end-user there writes nothing on the session, as following the sign-in page's link to it
+         * writes nothing.
+         */
+        fun pageToOpenOn(page: InteractiveFlowStepPage): InteractiveFlowStepPage {
+            return if (opensOnSignUp && page is InteractiveFlowStepPage.SignIn && page.signUpAllowed) {
+                InteractiveFlowStepPage.SignUp
+            } else {
+                page
+            }
+        }
+    }
 
     /**
      * Create a new [InteractiveFlowSession] for the end-user, answering [authorizationRequest], and return it
      * with the [InteractiveFlow] it runs in: the one the [Client] is configured with, or the default one where
      * there is no client or its flow cannot be found. Whether the request forbids showing the end-user any page is
-     * returned beside them.
+     * returned beside them, and so is whether it opens on the sign-up page, as
+     * [StartedAuthorization.opensOnSignUp] says.
      *
      * Every parameter is checked, and the first refusal, in the order `docs/design/oauth2-authorization.md`
      * gives, is recorded on a session created already failed rather than thrown, with the OAuth2 error
@@ -234,8 +260,23 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
         return StartedAuthorization(
             session = session,
             flow = flow,
-            silent = Prompt.NONE.wireName in promptValues
+            silent = Prompt.NONE.wireName in promptValues,
+            opensOnSignUp = refusal == null && client != null && isOpenedOnSignUp(promptValues, client, flow)
         )
+    }
+
+    /**
+     * Return whether an authorization request of [client] holding [promptValues], refused for nothing, opens on the
+     * sign-up page of [flow]: `create` is among them, and that page offers the end-user a way to sign up. It offers
+     * none where the client's audience does not let the end-user sign up uninvited, where signing up with a password
+     * is not enabled, or where [flow] declares no sign-up page, and `create` is then served as if absent; see
+     * `docs/design/oauth2-authorization.md`.
+     */
+    private fun isOpenedOnSignUp(promptValues: Set<String>, client: Client, flow: InteractiveFlow): Boolean {
+        return Prompt.CREATE.wireName in promptValues &&
+            client.audience.signUpEnabled &&
+            uncheckedAuthConfig.orThrow().passwordEnabled &&
+            flow.signUpUri != null
     }
 
     /**
@@ -397,8 +438,8 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
      *
      * `none` asks that the end-user be signed in without being shown a page, and this server keeps no session
      * between authorizations to sign them in from, so every such request is refused with `login_required`.
-     * `login` and `select_account` are met by every authorization, which signs the end-user in anew on the
-     * sign-in page; see `docs/design/oauth2-authorization.md`.
+     * `login` and `select_account` are met by every authorization, which signs the end-user in, or up, anew; see
+     * `docs/design/oauth2-authorization.md`.
      */
     internal fun checkLoginRequired(promptValues: Set<String>): BusinessException? {
         if (promptValues != setOf(Prompt.NONE.wireName)) return null

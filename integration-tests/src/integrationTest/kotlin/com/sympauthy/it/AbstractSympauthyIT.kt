@@ -578,6 +578,10 @@ abstract class AbstractSympauthyIT {
         return "${discovery(sympauthy).authorizationEndpoint}?$query"
     }
 
+    /** The URL of [registry]'s flow page named [page], as the flow declares it to the server. */
+    protected fun pageUrl(registry: InteractiveFlowRegistry, page: String): String =
+        registry.flowProperties().entries.single { it.key.endsWith(".$page") }.value
+
     protected fun httpGet(
         url: String,
         headers: Map<String, String> = emptyMap(),

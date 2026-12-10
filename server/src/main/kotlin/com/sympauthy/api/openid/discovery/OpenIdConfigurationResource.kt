@@ -292,7 +292,7 @@ data class OpenIdConfigurationResource(
                 "Any other value in an authorization request is ignored, except beside `none`, where it fails " +
                 "the authorization request."
         ),
-        schema = Schema(allowableValues = ["none", "login", "select_account"])
+        schema = Schema(allowableValues = ["none", "login", "select_account", "create"])
     )
     @get:JsonProperty("prompt_values_supported")
     val promptValuesSupported: List<String>,

@@ -41,11 +41,30 @@ forbids redirecting to a URI that was not validated, so there is nowhere else to
 `response_type` this server does not serve is answered `400` by the endpoint itself, before the
 request is read as an authorization, whatever `prompt` holds.
 
-**`login` and `select_account` are met by every authorization, and any other value is ignored.**
-Every authorization starts at the sign-in page, where the person proves a credential of whichever
-account they sign in to, and the id token states [when](security.md#when-the-person-authenticated).
-`consent`, `create` and a value this server does not understand are served as if absent, as
-§3.1.2.1 recommends, and the discovery document lists `none`, `login` and `select_account` under
+**`login` and `select_account` are met by every authorization.** Every authorization signs the
+person in, or up, proving a credential of whichever account it ends with, and the id token states
+[when](security.md#when-the-person-authenticated).
+
+**`create` sends the person to the sign-up page rather than the sign-in page, and changes nothing
+else.** The authorization still stands on signing the person in, and the sign-up page is [served
+beside it](interactive-flow.md#a-step-is-one-page), as when the person follows the sign-in page's
+link there: they sign up, or go to the sign-in page from it to sign in to an account they already
+hold, or through a provider. The authorization does not keep `create`: reloading the sign-up page,
+or a sign-up it refuses, shows it again, and whatever sends the person to where the authorization
+stands — going back past their sign-up included — shows the sign-in page. Only the first page
+changes, so a person sent to sign up who already holds an account is not locked out of it. [The
+design FAQ](design-faq.md#how-is-promptcreate-served) holds the answers that lost.
+
+**`create` is served as if absent where the sign-up page offers no way to sign up**: the client's
+audience does not let a person sign up uninvited, signing up with a password is not enabled — a
+provider is offered on the sign-in page, not on the sign-up page — or the client's flow declares no
+sign-up page. The person is shown the sign-in page and nothing is refused: the discovery document
+lists `create` for the whole server while signing up is allowed audience by audience, and a person
+sent to sign up may already hold an account. A request carrying an invitation starts on the sign-up
+page whether or not it carries `create`, as [below](#what-the-person-goes-through).
+
+**`consent` and a value this server does not understand are served as if absent**, as §3.1.2.1
+recommends, and the discovery document lists `none`, `login`, `select_account` and `create` under
 `prompt_values_supported`. The values are read as the client wrote them, case included, an empty
 and a repeated one dropped, and a `prompt` holding no value is not sent.
 
@@ -245,9 +264,8 @@ anew, which is what makes `max_age`, `prompt=login` and `prompt=select_account` 
 construction and `prompt=none` never — [security](security.md#when-the-person-authenticated) argues
 it.
 
-**It does not serve `prompt=consent` or `prompt=create`.** The first needs a page asking the
-person's consent and the second a start on the sign-up page, and neither exists yet; until one does,
-each is ignored rather than refused, since clients already send `prompt=consent`.
+**It does not serve `prompt=consent`.** It needs a page asking the person's consent, which does not
+exist yet; until one does, it is ignored rather than refused, since clients already send it.
 
 **It does not serve two submissions racing to complete it.** One that loses the version check while
 the other is still completing fails the session, as [any conflict
