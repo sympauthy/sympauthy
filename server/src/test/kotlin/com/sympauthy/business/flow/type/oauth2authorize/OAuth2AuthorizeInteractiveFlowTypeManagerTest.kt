@@ -29,6 +29,7 @@ import com.sympauthy.business.invitation.ProposedClaim
 import com.sympauthy.business.oauth2.OAuth2ErrorCode
 import com.sympauthy.business.scope.EnabledScope
 import com.sympauthy.business.scope.ScopeManager
+import com.sympauthy.config.auth.EnabledAuthConfig
 import com.sympauthy.data.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2AuthorizeEntity
 import com.sympauthy.data.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2AuthorizeRepository
 import com.sympauthy.platform.telemetry.FlowMetrics
@@ -87,6 +88,9 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
 
     @MockK
     lateinit var clientRedirectUriManager: ClientRedirectUriManager
+
+    @MockK
+    lateinit var uncheckedAuthConfig: EnabledAuthConfig
 
     @MockK
     lateinit var flowMetrics: FlowMetrics
@@ -1302,6 +1306,82 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
         assertFalse(startWithPrompt("login select_account").third.silent)
     }
 
+    @Test
+    fun `startAuthorizationWith - Opens on the sign-up page where prompt holds create and the end-user may sign up`() =
+        runTest {
+            every { uncheckedAuthConfig.passwordEnabled } returns true
+            every { defaultFlow.signUpUri } returns URI("https://auth.example.com/sign-up")
+
+            assertTrue(startWithPrompt("create", client = clientOfAudience(signUpEnabled = true)).third.opensOnSignUp)
+        }
+
+    @Test
+    fun `startAuthorizationWith - Opens on the sign-up page where create is beside login or select_account`() =
+        runTest {
+            every { uncheckedAuthConfig.passwordEnabled } returns true
+            every { defaultFlow.signUpUri } returns URI("https://auth.example.com/sign-up")
+
+            val started = startWithPrompt(
+                "login create select_account",
+                client = clientOfAudience(signUpEnabled = true)
+            )
+
+            assertTrue(started.third.opensOnSignUp)
+            assertNull(started.first.captured)
+        }
+
+    @Test
+    fun `startAuthorizationWith - Does not open on the sign-up page where prompt holds no create`() = runTest {
+        assertFalse(startWithPrompt("login CREATE").third.opensOnSignUp)
+    }
+
+    @Test
+    fun `startAuthorizationWith - Ignores create where the audience does not let the end-user sign up uninvited`() =
+        runTest {
+            val (errorSlot, _, started) = startWithPrompt("create", client = clientOfAudience(signUpEnabled = false))
+
+            assertFalse(started.opensOnSignUp)
+            assertNull(errorSlot.captured)
+        }
+
+    @Test
+    fun `startAuthorizationWith - Ignores create where signing up with a password is not enabled`() = runTest {
+        every { uncheckedAuthConfig.passwordEnabled } returns false
+
+        assertFalse(startWithPrompt("create", client = clientOfAudience(signUpEnabled = true)).third.opensOnSignUp)
+    }
+
+    @Test
+    fun `startAuthorizationWith - Ignores create where the flow declares no sign-up page`() = runTest {
+        every { uncheckedAuthConfig.passwordEnabled } returns true
+        every { defaultFlow.signUpUri } returns null
+
+        assertFalse(startWithPrompt("create", client = clientOfAudience(signUpEnabled = true)).third.opensOnSignUp)
+    }
+
+    @Test
+    fun `startAuthorizationWith - Refuses create beside none, without opening on the sign-up page`() = runTest {
+        val (errorSlot, requestErrorSlot, started) = startWithPrompt("none create")
+
+        assertEquals("authorize.prompt.none_with_other_values", errorSlot.captured?.detailsId)
+        assertEquals(OAuth2ErrorCode.INVALID_REQUEST, requestErrorSlot.captured)
+        assertFalse(started.opensOnSignUp)
+    }
+
+    @Test
+    fun `startAuthorizationWith - Does not open a refused request on the sign-up page`() = runTest {
+        assertFalse(startWithPrompt("create", codeChallenge = null).third.opensOnSignUp)
+    }
+
+    private fun clientOfAudience(signUpEnabled: Boolean): Client {
+        val audience = Audience(id = "test-audience", tokenAudience = "test-audience", signUpEnabled = signUpEnabled)
+        return mockk {
+            every { authorizationFlow } returns null
+            every { supportsGrantType(any()) } returns true
+            every { this@mockk.audience } returns audience
+        }
+    }
+
     /**
      * Start an authorization for a valid client, carrying [prompt], and capture the refusal and the OAuth2 error
      * it is started with, beside what the start answered.
@@ -1309,16 +1389,16 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     private suspend fun startWithPrompt(
         prompt: String,
         codeChallenge: String? = "challenge",
-        maxAge: String? = null
+        maxAge: String? = null,
+        client: Client = mockk {
+            every { authorizationFlow } returns null
+            every { supportsGrantType(any()) } returns true
+        }
     ): Triple<
         CapturingSlot<BusinessException?>,
         CapturingSlot<OAuth2ErrorCode?>,
         OAuth2AuthorizeInteractiveFlowTypeManager.StartedAuthorization
     > {
-        val client = mockk<Client> {
-            every { authorizationFlow } returns null
-            every { supportsGrantType(any()) } returns true
-        }
         setupDefaultFlow()
         setupValidClient(client)
         val errorSlot = slot<BusinessException?>()

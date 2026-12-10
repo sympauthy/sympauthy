@@ -3563,8 +3563,8 @@ languages are not the languages those pages translate, so the optional member st
 session written already failed, and the browser is sent straight to the client's `redirect_uri` —
 as is every other refusal of a request carrying `none` whose `redirect_uri` was validated. `none`
 beside another value is refused with `invalid_request`. `login` and `select_account` are met by the
-sign-in every authorization starts with; `consent`, `create` and any value not understood are
-ignored. The discovery document lists `none`, `login` and `select_account` under
+sign-in or the sign-up every authorization goes through; `consent` and any value not understood are
+ignored. The discovery document lists `none`, `login`, `select_account` and `create` under
 `prompt_values_supported`.
 
 **Options considered:**
@@ -3573,8 +3573,8 @@ ignored. The discovery document lists `none`, `login` and `select_account` under
 - **A `prompt=none` request refused for another parameter sent to the error page**, as every other
   refused request is.
 - **`login_required` answered ahead of the other refusals.**
-- **`consent`, `create` and any value not understood refused with `invalid_request`**, as OpenID
-  Connect Prompt Create 1.0 §4.1 recommends for a value missing from `prompt_values_supported`.
+- **`consent` and any value not understood refused with `invalid_request`**, as OpenID Connect
+  Prompt Create 1.0 §4.1 recommends for a value missing from `prompt_values_supported`.
 - **No `prompt_values_supported`**, as the document publishes no `ui_locales_supported`.
 
 **Rationale:**
@@ -3596,6 +3596,37 @@ them before any consent step exists; OpenID Connect Core recommends ignoring a v
 not understand. `ui_locales_supported` is withheld because the server cannot know which languages
 the pages translate, while it knows which `prompt` values it serves, and a value served and not
 listed cannot be found by a client reading the document.
+
+### How is `prompt=create` served?
+
+**Decision:** `create` sends the person to the sign-up page, served beside the sign-in the
+authorization stands on, and the authorization does not keep it. Where the sign-up page offers no
+way to sign up — the audience does not let a person sign up uninvited, signing up with a password is
+not enabled, or the flow declares no sign-up page — it is served as if absent and the person is
+shown the sign-in page. The discovery document lists it for the whole server.
+
+**Options considered:**
+
+- **The authorization started on signing up**, as an invitation starts it.
+- **`create` refused where the person may not sign up**, with an error page as Keycloak does, or
+  with `invalid_request` as OpenID Connect Prompt Create 1.0 §4.1 recommends for a value a server
+  does not list.
+- **`create` listed only where signing up is allowed**, as Keycloak lists it per realm.
+
+**Rationale:**
+
+A person sent to sign up may already hold an account, and Prompt Create leaves open whether the
+server creates an identity or helps the person authenticate one they have. An authorization started
+on signing up offers no way to sign in, so that person would be stuck; one standing on signing in
+with the sign-up page in front of it leaves them the link back. Where the audience does not allow
+signing up, a session started on it would also loop on a sign-up page that sends the person to
+where the session stands.
+
+The discovery document is one for the whole server, while signing up is allowed audience by audience
+and depends on the configuration, so a client reading `create` there cannot tell it is not served
+for its own audience. Refusing it would fail that client for doing what the document told it, and an
+error page would never return the person to the client; the sign-in page still answers the request.
+There is no document per audience to list it in.
 
 ---
 

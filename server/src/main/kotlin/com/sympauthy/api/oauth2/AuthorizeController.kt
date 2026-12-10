@@ -185,8 +185,13 @@ open class AuthorizeController(
                     "showing the end-user a page. Where `client_id` or `redirect_uri` is refused, the browser is " +
                     "sent to the error page of the flow instead, and where `response_type` is, this server answers " +
                     "`400`. `none` beside any other value fails the authorization request. `login` and " +
-                    "`select_account` are met by the sign-in every authorization request starts with. Any other " +
-                    "value is ignored, except beside `none`. When absent, the end-user is shown the flow.",
+                    "`select_account` are met by the sign-in or the sign-up every authorization request goes " +
+                    "through. With `create`, the end-user is shown the sign-up step rather than the sign-in step, " +
+                    "and may go to the sign-in step from there. `create` is ignored, and the end-user shown the " +
+                    "sign-in step, where `audiences.<id>.sign-up-enabled` is `false` for the audience of the " +
+                    "client and no `invitation_token` is sent, where `auth.by-password.enabled` is `false`, or " +
+                    "where the flow of the client configures no URL of its own for the sign-up step. " +
+                    "Any other value is ignored, except beside `none`. When absent, the end-user is shown the flow.",
                 schema = Schema(
                     type = "string"
                 )
@@ -311,18 +316,18 @@ open class AuthorizeController(
     }
 
     /**
-     * Start the flow answering [authorizationRequest] and send the browser to its first page, or, where it was
-     * refused and forbids any page, back to the client's `redirect_uri` with the refusal. Where the database's
-     * circuit breaker cut it before its session was written, send the browser back to the client with
-     * `temporarily_unavailable`: a `503` would reach the end-user rather than the client. An authorization request
-     * whose client or `redirect_uri` is not validated cannot be sent back, and is answered the `503`, and so is one
-     * cut once its session was written.
+     * Start the flow answering [authorizationRequest] and send the browser to its first page — the sign-up page in
+     * place of the sign-in page where the request opens on it — or, where it was refused and forbids any page, back to
+     * the client's `redirect_uri` with the refusal. Where the database's circuit breaker cut it before its session
+     * was written, send the browser back to the client with `temporarily_unavailable`: a `503` would reach the
+     * end-user rather than the client. An authorization request whose client or `redirect_uri` is not validated
+     * cannot be sent back, and is answered the `503`, and so is one cut once its session was written.
      */
     private suspend fun authorizeWithCodeFlow(
         observedRequest: ObservedRequest,
         authorizationRequest: UncheckedAuthorizationRequest
     ): HttpResponse<*> {
-        val (session, flow, silent) = try {
+        val started = try {
             authorizationManager.startAuthorizationWith(authorizationRequest)
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -333,18 +338,26 @@ open class AuthorizeController(
                 ?: throw failure
             return HttpResponse.seeOther<Any>(redirectUri)
         }
+        val (session, flow) = started
         interactiveAuthFlowSessionControllerUtil.observeStartedSession(session, observedRequest)
 
         val (steppedSession, page) = engine.advance(session)
         // A request forbidding any page is not shown the error page either: its refusal goes straight to the
         // client, as leaving the failed session would send it, wherever the client's redirect URI was validated.
-        if (page == InteractiveFlowStepPage.Error && silent) {
+        if (page == InteractiveFlowStepPage.Error && started.silent) {
             pageUriMapper.getLeaveUriOrNull(steppedSession)?.let { return HttpResponse.seeOther<Any>(it) }
+        }
+        // The sign-up page is served beside a sign-in that lets the end-user sign up, so sending the browser there
+        // writes nothing on the session, as following the sign-in page's link to it writes nothing.
+        val shownPage = if (started.opensOnSignUp && page is InteractiveFlowStepPage.SignIn && page.signUpAllowed) {
+            InteractiveFlowStepPage.SignUp
+        } else {
+            page
         }
         val redirectUri = pageUriMapper.toRedirectUri(
             session = steppedSession,
             flow = flow,
-            page = page
+            page = shownPage
         )
         return HttpResponse.seeOther<Any>(redirectUri)
     }
