@@ -259,4 +259,15 @@ class ReceiverDelivererTest {
         )
         coVerify(exactly = 0) { backchannelLogoutClient.postLogoutToken(any(), any(), any()) }
     }
+
+    @Test
+    fun `attempt - Gives up at once a logout token whose request could not be built`() = runTest {
+        referenced()
+        fails(IllegalArgumentException("Illegal character in path"))
+
+        assertEquals(
+            DeliveryAttempt.Failed(Outcome.errorOf(IllegalArgumentException())),
+            deliverer.attempt(item())
+        )
+    }
 }

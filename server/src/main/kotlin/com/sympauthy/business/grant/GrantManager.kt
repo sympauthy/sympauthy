@@ -4,6 +4,7 @@ import com.sympauthy.api.exception.OAuth2Exception
 import com.sympauthy.api.exception.oauth2ExceptionOf
 import com.sympauthy.business.authorization.RequestedClaims
 import com.sympauthy.business.client.Client
+import com.sympauthy.business.client.ClientManager
 import com.sympauthy.business.client.GrantType
 import com.sympauthy.business.flow.InteractiveFlowSession
 import com.sympauthy.business.flow.interactiveFlowSessionConcurrentModificationExceptionOf
@@ -53,7 +54,8 @@ open class GrantManager(
     @Inject private val userManager: UserManager,
     @Inject private val uncheckedAuthConfig: AuthConfig,
     @Inject private val tokenMetrics: TokenMetrics,
-    @Inject private val logoutTokenManager: LogoutTokenManager
+    @Inject private val logoutTokenManager: LogoutTokenManager,
+    @Inject private val clientManager: ClientManager
 ) {
 
     /**
@@ -373,9 +375,9 @@ open class GrantManager(
                 revokedBy = revokedBy.name,
                 revokedById = revokedById
             )
+            queueLogoutTokens(listOfNotNull(grant.userId), now)
             // An act-as grant is opened for the client holding the grant it was exchanged from.
             tokenMetrics.recordRevocations(revokedBy.metricName, grant.clientId, revoked + actorGrantsRevoked)
-            queueLogoutTokens(listOfNotNull(grant.userId), now)
         }
     }
 
@@ -425,29 +427,41 @@ open class GrantManager(
      * service, carries `openid`, and handed its client an id token, which is what gave the client a session for a
      * logout token to end: a grant still waiting for its code to be exchanged holds no token.
      *
-     * It reads back the grants the revocation wrote [revokedAt] on, so it is called holding the lock over
-     * [userIds], which keeps every other revocation of their grants from writing meanwhile. A grant naming no
-     * person, an act-as one included, carries no `openid` and is not looked for.
+     * It reads back the grants the revocation wrote [revokedAt] on, so the lock over [userIds] has to be held: it
+     * keeps every other revocation of a grant carrying `openid` from writing meanwhile. An act-as grant names the
+     * person it acts as and is revoked without their lock, but carries no `openid`; a grant naming no person carries
+     * none either, and is not looked for.
      *
      * Each token is worth delivering until the grant would have lapsed on its own: past the latest expiry among its
      * tokens and its codes, and past its lifetime, nothing under it could still be used. A grant holding a token that
      * never expires, with no lifetime, has one worth delivering for ever.
      */
     private suspend fun queueLogoutTokens(userIds: Collection<UUID>, revokedAt: LocalDateTime) {
-        if (userIds.isEmpty()) return
-        val revoked = grantRepository.findByUserIdInAndRevokedAt(userIds, revokedAt)
+        val revokedByClient = userIds.chunked(REVOCATION_CHUNK_SIZE)
+            .flatMap { grantRepository.findByUserIdInAndRevokedAt(it, revokedAt) }
             .map(grantMapper::toGrant)
-            .filter { BuiltInGrantableScopeId.OPENID in it.grantedScopes && logoutTokenManager.isSentFor(it.clientId) }
-        if (revoked.isEmpty()) return
-        val lifetimes = grantRepository.findLifetimesByIdIn(revoked.map(Grant::id)).associateBy { it.grantId }
-        revoked.forEach { grant ->
-            val lifetime = lifetimes[grant.id]?.takeIf { it.tokenCount > 0 } ?: return@forEach
-            val lapseDate = if (lifetime.unexpiringTokenCount > 0) {
-                null
-            } else {
-                listOfNotNull(lifetime.latestTokenExpirationDate, lifetime.latestCodeExpirationDate).maxOrNull()
+            .filter { BuiltInGrantableScopeId.OPENID in it.grantedScopes }
+            .groupBy(Grant::clientId)
+            .mapNotNull { (clientId, grants) ->
+                val client = clientManager.findClientByIdOrNull(clientId)
+                client?.takeIf { logoutTokenManager.isSentFor(it) }?.let { it to grants }
             }
-            logoutTokenManager.queueLogoutTokens(grant, listOfNotNull(lapseDate, grant.expirationDate).minOrNull())
+        if (revokedByClient.isEmpty()) return
+        val lifetimes = revokedByClient.flatMap { (_, grants) -> grants.map(Grant::id) }
+            .chunked(REVOCATION_CHUNK_SIZE)
+            .flatMap { grantRepository.findLifetimesByIdIn(it) }
+            .associateBy { it.grantId }
+        revokedByClient.forEach { (client, grants) ->
+            val expirationDates = grants.mapNotNull { grant ->
+                val lifetime = lifetimes[grant.id]?.takeIf { it.tokenCount > 0 } ?: return@mapNotNull null
+                val lapseDate = if (lifetime.unexpiringTokenCount > 0) {
+                    null
+                } else {
+                    listOfNotNull(lifetime.latestTokenExpirationDate, lifetime.latestCodeExpirationDate).maxOrNull()
+                }
+                grant to listOfNotNull(lapseDate, grant.expirationDate).minOrNull()
+            }.toMap()
+            if (expirationDates.isNotEmpty()) logoutTokenManager.queueLogoutTokens(client, expirationDates)
         }
     }
 

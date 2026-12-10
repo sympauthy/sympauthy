@@ -345,6 +345,13 @@ class QueueDeliveryTest {
     }
 
     @Test
+    fun `nudges - Answers whether a deliverer owning the destination attempts on a nudge`() {
+        assertTrue(delivery(deliverer).nudges(DESTINATION))
+        assertFalse(delivery(AnsweringDeliverer(attemptsOnNudge = false)).nudges(DESTINATION))
+        assertFalse(delivery(deliverer).nudges("nobody's"))
+    }
+
+    @Test
     fun `pollUntilStopped - Does not poll while the server reports itself unready`() = runTest {
         coEvery { configReadiness.getConfigurationErrors() } returns listOf(Exception("Invalid provider"))
 

@@ -51,8 +51,11 @@ class AuthorizationCodeManagerTest {
      * The real manager behind a spy: whether a grant was opened for the client presenting it is a function of
      * the two alone, so the scenarios run it rather than stub an answer to it.
      */
-    private val grantManager =
-        spyk(GrantManager(mockk(), mockk(), mockk(), mockk(), mockk(), TokenMetrics(OpenTelemetry.noop()), mockk()))
+    private val grantManager = spyk(
+        GrantManager(
+            mockk(), mockk(), mockk(), mockk(), mockk(), TokenMetrics(OpenTelemetry.noop()), mockk(), mockk()
+        )
+    )
     private val authConfig = EnabledAuthConfig(
         issuer = "https://auth.example.com",
         token = mockk(),

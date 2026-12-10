@@ -43,10 +43,10 @@ FAQ](design-faq.md#are-a-receivers-credentials-its-own-or-each-clients).
 
 **A receiver carries the endpoint and the credential of each callback it declares, and only while it
 declares it.** The `authorization` callback is signed with `receivers.<id>.secret` and sent to
-`receivers.<id>.url`, so both are required while a receiver declares it. The `backchannel-logout`
-callback is posted to `receivers.<id>.backchannel-logout.uri`, required while the receiver declares
-it and refused where it does not; it needs no credential, since a logout token is signed with this
-server's key.
+`receivers.<id>.url`, so both are required while a receiver declares it and refused where it does
+not. The `backchannel-logout` callback is posted to `receivers.<id>.backchannel-logout.uri`,
+required while the receiver declares it and refused where it does not; it needs no credential, since
+a logout token is signed with this server's key.
 
 **A logout endpoint is an absolute `https` URL with no fragment.** A logout token carries a person's
 identifier and their session, and Back-Channel Logout §2.2 refuses a fragment.

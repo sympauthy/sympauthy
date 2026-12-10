@@ -1,10 +1,11 @@
 package com.sympauthy.business.token
 
 import com.sympauthy.business.claim.GeneratedClaimsManager
-import com.sympauthy.business.client.ClientManager
+import com.sympauthy.business.client.Client
 import com.sympauthy.business.grant.Grant
 import com.sympauthy.business.receiver.Callback
 import com.sympauthy.business.receiver.Receiver
+import com.sympauthy.platform.queue.NewQueueItem
 import com.sympauthy.platform.queue.QueueManager
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
@@ -18,52 +19,50 @@ import java.time.LocalDateTime
  */
 @Singleton
 class LogoutTokenManager(
-    @Inject private val clientManager: ClientManager,
     @Inject private val generatedClaimsManager: GeneratedClaimsManager,
     @Inject private val queuedLogoutTokenMapper: QueuedLogoutTokenMapper,
     @Inject private val queueManager: QueueManager
 ) {
 
     /**
-     * Whether a revoked grant of the client [clientId] sends a logout token: one of the receivers it references
-     * declares [Callback.BACKCHANNEL_LOGOUT]. A client the configuration no longer declares sends none.
+     * Whether a revoked grant of [client] sends a logout token: one of the receivers it references declares
+     * [Callback.BACKCHANNEL_LOGOUT].
      */
-    suspend fun isSentFor(clientId: String): Boolean = listReceivers(clientId).isNotEmpty()
+    suspend fun isSentFor(client: Client): Boolean = listReceivers(client).isNotEmpty()
 
     /**
-     * Queue a logout token naming [grant], in the transaction the caller runs in, for every receiver of its client
-     * declaring [Callback.BACKCHANNEL_LOGOUT], each worth delivering until [expirationDate], or for ever where it is
-     * null. A grant naming no person sends none.
+     * Queue, in the transaction the caller runs in, a logout token naming each grant [expirationDates] holds for
+     * every receiver of [client] declaring [Callback.BACKCHANNEL_LOGOUT], each worth delivering until the date the
+     * grant is mapped to, or for ever where it is null. Every grant is [client]'s, and one naming no person sends
+     * none.
      *
-     * The caller writes it inside the transaction of the revocation, so that a revocation that rolls back takes its
-     * logout tokens with it, and one that commits leaves them to be delivered whatever becomes of this instance.
+     * A revocation that rolls back takes the logout tokens written in its transaction with it, and one that commits
+     * leaves them to be delivered whatever becomes of this instance.
      */
-    suspend fun queueLogoutTokens(grant: Grant, expirationDate: LocalDateTime?) {
-        val userId = grant.userId ?: return
-        val receivers = listReceivers(grant.clientId)
+    suspend fun queueLogoutTokens(client: Client, expirationDates: Map<Grant, LocalDateTime?>) {
+        val receivers = listReceivers(client)
         if (receivers.isEmpty()) return
-        val payload = queuedLogoutTokenMapper.toPayload(
-            QueuedLogoutToken(
-                clientId = grant.clientId,
-                subject = generatedClaimsManager.computeSubject(userId),
-                sessionId = grant.id.toString()
-            )
-        )
         // Measured against this instance's clock, as the expiry of every token under the grant was written.
-        val maxAge = expirationDate?.let { Duration.between(LocalDateTime.now(), it).coerceAtLeast(Duration.ZERO) }
-        receivers.forEach { receiver ->
-            queueManager.enqueue(
-                destination = receiver.queueDestination,
-                kind = KIND,
-                payload = payload,
-                maxAge = maxAge
+        val now = LocalDateTime.now()
+        val newItems = expirationDates.flatMap { (grant, expirationDate) ->
+            val userId = grant.userId ?: return@flatMap emptyList()
+            val payload = queuedLogoutTokenMapper.toPayload(
+                QueuedLogoutToken(
+                    clientId = client.id,
+                    subject = generatedClaimsManager.computeSubject(userId),
+                    sessionId = grant.id.toString()
+                )
             )
+            val maxAge = expirationDate?.let { Duration.between(now, it).coerceAtLeast(Duration.ZERO) }
+            receivers.map { receiver ->
+                NewQueueItem(destination = receiver.queueDestination, kind = KIND, payload = payload, maxAge = maxAge)
+            }
         }
+        queueManager.enqueueAll(newItems)
     }
 
-    private suspend fun listReceivers(clientId: String): List<Receiver> =
-        clientManager.findClientByIdOrNull(clientId)?.receivers.orEmpty()
-            .filter { it.receives(Callback.BACKCHANNEL_LOGOUT) }
+    private fun listReceivers(client: Client): List<Receiver> =
+        client.receivers.filter { it.receives(Callback.BACKCHANNEL_LOGOUT) }
 
     companion object {
         /**

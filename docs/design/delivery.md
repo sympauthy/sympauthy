@@ -132,10 +132,13 @@ is sent twice.
 
 ## What implements it
 
-**`QueueManager.enqueue` writes an item in the caller's transaction, and gives the nudge when that
-transaction's connection closes.** A connection closes once its transaction has committed or
-rolled back, so the nudge needs nothing from the caller, and after a rollback it finds nothing to
-take. A caller outside a transaction commits the item on its own, and is nudged at once.
+**`QueueManager.enqueueAll` writes items in the caller's transaction, and gives the nudge when that
+transaction's connection closes.** A connection closes once its transaction has committed or rolled
+back, so the nudge needs nothing from the caller, and after a rollback it finds nothing to take. A
+caller outside a transaction commits the items on its own, and is nudged at once. The items are
+written at one read of the database's clock, and only those of a destination attempted on a nudge
+are nudged, so a revocation writing a logout token per grant costs its transaction no more than the
+rows. `QueueManager.enqueue` writes one.
 
 **`QueueDelivery` is everything after the write**: the poll, the claim and the lease, the retry or
 the give-up at expiry, the hand-back at shutdown. It hands each item to the `QueueItemDeliverer`

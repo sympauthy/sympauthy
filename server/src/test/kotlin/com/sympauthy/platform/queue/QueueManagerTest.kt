@@ -79,10 +79,36 @@ class QueueManagerTest {
         assertEquals(stored.creationDate.plusMinutes(10), stored.expirationDate)
     }
 
+    @ParameterizedTest
+    @EnumSource(Database::class)
+    fun `enqueueAll - Writes every item at one date, nudging only those of a destination attempted on a nudge`(
+        database: Database
+    ) = withFixture(database) {
+        val nudges = Nudges()
+        val polled = "$destination-polled"
+        val manager = manager(nudges)
+        val items = listOf(
+            NewQueueItem(destination, "a_kind", payload(), maxAge = null),
+            NewQueueItem(polled, "a_kind", payload(), maxAge = Duration.ofMinutes(10))
+        )
+
+        manager.enqueueAll(items)
+
+        val stored = items.map { item ->
+            repository<QueueItemRepository>().findAll().toList().single { it.payload == item.payload }
+                .also { deleteOnEnd { repository<QueueItemRepository>().deleteById(it.id!!) } }
+        }
+        assertEquals(1, stored.map { it.creationDate }.distinct().size)
+        assertNull(stored[0].expirationDate)
+        assertEquals(stored[1].creationDate.plusMinutes(10), stored[1].expirationDate)
+        assertEquals(listOf(stored[0].id), nudges.received.map { it.first })
+    }
+
     private fun payload() = """{"test":"${UUID.randomUUID()}"}"""
 
     private fun RepositoryFixture.manager(nudges: Nudges): QueueManager {
         val delivery = mockk<QueueDelivery>()
+        every { delivery.nudges(any()) } answers { firstArg<String>() == destination }
         every { delivery.nudge(match { it.destination == destination }) } answers {
             nudges.received.add(firstArg<QueueItem>().id to nudges.bodyReturned)
         }

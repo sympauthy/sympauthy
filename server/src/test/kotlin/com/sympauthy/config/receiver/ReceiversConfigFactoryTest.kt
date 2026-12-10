@@ -201,4 +201,33 @@ class ReceiversConfigFactoryTest {
             errorsOf(properties(backchannelLogoutUri = "https://app.example.com/logout"))
         )
     }
+
+    @Test
+    fun `provideReceivers - Refuse a URL or a secret on a receiver not declaring the authorization callback`() {
+        assertEquals(
+            listOf(
+                "receivers.backend.secret" to "config.receiver.authorization.unnecessary",
+                "receivers.backend.url" to "config.receiver.authorization.unnecessary"
+            ),
+            errorsOf(
+                backchannelLogoutProperties("https://app.example.com/logout").apply {
+                    url = "https://backend.example.com/authorization"
+                    secret = "a-shared-secret"
+                }
+            ).sortedBy { it.first }
+        )
+    }
+
+    @Test
+    fun `provideReceivers - Refuse no value as unnecessary while a callback written could not be read`() {
+        assertEquals(
+            listOf("receivers.backend.callbacks[0]" to "config.invalid_enum_value"),
+            errorsOf(
+                properties(
+                    callbacks = listOf("backchannel-logot"),
+                    backchannelLogoutUri = "https://app.example.com/logout"
+                )
+            )
+        )
+    }
 }

@@ -23,6 +23,10 @@ data class Receiver(
      */
     val backchannelLogout: ReceiverBackchannelLogout? = null
 ) {
+    init {
+        require(authorization != null || backchannelLogout != null) { "Receiver $id declares no callback." }
+    }
+
     /**
      * The callbacks this receiver receives, for every client referencing it. Never empty.
      */

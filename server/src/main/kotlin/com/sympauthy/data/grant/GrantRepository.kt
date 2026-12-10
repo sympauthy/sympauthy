@@ -161,8 +161,8 @@ interface GrantRepository : CoroutineCrudRepository<GrantEntity, UUID>, Coroutin
     ): Int
 
     /**
-     * The grants of the accounts among [userIds] that were revoked at [revokedAt] exactly, which is how a revocation
-     * reads back the grants it took out of service while it still holds the lock over those accounts.
+     * The grants of the accounts among [userIds] that were revoked at [revokedAt] exactly. [revokedAt] has to be
+     * stored whole, with no precision the column drops, for a grant written at it to match.
      */
     @Query("SELECT * FROM grants WHERE user_id IN (:userIds) AND revoked_at = :revokedAt")
     suspend fun findByUserIdInAndRevokedAt(userIds: Collection<UUID>, revokedAt: LocalDateTime): List<GrantEntity>

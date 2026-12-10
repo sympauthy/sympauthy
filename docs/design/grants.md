@@ -427,10 +427,11 @@ with, without reading its expiry, resolves the client it names, checks the URL t
 **`GrantManager` reads back, under the lock its revocation holds, the grants the revocation wrote
 its date on**, and hands each one carrying `openid` and holding a token to `LogoutTokenManager`,
 which queues a logout token for every receiver of its client declaring `backchannel-logout`. Every
-revocation of a grant naming a person takes that person's lock, so no other revocation writes
-between the update and the read. `ReceiverDeliverer` attempts them: it signs each through
-`LogoutTokenGenerator` with the key id tokens are signed with, posts it through
-`BackchannelLogoutClient`, and reads the endpoint's answer as a `DeliveryAttempt`.
+revocation of a grant naming a person takes that person's lock, but for an act-as grant, which
+carries no `openid`, so no other revocation writes a grant the read looks for between the update and
+the read. `ReceiverDeliverer` attempts them: it signs each through `LogoutTokenGenerator` with the
+key id tokens are signed with, posts it through `BackchannelLogoutClient`, and reads the endpoint's
+answer as a `DeliveryAttempt`.
 
 **`GrantStatus` is where a grant stands, and `GrantManager` reads it.** A grant is live when it
 passes the condition every revocation in `GrantRepository` writes under, read at the same moment,

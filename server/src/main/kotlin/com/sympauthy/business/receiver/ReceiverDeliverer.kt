@@ -161,12 +161,15 @@ class ReceiverDeliverer(
      * What becomes of [item] once its attempt failed with [failure]: retried where the endpoint is unwell or asks to
      * be tried later, given up where it answered anything else, and given up as this server's own failure where
      * the request never reached it.
+     *
+     * That last failure is written at WARN without being handed to [ConditionMonitor.absorb]: the call it ended was
+     * reported to the receiver's condition, which would have it absorbed and the item tried again at every poll.
      */
     private fun afterFailure(item: QueueItem, failure: Exception): DeliveryAttempt {
         val status = failure.remoteResponseOrNull()?.code()
         return when {
             status == null && failure.isRemoteFailure() -> DeliveryAttempt.Retry
-            status == null -> failedOwn(item, failure, "it could not be posted")
+            status == null -> givenUpOwn(item, failure, "it could not be posted")
             status in RETRIED -> DeliveryAttempt.Retry
             else -> {
                 logger.debug {
@@ -192,6 +195,10 @@ class ReceiverDeliverer(
      */
     private fun failedOwn(item: QueueItem, failure: Exception, reason: String): DeliveryAttempt {
         if (conditionMonitor.absorb(failure)) return DeliveryAttempt.Deferred
+        return givenUpOwn(item, failure, reason)
+    }
+
+    private fun givenUpOwn(item: QueueItem, failure: Exception, reason: String): DeliveryAttempt {
         logger.warn(failure) { "Gave up logout token ${item.id} (destination=${item.destination}): $reason." }
         return DeliveryAttempt.Failed(failure.toOutcome())
     }

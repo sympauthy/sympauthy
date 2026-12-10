@@ -3,12 +3,12 @@ package com.sympauthy.business.token
 import com.sympauthy.business.audience.Audience
 import com.sympauthy.business.claim.GeneratedClaimsManager
 import com.sympauthy.business.client.Client
-import com.sympauthy.business.client.ClientManager
 import com.sympauthy.business.client.GrantType
 import com.sympauthy.business.grant.Grant
 import com.sympauthy.business.receiver.Receiver
 import com.sympauthy.business.receiver.ReceiverAuthorization
 import com.sympauthy.business.receiver.ReceiverBackchannelLogout
+import com.sympauthy.platform.queue.NewQueueItem
 import com.sympauthy.platform.queue.QueueManager
 import io.micronaut.serde.ObjectMapper
 import io.mockk.coEvery
@@ -28,15 +28,13 @@ import java.util.*
 @ExtendWith(MockKExtension::class)
 class LogoutTokenManagerTest {
 
-    private val clientManager = mockk<ClientManager>()
-
     private val generatedClaimsManager = mockk<GeneratedClaimsManager>()
 
     private val queueManager = mockk<QueueManager>()
 
     private val mapper = QueuedLogoutTokenMapper(ObjectMapper.getDefault())
 
-    private val manager = LogoutTokenManager(clientManager, generatedClaimsManager, mapper, queueManager)
+    private val manager = LogoutTokenManager(generatedClaimsManager, mapper, queueManager)
 
     private fun logoutReceiver(id: String) = Receiver(
         id = id,
@@ -67,50 +65,45 @@ class LogoutTokenManagerTest {
 
     @Test
     fun `isSentFor - Answers whether a receiver of the client declares backchannel-logout`() = runTest {
-        coEvery { clientManager.findClientByIdOrNull("my-app") } returns client(webhookOnly, logoutReceiver("backend"))
-        coEvery { clientManager.findClientByIdOrNull("other-app") } returns client(webhookOnly)
-        coEvery { clientManager.findClientByIdOrNull("gone") } returns null
-
-        assertTrue(manager.isSentFor("my-app"))
-        assertFalse(manager.isSentFor("other-app"))
-        assertFalse(manager.isSentFor("gone"))
+        assertTrue(manager.isSentFor(client(webhookOnly, logoutReceiver("backend"))))
+        assertFalse(manager.isSentFor(client(webhookOnly)))
     }
 
     @Test
     fun `queueLogoutTokens - Queues one token per receiver of the client declaring backchannel-logout`() = runTest {
-        coEvery { clientManager.findClientByIdOrNull("my-app") } returns client(
-            logoutReceiver("backend"), webhookOnly, logoutReceiver("risk")
-        )
         every { generatedClaimsManager.computeSubject(userId) } returns userId.toString()
         val payload = mapper.toPayload(
             QueuedLogoutToken(clientId = "my-app", subject = userId.toString(), sessionId = grant.id.toString())
         )
-        coEvery { queueManager.enqueue(any(), LogoutTokenManager.KIND, payload, null) } returns Unit
+        coEvery {
+            queueManager.enqueueAll(
+                listOf(
+                    NewQueueItem("receiver:backend", LogoutTokenManager.KIND, payload, null),
+                    NewQueueItem("receiver:risk", LogoutTokenManager.KIND, payload, null)
+                )
+            )
+        } returns Unit
 
-        manager.queueLogoutTokens(grant, null)
-
-        coVerify(exactly = 1) { queueManager.enqueue("receiver:backend", any(), any(), any()) }
-        coVerify(exactly = 1) { queueManager.enqueue("receiver:risk", any(), any(), any()) }
-        coVerify(exactly = 0) { queueManager.enqueue("receiver:webhook", any(), any(), any()) }
+        manager.queueLogoutTokens(
+            client(logoutReceiver("backend"), webhookOnly, logoutReceiver("risk")),
+            mapOf(grant to null)
+        )
     }
 
     @Test
     fun `queueLogoutTokens - Queues a token worth delivering until the date given`() = runTest {
-        coEvery { clientManager.findClientByIdOrNull("my-app") } returns client(logoutReceiver("backend"))
         every { generatedClaimsManager.computeSubject(userId) } returns userId.toString()
         coEvery {
-            queueManager.enqueue("receiver:backend", LogoutTokenManager.KIND, any(), match { it.toDays() in 29..30 })
+            queueManager.enqueueAll(match { items -> items.single().maxAge!!.toDays() in 29..30 })
         } returns Unit
 
-        manager.queueLogoutTokens(grant, LocalDateTime.now().plusDays(30))
+        manager.queueLogoutTokens(client(logoutReceiver("backend")), mapOf(grant to LocalDateTime.now().plusDays(30)))
     }
 
     @Test
     fun `queueLogoutTokens - Queues nothing for a client no receiver tells`() = runTest {
-        coEvery { clientManager.findClientByIdOrNull("my-app") } returns client(webhookOnly)
+        manager.queueLogoutTokens(client(webhookOnly), mapOf(grant to null))
 
-        manager.queueLogoutTokens(grant, null)
-
-        coVerify(exactly = 0) { queueManager.enqueue(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { queueManager.enqueueAll(any()) }
     }
 }

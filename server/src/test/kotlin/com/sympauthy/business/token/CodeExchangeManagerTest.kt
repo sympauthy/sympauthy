@@ -74,7 +74,7 @@ class CodeExchangeManagerTest {
     @SpyK
     var grantManager = GrantManager(
         mockk(), mockk(), mockk(), userManager, mockk(),
-        TokenMetrics(OpenTelemetry.noop()), mockk()
+        TokenMetrics(OpenTelemetry.noop()), mockk(), mockk()
     )
 
     private val objectLockRepository = mockk<ObjectLockRepository>(relaxed = true)

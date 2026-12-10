@@ -154,6 +154,13 @@ open class QueueDelivery(
     }
 
     /**
+     * Whether an item of [destination] is attempted when it is [nudged][nudge], rather than left to the poll.
+     */
+    fun nudges(destination: String): Boolean = deliverers.any { it.nudges(destination) }
+
+    private fun QueueItemDeliverer.nudges(destination: String) = attemptsOnNudge && owns(destination)
+
+    /**
      * Attempt [item] now, on this instance, once the commit that wrote it has returned.
      *
      * It takes the item only where nobody has, and never attempted it: an item whose transaction rolled back is
@@ -166,7 +173,7 @@ open class QueueDelivery(
     fun nudge(item: QueueItem) {
         if (stopping) return
         val deliverer = deliverers.firstOrNull {
-            it.attemptsOnNudge && it.owns(item.destination) && it.isAttempting(item.destination)
+            it.nudges(item.destination) && it.isAttempting(item.destination)
         } ?: return
         val count = heldFor(item.destination)
         if (!count.tryIncrementBelow(batchSize)) return

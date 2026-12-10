@@ -49,19 +49,13 @@ class ConfigTemplateResolver {
         context: Map<String, String>,
         configKey: String,
         authorizedSchemes: List<String>? = null
-    ): String {
-        val resolved = resolve(value, context, configKey)
-        val absolute = try {
-            if (authorizedSchemes == null) {
-                !UriBuilder.of(resolved).build().scheme.isNullOrBlank()
-            } else {
-                resolved.toAbsoluteUri(authorizedSchemes) != null
-            }
-        } catch (_: UriSyntaxException) {
-            false
+    ): String = resolveChecked(value, context, configKey, "config.invalid_url") { resolved ->
+        val absolute = if (authorizedSchemes == null) {
+            !UriBuilder.of(resolved).build().scheme.isNullOrBlank()
+        } else {
+            resolved.toAbsoluteUri(authorizedSchemes) != null
         }
-        if (!absolute) throw configExceptionOf(configKey, "config.invalid_url")
-        return resolved
+        resolved.takeIf { absolute }
     }
 
     /**
@@ -71,14 +65,29 @@ class ConfigTemplateResolver {
      * Anything else, a URL that does not parse included, throws a `ConfigurationException` with the code
      * `config.invalid_https_url`, reported against [configKey].
      */
-    fun resolveHttpsUrl(value: String, context: Map<String, String>, configKey: String): URI {
+    fun resolveHttpsUrl(value: String, context: Map<String, String>, configKey: String): URI =
+        resolveChecked(value, context, configKey, "config.invalid_https_url") { resolved ->
+            resolved.toAbsoluteUri(listOf("https"))?.takeIf { it.rawFragment == null }
+        }
+
+    /**
+     * Substitute the placeholders in [value] as [resolve] does, and return what [check] makes of the result, throwing
+     * a `ConfigurationException` with [errorCode] against [configKey] where it answers null or the result does not
+     * parse as a URL.
+     */
+    private inline fun <T : Any> resolveChecked(
+        value: String,
+        context: Map<String, String>,
+        configKey: String,
+        errorCode: String,
+        check: (String) -> T?
+    ): T {
         val resolved = resolve(value, context, configKey)
-        val uri = try {
-            resolved.toAbsoluteUri(listOf("https"))
+        val checked = try {
+            check(resolved)
         } catch (_: UriSyntaxException) {
             null
         }
-        if (uri == null || uri.rawFragment != null) throw configExceptionOf(configKey, "config.invalid_https_url")
-        return uri
+        return checked ?: throw configExceptionOf(configKey, errorCode)
     }
 }
