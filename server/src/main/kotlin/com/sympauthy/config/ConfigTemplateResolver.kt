@@ -5,6 +5,7 @@ import com.sympauthy.platform.toAbsoluteUri
 import io.micronaut.http.exceptions.UriSyntaxException
 import io.micronaut.http.uri.UriBuilder
 import jakarta.inject.Singleton
+import java.net.URI
 
 /**
  * Resolves `${key}` placeholders in configuration strings using a provided context map.
@@ -61,5 +62,23 @@ class ConfigTemplateResolver {
         }
         if (!absolute) throw configExceptionOf(configKey, "config.invalid_url")
         return resolved
+    }
+
+    /**
+     * Substitute the placeholders in [value] as [resolve] does, and return the result once it is an absolute
+     * `https` URL naming a host and carrying no fragment.
+     *
+     * Anything else, a URL that does not parse included, throws a `ConfigurationException` with the code
+     * `config.invalid_https_url`, reported against [configKey].
+     */
+    fun resolveHttpsUrl(value: String, context: Map<String, String>, configKey: String): URI {
+        val resolved = resolve(value, context, configKey)
+        val uri = try {
+            resolved.toAbsoluteUri(listOf("https"))
+        } catch (_: UriSyntaxException) {
+            null
+        }
+        if (uri == null || uri.rawFragment != null) throw configExceptionOf(configKey, "config.invalid_https_url")
+        return uri
     }
 }

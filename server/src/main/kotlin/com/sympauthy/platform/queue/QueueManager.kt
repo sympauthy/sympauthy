@@ -31,18 +31,19 @@ class QueueManager(
      * back; after a rollback, it finds nothing.
      *
      * [maxAge] is how long the item stays worth delivering: an item whose next attempt would come later than that is
-     * given up rather than reaching a recipient for whom it no longer means anything.
+     * given up rather than reaching a recipient for whom it no longer means anything. Null where the item never
+     * stops being worth delivering, which is then tried until it goes through.
      *
      * Its dates are read off the database's clock, the one every instance's claim compares them with.
      */
-    suspend fun enqueue(destination: String, kind: String, payload: String, maxAge: Duration) {
+    suspend fun enqueue(destination: String, kind: String, payload: String, maxAge: Duration?) {
         val now = queueItemRepository.now()
         val entity = QueueItemEntity(
             destination = destination,
             kind = kind,
             payload = payload,
             creationDate = now,
-            expirationDate = now.plus(maxAge),
+            expirationDate = maxAge?.let(now::plus),
             nextAttemptDate = now
         )
         val item = queueItemMapper.toQueueItem(queueItemRepository.save(entity))

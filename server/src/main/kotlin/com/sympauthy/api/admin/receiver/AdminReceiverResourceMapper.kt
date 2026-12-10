@@ -10,8 +10,11 @@ class AdminReceiverResourceMapper {
     fun toResource(receiver: Receiver): AdminReceiverResource {
         return AdminReceiverResource(
             id = receiver.id,
-            url = receiver.url.toString(),
-            callbacks = receiver.callbacks.map { it.wireName }.sorted()
+            url = receiver.authorization?.url?.toString(),
+            callbacks = receiver.callbacks.map { it.wireName }.sorted(),
+            backchannelLogout = receiver.backchannelLogout?.let {
+                AdminReceiverBackchannelLogoutResource(uri = it.uri.toString())
+            }
         )
     }
 }

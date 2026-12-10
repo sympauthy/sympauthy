@@ -25,6 +25,13 @@ sealed interface DeliveryAttempt {
     data object Refused : DeliveryAttempt
 
     /**
+     * The destination was not called, for a reason that passes on its own — its circuit breaker refusing the attempt,
+     * the database failing — and the item is handed back as it stood: no attempt is counted against it, and the next
+     * poll takes it again once its destination is attempted.
+     */
+    data object Deferred : DeliveryAttempt
+
+    /**
      * The item cannot be delivered, for a reason of this server's own, and is given up, counted on
      * `sympauthy.queue.given_up` under [outcome].
      */

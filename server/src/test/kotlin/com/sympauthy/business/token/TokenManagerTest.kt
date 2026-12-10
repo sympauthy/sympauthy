@@ -51,7 +51,10 @@ class TokenManagerTest {
      * alone, so every scenario runs it instead of stubbing an answer to it.
      */
     @SpyK
-    var grantManager = GrantManager(mockk(), mockk(), mockk(), mockk(), mockk(), TokenMetrics(OpenTelemetry.noop()))
+    var grantManager = GrantManager(
+        mockk(), mockk(), mockk(), mockk(), mockk(),
+        TokenMetrics(OpenTelemetry.noop()), mockk()
+    )
 
     @MockK
     lateinit var tokenRepository: AuthenticationTokenRepository

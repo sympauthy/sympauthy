@@ -90,6 +90,11 @@ class QueueMetrics(
          */
         const val EXPIRED = "expired"
 
+        /**
+         * The `error.type` of an item given up because the configuration no longer offers what it was written for.
+         */
+        const val UNCONFIGURED = "unconfigured"
+
         private const val INSTRUMENTATION_SCOPE = "com.sympauthy.queue"
 
         private val DESTINATION = AttributeKey.stringKey("destination")

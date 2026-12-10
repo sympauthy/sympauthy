@@ -1608,6 +1608,147 @@ names a receiver knowing that.
 
 ---
 
+## Back-Channel Logout
+
+### Is a client told of every revocation?
+
+**Decision:** Yes. Every revocation that takes a grant carrying `openid` out of service sends its
+client a logout token, the client's own call to the revocation endpoint included.
+
+**Options considered:**
+
+- **Every revocation.**
+- **Every revocation but the client's own**, since the client knows what it did.
+- **Waiting for a session of the provider's own**, and telling a client only when that session
+  ends.
+
+**Rationale:**
+
+[Whoever holds an access token of a public client](grants.md#how-a-revocation-reaches-a-grant) can
+call the revocation endpoint, so a call to it is not always the client's own act, and a session the
+client never ended is exactly what a logout token exists to end. A client that did make the call is
+told what it did, and the specification counts a logout for a session already ended as a success, so
+it costs one `200`. A provider session would add one more revocation to tell a client of, and change
+nothing about the ones already made on the server's side, which nothing tells a client of today.
+
+---
+
+### Where is a client's logout endpoint declared?
+
+**Decision:** On a receiver the client references, as `receivers.<id>.backchannel-logout.uri`, an
+endpoint of its own resolving `${urls.root}` alone, and an absolute `https` URL.
+
+**Options considered:**
+
+- **On the client, `clients.<id>.backchannel-logout.uri`.**
+- **The receiver's `url`.**
+- **An endpoint of its own on the receiver.**
+
+**Rationale:**
+
+A receiver is [one server declared once](receivers.md), with one condition and one breaker; an
+endpoint on the client would make each client's logout endpoint a dependency of its own again. The
+receiver's `url` is the `authorization` callback's, and the path a client's OpenID library listens
+for logout tokens on is the library's, not one a backend chose for its webhook.
+`${client.uris.<key>}` has nothing to resolve against, since a receiver belongs to no single client.
+`http` is refused: a logout token carries a person's identifier and their session. A key saying
+whether a client needs `sid` would change nothing, since every logout token carries it.
+
+---
+
+### Is a logout token signed once, or at each attempt?
+
+**Decision:** At each attempt, with a new `jti`, a fresh `iat` and an `exp` two minutes later, for
+the client, the person and the grant fixed when the grant was revoked.
+
+**Options considered:**
+
+- **One token, signed at the revocation and retried as it is.**
+- **One `jti` kept across attempts**, each attempt signing anew.
+- **A new token per attempt**, reading the grant again at each.
+- **A new token per attempt**, from what the revocation fixed.
+
+**Rationale:**
+
+A token signed once expires during any outage longer than its two minutes, and every retry after it
+is refused. A client checking for a repeated `jti` would answer a retry carrying the same one with a
+`400`, and the endpoint would be counted unwell for doing its job; a new `jti` is a logout for a
+session already ended, which the specification counts a success, and one token goes out per grant
+and receiver, so there is no second logout a stable `jti` would tell apart. A revoked grant is
+[collected on the collecting job's next run](grants.md#what-is-collected), long before a token stops
+being retried, so an attempt cannot read it.
+
+---
+
+### Are logout tokens written inside the revocation's transaction?
+
+**Decision:** Yes, one per grant the revocation took out of service, an administrator's mass
+revocation included, which lengthens the transaction holding its locks.
+
+**Options considered:**
+
+- **Inside the revocation's transaction.**
+- **After it commits**, so that a mass revocation holds its locks no longer than it does today.
+
+**Rationale:**
+
+A revocation that committed could otherwise lose its logout tokens with a process that died just
+after it, which breaks [the delivery's
+promise](delivery.md#an-item-leaves-only-once-the-change-it-reports-has-committed) for exactly the
+revocations that matter most. A revocation split into several transactions writes each part's tokens
+in that part's.
+
+---
+
+### Which answers of a logout endpoint are retried?
+
+**Decision:** A `408`, a `429`, a `5xx`, a timeout and a connection failing are retried; a `2xx`
+delivers; every other answer, a `400` and a `3xx` included, gives the token up. Every answer but a
+`2xx` degrades the receiver, and a redirect is not followed.
+
+**Options considered:**
+
+- **Retrying a `400`.**
+- **Giving up a `408` or a `429`.**
+- **A `408` or a `429` that leaves the condition as it was.**
+- **Reading `Retry-After`.**
+- **Following a redirect.**
+- **A `4xx` that leaves the condition operational**, as a `4xx` caused by what a person sent does.
+
+**Rationale:**
+
+The specification has the client answer `400` for a token it found invalid and for a logout that
+failed alike, and has the provider retransmit only after a recoverable error. A `408` and a `429`
+ask to be tried later, and a mass revocation is what makes an endpoint rate-limit; no outcome of a
+remote call leaves its condition as it was, since an answer recovers one and a failure degrades it.
+`Retry-After` would give the delivery a schedule set by the destination, which nothing else in it
+has. A redirect would take a token to an endpoint the deployment never declared. A logout token is
+composed by this server alone, so an endpoint answering `401` or `404` to every token says the
+receiver is wrong, and not counting it would lose every logout in silence.
+
+---
+
+### Is a logout token counted on a metric of its own?
+
+**Decision:** No. An attempt is `sympauthy.remote_call.duration` under the receiver's condition and
+the operation `logout`, and a waiting or given-up token is on the queue's metrics under
+`destination=receiver:<id>`.
+
+**Options considered:**
+
+- **A counter of logout tokens sent.**
+- **A condition of its own per receiver's logout endpoint.**
+- **`client_id` on the queue's metrics.**
+- **A timeout key per event, or one under `advanced.webhooks`.**
+
+**Rationale:**
+
+A counter would repeat the remote call's histogram under the same condition, with no attribute of
+its own to add. A receiver is one server, with one condition whatever it receives. The destination
+names the receiver, which is whose backlog grows. One attempt to a receiver's event endpoint waits
+the same whatever it carries, so `advanced.client-events.timeout` serves every event, and these
+endpoints are not webhooks.
+
 ## Claims
 
 ### Is an administrator held to an invitation's audience?

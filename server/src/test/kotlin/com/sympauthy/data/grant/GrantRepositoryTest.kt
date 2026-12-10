@@ -469,6 +469,64 @@ class GrantRepositoryTest {
             grants.assertLeftAsTheyWere(revokedEarlier, lapsed)
         }
 
+    @ParameterizedTest
+    @EnumSource(Database::class)
+    fun `findByUserIdInAndRevokedAt - Reads the grants of those accounts the revocation at that date reached`(
+        database: Database
+    ) = withFixture(database) {
+        val grants = repository<GrantRepository>()
+        val userId = newUser()
+        val otherUserId = newUser()
+        val revoked = saveLiveGrant(userId)
+        val otherRevoked = saveLiveGrant(otherUserId)
+        val revokedEarlier = saveRevokedEarlierGrant(userId)
+        grants.updateRevokedAtByIdIn(listOf(revoked, otherRevoked), revokedAt, "ADMIN", null)
+
+        val found = grants.findByUserIdInAndRevokedAt(listOf(userId), revokedAt).mapNotNull(GrantEntity::id)
+
+        assertEquals(listOf(revoked), found)
+        assertTrue(revokedEarlier !in found)
+    }
+
+    @ParameterizedTest
+    @EnumSource(Database::class)
+    fun `findLifetimesByIdIn - Reads the latest expiry among the tokens and the codes of each grant`(
+        database: Database
+    ) = withFixture(database) {
+        val grants = repository<GrantRepository>()
+        val userId = newUser()
+        val exchanged = saveLiveGrant(userId).also {
+            newToken(it, expirationDate = liveUntil.plusHours(1), type = "ID")
+            newToken(it, expirationDate = null, type = "REFRESH")
+            newCode(it, "grant-repository-test-lifetime-exchanged", exchangeDate = BASE_DATE)
+        }
+        val pending = newGrant(userId, clientId = clientId, audienceId = audienceId)
+            .also { newCode(it, "grant-repository-test-lifetime-pending", expirationDate = liveUntil) }
+
+        val lifetimes = grants.findLifetimesByIdIn(listOf(exchanged, pending)).associateBy { it.grantId }
+
+        assertEquals(
+            GrantLifetimeEntity(
+                grantId = exchanged,
+                tokenCount = 3,
+                latestTokenExpirationDate = liveUntil.plusHours(1),
+                unexpiringTokenCount = 1,
+                latestCodeExpirationDate = BASE_DATE.plusMinutes(10)
+            ),
+            lifetimes[exchanged]
+        )
+        assertEquals(
+            GrantLifetimeEntity(
+                grantId = pending,
+                tokenCount = 0,
+                latestTokenExpirationDate = null,
+                unexpiringTokenCount = 0,
+                latestCodeExpirationDate = liveUntil
+            ),
+            lifetimes[pending]
+        )
+    }
+
     /** Asserts that [revokedEarlier] still carries the revocation it was saved with, and [lapsed] none. */
     private suspend fun GrantRepository.assertLeftAsTheyWere(revokedEarlier: UUID, lapsed: UUID) {
         val storedRevokedEarlier = findById(revokedEarlier)!!

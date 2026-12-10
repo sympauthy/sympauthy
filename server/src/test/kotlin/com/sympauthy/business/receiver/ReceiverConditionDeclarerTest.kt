@@ -14,9 +14,10 @@ class ReceiverConditionDeclarerTest {
     fun `listDeclared - Lists every receiver the configuration declares`() = runTest {
         val receiver = Receiver(
             id = "backend",
-            url = URI.create("https://backend.example.com/authorization"),
-            secret = "a-shared-secret",
-            callbacks = setOf(Callback.AUTHORIZATION)
+            authorization = ReceiverAuthorization(
+                url = URI.create("https://backend.example.com/authorization"),
+                secret = "a-shared-secret"
+            )
         )
         val declarer = ReceiverConditionDeclarer(EnabledReceiversConfig(listOf(receiver)))
 

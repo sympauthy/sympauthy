@@ -2,6 +2,8 @@ package com.sympauthy.config.receiver
 
 import com.sympauthy.business.receiver.Callback
 import com.sympauthy.business.receiver.Receiver
+import com.sympauthy.business.receiver.ReceiverAuthorization
+import com.sympauthy.business.receiver.ReceiverBackchannelLogout
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.exception.configExceptionOf
 import com.sympauthy.config.receiver.ReceiverConfigurationProperties.Companion.RECEIVERS_KEY
@@ -24,7 +26,9 @@ class ReceiversConfigValidator {
      * `/health` that nothing ever calls. A callback named twice is refused under
      * `config.receiver.callbacks.duplicate`, against the index it was repeated at, rather than read as one. A receiver
      * declaring [Callback.AUTHORIZATION] without a URL or a secret is refused under `config.missing` against the one
-     * it lacks, since that callback is sent to the one and signed with the other.
+     * it lacks, since that callback is sent to the one and signed with the other. A receiver declaring
+     * [Callback.BACKCHANNEL_LOGOUT] without `backchannel-logout.uri` is refused under `config.missing`, and one
+     * writing that endpoint without declaring the callback under `config.receiver.backchannel_logout.unnecessary`.
      */
     private fun validateReceiver(
         ctx: ConfigParsingContext,
@@ -50,22 +54,39 @@ class ReceiversConfigValidator {
             }
         }
 
-        if (parsed.callbacks?.contains(Callback.AUTHORIZATION) == true) {
+        val declaresAuthorization = parsed.callbacks?.contains(Callback.AUTHORIZATION) == true
+        if (declaresAuthorization) {
             if (!parsed.hasUrl) subCtx.addError(configExceptionOf("$configKeyPrefix.url", "config.missing"))
             if (!parsed.hasSecret) subCtx.addError(configExceptionOf("$configKeyPrefix.secret", "config.missing"))
         }
 
+        val backchannelLogoutKey = "$configKeyPrefix.backchannel-logout.uri"
+        val declaresBackchannelLogout = parsed.callbacks?.contains(Callback.BACKCHANNEL_LOGOUT) == true
+        if (declaresBackchannelLogout && !parsed.hasBackchannelLogoutUri) {
+            subCtx.addError(configExceptionOf(backchannelLogoutKey, "config.missing"))
+        }
+        if (!declaresBackchannelLogout && parsed.hasBackchannelLogoutUri) {
+            subCtx.addError(configExceptionOf(backchannelLogoutKey, "config.receiver.backchannel_logout.unnecessary"))
+        }
+
         ctx.merge(subCtx)
-        // A value still missing here was refused above or by the parser: every callback the server makes today is
-        // the authorization one, which requires both the URL and the secret.
-        val callbacks = parsed.callbacks?.takeIf { it.none { callback -> callback == null } }
-        if (subCtx.hasErrors || callbacks == null || parsed.url == null || parsed.secret == null) return null
+        // A value still missing here for a callback the receiver declares was refused above or by the parser.
+        if (subCtx.hasErrors || parsed.callbacks?.any { it == null } != false) return null
+        val authorization = if (declaresAuthorization) {
+            ReceiverAuthorization(url = parsed.url ?: return null, secret = parsed.secret ?: return null)
+        } else {
+            null
+        }
+        val backchannelLogout = if (declaresBackchannelLogout) {
+            ReceiverBackchannelLogout(uri = parsed.backchannelLogoutUri ?: return null)
+        } else {
+            null
+        }
 
         return Receiver(
             id = parsed.id,
-            url = parsed.url,
-            secret = parsed.secret,
-            callbacks = callbacks.filterNotNull().toSet()
+            authorization = authorization,
+            backchannelLogout = backchannelLogout
         )
     }
 }

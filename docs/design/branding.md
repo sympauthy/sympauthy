@@ -98,9 +98,10 @@ condition recovers, and the image stays unresolved until a restart. Until it res
 page path answers as if it were not configured, and its [mail
 path](mail.md#mails-are-drawn-in-the-brand) answers nothing.
 
-**A `408` and a `429` are outages here and nowhere else.** Elsewhere a `4xx` answers what was sent,
-and is worth no retry. Here both say the host will not answer yet, and a rate limit met once at
-startup would otherwise cost an instance its image until a restart.
+**A `408` and a `429` are outages here, as they are for [a receiver's logout
+endpoint](grants.md#how-a-client-is-told-a-grant-was-revoked).** Elsewhere a `4xx` answers what was
+sent, and is worth no retry. Here both say the host will not answer yet, and a rate limit met once
+at startup would otherwise cost an instance its image until a restart.
 
 **A local file that is wrong is a configuration error**, which [takes readiness
 down](../standards/config-layer-code-standard.md#configuration-errors-take-readiness-down). Waiting

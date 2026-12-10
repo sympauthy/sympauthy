@@ -1,7 +1,8 @@
 package com.sympauthy.config.receiver
 
-import com.sympauthy.business.receiver.Callback
 import com.sympauthy.business.receiver.Receiver
+import com.sympauthy.business.receiver.ReceiverAuthorization
+import com.sympauthy.business.receiver.ReceiverBackchannelLogout
 import com.sympauthy.config.ConfigParser
 import com.sympauthy.config.ConfigTemplateResolver
 import com.sympauthy.config.exception.ConfigurationException
@@ -23,12 +24,27 @@ class ReceiversConfigFactoryTest {
         id: String = "backend",
         url: String? = "https://backend.example.com/authorization",
         secret: String? = "a-shared-secret",
-        callbacks: List<String>? = listOf("authorization")
+        callbacks: List<String>? = listOf("authorization"),
+        backchannelLogoutUri: String? = null
     ) = ReceiverConfigurationProperties(id).apply {
         this.url = url
         this.secret = secret
         this.callbacks = callbacks
+        this.backchannelLogout = backchannelLogoutUri?.let { uri ->
+            object : ReceiverConfigurationProperties.BackchannelLogoutConfig {
+                override val uri = uri
+            }
+        }
     }
+
+    /** A receiver declaring the `backchannel-logout` callback alone, posted to at [uri]. */
+    private fun backchannelLogoutProperties(uri: String?, id: String = "backend") = properties(
+        id = id,
+        url = null,
+        secret = null,
+        callbacks = listOf("backchannel-logout"),
+        backchannelLogoutUri = uri
+    )
 
     private fun errorsOf(vararg properties: ReceiverConfigurationProperties): List<Pair<String, String>> {
         val result = factory.provideReceivers(properties.toList())
@@ -45,9 +61,10 @@ class ReceiversConfigFactoryTest {
             listOf(
                 Receiver(
                     id = "backend",
-                    url = URI.create("https://backend.example.com/authorization"),
-                    secret = "a-shared-secret",
-                    callbacks = setOf(Callback.AUTHORIZATION)
+                    authorization = ReceiverAuthorization(
+                        url = URI.create("https://backend.example.com/authorization"),
+                        secret = "a-shared-secret"
+                    )
                 )
             ),
             assertInstanceOf(EnabledReceiversConfig::class.java, result).receivers
@@ -60,7 +77,7 @@ class ReceiversConfigFactoryTest {
 
         assertEquals(
             URI.create("https://auth.example.com/hook"),
-            assertInstanceOf(EnabledReceiversConfig::class.java, result).receivers.single().url
+            assertInstanceOf(EnabledReceiversConfig::class.java, result).receivers.single().authorization?.url
         )
     }
 
@@ -123,6 +140,65 @@ class ReceiversConfigFactoryTest {
         assertEquals(
             listOf("receivers.impact" to "config.health_reserved_identifier"),
             errorsOf(properties(id = "impact"))
+        )
+    }
+
+    @Test
+    fun `provideReceivers - Declare a receiver of the backchannel-logout callback alone, with no URL nor secret`() {
+        val result = factory.provideReceivers(
+            listOf(backchannelLogoutProperties("\${urls.root}/backchannel-logout"))
+        )
+
+        assertEquals(
+            listOf(
+                Receiver(
+                    id = "backend",
+                    backchannelLogout = ReceiverBackchannelLogout(
+                        uri = URI.create("https://auth.example.com/backchannel-logout")
+                    )
+                )
+            ),
+            assertInstanceOf(EnabledReceiversConfig::class.java, result).receivers
+        )
+    }
+
+    @Test
+    fun `provideReceivers - Refuse a backchannel-logout endpoint that is not an absolute https URL without fragment`() {
+        assertEquals(
+            listOf(
+                "receivers.backend.backchannel-logout.uri" to "config.invalid_https_url",
+                "receivers.fragment.backchannel-logout.uri" to "config.invalid_https_url",
+                "receivers.relative.backchannel-logout.uri" to "config.invalid_https_url"
+            ),
+            errorsOf(
+                backchannelLogoutProperties("http://app.example.com/logout"),
+                backchannelLogoutProperties("https://app.example.com/logout#x", id = "fragment"),
+                backchannelLogoutProperties("/logout", id = "relative")
+            ).sortedBy { it.first }
+        )
+    }
+
+    @Test
+    fun `provideReceivers - Refuse a backchannel-logout endpoint written against the URIs of a client`() {
+        assertEquals(
+            listOf("receivers.backend.backchannel-logout.uri" to "config.unknown_template"),
+            errorsOf(backchannelLogoutProperties("\${client.uris.root}/logout"))
+        )
+    }
+
+    @Test
+    fun `provideReceivers - Refuse a receiver of the backchannel-logout callback without its endpoint`() {
+        assertEquals(
+            listOf("receivers.backend.backchannel-logout.uri" to "config.missing"),
+            errorsOf(backchannelLogoutProperties(null))
+        )
+    }
+
+    @Test
+    fun `provideReceivers - Refuse a backchannel-logout endpoint on a receiver not declaring the callback`() {
+        assertEquals(
+            listOf("receivers.backend.backchannel-logout.uri" to "config.receiver.backchannel_logout.unnecessary"),
+            errorsOf(properties(backchannelLogoutUri = "https://app.example.com/logout"))
         )
     }
 }

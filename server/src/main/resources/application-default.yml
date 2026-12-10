@@ -17,6 +17,8 @@ advanced:
     receivers:
       failure-threshold: 5
       open-duration: 30s
+  client-events:
+    timeout: 5s
   hash:
     block-size: 8
     cost-parameter: 16_384

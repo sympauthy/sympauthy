@@ -159,16 +159,19 @@ build queued under a kind this build sends no `Mail` of cannot be built either, 
 unsent and counted under no kind, since every kind is counted under the set this build ships.
 
 **What waits to be delivered is counted by `destination` and `kind`.** For a mail, `destination` is
-`mail` and `kind` is the value `mail` carries on a send. `sympauthy.queue.pending` and
-`sympauthy.queue.oldest_age`, in seconds and `0` when nothing waits, are read by each poll and
-published as it read them; every instance reads the same backlog, so a dashboard takes the largest
-value across instances rather than their sum. A backlog alone degrades nothing: the destination's
-condition says when the destination is down. `sympauthy.queue.given_up` counts what no other metric
-does — an item that expired, under `error.type` `expired`, and one that could not be built or failed
-in no listed way, under the class of what failed rather than of the mail sender's wrapper around it
-— and a mail refused for good is on its send instead. The notice that a password changed, meeting
-temporary refusals for its week, keeps `oldest_age` growing under a condition that is well, which a
-stream of `error` sends under a `4xx` reply code tells from an outage. [The design
+`mail` and `kind` is the value `mail` carries on a send; for a logout token, `destination` is the
+receiver's, `receiver:<id>`, named as its condition is, and `kind` is `backchannel_logout`.
+`sympauthy.queue.pending` and `sympauthy.queue.oldest_age`, in seconds and `0` when nothing waits,
+are read by each poll and published as it read them; every instance reads the same backlog, so a
+dashboard takes the largest value across instances rather than their sum. A backlog alone degrades
+nothing: the destination's condition says when the destination is down. `sympauthy.queue.given_up`
+counts what no other metric does — an item that expired, under `error.type` `expired`, one whose
+receiver, callback, client or the reference between them the configuration no longer offers, under
+`unconfigured`, and one that could not be built or failed in no listed way, under the class of what
+failed rather than of the mail sender's wrapper around it — and a mail refused for good is on its
+send instead. The notice that a password changed, meeting temporary refusals for its week, keeps
+`oldest_age` growing under a condition that is well, which a stream of `error` sends under a `4xx`
+reply code tells from an outage. [The design
 FAQ](design-faq.md#is-a-mail-sent-counted-on-the-call-carrying-it) holds the shape that lost.
 
 **A use case is counted by its manager, never by a controller**, so that it is counted whichever
@@ -181,21 +184,21 @@ check is the exception, counted by the validator in `security`, which makes it b
 **A condition is published by its state, and a remote call by its report.**
 `sympauthy.condition.degraded` is `1` exactly while `/health` reports the condition degraded, its
 breaker open or not, under its name there — a provider's as `provider:<id>`, a receiver's as
-`receiver:<id>`, whichever client a call to it was made for. A call made outside
-the process goes through `RemoteCallMonitor`, which times it and reports how it ended to its
-condition: a remote call is always a condition's, and a condition such as the console's queue is not
-always reached by a call — see [the design
-FAQ](design-faq.md#are-a-condition-and-the-calls-reported-to-it-one-metric). `error` is exactly a
-call that degraded its condition, and `refused` an answer to what was sent, which recovers it as a
-success does. `error` is typed by the status, `timeout` or `connection`; `refused` by the `4xx`, or
-by the error code of an answer that could not be used; either by the failure's class where none of
-these applies. A call a provider's or a receiver's [circuit
-breaker](logging.md#when-a-dependency-keeps-failing) refused is recorded under `rejected`, with the
-condition and the operation it would have carried, no `error.type`, and the time the refusal took:
-those calls appearing is what tells an open breaker from a degraded one, and no metric family is
-added for the breakers. The collector's exports report to its condition alone, since it recovers only once
-every signal has. A provider's id token is checked locally, and only the fetch of its key set is a
-call, `jwks`, which the JWT library makes outside the HTTP client the framework instruments.
+`receiver:<id>`, whichever client a call to it was made for. A call made outside the process goes
+through `RemoteCallMonitor`, which times it and reports how it ended to its condition: a remote call
+is always a condition's, and a condition such as the console's queue is not always reached by a call
+— see [the design FAQ](design-faq.md#are-a-condition-and-the-calls-reported-to-it-one-metric).
+`error` is exactly a call that degraded its condition, and `refused` an answer to what was sent,
+which recovers it as a success does. `error` is typed by the status — a `3xx` a receiver answered a
+callback with included — `timeout` or `connection`; `refused` by the `4xx`, or by the error code of
+an answer that could not be used; either by the failure's class where none of these applies. A call
+a provider's or a receiver's [circuit breaker](logging.md#when-a-dependency-keeps-failing) refused
+is recorded under `rejected`, with the condition and the operation it would have carried, no
+`error.type`, and the time the refusal took: those calls appearing is what tells an open breaker
+from a degraded one, and no metric family is added for the breakers. The collector's exports report
+to its condition alone, since it recovers only once every signal has. A provider's id token is
+checked locally, and only the fetch of its key set is a call, `jwks`, which the JWT library makes
+outside the HTTP client the framework instruments.
 
 **The database is only a condition, and no metric times a query.** A query's span says how long it
 took, once traces are on; whether a histogram over every query earns its series is left open below.

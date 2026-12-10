@@ -169,6 +169,31 @@ class QueueDeliveryTest {
     }
 
     @Test
+    fun `attempt - Retries every maximum delay an item that never expires`() = runTest {
+        val item = item(attemptCount = 20, expirationDate = null)
+        deliverer.answer = DeliveryAttempt.Retry
+        clockReads()
+        coEvery { queueItemRepository.reschedule(item.id, holder, 21, now.plusMinutes(2)) } returns 1
+
+        delivery().attempt(deliverer, item)
+
+        assertFalse(metrics.isRecorded(QUEUE_GIVEN_UP))
+    }
+
+    @Test
+    fun `attempt - Hands back, as it stood, an item whose attempt was deferred`() = runTest {
+        clockReads()
+        val item = item(attemptCount = 2)
+        deliverer.answer = DeliveryAttempt.Deferred
+        coEvery { queueItemRepository.releaseHeld(item.id, holder) } returns 1
+
+        delivery().attempt(deliverer, item)
+
+        coVerify(exactly = 0) { queueItemRepository.reschedule(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { queueItemRepository.deleteHeld(any(), any()) }
+    }
+
+    @Test
     fun `retryDelay - Doubles from the first delay up to the maximum`() {
         val delays = (1..8).map { QueueDelivery.retryDelay(it, shippedQueue()).seconds }
 
@@ -240,7 +265,7 @@ class QueueDeliveryTest {
     @Test
     fun `pollOnce - Gives up the expired items of a destination whose deliverer is disabled, handing it none`() =
         runTest {
-            val disabled = AnsweringDeliverer(enabled = false)
+            val disabled = AnsweringDeliverer(attempting = false)
             val entity = entity(expirationDate = now.minusSeconds(1))
             coEvery { queueItemRepository.summarize() } returns emptyList()
             clockReads()
@@ -258,6 +283,27 @@ class QueueDeliveryTest {
             assertEquals(0, metrics.value(QUEUE_PENDING, attributes("destination" to DESTINATION, "kind" to KIND)))
             coVerify(exactly = 0) { queueItemRepository.claimDue(any(), any(), any()) }
         }
+
+    @Test
+    fun `pollOnce - Claims the waiting items of a destination its deliverer owns and no longer offers`() = runTest {
+        val gone = "$DESTINATION:gone"
+        val owning = AnsweringDeliverer(ownedPrefix = "$DESTINATION:")
+        val entity = entity(destination = gone)
+        coEvery { queueItemRepository.summarize() } returns listOf(QueueItemSummaryEntity(gone, KIND, 1, now))
+        clockReads()
+        coEvery { queueItemRepository.claimDue(DESTINATION, now, 50) } returns emptyList()
+        coEvery { queueItemRepository.claimDue(gone, now, 50) } returns listOf(entity)
+        coEvery { queueItemRepository.holdClaimed(listOf(entity.id!!), holder, now, any()) } returns 1
+        coEvery { queueItemRepository.deleteHeld(entity.id!!, holder) } returns 1
+        coEvery { queueItemRepository.release(holder) } returns 0
+        val delivery = delivery(owning)
+
+        delivery.pollOnce(shippedQueue())
+        delivery.onApplicationEvent(shutdown())
+
+        assertEquals(listOf(entity.id), owning.attempted.map(QueueItem::id))
+        assertEquals(1, metrics.value(QUEUE_PENDING, attributes("destination" to gone, "kind" to KIND)))
+    }
 
     @Test
     fun `pollOnce - Still claims when the backlog cannot be read`() = runTest {
@@ -286,6 +332,16 @@ class QueueDeliveryTest {
         delivery.onApplicationEvent(shutdown())
 
         coVerify(exactly = 0) { queueItemRepository.takeUnattempted(second.id, any(), any()) }
+    }
+
+    @Test
+    fun `nudge - Leaves to the poll an item whose deliverer attempts none on a nudge`() = runTest {
+        val polledOnly = AnsweringDeliverer(attemptsOnNudge = false)
+        val delivery = delivery(polledOnly)
+
+        delivery.nudge(item())
+
+        coVerify(exactly = 0) { queueItemRepository.takeUnattempted(any(), any(), any()) }
     }
 
     @Test
@@ -345,7 +401,7 @@ class QueueDeliveryTest {
     private fun item(
         kind: String = KIND,
         attemptCount: Int = 0,
-        expirationDate: LocalDateTime = now.plusDays(1)
+        expirationDate: LocalDateTime? = now.plusDays(1)
     ) = QueueItem(
         id = UUID.randomUUID(),
         destination = DESTINATION,
@@ -356,8 +412,11 @@ class QueueDeliveryTest {
         attemptCount = attemptCount
     )
 
-    private fun entity(expirationDate: LocalDateTime = now.plusDays(1)) = QueueItemEntity(
-        destination = DESTINATION,
+    private fun entity(
+        expirationDate: LocalDateTime? = now.plusDays(1),
+        destination: String = DESTINATION
+    ) = QueueItemEntity(
+        destination = destination,
         kind = KIND,
         payload = "{}",
         creationDate = now,
@@ -368,9 +427,18 @@ class QueueDeliveryTest {
     /**
      * A deliverer answering every attempt with [answer], and keeping what it was handed.
      */
-    private class AnsweringDeliverer(override val enabled: Boolean = true) : QueueItemDeliverer {
-        override val destination = DESTINATION
+    private class AnsweringDeliverer(
+        private val attempting: Boolean = true,
+        override val attemptsOnNudge: Boolean = true,
+        private val ownedPrefix: String? = null
+    ) : QueueItemDeliverer {
+        override val destinations = setOf(DESTINATION)
         override val kinds = setOf(KIND, OTHER_KIND)
+
+        override fun owns(destination: String) =
+            destination == DESTINATION || (ownedPrefix != null && destination.startsWith(ownedPrefix))
+
+        override fun isAttempting(destination: String) = attempting
 
         var answer: DeliveryAttempt = DeliveryAttempt.Delivered
         val attempted = Collections.synchronizedList(mutableListOf<QueueItem>())
@@ -385,9 +453,10 @@ class QueueDeliveryTest {
      * A deliverer whose attempt says it [started] and then waits to be told how to [finish].
      */
     private class BlockingDeliverer : QueueItemDeliverer {
-        override val destination = DESTINATION
+        override val destinations = setOf(DESTINATION)
         override val kinds = setOf(KIND)
-        override val enabled = true
+
+        override fun isAttempting(destination: String) = true
 
         val started = CompletableDeferred<QueueItem>()
         val finish = CompletableDeferred<DeliveryAttempt>()

@@ -189,6 +189,10 @@ from startup reaches, such as the mail server, the collector, the console's queu
 brand image. A breaker in front of it would refuse calls nobody is waiting on, and each already
 retries or drops on its own.
 
+**A receiver has one whatever it receives, and a delivery to it holds its items while it is open.**
+A receiver is one dependency whichever callback reaches it, so a callback a request waits on and one
+the queue delivers move the same breaker, as [receivers](../design/receivers.md) describes.
+
 **A call a breaker refuses fails as that call fails when the dependency fails**, without waiting
 for it, and is no failure of the dependency.
 

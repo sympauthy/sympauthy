@@ -13,6 +13,7 @@ import com.sympauthy.config.advanced.AuthorizationWebhookConfigurationProperties
 import com.sympauthy.config.advanced.CircuitBreakerConfigurationProperties.Companion.DATABASE_CIRCUIT_BREAKER_KEY
 import com.sympauthy.config.advanced.CircuitBreakerConfigurationProperties.Companion.PROVIDERS_CIRCUIT_BREAKER_KEY
 import com.sympauthy.config.advanced.CircuitBreakerConfigurationProperties.Companion.RECEIVERS_CIRCUIT_BREAKER_KEY
+import com.sympauthy.config.advanced.ClientEventsConfigurationProperties.Companion.CLIENT_EVENTS_KEY
 import com.sympauthy.config.advanced.HashConfigurationProperties.Companion.HASH_KEY
 import com.sympauthy.config.advanced.InvitationConfigurationProperties.Companion.INVITATION_KEY
 import com.sympauthy.config.advanced.InvitationHashConfigurationProperties.Companion.INVITATION_HASH_KEY
@@ -37,6 +38,7 @@ data class ParsedAdvancedConfig(
     val invitation: ParsedInvitationConfig,
     val validationCode: ParsedValidationCodeConfig,
     val webhookTimeout: Duration?,
+    val clientEventsTimeout: Duration?,
     val pagination: ParsedPaginationConfig,
     val securityContext: ParsedSecurityContextConfig,
     val queue: ParsedQueueConfig,
@@ -141,6 +143,7 @@ class AdvancedConfigParser(
         invitationHashProperties: InvitationHashConfigurationProperties,
         validationCodeProperties: ValidationCodeConfigurationProperties,
         authorizationWebhookProperties: AuthorizationWebhookConfigurationProperties,
+        clientEventsProperties: ClientEventsConfigurationProperties,
         paginationProperties: PaginationConfigurationProperties,
         securityContextProperties: SecurityContextConfigurationProperties,
         ipProperties: SecurityContextIpConfigurationProperties,
@@ -193,6 +196,13 @@ class AdvancedConfigParser(
             )
         }
 
+        val clientEventsTimeout = ctx.parse {
+            parser.getDurationOrThrow(
+                clientEventsProperties, "$CLIENT_EVENTS_KEY.timeout",
+                ClientEventsConfigurationProperties::timeout
+            )
+        }
+
         val pagination = parsePaginationConfig(ctx, paginationProperties)
         val securityContext = ParsedSecurityContextConfig(
             ip = parseSecurityContextIpConfig(ctx, ipProperties, ipProviders),
@@ -214,6 +224,7 @@ class AdvancedConfigParser(
             invitation = invitation,
             validationCode = validationCode,
             webhookTimeout = webhookTimeout,
+            clientEventsTimeout = clientEventsTimeout,
             pagination = pagination,
             securityContext = securityContext,
             queue = parseQueueConfig(ctx, queueProperties, queueRetryProperties),

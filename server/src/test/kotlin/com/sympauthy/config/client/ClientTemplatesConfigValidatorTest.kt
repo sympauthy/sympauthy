@@ -1,8 +1,8 @@
 package com.sympauthy.config.client
 
 import com.sympauthy.business.client.AuthorizationWebhookOnFailure
-import com.sympauthy.business.receiver.Callback
 import com.sympauthy.business.receiver.Receiver
+import com.sympauthy.business.receiver.ReceiverAuthorization
 import com.sympauthy.config.ConfigParsingContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -14,9 +14,10 @@ class ClientTemplatesConfigValidatorTest {
 
     private fun receiver(id: String) = Receiver(
         id = id,
-        url = URI.create("https://$id.example.com/authorization"),
-        secret = "$id-secret",
-        callbacks = setOf(Callback.AUTHORIZATION)
+        authorization = ReceiverAuthorization(
+            url = URI.create("https://$id.example.com/authorization"),
+            secret = "$id-secret"
+        )
     )
 
     private val receiversById = listOf(receiver("backend"), receiver("other")).associateBy(Receiver::id)

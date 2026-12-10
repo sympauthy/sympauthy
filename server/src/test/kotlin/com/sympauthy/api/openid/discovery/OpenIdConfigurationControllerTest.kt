@@ -146,12 +146,15 @@ class OpenIdConfigurationControllerTest {
     }
 
     @Test
-    fun `getConfiguration - Advertises the logout endpoint and no front-channel logout`() = runTest {
-        val configuration = configuration()
+    fun `getConfiguration - Advertises the logout endpoint and back-channel logout naming sid, not front-channel`() =
+        runTest {
+            val configuration = configuration()
 
-        assertEquals("https://auth.example.com/api/openid/logout", configuration.endSessionEndpoint)
-        assertEquals(false, configuration.frontchannelLogoutSupported)
-    }
+            assertEquals("https://auth.example.com/api/openid/logout", configuration.endSessionEndpoint)
+            assertEquals(true, configuration.backchannelLogoutSupported)
+            assertEquals(true, configuration.backchannelLogoutSessionSupported)
+            assertEquals(false, configuration.frontchannelLogoutSupported)
+        }
 
     @Test
     fun `getConfiguration - Advertises the one claim type this server returns`() = runTest {

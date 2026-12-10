@@ -76,14 +76,18 @@ one per period.
 `5xx`, a database connection that cannot be obtained or is lost. A `4xx` caused by what was sent — a
 provider refusing a code somebody replayed — says nothing about the provider, and counting it would
 let anybody degrade the server with bad input. It is an answer all the same, and starts a degraded
-condition's quiet period as a success does. An image host's `408` and `429` are the exception
-[branding](branding.md#an-image-host-being-down-does-not-take-sign-ins-down) argues.
+condition's quiet period as a success does. A `408` and a `429` are the exception where waiting is
+what they ask for: an image host's, which
+[branding](branding.md#an-image-host-being-down-does-not-take-sign-ins-down) argues, and a
+receiver's logout endpoint's, which [the grants](grants.md#how-a-client-is-told-a-grant-was-revoked)
+argue.
 
-**A `4xx` answering the authorization webhook counts.** The request is composed by this server
-alone, from what it has already validated, so a refusal says the receiver or the secret it shares is
-wrong; not counting it would let a receiver answering every call with a `401` deny every
-authorization in silence. A receiver refusing one person's claims degrades its condition for
-everybody, at most once per quiet period.
+**A `4xx` or a `3xx` answering a receiver's callback counts.** The request is composed by this
+server alone, from what it has already validated, so a refusal says the receiver or what it shares
+with this server is wrong, and a redirect that the endpoint the deployment declared is not the one
+answering; not counting either would let a receiver answering every call with a `401` deny every
+authorization, or lose every logout, in silence. A receiver refusing one person's claims degrades
+its condition for everybody, at most once per quiet period.
 
 **A provider that cannot be reached at startup starts degraded**, and recovers like any other
 condition once it answers. A failed resolution at startup is otherwise a line nothing ever follows

@@ -2,6 +2,7 @@ package com.sympauthy.config.advanced
 
 import com.sympauthy.business.jwt.JwtAlgorithm
 import com.sympauthy.config.ConfigParsingContext
+import com.sympauthy.config.advanced.ClientEventsConfigurationProperties.Companion.CLIENT_EVENTS_KEY
 import com.sympauthy.config.advanced.HashConfigurationProperties.Companion.HASH_KEY
 import com.sympauthy.config.advanced.InvitationConfigurationProperties.Companion.INVITATION_KEY
 import com.sympauthy.config.advanced.InvitationHashConfigurationProperties.Companion.INVITATION_HASH_KEY
@@ -36,6 +37,8 @@ class AdvancedConfigValidator {
         val paginationConfig = validatePaginationConfig(ctx, parsed.pagination)
         val securityContextConfig = validateSecurityContextConfig(ctx, parsed.securityContext)
         val queueConfig = validateQueueConfig(ctx, parsed.queue)
+        val clientEventsTimeout =
+            validatePositiveDuration(ctx, "$CLIENT_EVENTS_KEY.timeout", parsed.clientEventsTimeout)
         val circuitBreakers = validateCircuitBreakersConfig(ctx, parsed.circuitBreakers)
 
         if (ctx.hasErrors) return null
@@ -48,6 +51,7 @@ class AdvancedConfigValidator {
             invitationConfig = invitationConfig!!,
             validationCode = validationCodeConfig!!,
             authorizationWebhook = AuthorizationWebhookAdvancedConfig(timeout = parsed.webhookTimeout!!),
+            clientEvents = ClientEventsAdvancedConfig(timeout = clientEventsTimeout!!),
             pagination = paginationConfig!!,
             securityContext = securityContextConfig!!,
             queue = queueConfig!!,
