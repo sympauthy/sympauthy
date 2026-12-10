@@ -189,8 +189,9 @@ open class AuthorizeController(
                     "through. With `create`, the end-user is shown the sign-up step rather than the sign-in step, " +
                     "and may go to the sign-in step from there. `create` is ignored, and the end-user shown the " +
                     "sign-in step, where `audiences.<id>.sign-up-enabled` is `false` for the audience of the " +
-                    "client and no `invitation_token` is sent, where `auth.by-password.enabled` is `false`, or " +
-                    "where the flow of the client configures no URL of its own for the sign-up step. " +
+                    "client and no `invitation_token` is sent, where `auth.by-password.enabled` is `false` or " +
+                    "`auth.identifier-claims` is empty, or where the flow of the client configures no URL of its " +
+                    "own for the sign-up step. " +
                     "Any other value is ignored, except beside `none`. When absent, the end-user is shown the flow.",
                 schema = Schema(
                     type = "string"
@@ -347,17 +348,10 @@ open class AuthorizeController(
         if (page == InteractiveFlowStepPage.Error && started.silent) {
             pageUriMapper.getLeaveUriOrNull(steppedSession)?.let { return HttpResponse.seeOther<Any>(it) }
         }
-        // The sign-up page is served beside a sign-in that lets the end-user sign up, so sending the browser there
-        // writes nothing on the session, as following the sign-in page's link to it writes nothing.
-        val shownPage = if (started.opensOnSignUp && page is InteractiveFlowStepPage.SignIn && page.signUpAllowed) {
-            InteractiveFlowStepPage.SignUp
-        } else {
-            page
-        }
         val redirectUri = pageUriMapper.toRedirectUri(
             session = steppedSession,
             flow = flow,
-            page = shownPage
+            page = started.pageToOpenOn(page)
         )
         return HttpResponse.seeOther<Any>(redirectUri)
     }

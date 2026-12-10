@@ -317,21 +317,6 @@ class AuthorizeControllerTest {
         assertEquals(signUpUri, result.header("Location")?.let { URI(it) })
     }
 
-    @Test
-    fun `authorize - Sends a request opening on the sign-up page to the page it stands on where that is no sign-in`() =
-        runTest {
-            val session = mockk<InteractiveFlowSession>()
-            val flow = mockk<InteractiveFlow>()
-            val errorUri = URI("https://auth.example.com/error?state=abc")
-            coEvery { authorizationManager.startAuthorizationWith(any()) } returns
-                StartedAuthorization(session, flow, silent = false, opensOnSignUp = true)
-            stubCurrentStep(session, flow, InteractiveFlowStepPage.Error, errorUri)
-
-            val result = authorizeValidCodeRequest()
-
-            assertEquals(errorUri, result.header("Location")?.let { URI(it) })
-        }
-
     private suspend fun authorizeValidCodeRequest() = controller.authorize(
         observedRequest = observed,
         responseType = "code",

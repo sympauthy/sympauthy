@@ -20,8 +20,10 @@ import com.sympauthy.business.flow.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.InteractiveFlow
 import com.sympauthy.business.flow.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.InteractiveFlowStep
+import com.sympauthy.business.flow.InteractiveFlowStepPage
 import com.sympauthy.business.flow.InteractiveFlowType
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.SIGN_IN_ANY_ACCOUNT
 import com.sympauthy.business.invitation.Invitation
 import com.sympauthy.business.invitation.InvitationManager
 import com.sympauthy.business.invitation.LockedClaim
@@ -1372,6 +1374,45 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     fun `startAuthorizationWith - Does not open a refused request on the sign-up page`() = runTest {
         assertFalse(startWithPrompt("create", codeChallenge = null).third.opensOnSignUp)
     }
+
+    @Test
+    fun `pageToOpenOn - Answers the sign-up page in place of a sign-in letting the end-user sign up`() {
+        assertEquals(
+            InteractiveFlowStepPage.SignUp,
+            startedAuthorization(opensOnSignUp = true).pageToOpenOn(SIGN_IN_ANY_ACCOUNT)
+        )
+    }
+
+    @Test
+    fun `pageToOpenOn - Answers a sign-in not letting the end-user sign up`() {
+        val signIn = SIGN_IN_ANY_ACCOUNT.copy(signUpAllowed = false)
+
+        assertEquals(signIn, startedAuthorization(opensOnSignUp = true).pageToOpenOn(signIn))
+    }
+
+    @Test
+    fun `pageToOpenOn - Answers a page other than the sign-in`() {
+        assertEquals(
+            InteractiveFlowStepPage.Error,
+            startedAuthorization(opensOnSignUp = true).pageToOpenOn(InteractiveFlowStepPage.Error)
+        )
+    }
+
+    @Test
+    fun `pageToOpenOn - Answers the sign-in where the request does not open on the sign-up page`() {
+        assertEquals(
+            SIGN_IN_ANY_ACCOUNT,
+            startedAuthorization(opensOnSignUp = false).pageToOpenOn(SIGN_IN_ANY_ACCOUNT)
+        )
+    }
+
+    private fun startedAuthorization(opensOnSignUp: Boolean) =
+        OAuth2AuthorizeInteractiveFlowTypeManager.StartedAuthorization(
+            session = mockk(),
+            flow = mockk(),
+            silent = false,
+            opensOnSignUp = opensOnSignUp
+        )
 
     private fun clientOfAudience(signUpEnabled: Boolean): Client {
         val audience = Audience(id = "test-audience", tokenAudience = "test-audience", signUpEnabled = signUpEnabled)

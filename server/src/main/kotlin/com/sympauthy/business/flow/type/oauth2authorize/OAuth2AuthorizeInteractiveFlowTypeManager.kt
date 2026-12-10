@@ -24,6 +24,7 @@ import com.sympauthy.business.flow.InteractiveFlowRedirectType
 import com.sympauthy.business.flow.InteractiveFlowSession
 import com.sympauthy.business.flow.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.InteractiveFlowStep
+import com.sympauthy.business.flow.InteractiveFlowStepPage
 import com.sympauthy.business.flow.InteractiveFlowType
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.metricName
@@ -96,7 +97,22 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
          * the sign-up page is served beside the sign-in, as when the end-user follows the sign-in page's link to it.
          */
         val opensOnSignUp: Boolean
-    )
+    ) {
+
+        /**
+         * Return the page the end-user is sent to where the session stands on [page]: the sign-up page in place of
+         * a sign-in that lets the end-user sign up, where the request [opensOnSignUp], and [page] otherwise.
+         * Sending the end-user there writes nothing on the session, as following the sign-in page's link to it
+         * writes nothing.
+         */
+        fun pageToOpenOn(page: InteractiveFlowStepPage): InteractiveFlowStepPage {
+            return if (opensOnSignUp && page is InteractiveFlowStepPage.SignIn && page.signUpAllowed) {
+                InteractiveFlowStepPage.SignUp
+            } else {
+                page
+            }
+        }
+    }
 
     /**
      * Create a new [InteractiveFlowSession] for the end-user, answering [authorizationRequest], and return it
@@ -245,7 +261,7 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
             session = session,
             flow = flow,
             silent = Prompt.NONE.wireName in promptValues,
-            opensOnSignUp = refusal == null && client != null && opensOnSignUp(promptValues, client, flow)
+            opensOnSignUp = refusal == null && client != null && isOpenedOnSignUp(promptValues, client, flow)
         )
     }
 
@@ -256,7 +272,7 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
      * is not enabled, or where [flow] declares no sign-up page, and `create` is then served as if absent; see
      * `docs/design/oauth2-authorization.md`.
      */
-    private fun opensOnSignUp(promptValues: Set<String>, client: Client, flow: InteractiveFlow): Boolean {
+    private fun isOpenedOnSignUp(promptValues: Set<String>, client: Client, flow: InteractiveFlow): Boolean {
         return Prompt.CREATE.wireName in promptValues &&
             client.audience.signUpEnabled &&
             uncheckedAuthConfig.orThrow().passwordEnabled &&
