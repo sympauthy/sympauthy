@@ -1,13 +1,15 @@
 package com.sympauthy.api.admin.client
 
+import com.sympauthy.api.admin.receiver.AdminReceiverBackchannelLogoutResource
 import com.sympauthy.api.admin.receiver.AdminReceiverResource
 import com.sympauthy.api.admin.receiver.AdminReceiverResourceMapper
 import com.sympauthy.business.audience.Audience
 import com.sympauthy.business.client.AuthorizationWebhookOnFailure
 import com.sympauthy.business.client.Client
 import com.sympauthy.business.client.GrantType
-import com.sympauthy.business.receiver.Callback
 import com.sympauthy.business.receiver.Receiver
+import com.sympauthy.business.receiver.ReceiverAuthorization
+import com.sympauthy.business.receiver.ReceiverBackchannelLogout
 import com.sympauthy.business.scope.ConsentableUserScope
 import com.sympauthy.business.scope.EnabledScope
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -21,9 +23,10 @@ class AdminClientResourceMapperTest {
 
     private val receiver = Receiver(
         id = "backend",
-        url = URI.create("https://backend.example.com/authorization"),
-        secret = "a-shared-secret",
-        callbacks = setOf(Callback.AUTHORIZATION)
+        authorization = ReceiverAuthorization(
+            url = URI.create("https://backend.example.com/authorization"),
+            secret = "a-shared-secret"
+        )
     )
 
     private fun client(
@@ -73,7 +76,8 @@ class AdminClientResourceMapperTest {
                 AdminReceiverResource(
                     id = "backend",
                     url = "https://backend.example.com/authorization",
-                    callbacks = listOf("authorization")
+                    callbacks = listOf("authorization"),
+                    backchannelLogout = null
                 )
             ),
             resource.receivers
@@ -86,6 +90,31 @@ class AdminClientResourceMapperTest {
         val resource = mapper.toResource(client(onFailure = AuthorizationWebhookOnFailure.FALLBACK_TO_RULES))
 
         assertEquals(emptyList<AdminReceiverResource>(), resource.receivers)
+        assertNull(resource.onFailure)
+    }
+
+    @Test
+    fun `toResource - Publish where a receiver of backchannel-logout is posted logout tokens, and no URL it lacks`() {
+        val logoutReceiver = Receiver(
+            id = "app-backend",
+            backchannelLogout = ReceiverBackchannelLogout(URI.create("https://app.example.com/backchannel-logout"))
+        )
+
+        val resource = mapper.toResource(client(receivers = listOf(logoutReceiver)))
+
+        assertEquals(
+            listOf(
+                AdminReceiverResource(
+                    id = "app-backend",
+                    url = null,
+                    callbacks = listOf("backchannel_logout"),
+                    backchannelLogout = AdminReceiverBackchannelLogoutResource(
+                        uri = "https://app.example.com/backchannel-logout"
+                    )
+                )
+            ),
+            resource.receivers
+        )
         assertNull(resource.onFailure)
     }
 }

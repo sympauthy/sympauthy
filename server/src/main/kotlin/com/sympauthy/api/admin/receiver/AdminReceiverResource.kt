@@ -14,15 +14,32 @@ data class AdminReceiverResource(
     @get:Schema(description = "Identifier of the receiver.")
     @get:JsonProperty("id")
     val id: String,
-    @get:Schema(description = "URL this server sends the `authorization` callback to.")
+    @get:Schema(
+        description = "URL this server sends the `authorization` callback to. Absent unless `callbacks` holds " +
+                "`authorization`."
+    )
     @get:JsonProperty("url")
-    val url: String,
+    val url: String?,
     @get:ArraySchema(
         arraySchema = Schema(
             description = "Callbacks the receiver receives, for every client referencing it."
         ),
-        schema = Schema(allowableValues = ["authorization"])
+        schema = Schema(allowableValues = ["authorization", "backchannel_logout"])
     )
     @get:JsonProperty("callbacks")
-    val callbacks: List<String>
+    val callbacks: List<String>,
+    @get:Schema(
+        description = "Where the `backchannel_logout` callback posts its logout tokens. Absent unless `callbacks` " +
+                "holds `backchannel_logout`."
+    )
+    @get:JsonProperty("backchannel_logout")
+    val backchannelLogout: AdminReceiverBackchannelLogoutResource?
+)
+
+@Schema(description = "Where a receiver is posted the logout tokens of OpenID Connect Back-Channel Logout 1.0.")
+@Serdeable
+data class AdminReceiverBackchannelLogoutResource(
+    @get:Schema(description = "Endpoint the logout tokens of every client referencing the receiver are posted to.")
+    @get:JsonProperty("uri")
+    val uri: String
 )

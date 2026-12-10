@@ -32,14 +32,16 @@ class MailDeliverer(
 
     private val logger = loggerForClass()
 
-    override val destination: String = DESTINATION
+    override val destinations: Set<String> = setOf(DESTINATION)
 
     override val kinds: Set<String> = Mail.entries.mapTo(LinkedHashSet(), Mail::kind)
 
     /**
      * Whether mails are delivered at all, which needs a mail server configured.
      */
-    override val enabled: Boolean get() = mailSender != null
+    val enabled: Boolean get() = mailSender != null
+
+    override fun isAttempting(destination: String): Boolean = enabled
 
     /**
      * The mail server, where one is configured.

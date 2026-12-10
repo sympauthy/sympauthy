@@ -2,11 +2,11 @@
 
 A grant is what a client was allowed, and every token this server issues is issued under one. This
 document is the grant: what opens one and what it records, what a token under it keeps of its own,
-how a revocation and a lifetime reach it, what an administrator sees of it, and what collects it
-once it is finished. How a token is checked when it is presented — its signature, the key it is
-bound to, the `auth_time` it states, the id token — is [security's](security.md#tokens); the
-authorization that opens a grant before handing out its code is [the OAuth2
-authorization](oauth2-authorization.md), and whom a client may act as is
+how a revocation and a lifetime reach it, how its client is told it was revoked, what an
+administrator sees of it, and what collects it once it is finished. How a token is checked when it
+is presented — its signature, the key it is bound to, the `auth_time` it states, the id token — is
+[security's](security.md#tokens); the authorization that opens a grant before handing out its code
+is [the OAuth2 authorization](oauth2-authorization.md), and whom a client may act as is
 [security's](security.md#acting-as-a-person) too.
 
 ## What a grant is
@@ -181,6 +181,83 @@ is the open redirect the list exists to prevent, and one too long for the client
 would strand the person once the grant is gone. A grant that is no longer live, or already
 collected, leaves nothing to revoke, and the person is sent to the client's page all the same.
 
+## How a client is told a grant was revoked
+
+**A client is posted a logout token whenever a grant carrying `openid` that an authorization opened
+for it is taken out of service by a revocation**, whichever revocation it is: an administrator's, a
+consent revoked, a password reset, a replayed code, a logout, the client's own call to the
+revocation endpoint. That is OpenID Connect Back-Channel Logout 1.0, and it is what ends **the
+client's own session** with the person — the cookie its application set after the sign-in — which
+otherwise lives on until a refresh is refused, however soon the tokens under the grant stop working.
+
+**The client's own revocation sends one too.** [Whoever holds an access token of a public
+client](#how-a-revocation-reaches-a-grant) can make that call, so it is not always the client's own
+act, and a session the client never ended is what a logout token exists to end. A client that made
+the call is told what it did, which costs it one `200`. [The design
+FAQ](design-faq.md#is-a-client-told-of-every-revocation) holds the revocations that would have been
+left out.
+
+**One logout token per grant taken out of service, and per receiver of its client declaring
+`backchannel-logout`.** The token goes to [a receiver](receivers.md) the client references, at
+`receivers.<id>.backchannel-logout.uri`, an endpoint of its own beside the receiver's `url` — see
+[the design FAQ](design-faq.md#where-is-a-clients-logout-endpoint-declared). A revocation reaches
+[only the grants still live](#how-a-revocation-reaches-a-grant), so a grant already revoked, lapsed
+or expired sends nothing, and two revocations racing for one grant send one token.
+
+**A grant whose client never received a `sid` sends none**: one without `openid`, a
+`client_credentials` grant, an act-as grant, and a grant revoked before its code was exchanged. Each
+would name a session the client cannot recognise.
+
+**A logout token names the grant as `sid`, as [the id tokens issued under
+it](#how-a-person-signs-out-of-a-client) do, and the person as `sub`.** A grant is the client's own
+session with a person, so a client that signed the same person in twice ends the one the token
+names. The discovery document says so, with `backchannel_logout_supported` and
+`backchannel_logout_session_supported`.
+
+**What a logout token names is fixed when the grant is revoked, and each attempt signs a new one.**
+The client, the person and the grant are written with the revocation, since [a revoked grant is
+collected on the next run](#what-is-collected); every attempt then signs a token of its own, with a
+new `jti` and an `exp` two minutes after it, as §4 of the specification advises. A client that
+checks for a repeated `jti` would refuse a repeat with `400`, and a new one is a logout for a
+session already ended, which the specification counts a success — see [the design
+FAQ](design-faq.md#is-a-logout-token-signed-once-or-at-each-attempt).
+
+**A logout token is delivered by [the queue](delivery.md), and leaves once the revocation has
+committed.** It is written in the transaction that revokes the grant, an administrator's mass
+revocation included, which that lengthens — see [the design
+FAQ](design-faq.md#are-logout-tokens-written-inside-the-revocations-transaction). A poll takes it
+rather than a nudge, so that a mass revocation does not post every token to one receiver at once.
+
+**A logout token is worth delivering until the grant would have lapsed on its own**: the latest
+expiry among the grant's tokens and its codes at the moment it was revoked, and no later than the
+grant's lifetime. Past that nothing under the grant could still be used, and there is nothing left
+to end. A grant holding a refresh token with no expiry, and no lifetime of its own, sends a token
+that never expires.
+
+**Only a `2xx` delivers a logout token; an unwell or rate-limiting endpoint is retried, and every
+other answer gives it up.**
+
+| The endpoint | The token | The receiver's condition |
+| --- | --- | --- |
+| answers `2xx` | delivered | recovers |
+| answers `408`, `429` or `5xx`, times out, or cannot be reached | retried | degraded |
+| answers any other `4xx` | given up | degraded |
+| answers `3xx` | given up, not followed | degraded |
+
+**A `400` is given up**: the specification has the client answer it for a token it found invalid and
+for a logout that failed alike, and has the provider retransmit only after a recoverable error. **A
+`408` and a `429` are retried**, as asking to be tried later, and a mass revocation is what makes an
+endpoint rate-limit. **Every answer but a `2xx` degrades the receiver**, since [a logout token is
+composed by this server alone](logging.md#when-the-server-is-not-fully-operational), and a redirect
+says the endpoint the deployment declared is not the one answering. [The design
+FAQ](design-faq.md#which-answers-of-a-logout-endpoint-are-retried) holds the splits that lost.
+
+**A logout token whose receiver, callback, client or the reference between them is gone is given up
+at its next attempt**, as [a stored record naming what the configuration no longer offers
+is](../standards/config-layer-code-standard.md#nothing-is-carried-across-a-restart), and counted.
+The endpoint is otherwise read from the configuration at each attempt, so a token waiting for a
+receiver whose `uri` changed goes to the new one.
+
 ## How long a grant lives
 
 **A grant may be given an absolute lifetime, which no refresh extends.** Once
@@ -346,6 +423,15 @@ what that weighed.
 with, without reading its expiry, resolves the client it names, checks the URL through
 `ClientRedirectUriManager`, and only then revokes the grant `sid` names through `GrantManager`.
 `sid` is a generated claim like `auth_time`, which `IdTokenGenerator` writes.
+
+**`GrantManager` reads back, under the lock its revocation holds, the grants the revocation wrote
+its date on**, and hands each one carrying `openid` and holding a token to `LogoutTokenManager`,
+which queues a logout token for every receiver of its client declaring `backchannel-logout`. Every
+revocation of a grant naming a person takes that person's lock, but for an act-as grant, which
+carries no `openid`, so no other revocation writes a grant the read looks for between the update and
+the read. `ReceiverDeliverer` attempts them: it signs each through `LogoutTokenGenerator` with the
+key id tokens are signed with, posts it through `BackchannelLogoutClient`, and reads the endpoint's
+answer as a `DeliveryAttempt`.
 
 **`GrantStatus` is where a grant stands, and `GrantManager` reads it.** A grant is live when it
 passes the condition every revocation in `GrantRepository` writes under, read at the same moment,

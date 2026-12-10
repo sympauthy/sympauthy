@@ -76,6 +76,19 @@ data class OpenIdConfigurationResource(
     @get:JsonProperty("frontchannel_logout_supported")
     val frontchannelLogoutSupported: Boolean,
     @get:Schema(
+        description = "Whether this server supports OpenID Connect Back-Channel Logout 1.0. Always true: a client " +
+            "whose receivers declare `backchannel-logout` is posted a logout token whenever a grant carrying " +
+            "`openid` it holds is revoked."
+    )
+    @get:JsonProperty("backchannel_logout_supported")
+    val backchannelLogoutSupported: Boolean,
+    @get:Schema(
+        description = "Whether a logout token names the session it ends as `sid`, as the id tokens issued under " +
+            "the same grant do. Always true."
+    )
+    @get:JsonProperty("backchannel_logout_session_supported")
+    val backchannelLogoutSessionSupported: Boolean,
+    @get:Schema(
         description = "Scopes the configuration publishes in discovery (`scopes.<id>.published-in`). A scope " +
             "left out of this list is still served."
     )

@@ -207,6 +207,18 @@ class AdvancedConfigValidatorTest {
     }
 
     @Test
+    fun `validate - Reject a client events timeout of zero`() {
+        val ctx = ConfigParsingContext()
+
+        assertNull(validator.validate(ctx, parsedConfig(clientEventsTimeout = Duration.ZERO)))
+
+        assertEquals(
+            listOf("advanced.client-events.timeout" to "config.duration.not_positive"),
+            ctx.errors.map { it.key to it.messageId }
+        )
+    }
+
+    @Test
     fun `validate - Reject a negative retention`() {
         val ctx = ConfigParsingContext()
 
@@ -459,6 +471,7 @@ class AdvancedConfigValidatorTest {
         invitationDefaultExpiration: Duration = Duration.ofDays(7),
         invitationMaxExpiration: Duration = Duration.ofDays(30),
         validationCodeExpiration: Duration = Duration.ofMinutes(10),
+        clientEventsTimeout: Duration = Duration.ofSeconds(5),
         queue: ParsedQueueConfig = shippedQueue,
         databaseCircuitBreaker: ParsedCircuitBreakerConfig = shippedCircuitBreaker(DATABASE_CIRCUIT_BREAKER_KEY),
         saltLength: Int = 256,
@@ -492,6 +505,7 @@ class AdvancedConfigValidatorTest {
                 resendDelay = Duration.ofMinutes(1)
             ),
             webhookTimeout = Duration.ofSeconds(5),
+            clientEventsTimeout = clientEventsTimeout,
             pagination = pagination,
             securityContext = ParsedSecurityContextConfig(
                 knownUserRetention = knownUserRetention,

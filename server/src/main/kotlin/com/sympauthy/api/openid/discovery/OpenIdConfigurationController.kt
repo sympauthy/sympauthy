@@ -112,6 +112,8 @@ class OpenIdConfigurationController(
             introspectionEndpointAuthMethodsSupported = listOf("client_secret_basic", "client_secret_post"),
             endSessionEndpoint = urlsConfig.getUri(OPENID_LOGOUT_ENDPOINT).toString(),
             frontchannelLogoutSupported = false,
+            backchannelLogoutSupported = true,
+            backchannelLogoutSessionSupported = true,
             scopesSupported = scopes,
             responseTypesSupported = ResponseType.entries.map { it.wireName },
             responseModesSupported = listOf("query"),

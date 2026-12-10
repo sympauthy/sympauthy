@@ -5,6 +5,7 @@ import com.sympauthy.config.advanced.AdvancedConfig
 import com.sympauthy.config.advanced.EnabledAdvancedConfig
 import com.sympauthy.config.advanced.QueueConfig
 import com.sympauthy.data.queue.QueueItemRepository
+import com.sympauthy.data.queue.QueueItemSummaryEntity
 import com.sympauthy.platform.health.ConditionMonitor
 import com.sympauthy.platform.lock.JobLeaseManager
 import com.sympauthy.platform.lock.JobLeaseManager.Companion.GRACE_PERIOD
@@ -37,12 +38,14 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Duration
+import java.time.LocalDateTime
 import java.util.*
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Delivers the items [QueueManager] wrote, at least once, handing each to its destination's [QueueItemDeliverer],
+ * Delivers the items [QueueManager] wrote, at least once, handing each to the [QueueItemDeliverer] owning its
+ * destination,
  * retrying it until it goes through or expires, and sharing the work with every other instance of the deployment.
  * What it promises, and why, is `docs/design/delivery.md`.
  *
@@ -50,12 +53,17 @@ import java.util.concurrent.atomic.AtomicInteger
  * leases for as long as its attempt runs, so no other instance attempts it meanwhile and one that died leaves it to
  * be taken once the lease lapses. Between two attempts nobody holds it.
  *
- * **An item is attempted as soon as its commit returns**, on the [nudge] the queue gives, and otherwise by the poll
- * every instance runs every `advanced.queue.poll-interval`: what an instance left when it died, a retry whose time
- * has come, a nudge that never came. A nudge's attempt never waits behind the poll's.
+ * **An item is attempted as soon as its commit returns**, on the [nudge] the queue gives where its deliverer
+ * [attempts on one][QueueItemDeliverer.attemptsOnNudge], and otherwise by the poll every instance runs every
+ * `advanced.queue.poll-interval`: what an instance left when it died, a retry whose time has come, a nudge that never
+ * came. A nudge's attempt never waits behind the poll's.
  *
- * **A destination whose deliverer is disabled delivers nothing, and its items are given up as they expire**, by the
- * same poll, so that what was queued before it stopped delivering neither waits for good nor goes out long after.
+ * **A destination its deliverer is not attempting delivers nothing, and its items are given up as they expire**, by
+ * the same poll, so that what was queued before it stopped delivering neither waits for good nor goes out long
+ * after.
+ *
+ * **A destination the configuration no longer offers is still polled for, as long as items of it wait**, so that
+ * its deliverer gives them up rather than leaving them to wait for nobody.
  *
  * Every coroutine it starts reports its own failure: they are launched in [BackgroundScope], which installs no
  * handler.
@@ -87,7 +95,7 @@ open class QueueDelivery(
      * How many items of each destination this instance is attempting, nudged or polled, which
      * `advanced.queue.batch-size` bounds per destination.
      */
-    private val held: Map<String, AtomicInteger> = deliverers.associate { it.destination to AtomicInteger() }
+    private val held = ConcurrentHashMap<String, AtomicInteger>()
 
     /**
      * The items this instance is attempting, whose leases alone [renewLeases] pushes back: a lease lasts as long as
@@ -146,6 +154,13 @@ open class QueueDelivery(
     }
 
     /**
+     * Whether an item of [destination] is attempted when it is [nudged][nudge], rather than left to the poll.
+     */
+    fun nudges(destination: String): Boolean = deliverers.any { it.nudges(destination) }
+
+    private fun QueueItemDeliverer.nudges(destination: String) = attemptsOnNudge && owns(destination)
+
+    /**
      * Attempt [item] now, on this instance, once the commit that wrote it has returned.
      *
      * It takes the item only where nobody has, and never attempted it: an item whose transaction rolled back is
@@ -157,8 +172,10 @@ open class QueueDelivery(
      */
     fun nudge(item: QueueItem) {
         if (stopping) return
-        val deliverer = deliverers.firstOrNull { it.enabled && it.destination == item.destination } ?: return
-        val count = held.getValue(deliverer.destination)
+        val deliverer = deliverers.firstOrNull {
+            it.nudges(item.destination) && it.isAttempting(item.destination)
+        } ?: return
+        val count = heldFor(item.destination)
         if (!count.tryIncrementBelow(batchSize)) return
         attempts.launch {
             try {
@@ -176,26 +193,34 @@ open class QueueDelivery(
 
     /**
      * Publish the backlog, then claim for each destination as many items as this instance's attempts leave room
-     * for, and attempt each: those that are due where its deliverer is enabled, and only those that expired where it
-     * is not. The backlog is read apart, so that a gauge failing to read delays no item.
+     * for, and attempt each: those that are due where its deliverer is attempting it, and only those that expired
+     * where it is not. The backlog is read apart, so that a gauge failing to read delays no item.
+     *
+     * The destinations polled are those each deliverer offers, and those the backlog holds items of that a deliverer
+     * owns without offering them any more.
      */
     internal suspend fun pollOnce(config: QueueConfig) {
+        var waiting: Set<String> = emptySet()
         reportingFailure("read the queue's backlog") {
-            queueMetrics.recordBacklog(readBacklog())
+            val summaries = queueItemRepository.summarize()
+            waiting = summaries.mapTo(HashSet()) { it.destination }
+            queueMetrics.recordBacklog(toBacklog(summaries, queueItemRepository.now()))
         }
         for (deliverer in deliverers) {
-            if (stopping) return
-            reportingFailure("poll the queue for ${deliverer.destination}") {
-                claimFor(deliverer, config)
+            for (destination in deliverer.destinations + waiting.filter(deliverer::owns)) {
+                if (stopping) return
+                reportingFailure("poll the queue for $destination") {
+                    claimFor(deliverer, destination, config)
+                }
             }
         }
     }
 
-    private suspend fun claimFor(deliverer: QueueItemDeliverer, config: QueueConfig) {
-        val count = held.getValue(deliverer.destination)
+    private suspend fun claimFor(deliverer: QueueItemDeliverer, destination: String, config: QueueConfig) {
+        val count = heldFor(destination)
         val free = config.batchSize - count.get()
         if (free <= 0) return
-        claim(deliverer, free).forEach { item ->
+        claim(deliverer, destination, free).forEach { item ->
             count.incrementAndGet()
             attempts.launch {
                 try {
@@ -208,20 +233,20 @@ open class QueueDelivery(
     }
 
     /**
-     * Claim up to [limit] items for the destination of [deliverer] that are held by nobody, or by an instance whose
-     * lease lapsed, and hold them for this instance: items that are due where [deliverer] is enabled, and items that
+     * Claim up to [limit] items for [destination] that are held by nobody, or by an instance whose lease lapsed, and
+     * hold them for this instance: items that are due where [deliverer] is attempting [destination], and items that
      * expired, for it to give up, where it is not.
      *
      * The claim and the hold are one transaction: outside one, the rows the claim locks are released by the
      * autocommit that took them, and an instance polling at the same moment claims the same items.
      */
     @Transactional
-    internal open suspend fun claim(deliverer: QueueItemDeliverer, limit: Int): List<QueueItem> {
+    internal open suspend fun claim(deliverer: QueueItemDeliverer, destination: String, limit: Int): List<QueueItem> {
         val now = queueItemRepository.now()
-        val claimed = if (deliverer.enabled) {
-            queueItemRepository.claimDue(deliverer.destination, now, limit)
+        val claimed = if (deliverer.isAttempting(destination)) {
+            queueItemRepository.claimDue(destination, now, limit)
         } else {
-            queueItemRepository.claimExpired(deliverer.destination, now, limit)
+            queueItemRepository.claimExpired(destination, now, limit)
         }.map(queueItemMapper::toQueueItem)
         if (claimed.isEmpty()) return claimed
         queueItemRepository.holdClaimed(
@@ -270,17 +295,18 @@ open class QueueDelivery(
     }
 
     /**
-     * Hand [item], which this instance holds, to [deliverer], and leave it delivered, waiting for a retry, or given
-     * up. An item past its expiry is given up without being handed.
+     * Hand [item], which this instance holds, to [deliverer], and leave it delivered, waiting for a retry, handed
+     * back as it stood, or given up. An item past its expiry is given up without being handed.
      */
     internal suspend fun attempt(deliverer: QueueItemDeliverer, item: QueueItem) {
-        if (item.expirationDate.isBefore(queueItemRepository.now())) {
+        if (item.expirationDate?.isBefore(queueItemRepository.now()) == true) {
             giveUpExpired(deliverer, item)
             return
         }
         when (val attempt = deliverer.attempt(item)) {
             DeliveryAttempt.Delivered, DeliveryAttempt.Refused -> queueItemRepository.deleteHeld(item.id, holder)
             DeliveryAttempt.Retry -> retry(deliverer, item)
+            DeliveryAttempt.Deferred -> queueItemRepository.releaseHeld(item.id, holder)
             is DeliveryAttempt.Failed -> {
                 recordGivenUp(deliverer, item, attempt.outcome)
                 queueItemRepository.deleteHeld(item.id, holder)
@@ -289,7 +315,8 @@ open class QueueDelivery(
     }
 
     /**
-     * Leave [item] for its next attempt, or give it up where that attempt would fall after its expiry.
+     * Leave [item] for its next attempt, or give it up where that attempt would fall after its expiry. An item that
+     * never expires is retried every `advanced.queue.retry.max-delay` once its delay has grown to it.
      *
      * Where the configuration is not usable, the item is handed back due at once, for an instance that is ready:
      * this one does not poll.
@@ -299,7 +326,7 @@ open class QueueDelivery(
         val now = queueItemRepository.now()
         val config = (uncheckedAdvancedConfig as? EnabledAdvancedConfig)?.queue
         val nextAttemptDate = config?.let { now.plus(retryDelay(attemptCount, it)) } ?: now
-        if (nextAttemptDate.isAfter(item.expirationDate)) {
+        if (item.expirationDate != null && nextAttemptDate.isAfter(item.expirationDate)) {
             giveUpExpired(deliverer, item)
             return
         }
@@ -317,25 +344,31 @@ open class QueueDelivery(
 
     private fun recordGivenUp(deliverer: QueueItemDeliverer, item: QueueItem, outcome: Outcome) {
         if (item.kind in deliverer.kinds) {
-            queueMetrics.recordGivenUp(deliverer.destination, item.kind, outcome)
+            queueMetrics.recordGivenUp(item.destination, item.kind, outcome)
         }
     }
 
+    private fun heldFor(destination: String): AtomicInteger = held.computeIfAbsent(destination) { AtomicInteger() }
+
     /**
-     * How many items wait, and for how long the oldest has, for every kind each deliverer delivers, enabled or not.
+     * How many items wait, and for how long the oldest has, as of [now], for every kind each deliverer delivers to
+     * every destination it offers, attempted or not, and to every destination [summaries] holds items of that a
+     * deliverer owns.
      */
-    private suspend fun readBacklog(): List<QueueMetrics.Backlog> {
-        val now = queueItemRepository.now()
-        val summaries = queueItemRepository.summarize().associateBy { it.destination to it.kind }
+    private fun toBacklog(summaries: List<QueueItemSummaryEntity>, now: LocalDateTime): List<QueueMetrics.Backlog> {
+        val byDestinationAndKind = summaries.associateBy { it.destination to it.kind }
         return deliverers.flatMap { deliverer ->
-            deliverer.kinds.map { kind ->
-                val summary = summaries[deliverer.destination to kind]
-                QueueMetrics.Backlog(
-                    destination = deliverer.destination,
-                    kind = kind,
-                    pending = summary?.pendingCount ?: 0,
-                    oldestAgeSeconds = summary?.let { Duration.between(it.oldestCreationDate, now).seconds } ?: 0
-                )
+            val destinations = deliverer.destinations + summaries.map { it.destination }.filter(deliverer::owns)
+            destinations.flatMap { destination ->
+                deliverer.kinds.map { kind ->
+                    val summary = byDestinationAndKind[destination to kind]
+                    QueueMetrics.Backlog(
+                        destination = destination,
+                        kind = kind,
+                        pending = summary?.pendingCount ?: 0,
+                        oldestAgeSeconds = summary?.let { Duration.between(it.oldestCreationDate, now).seconds } ?: 0
+                    )
+                }
             }
         }
     }

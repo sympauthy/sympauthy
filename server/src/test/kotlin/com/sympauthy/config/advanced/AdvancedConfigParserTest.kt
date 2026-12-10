@@ -245,6 +245,30 @@ class AdvancedConfigParserTest {
     }
 
     @Test
+    fun `parse - Read the client events timeout a deployment wrote`() {
+        val ctx = ConfigParsingContext()
+
+        assertEquals(Duration.ofSeconds(5), parse(ctx).clientEventsTimeout)
+    }
+
+    @Test
+    fun `parse - Report a client events timeout missing or not a duration`() {
+        val missing = ConfigParsingContext()
+        val invalid = ConfigParsingContext()
+
+        assertNull(parse(missing, clientEventsTimeout = null).clientEventsTimeout)
+        assertNull(parse(invalid, clientEventsTimeout = "soon").clientEventsTimeout)
+        assertEquals(
+            listOf("advanced.client-events.timeout" to "config.missing"),
+            missing.errors.map { it.key to it.messageId }
+        )
+        assertEquals(
+            listOf("advanced.client-events.timeout" to "config.invalid_duration"),
+            invalid.errors.map { it.key to it.messageId }
+        )
+    }
+
+    @Test
     fun `parse - Read the queue's timings`() {
         val ctx = ConfigParsingContext()
 
@@ -321,6 +345,7 @@ class AdvancedConfigParserTest {
         geoHeaders: SecurityContextGeoHeadersConfigurationProperties = noGeoHeaders,
         knownUserRetention: String? = "180d",
         webhookTimeout: String? = "5s",
+        clientEventsTimeout: String? = "5s",
         pollInterval: String? = "5s",
         shutdownGrace: String? = "5s",
         databaseFailureThreshold: String? = "5",
@@ -336,6 +361,9 @@ class AdvancedConfigParserTest {
         validationCodeProperties = validationCodeProperties,
         authorizationWebhookProperties = object : AuthorizationWebhookConfigurationProperties {
             override val timeout = webhookTimeout
+        },
+        clientEventsProperties = object : ClientEventsConfigurationProperties {
+            override val timeout = clientEventsTimeout
         },
         paginationProperties = paginationProperties,
         securityContextProperties = object : SecurityContextConfigurationProperties {

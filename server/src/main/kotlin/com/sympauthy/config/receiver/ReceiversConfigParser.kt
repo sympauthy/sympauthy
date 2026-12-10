@@ -21,7 +21,11 @@ data class ParsedReceiver(
     /**
      * The callbacks as written, each null where it named none the server makes; null where no list was written.
      */
-    val callbacks: List<Callback?>?
+    val callbacks: List<Callback?>?,
+    /** Where logout tokens are posted, null where none was written or the parser refused it. */
+    val backchannelLogoutUri: URI?,
+    /** Whether that endpoint was written, so that one missing is told from one the parser refused. */
+    val hasBackchannelLogoutUri: Boolean
 )
 
 @Singleton
@@ -61,6 +65,15 @@ class ReceiversConfigParser(
             }
         }
 
+        // Posted to over TLS alone, since a logout token names a person and their session.
+        val backchannelLogoutUri = properties.backchannelLogout?.uri?.let { unresolved ->
+            ctx.parse {
+                templateResolver.resolveHttpsUrl(
+                    unresolved, mapOf("urls.root" to rootUri.toString()), "$configKeyPrefix.backchannel-logout.uri"
+                )
+            }
+        }
+
         val secret = ctx.parse {
             parser.getString(properties, "$configKeyPrefix.secret", ReceiverConfigurationProperties::secret)
         }
@@ -71,7 +84,9 @@ class ReceiversConfigParser(
             hasUrl = properties.url != null,
             secret = secret,
             hasSecret = properties.secret != null,
-            callbacks = callbacks
+            callbacks = callbacks,
+            backchannelLogoutUri = backchannelLogoutUri,
+            hasBackchannelLogoutUri = properties.backchannelLogout?.uri != null
         )
     }
 

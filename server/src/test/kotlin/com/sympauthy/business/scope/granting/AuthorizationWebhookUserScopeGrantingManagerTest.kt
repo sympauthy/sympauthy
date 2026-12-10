@@ -8,8 +8,8 @@ import com.sympauthy.business.client.GrantType
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.flow.type.oauth2authorize.OAuth2AuthorizeInteractiveFlowTypeManager
-import com.sympauthy.business.receiver.Callback
 import com.sympauthy.business.receiver.Receiver
+import com.sympauthy.business.receiver.ReceiverAuthorization
 import com.sympauthy.business.scope.BuiltInGrantableScopeId
 import com.sympauthy.business.scope.EnabledScope
 import com.sympauthy.business.scope.GrantableUserScope
@@ -112,9 +112,10 @@ class AuthorizationWebhookUserScopeGrantingManagerTest {
 
     private val receiver = Receiver(
         id = "backend",
-        url = URI.create("https://example.com/webhook"),
-        secret = "test-secret",
-        callbacks = setOf(Callback.AUTHORIZATION)
+        authorization = ReceiverAuthorization(
+            url = URI.create("https://example.com/webhook"),
+            secret = "test-secret"
+        )
     )
 
     @Test
@@ -341,7 +342,7 @@ class AuthorizationWebhookUserScopeGrantingManagerTest {
                 id = "app-b", receivers = listOf(receiver)
             )
             coEvery {
-                authorizationWebhookClient.callWebhook(receiver, any<AuthorizationWebhookRequest>())
+                authorizationWebhookClient.callWebhook(receiver.authorization!!, any<AuthorizationWebhookRequest>())
             } returns AuthorizationWebhookResult.Failure(message = "Service Unavailable")
             val failureThreshold = CircuitBreakersConfig.SHIPPED.receivers.failureThreshold
             repeat(failureThreshold) { index ->
@@ -353,7 +354,7 @@ class AuthorizationWebhookUserScopeGrantingManagerTest {
             manager.applyAuthorizationWebhookScopeGranting(sessionB, listOf(scope1), emptyList())
 
             coVerify(exactly = failureThreshold) {
-                authorizationWebhookClient.callWebhook(receiver, any<AuthorizationWebhookRequest>())
+                authorizationWebhookClient.callWebhook(receiver.authorization!!, any<AuthorizationWebhookRequest>())
             }
         }
 }

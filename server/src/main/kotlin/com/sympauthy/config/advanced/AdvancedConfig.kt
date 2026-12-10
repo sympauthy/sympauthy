@@ -30,6 +30,7 @@ data class EnabledAdvancedConfig(
     val invitationConfig: InvitationAdvancedConfig,
     val validationCode: ValidationCodeConfig,
     val authorizationWebhook: AuthorizationWebhookAdvancedConfig,
+    val clientEvents: ClientEventsAdvancedConfig,
     val pagination: PaginationConfig,
     val securityContext: SecurityContextConfig,
     val queue: QueueConfig,
@@ -171,6 +172,17 @@ data class CircuitBreakerConfig(
 )
 
 data class AuthorizationWebhookAdvancedConfig(
+    val timeout: Duration,
+)
+
+/**
+ * How the events a client receives at a receiver's endpoint are sent: OpenID Connect Back-Channel Logout's logout
+ * tokens today.
+ */
+data class ClientEventsAdvancedConfig(
+    /**
+     * How long one attempt to a receiver's event endpoint waits for its answer.
+     */
     val timeout: Duration,
 )
 

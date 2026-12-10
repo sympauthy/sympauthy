@@ -7,6 +7,8 @@ import com.sympauthy.business.flow.AuthorizationFlow
 import com.sympauthy.business.flow.InteractiveFlow
 import com.sympauthy.business.receiver.Callback
 import com.sympauthy.business.receiver.Receiver
+import com.sympauthy.business.receiver.ReceiverAuthorization
+import com.sympauthy.business.receiver.ReceiverBackchannelLogout
 import com.sympauthy.business.scope.BuiltInGrantableScopeId
 import com.sympauthy.business.scope.ClientScope
 import com.sympauthy.business.scope.ConsentableUserScope
@@ -176,9 +178,13 @@ class ClientsConfigFactoryTest {
 
     private fun receiver(id: String, vararg callbacks: Callback = arrayOf(Callback.AUTHORIZATION)) = Receiver(
         id = id,
-        url = URI.create("https://$id.example.com/authorization"),
-        secret = "$id-secret",
-        callbacks = callbacks.toSet()
+        authorization = ReceiverAuthorization(
+            url = URI.create("https://$id.example.com/authorization"),
+            secret = "$id-secret"
+        ).takeIf { Callback.AUTHORIZATION in callbacks },
+        backchannelLogout = ReceiverBackchannelLogout(
+            uri = URI.create("https://$id.example.com/backchannel-logout")
+        ).takeIf { Callback.BACKCHANNEL_LOGOUT in callbacks }
     )
 
     private fun apps(

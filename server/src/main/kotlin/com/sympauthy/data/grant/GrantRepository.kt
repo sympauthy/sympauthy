@@ -161,6 +161,34 @@ interface GrantRepository : CoroutineCrudRepository<GrantEntity, UUID>, Coroutin
     ): Int
 
     /**
+     * The grants of the accounts among [userIds] that were revoked at [revokedAt] exactly. [revokedAt] has to be
+     * stored whole, with no precision the column drops, for a grant written at it to match.
+     */
+    @Query("SELECT * FROM grants WHERE user_id IN (:userIds) AND revoked_at = :revokedAt")
+    suspend fun findByUserIdInAndRevokedAt(userIds: Collection<UUID>, revokedAt: LocalDateTime): List<GrantEntity>
+
+    /**
+     * How long what was issued under each of the grants [ids] lives, read off its tokens and its authorization
+     * codes.
+     */
+    @Query(
+        """
+        SELECT
+          g.id AS grant_id,
+          (SELECT COUNT(*) FROM authentication_tokens t WHERE t.grant_id = g.id) AS token_count,
+          (SELECT MAX(t.expiration_date) FROM authentication_tokens t WHERE t.grant_id = g.id)
+            AS latest_token_expiration_date,
+          (SELECT COUNT(*) FROM authentication_tokens t WHERE t.grant_id = g.id AND t.expiration_date IS NULL)
+            AS unexpiring_token_count,
+          (SELECT MAX(c.expiration_date) FROM authorization_codes c WHERE c.grant_id = g.id)
+            AS latest_code_expiration_date
+        FROM grants g
+        WHERE g.id IN (:ids)
+        """
+    )
+    suspend fun findLifetimesByIdIn(ids: Collection<UUID>): List<GrantLifetimeEntity>
+
+    /**
      * The identifiers of the clients the stored grants were opened for, each once.
      */
     @Query("SELECT DISTINCT client_id FROM grants")

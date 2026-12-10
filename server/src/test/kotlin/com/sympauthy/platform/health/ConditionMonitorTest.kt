@@ -253,6 +253,29 @@ class ConditionMonitorTest {
     }
 
     @Test
+    fun `isRefusing - Answers what admit would, from the breaker opening to the test call ending, moving nothing`() {
+        val receiver = Condition.Receiver("backend")
+        repeat(2) { breaker.fail(receiver, start) }
+        assertFalse(breaker.isRefusing(receiver, start))
+
+        breaker.fail(receiver, start)
+
+        assertTrue(breaker.isRefusing(receiver, start.plusSeconds(29)))
+        assertFalse(breaker.isRefusing(receiver, start.plusSeconds(30)))
+        val test = breaker.admit(receiver, start.plusSeconds(30))
+        assertTrue(breaker.isRefusing(receiver, start.plusSeconds(31)))
+        breaker.reportCallAnswered(test, start.plusSeconds(32))
+        assertFalse(breaker.isRefusing(receiver, start.plusSeconds(33)))
+    }
+
+    @Test
+    fun `isRefusing - Never refuses a condition with no breaker`() {
+        repeat(10) { breaker.fail(Condition.Mail, start) }
+
+        assertFalse(breaker.isRefusing(Condition.Mail, start))
+    }
+
+    @Test
     fun `reportCallFailure - Opens the breaker again for another open duration when the test call fails`() {
         repeat(3) { breaker.fail(Condition.Database, start) }
 

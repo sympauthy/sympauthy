@@ -1,7 +1,7 @@
 package com.sympauthy.client.authorization.webhook
 
-import com.sympauthy.business.receiver.Callback
 import com.sympauthy.business.receiver.Receiver
+import com.sympauthy.business.receiver.ReceiverAuthorization
 import com.sympauthy.config.advanced.AdvancedConfig
 import com.sympauthy.config.advanced.AuthorizationWebhookAdvancedConfig
 import io.micronaut.http.client.HttpClient
@@ -63,9 +63,10 @@ class AuthorizationWebhookClientTest {
     private fun mockReceiver(): Receiver {
         return Receiver(
             id = "backend",
-            url = URI.create(mockWebServer.url("/webhook").toString()),
-            secret = "test-secret",
-            callbacks = setOf(Callback.AUTHORIZATION),
+            authorization = ReceiverAuthorization(
+                url = URI.create(mockWebServer.url("/webhook").toString()),
+                secret = "test-secret"
+            )
         )
     }
 
@@ -78,7 +79,7 @@ class AuthorizationWebhookClientTest {
                 .setBody("""{"scopes":{"scope1":"grant"}}""")
         )
 
-        val result = client.callWebhook(mockReceiver(), request)
+        val result = client.callWebhook(mockReceiver().authorization!!, request)
 
         assertIs<AuthorizationWebhookResult.Success>(result)
         assertEquals(mapOf("scope1" to "grant"), result.response.scopes)
@@ -113,7 +114,7 @@ class AuthorizationWebhookClientTest {
                 .setBodyDelay(5, TimeUnit.SECONDS)
         )
 
-        val result = timeoutClient.callWebhook(mockReceiver(), request)
+        val result = timeoutClient.callWebhook(mockReceiver().authorization!!, request)
 
         assertIs<AuthorizationWebhookResult.Failure>(result)
     }
@@ -127,7 +128,7 @@ class AuthorizationWebhookClientTest {
                 .setBody("""{"error":"bad request"}""")
         )
 
-        val result = client.callWebhook(mockReceiver(), request)
+        val result = client.callWebhook(mockReceiver().authorization!!, request)
 
         assertIs<AuthorizationWebhookResult.Failure>(result)
     }
@@ -141,7 +142,7 @@ class AuthorizationWebhookClientTest {
                 .setBody("""not valid json""")
         )
 
-        val result = client.callWebhook(mockReceiver(), request)
+        val result = client.callWebhook(mockReceiver().authorization!!, request)
 
         assertIs<AuthorizationWebhookResult.Failure>(result)
     }

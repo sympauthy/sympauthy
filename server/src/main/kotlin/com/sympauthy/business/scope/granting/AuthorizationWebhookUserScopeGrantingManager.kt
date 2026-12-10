@@ -69,6 +69,8 @@ class AuthorizationWebhookUserScopeGrantingManager(
         val client = clientManagerProvider.get().findClientById(clientId)
         val receiver = client.authorizationWebhookReceiver
             ?: return ScopeGrantingMethodResult()
+        // Present on every receiver declaring the callback, which is what made it the client's webhook receiver.
+        val authorization = receiver.authorization ?: return ScopeGrantingMethodResult()
 
         val request = AuthorizationWebhookRequest(
             userId = onGoingSession.userId.toString(),
@@ -81,7 +83,7 @@ class AuthorizationWebhookUserScopeGrantingManager(
             remoteCallMonitor.observe(
                 Condition.Receiver(receiver.id), WEBHOOK_OPERATION, Outcome::errorOf, ::verdictOf
             ) {
-                authorizationWebhookClient.callWebhook(receiver, request)
+                authorizationWebhookClient.callWebhook(authorization, request)
             }
         } catch (_: RefusedCallException) {
             return onFailure(client.authorizationWebhookOnFailure, requestedScopes)

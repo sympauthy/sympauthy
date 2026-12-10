@@ -106,6 +106,21 @@ class ConditionMonitor private constructor(
     }
 
     /**
+     * Whether [admit] would refuse a call to [condition] at [now]: its breaker is open and its open duration has not
+     * passed, or a test call is in flight. It moves nothing.
+     */
+    fun isRefusing(condition: Condition, now: Instant = Instant.now()): Boolean {
+        val breaker = condition.circuitBreakerOf(circuitBreakers) ?: return false
+        val current = states[condition]?.get() as? Open ?: return false
+        val testingSince = current.testingSince
+        return if (testingSince == null) {
+            now.isBefore(current.until)
+        } else {
+            now.isBefore(testingSince.plus(breaker.openDuration))
+        }
+    }
+
+    /**
      * Report that [call] failed with [failure], if there is one, which lost what [lost] counts.
      *
      * A call ended twice is reported the first time only.

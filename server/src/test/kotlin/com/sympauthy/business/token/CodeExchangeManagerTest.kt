@@ -72,7 +72,10 @@ class CodeExchangeManagerTest {
      * alone, so every scenario runs them instead of stubbing an answer to them.
      */
     @SpyK
-    var grantManager = GrantManager(mockk(), mockk(), mockk(), userManager, mockk(), TokenMetrics(OpenTelemetry.noop()))
+    var grantManager = GrantManager(
+        mockk(), mockk(), mockk(), userManager, mockk(),
+        TokenMetrics(OpenTelemetry.noop()), mockk(), mockk()
+    )
 
     private val objectLockRepository = mockk<ObjectLockRepository>(relaxed = true)
 

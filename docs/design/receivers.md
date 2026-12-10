@@ -2,7 +2,10 @@
 
 A receiver is a server of the deployment's that this server calls about a client: a **callback**.
 The authorization webhook, asked during an authorization which scopes to grant, is the callback
-named `authorization`. This document covers what a deployment declares for one, what a client
+named `authorization`; the logout token of OpenID Connect Back-Channel Logout, posted when a grant
+of the client is revoked, is the one named `backchannel-logout`, and [the
+grants](grants.md#how-a-client-is-told-a-grant-was-revoked) hold when one is sent. This document
+covers what a deployment declares for one, what a client
 references, and why a receiver is one dependency whichever clients it serves. What a degraded
 dependency does to serving, and what its breaker does, is [logging](logging.md)'s.
 
@@ -27,7 +30,7 @@ Either would be a dependency on `/health` that nothing ever calls, and a value t
 where it was written [is
 refused](../standards/config-layer-code-standard.md#the-artifacts-of-a-configuration-domain).
 
-**A receiver's URL resolves `${urls.root}` and nothing else.** It belongs to no single client, so a
+**A receiver's URLs resolve `${urls.root}` and nothing else.** It belongs to no single client, so a
 client's own URIs have nothing to resolve against.
 
 ## The credentials are this server's, not a client's
@@ -38,9 +41,15 @@ authorization webhook sends `client_id`, so nothing about a client needs to be i
 a deployment sharing one between clients decides it by writing the reference — see [the design
 FAQ](design-faq.md#are-a-receivers-credentials-its-own-or-each-clients).
 
-**A receiver carries the credential of each callback it declares, and only while it declares
-it.** The `authorization` callback is signed with `receivers.<id>.secret` and sent to
-`receivers.<id>.url`, so both are required while a receiver declares it.
+**A receiver carries the endpoint and the credential of each callback it declares, and only while it
+declares it.** The `authorization` callback is signed with `receivers.<id>.secret` and sent to
+`receivers.<id>.url`, so both are required while a receiver declares it and refused where it does
+not. The `backchannel-logout` callback is posted to `receivers.<id>.backchannel-logout.uri`,
+required while the receiver declares it and refused where it does not; it needs no credential, since
+a logout token is signed with this server's key.
+
+**A logout endpoint is an absolute `https` URL with no fragment.** A logout token carries a person's
+identifier and their session, and Back-Channel Logout §2.2 refuses a fragment.
 
 ## What an authorization does without an answer is the client's
 
@@ -78,11 +87,25 @@ listing a receiver under the ids of its clients instead would report one server 
 again — see [the design
 FAQ](design-faq.md#is-a-degraded-receiver-listed-by-its-id-or-by-its-clients).
 
+## A receiver is a destination of the queue
+
+**What the queue delivers to a receiver is an item of the destination `receiver:<id>`**, named as
+its condition is, so [the cap on what an instance attempts at once](delivery.md) holds per receiver,
+and the backlog is counted per receiver. A receiver referenced by several clients receives every one
+of their callbacks there, each naming its client.
+
+**While a receiver's breaker is open, its waiting items are left untouched.** No poll attempts them,
+their retries do not advance, and each is still given up at its expiry; once the open duration has
+passed, the first call to the receiver, whatever makes it, is the test call. A receiver's
+authorization webhook failing and its logout endpoint failing move the one breaker.
+
 ## What implements it
 
 **`Receiver` and its `Callback` are the model, and `Callback`'s KDoc is the authoritative list of
-the callbacks this server makes.** A client carries the receivers it resolved and its own policy, and
-reads the one receiving `authorization` off its receivers rather than holding a second copy of it.
+the callbacks this server makes.** A `Receiver` carries what each callback it declares is sent with,
+and what it does not declare is absent, so a callback it declares is one it can be sent. A client
+carries the receivers it resolved and its own policy, and reads the one receiving `authorization`
+off its receivers rather than holding a second copy of it.
 
 **`config.receiver` builds the receivers, and `config.client` resolves the references.** The
 clients and the templates are validated against the receivers declared, so the refusal of a
@@ -92,11 +115,11 @@ is known.
 **`Condition.Receiver` is the receiver's condition**, declared by `ReceiverConditionDeclarer` and
 reached through `RemoteCallMonitor` with the receiver's id, whichever client the call is made for.
 
-## What this document does not settle
+**`ReceiverDeliverer` delivers what the queue holds for every receiver**, and asks
+`ConditionMonitor.isRefusing` whether the receiver's breaker lets a call through before the poll
+claims its items.
 
-**The callbacks a queue delivers.** None is built yet, so how a receiver's queue is a destination of
-[the delivery](delivery.md), and what its breaker does to the items waiting for it, is built and
-written here with the first of them.
+## What this document does not settle
 
 **An expression deciding whether a callback is sent.** Each receiver receives every callback it
 declares, for every client referencing it.

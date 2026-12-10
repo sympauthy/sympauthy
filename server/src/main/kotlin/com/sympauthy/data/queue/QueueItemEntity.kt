@@ -28,7 +28,10 @@ class QueueItemEntity(
     @MappedProperty(type = DataType.JSON)
     val payload: String,
     val creationDate: LocalDateTime,
-    val expirationDate: LocalDateTime,
+    /**
+     * When it stops being worth delivering, null where it never does.
+     */
+    val expirationDate: LocalDateTime?,
     val attemptCount: Int = 0,
     val nextAttemptDate: LocalDateTime,
     val holder: String? = null,

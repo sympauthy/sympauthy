@@ -21,4 +21,12 @@ class ReceiverConfigurationPropertiesTest {
             keys.findUnboundKeys("templates.clients.default.webhooks.authorization.secret", "a-shared-secret")
         )
     }
+
+    @Test
+    fun `Where logout tokens are posted is declared on a receiver`() {
+        assertEquals(
+            emptyList<String>(),
+            keys.findUnboundKeys("receivers.backend.backchannel-logout.uri", "https://backend.example.com/logout")
+        )
+    }
 }

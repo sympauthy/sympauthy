@@ -3,6 +3,7 @@ package com.sympauthy.business.grant
 import com.sympauthy.api.exception.OAuth2Exception
 import com.sympauthy.business.authorization.RequestedClaims
 import com.sympauthy.business.client.Client
+import com.sympauthy.business.client.ClientManager
 import com.sympauthy.business.client.GrantType
 import com.sympauthy.business.consent.ConsentedBy
 import com.sympauthy.business.exception.BusinessException
@@ -12,6 +13,7 @@ import com.sympauthy.business.flow.type.oauth2authorize.InteractiveFlowSessionTy
 import com.sympauthy.business.oauth2.OAuth2ErrorCode.INVALID_GRANT
 import com.sympauthy.business.scope.granting.GrantedBy
 import com.sympauthy.business.token.AuthenticationToken
+import com.sympauthy.business.token.LogoutTokenManager
 import com.sympauthy.business.user.User
 import com.sympauthy.business.user.UserManager
 import com.sympauthy.config.auth.AuthConfig
@@ -22,6 +24,7 @@ import com.sympauthy.config.auth.GrantConfig
 import com.sympauthy.config.auth.InteractiveFlowConfig
 import com.sympauthy.config.auth.TokenConfig
 import com.sympauthy.data.grant.GrantEntity
+import com.sympauthy.data.grant.GrantLifetimeEntity
 import com.sympauthy.data.grant.GrantRepository
 import com.sympauthy.data.lock.ObjectLockRepository
 import com.sympauthy.platform.lock.HeldStripes
@@ -70,13 +73,21 @@ class GrantManagerTest {
 
     private val tokenMetrics = spyk(TokenMetrics(OpenTelemetry.noop()))
 
+    private val logoutTokenManager = mockk<LogoutTokenManager>()
+
+    private val clientManager = mockk<ClientManager>()
+
+    private val web = mockk<Client>()
+
     private fun grantManager(grantExpiration: Duration? = null) = GrantManager(
         grantRepository = grantRepository,
         grantMapper = GrantMapper(),
         lockManager = LockManager(objectLockRepository, HeldStripes(), LockMetrics(OpenTelemetry.noop())),
         userManager = userManager,
         uncheckedAuthConfig = authConfig(grantExpiration),
-        tokenMetrics = tokenMetrics
+        tokenMetrics = tokenMetrics,
+        logoutTokenManager = logoutTokenManager,
+        clientManager = clientManager
     )
 
     private fun authConfig(grantExpiration: Duration?): AuthConfig = EnabledAuthConfig(
@@ -310,6 +321,7 @@ class GrantManagerTest {
             coEvery {
                 grantRepository.updateRevokedAtByActorGrantId(grant.id, capture(cascadeRevokedAt), "CLIENT", null)
             } returns 0
+            revokedReadBack()
 
             grantManager().revokeGrant(grant, GrantRevokedBy.CLIENT, null)
 
@@ -376,6 +388,7 @@ class GrantManagerTest {
         val ids = listOf(anaWeb.id!!, bobWeb.id!!)
         coEvery { grantRepository.updateRevokedAtByIdIn(ids, any(), "ADMIN", adminId) } returns 2
         coEvery { grantRepository.updateRevokedAtByActorGrantIdIn(ids, any(), "ADMIN", adminId) } returns 1
+        revokedReadBack()
 
         val count = grantManager().revokeGrants(
             GrantRevocationCriteria(userIds = setOf(ana, bob), clientIds = setOf("web")),
@@ -404,6 +417,7 @@ class GrantManagerTest {
         val ids = listOf(anaWeb.id!!, clientCredentials.id!!)
         coEvery { grantRepository.updateRevokedAtByIdIn(ids, any(), "ADMIN", null) } returns 2
         coEvery { grantRepository.updateRevokedAtByActorGrantIdIn(ids, any(), "ADMIN", null) } returns 0
+        revokedReadBack()
 
         val count = grantManager().revokeGrants(
             GrantRevocationCriteria(clientIds = setOf("web", "client")),
@@ -432,12 +446,13 @@ class GrantManagerTest {
     fun `revokeGrantsByUserAndAudience - Revokes at the date given holding the lock over the account`() = runTest {
         val userId = UUID.randomUUID()
         val adminId = UUID.randomUUID()
-        val revokedAt = LocalDateTime.now()
+        val revokedAt = LocalDateTime.of(2026, 12, 10, 9, 30)
         coEvery {
             grantRepository.updateRevokedAtByUserIdAndAudienceIdAndActorGrantIdIsNull(
                 userId, "audience", revokedAt, "CONSENT_REVOKED", adminId
             )
         } returns 3
+        revokedReadBack()
 
         val count = grantManager().revokeGrantsByUserAndAudience(
             userId = userId,
@@ -460,10 +475,11 @@ class GrantManagerTest {
     fun `revokeGrantsByPasswords - Revokes what the passwords opened, holding the lock over the account`() = runTest {
         val userId = UUID.randomUUID()
         val passwordIds = listOf(UUID.randomUUID(), UUID.randomUUID())
-        val revokedAt = LocalDateTime.now()
+        val revokedAt = LocalDateTime.of(2026, 12, 10, 9, 30)
         coEvery {
             grantRepository.updateRevokedAtByPasswordIdIn(passwordIds, revokedAt, "PASSWORD_RESET", null)
         } returns 2
+        revokedReadBack()
 
         val count = grantManager().revokeGrantsByPasswords(userId, passwordIds, revokedAt)
 
@@ -480,6 +496,162 @@ class GrantManagerTest {
         assertEquals(0, grantManager().revokeGrantsByPasswords(UUID.randomUUID(), emptyList(), LocalDateTime.now()))
 
         coVerify(exactly = 0) { grantRepository.updateRevokedAtByPasswordIdIn(any(), any(), any(), any()) }
+    }
+
+    /** Answer [grants] to a revocation reading back the grants it wrote its date on. */
+    private fun revokedReadBack(vararg grants: GrantEntity) {
+        coEvery { grantRepository.findByUserIdInAndRevokedAt(any(), any()) } returns grants.toList()
+    }
+
+    /** An `authorization_code` row of [userId] opened for `web`, carrying `openid` where [openId]. */
+    private fun openIdEntity(userId: UUID, openId: Boolean = true, expirationDate: LocalDateTime? = null) = GrantEntity(
+        userId = userId,
+        clientId = "web",
+        audienceId = "audience",
+        grantType = "authorization_code",
+        grantedScopes = if (openId) arrayOf("openid") else emptyArray(),
+        consentedScopes = emptyArray(),
+        clientScopes = emptyArray(),
+        sessionId = UUID.randomUUID(),
+        creationDate = LocalDateTime.now().minusDays(1),
+        expirationDate = expirationDate
+    ).apply { id = UUID.randomUUID() }
+
+    private fun lifetime(
+        entity: GrantEntity,
+        tokenCount: Long = 2,
+        latestTokenExpirationDate: LocalDateTime? = null,
+        unexpiringTokenCount: Long = 0,
+        latestCodeExpirationDate: LocalDateTime? = null
+    ) = GrantLifetimeEntity(
+        grantId = entity.id!!,
+        tokenCount = tokenCount,
+        latestTokenExpirationDate = latestTokenExpirationDate,
+        unexpiringTokenCount = unexpiringTokenCount,
+        latestCodeExpirationDate = latestCodeExpirationDate
+    )
+
+    /** Resolve `web` to a client whose revoked grants send a logout token where [web]. */
+    private fun sentFor(web: Boolean) {
+        coEvery { clientManager.findClientByIdOrNull("web") } returns this.web
+        coEvery { logoutTokenManager.isSentFor(this@GrantManagerTest.web) } returns web
+    }
+
+    /** Revoke [entity] as its client would, the revocation writing at the date the read-back is then asked for. */
+    private suspend fun revokeAsClient(entity: GrantEntity) {
+        val revokedAt = slot<LocalDateTime>()
+        coEvery { grantRepository.updateRevokedAt(entity.id!!, capture(revokedAt), "CLIENT", null) } returns 1
+        coEvery { grantRepository.updateRevokedAtByActorGrantId(entity.id!!, any(), "CLIENT", null) } returns 0
+        coEvery {
+            grantRepository.findByUserIdInAndRevokedAt(listOf(entity.userId!!), match { it == revokedAt.captured })
+        } returns listOf(entity)
+        grantManager().revokeGrant(GrantMapper().toGrant(entity), GrantRevokedBy.CLIENT, null)
+    }
+
+    @Test
+    fun `revokeGrant - Queues a logout token for a grant carrying openid until it would have lapsed`() = runTest {
+        val entity = openIdEntity(UUID.randomUUID())
+        val latestToken = LocalDateTime.now().plusDays(30)
+        sentFor(web = true)
+        coEvery { grantRepository.findLifetimesByIdIn(listOf(entity.id!!)) } returns listOf(
+            lifetime(
+                entity,
+                latestTokenExpirationDate = latestToken,
+                latestCodeExpirationDate = latestToken.minusDays(29)
+            )
+        )
+        coEvery {
+            logoutTokenManager.queueLogoutTokens(web, mapOf(GrantMapper().toGrant(entity) to latestToken))
+        } returns Unit
+
+        revokeAsClient(entity)
+    }
+
+    @Test
+    fun `revokeGrant - Queues a logout token until the lifetime of a grant holding a token that never expires`() =
+        runTest {
+            val grantExpiration = LocalDateTime.now().plusDays(90)
+            val entity = openIdEntity(UUID.randomUUID(), expirationDate = grantExpiration)
+            sentFor(web = true)
+            coEvery { grantRepository.findLifetimesByIdIn(listOf(entity.id!!)) } returns listOf(
+                lifetime(entity, latestTokenExpirationDate = LocalDateTime.now().plusHours(1), unexpiringTokenCount = 1)
+            )
+            coEvery {
+                logoutTokenManager.queueLogoutTokens(web, mapOf(GrantMapper().toGrant(entity) to grantExpiration))
+            } returns Unit
+
+            revokeAsClient(entity)
+        }
+
+    @Test
+    fun `revokeGrant - Queues a logout token for ever where a token never expires and the grant has no lifetime`() =
+        runTest {
+            val entity = openIdEntity(UUID.randomUUID())
+            sentFor(web = true)
+            coEvery { grantRepository.findLifetimesByIdIn(listOf(entity.id!!)) } returns listOf(
+                lifetime(entity, unexpiringTokenCount = 1)
+            )
+            coEvery {
+                logoutTokenManager.queueLogoutTokens(web, mapOf(GrantMapper().toGrant(entity) to null))
+            } returns Unit
+
+            revokeAsClient(entity)
+        }
+
+    @Test
+    fun `revokeGrant - Queues no logout token for a grant whose code was never exchanged`() = runTest {
+        val entity = openIdEntity(UUID.randomUUID())
+        sentFor(web = true)
+        coEvery { grantRepository.findLifetimesByIdIn(listOf(entity.id!!)) } returns listOf(
+            lifetime(entity, tokenCount = 0, latestCodeExpirationDate = LocalDateTime.now().plusMinutes(1))
+        )
+
+        revokeAsClient(entity)
+
+        coVerify(exactly = 0) { logoutTokenManager.queueLogoutTokens(any(), any()) }
+    }
+
+    @Test
+    fun `revokeGrant - Queues no logout token for a grant without openid`() = runTest {
+        val entity = openIdEntity(UUID.randomUUID(), openId = false)
+
+        revokeAsClient(entity)
+
+        coVerify(exactly = 0) { grantRepository.findLifetimesByIdIn(any()) }
+    }
+
+    @Test
+    fun `revokeGrant - Queues no logout token for a grant of a client no receiver tells`() = runTest {
+        val entity = openIdEntity(UUID.randomUUID())
+        sentFor(web = false)
+
+        revokeAsClient(entity)
+
+        coVerify(exactly = 0) { grantRepository.findLifetimesByIdIn(any()) }
+    }
+
+    @Test
+    fun `revokeGrant - Records no revocation whose logout tokens could not be queued`() = runTest {
+        val entity = openIdEntity(UUID.randomUUID())
+        sentFor(web = true)
+        coEvery { grantRepository.findLifetimesByIdIn(listOf(entity.id!!)) } returns listOf(lifetime(entity))
+        coEvery { logoutTokenManager.queueLogoutTokens(web, any()) } throws IllegalStateException("No connection")
+
+        assertThrows<IllegalStateException> { revokeAsClient(entity) }
+
+        verify(exactly = 0) { tokenMetrics.recordRevocations(any(), any(), any()) }
+    }
+
+    @Test
+    fun `revokeGrants - Reads back the grants of the accounts it locked in chunks`() = runTest {
+        val userIds = List(1001) { UUID.randomUUID() }.toSet()
+        matching(first = emptyList(), again = emptyList())
+        val chunks = mutableListOf<Collection<UUID>>()
+        coEvery { grantRepository.findByUserIdInAndRevokedAt(capture(chunks), any()) } returns emptyList()
+
+        grantManager().revokeGrants(GrantRevocationCriteria(userIds = userIds), GrantRevokedBy.ADMIN, null)
+
+        assertEquals(listOf(1000, 1), chunks.map { it.size })
     }
 
     @Test

@@ -28,8 +28,8 @@ only if it answers false.** A dependency that is down fails every operation meet
 condition says so once.
 
 **Only a failure saying the dependency is unwell is reported as one.** A refused connection, a
-timeout and a `5xx` are; a `4xx` caused by what a person or a client sent is not. A `4xx` answering
-a request this server composed alone — the authorization webhook a receiver answers — is.
+timeout and a `5xx` are; a `4xx` caused by what a person or a client sent is not. A `4xx` or a `3xx`
+answering a request this server composed alone — a callback a receiver answers — is.
 
 **Below ERROR, the level is what an operator has to be doing to need the line.**
 

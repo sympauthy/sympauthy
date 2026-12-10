@@ -47,7 +47,9 @@ class TokenExchangeManagerTest {
      * function of the two alone, so every scenario runs it, and only opening the act-as grant is stubbed.
      */
     private val grantManager = spyk(
-        GrantManager(mockk(), mockk(), mockk(), mockk(), mockk(), TokenMetrics(OpenTelemetry.noop()))
+        GrantManager(
+            mockk(), mockk(), mockk(), mockk(), mockk(), TokenMetrics(OpenTelemetry.noop()), mockk(), mockk()
+        )
     )
     private val accessTokenGenerator = mockk<AccessTokenGenerator>()
     private val claimAclManager = mockk<ClaimAclManager>()

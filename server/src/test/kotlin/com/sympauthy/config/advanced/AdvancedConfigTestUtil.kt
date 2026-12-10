@@ -45,6 +45,7 @@ fun advancedConfigOf(
         authorizationWebhook = AuthorizationWebhookAdvancedConfig(
             timeout = Duration.ofSeconds(5)
         ),
+        clientEvents = ClientEventsAdvancedConfig(timeout = Duration.ofSeconds(5)),
         pagination = pagination,
         securityContext = securityContext,
         queue = queue,
