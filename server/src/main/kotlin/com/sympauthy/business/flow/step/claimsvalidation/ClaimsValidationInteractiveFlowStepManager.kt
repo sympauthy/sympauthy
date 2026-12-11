@@ -19,6 +19,8 @@ import com.sympauthy.business.validationcode.ValidationCodeReason
 import com.sympauthy.business.validationcode.ValidationCodeReason.EMAIL_CLAIM
 import com.sympauthy.business.validationcode.ValidationCodeReason.PHONE_NUMBER_CLAIM
 import com.sympauthy.exception.toOutcome
+import com.sympauthy.platform.lock.LockKey
+import com.sympauthy.platform.lock.LockManager
 import com.sympauthy.platform.telemetry.AuthenticationMetrics
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
@@ -40,6 +42,7 @@ class ClaimsValidationInteractiveFlowStepManager(
     @Inject private val validationCodeManager: ValidationCodeManager,
     @Inject private val authenticationMetrics: AuthenticationMetrics,
     @Inject private val mfaManager: InteractiveFlowSessionMfaManager,
+    @Inject private val lockManager: LockManager,
 ) {
 
     /**
@@ -154,6 +157,11 @@ class ClaimsValidationInteractiveFlowStepManager(
      * The claims are the audience's, the one the session's authorization is for, read through the flow's own
      * half of the ACL, per [ConsentAwareCollectedClaimManager.findByUserIdAndCollectedInFlow], so the code
      * goes to the value the flow collected. Why the flow's audience decides is `docs/design/claims.md`.
+     *
+     * The code sent earlier is read under the session's [LockKey.InteractiveFlowSession], held until the code this
+     * sends is committed, so two requests for the step that overlap are serialised: without it each finds no code,
+     * each sends its own, and either one validates the claim. The claims are read under it too, so the code goes to
+     * the value the claim holds once the wait is over, rather than to one written over meanwhile.
      */
     suspend fun getOrSendValidationCode(
         session: OnGoingInteractiveFlowSession,
@@ -161,6 +169,16 @@ class ClaimsValidationInteractiveFlowStepManager(
         media: ValidationCodeMedia
     ): ValidationCode? {
         if (mfaManager.isMfaPending(session)) return null
+        return lockManager.withLock(listOf(LockKey.InteractiveFlowSession(session.id))) {
+            getOrSendValidationCodeLocked(session, user, media)
+        }
+    }
+
+    private suspend fun getOrSendValidationCodeLocked(
+        session: OnGoingInteractiveFlowSession,
+        user: User,
+        media: ValidationCodeMedia
+    ): ValidationCode? {
         val oauth2 = authorizationManager.fetchOAuth2(session)
         val client = authorizationManager.getClient(oauth2)
         val audience = client.audience
@@ -178,27 +196,20 @@ class ClaimsValidationInteractiveFlowStepManager(
         // A reason is only ever found for a claim holding a value.
         val recipient = validationCodeManager.getRecipientOrNull(media, collectedClaims) ?: return null
 
-        val existingCode = validationCodeManager.findLatestCodeSentByMediaDuringSession(
+        val codes = validationCodeManager.findCodeSentByMediaDuringSession(
             session = session,
             media = media,
-            recipient = recipient,
-            reasons = validationCodeReasons,
             includesExpired = true
-        ) ?: validationCodeManager.findLatestCodeSentByMediaDuringSession(
-            session = session,
-            media = media,
-            recipient = null,
-            reasons = validationCodeReasons,
-            includesExpired = true
-        )?.takeUnless(validationCodeManager::canBeRefreshed)
-        return if (existingCode == null) {
-            validationCodeManager.queueRequiredValidationCodes(
+        )
+        return validationCodeManager.getLatestCodeOrNull(codes, recipient, validationCodeReasons)
+            ?: validationCodeManager.getLatestCodeOrNull(codes, recipient = null, validationCodeReasons)
+                ?.takeUnless(validationCodeManager::canBeRefreshed)
+            ?: validationCodeManager.queueRequiredValidationCodes(
                 user = user,
                 session = session,
                 reasons = reasons,
                 collectedClaims = collectedClaims
             ).firstOrNull()
-        } else existingCode
     }
 
     /**
@@ -219,6 +230,11 @@ class ClaimsValidationInteractiveFlowStepManager(
      * with no address on it.
      *
      * Nothing is resent, and no code answered, while the session's second factor is still to be passed.
+     *
+     * The code it refreshes is read under the session's [LockKey.InteractiveFlowSession], the key
+     * [getOrSendValidationCode] sends under, held until the new code is committed: two resends that overlap would
+     * otherwise each find the code still due for a refresh and send one each, and a resend overlapping the step
+     * would send beside the code the step sends.
      */
     suspend fun resendValidationCode(
         session: OnGoingInteractiveFlowSession,
@@ -226,6 +242,16 @@ class ClaimsValidationInteractiveFlowStepManager(
         media: ValidationCodeMedia
     ): ResendResult {
         if (mfaManager.isMfaPending(session)) return ResendResult(resent = false, validationCode = null)
+        return lockManager.withLock(listOf(LockKey.InteractiveFlowSession(session.id))) {
+            resendValidationCodeLocked(session, user, media)
+        }
+    }
+
+    private suspend fun resendValidationCodeLocked(
+        session: OnGoingInteractiveFlowSession,
+        user: User,
+        media: ValidationCodeMedia
+    ): ResendResult {
         val existingCode = validationCodeManager.findLatestCodeSentByMediaDuringSession(
             session = session,
             media = media,

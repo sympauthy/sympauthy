@@ -31,6 +31,8 @@ import com.sympauthy.config.auth.AuthConfig
 import com.sympauthy.config.auth.orThrow
 import com.sympauthy.data.flow.step.passwordreset.InteractiveFlowSessionStepPasswordResetEntity
 import com.sympauthy.data.flow.step.passwordreset.InteractiveFlowSessionStepPasswordResetRepository
+import com.sympauthy.platform.lock.LockKey
+import com.sympauthy.platform.lock.LockManager
 import com.sympauthy.platform.min
 import io.micronaut.transaction.annotation.Transactional
 import jakarta.inject.Inject
@@ -62,7 +64,8 @@ open class PasswordResetInteractiveFlowStepManager(
     @Inject private val providerManager: ProviderManager,
     @Inject private val validationCodeGenerator: ValidationCodeGenerator,
     @Inject private val uncheckedAuthConfig: AuthConfig,
-    @Inject private val uncheckedAdvancedConfig: AdvancedConfig
+    @Inject private val uncheckedAdvancedConfig: AdvancedConfig,
+    @Inject private val lockManager: LockManager
 ) {
 
     /**
@@ -122,9 +125,21 @@ open class PasswordResetInteractiveFlowStepManager(
      * mail commit together. The record is what the next request's delay counts from, whatever it sent, so a mail
      * leaving without it would let the next request send another at once; and a code stored without its mail, or
      * a mail carrying a code never stored, holds the person to a code nobody can type.
+     *
+     * The record is read under the session's [LockKey.InteractiveFlowSession], held until that commit, so two
+     * requests that overlap are serialised: without it each reads the delay as passed and each sends its own mail.
+     * It is taken before the gate is inserted, so a request holding the session's row never waits on the key.
      */
     @Transactional
     internal open suspend fun startReset(
+        session: OnGoingInteractiveFlowSession,
+        login: String?,
+        enabledProviders: List<EnabledProvider>
+    ): InteractiveFlowSession = lockManager.withLock(listOf(LockKey.InteractiveFlowSession(session.id))) {
+        startResetLocked(session, login, enabledProviders)
+    }
+
+    private suspend fun startResetLocked(
         session: OnGoingInteractiveFlowSession,
         login: String?,
         enabledProviders: List<EnabledProvider>
@@ -220,10 +235,17 @@ open class PasswordResetInteractiveFlowStepManager(
      * What [resendCode] does once its flow is known to offer a reset, naming in a notice only the providers of
      * [enabledProviders].
      *
-     * It is one transaction, for the reason [startReset] gives.
+     * It is one transaction, and reads the record under the session's lock, for the reasons [startReset] gives.
      */
     @Transactional
     internal open suspend fun restartReset(
+        session: OnGoingInteractiveFlowSession,
+        enabledProviders: List<EnabledProvider>
+    ): ResendResult = lockManager.withLock(listOf(LockKey.InteractiveFlowSession(session.id))) {
+        restartResetLocked(session, enabledProviders)
+    }
+
+    private suspend fun restartResetLocked(
         session: OnGoingInteractiveFlowSession,
         enabledProviders: List<EnabledProvider>
     ): ResendResult {

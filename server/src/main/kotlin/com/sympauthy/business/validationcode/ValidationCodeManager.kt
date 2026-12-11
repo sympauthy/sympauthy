@@ -84,11 +84,27 @@ open class ValidationCodeManager(
         reasons: List<ValidationCodeReason>,
         includesExpired: Boolean = false
     ): ValidationCode? {
-        return findCodeSentByMediaDuringSession(
+        val codes = findCodeSentByMediaDuringSession(
             session = session,
             media = media,
             includesExpired = includesExpired
-        ).filter { code -> (recipient == null || code.recipient == recipient) && code.reasons.any(reasons::contains) }
+        )
+        return getLatestCodeOrNull(codes, recipient, reasons)
+    }
+
+    /**
+     * Return the latest of [codes] sent to the [recipient], or to any value where it is null, for one of the
+     * provided [reasons], as [findLatestCodeSentByMediaDuringSession] answers it, for a caller asking more than one
+     * of those questions of the codes it read once.
+     */
+    fun getLatestCodeOrNull(
+        codes: List<ValidationCode>,
+        recipient: String?,
+        reasons: List<ValidationCodeReason>
+    ): ValidationCode? {
+        return codes
+            .filter { code -> recipient == null || code.recipient == recipient }
+            .filter { code -> code.reasons.any(reasons::contains) }
             .maxByOrNull(ValidationCode::creationDate)
     }
 
