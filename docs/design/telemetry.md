@@ -121,7 +121,7 @@ counts each kind of event an operator watches with a metric of its own.
 | `sympauthy.queue.pending`, `.oldest_age` | a destination that is not keeping up with what is queued for it |
 | `sympauthy.queue.given_up` | what was promised and never delivered, because it expired or could not be built |
 | `sympauthy.job.run.duration`, `sympauthy.job.deletions` | a cleanup job that fails or never runs; how fast its tables grow |
-| `sympauthy.lock.wait.duration` | contention on the lock a change to one account takes |
+| `sympauthy.lock.wait.duration` | contention on the locks transactions take, by what was locked |
 | `netty.eventexecutor.tasks.pending` | a Netty event loop falling behind, on the server's side or the database's |
 | `executor.active` | how busy the pool `suspend` routes resume on is |
 | `netty.allocator.memory.used` | the memory Netty holds off the heap, which a native image reports nowhere else |

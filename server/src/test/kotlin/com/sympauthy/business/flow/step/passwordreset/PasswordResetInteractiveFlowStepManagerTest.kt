@@ -27,6 +27,11 @@ import com.sympauthy.config.advanced.ValidationCodeConfig
 import com.sympauthy.config.auth.EnabledAuthConfig
 import com.sympauthy.data.flow.step.passwordreset.InteractiveFlowSessionStepPasswordResetEntity
 import com.sympauthy.data.flow.step.passwordreset.InteractiveFlowSessionStepPasswordResetRepository
+import com.sympauthy.data.lock.ObjectLockRepository
+import com.sympauthy.platform.lock.HeldStripes
+import com.sympauthy.platform.lock.LockKey
+import com.sympauthy.platform.lock.LockManager
+import com.sympauthy.platform.telemetry.LockMetrics
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
@@ -36,6 +41,7 @@ import io.mockk.impl.annotations.MockK
 import io.mockk.impl.annotations.SpyK
 import io.mockk.junit5.MockKExtension
 import io.mockk.mockk
+import io.opentelemetry.api.OpenTelemetry
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -93,6 +99,11 @@ class PasswordResetInteractiveFlowStepManagerTest {
     @MockK
     lateinit var mfaManager: InteractiveFlowSessionMfaManager
 
+    private val objectLockRepository = mockk<ObjectLockRepository>(relaxed = true)
+
+    /** The real manager over the stripe table, so a test can say which row was taken before what. */
+    var lockManager: LockManager = LockManager(objectLockRepository, HeldStripes(), LockMetrics(OpenTelemetry.noop()))
+
     @SpyK
     @InjectMockKs
     lateinit var manager: PasswordResetInteractiveFlowStepManager
@@ -124,6 +135,7 @@ class PasswordResetInteractiveFlowStepManagerTest {
     )
 
     private val session = mockk<OnGoingInteractiveFlowSession> {
+        every { id } returns sessionId
         every { userId } returns null
         every { steps } returns listOf(
             InteractiveFlowStep.SIGN_IN,
@@ -241,6 +253,26 @@ class PasswordResetInteractiveFlowStepManagerTest {
             )
             manager.savePasswordReset(gated, login, userId, any())
             messageSender.sendCode(address, sent)
+        }
+    }
+
+    @Test
+    fun `requestCode - Takes the session's lock before the gate and the reset it reads`() = runTest {
+        noProviderIsEnabled()
+        loginResolvesTo(user)
+        coEvery { collectedClaimManager.findVerifiedEmailOrNull(userId) } returns address
+        coEvery { passwordManager.hasPassword(user, includesExpired = true) } returns true
+        coEvery { validationCodeGenerator.generateValidationCode(any(), any(), any(), any(), any()) } returns code("1")
+        expectGateAndRecord(sentTo = userId)
+
+        manager.requestCode(session, flow, login)
+
+        val stripe = LockKey.InteractiveFlowSession(sessionId).stripe
+        coVerifyOrder {
+            objectLockRepository.lock(stripe)
+            sessionManager.insertStepsBefore(session, resetSteps, InteractiveFlowStep.SIGN_IN)
+            manager.fetchPasswordResetOrNull(gated)
+            manager.savePasswordReset(gated, login, userId, any())
         }
     }
 
@@ -470,6 +502,25 @@ class PasswordResetInteractiveFlowStepManagerTest {
 
         assertFalse(result.resent)
         coVerify(exactly = 0) { manager.savePasswordReset(any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `resendCode - Reads the reset it asks again for under the session's lock`() = runTest {
+        noProviderIsEnabled()
+        coEvery { manager.fetchCarriedPasswordResetOrNull(session) } returns
+            reset(userId = null, requestedDate = LocalDateTime.now().minusMinutes(2))
+        loginResolvesTo(null)
+        every { collectedClaimManager.getIdentifierCleanedValueOrNull("email", login) } returns login
+        coEvery { manager.savePasswordReset(session, login, null, any()) } returns reset(userId = null)
+
+        manager.resendCode(session, flow)
+
+        val stripe = LockKey.InteractiveFlowSession(sessionId).stripe
+        coVerifyOrder {
+            objectLockRepository.lock(stripe)
+            manager.fetchCarriedPasswordResetOrNull(session)
+            manager.savePasswordReset(session, login, null, any())
+        }
     }
 
     @Test

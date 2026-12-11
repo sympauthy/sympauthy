@@ -43,6 +43,18 @@ class LockKeyTest {
     }
 
     @Test
+    fun `stripe - Maps an interactive flow session to the row it has always mapped to`() {
+        assertEquals(
+            15,
+            LockKey.InteractiveFlowSession(UUID.fromString("00000000-0000-0000-0000-000000000000")).stripe
+        )
+        assertEquals(
+            2,
+            LockKey.InteractiveFlowSession(UUID.fromString("6f3d9a12-4c5e-4b3a-8f21-0d7e5b9c1a44")).stripe
+        )
+    }
+
+    @Test
     fun `stripe - Answers a row the table holds, for every key`() {
         val stripes = (0 until 4096).map { LockKey.IdentifierValue("user$it@example.com").stripe }
 

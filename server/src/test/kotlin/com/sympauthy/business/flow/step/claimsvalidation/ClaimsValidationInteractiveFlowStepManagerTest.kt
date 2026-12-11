@@ -20,9 +20,15 @@ import com.sympauthy.business.validationcode.ValidationCodeMedia.EMAIL
 import com.sympauthy.business.validationcode.ValidationCodeMedia.SMS
 import com.sympauthy.business.validationcode.ValidationCodeReason.EMAIL_CLAIM
 import com.sympauthy.business.validationcode.ValidationCodeReason.PHONE_NUMBER_CLAIM
+import com.sympauthy.data.lock.ObjectLockRepository
+import com.sympauthy.platform.lock.HeldStripes
+import com.sympauthy.platform.lock.LockKey
+import com.sympauthy.platform.lock.LockManager
 import com.sympauthy.platform.telemetry.AuthenticationMetrics
+import com.sympauthy.platform.telemetry.LockMetrics
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK
@@ -59,6 +65,11 @@ class ClaimsValidationInteractiveFlowStepManagerTest {
 
     @MockK
     lateinit var mfaManager: InteractiveFlowSessionMfaManager
+
+    private val objectLockRepository = mockk<ObjectLockRepository>(relaxed = true)
+
+    /** The real manager over the stripe table, so a test can say which row was taken before what. */
+    var lockManager: LockManager = LockManager(objectLockRepository, HeldStripes(), LockMetrics(OpenTelemetry.noop()))
 
     @SpyK
     @InjectMockKs
@@ -213,6 +224,35 @@ class ClaimsValidationInteractiveFlowStepManagerTest {
     }
 
     @Test
+    fun `getOrSendValidationCode - Read the claims and the code sent earlier under the session's lock`() = runTest {
+        val session = sessionPastItsSecondFactor()
+        val user = user()
+        val collectedClaims = listOf(mockk<CollectedClaim>())
+        val reasons = listOf(EMAIL_CLAIM)
+        val earlierCode = mockk<ValidationCode>()
+
+        stubCollectedClaims(session, user.id, collectedClaims)
+        every { manager.getReasonsToSendValidationCode(audience, collectedClaims) } returns reasons
+        stubLatestCodes(session, collectedClaims, sentToValue = null, sentToAny = earlierCode)
+        every { validationCodeManager.canBeRefreshed(earlierCode) } returns true
+        coEvery {
+            validationCodeManager.queueRequiredValidationCodes(user, session, collectedClaims, reasons)
+        } returns listOf(mockk())
+
+        manager.getOrSendValidationCode(session = session, user = user, media = EMAIL)
+
+        val stripe = LockKey.InteractiveFlowSession(session.id).stripe
+        val userId = user.id
+        coVerifyOrder {
+            objectLockRepository.lock(stripe)
+            consentAwareCollectedClaimManager.findByUserIdAndCollectedInFlow(userId, client, emptyList())
+            validationCodeManager.findCodeSentByMediaDuringSession(session, EMAIL, true)
+            validationCodeManager.canBeRefreshed(earlierCode)
+            validationCodeManager.queueRequiredValidationCodes(user, session, collectedClaims, reasons)
+        }
+    }
+
+    @Test
     fun `getOrSendValidationCode - Return the code sent to the value the claim holds`() = runTest {
         val session = sessionPastItsSecondFactor()
         val user = user()
@@ -330,6 +370,33 @@ class ClaimsValidationInteractiveFlowStepManagerTest {
 
         assertTrue(result.resent)
         assertSame(refreshedCode, result.validationCode)
+    }
+
+    @Test
+    fun `resendValidationCode - Read the code it refreshes under the session's lock`() = runTest {
+        val session = sessionPastItsSecondFactor()
+        val user = user()
+        val expiredCode = mockk<ValidationCode>()
+        val collectedClaims = listOf(mockk<CollectedClaim>())
+
+        stubLatestCodeSentToAny(session, expiredCode)
+        every { validationCodeManager.canBeRefreshed(expiredCode) } returns true
+        stubCollectedClaims(session, user.id, collectedClaims)
+        every { manager.getReasonsToSendValidationCode(audience, collectedClaims) } returns listOf(EMAIL_CLAIM)
+        coEvery {
+            validationCodeManager.refreshAndQueueValidationCode(user, session, collectedClaims, expiredCode)
+        } returns ValidationCodeManager.RefreshResult(refreshed = true, validationCode = mockk())
+
+        manager.resendValidationCode(session = session, user = user, media = EMAIL)
+
+        val stripe = LockKey.InteractiveFlowSession(session.id).stripe
+        coVerifyOrder {
+            objectLockRepository.lock(stripe)
+            validationCodeManager.findLatestCodeSentByMediaDuringSession(
+                session, EMAIL, null, listOf(EMAIL_CLAIM, PHONE_NUMBER_CLAIM), true
+            )
+            validationCodeManager.refreshAndQueueValidationCode(user, session, collectedClaims, expiredCode)
+        }
     }
 
     @Test
@@ -534,7 +601,8 @@ class ClaimsValidationInteractiveFlowStepManagerTest {
         }
 
     private fun sessionPastItsSecondFactor(): OnGoingInteractiveFlowSession {
-        val session = mockk<OnGoingInteractiveFlowSession>()
+        val sessionId = UUID.randomUUID()
+        val session = mockk<OnGoingInteractiveFlowSession> { every { id } returns sessionId }
         coEvery { mfaManager.isMfaPending(session) } returns false
         return session
     }
@@ -546,7 +614,7 @@ class ClaimsValidationInteractiveFlowStepManagerTest {
 
     /**
      * Stub the latest email code the [session] sent to the value [collectedClaims] hold, and, where there is none,
-     * the latest it sent to any value.
+     * the latest it sent to any value, both answered from one read of the codes.
      */
     private fun stubLatestCodes(
         session: OnGoingInteractiveFlowSession,
@@ -554,19 +622,14 @@ class ClaimsValidationInteractiveFlowStepManagerTest {
         sentToValue: ValidationCode?,
         sentToAny: ValidationCode?
     ) {
+        val codes = listOfNotNull(sentToValue, sentToAny)
+        val reasons = listOf(EMAIL_CLAIM, PHONE_NUMBER_CLAIM)
         every { validationCodeManager.getRecipientOrNull(EMAIL, collectedClaims) } returns "ada@example.com"
         coEvery {
-            validationCodeManager.findLatestCodeSentByMediaDuringSession(
-                session = session,
-                media = EMAIL,
-                recipient = "ada@example.com",
-                reasons = listOf(EMAIL_CLAIM, PHONE_NUMBER_CLAIM),
-                includesExpired = true,
-            )
-        } returns sentToValue
-        if (sentToValue == null) {
-            stubLatestCodeSentToAny(session, sentToAny)
-        }
+            validationCodeManager.findCodeSentByMediaDuringSession(session, EMAIL, includesExpired = true)
+        } returns codes
+        every { validationCodeManager.getLatestCodeOrNull(codes, "ada@example.com", reasons) } returns sentToValue
+        every { validationCodeManager.getLatestCodeOrNull(codes, null, reasons) } returns (sentToValue ?: sentToAny)
     }
 
     private fun stubLatestCodeSentToAny(session: OnGoingInteractiveFlowSession, code: ValidationCode?) {

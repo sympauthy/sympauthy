@@ -86,6 +86,21 @@ sealed class LockKey(
         LockKey("provider_subject", "$providerId\u0000$subject")
 
     /**
+     * An interactive flow session, for a transaction about to send a mail the session paces: a validation code,
+     * or the notice a password reset sends in place of one.
+     *
+     * It is taken before reading whether the session already sent one, or how long ago. What the transaction
+     * competes with is a code no row holds until the competing transaction commits it, or a reset record both of
+     * them read before either updates it, so no constraint excludes the second: nothing but a key both of them
+     * name keeps each from sending its own.
+     *
+     * It is not [User]. The codes are the session's, and an account's key would order this behind every other
+     * session of the person, and behind the grants, tokens and consents written under it; a reset also sends
+     * before any account is established, and to an identifier no account holds.
+     */
+    class InteractiveFlowSession(sessionId: UUID) : LockKey("interactive_flow_session", sessionId.toString())
+
+    /**
      * The kind of object this key names, which a metric records the lock under.
      */
     internal val kind: String
