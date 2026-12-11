@@ -138,7 +138,9 @@ class ClientConfigFieldValidator {
      * An id no receiver carries is refused under `config.client.receiver.not_found`, listing the receivers declared,
      * and an id listed twice under `config.client.receivers.duplicate`, each against the index it was written at.
      * A list in which two receivers declare [Callback.AUTHORIZATION] is refused under
-     * `config.client.receivers.authorization_declared_twice` against [key]: an authorization waits on one answer.
+     * `config.client.receivers.authorization_declared_twice` against [key]: an authorization waits on one answer. A
+     * list in which two receivers declare [Callback.SHARED_SIGNALS] is refused under
+     * `config.client.receivers.shared_signals_declared_twice` against [key]: a client has one stream.
      *
      * Returns null where [receiverIds] is null, and where the list was refused.
      */
@@ -173,14 +175,16 @@ class ClientConfigFieldValidator {
             }
             receiver
         }
-        val authorizationReceivers = receivers.filter { it.receives(Callback.AUTHORIZATION) }
-        if (authorizationReceivers.size > 1) {
-            subCtx.addError(
-                configExceptionOf(
-                    key, "config.client.receivers.authorization_declared_twice",
-                    "receivers" to authorizationReceivers.joinToString(", ") { it.id }
+        mapOf(
+            Callback.AUTHORIZATION to "config.client.receivers.authorization_declared_twice",
+            Callback.SHARED_SIGNALS to "config.client.receivers.shared_signals_declared_twice"
+        ).forEach { (callback, errorCode) ->
+            val declaring = receivers.filter { it.receives(callback) }
+            if (declaring.size > 1) {
+                subCtx.addError(
+                    configExceptionOf(key, errorCode, "receivers" to declaring.joinToString(", ") { it.id })
                 )
-            )
+            }
         }
         ctx.merge(subCtx)
         return receivers.takeIf { !subCtx.hasErrors }

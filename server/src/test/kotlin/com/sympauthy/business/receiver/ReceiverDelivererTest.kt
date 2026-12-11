@@ -4,11 +4,22 @@ import com.sympauthy.business.audience.Audience
 import com.sympauthy.business.client.Client
 import com.sympauthy.business.client.ClientManager
 import com.sympauthy.business.client.GrantType
+import com.sympauthy.business.sharedsignals.CredentialChangeType
+import com.sympauthy.business.sharedsignals.CredentialType
+import com.sympauthy.business.sharedsignals.InitiatingEntity
+import com.sympauthy.business.sharedsignals.QueuedCredentialChange
+import com.sympauthy.business.sharedsignals.QueuedSecurityEvent
+import com.sympauthy.business.sharedsignals.QueuedSecurityEventMapper
+import com.sympauthy.business.sharedsignals.QueuedSessionRevoked
+import com.sympauthy.business.sharedsignals.QueuedVerification
+import com.sympauthy.business.sharedsignals.SecurityEventTokenGenerator
+import com.sympauthy.business.sharedsignals.SecurityEventType
 import com.sympauthy.business.token.LogoutTokenGenerator
 import com.sympauthy.business.token.LogoutTokenManager
 import com.sympauthy.business.token.QueuedLogoutToken
 import com.sympauthy.business.token.QueuedLogoutTokenMapper
 import com.sympauthy.client.backchannel.BackchannelLogoutClient
+import com.sympauthy.client.sharedsignals.SecurityEventClient
 import com.sympauthy.config.advanced.CircuitBreakerConfig
 import com.sympauthy.config.advanced.CircuitBreakersConfig
 import com.sympauthy.config.advanced.advancedConfigOf
@@ -40,6 +51,7 @@ import org.junit.jupiter.api.extension.ExtendWith
 import java.net.ConnectException
 import java.net.URI
 import java.time.Duration
+import java.time.Instant
 import java.time.LocalDateTime
 import java.util.*
 import java.util.concurrent.TimeoutException
@@ -51,6 +63,17 @@ class ReceiverDelivererTest {
 
     private val backend = Receiver(id = "backend", backchannelLogout = ReceiverBackchannelLogout(endpoint))
 
+    private val streamEndpoint = URI.create("https://risk.example.com/ssf/events")
+
+    private val risk = Receiver(
+        id = "risk",
+        sharedSignals = ReceiverSharedSignals(
+            endpoint = streamEndpoint,
+            authorizationHeader = "Bearer secret",
+            events = setOf(SecurityEventType.CREDENTIAL_CHANGE)
+        )
+    )
+
     private val webhookOnly = Receiver(
         id = "webhook",
         authorization = ReceiverAuthorization(url = URI.create("https://app.example.com/hook"), secret = "secret")
@@ -61,6 +84,10 @@ class ReceiverDelivererTest {
     private val logoutTokenGenerator = mockk<LogoutTokenGenerator>()
 
     private val backchannelLogoutClient = mockk<BackchannelLogoutClient>()
+
+    private val securityEventTokenGenerator = mockk<SecurityEventTokenGenerator>()
+
+    private val securityEventClient = mockk<SecurityEventClient>()
 
     private val conditionMonitor = ConditionMonitor(
         CircuitBreakerConfig(failureThreshold = 1, openDuration = Duration.ofMinutes(1)).let {
@@ -75,12 +102,15 @@ class ReceiverDelivererTest {
     private val token = QueuedLogoutToken(clientId = "my-app", subject = "subject", sessionId = "grant-id")
 
     private val deliverer = ReceiverDeliverer(
-        uncheckedReceiversConfig = EnabledReceiversConfig(listOf(backend, webhookOnly)),
+        uncheckedReceiversConfig = EnabledReceiversConfig(listOf(backend, webhookOnly, risk)),
         uncheckedAdvancedConfig = advancedConfigOf(),
         clientManager = clientManager,
         queuedLogoutTokenMapper = mapper,
         logoutTokenGenerator = logoutTokenGenerator,
         backchannelLogoutClient = backchannelLogoutClient,
+        queuedSecurityEventMapper = QueuedSecurityEventMapper(ObjectMapper.getDefault()),
+        securityEventTokenGenerator = securityEventTokenGenerator,
+        securityEventClient = securityEventClient,
         conditionMonitor = conditionMonitor,
         remoteCallMonitor = RemoteCallMonitor(conditionMonitor, metrics.openTelemetry)
     )
@@ -134,8 +164,76 @@ class ReceiverDelivererTest {
     )
 
     @Test
-    fun `destinations - Lists the receivers declaring backchannel-logout`() {
-        assertEquals(setOf("receiver:backend"), deliverer.destinations)
+    fun `destinations - Lists the receivers declaring backchannel-logout or shared-signals`() {
+        assertEquals(setOf("receiver:backend", "receiver:risk"), deliverer.destinations)
+    }
+
+    private val securityEventMapper = QueuedSecurityEventMapper(ObjectMapper.getDefault())
+
+    private fun securityEventItem(event: QueuedSecurityEvent) = QueueItem(
+        id = UUID.randomUUID(),
+        destination = risk.queueDestination,
+        kind = event.type.kind,
+        payload = securityEventMapper.toPayload(event),
+        creationDate = LocalDateTime.now(),
+        expirationDate = null,
+        attemptCount = 0
+    )
+
+    private val credentialChange = QueuedCredentialChange(
+        clientId = "my-app", id = "jti", issueDate = Instant.ofEpochSecond(1_765_000_000), transactionId = "txn",
+        subject = "sub", eventDate = Instant.ofEpochSecond(1_765_000_000), initiatingEntity = InitiatingEntity.USER,
+        credentialType = CredentialType.PASSWORD, changeType = CredentialChangeType.UPDATE
+    )
+
+    @Test
+    fun `attempt - Pushes a Security Event Token with the receiver's header, recorded as a push`() = runTest {
+        coEvery { clientManager.findClientByIdOrNull("my-app") } returns client(risk)
+        coEvery { securityEventTokenGenerator.generateSecurityEventToken(credentialChange) } returns "set"
+        coEvery {
+            securityEventClient.pushSecurityEvent(streamEndpoint, "set", "Bearer secret", Duration.ofSeconds(5))
+        } returns 202
+
+        assertEquals(DeliveryAttempt.Delivered, deliverer.attempt(securityEventItem(credentialChange)))
+        assertEquals(
+            1,
+            metrics.count(
+                REMOTE_CALL_DURATION,
+                attributes(
+                    "condition" to "receiver:risk",
+                    "operation" to ReceiverDeliverer.PUSH_OPERATION,
+                    "outcome" to "success"
+                )
+            )
+        )
+    }
+
+    @Test
+    fun `attempt - Pushes a verification event, which no receiver lists`() = runTest {
+        val verification = QueuedVerification(
+            clientId = "my-app", id = "jti", issueDate = Instant.ofEpochSecond(1_765_000_000), state = null
+        )
+        coEvery { clientManager.findClientByIdOrNull("my-app") } returns client(risk)
+        coEvery { securityEventTokenGenerator.generateSecurityEventToken(verification) } returns "set"
+        coEvery { securityEventClient.pushSecurityEvent(streamEndpoint, "set", "Bearer secret", any()) } returns 202
+
+        assertEquals(DeliveryAttempt.Delivered, deliverer.attempt(securityEventItem(verification)))
+    }
+
+    @Test
+    fun `attempt - Gives up a Security Event Token whose type the receiver no longer lists`() = runTest {
+        val revoked = QueuedSessionRevoked(
+            clientId = "my-app", id = "jti", issueDate = Instant.ofEpochSecond(1_765_000_000), transactionId = "txn",
+            subject = "sub", eventDate = Instant.ofEpochSecond(1_765_000_000),
+            initiatingEntity = InitiatingEntity.ADMIN, sessionId = "sid"
+        )
+        coEvery { clientManager.findClientByIdOrNull("my-app") } returns client(risk)
+
+        assertEquals(
+            DeliveryAttempt.Failed(Outcome.Error(UNCONFIGURED)),
+            deliverer.attempt(securityEventItem(revoked))
+        )
+        coVerify(exactly = 0) { securityEventClient.pushSecurityEvent(any(), any(), any(), any()) }
     }
 
     @Test

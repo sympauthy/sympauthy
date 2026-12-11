@@ -1,11 +1,16 @@
 package com.sympauthy.business.receiver
 
 import com.sympauthy.business.client.ClientManager
+import com.sympauthy.business.sharedsignals.QueuedSecurityEvent
+import com.sympauthy.business.sharedsignals.QueuedSecurityEventMapper
+import com.sympauthy.business.sharedsignals.SecurityEventTokenGenerator
+import com.sympauthy.business.sharedsignals.SecurityEventType
 import com.sympauthy.business.token.LogoutTokenGenerator
 import com.sympauthy.business.token.LogoutTokenManager
 import com.sympauthy.business.token.QueuedLogoutToken
 import com.sympauthy.business.token.QueuedLogoutTokenMapper
 import com.sympauthy.client.backchannel.BackchannelLogoutClient
+import com.sympauthy.client.sharedsignals.SecurityEventClient
 import com.sympauthy.config.advanced.AdvancedConfig
 import com.sympauthy.config.advanced.orThrow
 import com.sympauthy.config.receiver.EnabledReceiversConfig
@@ -28,17 +33,19 @@ import com.sympauthy.platform.telemetry.QueueMetrics.Companion.UNCONFIGURED
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import kotlinx.coroutines.CancellationException
+import java.time.Duration
 
 /**
  * Delivers the callbacks queued for a [Receiver], each receiver a destination of its own: the logout tokens of
- * OpenID Connect Back-Channel Logout 1.0 today.
+ * OpenID Connect Back-Channel Logout 1.0, and the Security Event Tokens of a client's OpenID Shared Signals stream.
  *
  * **A receiver's items wait while its circuit breaker is open**: nobody attempts them, and each is given up at its
  * expiry, as `docs/design/receivers.md` has it.
  *
- * **What the endpoint answered decides what becomes of a logout token**, as `docs/design/grants.md` splits it: a
- * `2xx` delivers it; a `408`, a `429`, a `5xx`, a timeout and a connection failing retry it; every other answer gives
- * it up. Every one of them but a `2xx` degrades the receiver.
+ * **What the endpoint answered decides what becomes of a callback**, as `docs/design/grants.md` splits it for a
+ * logout token and `docs/design/shared-signals.md` for a Security Event Token, alike: a `2xx` delivers it; a `408`, a
+ * `429`, a `5xx`, a timeout and a connection failing retry it; every other answer gives it up. Every one of them but a
+ * `2xx` degrades the receiver.
  */
 @Singleton
 class ReceiverDeliverer(
@@ -48,6 +55,9 @@ class ReceiverDeliverer(
     @Inject private val queuedLogoutTokenMapper: QueuedLogoutTokenMapper,
     @Inject private val logoutTokenGenerator: LogoutTokenGenerator,
     @Inject private val backchannelLogoutClient: BackchannelLogoutClient,
+    @Inject private val queuedSecurityEventMapper: QueuedSecurityEventMapper,
+    @Inject private val securityEventTokenGenerator: SecurityEventTokenGenerator,
+    @Inject private val securityEventClient: SecurityEventClient,
     @Inject private val conditionMonitor: ConditionMonitor,
     @Inject private val remoteCallMonitor: RemoteCallMonitor
 ) : QueueItemDeliverer {
@@ -59,10 +69,10 @@ class ReceiverDeliverer(
      */
     override val destinations: Set<String>
         get() = (uncheckedReceiversConfig as? EnabledReceiversConfig)?.receivers.orEmpty()
-            .filter { it.receives(Callback.BACKCHANNEL_LOGOUT) }
+            .filter { it.receives(Callback.BACKCHANNEL_LOGOUT) || it.receives(Callback.SHARED_SIGNALS) }
             .mapTo(LinkedHashSet(), Receiver::queueDestination)
 
-    override val kinds: Set<String> = setOf(LogoutTokenManager.KIND)
+    override val kinds: Set<String> = setOf(LogoutTokenManager.KIND) + SecurityEventType.entries.map { it.kind }
 
     /**
      * Nobody waits on a page for a callback, so a poll takes it, and the cap on what an instance holds from its polls
@@ -85,40 +95,41 @@ class ReceiverDeliverer(
     }
 
     /**
-     * Sign a new logout token for what [item] carries, and post it to the endpoint its receiver declares now.
+     * Sign what [item] carries — a new logout token, or the Security Event Token it holds the claims of — and post it
+     * to the endpoint its receiver declares now.
      *
      * An item whose receiver, callback, client or reference between them is gone is given up at once, counted with
-     * [UNCONFIGURED]. One that cannot be read or signed is given up as this server's own failure, unless the
-     * database failing is why, which hands it back for a later poll.
+     * [UNCONFIGURED], and so is a Security Event Token whose type the receiver no longer lists. One that cannot be read
+     * or signed is given up as this server's own failure, unless the database failing is why, which hands it back for
+     * a later poll.
      */
     override suspend fun attempt(item: QueueItem): DeliveryAttempt {
-        val token = try {
+        val callback = try {
             readItem(item)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
             return failedOwn(item, failure, "it could not be read")
         }
-        val receiver = findReceiverOrNull(item.destination, token) ?: return givenUpUnconfigured(item)
-        val endpoint = receiver.backchannelLogout ?: return givenUpUnconfigured(item)
+        val receiver = findReceiverOrNull(item.destination, callback) ?: return givenUpUnconfigured(item)
 
-        val logoutToken = try {
-            logoutTokenGenerator.generateLogoutToken(token)
+        val push = try {
+            prepare(callback, receiver)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
-            return failedOwn(item, failure, "its logout token could not be signed")
-        }
+            return failedOwn(item, failure, "it could not be signed")
+        } ?: return givenUpUnconfigured(item)
 
         val timeout = uncheckedAdvancedConfig.orThrow().clientEvents.timeout
         val status = try {
             remoteCallMonitor.observe(
                 condition = Condition.Receiver(receiver.id),
-                operation = LOGOUT_OPERATION,
+                operation = push.operation,
                 judge = { Outcome.Error(it.remoteErrorType()) },
                 judgeResult = ::verdictOf
             ) {
-                backchannelLogoutClient.postLogoutToken(endpoint.uri, logoutToken, timeout)
+                push.post(timeout)
             }
         } catch (_: RefusedCallException) {
             return DeliveryAttempt.Deferred
@@ -129,25 +140,59 @@ class ReceiverDeliverer(
         }
         if (status in SUCCESSFUL) return DeliveryAttempt.Delivered
         logger.debug {
-            "Gave up logout token ${item.id} (destination=${item.destination}): the endpoint answered $status, " +
+            "Gave up ${item.kind} ${item.id} (destination=${item.destination}): the endpoint answered $status, " +
                 "which is not followed."
         }
         return DeliveryAttempt.Refused
     }
 
-    private fun readItem(item: QueueItem): QueuedLogoutToken {
-        require(item.kind == LogoutTokenManager.KIND) { "No callback of kind ${item.kind} is delivered by this build." }
-        return queuedLogoutTokenMapper.toQueuedLogoutToken(item.payload)
+    private fun readItem(item: QueueItem): QueuedCallback {
+        if (item.kind == LogoutTokenManager.KIND) {
+            return QueuedCallback.LogoutToken(queuedLogoutTokenMapper.toQueuedLogoutToken(item.payload))
+        }
+        val type = requireNotNull(SecurityEventType.ofKindOrNull(item.kind)) {
+            "No callback of kind ${item.kind} is delivered by this build."
+        }
+        return QueuedCallback.SecurityEvent(queuedSecurityEventMapper.toQueuedSecurityEvent(type, item.payload))
     }
 
     /**
-     * The receiver [destination] names, where the configuration still declares it with the callback, and the client
-     * [token] was queued for still references it.
+     * The receiver [destination] names, where the configuration still declares it with the callback [callback] is
+     * for, and the client it was queued for still references it.
      */
-    private suspend fun findReceiverOrNull(destination: String, token: QueuedLogoutToken): Receiver? {
+    private suspend fun findReceiverOrNull(destination: String, callback: QueuedCallback): Receiver? {
         val receiverId = Receiver.idOfQueueDestinationOrNull(destination) ?: return null
-        val client = clientManager.findClientByIdOrNull(token.clientId) ?: return null
-        return client.receivers.firstOrNull { it.id == receiverId && it.receives(Callback.BACKCHANNEL_LOGOUT) }
+        val client = clientManager.findClientByIdOrNull(callback.clientId) ?: return null
+        return client.receivers.firstOrNull { it.id == receiverId && it.receives(callback.callback) }
+    }
+
+    /**
+     * The request posting [callback] to [receiver], signed now, or null where the receiver no longer lists the type
+     * of the Security Event Token [callback] holds. A verification event is listed by no receiver, and is sent to the
+     * one its client asked of.
+     */
+    private suspend fun prepare(callback: QueuedCallback, receiver: Receiver): Push? = when (callback) {
+        is QueuedCallback.LogoutToken -> {
+            val endpoint = receiver.backchannelLogout?.uri
+            val logoutToken = logoutTokenGenerator.generateLogoutToken(callback.token)
+            endpoint?.let {
+                Push(LOGOUT_OPERATION) { timeout -> backchannelLogoutClient.postLogoutToken(it, logoutToken, timeout) }
+            }
+        }
+        is QueuedCallback.SecurityEvent -> {
+            val sharedSignals = receiver.sharedSignals
+            val type = callback.event.type
+            if (sharedSignals == null || (type.subscribable && type !in sharedSignals.events)) {
+                null
+            } else {
+                val token = securityEventTokenGenerator.generateSecurityEventToken(callback.event)
+                Push(PUSH_OPERATION) { timeout ->
+                    securityEventClient.pushSecurityEvent(
+                        sharedSignals.endpoint, token, sharedSignals.authorizationHeader, timeout
+                    )
+                }
+            }
+        }
     }
 
     /**
@@ -173,7 +218,7 @@ class ReceiverDeliverer(
             status in RETRIED -> DeliveryAttempt.Retry
             else -> {
                 logger.debug {
-                    "Gave up logout token ${item.id} (destination=${item.destination}): the endpoint answered " +
+                    "Gave up ${item.kind} ${item.id} (destination=${item.destination}): the endpoint answered " +
                         "$status."
                 }
                 DeliveryAttempt.Refused
@@ -183,7 +228,7 @@ class ReceiverDeliverer(
 
     private fun givenUpUnconfigured(item: QueueItem): DeliveryAttempt {
         logger.debug {
-            "Gave up logout token ${item.id} (destination=${item.destination}): its receiver, its callback, its " +
+            "Gave up ${item.kind} ${item.id} (destination=${item.destination}): its receiver, its callback, its " +
                 "client or the reference between them is no longer configured."
         }
         return DeliveryAttempt.Failed(Outcome.Error(UNCONFIGURED))
@@ -199,7 +244,7 @@ class ReceiverDeliverer(
     }
 
     private fun givenUpOwn(item: QueueItem, failure: Exception, reason: String): DeliveryAttempt {
-        logger.warn(failure) { "Gave up logout token ${item.id} (destination=${item.destination}): $reason." }
+        logger.warn(failure) { "Gave up ${item.kind} ${item.id} (destination=${item.destination}): $reason." }
         return DeliveryAttempt.Failed(failure.toOutcome())
     }
 
@@ -209,6 +254,11 @@ class ReceiverDeliverer(
          */
         const val LOGOUT_OPERATION = "logout"
 
+        /**
+         * The operation a Security Event Token pushed to a receiver is recorded under.
+         */
+        const val PUSH_OPERATION = "push"
+
         private val SUCCESSFUL = 200..299
 
         /**
@@ -217,3 +267,29 @@ class ReceiverDeliverer(
         private val RETRIED = setOf(408, 429) + (500..599)
     }
 }
+
+/**
+ * What an item of a receiver's destination carries, read from its payload.
+ */
+private sealed interface QueuedCallback {
+    val clientId: String
+    val callback: Callback
+
+    data class LogoutToken(val token: QueuedLogoutToken) : QueuedCallback {
+        override val clientId: String get() = token.clientId
+        override val callback: Callback get() = Callback.BACKCHANNEL_LOGOUT
+    }
+
+    data class SecurityEvent(val event: QueuedSecurityEvent) : QueuedCallback {
+        override val clientId: String get() = event.clientId
+        override val callback: Callback get() = Callback.SHARED_SIGNALS
+    }
+}
+
+/**
+ * A callback signed and ready to post, under the [operation] its attempt is recorded under.
+ */
+private class Push(
+    val operation: String,
+    val post: suspend (timeout: Duration) -> Int
+)

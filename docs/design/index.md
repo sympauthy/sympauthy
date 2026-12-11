@@ -49,6 +49,9 @@ to change it, and why it was settled that way. The rules a change is held to are
 - **[Receivers](receivers.md)** — the servers of a deployment's this server calls about a client:
   what one declares once and a client references, whose credentials and whose failure policy each
   is, and why a receiver is one dependency whichever clients it serves.
+- **[Shared Signals](shared-signals.md)** — what a client's risk platform is told through OpenID
+  Shared Signals: which events exist and which clients hear of each, what an event says, where it is
+  pushed and for how long, and what a client reads of its stream.
 - **[Mail](mail.md)** — the mails the server sends: what each commits with and how long it stays
   worth sending, what the mail server's answers mean for one, and how a mail is drawn in the brand.
 - **[Branding](branding.md)** — what a deployment's sign-in pages and admin show of it: the colours,

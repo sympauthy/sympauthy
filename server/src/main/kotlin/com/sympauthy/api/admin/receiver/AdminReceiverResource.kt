@@ -24,7 +24,7 @@ data class AdminReceiverResource(
         arraySchema = Schema(
             description = "Callbacks the receiver receives, for every client referencing it."
         ),
-        schema = Schema(allowableValues = ["authorization", "backchannel_logout"])
+        schema = Schema(allowableValues = ["authorization", "backchannel_logout", "shared_signals"])
     )
     @get:JsonProperty("callbacks")
     val callbacks: List<String>,
@@ -33,7 +33,14 @@ data class AdminReceiverResource(
                 "holds `backchannel_logout`."
     )
     @get:JsonProperty("backchannel_logout")
-    val backchannelLogout: AdminReceiverBackchannelLogoutResource?
+    val backchannelLogout: AdminReceiverBackchannelLogoutResource?,
+    @get:Schema(
+        description = "Where the `shared_signals` callback pushes the events of the stream of every client " +
+                "referencing the receiver, without the authorization header it pushes them with. Absent unless " +
+                "`callbacks` holds `shared_signals`."
+    )
+    @get:JsonProperty("shared_signals")
+    val sharedSignals: AdminReceiverSharedSignalsResource? = null
 )
 
 @Schema(description = "Where a receiver is posted the logout tokens of OpenID Connect Back-Channel Logout 1.0.")
@@ -42,4 +49,23 @@ data class AdminReceiverBackchannelLogoutResource(
     @get:Schema(description = "Endpoint the logout tokens of every client referencing the receiver are posted to.")
     @get:JsonProperty("uri")
     val uri: String
+)
+
+@Schema(description = "Where a receiver is pushed the events of OpenID Shared Signals, and which.")
+@Serdeable
+data class AdminReceiverSharedSignalsResource(
+    @get:Schema(description = "URL the events of every client referencing the receiver are pushed to.")
+    @get:JsonProperty("endpoint")
+    val endpoint: String,
+    @get:ArraySchema(
+        arraySchema = Schema(description = "URIs of the event types the receiver is pushed."),
+        schema = Schema(
+            allowableValues = [
+                "https://schemas.openid.net/secevent/caep/event-type/session-revoked",
+                "https://schemas.openid.net/secevent/caep/event-type/credential-change"
+            ]
+        )
+    )
+    @get:JsonProperty("events")
+    val events: List<String>
 )

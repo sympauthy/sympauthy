@@ -11,6 +11,7 @@ them. A request flows down through the three and back:
         │              │             │              │               │              │
    /api/oauth2    /.well-known  /api/v1/flow  /api/v1/client  /api/v1/user   /api/v1/admin
    /api/openid         │             │              │               │              │
+   /api/ssf            │             │              │               │              │
         ▼              ▼             ▼              ▼               ▼              ▼
   ┌───────────────────────────────────────────────────────────────────────────────────────┐
   │ api        oauth2/  openid/  client/  user/  flow/  admin/      + error/  exception/  │
@@ -24,17 +25,18 @@ them. A request flows down through the three and back:
                           PostgreSQL   or   H2                                                      m
 ```
 
-- **`api`** — the HTTP boundary, with a package per [surface](#surfaces) at its root: `oauth2/`
-  and `openid/` for the relying parties, `client/` and `user/` for the applications a deployment
-  serves, `flow/` for the interactive flow and the pages it is served from, and `admin/` for the
-  back office and the console it serves. A surface's package holds its Micronaut controllers, with
-  `suspend` handlers, beside the DTOs that are its public contract and the mappers turning a
-  business model into one; a surface whose routes are about the concepts of `business` gives each
-  concept a package of its own, named as `business` names it. What every surface shares stays at the
-  root of `api`: the translation of a failure into a status and a body, and a resource or a mapper
-  more than one surface uses; the filters every request passes are `platform`'s. What a
-  class here looks like is [the `api` layer standard](../standards/api-layer-code-standard.md); what
-  it serializes to is [the API standard](../standards/api-standard.md).
+- **`api`** — the HTTP boundary, with a package per [surface](#surfaces) at its root: `oauth2/` and
+  `openid/` for the relying parties, `ssf/` for the risk platforms a client's Shared Signals stream
+  is pushed to, `client/` and `user/` for the applications a deployment serves, `flow/` for the
+  interactive flow and the pages it is served from, and `admin/` for the back office and the console
+  it serves. A surface's package holds its Micronaut controllers, with `suspend` handlers, beside
+  the DTOs that are its public contract and the mappers turning a business model into one; a surface
+  whose routes are about the concepts of `business` gives each concept a package of its own, named
+  as `business` names it. What every surface shares stays at the root of `api`: the translation of a
+  failure into a status and a body, and a resource or a mapper more than one surface uses; the
+  filters every request passes are `platform`'s. What a class here looks like is [the `api` layer
+  standard](../standards/api-layer-code-standard.md); what it serializes to is [the API
+  standard](../standards/api-standard.md).
 - **`business`** — the logic, laid out by concept. A concept's package holds its managers for the
   use cases, the domain types managers exchange, and the mappers that turn an entity into one,
   together and with no package named for a role; what more than one concept shares sits at the
@@ -66,18 +68,21 @@ something is a new surface or a route on an existing one: a caller authenticated
 a whole prefix should be refusable for in one place, is its own surface.
 
 The routing is the source of truth for which exist. Today they run from the protocol endpoints under
-`/api/oauth2` and `/api/openid`, through the flow the sign-in pages drive under `/api/v1/flow`, to
-the server-to-server and back-office prefixes under `/api/v1/client` and `/api/v1/admin`, and the
-prefix a client calls on behalf of the person signed in to it, under `/api/v1/user`.
+`/api/oauth2`, `/api/openid` and `/api/ssf`, through the flow the sign-in pages drive under
+`/api/v1/flow`, to the server-to-server and back-office prefixes under `/api/v1/client` and
+`/api/v1/admin`, and the prefix a client calls on behalf of the person signed in to it, under
+`/api/v1/user`.
 
 ### How a surface is gated
 
-**A gate is never one check.** The protocol endpoints are guarded by the protocol itself — client
-authentication, PKCE, a signed `state` — rather than by a role; discovery is public by
-specification; the flow prefix is gated on a signed session token that is emphatically not a user's
-access token; the application prefixes are gated on scope, but for the client's claim routes,
-which a claim's ACL decides; and the user prefix is gated on an access token issued for a person, a
-claim's ACL deciding what it reads and writes. [Security](security.md) is where each is spelled out.
+**A gate is never one check.** The OAuth 2.0 and OpenID Connect endpoints are guarded by the
+protocol itself — client authentication, PKCE, a signed `state` — rather than by a role; the Shared
+Signals stream endpoints are gated on a client scope, the scheme their protocol leaves to the two
+parties and this server publishes as RFC 6749; discovery is public by specification; the flow prefix
+is gated on a signed session token that is emphatically not a user's access token; the application
+prefixes are gated on scope, but for the client's claim routes, which a claim's ACL decides; and the
+user prefix is gated on an access token issued for a person, a claim's ACL deciding what it reads
+and writes. [Security](security.md) is where each is spelled out.
 
 **The prefix is a security boundary, not only a routing convention.** It is what the gate of every
 route a controller declares is held to: such a route gated on anything its prefix does not admit
@@ -92,8 +97,9 @@ against is [security](security.md).
 
 **A surface carries a version when its contract is ours to break.** The protocol prefixes do not:
 their routes are named by RFC 6749, RFC 7009, RFC 7662 and the OpenID Connect Core and Discovery
-specifications, and a client that finds them by reading `/.well-known/openid-configuration` never
-sees the path we chose anyway. Everything else we design ourselves is versioned, but for
+specifications, or found through OpenID Shared Signals' discovery, and a client that finds them by
+reading `/.well-known/openid-configuration` or `/.well-known/ssf-configuration` never sees the path
+we chose anyway. Everything else we design ourselves is versioned, but for
 [`/branding`](branding.md#the-brand-is-answered-outside-the-apps), which is no surface: it has no
 gate, and `brand.json` shares a prefix with the stylesheet and images it changes together with.
 

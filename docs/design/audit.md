@@ -146,6 +146,12 @@ enrolment or the link is recorded when the person finishes it in the flow, as th
 **A consent is recorded only where it widens or is revoked.** An authorization granting nothing new
 records nothing, or every sign-in would read as a consent given again.
 
+**The record is in charge of telling a client's risk platform, through [OpenID Shared
+Signals](shared-signals.md).** Recording a Logoff of a grant carrying `openid`, a Password Reset, or
+an Enable or Disable MFA Factors queues the Shared Signals events drawn from it, under its
+correlation id and its actor, in the same call and the same transaction, and nothing else queues
+one: a change is told exactly when it is recorded.
+
 **No order is promised between the events of one change**, since they share its transaction and
 [delivery](delivery.md) promises none.
 
@@ -335,7 +341,8 @@ also sees a backlog on [the queue's metrics](telemetry.md#what-an-authorization-
 event, called by the manager making the change from inside its transaction. It writes the event to
 `audit_events` as its OCSF document, and queues it for the collector where the export is on.
 `AuditEventMapper` writes that document, and `AuditActivity` is the authority on the classes and
-activities recorded.
+activities recorded. A method recording a change a stream is told of hands the event it wrote to
+`SecurityEventManager`, which queues the Shared Signals events drawn from it.
 
 **`AuditCause` is the actor table**, and the one place a cause becomes an `actor`. A change whose
 manager knows who made it passes the cause; a revocation's is read from the cause its grant records.
@@ -371,9 +378,6 @@ rewrite the database can rewrite the server too, and a deployment needing eviden
 in the SIEM.
 
 **A trail of who left a flow.** A departure is not a security event, and none is planned.
-
-**Telling a client's risk platform.** OpenID Shared Signals events are a feature of their own, drawn
-from the events recorded here, under their identifiers and their actor.
 
 ---
 

@@ -50,7 +50,8 @@ class TokenExchangeManagerTest {
      */
     private val grantManager = spyk(
         GrantManager(
-            mockk(), mockk(), mockk(), mockk(), mockk(), TokenMetrics(OpenTelemetry.noop()), mockk(), mockk(), mockk()
+            mockk(), mockk(), mockk(), mockk(), mockk(), TokenMetrics(OpenTelemetry.noop()), mockk(), mockk(), mockk(),
+            mockk()
         )
     )
     private val accessTokenGenerator = mockk<AccessTokenGenerator>()

@@ -2,6 +2,7 @@ package com.sympauthy.business.flow
 
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.securitycontext.UserSecurityContextManager
+import com.sympauthy.business.sharedsignals.SecurityEventManager
 import com.sympauthy.business.user.ProvisionalAccountManager
 import com.sympauthy.platform.telemetry.CustomSpanTracer
 import com.sympauthy.platform.telemetry.FlowMetrics
@@ -25,7 +26,8 @@ open class InteractiveFlowEngine(
     @Inject private val provisionalAccountManager: ProvisionalAccountManager,
     @Inject private val userSecurityContextManager: UserSecurityContextManager,
     @Inject private val walkContextOpener: InteractiveFlowWalkContextOpener,
-    @Inject private val customSpanTracer: CustomSpanTracer
+    @Inject private val customSpanTracer: CustomSpanTracer,
+    @Inject private val securityEventManager: SecurityEventManager
 ) {
 
     /**
@@ -271,6 +273,9 @@ open class InteractiveFlowEngine(
      * cleaner then cannot delete that account, which is a foreign key it must not break rather than one row
      * left behind.
      *
+     * A credential the session changed is told to the clients the person consented to once every effect has run, so
+     * that the consent the completion writes is counted: a sign-up has none before it.
+     *
      * Throws a non-recoverable [BusinessException] when the promotion finds an identifier taken, and the
      * concurrent-modification failure when the session moved or went since it was read; either rolls the whole
      * of it back.
@@ -282,9 +287,11 @@ open class InteractiveFlowEngine(
     ): CompletedInteractiveFlowSession {
         // Promotion first, and the completion write before the effects: why, and what each guards against, is
         // `docs/design/provisional-user.md` and `docs/design/interactive-flow.md`.
-        provisionalAccountManager.promote(session)
-        val completed = sessionManager.markAsCompleted(session)
-        effects.forEach { it.apply() }
-        return completed
+        return securityEventManager.withCredentialChangesHeld {
+            provisionalAccountManager.promote(session)
+            val completed = sessionManager.markAsCompleted(session)
+            effects.forEach { it.apply() }
+            completed
+        }
     }
 }

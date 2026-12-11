@@ -1,13 +1,15 @@
 # Delivery
 
 What this server promises somebody who is not waiting on the request that made the promise: a mail,
-the logout token a client receives through OpenID Connect Back-Channel Logout, and a security event
-the deployment's SIEM receives through its collector. This document holds when such an **item**
-leaves, how long it is tried against its **destination** — the mail server, a
-[receiver](receivers.md), or the collector — how the instances share the work, and what an operator
-sees of it. Which mails exist, what each answer of the mail server means for one, and how a mail is
-drawn are [mail](mail.md)'s; when a logout token is sent and what each answer of a receiver means
-for one are [the grants](grants.md#how-a-client-is-told-a-grant-was-revoked)'; which security events
+the logout token a client receives through OpenID Connect Back-Channel Logout, the events a client's
+risk platform is pushed through OpenID Shared Signals, and a security event the deployment's SIEM
+receives through its collector. This document holds when such an **item** leaves, how long it is
+tried against its **destination** — the mail server, a [receiver](receivers.md), or the collector —
+how the instances share the work, and what an operator sees of it. Which mails exist, what each
+answer of the mail server means for one, and how a mail is drawn are [mail](mail.md)'s; when a
+logout token is sent and what each answer of a receiver means for one are [the
+grants](grants.md#how-a-client-is-told-a-grant-was-revoked)'; which Shared Signals events are sent,
+and how long each is worth sending, are [Shared Signals](shared-signals.md)'; which security events
 are recorded and how one is exported are [the audit record](audit.md)'s; the metrics an item is
 counted under are [telemetry](telemetry.md)'s.
 
@@ -163,10 +165,6 @@ is not a job run: it runs on every instance, takes no job lease, and is not reco
 `sympauthy.job.run.duration`.
 
 ## What this document does not settle
-
-**The events of OpenID Shared Signals.** Which exist, how a client subscribes, a paused stream and
-its order, and how long an event is retried are their own feature's, delivering through this to the
-receiver as a logout token does.
 
 **Configuration per kind.** Every `advanced.queue` key applies to every kind of item; a kind that
 needs a value of its own adds it.

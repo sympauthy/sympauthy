@@ -8,6 +8,7 @@ import com.sympauthy.business.flow.AuthorizationFlow
 import com.sympauthy.business.receiver.Receiver
 import com.sympauthy.business.scope.BuiltInGrantableScopeId
 import com.sympauthy.business.scope.EnabledScope
+import com.sympauthy.business.sharedsignals.SecurityEventType
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.client.ClientConfigurationProperties.Companion.CLIENTS_KEY
 import com.sympauthy.config.client.ClientTemplateConfigurationProperties.Companion.TEMPLATES_CLIENTS_KEY
@@ -35,6 +36,7 @@ class ClientsConfigValidator(
             validateClient(ctx, client, audiencesById, scopesById, flowsById, receiversById)
         }
         validateReceiversAreReferenced(ctx, parsed, receiversById)
+        validateSessionRevokedIsReachable(ctx, parsed, receiversById)
         return clients
     }
 
@@ -357,6 +359,41 @@ class ClientsConfigValidator(
         receiversById.keys.filter { it !in referenced }.forEach { receiverId ->
             ctx.addError(configExceptionOf("$RECEIVERS_KEY.$receiverId", "config.receiver.unreferenced"))
         }
+    }
+
+    /**
+     * Refuse every receiver of [receiversById] whose stream lists [SecurityEventType.SESSION_REVOKED] while no client
+     * of [parsed] referencing it is allowed [GrantType.AUTHORIZATION_CODE], under
+     * `config.receiver.shared_signals.events.unreachable`: only an authorization opens a session to revoke, so the
+     * event would never be sent.
+     *
+     * Nothing is refused while a client's references or its grant types could not be read: the client they would
+     * have named may be the one opening sessions, and what could not be read is already refused.
+     */
+    private fun validateSessionRevokedIsReachable(
+        ctx: ConfigParsingContext,
+        parsed: List<ParsedClient>,
+        receiversById: Map<String, Receiver>
+    ) {
+        if (parsed.any { (it.hasUnresolvedTemplate && it.receivers == null) || it.allowedGrantTypes == null }) return
+        receiversById.values
+            .filter { it.sharedSignals?.events?.contains(SecurityEventType.SESSION_REVOKED) == true }
+            .filter { receiver ->
+                parsed.none { client ->
+                    val references = client.receivers ?: client.template?.receivers?.map(Receiver::id).orEmpty()
+                    receiver.id in references &&
+                        GrantType.AUTHORIZATION_CODE in client.allowedGrantTypes.orEmpty()
+                }
+            }
+            .forEach { receiver ->
+                ctx.addError(
+                    configExceptionOf(
+                        "$RECEIVERS_KEY.${receiver.id}.shared-signals.events",
+                        "config.receiver.shared_signals.events.unreachable",
+                        "event" to SecurityEventType.SESSION_REVOKED.uri
+                    )
+                )
+            }
     }
 
     private fun validateAndResolveAudience(

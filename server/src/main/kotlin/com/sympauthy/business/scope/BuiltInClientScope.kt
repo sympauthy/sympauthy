@@ -4,7 +4,8 @@ package com.sympauthy.business.scope
  * Enumeration of built-in scopes usable only in `client_credentials` flows.
  *
  * These scopes are always available and cannot be configured or disabled via YAML configuration.
- * They allow a client to access user-related APIs on behalf of itself (not a specific user).
+ * They allow a client to access user-related APIs on behalf of itself (not a specific user), and to read and verify its
+ * OpenID Shared Signals stream.
  *
  * @see BuiltInClientScopeId for the string constants used in configuration and token claims.
  */
@@ -18,7 +19,8 @@ enum class BuiltInClientScope(
     USERS_MFA_WRITE(BuiltInClientScopeId.USERS_MFA_WRITE),
     USERS_PROVIDERS_WRITE(BuiltInClientScopeId.USERS_PROVIDERS_WRITE),
     INVITATIONS_READ(BuiltInClientScopeId.INVITATIONS_READ),
-    INVITATIONS_WRITE(BuiltInClientScopeId.INVITATIONS_WRITE);
+    INVITATIONS_WRITE(BuiltInClientScopeId.INVITATIONS_WRITE),
+    SSF_STREAM_READ(BuiltInClientScopeId.SSF_STREAM_READ);
 }
 
 /**
@@ -35,4 +37,5 @@ object BuiltInClientScopeId {
     const val USERS_PROVIDERS_WRITE = "users:providers:write"
     const val INVITATIONS_READ = "invitations:read"
     const val INVITATIONS_WRITE = "invitations:write"
+    const val SSF_STREAM_READ = "ssf:stream:read"
 }

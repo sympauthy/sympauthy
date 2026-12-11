@@ -10,7 +10,6 @@ import com.sympauthy.platform.queue.QueueManager
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.time.Duration
-import java.time.LocalDateTime
 
 /**
  * Queues the logout tokens of OpenID Connect Back-Channel Logout 1.0 a revoked grant sends to the receivers of its
@@ -31,20 +30,17 @@ class LogoutTokenManager(
     suspend fun isSentFor(client: Client): Boolean = listReceivers(client).isNotEmpty()
 
     /**
-     * Queue, in the transaction the caller runs in, a logout token naming each grant [expirationDates] holds for
-     * every receiver of [client] declaring [Callback.BACKCHANNEL_LOGOUT], each worth delivering until the date the
-     * grant is mapped to, or for ever where it is null. Every grant is [client]'s, and one naming no person sends
-     * none.
+     * Queue, in the transaction the caller runs in, a logout token naming each grant [maxAges] holds for every
+     * receiver of [client] declaring [Callback.BACKCHANNEL_LOGOUT], each worth delivering for as long as the grant is
+     * mapped to, or for ever where it is null. Every grant is [client]'s, and one naming no person sends none.
      *
      * A revocation that rolls back takes the logout tokens written in its transaction with it, and one that commits
      * leaves them to be delivered whatever becomes of this instance.
      */
-    suspend fun queueLogoutTokens(client: Client, expirationDates: Map<Grant, LocalDateTime?>) {
+    suspend fun queueLogoutTokens(client: Client, maxAges: Map<Grant, Duration?>) {
         val receivers = listReceivers(client)
         if (receivers.isEmpty()) return
-        // Measured against this instance's clock, as the expiry of every token under the grant was written.
-        val now = LocalDateTime.now()
-        val newItems = expirationDates.flatMap { (grant, expirationDate) ->
+        val newItems = maxAges.flatMap { (grant, maxAge) ->
             val userId = grant.userId ?: return@flatMap emptyList()
             val payload = queuedLogoutTokenMapper.toPayload(
                 QueuedLogoutToken(
@@ -53,7 +49,6 @@ class LogoutTokenManager(
                     sessionId = grant.id.toString()
                 )
             )
-            val maxAge = expirationDate?.let { Duration.between(now, it).coerceAtLeast(Duration.ZERO) }
             receivers.map { receiver ->
                 NewQueueItem(destination = receiver.queueDestination, kind = KIND, payload = payload, maxAge = maxAge)
             }

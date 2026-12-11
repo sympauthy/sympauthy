@@ -67,6 +67,16 @@ private const val ACCESS_TOKEN_PRESENTATION_DESCRIPTION = "The access token is s
             )
         ),
         Tag(
+            name = "ssf",
+            description = "OpenID Shared Signals endpoints, through which a client reads the stream its events are " +
+                "pushed to and asks for a verification event. Each requires an access token the client obtained " +
+                "with the `client_credentials` grant, carrying the scope `ssf:stream:read`; the discovery document " +
+                "is open to any caller.",
+            externalDocs = ExternalDocumentation(
+                url = "https://openid.net/specs/openid-sharedsignals-framework-1_0.html"
+            )
+        ),
+        Tag(
             name = "flow",
             description = "Endpoints the UI calls to take an end-user through the steps of a flow. A request is " +
                 "gated by the `state` identifying its interactive flow session: in the query string of a " +
@@ -138,7 +148,8 @@ private const val ACCESS_TOKEN_PRESENTATION_DESCRIPTION = "The access token is s
                         OAuthScope(name = BuiltInClientScopeId.USERS_MFA_WRITE),
                         OAuthScope(name = BuiltInClientScopeId.USERS_PROVIDERS_WRITE),
                         OAuthScope(name = BuiltInClientScopeId.INVITATIONS_READ),
-                        OAuthScope(name = BuiltInClientScopeId.INVITATIONS_WRITE)
+                        OAuthScope(name = BuiltInClientScopeId.INVITATIONS_WRITE),
+                        OAuthScope(name = BuiltInClientScopeId.SSF_STREAM_READ)
                     ]
                 )
             )

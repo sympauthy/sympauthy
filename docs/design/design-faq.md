@@ -1748,6 +1748,254 @@ names the receiver, which is whose backlog grows. One attempt to a receiver's ev
 the same whatever it carries, so `advanced.client-events.timeout` serves every event, and these
 endpoints are not webhooks.
 
+---
+
+## Shared Signals
+
+### Is a stream declared, or created by its receiver?
+
+**Decision:** Declared in the configuration, for the receiver a client references, and never
+created, changed, paused or deleted through the stream endpoints, which answer every such request
+`403`.
+
+**Options considered:**
+
+- **Declared in the configuration.**
+- **Created by the receiver through the management API**, §8 of the specification.
+
+**Rationale:**
+
+A stream is what a deployment agrees with a client, and the configuration is where a deployment says
+what it agrees to. Shared Signals makes the management API optional and lets a transmitter refuse a
+receiver creating one. A stream created through it would be state the configuration does not hold,
+and a stream a receiver may pause would hold its events and owe them an order delivery does not
+promise.
+
+---
+
+### Is a stream declared on the client, or on a receiver?
+
+**Decision:** On a receiver the client references, which declares the callback `shared-signals`,
+its endpoint, its authorization header and its events.
+
+**Options considered:**
+
+- **On the client, `clients.<id>.shared-signals`.**
+- **On a receiver, pushed to the receiver's `url`.**
+- **On a receiver, pushed to an endpoint of its own.**
+
+**Rationale:**
+
+[A receiver](receivers.md) declares every callback's endpoint and credentials, so one server down is
+one condition and one breaker; a stream on the client would make each client's risk platform a
+dependency of its own again. The receiver's `url` is the `authorization` callback's, and a risk
+platform's push endpoint is the platform's own, not one a backend chose for its webhook.
+
+---
+
+### Is a client's stream pushed to one receiver, or to each?
+
+**Decision:** To one. A client's receivers may declare `shared-signals` once, and a list declaring
+it twice is refused.
+
+**Options considered:**
+
+- **One receiver per client.**
+- **A stream per receiver**, a client's events pushed to each receiver declaring `shared-signals`.
+
+**Rationale:**
+
+A stream's identifier is the client's id, and its configuration read answers one endpoint, so two
+receivers would be two streams under one identifier, of which the stream endpoints could describe
+only one. A client wanting a second platform told points a receiver of its own at a collector that
+fans out.
+
+---
+
+### Who queues a Shared Signals event?
+
+**Decision:** The audit record. Recording a change a stream is told of queues the events drawn from
+it, in the same call, and no other code queues one.
+
+**Options considered:**
+
+- **The record, as it records the change.**
+- **The manager making the change**, handed the recorded event by the record and passing it on.
+
+**Rationale:**
+
+A Shared Signals event is drawn from the recorded one — its `txn`, its timestamp, its subject and
+its `initiating_entity` — so the two have to stay together. Left to each manager making a change, a
+change recorded from a new place would be recorded and never told until its caller remembered
+streams exist, and two calls that must always pair would be written at every call site. The record
+asks of a revocation only what it cannot know: how long each session is worth telling, which the
+revocation computes for its logout tokens anyway.
+
+---
+
+### Which clients hear of a session revoked?
+
+**Decision:** The grant's own client alone, whatever the person's consent is by then.
+
+**Options considered:**
+
+- **The grant's own client.**
+- **Every client of the grant's audience.**
+- **The grant's own client, while the person still consents.**
+
+**Rationale:**
+
+A `session-revoked` reports a session of the client it goes to; another client's sessions are not
+its business. Waiting on the consent would silence the very events a revoked consent causes.
+
+---
+
+### When are the consents a credential change goes by counted?
+
+**Decision:** As the change's transaction leaves them: at once for a change made alone, and, for a
+change made as a flow completes, once every effect of the completion has run, so that the consent
+the completion writes is counted.
+
+**Options considered:**
+
+- **When the change is recorded.**
+- **As the transaction leaves them.**
+- **When the event is delivered.**
+
+**Rationale:**
+
+A sign-up's second factor is recorded at its promotion, before the completion writes the consent
+the sign-up gave; counted then, it would be told to nobody, and a reset completed inside an
+authorization would miss the client the person is consenting to. Counted at delivery, the recipients
+would depend on how long an outage lasted, and a client would learn of a change made before it was
+granted the account. The completion holds the events back by the coroutine it runs in rather than
+by a hook on the transaction, which has none that may read the database.
+
+---
+
+### Which subject names a person?
+
+**Decision:** `iss_sub`, with the `sub` the client already holds; a session as an `opaque` subject
+holding the grant's id beside it, in a complex subject.
+
+**Options considered:**
+
+- **`iss_sub`.**
+- **`email`.**
+- **`opaque`, an identifier of the stream's own.**
+
+**Rationale:**
+
+The `sub` is what the client already holds for the person, in its id tokens and as the `user_id` of
+its users list. An email address names an identifier that changes, and that a person may not have
+shared with the client; an opaque identifier of its own is one the client has never seen. The
+session is the `sid` the client's id tokens and logout tokens carry, so a client consuming both
+reads one session by one identifier.
+
+---
+
+### Is the revocation endpoint `user` or `system`?
+
+**Decision:** `user`, read from the record's actor, which names the person acting through the
+client; a replayed code is `policy`, and an administrator `admin`.
+
+**Options considered:**
+
+- **Read from the record's actor.**
+- **A table of the server's own per cause**, with `system` for the revocation endpoint.
+- **A `reason_admin` text beside it.**
+
+**Rationale:**
+
+A call to the revocation endpoint is [almost always the person signing out through the
+client](grants.md#how-a-revocation-reaches-a-grant), and the record already says whose act each
+change is; a second table would be a second answer to the same question. An administrator's reason
+is not recorded, and a fixed text would say no more than `initiating_entity`.
+
+---
+
+### Is a Security Event Token fixed when written, or at each attempt?
+
+**Decision:** Its claims are fixed when it is written — `jti`, `iat` and `txn` included — and it is
+signed again at each attempt, with the key current then.
+
+**Options considered:**
+
+- **Claims fixed, signed at each attempt.**
+- **A new token at each attempt**, as a logout token is.
+- **Signed once when written.**
+
+**Rationale:**
+
+RFC 8935 has a receiver treat a repeat as a token it had not received, and tells one apart by its
+`jti`; a new token at each attempt would hand it every retry as a new event. Signed once, an event
+retried after `advanced.jwt.public-alg` changed would carry a key `jwks_uri` no longer publishes.
+
+---
+
+### Does a credential change expire?
+
+**Decision:** No. A `credential-change` is tried every `advanced.queue.retry.max-delay` until it is
+delivered; a `session-revoked` expires with its grant's logout token, and a verification event after
+ten minutes.
+
+**Options considered:**
+
+- **No expiry.**
+- **An expiry, as a mail has.**
+
+**Rationale:**
+
+A credential change is the one fact a risk platform is there for, and one missed is a reset or a
+second factor removed that the platform never weighs. An endpoint that stays down shows on its
+receiver's condition, which is where an operator learns of it. A revoked session stops mattering
+once the grant would have lapsed, and a verification event once the client has stopped waiting for
+it.
+
+---
+
+### How are the stream endpoints gated?
+
+**Decision:** By a client scope, `ssf:stream:read`, on the client's own `client_credentials` token,
+which answers about that client's stream alone.
+
+**Options considered:**
+
+- **A client scope**, as the client surface is gated.
+- **The protocol's own rules**, as the other protocol prefixes are, with no role and no scope.
+- **The stream endpoints under `/api/v1/client`.**
+
+**Rationale:**
+
+Shared Signals leaves the authorization scheme to the two parties (§7.1.1), and the scheme this
+server publishes is RFC 6749: an OAuth client-scope gate is the scheme the protocol was told. The
+endpoints are found through discovery and their bodies are the specification's, so they sit on a
+protocol prefix rather than on the versioned client surface. A refusal carries the challenge every
+token-gated route sends, rather than a status alone.
+
+---
+
+### Is the verification request throttled?
+
+**Decision:** Yes. A client asks for one verification event per stream every sixty seconds, counted
+from the last request accepted and held by every instance alike; a request inside the interval is
+answered `429` with the seconds left.
+
+**Options considered:**
+
+- **One per stream per interval, across the instances.**
+- **No throttle.**
+- **One per interval per instance.**
+
+**Rationale:**
+
+Each request makes this server push to the client's receiver, so without a throttle a client could
+make it push in a loop. A request may reach any instance, so an interval held in one process would
+let a client multiply it by the number of instances; the interval is a row the request updates in
+one conditional statement.
+
+---
+
 ## Claims
 
 ### Is an administrator held to an invitation's audience?
@@ -3115,7 +3363,8 @@ queued later.
 An order needs one reader per destination, and one item that keeps failing blocks every one behind
 it. None of the specifications the client events follow asks for one: RFC 8417 defines no means of
 ordering SETs, and the one order OpenID Shared Signals asks for, events held while a stream is
-paused, is that feature's to keep.
+paused, never applies: nothing pauses [a
+stream](shared-signals.md#what-a-client-reads-of-its-stream).
 
 ---
 

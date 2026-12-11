@@ -108,5 +108,12 @@ data class Client(
     val authorizationWebhookReceiver: Receiver?
         get() = receivers.firstOrNull { it.receives(Callback.AUTHORIZATION) }
 
+    /**
+     * The one of [receivers] declaring [Callback.SHARED_SIGNALS], which the client's stream is pushed to. null where
+     * none of them declares it, and the client has no stream.
+     */
+    val sharedSignalsReceiver: Receiver?
+        get() = receivers.firstOrNull { it.receives(Callback.SHARED_SIGNALS) }
+
     fun supportsGrantType(grantType: GrantType): Boolean = grantType in allowedGrantTypes
 }

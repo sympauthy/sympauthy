@@ -185,7 +185,10 @@ require to accept form encoding.
 **Response caching and conditional requests.** No validator and no cache header, including on the
 discovery document and the key set.
 
-**Rate limiting.** Nothing here throttles anything; it is tracked as its own work.
+**Rate limiting.** Nothing here throttles a caller; it is tracked as its own work. The interval
+between [Shared Signals verification
+events](../design/shared-signals.md#what-a-client-reads-of-its-stream) is a use case's, held by its
+manager.
 
 ---
 

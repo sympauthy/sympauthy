@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import java.net.URI
-import java.time.LocalDateTime
+import java.time.Duration
 import java.util.*
 
 @ExtendWith(MockKExtension::class)
@@ -91,13 +91,13 @@ class LogoutTokenManagerTest {
     }
 
     @Test
-    fun `queueLogoutTokens - Queues a token worth delivering until the date given`() = runTest {
+    fun `queueLogoutTokens - Queues a token worth delivering for as long as given`() = runTest {
         every { generatedClaimsManager.computeSubject(userId) } returns userId.toString()
         coEvery {
-            queueManager.enqueueAll(match { items -> items.single().maxAge!!.toDays() in 29..30 })
+            queueManager.enqueueAll(match { items -> items.single().maxAge == Duration.ofDays(30) })
         } returns Unit
 
-        manager.queueLogoutTokens(client(logoutReceiver("backend")), mapOf(grant to LocalDateTime.now().plusDays(30)))
+        manager.queueLogoutTokens(client(logoutReceiver("backend")), mapOf(grant to Duration.ofDays(30)))
     }
 
     @Test

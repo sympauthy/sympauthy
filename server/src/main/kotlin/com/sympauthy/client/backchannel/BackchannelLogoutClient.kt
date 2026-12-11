@@ -1,24 +1,21 @@
 package com.sympauthy.client.backchannel
 
+import com.sympauthy.client.receiver.ReceiverEventsClient
 import io.micronaut.http.HttpRequest
 import io.micronaut.http.MediaType.APPLICATION_FORM_URLENCODED
-import io.micronaut.http.client.HttpClient
-import io.micronaut.http.client.annotation.Client
+import jakarta.inject.Inject
 import jakarta.inject.Singleton
-import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.reactive.awaitFirst
-import kotlinx.coroutines.time.withTimeout
 import java.net.URI
 import java.time.Duration
 import java.util.concurrent.TimeoutException
 
 /**
- * Posts the logout tokens of OpenID Connect Back-Channel Logout 1.0 to a receiver's endpoint, through the client
- * configured under `micronaut.http.services.receiver-events`, which follows no redirect.
+ * Posts the logout tokens of OpenID Connect Back-Channel Logout 1.0 to a receiver's endpoint, through
+ * [ReceiverEventsClient].
  */
 @Singleton
 class BackchannelLogoutClient(
-    @param:Client(id = RECEIVER_EVENTS_CLIENT) private val httpClient: HttpClient
+    @Inject private val receiverEventsClient: ReceiverEventsClient
 ) {
 
     /**
@@ -31,22 +28,10 @@ class BackchannelLogoutClient(
     suspend fun postLogoutToken(uri: URI, logoutToken: String, timeout: Duration): Int {
         val request = HttpRequest.POST(uri, mapOf(LOGOUT_TOKEN to logoutToken))
             .contentType(APPLICATION_FORM_URLENCODED)
-        return try {
-            withTimeout(timeout) {
-                httpClient.exchange(request).awaitFirst().code()
-            }
-        } catch (_: TimeoutCancellationException) {
-            // Thrown as the failure it is rather than as the cancellation of the caller, which nothing cancelled.
-            throw TimeoutException("No answer within $timeout")
-        }
+        return receiverEventsClient.post(request, timeout)
     }
 
-    companion object {
-        /**
-         * The HTTP client the events a client receives at a receiver's endpoint are sent through.
-         */
-        const val RECEIVER_EVENTS_CLIENT = "receiver-events"
-
-        private const val LOGOUT_TOKEN = "logout_token"
+    private companion object {
+        const val LOGOUT_TOKEN = "logout_token"
     }
 }

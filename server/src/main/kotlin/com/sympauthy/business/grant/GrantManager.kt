@@ -13,6 +13,7 @@ import com.sympauthy.business.flow.interactiveFlowSessionConcurrentModificationE
 import com.sympauthy.business.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.oauth2.OAuth2ErrorCode.INVALID_GRANT
 import com.sympauthy.business.scope.BuiltInGrantableScopeId
+import com.sympauthy.business.sharedsignals.SecurityEventManager
 import com.sympauthy.business.token.AuthenticationToken
 import com.sympauthy.business.token.LogoutTokenManager
 import com.sympauthy.business.user.User
@@ -33,6 +34,7 @@ import io.micronaut.transaction.annotation.Transactional
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import kotlinx.coroutines.flow.toList
+import java.time.Duration
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 import java.util.*
@@ -45,8 +47,8 @@ import java.util.*
  * over the accounts they act as. Which grants are live, and why the lock is taken and that one is not, is
  * `docs/design/grants.md`.
  *
- * Every revocation queues, in its own transaction, the logout tokens the grants carrying `openid` it took out of
- * service send their clients, as `docs/design/grants.md` has a client told.
+ * Every revocation queues, in its own transaction, the logout tokens and the `session-revoked` events the grants
+ * carrying `openid` it took out of service send their clients, as `docs/design/grants.md` has a client told.
  */
 @Singleton
 open class GrantManager(
@@ -58,7 +60,8 @@ open class GrantManager(
     @Inject private val tokenMetrics: TokenMetrics,
     @Inject private val logoutTokenManager: LogoutTokenManager,
     @Inject private val clientManager: ClientManager,
-    @Inject private val auditManager: AuditManager
+    @Inject private val auditManager: AuditManager,
+    @Inject private val securityEventManager: SecurityEventManager
 ) {
 
     /**
@@ -360,8 +363,8 @@ open class GrantManager(
      * The grants are selected and written holding the lock over the account of [grant]'s person, which is
      * released only when they commit: a refresh or a code exchange under [grant] either has its tokens committed
      * before the revocation judges whether the grant is live, or waits and reads what the revocation wrote. The
-     * logout tokens the revocation sends are written in the same transaction, so that they leave only once it has
-     * committed.
+     * logout tokens and events the revocation sends are written in the same transaction, so that they leave only
+     * once it has committed.
      */
     @Transactional
     open suspend fun revokeGrant(grant: Grant, revokedBy: GrantRevokedBy, revokedById: UUID?) {
@@ -394,7 +397,7 @@ open class GrantManager(
      * when the last of them commits: a refresh or a code exchange under one of those grants either has its tokens
      * committed before the revocation judges which grants are live, or waits and reads what it wrote. The
      * chunks commit together, so a failure part-way revokes none of the grants rather than some of them, and so do
-     * the logout tokens they send, which leave only once it has committed.
+     * the logout tokens and events they send, which leave only once it has committed.
      */
     @Transactional
     open suspend fun revokeGrants(
@@ -425,12 +428,13 @@ open class GrantManager(
 
     /**
      * Revoke the grants [ids] at [revokedAt], each that is still live then, record a Logoff for each a person is
-     * behind, queue the logout tokens they send, and return how many there were. [revoker] names who revoked them
-     * where the grants' record cannot, as [AuditManager.recordLogoffs] takes it.
+     * behind, which queues the `session-revoked` events they send, queue the logout tokens they send, and return how
+     * many there were. [revoker] names who revoked them where the grants' record cannot, as
+     * [AuditManager.recordLogoffs] takes it.
      *
-     * Only the grants this revocation wrote are recorded and sent a logout token. A grant another revocation took out
-     * of service between the select and the write — an act-as grant, revoked without its person's lock — is read
-     * back carrying that revocation, which records it.
+     * Only the grants this revocation wrote are recorded and sent a logout token or an event. A grant another
+     * revocation took out of service between the select and the write — an act-as grant, revoked without its
+     * person's lock — is read back carrying that revocation, which records it.
      */
     private suspend fun revokeByIds(
         ids: List<UUID>,
@@ -447,50 +451,67 @@ open class GrantManager(
             .flatMap { grantRepository.findByIdIn(it) }
             .map(grantMapper::toGrant)
             .filter { it.revokedAt == writtenAt && it.revokedBy == revokedBy && it.revokedById == revokedById }
-        auditManager.recordLogoffs(grants, revokedBy, revokedById, revoker)
-        queueLogoutTokens(grants)
+        val toldSessions = findToldSessions(grants)
+        auditManager.recordLogoffs(
+            grants = grants,
+            revokedBy = revokedBy,
+            revokedById = revokedById,
+            revoker = revoker,
+            toldSessions = toldSessions.mapKeys { (grant, _) -> grant.id }
+        )
+        toldSessions.entries.groupBy { (_, session) -> session.client }.forEach { (client, sessions) ->
+            val maxAges = sessions.associate { (grant, session) -> grant to session.maxAge }
+            logoutTokenManager.queueLogoutTokens(client, maxAges)
+        }
         return revoked
     }
 
     /**
-     * Queue a logout token for every grant among [grants] that carries `openid` and handed its client an id token,
-     * which is what gave the client a session for a logout token to end: a grant still waiting for its code to be
-     * exchanged holds no token.
+     * The session each grant among [grants] gave its client, where the client is told it ended: a grant carrying
+     * `openid` that handed its client an id token, which is what gave the client a session to end, of a client sent a
+     * logout token or a `session-revoked`. A grant still waiting for its code to be exchanged holds no token.
      *
      * [grants] are the grants a revocation selected as live and then wrote, both under its lock. A grant carrying
      * `openid` names a person, and every revocation reaching it holds that person's lock, so none of them was taken
      * out of service by another revocation in between. An act-as grant is revoked without the lock over the person
      * it acts as, but carries no `openid`.
      *
-     * Each token is worth delivering until the grant would have lapsed on its own: past the latest expiry among its
+     * A session is worth telling of until the grant would have lapsed on its own: past the latest expiry among its
      * tokens and its codes, and past its lifetime, nothing under it could still be used. A grant holding a token that
-     * never expires, with no lifetime, has one worth delivering for ever.
+     * never expires, with no lifetime, is worth telling of for ever. The time left is measured once, so a logout token
+     * and a `session-revoked` telling of one session are worth delivering for as long.
      */
-    private suspend fun queueLogoutTokens(grants: List<Grant>) {
+    private suspend fun findToldSessions(grants: List<Grant>): Map<Grant, ToldSession> {
         val revokedByClient = grants
             .filter { BuiltInGrantableScopeId.OPENID in it.grantedScopes }
             .groupBy(Grant::clientId)
             .mapNotNull { (clientId, grants) ->
-                val client = clientManager.findClientByIdOrNull(clientId)
-                client?.takeIf { logoutTokenManager.isSentFor(it) }?.let { it to grants }
+                clientManager.findClientByIdOrNull(clientId)
+                    ?.takeIf { logoutTokenManager.isSentFor(it) || securityEventManager.isSessionRevokedSentFor(it) }
+                    ?.let { it to grants }
             }
-        if (revokedByClient.isEmpty()) return
+        if (revokedByClient.isEmpty()) return emptyMap()
         val lifetimes = revokedByClient.flatMap { (_, grants) -> grants.map(Grant::id) }
             .chunked(REVOCATION_CHUNK_SIZE)
             .flatMap { grantRepository.findLifetimesByIdIn(it) }
             .associateBy { it.grantId }
-        revokedByClient.forEach { (client, grants) ->
-            val expirationDates = grants.mapNotNull { grant ->
+        // Measured against this instance's clock, as the expiry of every token under the grant was written.
+        val now = LocalDateTime.now()
+        return revokedByClient.flatMap { (client, grants) ->
+            grants.mapNotNull { grant ->
                 val lifetime = lifetimes[grant.id]?.takeIf { it.tokenCount > 0 } ?: return@mapNotNull null
                 val lapseDate = if (lifetime.unexpiringTokenCount > 0) {
                     null
                 } else {
                     listOfNotNull(lifetime.latestTokenExpirationDate, lifetime.latestCodeExpirationDate).maxOrNull()
                 }
-                grant to listOfNotNull(lapseDate, grant.expirationDate).minOrNull()
-            }.toMap()
-            if (expirationDates.isNotEmpty()) logoutTokenManager.queueLogoutTokens(client, expirationDates)
-        }
+                val expirationDate = listOfNotNull(lapseDate, grant.expirationDate).minOrNull()
+                grant to ToldSession(
+                    client = client,
+                    maxAge = expirationDate?.let { Duration.between(now, it).coerceAtLeast(Duration.ZERO) }
+                )
+            }
+        }.toMap()
     }
 
     private suspend fun findMatching(criteria: GrantRevocationCriteria): List<GrantEntity> =
@@ -511,8 +532,9 @@ open class GrantManager(
      *
      * The grants are selected and written holding the lock over the account of [userId], which is released only
      * when they commit: a refresh or a code exchange under one of those grants either has its tokens committed
-     * before the revocation judges which grants are live, or waits and reads what it wrote. The logout tokens the
-     * revocation sends are written in the same transaction, so that they leave only once it has committed.
+     * before the revocation judges which grants are live, or waits and reads what it wrote. The logout tokens and
+     * events the revocation sends are written in the same transaction, so that they leave only once it has
+     * committed.
      */
     @Transactional
     open suspend fun revokeGrantsByPasswords(
@@ -535,8 +557,9 @@ open class GrantManager(
      *
      * The grants are selected and written holding the lock over the account of [userId], which is released only
      * when they commit: a refresh or a code exchange under one of those grants either has its tokens committed
-     * before the revocation judges which grants are live, or waits and reads what it wrote. The logout tokens the
-     * revocation sends are written in the same transaction, so that they leave only once it has committed.
+     * before the revocation judges which grants are live, or waits and reads what it wrote. The logout tokens and
+     * events the revocation sends are written in the same transaction, so that they leave only once it has
+     * committed.
      */
     @Transactional
     open suspend fun revokeGrantsByUserAndAudience(

@@ -100,6 +100,7 @@ the surfaces by who calls them:
 | Package | Serves |
 | --- | --- |
 | `api.oauth2`, `api.openid` | the relying parties; `openid` keeps its `discovery` |
+| `api.ssf` | the risk platforms a client's Shared Signals stream is pushed to, with its discovery |
 | `api.openapi` | the OpenAPI document and the Swagger UI |
 | `api.client`, `api.user` | the applications a deployment serves |
 | `api.flow` | the person in an interactive flow, with the pages it is served from |

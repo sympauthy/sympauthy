@@ -1,6 +1,8 @@
 package com.sympauthy.config.receiver
 
 import com.sympauthy.config.ConfigParsingContext
+import com.sympauthy.config.auth.AuthConfig
+import com.sympauthy.config.auth.EnabledAuthConfig
 import com.sympauthy.config.urls.UrlsConfig
 import com.sympauthy.config.urls.getOrNull
 import io.micronaut.context.annotation.Factory
@@ -11,7 +13,8 @@ import jakarta.inject.Singleton
 class ReceiversConfigFactory(
     @Inject private val receiversParser: ReceiversConfigParser,
     @Inject private val receiversValidator: ReceiversConfigValidator,
-    @Inject private val uncheckedUrlsConfig: UrlsConfig
+    @Inject private val uncheckedUrlsConfig: UrlsConfig,
+    @Inject private val uncheckedAuthConfig: AuthConfig
 ) {
 
     @Singleton
@@ -24,7 +27,9 @@ class ReceiversConfigFactory(
 
         val ctx = ConfigParsingContext()
         val parsed = receiversParser.parse(ctx, propertiesList, rootUri)
-        val receivers = receiversValidator.validate(ctx, parsed)
+        // An issuer that could not be read is refused under `auth`, and holds no receiver to it here.
+        val issuer = (uncheckedAuthConfig as? EnabledAuthConfig)?.issuer
+        val receivers = receiversValidator.validate(ctx, parsed, issuer, rootUri)
         return if (ctx.hasErrors) DisabledReceiversConfig(ctx.errors)
         else EnabledReceiversConfig(receivers)
     }

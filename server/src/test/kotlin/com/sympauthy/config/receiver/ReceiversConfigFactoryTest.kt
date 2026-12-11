@@ -3,10 +3,14 @@ package com.sympauthy.config.receiver
 import com.sympauthy.business.receiver.Receiver
 import com.sympauthy.business.receiver.ReceiverAuthorization
 import com.sympauthy.business.receiver.ReceiverBackchannelLogout
+import com.sympauthy.business.receiver.ReceiverSharedSignals
+import com.sympauthy.business.sharedsignals.SecurityEventType
 import com.sympauthy.config.ConfigParser
 import com.sympauthy.config.ConfigTemplateResolver
+import com.sympauthy.config.auth.EnabledAuthConfig
 import com.sympauthy.config.exception.ConfigurationException
 import com.sympauthy.config.urls.EnabledUrlsConfig
+import io.mockk.mockk
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Test
@@ -14,10 +18,25 @@ import java.net.URI
 
 class ReceiversConfigFactoryTest {
 
-    private val factory = ReceiversConfigFactory(
-        ReceiversConfigParser(ConfigParser(), ConfigTemplateResolver()),
-        ReceiversConfigValidator(),
-        EnabledUrlsConfig(root = URI.create("https://auth.example.com"))
+    private fun factoryOf(issuer: String = "https://auth.example.com", root: String = "https://auth.example.com") =
+        ReceiversConfigFactory(
+            ReceiversConfigParser(ConfigParser(), ConfigTemplateResolver()),
+            ReceiversConfigValidator(),
+            EnabledUrlsConfig(root = URI.create(root)),
+            authConfig(issuer)
+        )
+
+    private val factory = factoryOf()
+
+    private fun authConfig(issuer: String) = EnabledAuthConfig(
+        issuer = issuer,
+        token = mockk(),
+        authorizationCode = mockk(),
+        interactiveFlow = mockk(),
+        grant = mockk(),
+        identifierClaims = emptyList(),
+        userMergingEnabled = false,
+        byPassword = mockk()
     )
 
     private fun properties(
@@ -46,7 +65,24 @@ class ReceiversConfigFactoryTest {
         backchannelLogoutUri = uri
     )
 
-    private fun errorsOf(vararg properties: ReceiverConfigurationProperties): List<Pair<String, String>> {
+    /** A receiver declaring the `shared-signals` callback alone, pushed to at [endpoint]. */
+    private fun sharedSignalsProperties(
+        endpoint: String? = "https://risk.example.com/ssf/events",
+        authorizationHeader: String? = "Bearer secret",
+        events: List<String>? = null,
+        callbacks: List<String> = listOf("shared-signals")
+    ) = properties(id = "risk", url = null, secret = null, callbacks = callbacks).apply {
+        sharedSignals = object : ReceiverConfigurationProperties.SharedSignalsConfig {
+            override val endpoint = endpoint
+            override val authorizationHeader = authorizationHeader
+            override val events = events
+        }
+    }
+
+    private fun errorsOf(
+        vararg properties: ReceiverConfigurationProperties,
+        factory: ReceiversConfigFactory = this.factory
+    ): List<Pair<String, String>> {
         val result = factory.provideReceivers(properties.toList())
         return assertInstanceOf(DisabledReceiversConfig::class.java, result)
             .configurationErrors!!
@@ -228,6 +264,109 @@ class ReceiversConfigFactoryTest {
                     backchannelLogoutUri = "https://app.example.com/logout"
                 )
             )
+        )
+    }
+
+    @Test
+    fun `provideReceivers - Declare a receiver of the shared-signals callback, sent every event by default`() {
+        val result = factory.provideReceivers(listOf(sharedSignalsProperties(endpoint = "\${urls.root}/ssf")))
+
+        assertEquals(
+            listOf(
+                Receiver(
+                    id = "risk",
+                    sharedSignals = ReceiverSharedSignals(
+                        endpoint = URI.create("https://auth.example.com/ssf"),
+                        authorizationHeader = "Bearer secret",
+                        events = setOf(SecurityEventType.SESSION_REVOKED, SecurityEventType.CREDENTIAL_CHANGE)
+                    )
+                )
+            ),
+            assertInstanceOf(EnabledReceiversConfig::class.java, result).receivers
+        )
+    }
+
+    @Test
+    fun `provideReceivers - Send a receiver of the shared-signals callback the events it lists`() {
+        val result = factory.provideReceivers(
+            listOf(sharedSignalsProperties(events = listOf(SecurityEventType.CREDENTIAL_CHANGE.uri)))
+        )
+
+        assertEquals(
+            setOf(SecurityEventType.CREDENTIAL_CHANGE),
+            assertInstanceOf(EnabledReceiversConfig::class.java, result).receivers.single().sharedSignals?.events
+        )
+    }
+
+    @Test
+    fun `provideReceivers - Refuse a shared-signals endpoint missing or not on https, and a blank header`() {
+        assertEquals(
+            listOf("receivers.risk.shared-signals.endpoint" to "config.missing"),
+            errorsOf(sharedSignalsProperties(endpoint = null))
+        )
+        assertEquals(
+            listOf(
+                "receivers.risk.shared-signals.endpoint" to "config.invalid_https_url",
+                "receivers.risk.shared-signals.authorization-header" to "config.empty"
+            ),
+            errorsOf(sharedSignalsProperties(endpoint = "http://risk.example.com/ssf", authorizationHeader = " "))
+        )
+    }
+
+    @Test
+    fun `provideReceivers - Refuse no event, one this server does not send, and the verification event`() {
+        assertEquals(
+            listOf("receivers.risk.shared-signals.events" to "config.receiver.shared_signals.events.empty"),
+            errorsOf(sharedSignalsProperties(events = emptyList()))
+        )
+        assertEquals(
+            listOf(
+                "receivers.risk.shared-signals.events[0]" to "config.receiver.shared_signals.events.invalid",
+                "receivers.risk.shared-signals.events[1]" to "config.receiver.shared_signals.events.invalid"
+            ),
+            errorsOf(
+                sharedSignalsProperties(
+                    events = listOf(
+                        "https://schemas.openid.net/secevent/caep/event-type/token-claims-change",
+                        SecurityEventType.VERIFICATION.uri
+                    )
+                )
+            )
+        )
+    }
+
+    @Test
+    fun `provideReceivers - Refuse shared-signals keys on a receiver not declaring the callback`() {
+        assertEquals(
+            listOf("receivers.risk.shared-signals" to "config.receiver.shared_signals.unnecessary"),
+            errorsOf(sharedSignalsProperties(callbacks = listOf("backchannel-logout")).apply {
+                backchannelLogout = object : ReceiverConfigurationProperties.BackchannelLogoutConfig {
+                    override val uri = "https://risk.example.com/logout"
+                }
+            })
+        )
+    }
+
+    @Test
+    fun `provideReceivers - Accept an issuer ending in a lone slash, which discovery drops`() {
+        assertInstanceOf(
+            EnabledReceiversConfig::class.java,
+            factoryOf(issuer = "https://auth.example.com/").provideReceivers(listOf(sharedSignalsProperties()))
+        )
+    }
+
+    @Test
+    fun `provideReceivers - Refuse shared-signals while the issuer or the root could not name a transmitter`() {
+        listOf("sympauthy", "http://auth.example.com", "https://auth.example.com/tenant").forEach { issuer ->
+            assertEquals(
+                listOf("receivers.risk" to "config.receiver.shared_signals.invalid_issuer"),
+                errorsOf(sharedSignalsProperties(), factory = factoryOf(issuer = issuer)),
+                issuer
+            )
+        }
+        assertEquals(
+            listOf("receivers.risk" to "config.receiver.shared_signals.root_not_https"),
+            errorsOf(sharedSignalsProperties(), factory = factoryOf(root = "http://auth.example.com"))
         )
     }
 }

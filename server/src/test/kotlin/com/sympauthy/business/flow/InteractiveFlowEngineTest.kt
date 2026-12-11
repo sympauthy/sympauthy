@@ -7,6 +7,7 @@ import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.flow.type.oauth2authorize.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.securitycontext.UserSecurityContextManager
+import com.sympauthy.business.sharedsignals.SecurityEventManager
 import com.sympauthy.business.user.ProvisionalAccountManager
 import com.sympauthy.business.validationcode.ValidationCodeMedia
 import com.sympauthy.platform.telemetry.CustomSpanTracer
@@ -47,7 +48,8 @@ class InteractiveFlowEngineTest {
         provisionalAccountManager,
         userSecurityContextManager,
         InteractiveFlowWalkContextOpener(authorizationManager, consentAwareCollectedClaimManager),
-        CustomSpanTracer(OpenTelemetry.noop())
+        CustomSpanTracer(OpenTelemetry.noop()),
+        SecurityEventManager(mockk(), mockk(), mockk(), mockk(), mockk())
     )
 
     @Test
