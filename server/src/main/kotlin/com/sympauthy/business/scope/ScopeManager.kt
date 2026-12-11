@@ -58,34 +58,31 @@ class ScopeManager(
     }
 
     /**
-     * Return the [EnabledScope] if [scope] is a scope that this server serves and is allowed by the
-     * [client] in [Client.allowedScopes].
-     * Otherwise, throws an unrecoverable "scope.unsupported" exception.
+     * Return the [EnabledScope], otherwise null, if [scope] is a scope that this server serves and [client] may hold:
+     * - the scope names no audience, or names the [client]'s.
+     * - the [client] lists no [Client.allowedScopes], or lists the scope among them.
+     */
+    suspend fun findForClientOrNull(client: Client, scope: String): EnabledScope? {
+        val foundScope = find(scope) ?: return null
+        if (foundScope.audienceId != null && foundScope.audienceId != client.audience.id) {
+            return null
+        }
+        if (client.allowedScopes != null && !client.allowedScopes.contains(foundScope)) {
+            return null
+        }
+        return foundScope
+    }
+
+    /**
+     * Return the [EnabledScope] if [scope] is a scope that this server serves and [client] may hold, as
+     * [findForClientOrNull] says.
+     * Otherwise, throws an unrecoverable "scope.not_allowed" exception.
      */
     suspend fun findForClientOrThrow(client: Client, scope: String): EnabledScope {
-        val foundScope = findOrThrow(scope)
-
-        // Validate that the scope's audience matches the client's audience (or scope has no audience)
-        if (foundScope.audienceId != null && foundScope.audienceId != client.audience.id) {
-            throw businessExceptionOf(
-                detailsId = "scope.audience_mismatch",
-                values = arrayOf(
-                    "scope" to scope,
-                    "scopeAudience" to foundScope.audienceId,
-                    "clientAudience" to client.audience.id
-                )
-            )
-        }
-
-        // If client has allowedScopes defined, check if the scope is in the allowed list
-        if (client.allowedScopes != null && !client.allowedScopes.contains(foundScope)) {
-            throw businessExceptionOf(
-                detailsId = "scope.not_allowed",
-                values = arrayOf("scope" to scope)
-            )
-        }
-
-        return foundScope
+        return findForClientOrNull(client, scope) ?: throw businessExceptionOf(
+            detailsId = "scope.not_allowed",
+            values = arrayOf("scope" to scope)
+        )
     }
 
     /**

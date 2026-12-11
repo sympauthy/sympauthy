@@ -10,7 +10,6 @@ import com.sympauthy.business.flow.type.oauth2authorize.InteractiveFlowSessionTy
 import com.sympauthy.business.flow.type.oauth2authorize.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.receiver.Receiver
 import com.sympauthy.business.receiver.ReceiverAuthorization
-import com.sympauthy.business.scope.BuiltInGrantableScopeId
 import com.sympauthy.business.scope.EnabledScope
 import com.sympauthy.business.scope.GrantableUserScope
 import com.sympauthy.business.scope.ScopeManager
@@ -35,8 +34,6 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
-import org.junit.jupiter.params.ParameterizedTest
-import org.junit.jupiter.params.provider.ValueSource
 import java.net.URI
 import java.util.*
 import kotlin.test.assertEquals
@@ -268,7 +265,7 @@ class AuthorizationWebhookUserScopeGrantingManagerTest {
             allowedScopes = setOf(scope1, scope2, extraScope)
         )
         coEvery { clientManager.findClientById("test-client") } returns client
-        coEvery { scopeManager.find("extra-scope") } returns extraScope
+        coEvery { scopeManager.findForClientOrNull(client, "extra-scope") } returns extraScope
         coEvery {
             authorizationWebhookClient.callWebhook(any(), any<AuthorizationWebhookRequest>())
         } returns AuthorizationWebhookResult.Success(
@@ -285,45 +282,16 @@ class AuthorizationWebhookUserScopeGrantingManagerTest {
     }
 
     @Test
-    fun `applyAuthorizationWebhookScopeGranting - does not grant scopes outside allowed-scopes`() = runTest {
-        val extraScope = GrantableUserScope("extra-scope", publishedIn = emptySet())
-        val session = mockSession()
-        val client = mockClient(
-            receivers = listOf(receiver),
-            allowedScopes = setOf(scope1)
-        )
-        coEvery { clientManager.findClientById("test-client") } returns client
-        coEvery { scopeManager.find("extra-scope") } returns extraScope
-        coEvery {
-            authorizationWebhookClient.callWebhook(any(), any<AuthorizationWebhookRequest>())
-        } returns AuthorizationWebhookResult.Success(
-            AuthorizationWebhookResponse(
-                scopes = mapOf("scope1" to "grant", "extra-scope" to "grant")
-            )
-        )
-
-        val result = manager.applyAuthorizationWebhookScopeGranting(
-            session, listOf(scope1), emptyList()
-        )
-
-        assertEquals(listOf(scope1), result.grantedScopes)
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = [BuiltInGrantableScopeId.OPENID, BuiltInGrantableScopeId.OFFLINE_ACCESS])
-    fun `applyAuthorizationWebhookScopeGranting - does not grant an auto-granted scope beyond the requested scopes`(
-        autoGrantedScopeId: String
-    ) = runTest {
-        val autoGrantedScope = GrantableUserScope(autoGrantedScopeId, publishedIn = emptySet())
+    fun `applyAuthorizationWebhookScopeGranting - does not grant a scope the client may not hold`() = runTest {
         val session = mockSession()
         val client = mockClient(receivers = listOf(receiver))
         coEvery { clientManager.findClientById("test-client") } returns client
-        coEvery { scopeManager.find(autoGrantedScopeId) } returns autoGrantedScope
+        coEvery { scopeManager.findForClientOrNull(client, "admin:users:write") } returns null
         coEvery {
             authorizationWebhookClient.callWebhook(any(), any<AuthorizationWebhookRequest>())
         } returns AuthorizationWebhookResult.Success(
             AuthorizationWebhookResponse(
-                scopes = mapOf("scope1" to "grant", autoGrantedScopeId to "grant")
+                scopes = mapOf("scope1" to "grant", "admin:users:write" to "grant")
             )
         )
 

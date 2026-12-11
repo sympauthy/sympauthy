@@ -45,8 +45,9 @@ class UserScopeGrantingManager(
      * granting methods. Consentable and client scopes are excluded from this pipeline.
      *
      * Built-in grantable scopes marked as [BuiltInGrantableScope.autoGranted] (e.g. `openid`) are automatically
-     * granted when requested, without going through the granting rules. `offline_access` is declined instead
-     * where [client] cannot be issued a refresh token, as [RefreshTokenGenerator.canIssueRefreshToken] says.
+     * granted when requested, without going through the granting rules, and no granting method may grant one the
+     * request did not name. `offline_access` is declined instead where [client] cannot be issued a refresh token,
+     * as [RefreshTokenGenerator.canIssueRefreshToken] says.
      *
      * Some methods may require access to the claims collected by the authorization flow during the authorization
      * process, it should be provided in the [audienceClaims] parameter. They are the claims of the audience
@@ -94,7 +95,9 @@ class UserScopeGrantingManager(
                 unhandledRequestedScopes,
                 audienceClaims
             )
-            results.add(result)
+            // An auto-granted scope is granted on the request alone, never by a method granting beyond it.
+            val grantedScopes = result.grantedScopes.filterNot { it.scope.isAutoGrantedScope() }
+            results.add(result.copy(grantedScopes = grantedScopes))
         }
 
         return UserGrantScopesResult(

@@ -4,8 +4,9 @@ package com.sympauthy.business.scope
  * Enumeration of built-in grantable scopes that are not admin scopes.
  *
  * These scopes are always available and cannot be configured or disabled via YAML configuration.
- * Scopes marked as [autoGranted] are automatically granted when requested, without needing
- * a scope granting rule.
+ * Scopes marked as [autoGranted] are granted on the request alone: automatically granted when requested, never
+ * granted by the authorization webhook to a request that did not name them, and refused at startup in a user
+ * scope granting rule.
  *
  * @see BuiltInGrantableScopeId for the string constants used in configuration and token claims.
  */

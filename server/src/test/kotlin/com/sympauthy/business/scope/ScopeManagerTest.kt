@@ -54,7 +54,7 @@ class ScopeManagerTest {
     }
 
     @Test
-    fun `findForClientOrThrow - Return scope when found and client has no allowedScopes`() = runTest {
+    fun `findForClientOrNull - Return scope when found and client has no allowedScopes`() = runTest {
         val scope = "openid"
         val foundScope = mockk<EnabledScope> { every { audienceId } returns null }
         val client = mockk<com.sympauthy.business.client.Client> {
@@ -63,14 +63,13 @@ class ScopeManagerTest {
 
         coEvery { scopeManager.find(scope) } returns foundScope
 
-        val result = scopeManager.findForClientOrThrow(client, scope)
+        val result = scopeManager.findForClientOrNull(client, scope)
 
         assertSame(foundScope, result)
     }
 
-
     @Test
-    fun `findForClientOrThrow - Return scope when found and client allows it`() = runTest {
+    fun `findForClientOrNull - Return scope when found and client allows it`() = runTest {
         val scope = "openid"
         val foundScope = mockk<EnabledScope> { every { audienceId } returns null }
         val client = mockk<com.sympauthy.business.client.Client> {
@@ -79,25 +78,23 @@ class ScopeManagerTest {
 
         coEvery { scopeManager.find(scope) } returns foundScope
 
-        val result = scopeManager.findForClientOrThrow(client, scope)
+        val result = scopeManager.findForClientOrNull(client, scope)
 
         assertSame(foundScope, result)
     }
 
     @Test
-    fun `findForClientOrThrow - Throw when scope not found`() = runTest {
+    fun `findForClientOrNull - Return null when scope not found`() = runTest {
         val scope = "invalid"
         val client = mockk<com.sympauthy.business.client.Client>()
 
         coEvery { scopeManager.find(scope) } returns null
 
-        assertThrows<BusinessException> {
-            scopeManager.findForClientOrThrow(client, scope)
-        }
+        assertNull(scopeManager.findForClientOrNull(client, scope))
     }
 
     @Test
-    fun `findForClientOrThrow - Throw when scope not allowed by client`() = runTest {
+    fun `findForClientOrNull - Return null when scope not allowed by client`() = runTest {
         val scope = "openid"
         val foundScope = mockk<EnabledScope> { every { audienceId } returns null }
         val otherScope = mockk<EnabledScope>()
@@ -107,13 +104,11 @@ class ScopeManagerTest {
 
         coEvery { scopeManager.find(scope) } returns foundScope
 
-        assertThrows<BusinessException> {
-            scopeManager.findForClientOrThrow(client, scope)
-        }
+        assertNull(scopeManager.findForClientOrNull(client, scope))
     }
 
     @Test
-    fun `findForClientOrThrow - Throw when scope audience does not match client audience`() = runTest {
+    fun `findForClientOrNull - Return null when scope audience does not match client audience`() = runTest {
         val scope = "admin:users:read"
         val foundScope = GrantableUserScope(scope, publishedIn = emptySet(), audienceId = "admin")
         val client = mockk<com.sympauthy.business.client.Client> {
@@ -122,9 +117,20 @@ class ScopeManagerTest {
 
         coEvery { scopeManager.find(scope) } returns foundScope
 
-        assertThrows<BusinessException> {
+        assertNull(scopeManager.findForClientOrNull(client, scope))
+    }
+
+    @Test
+    fun `findForClientOrThrow - Throw scope not_allowed when the client may not hold the scope`() = runTest {
+        val scope = "admin:users:read"
+        val client = mockk<com.sympauthy.business.client.Client>()
+
+        coEvery { scopeManager.findForClientOrNull(client, scope) } returns null
+
+        val exception = assertThrows<BusinessException> {
             scopeManager.findForClientOrThrow(client, scope)
         }
+        assertEquals("scope.not_allowed", exception.detailsId)
     }
 
     @Test
