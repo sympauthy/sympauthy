@@ -86,6 +86,9 @@ clients:
       - http://localhost:5174/callback                         # the admin pages in development
       - http://localhost:8080/admin/callback                   # the console the server serves
       - http://localhost:8080/swagger-ui/oauth2-redirect.html  # the Authorize button
+    allowed-post-logout-redirect-uris:
+      - http://localhost:5174                                  # the admin pages in development
+      - http://localhost:8080/admin                            # the console the server serves
 
 invitations:
   first-admin:
