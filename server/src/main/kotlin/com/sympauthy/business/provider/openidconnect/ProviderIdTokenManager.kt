@@ -11,6 +11,7 @@ import com.nimbusds.jwt.SignedJWT
 import com.nimbusds.jwt.proc.DefaultJWTClaimsVerifier
 import com.nimbusds.jwt.proc.DefaultJWTProcessor
 import com.sympauthy.business.exception.businessExceptionOf
+import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.jwt.HashAlgorithm
 import com.sympauthy.business.provider.config.ProviderOpenIdConnectConfig
 import com.sympauthy.platform.health.Condition
@@ -30,7 +31,7 @@ import java.net.URL
  * Validates and extracts claims from ID tokens returned by OpenID Connect providers.
  *
  * Verification includes signature validation against the provider's JWKS, and standard claim checks:
- * issuer, audience, expiration, and nonce (if provided).
+ * issuer, audience, expiration, nonce (if provided) and access token hash (if present).
  *
  * The check itself is local. Only the fetch of the provider's key set leaves the process, and it is reported to
  * the provider's condition as a call of its own, and traced as one: the JWT library makes it outside the HTTP
@@ -50,9 +51,14 @@ class ProviderIdTokenManager(
      * required rather than optional. [accessToken] is the one from the same token response, and is read only to
      * check the `at_hash` claim when the provider sent one.
      *
-     * Anything the token fails on throws a business exception carrying
-     * `provider.openid_connect.invalid_id_token`, except a mismatching `at_hash`, which has its own
-     * `provider.openid_connect.invalid_at_hash`.
+     * The token comes from the provider's token response, so a token failing its check is the provider's failure,
+     * and is internal: `provider.openid_connect.invalid_id_token`, or `provider.openid_connect.invalid_at_hash` for
+     * a mismatching `at_hash`. A `nonce` that is missing or mismatching is checked only once the token has passed
+     * the rest, and is not: the likely cause is a code the callback carried that was issued for another
+     * authorization (OIDC Core §15.5.2), so it throws `provider.openid_connect.invalid_nonce` as the caller's
+     * failure.
+     *
+     * The claims are returned as the token carries them, a claim set to `null` included.
      */
     suspend fun validateAndExtractClaims(
         providerId: String,
@@ -60,59 +66,55 @@ class ProviderIdTokenManager(
         idTokenRaw: String,
         accessToken: String,
         expectedNonce: String?
-    ): Map<String, Any> = withContext(Dispatchers.IO) {
-        try {
-            val jwkSource = JWKSourceBuilder
-                .create<SecurityContext>(openIdConnectConfig.jwksUri.toURL(), keySetRetriever(providerId))
-                .build()
-
-            val jwtProcessor = DefaultJWTProcessor<SecurityContext>()
-            jwtProcessor.jwsKeySelector = JWSVerificationKeySelector(
-                SUPPORTED_ALGORITHMS,
-                jwkSource
+    ): Map<String, Any?> = withContext(Dispatchers.IO) {
+        val (idToken, atHash) = try {
+            val idToken = SignedJWT.parse(idTokenRaw)
+            processorFor(providerId, openIdConnectConfig).process(idToken, null)
+            idToken to idToken.jwtClaimsSet.getStringClaim("at_hash")
+        } catch (e: Exception) {
+            throw internalBusinessExceptionOf(
+                "provider.openid_connect.invalid_id_token", e,
+                "providerId" to providerId,
+                "reason" to (e.message ?: "unknown")
             )
+        }
+        val claimsSet = idToken.jwtClaimsSet
 
-            val requiredClaims = mutableSetOf("sub", "iss", "aud", "exp", "iat")
-            if (expectedNonce != null) {
-                requiredClaims.add("nonce")
-            }
-            val exactMatchClaims = JWTClaimsSet.Builder()
-                .issuer(openIdConnectConfig.issuer.toString())
-                .apply {
-                    if (expectedNonce != null) {
-                        claim("nonce", expectedNonce)
-                    }
-                }
-                .build()
+        if (expectedNonce != null && claimsSet.getClaim("nonce") != expectedNonce) {
+            throw businessExceptionOf(
+                "provider.openid_connect.invalid_nonce",
+                "providerId" to providerId
+            )
+        }
 
-            jwtProcessor.jwtClaimsSetVerifier = DefaultJWTClaimsVerifier<SecurityContext>(
+        // Validate at_hash if present (OIDC Core §3.1.3.8)
+        atHash?.let { validateAtHash(it, accessToken, idToken.header.algorithm, providerId) }
+
+        claimsSet.claims
+    }
+
+    /**
+     * What verifies an id token of the provider [providerId] names: its signature against the key set
+     * [openIdConnectConfig] points at, its issuer, its audience and its expiry.
+     */
+    private fun processorFor(
+        providerId: String,
+        openIdConnectConfig: ProviderOpenIdConnectConfig
+    ): DefaultJWTProcessor<SecurityContext> {
+        val jwkSource = JWKSourceBuilder
+            .create<SecurityContext>(openIdConnectConfig.jwksUri.toURL(), keySetRetriever(providerId))
+            .build()
+        val exactMatchClaims = JWTClaimsSet.Builder()
+            .issuer(openIdConnectConfig.issuer.toString())
+            .build()
+
+        return DefaultJWTProcessor<SecurityContext>().apply {
+            jwsKeySelector = JWSVerificationKeySelector(SUPPORTED_ALGORITHMS, jwkSource)
+            jwtClaimsSetVerifier = DefaultJWTClaimsVerifier(
                 setOf(openIdConnectConfig.clientId),
                 exactMatchClaims,
-                requiredClaims,
+                setOf("sub", "iss", "aud", "exp", "iat"),
                 emptySet()
-            )
-
-            val claimsSet = jwtProcessor.process(idTokenRaw, null)
-
-            // Validate at_hash if present (OIDC Core §3.1.3.8)
-            val atHash = claimsSet.getStringClaim("at_hash")
-            if (atHash != null) {
-                val signedJwt = SignedJWT.parse(idTokenRaw)
-                val alg = signedJwt.header.algorithm
-                validateAtHash(atHash, accessToken, alg, openIdConnectConfig.clientId)
-            }
-
-            claimsSet.claims
-                .filterValues { it != null }
-                .mapValues { it.value!! }
-        } catch (e: com.sympauthy.business.exception.BusinessException) {
-            throw e
-        } catch (e: Exception) {
-            throw businessExceptionOf(
-                "provider.openid_connect.invalid_id_token",
-                "providerId" to openIdConnectConfig.clientId,
-                "reason" to (e.message ?: "unknown"),
-                throwable = e
             )
         }
     }
@@ -120,7 +122,7 @@ class ProviderIdTokenManager(
     /**
      * Check that [atHash] is the `at_hash` of [accessToken] under [alg], the algorithm the id token carrying it
      * was signed with (OIDC Core §3.1.3.8), and throw `provider.openid_connect.invalid_at_hash` naming
-     * [providerId] where it is not.
+     * [providerId] as an internal failure where it is not.
      *
      * An [alg] naming a digest [HashAlgorithm] does not know is one the provider chose and this server cannot
      * reproduce, so the claim goes unchecked rather than refused.
@@ -128,7 +130,7 @@ class ProviderIdTokenManager(
     internal fun validateAtHash(atHash: String, accessToken: String, alg: JWSAlgorithm, providerId: String) {
         val hashAlgorithm = HashAlgorithm.ofOrNull(alg) ?: return
         if (atHash != hashAlgorithm.atHash(accessToken)) {
-            throw businessExceptionOf(
+            throw internalBusinessExceptionOf(
                 "provider.openid_connect.invalid_at_hash",
                 "providerId" to providerId
             )

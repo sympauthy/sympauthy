@@ -44,8 +44,12 @@ class ProviderClaimsResolver(
      *
      * Throws `provider.openid_connect.invalid_id_token` where the ID token cannot be read: one failing its
      * validation for an OpenID Connect provider, or one that is not a JWS for any other.
-     * Throws `provider.user_info.failed` where the userinfo endpoint cannot be reached, does not answer in time
-     * or answers with an error status or with something that is not a JSON object.
+     * Throws `provider.openid_connect.invalid_nonce` where a valid ID token does not carry [expectedNonce], and
+     * `provider.openid_connect.invalid_at_hash` where its `at_hash` is not that of the access token beside it.
+     * Throws `provider.user_info.not_configured` where the provider answered without an ID token and has no
+     * userinfo endpoint, and `provider.user_info.failed` where the userinfo endpoint cannot be reached, does not
+     * answer in time or answers with an error status or with something that is not a JSON object.
+     * Throws `provider.user_info.missing_subject` where neither names the person by a subject.
      */
     suspend fun resolveClaims(
         provider: EnabledProvider,
