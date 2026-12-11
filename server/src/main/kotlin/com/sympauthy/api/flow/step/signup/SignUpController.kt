@@ -18,16 +18,19 @@ import com.sympauthy.api.flow.FLOW_STATE_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.flow.InteractiveFlowRoute
 import com.sympauthy.api.flow.PasswordResource
 import com.sympauthy.api.flow.PasswordRuleResourceMapper
+import com.sympauthy.api.flow.ProviderResourceMapper
 import com.sympauthy.api.flow.SimpleFlowResource
 import com.sympauthy.business.claim.ClaimManager
 import com.sympauthy.business.flow.InteractiveFlow
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.establishingStepOrNull
+import com.sympauthy.business.flow.step.passwordreset.PasswordResetInteractiveFlowStepManager
 import com.sympauthy.business.flow.step.signup.SignUpInteractiveFlowStepManager
 import com.sympauthy.business.flow.type.oauth2authorize.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.password.NormalizedPassword
 import com.sympauthy.business.password.PasswordManager
+import com.sympauthy.business.provider.ProviderManager
 import com.sympauthy.business.securitycontext.ObservedRequest
 import com.sympauthy.platform.orDefault
 import com.sympauthy.platform.telemetry.ObservedRequestFilter.Companion.OBSERVED_REQUEST
@@ -52,12 +55,15 @@ import java.util.Locale
 class SignUpController(
     @Inject private val claimManager: ClaimManager,
     @Inject private val signUpManager: SignUpInteractiveFlowStepManager,
+    @Inject private val passwordResetManager: PasswordResetInteractiveFlowStepManager,
     @Inject private val passwordManager: PasswordManager,
+    @Inject private val providerManager: ProviderManager,
     @Inject private val authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager,
     @Inject private val pageUriMapper: InteractiveFlowStepPageUriMapper,
     @Inject private val collectedClaimUpdateMapper: CollectedClaimUpdateMapper,
     @Inject private val collectableClaimResourceMapper: CollectableClaimResourceMapper,
     @Inject private val passwordRuleMapper: PasswordRuleResourceMapper,
+    @Inject private val providerResourceMapper: ProviderResourceMapper,
     @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil
 ) {
 
@@ -108,7 +114,7 @@ class SignUpController(
         locale: Locale,
         state: String?
     ): SignUpFlowResource {
-        val password = if (signUpManager.signUpEnabled) {
+        val password = if (signUpManager.passwordSignUpEnabled) {
             val identifierClaims = claimManager.listIdentifierClaims()
             val invitationClaims = authorizationManager.listInvitationClaims(
                 session = session,
@@ -125,14 +131,22 @@ class SignUpController(
                 passwordRules = passwordRuleMapper.toResources(passwordManager.getPasswordRules())
             )
         } else null
+        val providers = providerManager.listEnabledProviders()
+            .takeIf { it.isNotEmpty() }
+            ?.let { providerResourceMapper.toResources(it, session) }
         // The page links back to the sign-in step it was reached from, where the session establishes its account
         // by signing in rather than by the sign-up an invitation sends the end-user to.
         val signInRedirectUrl = if (session.establishingStepOrNull == InteractiveFlowStep.SIGN_IN) {
             pageUriMapper.getSignInRedirectUri(session, flow).toString()
         } else null
+        val resetPasswordRedirectUrl = if (passwordResetManager.isOffered(flow)) {
+            pageUriMapper.getResetPasswordRedirectUriOrNull(session, flow)?.toString()
+        } else null
         return SignUpFlowResource(
             password = password,
+            providers = providers,
             signInRedirectUrl = signInRedirectUrl,
+            resetPasswordRedirectUrl = resetPasswordRedirectUrl,
             cancelUrl = pageUriMapper.getCancelUriOrNull(session, state)?.toString()
         )
     }

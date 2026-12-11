@@ -4,6 +4,7 @@ import com.sympauthy.api.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.api.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.flow.CollectableClaimResourceMapper
 import com.sympauthy.api.flow.InteractiveFlowRoute
+import com.sympauthy.api.flow.ProviderResourceMapper
 import com.sympauthy.business.claim.ClaimManager
 import com.sympauthy.business.flow.InteractiveFlow
 import com.sympauthy.business.flow.InteractiveFlowCurrentStep
@@ -15,7 +16,6 @@ import com.sympauthy.business.flow.step.linkprovider.InteractiveFlowSessionStepL
 import com.sympauthy.business.flow.step.linkprovider.LinkProviderInteractiveFlowStepManager
 import com.sympauthy.business.flow.step.passwordreset.PasswordResetInteractiveFlowStepManager
 import com.sympauthy.business.flow.step.signin.SignInInteractiveFlowStepManager
-import com.sympauthy.business.flow.step.signup.SignUpInteractiveFlowStepManager
 import com.sympauthy.business.flow.type.oauth2authorize.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.password.PasswordManager
 import com.sympauthy.business.provider.EnabledProvider
@@ -24,7 +24,6 @@ import com.sympauthy.business.provider.ProviderManager
 import com.sympauthy.business.securitycontext.edge.observedRequestOf
 import com.sympauthy.business.user.User
 import com.sympauthy.business.user.UserManager
-import com.sympauthy.config.urls.EnabledUrlsConfig
 import com.sympauthy.security.StateAuthentication
 import io.micronaut.http.HttpRequest
 import io.mockk.coEvery
@@ -51,9 +50,6 @@ class SignInControllerTest {
 
     @MockK
     lateinit var signInManager: SignInInteractiveFlowStepManager
-
-    @MockK
-    lateinit var signUpManager: SignUpInteractiveFlowStepManager
 
     @MockK
     lateinit var passwordResetManager: PasswordResetInteractiveFlowStepManager
@@ -86,14 +82,14 @@ class SignInControllerTest {
     lateinit var interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil
 
     @MockK
-    lateinit var uncheckedUrlsConfig: EnabledUrlsConfig
+    lateinit var providerResourceMapper: ProviderResourceMapper
 
     private val controller by lazy {
         SignInController(
-            claimManager, signInManager, signUpManager, passwordResetManager, passwordManager, providerManager,
+            claimManager, signInManager, passwordResetManager, passwordManager, providerManager,
             providerClaimsManager, authorizationManager, linkProviderManager, userManager,
-            pageUriMapper, collectableClaimResourceMapper,
-            interactiveAuthFlowSessionControllerUtil, uncheckedUrlsConfig
+            pageUriMapper, collectableClaimResourceMapper, providerResourceMapper,
+            interactiveAuthFlowSessionControllerUtil
         )
     }
 
@@ -121,8 +117,7 @@ class SignInControllerTest {
         every { claimManager.listIdentifierClaims() } returns emptyList()
         every { collectableClaimResourceMapper.toResources(emptyList(), any()) } returns emptyList()
         coEvery { providerManager.listEnabledProviders() } returns emptyList()
-        every { signUpManager.signUpEnabled } returns true
-        coEvery { authorizationManager.isSignUpAllowed(session) } returns false
+        coEvery { authorizationManager.isSignUpOffered(session, flow) } returns false
         every { passwordResetManager.isOffered(flow) } returns false
 
         val result = getSignInConfiguration(signingIn)
@@ -138,9 +133,7 @@ class SignInControllerTest {
         val resetUri = URI.create("https://flow.example.com/reset?state=encoded-state")
         every { signInManager.signInEnabled } returns false
         coEvery { providerManager.listEnabledProviders() } returns emptyList()
-        every { signUpManager.signUpEnabled } returns true
-        coEvery { authorizationManager.isSignUpAllowed(session) } returns true
-        every { flow.signUpUri } returns signUpUri
+        coEvery { authorizationManager.isSignUpOffered(session, flow) } returns true
         coEvery { pageUriMapper.getSignUpRedirectUri(session, flow) } returns signUpUri
         every { passwordResetManager.isOffered(flow) } returns true
         coEvery { pageUriMapper.getResetPasswordRedirectUriOrNull(session, flow) } returns resetUri
@@ -158,11 +151,9 @@ class SignInControllerTest {
 
     @Test
     fun `getSignInConfiguration - Serves the sign-up the flow declares no page for as the sign-in`() = runTest {
-        every { flow.signUpUri } returns null
         every { signInManager.signInEnabled } returns false
         coEvery { providerManager.listEnabledProviders() } returns emptyList()
-        every { signUpManager.signUpEnabled } returns true
-        coEvery { authorizationManager.isSignUpAllowed(session) } returns true
+        coEvery { authorizationManager.isSignUpOffered(session, flow) } returns false
         every { passwordResetManager.isOffered(flow) } returns false
 
         val result = getSignInConfiguration(signingUp)
@@ -172,16 +163,15 @@ class SignInControllerTest {
     }
 
     @Test
-    fun `getSignInConfiguration - Links to no sign-up while signing up with a password is disabled`() = runTest {
+    fun `getSignInConfiguration - Links to no sign-up page the end-user is not offered`() = runTest {
         every { signInManager.signInEnabled } returns false
         coEvery { providerManager.listEnabledProviders() } returns emptyList()
-        // Neither the audience nor the flow is stubbed: the link is refused before either is read.
-        every { signUpManager.signUpEnabled } returns false
+        coEvery { authorizationManager.isSignUpOffered(session, flow) } returns false
         every { passwordResetManager.isOffered(flow) } returns false
 
         val result = getSignInConfiguration(signingIn)
 
-        assertNull(result.signUpRedirectUrl, "the sign-up page would offer no way to sign up")
+        assertNull(result.signUpRedirectUrl)
         coVerify(exactly = 0) { pageUriMapper.getSignUpRedirectUri(any(), any()) }
     }
 

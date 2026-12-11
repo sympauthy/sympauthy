@@ -160,7 +160,7 @@ class SignUpInteractiveFlowStepManagerTest {
                     InteractiveFlowStep.CLAIMS_VALIDATION
                 )
             }
-            every { manager.signUpEnabled } returns false
+            every { manager.passwordSignUpEnabled } returns false
 
             val exception = assertThrows<BusinessException> {
                 manager.signUpWithClaimsAndPassword(
