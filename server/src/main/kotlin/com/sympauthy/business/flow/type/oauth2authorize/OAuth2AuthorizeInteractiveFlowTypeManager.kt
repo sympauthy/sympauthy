@@ -577,7 +577,6 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
         oauth2: InteractiveFlowSessionTypeOAuth2Authorize,
         recoverable: Boolean
     ) {
-        // Resolve the audience once, reused for the check and the error below.
         val audience = clientManager.findClientById(oauth2.clientId).audience
         if (isSignUpAllowed(audience, oauth2)) {
             return

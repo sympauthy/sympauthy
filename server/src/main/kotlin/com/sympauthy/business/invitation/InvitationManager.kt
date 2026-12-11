@@ -270,12 +270,11 @@ open class InvitationManager(
     }
 
     /**
-     * Check that [audience] enables invitations, which is what both creating one for it and registering with
-     * one through a client of it require.
+     * Check that [audience] enables invitations.
      *
      * Throws a recoverable `invitation.disabled` where it does not.
      */
-    internal fun checkInvitationEnabled(audience: Audience) {
+    private fun checkInvitationEnabled(audience: Audience) {
         if (!audience.invitationEnabled) {
             throw recoverableBusinessExceptionOf(
                 detailsId = "invitation.disabled",

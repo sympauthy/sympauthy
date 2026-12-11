@@ -8,6 +8,12 @@ import com.sympauthy.config.invitation.BootstrapInvitationConfigurationPropertie
 import com.sympauthy.config.resolveAudience
 import jakarta.inject.Singleton
 
+/**
+ * Validates the bootstrap invitations, refusing at startup what
+ * [com.sympauthy.business.invitation.InvitationManager] refuses of every invitation, so that it is a startup error
+ * beside the others: left to the manager it would throw inside the listener creating these at service-ready, once
+ * the deployment had already reported itself healthy.
+ */
 @Singleton
 class BootstrapInvitationsConfigValidator {
 
@@ -47,8 +53,6 @@ class BootstrapInvitationsConfigValidator {
                 "config.bootstrap_invitation.audience.not_found"
             )
         }
-        // Asked here rather than left to the manager, which would refuse it inside the listener creating these at
-        // service-ready, once the deployment had already reported itself healthy.
         if (audience != null && !audience.invitationEnabled) {
             subCtx.addError(
                 configExceptionOf(
@@ -82,11 +86,6 @@ class BootstrapInvitationsConfigValidator {
      * Micronaut normalizes map keys in configuration properties (e.g. `is_sympauthy_admin` becomes
      * `is-sympauthy-admin`), but claim IDs from `@EachProperty("claims")` preserve the raw YAML key.
      * This method matches normalized keys to canonical claim IDs by comparing their normalized forms.
-     *
-     * The audience is the restriction [com.sympauthy.business.invitation.InvitationManager] holds
-     * every invitation to, asked here so that it is a startup error beside the others: left to the manager it
-     * would throw inside the listener creating these at service-ready, once the deployment had already
-     * reported itself healthy.
      *
      * [audienceId] is absent only when the invitation named none, which is an error of its own; the claims are
      * resolved regardless, so one startup tells the operator about both.

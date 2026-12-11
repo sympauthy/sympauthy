@@ -353,15 +353,15 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `createInvitation - Refuses an audience that does not enable invitations before writing anything`() =
+    fun `createInvitation - Refuses an audience that does not enable invitations before checking anything else`() =
         runTest {
             val exception = assertThrows<BusinessException> {
                 manager.createInvitation(
                     audience = audience(AUDIENCE, invitationEnabled = false),
-                    claims = null,
-                    lockedClaims = null,
+                    claims = mapOf("unknown_claim" to "value"),
+                    lockedClaims = listOf("unassigned_claim"),
                     note = null,
-                    expiresAt = null,
+                    expiresAt = NOW,
                     createdBy = InvitationActor.Admin(UUID.randomUUID())
                 )
             }
