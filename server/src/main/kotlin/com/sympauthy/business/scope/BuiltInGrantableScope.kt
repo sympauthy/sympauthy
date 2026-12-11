@@ -36,6 +36,11 @@ enum class BuiltInGrantableScope(
  */
 fun String.isBuiltInGrantableScope(): Boolean = BuiltInGrantableScope.entries.any { it.scope == this }
 
+/**
+ * Return true if the scope id belongs to a [BuiltInGrantableScope] marked as [BuiltInGrantableScope.autoGranted].
+ */
+fun String.isAutoGrantedScope(): Boolean = BuiltInGrantableScope.entries.any { it.autoGranted && it.scope == this }
+
 object BuiltInGrantableScopeId {
     const val OPENID = "openid"
     const val OFFLINE_ACCESS = "offline_access"
