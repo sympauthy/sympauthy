@@ -1,6 +1,5 @@
 package com.sympauthy.client.openidconnect
 
-import com.sympauthy.exception.LocalizedException
 import io.micronaut.http.HttpRequest
 import io.micronaut.http.MediaType.APPLICATION_JSON
 import io.micronaut.http.client.HttpClient
@@ -22,15 +21,7 @@ class OpenIdConnectDiscoveryClient(
         val httpRequest = HttpRequest.GET<String>(discoveryUri)
             .accept(APPLICATION_JSON)
 
-        return try {
-            httpClient.retrieve(httpRequest, OpenIdConnectDiscoveryResponse::class.java)
-                .awaitFirst()
-        } catch (e: Exception) {
-            throw LocalizedException(
-                detailsId = "provider.openid_connect.discovery_failed",
-                values = mapOf("issuer" to issuerUri.toString()),
-                throwable = e
-            )
-        }
+        return httpClient.retrieve(httpRequest, OpenIdConnectDiscoveryResponse::class.java)
+            .awaitFirst()
     }
 }

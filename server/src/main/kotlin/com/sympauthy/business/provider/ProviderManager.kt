@@ -1,6 +1,7 @@
 package com.sympauthy.business.provider
 
 import com.sympauthy.business.exception.businessExceptionOf
+import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.provider.config.ProviderOAuth2Config
 import com.sympauthy.business.provider.config.ProviderOpenIdConnectConfig
 import com.sympauthy.client.openidconnect.OpenIdConnectDiscoveryClient
@@ -120,12 +121,15 @@ open class ProviderManager(
         }
     }
 
-    private fun Exception.toLocalizedException(config: ProviderConfig) = this as? LocalizedException
-        ?: LocalizedException(
+    private fun Exception.toLocalizedException(config: ProviderConfig): LocalizedException {
+        if (this is LocalizedException) return this
+        val issuer = (config.auth as? ProviderOpenIdConnectInputConfig)?.issuer?.toString() ?: config.id
+        return internalBusinessExceptionOf(
             detailsId = "provider.openid_connect.discovery_failed",
-            values = mapOf("issuer" to config.id),
-            throwable = this
+            throwable = this,
+            values = arrayOf("issuer" to issuer)
         )
+    }
 
     /**
      * Every provider the configuration declares, resolved or not.

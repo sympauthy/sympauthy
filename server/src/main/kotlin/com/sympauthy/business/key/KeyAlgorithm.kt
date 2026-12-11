@@ -5,8 +5,7 @@ import com.nimbusds.jose.jwk.ECKey
 import com.nimbusds.jose.jwk.JWK
 import com.nimbusds.jose.jwk.KeyUse.SIGNATURE
 import com.nimbusds.jose.jwk.RSAKey
-import com.sympauthy.exception.LocalizedException
-import com.sympauthy.exception.localizedExceptionOf
+import com.sympauthy.business.exception.internalBusinessExceptionOf
 import java.security.KeyFactory
 import java.security.KeyPairGenerator
 import java.security.SecureRandom
@@ -47,10 +46,10 @@ sealed class KeyAlgorithmImpl {
     /**
      * Serialize the public key into a JSON Web key([JWK]).
      *
-     * Throws a [LocalizedException] if the algorithm does not support a public key.
+     * Throws `keyalgorithm.public_key.unsupported` if the algorithm does not support a public key.
      */
     open fun serializePublicKey(keys: CryptoKeys): JWK {
-        throw localizedExceptionOf("keyalgorithm.public_key.unsupported")
+        throw internalBusinessExceptionOf("keyalgorithm.public_key.unsupported")
     }
 }
 
@@ -73,7 +72,7 @@ class RSAKeyImpl : KeyAlgorithmImpl() {
 
     internal fun toPublicKey(keys: CryptoKeys): RSAPublicKey {
         if (keys.publicKey == null || keys.publicKeyFormat == null) {
-            throw localizedExceptionOf(
+            throw internalBusinessExceptionOf(
                 "key.missing_public_key",
                 "name" to keys.name
             )
@@ -124,7 +123,7 @@ class ECKeyImpl : KeyAlgorithmImpl() {
 
     internal fun toPublicKey(keys: CryptoKeys): ECPublicKey {
         if (keys.publicKey == null || keys.publicKeyFormat == null) {
-            throw localizedExceptionOf(
+            throw internalBusinessExceptionOf(
                 "key.missing_public_key",
                 "name" to keys.name
             )
@@ -184,7 +183,7 @@ fun getKeySpec(
     return when (format) {
         "PKCS#8" -> PKCS8EncodedKeySpec(key)
         "X.509" -> X509EncodedKeySpec(key)
-        else -> throw localizedExceptionOf(
+        else -> throw internalBusinessExceptionOf(
             "key.unsupported_key_spec",
             "name" to name,
             "keySpec" to format

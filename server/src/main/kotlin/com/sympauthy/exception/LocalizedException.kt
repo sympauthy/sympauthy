@@ -46,12 +46,3 @@ open class LocalizedException(
         }
     }
 }
-
-fun localizedExceptionOf(
-    detailsId: String,
-    vararg values: Pair<String, String>
-) = LocalizedException(
-    recoverable = false,
-    detailsId = detailsId,
-    values = mapOf(*values)
-)

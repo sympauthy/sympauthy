@@ -1,10 +1,10 @@
 package com.sympauthy.business.provider
 
+import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.client.openidconnect.OpenIdConnectDiscoveryClient
 import com.sympauthy.config.provider.EnabledProvidersConfig
 import com.sympauthy.config.provider.ProviderConfig
 import com.sympauthy.config.provider.ProviderOpenIdConnectInputConfig
-import com.sympauthy.exception.LocalizedException
 import com.sympauthy.platform.health.Condition
 import com.sympauthy.platform.health.ConditionMonitor
 import com.sympauthy.platform.health.RemoteCallMonitor
@@ -16,7 +16,9 @@ import io.mockk.mockk
 import io.opentelemetry.api.OpenTelemetry
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -61,15 +63,9 @@ class ProviderManagerTest {
         manager.close()
     }
 
-    private fun discoveryFailed(cause: Throwable) = LocalizedException(
-        detailsId = "provider.openid_connect.discovery_failed",
-        values = mapOf("issuer" to issuer.toString()),
-        throwable = cause
-    )
-
     @Test
     fun `init - Starts a provider that cannot be reached disabled and its condition degraded`() = runTest {
-        coEvery { discoveryClient.fetchDiscovery(issuer) } throws discoveryFailed(ConnectException("Refused"))
+        coEvery { discoveryClient.fetchDiscovery(issuer) } throws ConnectException("Refused")
 
         manager.init()
 
@@ -80,13 +76,30 @@ class ProviderManagerTest {
     @Test
     fun `init - Disables a provider answering with something unusable without degrading its condition`() =
         runTest {
-            coEvery { discoveryClient.fetchDiscovery(issuer) } throws discoveryFailed(
-                HttpClientResponseException("Not Found", HttpResponse.notFound<Any>())
+            coEvery { discoveryClient.fetchDiscovery(issuer) } throws HttpClientResponseException(
+                "Not Found",
+                HttpResponse.notFound<Any>()
             )
 
             manager.init()
 
             assertTrue(manager.listProviders().single() is DisabledProvider)
             assertFalse(conditionMonitor.isDegraded(Condition.Provider("example")))
+        }
+
+    @Test
+    fun `init - Disables a provider with an internal failure naming the issuer its discovery was fetched from`() =
+        runTest {
+            val refused = ConnectException("Refused")
+            coEvery { discoveryClient.fetchDiscovery(issuer) } throws refused
+
+            manager.init()
+
+            val cause = (manager.listProviders().single() as DisabledProvider).cause
+            assertTrue(cause is BusinessException)
+            assertFalse(cause.recoverable)
+            assertEquals("provider.openid_connect.discovery_failed", cause.detailsId)
+            assertEquals(mapOf("issuer" to issuer.toString()), cause.values)
+            assertSame(refused, cause.cause)
         }
 }

@@ -16,9 +16,9 @@ is [the API standard](api-standard.md#errors).
 ## One root, a type per layer
 
 **Every failure carries a code and the values to interpolate into it, in the type its layer
-throws.** `LocalizedException` is the root the `business`, `api` and `platform` types extend, adding
-an optional second code for the person's version and whether the caller could recover; it is
-extended and rendered, never thrown. `OAuth2Exception` carries the protocol's code beside the same
+throws.** `LocalizedException` is the root the `business`, `api`, `config` and `platform` types
+extend, adding an optional second code for the person's version and whether the caller could
+recover; it is extended and rendered, never thrown. `OAuth2Exception` carries the protocol's code beside the same
 keys and `ConfigurationException` the configuration key it refuses, and neither extends the root.
 
 | Layer | Throws | Meaning |
@@ -27,12 +27,19 @@ keys and `ConfigurationException` the configuration key it refuses, and neither 
 | `api` | `LocalizedHttpException` | the request itself is wrong, or the resource is not there |
 | `api` | `OAuth2Exception` | a protocol error, whose code the specification names |
 | `config` | `ConfigurationException` | a value in the deployment's YAML is wrong |
+| `config` | `InvalidConfigException` | a configuration found invalid at startup is met where it is used |
 | `platform` | `PlatformException` | a mechanism the server rests on failed |
 
 **A failure `platform` raises is the server's own, and `PlatformException` has no other kind.** It
 is built with `platformExceptionOf` and answered as an
 [internal](#the-question-that-tells-the-business-failures-apart) business failure is, since
 `platform` imports no `business` exception to throw one.
+
+**A configuration found invalid is met as `InvalidConfigException`, never as a
+`ConfigurationException`.** The second refuses one key of the file while the server reads it, and
+the verdict at startup already wrote every one of them; the first is what a request requiring that
+configuration fails with afterwards, so it names no key, is answered with a `500`, and is not
+written again.
 
 **A layer's type is subclassed where a caller has to catch one of its failures and not the others.**
 `InvalidJwtException` is the three ways a token fails to decode, which a token endpoint answers with

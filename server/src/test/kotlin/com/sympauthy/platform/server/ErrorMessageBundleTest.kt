@@ -77,7 +77,6 @@ private val FACTORIES = mapOf(
     "businessExceptionOf" to 0,
     "internalBusinessExceptionOf" to 0,
     "recoverableBusinessExceptionOf" to 0,
-    "localizedExceptionOf" to 0,
     "platformExceptionOf" to 0,
     "oauth2ExceptionOf" to 1,
     "httpExceptionOf" to 1,
