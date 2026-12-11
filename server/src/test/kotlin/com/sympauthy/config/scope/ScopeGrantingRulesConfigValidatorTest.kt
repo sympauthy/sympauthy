@@ -8,6 +8,8 @@ import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 
 class ScopeGrantingRulesConfigValidatorTest {
 
@@ -15,6 +17,7 @@ class ScopeGrantingRulesConfigValidatorTest {
 
     private val scopesById = listOf(
         GrantableUserScope("my-scope", publishedIn = emptySet()),
+        GrantableUserScope(BuiltInGrantableScopeId.OPENID, publishedIn = emptySet()),
         GrantableUserScope(BuiltInGrantableScopeId.OFFLINE_ACCESS, publishedIn = emptySet())
     ).associateBy { it.scope }
 
@@ -37,17 +40,16 @@ class ScopeGrantingRulesConfigValidatorTest {
         assertEquals(listOf("my-scope"), rules.single().scopes.map { it.scope })
     }
 
-    @Test
-    fun `validateUserRules - Refuses offline_access, which no rule can decide`() = runTest {
+    @ParameterizedTest
+    @ValueSource(strings = [BuiltInGrantableScopeId.OPENID, BuiltInGrantableScopeId.OFFLINE_ACCESS])
+    fun `validateUserRules - Refuses an auto-granted scope, which no rule can decide`(scopeId: String) = runTest {
         val ctx = ConfigParsingContext()
 
-        val rules = validator.validateUserRules(
-            ctx, listOf(rule("my-scope", BuiltInGrantableScopeId.OFFLINE_ACCESS)), scopesById
-        )
+        val rules = validator.validateUserRules(ctx, listOf(rule("my-scope", scopeId)), scopesById)
 
         assertTrue(rules.isEmpty())
         val error = ctx.errors.single()
-        assertEquals("config.rule.scope.offline_access_not_allowed", error.messageId)
+        assertEquals("config.rule.scope.auto_granted_not_allowed", error.messageId)
         assertEquals("rules.user[0].scopes[1]", error.key)
     }
 }
