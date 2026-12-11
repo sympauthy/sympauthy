@@ -29,8 +29,9 @@ data class SignInFlowResource(
     @get:Schema(
         name = "sign_up_redirect_url",
         description = "URL of the sign-up step, for an end-user who has no user yet. Absent when the client's " +
-            "audience does not allow signing up, when the flow configures no sign-up step, when the end-user " +
-            "is re-authenticating, or when `redirect_url` is present."
+            "audience does not allow signing up, when signing up with a password is not enabled, when the flow " +
+            "configures no sign-up step, when the end-user is re-authenticating, or when `redirect_url` is " +
+            "present."
     )
     @get:JsonProperty("sign_up_redirect_url")
     val signUpRedirectUrl: String? = null,

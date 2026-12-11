@@ -31,6 +31,7 @@ import com.sympauthy.business.flow.SIGN_IN_ANY_ACCOUNT
 import com.sympauthy.business.flow.step.linkprovider.LinkProviderInteractiveFlowStepManager
 import com.sympauthy.business.flow.step.passwordreset.PasswordResetInteractiveFlowStepManager
 import com.sympauthy.business.flow.step.signin.SignInInteractiveFlowStepManager
+import com.sympauthy.business.flow.step.signup.SignUpInteractiveFlowStepManager
 import com.sympauthy.business.flow.type.oauth2authorize.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.password.PasswordManager
 import com.sympauthy.business.provider.EnabledProvider
@@ -65,6 +66,7 @@ import java.util.Locale
 class SignInController(
     @Inject private val claimManager: ClaimManager,
     @Inject private val signInManager: SignInInteractiveFlowStepManager,
+    @Inject private val signUpManager: SignUpInteractiveFlowStepManager,
     @Inject private val passwordResetManager: PasswordResetInteractiveFlowStepManager,
     @Inject private val passwordManager: PasswordManager,
     @Inject private val providerManager: ProviderManager,
@@ -155,7 +157,7 @@ class SignInController(
             ?.map { getProvider(it, session, urlsConfig) }
 
         val signUpRedirectUrl = if (
-            signIn.signUpAllowed &&
+            signIn.signUpAllowed && signUpManager.signUpEnabled &&
             authorizationManager.isSignUpAllowed(session) && flow.signUpUri != null
         ) {
             pageUriMapper.getSignUpRedirectUri(session, flow)?.toString()
