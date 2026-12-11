@@ -49,8 +49,8 @@ class ProviderIdTokenClaimsExtractor {
      * Throws `provider.openid_connect.invalid_id_token` naming [providerId] where [idTokenRaw] is not a JWS
      * carrying a JSON object, as an opaque, an encrypted or an unsecured token is not.
      */
-    fun decodeClaimsWithoutValidation(providerId: String, idTokenRaw: String): Map<String, Any> {
-        val claims = try {
+    fun decodeClaimsWithoutValidation(providerId: String, idTokenRaw: String): Map<String, Any?> {
+        return try {
             SignedJWT.parse(idTokenRaw).jwtClaimsSet.claims
         } catch (e: ParseException) {
             throw internalBusinessExceptionOf(
@@ -59,13 +59,14 @@ class ProviderIdTokenClaimsExtractor {
                 "reason" to (e.message ?: "unknown")
             )
         }
-        return claims
-            .filterValues { it != null }
-            .mapValues { it.value!! }
     }
 
+    /**
+     * Map the claims of an ID token the provider [providerId] issued to [RawProviderClaims], a claim set to `null`
+     * read as one the token does not carry.
+     */
     @Suppress("UNCHECKED_CAST")
-    fun extractClaims(providerId: String, idTokenClaims: Map<String, Any>): RawProviderClaims {
+    fun extractClaims(providerId: String, idTokenClaims: Map<String, Any?>): RawProviderClaims {
         val subject = idTokenClaims[SUB]?.toString()
             ?: throw businessExceptionOf(
                 "provider.user_info.missing_subject",

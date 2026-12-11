@@ -1,6 +1,13 @@
 package com.sympauthy.business.provider.openidconnect
 
 import com.nimbusds.jose.JWSAlgorithm
+import com.nimbusds.jose.JWSHeader
+import com.nimbusds.jose.crypto.RSASSASigner
+import com.nimbusds.jose.jwk.JWKSet
+import com.nimbusds.jose.jwk.RSAKey
+import com.nimbusds.jose.jwk.gen.RSAKeyGenerator
+import com.nimbusds.jwt.JWTClaimsSet
+import com.nimbusds.jwt.SignedJWT
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.provider.config.ProviderOpenIdConnectConfig
 import com.sympauthy.platform.health.Condition
@@ -9,6 +16,8 @@ import com.sympauthy.platform.health.RemoteCallMonitor
 import com.sympauthy.platform.telemetry.LibraryHttpCallTracer
 import io.micronaut.core.async.propagation.KotlinCoroutinePropagation
 import io.micronaut.core.propagation.PropagatedContext
+import io.micronaut.http.HttpStatus.BAD_REQUEST
+import io.micronaut.http.HttpStatus.INTERNAL_SERVER_ERROR
 import io.micronaut.tracing.opentelemetry.OpenTelemetryPropagationContext
 import io.opentelemetry.api.OpenTelemetry
 import io.opentelemetry.api.trace.SpanKind
@@ -73,11 +82,132 @@ class ProviderIdTokenManagerTest {
             // Nothing listens on port 1.
             val config = configWithKeySetAt(URI("http://127.0.0.1:1/jwks"))
 
-            assertThrows<BusinessException> {
+            val exception = assertThrows<BusinessException> {
                 manager.validateAndExtractClaims("example", config, idToken, accessToken, null)
             }
 
             assertTrue(conditionMonitor.isDegraded(Condition.Provider("example")))
+            assertEquals("provider.openid_connect.invalid_id_token", exception.detailsId)
+            assertEquals(INTERNAL_SERVER_ERROR, exception.recommendedStatus)
+        }
+
+    /**
+     * An id token signed with [signingKey], issued by [issuer] to the client [configWithKeySetAt] names, and
+     * carrying [nonce] where one is given.
+     */
+    private fun signedIdToken(
+        nonce: String? = null,
+        issuer: String = "https://issuer.example.com",
+        atHash: Any? = null
+    ): String {
+        val now = Date()
+        val claims = JWTClaimsSet.Builder()
+            .subject("someone")
+            .issuer(issuer)
+            .audience("client")
+            .issueTime(now)
+            .expirationTime(Date(now.time + 60_000))
+            .apply { nonce?.let { claim("nonce", it) } }
+            .apply { atHash?.let { claim("at_hash", it) } }
+            .build()
+        return SignedJWT(JWSHeader.Builder(JWSAlgorithm.RS256).keyID("key").build(), claims)
+            .apply { sign(RSASSASigner(signingKey)) }
+            .serialize()
+    }
+
+    /**
+     * Run [block] against the configuration of a provider serving the public half of [signingKey] as its key set.
+     */
+    private fun withKeySet(block: suspend (ProviderOpenIdConnectConfig) -> Unit) = runTest {
+        val server = MockWebServer()
+        server.enqueue(MockResponse().setBody(JWKSet(signingKey.toPublicJWK()).toString()))
+        server.start()
+        try {
+            block(configWithKeySetAt(server.url("/jwks").toUri()))
+        } finally {
+            server.close()
+        }
+    }
+
+    @Test
+    fun `validateAndExtractClaims - Returns the claims of a token carrying the nonce sent`() = withKeySet { config ->
+        val claims = manager.validateAndExtractClaims("example", config, signedIdToken("nonce"), accessToken, "nonce")
+
+        assertEquals("someone", claims["sub"])
+    }
+
+    @Test
+    fun `validateAndExtractClaims - Refuses a token carrying another nonce as the caller's failure`() =
+        withKeySet { config ->
+            val exception = assertThrows<BusinessException> {
+                manager.validateAndExtractClaims("example", config, signedIdToken("another"), accessToken, "nonce")
+            }
+
+            assertEquals("provider.openid_connect.invalid_nonce", exception.detailsId)
+            assertEquals("example", exception.values["providerId"])
+            assertEquals(BAD_REQUEST, exception.recommendedStatus)
+        }
+
+    @Test
+    fun `validateAndExtractClaims - Refuses a token carrying no nonce where one was sent`() = withKeySet { config ->
+        val exception = assertThrows<BusinessException> {
+            manager.validateAndExtractClaims("example", config, signedIdToken(), accessToken, "nonce")
+        }
+
+        assertEquals("provider.openid_connect.invalid_nonce", exception.detailsId)
+        assertEquals(BAD_REQUEST, exception.recommendedStatus)
+    }
+
+    @Test
+    fun `validateAndExtractClaims - Raises a token failing its check as internal before its nonce is compared`() =
+        withKeySet { config ->
+            val token = signedIdToken("another", issuer = "https://other.example.com")
+
+            val exception = assertThrows<BusinessException> {
+                manager.validateAndExtractClaims("example", config, token, accessToken, "nonce")
+            }
+
+            assertEquals("provider.openid_connect.invalid_id_token", exception.detailsId)
+            assertEquals(INTERNAL_SERVER_ERROR, exception.recommendedStatus)
+        }
+
+    @Test
+    fun `validateAndExtractClaims - Raises a token naming another issuer as internal`() = withKeySet { config ->
+        val token = signedIdToken("nonce", issuer = "https://other.example.com")
+
+        val exception = assertThrows<BusinessException> {
+            manager.validateAndExtractClaims("example", config, token, accessToken, "nonce")
+        }
+
+        assertEquals("provider.openid_connect.invalid_id_token", exception.detailsId)
+        assertEquals("example", exception.values["providerId"])
+        assertEquals(INTERNAL_SERVER_ERROR, exception.recommendedStatus)
+    }
+
+    @Test
+    fun `validateAndExtractClaims - Raises a token whose at_hash is not the access token's as internal`() =
+        withKeySet { config ->
+            val token = signedIdToken("nonce", atHash = atHash)
+
+            val exception = assertThrows<BusinessException> {
+                manager.validateAndExtractClaims("example", config, token, "another-access-token", "nonce")
+            }
+
+            assertEquals("provider.openid_connect.invalid_at_hash", exception.detailsId)
+            assertEquals(INTERNAL_SERVER_ERROR, exception.recommendedStatus)
+        }
+
+    @Test
+    fun `validateAndExtractClaims - Raises a token whose at_hash is not a string as an invalid token`() =
+        withKeySet { config ->
+            val token = signedIdToken("nonce", atHash = 42)
+
+            val exception = assertThrows<BusinessException> {
+                manager.validateAndExtractClaims("example", config, token, accessToken, "nonce")
+            }
+
+            assertEquals("provider.openid_connect.invalid_id_token", exception.detailsId)
+            assertEquals(INTERNAL_SERVER_ERROR, exception.recommendedStatus)
         }
 
     @Test
@@ -145,6 +275,7 @@ class ProviderIdTokenManagerTest {
         }
 
         assertEquals("provider.openid_connect.invalid_at_hash", exception.detailsId)
+        assertEquals(INTERNAL_SERVER_ERROR, exception.recommendedStatus)
     }
 
     @Test
@@ -152,5 +283,13 @@ class ProviderIdTokenManagerTest {
         assertDoesNotThrow {
             manager.validateAtHash(atHash, "another-access-token", JWSAlgorithm.parse("EdDSA"), "provider")
         }
+    }
+
+    private companion object {
+
+        /**
+         * The key the provider signs its id tokens with, generated once for the class.
+         */
+        val signingKey: RSAKey = RSAKeyGenerator(2048).keyID("key").generate()
     }
 }

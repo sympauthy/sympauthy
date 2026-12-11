@@ -77,9 +77,9 @@ class RemoteFailureTest {
 
     @Test
     fun `remoteOutcome - Is a refusal typed by its code for a failure after the answer was read`() {
-        val failure = businessExceptionOf("provider.openid_connect.invalid_id_token")
+        val failure = businessExceptionOf("provider.token.code_refused")
 
-        assertEquals(Outcome.Refused("provider.openid_connect.invalid_id_token"), failure.remoteOutcome())
+        assertEquals(Outcome.Refused("provider.token.code_refused"), failure.remoteOutcome())
     }
 
     @Test
