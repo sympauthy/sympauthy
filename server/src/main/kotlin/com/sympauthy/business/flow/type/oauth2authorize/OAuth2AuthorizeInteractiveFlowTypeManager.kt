@@ -125,10 +125,10 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
      *
      * Every parameter is checked, and the first refusal, in the order `docs/design/oauth2-authorization.md`
      * gives, is recorded on a session created already failed rather than thrown, with the OAuth2 error
-     * answering it. The invitation, checked pending, of the client's audience and one that audience lets the
-     * end-user sign up with, and the claims the `claims` parameter names, as claim ids, are stored on the
-     * session's OAuth2 record. The languages `ui_locales` names
-     * are kept on the session itself, a failed one included, since they frame its error page too.
+     * answering it. The invitation, checked pending and of the client's audience, which has to enable invitations,
+     * and the claims the `claims` parameter names, as claim ids, are stored on the session's OAuth2 record. The
+     * languages `ui_locales` names are kept on the session itself, a failed one included, since they frame its
+     * error page too.
      *
      * The parameters of [authorizationRequest] are expected to be non-validated as this method will perform the
      * validation and assign default values if necessary.
@@ -215,10 +215,7 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
         val invitationToken = authorizationRequest.invitationToken
         val (invitation, invitationException) = if (!invitationToken.isNullOrBlank() && client != null) {
             try {
-                // An invitation opens the session on the sign-up page, so one its audience lets nobody sign up
-                // with is refused here rather than on a page that cannot be left.
-                invitationManager.validateToken(invitationToken, client.audience)
-                    .also { checkSignUpAllowed(client.audience, invitationId = it.id, recoverable = false) } to null
+                invitationManager.validateToken(invitationToken, client.audience) to null
             } catch (e: BusinessException) {
                 null to e
             }
@@ -541,11 +538,11 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
     ): Boolean {
         val oauth2 = fetchOAuth2(session)
         val audience = clientManager.findClientById(oauth2.clientId).audience
-        return isSignUpAllowed(audience, oauth2.invitationId)
+        return isSignUpAllowed(audience, oauth2)
     }
 
-    private fun isSignUpAllowed(audience: Audience, invitationId: UUID?): Boolean {
-        return audience.signUpEnabled || (audience.invitationEnabled && invitationId != null)
+    private fun isSignUpAllowed(audience: Audience, oauth2: InteractiveFlowSessionTypeOAuth2Authorize): Boolean {
+        return audience.signUpEnabled || (audience.invitationEnabled && oauth2.invitationId != null)
     }
 
     /**
@@ -559,7 +556,11 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
 
     /**
      * Check that sign-up is allowed for the audience of the client that initiated the session's [oauth2]
-     * request, as [checkSignUpAllowed] with its audience and invitation does.
+     * request.
+     *
+     * Throws a [BusinessException] if:
+     * - Both `signUpEnabled` and `invitationEnabled` are false on the audience.
+     * - `signUpEnabled` is false and `invitationEnabled` is true but no invitation is bound to the request.
      *
      * Takes the already-fetched [oauth2] record (rather than the session) so a caller that also needs it —
      * e.g. for the invitation id — fetches it once.
@@ -568,27 +569,17 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
      * where the person is in front of the page and can supply something else, so the failure is rethrown to
      * them; pass `false` on a leg of the flow that is non-interactive, where there is nothing for anyone to
      * retry and the session is failed instead.
+     *
+     * The exception is built with the constructor rather than a factory because the flag is a parameter
+     * here, and no factory takes it as one.
      */
     suspend fun checkSignUpAllowed(
         oauth2: InteractiveFlowSessionTypeOAuth2Authorize,
         recoverable: Boolean
     ) {
+        // Resolve the audience once, reused for the check and the error below.
         val audience = clientManager.findClientById(oauth2.clientId).audience
-        checkSignUpAllowed(audience, oauth2.invitationId, recoverable)
-    }
-
-    /**
-     * Check that sign-up is allowed for [audience], to an end-user [invitationId] invites, if any.
-     *
-     * Throws a [BusinessException], carrying [recoverable], if:
-     * - Both `signUpEnabled` and `invitationEnabled` are false on the audience.
-     * - `signUpEnabled` is false and `invitationEnabled` is true but [invitationId] is null.
-     *
-     * The exception is built with the constructor rather than a factory because the flag is a parameter
-     * here, and no factory takes it as one.
-     */
-    private fun checkSignUpAllowed(audience: Audience, invitationId: UUID?, recoverable: Boolean) {
-        if (isSignUpAllowed(audience, invitationId)) {
+        if (isSignUpAllowed(audience, oauth2)) {
             return
         }
         if (!audience.signUpEnabled && !audience.invitationEnabled) {

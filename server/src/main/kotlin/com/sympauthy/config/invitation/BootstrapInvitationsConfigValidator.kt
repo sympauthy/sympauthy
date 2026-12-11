@@ -47,6 +47,17 @@ class BootstrapInvitationsConfigValidator {
                 "config.bootstrap_invitation.audience.not_found"
             )
         }
+        // Asked here rather than left to the manager, which would refuse it inside the listener creating these at
+        // service-ready, once the deployment had already reported itself healthy.
+        if (audience != null && !audience.invitationEnabled) {
+            subCtx.addError(
+                configExceptionOf(
+                    "$configKeyPrefix.audience",
+                    "config.bootstrap_invitation.audience.invitation_disabled",
+                    "audience" to audience.id
+                )
+            )
+        }
 
         val resolvedClaims = resolveClaimKeys(subCtx, configKeyPrefix, properties.claims, enabledClaims, audienceId)
         val lockedClaims = resolveLockedClaims(subCtx, configKeyPrefix, properties.lockedClaims, resolvedClaims)

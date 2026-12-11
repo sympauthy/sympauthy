@@ -129,9 +129,11 @@ class InvitationLockedClaimFeatureIT : AbstractSympauthyIT() {
      *
      * The `admin` keys are the ones the base configuration leaves out: a bootstrap invitation is created only
      * on a configuration reporting no error, and the server refuses to read the section as absent.
+     * The `default` audience enables invitations, which an audience leaves off unless told to.
      */
     private fun invitationLockingEmail(): Map<String, Any> = mapOf(
         "admin" to mapOf("enabled" to false, "integrated-ui" to false, "audience" to "default"),
+        "audiences" to mapOf("default" to mapOf("invitation-enabled" to true)),
         "clients" to mapOf(
             clientId to mapOf("allowed-scopes" to SCOPES, "default-scopes" to SCOPES),
         ),
