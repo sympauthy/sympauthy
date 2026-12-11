@@ -17,7 +17,7 @@ import java.util.*
 
 fun streamReceiverOf(
     id: String = "risk",
-    events: Set<SecurityEventType> = SecurityEventType.subscribable.toSet(),
+    events: Set<SecurityEventType> = SecurityEventType.subscribableTypes.toSet(),
     authorizationHeader: String? = "Bearer secret"
 ) = Receiver(
     id = id,

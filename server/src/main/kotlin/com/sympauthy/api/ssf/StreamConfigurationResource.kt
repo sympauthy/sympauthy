@@ -26,16 +26,36 @@ data class StreamConfigurationResource(
     @get:Schema(description = "Audience of every event of the stream, which is the client's identifier.")
     @get:JsonProperty("aud")
     val audience: String,
-    @get:ArraySchema(arraySchema = Schema(description = "Every event type this server sends to a stream."))
+    @get:ArraySchema(
+        arraySchema = Schema(description = "Every event type this server sends to a stream."),
+        schema = Schema(
+            allowableValues = [
+                "https://schemas.openid.net/secevent/caep/event-type/session-revoked",
+                "https://schemas.openid.net/secevent/caep/event-type/credential-change"
+            ]
+        )
+    )
     @get:JsonProperty("events_supported")
     val eventsSupported: List<String>,
     @get:ArraySchema(
-        arraySchema = Schema(description = "Event types the receiver the stream is pushed to is declared to take.")
+        arraySchema = Schema(description = "Event types the receiver the stream is pushed to is declared to take."),
+        schema = Schema(
+            allowableValues = [
+                "https://schemas.openid.net/secevent/caep/event-type/session-revoked",
+                "https://schemas.openid.net/secevent/caep/event-type/credential-change"
+            ]
+        )
     )
     @get:JsonProperty("events_requested")
     val eventsRequested: List<String>,
     @get:ArraySchema(
-        arraySchema = Schema(description = "Event types the stream is sent, which are the ones requested.")
+        arraySchema = Schema(description = "Event types the stream is sent, which are the ones requested."),
+        schema = Schema(
+            allowableValues = [
+                "https://schemas.openid.net/secevent/caep/event-type/session-revoked",
+                "https://schemas.openid.net/secevent/caep/event-type/credential-change"
+            ]
+        )
     )
     @get:JsonProperty("events_delivered")
     val eventsDelivered: List<String>,
@@ -79,7 +99,8 @@ data class StreamVerificationInputResource(
     @get:JsonProperty("stream_id")
     val streamId: String? = null,
     @get:Schema(
-        description = "Value the verification event carries back as its `state`. When absent, it carries none."
+        description = "Value the verification event carries back as its `state`, at most 512 characters. When " +
+            "absent, it carries none."
     )
     @get:JsonProperty("state")
     val state: String? = null

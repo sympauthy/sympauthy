@@ -5,6 +5,7 @@ import com.sympauthy.business.claim.GeneratedClaimsManager
 import com.sympauthy.business.client.Client
 import com.sympauthy.business.client.ClientManager
 import com.sympauthy.business.grant.Grant
+import com.sympauthy.business.grant.ToldSession
 import com.sympauthy.data.consent.ConsentRepository
 import com.sympauthy.platform.queue.NewQueueItem
 import com.sympauthy.platform.queue.QueueManager
@@ -13,7 +14,6 @@ import jakarta.inject.Singleton
 import kotlinx.coroutines.withContext
 import java.time.Duration
 import java.time.Instant
-import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.*
 import kotlin.coroutines.AbstractCoroutineContextElement
@@ -39,42 +39,38 @@ class SecurityEventManager(
 ) {
 
     /**
-     * Queue, in the transaction the caller runs in, a `session-revoked` drawn from each Logoff [logoffs] maps a grant
-     * to, to the stream of the grant's client where it lists the event, worth delivering until the date
-     * [lapseDates] maps the grant's id to, or for ever where it is null.
-     *
-     * A client the configuration no longer declares is told nothing: its grants are still revoked, and nothing
-     * would deliver to it.
+     * Whether a revoked grant of [client] sends a `session-revoked`: the receiver of its stream lists it.
      */
-    suspend fun queueSessionRevoked(logoffs: Map<Grant, AuditEvent>, lapseDates: Map<UUID, LocalDateTime?>) {
-        if (logoffs.isEmpty()) return
-        // Measured against this instance's clock, as the expiry of every token under the grant was written.
-        val now = LocalDateTime.now()
+    fun isSessionRevokedSentFor(client: Client): Boolean = isSentFor(client, SecurityEventType.SESSION_REVOKED)
+
+    /**
+     * Queue, in the transaction the caller runs in, a `session-revoked` drawn from each Logoff [logoffs] maps a grant
+     * to, to the stream of the client of the session [toldSessions] maps the grant's id to, where it lists the event,
+     * worth delivering for as long as that session says.
+     */
+    suspend fun queueSessionRevoked(logoffs: Map<Grant, AuditEvent>, toldSessions: Map<UUID, ToldSession>) {
         val issueDate = Instant.now()
-        val newItems = logoffs.entries.groupBy { it.key.clientId }.flatMap { (clientId, revoked) ->
-            val client = clientManager.findClientByIdOrNull(clientId)
-                ?.takeIf { isSentFor(it, SecurityEventType.SESSION_REVOKED) }
-                ?: return@flatMap emptyList()
-            val receiver = client.sharedSignalsReceiver ?: return@flatMap emptyList()
-            revoked.mapNotNull { (grant, logoff) ->
-                val userId = logoff.userIdOrNull() ?: return@mapNotNull null
-                val event = QueuedSessionRevoked(
-                    clientId = client.id,
-                    id = UUID.randomUUID().toString(),
-                    issueDate = issueDate,
-                    transactionId = logoff.correlationId.toString(),
-                    subject = generatedClaimsManager.computeSubject(userId),
-                    eventDate = logoff.eventDate,
-                    initiatingEntity = InitiatingEntity.of(logoff.actor),
-                    sessionId = grant.id.toString()
-                )
-                NewQueueItem(
-                    destination = receiver.queueDestination,
-                    kind = event.type.kind,
-                    payload = queuedSecurityEventMapper.toPayload(event),
-                    maxAge = lapseDates[grant.id]?.let { Duration.between(now, it).coerceAtLeast(Duration.ZERO) }
-                )
-            }
+        val newItems = logoffs.mapNotNull { (grant, logoff) ->
+            val session = toldSessions[grant.id]?.takeIf { isSessionRevokedSentFor(it.client) }
+                ?: return@mapNotNull null
+            val receiver = session.client.sharedSignalsReceiver ?: return@mapNotNull null
+            val userId = logoff.userIdOrNull() ?: return@mapNotNull null
+            val event = QueuedSessionRevoked(
+                clientId = session.client.id,
+                id = UUID.randomUUID().toString(),
+                issueDate = issueDate,
+                transactionId = logoff.correlationId.toString(),
+                subject = generatedClaimsManager.computeSubject(userId),
+                eventDate = logoff.eventDate,
+                initiatingEntity = InitiatingEntity.of(logoff.actor),
+                sessionId = grant.id.toString()
+            )
+            NewQueueItem(
+                destination = receiver.queueDestination,
+                kind = event.type.kind,
+                payload = queuedSecurityEventMapper.toPayload(event),
+                maxAge = session.maxAge
+            )
         }
         queueManager.enqueueAll(newItems)
     }

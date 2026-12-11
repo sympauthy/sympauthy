@@ -348,6 +348,14 @@ class ReceiversConfigFactoryTest {
     }
 
     @Test
+    fun `provideReceivers - Accept an issuer ending in a lone slash, which discovery drops`() {
+        assertInstanceOf(
+            EnabledReceiversConfig::class.java,
+            factoryOf(issuer = "https://auth.example.com/").provideReceivers(listOf(sharedSignalsProperties()))
+        )
+    }
+
+    @Test
     fun `provideReceivers - Refuse shared-signals while the issuer or the root could not name a transmitter`() {
         listOf("sympauthy", "http://auth.example.com", "https://auth.example.com/tenant").forEach { issuer ->
             assertEquals(

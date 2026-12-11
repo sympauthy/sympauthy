@@ -2,6 +2,7 @@ package com.sympauthy.business.audit
 
 import com.sympauthy.business.grant.Grant
 import com.sympauthy.business.grant.GrantRevokedBy
+import com.sympauthy.business.grant.ToldSession
 import com.sympauthy.business.securitycontext.ObservedPlace
 import com.sympauthy.business.securitycontext.UserSecurityContextManager
 import com.sympauthy.business.sharedsignals.CredentialChangeType
@@ -31,7 +32,6 @@ import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import java.time.Duration
-import java.time.LocalDateTime
 import java.util.*
 
 @ExtendWith(MockKExtension::class)
@@ -179,12 +179,12 @@ class AuditManagerTest {
             every { clientId } returns "web"
             every { grantedScopes } returns listOf("openid")
         }
-        val lapseDates = mapOf(told.id to LocalDateTime.now().plusDays(1))
+        val toldSessions = mapOf(told.id to ToldSession(client = mockk(), maxAge = Duration.ofDays(1)))
 
-        manager.recordLogoffs(listOf(told, untold), GrantRevokedBy.ADMIN, adminId, sessionLapseDates = lapseDates)
+        manager.recordLogoffs(listOf(told, untold), GrantRevokedBy.ADMIN, adminId, toldSessions = toldSessions)
 
         val logoff = written.single { it.sessionId == told.id }
-        coVerify { securityEventManager.queueSessionRevoked(mapOf(told to logoff), lapseDates) }
+        coVerify { securityEventManager.queueSessionRevoked(mapOf(told to logoff), toldSessions) }
     }
 
     @Test

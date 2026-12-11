@@ -1,8 +1,10 @@
 package com.sympauthy.business.sharedsignals
 
 import com.sympauthy.business.client.ClientManager
+import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.data.sharedsignals.StreamVerificationEntity
 import com.sympauthy.data.sharedsignals.StreamVerificationRepository
+import io.micronaut.data.exceptions.EntityExistsException
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.junit5.MockKExtension
@@ -13,6 +15,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
 import java.time.LocalDateTime
 
@@ -31,7 +34,7 @@ class SharedSignalsStreamManagerTest {
 
     private val client = clientOf(receivers = listOf(receiver))
 
-    private val stream = SharedSignalsStream(client, receiver, receiver.sharedSignals!!)
+    private val stream = SharedSignalsStream(client, receiver)
 
     private val now = LocalDateTime.of(2026, 12, 11, 10, 0, 0)
 
@@ -58,6 +61,27 @@ class SharedSignalsStreamManagerTest {
         assertEquals(VerificationRequestResult.Accepted, manager.requestVerification(stream, "state"))
 
         coVerify { securityEventManager.queueVerification(stream, "state") }
+    }
+
+    @Test
+    fun `requestVerification - Refuses a state longer than 512 characters, before recording the request`() = runTest {
+        val exception = assertThrows<BusinessException> { manager.requestVerification(stream, "s".repeat(513)) }
+
+        assertEquals("ssf.verification.state_too_long", exception.detailsId)
+        coVerify(exactly = 0) { repository.recordIfDue(any(), any(), any()) }
+    }
+
+    @Test
+    fun `requestVerification - Refuses a first request another one recorded at the same time`() = runTest {
+        coEvery { repository.now() } returns now
+        coEvery {
+            repository.recordIfDue("my-app", now, now.minusSeconds(60))
+        } throws EntityExistsException("duplicate key")
+        coEvery { repository.findById("my-app") } returns StreamVerificationEntity("my-app", now)
+
+        assertEquals(VerificationRequestResult.TooEarly(60), manager.requestVerification(stream, null))
+
+        coVerify(exactly = 0) { securityEventManager.queueVerification(any(), any()) }
     }
 
     @Test

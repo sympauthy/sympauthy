@@ -19,7 +19,7 @@ class AdminReceiverResourceMapper {
             sharedSignals = receiver.sharedSignals?.let { sharedSignals ->
                 AdminReceiverSharedSignalsResource(
                     endpoint = sharedSignals.endpoint.toString(),
-                    events = SecurityEventType.subscribable.filter { it in sharedSignals.events }.map { it.uri }
+                    events = SecurityEventType.subscribableTypes.filter { it in sharedSignals.events }.map { it.uri }
                 )
             }
         )

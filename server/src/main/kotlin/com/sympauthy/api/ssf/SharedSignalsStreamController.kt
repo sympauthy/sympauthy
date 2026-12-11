@@ -23,6 +23,7 @@ import io.micronaut.http.HttpStatus.FORBIDDEN
 import io.micronaut.http.HttpStatus.NOT_FOUND
 import io.micronaut.http.HttpStatus.NO_CONTENT
 import io.micronaut.http.HttpStatus.TOO_MANY_REQUESTS
+import io.micronaut.http.MediaType.APPLICATION_JSON
 import io.micronaut.http.annotation.Body
 import io.micronaut.http.annotation.Controller
 import io.micronaut.http.annotation.Delete
@@ -37,6 +38,8 @@ import io.micronaut.security.authentication.Authentication
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.headers.Header
+import io.swagger.v3.oas.annotations.media.ArraySchema
+import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.security.SecurityRequirement
@@ -63,7 +66,18 @@ class SharedSignalsStreamController(
             "holding this client's stream, empty where it has none; with it, that stream.",
         tags = ["ssf"],
         responses = [
-            ApiResponse(responseCode = "200", description = "The stream, or the list of this client's streams."),
+            ApiResponse(
+                responseCode = "200",
+                description = "The stream, or the list of this client's streams.",
+                content = [
+                    Content(
+                        mediaType = APPLICATION_JSON,
+                        schema = Schema(
+                            oneOf = [StreamConfigurationResource::class, StreamConfigurationListSchema::class]
+                        )
+                    )
+                ]
+            ),
             ApiResponse(responseCode = "401", description = UNAUTHORIZED_RESPONSE_DESCRIPTION),
             ApiResponse(responseCode = "403", description = FORBIDDEN_RESPONSE_DESCRIPTION),
             ApiResponse(responseCode = "404", description = STREAM_NOT_FOUND_RESPONSE_DESCRIPTION)
@@ -191,7 +205,11 @@ class SharedSignalsStreamController(
         tags = ["ssf"],
         responses = [
             ApiResponse(responseCode = "204", description = "The verification event is queued."),
-            ApiResponse(responseCode = "400", description = STREAM_ID_MISSING_RESPONSE_DESCRIPTION),
+            ApiResponse(
+                responseCode = "400",
+                description = STREAM_ID_MISSING_RESPONSE_DESCRIPTION +
+                    "\n- `ssf.verification.state_too_long`: `state` is longer than 512 characters."
+            ),
             ApiResponse(responseCode = "401", description = UNAUTHORIZED_RESPONSE_DESCRIPTION),
             ApiResponse(responseCode = "403", description = FORBIDDEN_RESPONSE_DESCRIPTION),
             ApiResponse(responseCode = "404", description = STREAM_NOT_FOUND_RESPONSE_DESCRIPTION),
@@ -299,3 +317,10 @@ class SharedSignalsStreamController(
             "- `ssf.stream_id.missing`: `stream_id` is not sent."
     }
 }
+
+/**
+ * The list of streams the configuration read answers without a `stream_id`, named only so that the published document
+ * describes it: the handler answers a plain list.
+ */
+@ArraySchema(schema = Schema(implementation = StreamConfigurationResource::class))
+private abstract class StreamConfigurationListSchema : List<StreamConfigurationResource>

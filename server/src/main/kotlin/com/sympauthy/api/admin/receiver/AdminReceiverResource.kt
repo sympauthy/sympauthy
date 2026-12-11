@@ -57,7 +57,15 @@ data class AdminReceiverSharedSignalsResource(
     @get:Schema(description = "URL the events of every client referencing the receiver are pushed to.")
     @get:JsonProperty("endpoint")
     val endpoint: String,
-    @get:ArraySchema(arraySchema = Schema(description = "URIs of the event types the receiver is pushed."))
+    @get:ArraySchema(
+        arraySchema = Schema(description = "URIs of the event types the receiver is pushed."),
+        schema = Schema(
+            allowableValues = [
+                "https://schemas.openid.net/secevent/caep/event-type/session-revoked",
+                "https://schemas.openid.net/secevent/caep/event-type/credential-change"
+            ]
+        )
+    )
     @get:JsonProperty("events")
     val events: List<String>
 )

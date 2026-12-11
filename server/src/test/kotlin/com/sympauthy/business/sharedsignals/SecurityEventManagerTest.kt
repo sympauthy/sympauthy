@@ -4,6 +4,7 @@ import com.sympauthy.business.audit.AuditActivity
 import com.sympauthy.business.claim.GeneratedClaimsManager
 import com.sympauthy.business.client.ClientManager
 import com.sympauthy.business.grant.Grant
+import com.sympauthy.business.grant.ToldSession
 import com.sympauthy.data.consent.ConsentEntity
 import com.sympauthy.data.consent.ConsentRepository
 import com.sympauthy.platform.queue.NewQueueItem
@@ -21,7 +22,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import java.time.Duration
-import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.util.*
 
@@ -46,7 +46,6 @@ class SecurityEventManagerTest {
 
     private val grant = mockk<Grant> {
         every { id } returns grantId
-        every { clientId } returns "my-app"
     }
 
     private val queued = slot<List<NewQueueItem>>()
@@ -60,19 +59,17 @@ class SecurityEventManagerTest {
     }
 
     @Test
-    fun `queueSessionRevoked - Draws the event from the grant's Logoff, for as long as the grant lasts`() = runTest {
+    fun `queueSessionRevoked - Draws the event from the grant's Logoff, for as long as its session says`() = runTest {
         coEvery { queueManager.enqueueAll(capture(queued)) } returns Unit
-        coEvery {
-            clientManager.findClientByIdOrNull("my-app")
-        } returns clientOf(receivers = listOf(streamReceiverOf()))
         val logoff = recordedEventOf(AuditActivity.LOGOFF, userId, administratorActor(), sessionId = grantId)
+        val session = ToldSession(clientOf(receivers = listOf(streamReceiverOf())), Duration.ofDays(30))
 
-        manager.queueSessionRevoked(mapOf(grant to logoff), mapOf(grantId to LocalDateTime.now().plusDays(30)))
+        manager.queueSessionRevoked(mapOf(grant to logoff), mapOf(grantId to session))
 
         val item = queued.captured.single()
         assertEquals("receiver:risk", item.destination)
         assertEquals("session_revoked", item.kind)
-        assertTrue(item.maxAge!!.toDays() in 29..30)
+        assertEquals(Duration.ofDays(30), item.maxAge)
         val event = eventsQueued().single() as QueuedSessionRevoked
         assertEquals("my-app", event.clientId)
         assertEquals(logoff.correlationId.toString(), event.transactionId)
@@ -83,17 +80,19 @@ class SecurityEventManagerTest {
     }
 
     @Test
-    fun `queueSessionRevoked - Queues nothing where the stream does not list it`() = runTest {
-        coEvery { clientManager.findClientByIdOrNull("my-app") } returns clientOf(
-            receivers = listOf(streamReceiverOf(events = setOf(SecurityEventType.CREDENTIAL_CHANGE)))
-        )
-        coEvery { queueManager.enqueueAll(emptyList()) } returns Unit
-        val logoff = recordedEventOf(AuditActivity.LOGOFF, userId, sessionId = grantId)
+    fun `queueSessionRevoked - Queues nothing where the stream does not list it, or the session is not told`() =
+        runTest {
+            coEvery { queueManager.enqueueAll(emptyList()) } returns Unit
+            val logoff = recordedEventOf(AuditActivity.LOGOFF, userId, sessionId = grantId)
+            val unlisted = clientOf(
+                receivers = listOf(streamReceiverOf(events = setOf(SecurityEventType.CREDENTIAL_CHANGE)))
+            )
 
-        manager.queueSessionRevoked(mapOf(grant to logoff), mapOf(grantId to null))
+            manager.queueSessionRevoked(mapOf(grant to logoff), mapOf(grantId to ToldSession(unlisted, null)))
+            manager.queueSessionRevoked(mapOf(grant to logoff), emptyMap())
 
-        coVerify(exactly = 0) { queueManager.enqueueAll(match { it.isNotEmpty() }) }
-    }
+            coVerify(exactly = 0) { queueManager.enqueueAll(match { it.isNotEmpty() }) }
+        }
 
     @Test
     fun `queueCredentialChange - Goes to the stream of every client whose audience the person consented to`() =
@@ -148,7 +147,7 @@ class SecurityEventManagerTest {
             queueManager.enqueue("receiver:risk", "verification", capture(payload), Duration.ofMinutes(10))
         } returns Unit
         val receiver = streamReceiverOf()
-        val stream = SharedSignalsStream(clientOf(receivers = listOf(receiver)), receiver, receiver.sharedSignals!!)
+        val stream = SharedSignalsStream(clientOf(receivers = listOf(receiver)), receiver)
 
         manager.queueVerification(stream, "state")
 

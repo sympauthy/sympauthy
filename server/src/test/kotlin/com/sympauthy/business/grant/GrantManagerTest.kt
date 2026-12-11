@@ -12,8 +12,8 @@ import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.flow.InteractiveFlowSession
 import com.sympauthy.business.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.oauth2.OAuth2ErrorCode.INVALID_GRANT
-import com.sympauthy.business.receiver.Receiver
 import com.sympauthy.business.scope.granting.GrantedBy
+import com.sympauthy.business.sharedsignals.SecurityEventManager
 import com.sympauthy.business.token.AuthenticationToken
 import com.sympauthy.business.token.LogoutTokenManager
 import com.sympauthy.business.user.User
@@ -83,6 +83,8 @@ class GrantManagerTest {
 
     private val auditManager = mockk<AuditManager>(relaxed = true)
 
+    private val securityEventManager = mockk<SecurityEventManager>()
+
     private val web = mockk<Client>()
 
     private fun grantManager(grantExpiration: Duration? = null) = GrantManager(
@@ -94,7 +96,8 @@ class GrantManagerTest {
         tokenMetrics = tokenMetrics,
         logoutTokenManager = logoutTokenManager,
         clientManager = clientManager,
-        auditManager = auditManager
+        auditManager = auditManager,
+        securityEventManager = securityEventManager
     )
 
     private fun authConfig(grantExpiration: Duration?): AuthConfig = EnabledAuthConfig(
@@ -572,9 +575,7 @@ class GrantManagerTest {
     private fun sentFor(web: Boolean, stream: Boolean = false) {
         coEvery { clientManager.findClientByIdOrNull("web") } returns this.web
         coEvery { logoutTokenManager.isSentFor(this@GrantManagerTest.web) } returns web
-        if (!web) {
-            every { this@GrantManagerTest.web.sharedSignalsReceiver } returns if (stream) mockk<Receiver>() else null
-        }
+        if (!web) every { securityEventManager.isSessionRevokedSentFor(this@GrantManagerTest.web) } returns stream
     }
 
     /** Revoke [entity] as its client would, the revocation selecting and then reading it by its identifier. */
@@ -592,7 +593,15 @@ class GrantManagerTest {
 
     /** The logout tokens queued for [entity] as the revocation wrote it, each worth delivering until [until]. */
     private fun MockKMatcherScope.writtenFor(entity: GrantEntity, until: LocalDateTime?) =
-        match<Map<Grant, LocalDateTime?>> { it.keys.single().id == entity.id && it.values.single() == until }
+        match<Map<Grant, Duration?>> { it.keys.single().id == entity.id && it.values.single().isUntil(until) }
+
+    /**
+     * Whether this time left, measured as a revocation measures it, runs out at [until], or never where it is null.
+     */
+    private fun Duration?.isUntil(until: LocalDateTime?): Boolean {
+        if (this == null || until == null) return this == null && until == null
+        return Duration.between(LocalDateTime.now().plus(this), until).abs() < Duration.ofMinutes(1)
+    }
 
     /** [entity] as a revocation by [revokedBy] at [revokedAt] wrote it. */
     private fun revoked(entity: GrantEntity, revokedAt: LocalDateTime, revokedBy: String, revokedById: UUID? = null) =
@@ -646,7 +655,10 @@ class GrantManagerTest {
             revokeAsClient(entity)
 
             coVerify {
-                auditManager.recordLogoffs(any(), GrantRevokedBy.CLIENT, null, null, mapOf(entity.id!! to latestToken))
+                auditManager.recordLogoffs(
+                    any(), GrantRevokedBy.CLIENT, null, null,
+                    match { it.keys == setOf(entity.id) && it.values.single().maxAge.isUntil(latestToken) }
+                )
             }
         }
 
@@ -704,7 +716,7 @@ class GrantManagerTest {
     }
 
     @Test
-    fun `revokeGrant - Queues no logout token for a grant of a client no receiver tells`() = runTest {
+    fun `revokeGrant - Reads no lifetime for a client told neither by a logout token nor by its stream`() = runTest {
         val entity = openIdEntity(UUID.randomUUID())
         sentFor(web = false)
 

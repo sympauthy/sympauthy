@@ -2,6 +2,7 @@ package com.sympauthy.business.audit
 
 import com.sympauthy.business.grant.Grant
 import com.sympauthy.business.grant.GrantRevokedBy
+import com.sympauthy.business.grant.ToldSession
 import com.sympauthy.business.scope.BuiltInGrantableScopeId
 import com.sympauthy.business.securitycontext.ObservedPlace
 import com.sympauthy.business.securitycontext.ObservedRequest
@@ -190,9 +191,9 @@ open class AuditManager(
      * [causeOfRevocation]. A caller passes [revoker] where it knows more than the grant records: a consent revoked
      * by an account of its own records the same id whether the person or an administrator revoked it.
      *
-     * Each grant [sessionLapseDates] names handed its client a session, and its Logoff is told to the client's stream
-     * as a `session-revoked`, worth delivering until the date the grant is mapped to, or for ever where it is null. A
-     * grant it does not name tells nothing.
+     * Each grant [toldSessions] maps by its id handed its client a session, and its Logoff is told to the client's
+     * stream as a `session-revoked`, worth delivering for as long as the session says. A grant it does not name tells
+     * nothing.
      */
     @Transactional
     open suspend fun recordLogoffs(
@@ -200,7 +201,7 @@ open class AuditManager(
         revokedBy: GrantRevokedBy,
         revokedById: UUID?,
         revoker: AuditCause? = null,
-        sessionLapseDates: Map<UUID, LocalDateTime?> = emptyMap()
+        toldSessions: Map<UUID, ToldSession> = emptyMap()
     ) {
         val place = currentPlaceOrNull()
         // A revocation reaching many grants reads their people, and its actor, at once.
@@ -230,8 +231,8 @@ open class AuditManager(
         }
         record(logoffs.map { it.second })
         securityEventManager.queueSessionRevoked(
-            logoffs.filter { (grant, _) -> grant.id in sessionLapseDates }.toMap(),
-            sessionLapseDates
+            logoffs.filter { (grant, _) -> grant.id in toldSessions }.toMap(),
+            toldSessions
         )
     }
 

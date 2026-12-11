@@ -47,7 +47,7 @@ class SharedSignalsStreamControllerTest {
 
     private val client = clientOf(receivers = listOf(receiver))
 
-    private val stream = SharedSignalsStream(client, receiver, receiver.sharedSignals!!)
+    private val stream = SharedSignalsStream(client, receiver)
 
     private val other = clientOf(id = "other-app")
 

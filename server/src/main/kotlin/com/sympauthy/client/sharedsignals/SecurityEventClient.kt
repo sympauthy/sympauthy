@@ -1,27 +1,23 @@
 package com.sympauthy.client.sharedsignals
 
-import com.sympauthy.client.backchannel.BackchannelLogoutClient.Companion.RECEIVER_EVENTS_CLIENT
+import com.sympauthy.client.receiver.ReceiverEventsClient
 import io.micronaut.http.HttpHeaders.ACCEPT
 import io.micronaut.http.HttpHeaders.AUTHORIZATION
 import io.micronaut.http.HttpRequest
 import io.micronaut.http.MediaType.APPLICATION_JSON
-import io.micronaut.http.client.HttpClient
-import io.micronaut.http.client.annotation.Client
+import jakarta.inject.Inject
 import jakarta.inject.Singleton
-import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.reactive.awaitFirst
-import kotlinx.coroutines.time.withTimeout
 import java.net.URI
 import java.time.Duration
 import java.util.concurrent.TimeoutException
 
 /**
  * Pushes the Security Event Tokens of a client's stream to a receiver's endpoint, as RFC 8935 has a transmitter push
- * them, through the client configured under `micronaut.http.services.receiver-events`, which follows no redirect.
+ * them, through [ReceiverEventsClient].
  */
 @Singleton
 class SecurityEventClient(
-    @param:Client(id = RECEIVER_EVENTS_CLIENT) private val httpClient: HttpClient
+    @Inject private val receiverEventsClient: ReceiverEventsClient
 ) {
 
     /**
@@ -42,14 +38,7 @@ class SecurityEventClient(
             .contentType(SECURITY_EVENT_TOKEN)
             .header(ACCEPT, APPLICATION_JSON)
             .apply { if (authorizationHeader != null) header(AUTHORIZATION, authorizationHeader) }
-        return try {
-            withTimeout(timeout) {
-                httpClient.exchange(request).awaitFirst().code()
-            }
-        } catch (_: TimeoutCancellationException) {
-            // Thrown as the failure it is rather than as the cancellation of the caller, which nothing cancelled.
-            throw TimeoutException("No answer within $timeout")
-        }
+        return receiverEventsClient.post(request, timeout)
     }
 
     companion object {

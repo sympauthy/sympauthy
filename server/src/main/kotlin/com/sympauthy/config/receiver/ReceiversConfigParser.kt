@@ -142,7 +142,7 @@ class ReceiversConfigParser(
         SecurityEventType.ofUriOrNull(uri)?.takeIf(SecurityEventType::subscribable)
             ?: throw configExceptionOf(
                 key, "config.receiver.shared_signals.events.invalid",
-                "eventTypes" to SecurityEventType.subscribable.joinToString(", ") { it.uri }
+                "eventTypes" to SecurityEventType.subscribableTypes.joinToString(", ") { it.uri }
             )
 
     private companion object {

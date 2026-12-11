@@ -190,7 +190,7 @@ class ClientsConfigFactoryTest {
         sharedSignals = ReceiverSharedSignals(
             endpoint = URI.create("https://$id.example.com/ssf/events"),
             authorizationHeader = null,
-            events = SecurityEventType.subscribable.toSet()
+            events = SecurityEventType.subscribableTypes.toSet()
         ).takeIf { Callback.SHARED_SIGNALS in callbacks }
     )
 

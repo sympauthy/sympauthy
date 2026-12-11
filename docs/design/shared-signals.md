@@ -64,7 +64,7 @@ sessions.
 **A receiver declaring `shared-signals` needs `auth.issuer` to be an `https` URL with no path, query
 or fragment, and `urls.root` to be `https`.** §7.1 makes the issuer the `iss` of every event and has
 every endpoint use TLS, and an issuer with a path would move the discovery document to a location of
-its own (§7.2).
+its own (§7.2). A lone terminating `/` is no path, since §7.2 drops it before placing the document.
 
 ## Which events exist, and who hears of each
 
@@ -219,7 +219,8 @@ FAQ](design-faq.md#how-are-the-stream-endpoints-gated) holds the gates that lost
 - the status read answers `enabled`: nothing pauses a stream, so §8.1.2.1's order for a paused
   stream's events never applies, and delivery's lack of one holds;
 - the verification request queues a verification event carrying the `state` it sent, and is
-  answered `204`;
+  answered `204`; a `state` longer than 512 characters is answered `400`, since it is stored with
+  the event and signed into it at every attempt;
 - a `stream_id` naming another client's stream, and a client with no stream, are answered `404`,
   and a status read or a verification request naming none `400`.
 
@@ -252,11 +253,14 @@ each is queued and counted under. `Callback.SHARED_SIGNALS` is the callback, and
 `Client.sharedSignalsReceiver`.
 
 **`AuditManager` hands every event it records that a stream is told of to `SecurityEventManager`,
-which queues it.** A revocation hands `AuditManager.recordLogoffs` how long each session it revokes
-is worth telling, the date `GrantManager` computes for its logout tokens too; a grant it does not
-name tells nothing. The consents a `credential-change` goes by are counted at once, unless the
-change runs inside `withCredentialChangesHeld`, which `InteractiveFlowEngine` wraps a flow's
-completion in, and which counts them once its block has returned. `SecurityEventManager` reads the
+which queues it.** A revocation hands `AuditManager.recordLogoffs` the `ToldSession` of each grant
+it revokes whose client is told of it — the client, and how long the session is worth telling,
+which `GrantManager` measures once for the logout tokens too; a grant it does not name tells
+nothing. The consents a `credential-change` goes by are counted at once, unless the change runs
+inside `withCredentialChangesHeld`, which `InteractiveFlowEngine` wraps a flow's completion in, and
+which counts them once its block has returned. A transaction that records a credential change and
+then writes a consent wraps itself the same way: no hook of the transaction runs before its commit
+and may still read and write in it. `SecurityEventManager` reads the
 consents through their repository, since the consents' manager records events, which queue events
 there.
 

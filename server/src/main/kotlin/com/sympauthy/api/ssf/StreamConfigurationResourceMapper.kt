@@ -13,12 +13,12 @@ class StreamConfigurationResourceMapper {
      * receiver requests, since a receiver may request only what this server sends.
      */
     fun toResource(stream: SharedSignalsStream, issuer: String): StreamConfigurationResource {
-        val requested = SecurityEventType.subscribable.filter { it in stream.sharedSignals.events }.map { it.uri }
+        val requested = SecurityEventType.subscribableTypes.filter { it in stream.sharedSignals.events }.map { it.uri }
         return StreamConfigurationResource(
             streamId = stream.id,
             issuer = issuer,
             audience = stream.client.id,
-            eventsSupported = SecurityEventType.subscribable.map { it.uri },
+            eventsSupported = SecurityEventType.subscribableTypes.map { it.uri },
             eventsRequested = requested,
             eventsDelivered = requested,
             delivery = StreamDeliveryResource(

@@ -13,6 +13,7 @@ import com.sympauthy.business.flow.interactiveFlowSessionConcurrentModificationE
 import com.sympauthy.business.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.oauth2.OAuth2ErrorCode.INVALID_GRANT
 import com.sympauthy.business.scope.BuiltInGrantableScopeId
+import com.sympauthy.business.sharedsignals.SecurityEventManager
 import com.sympauthy.business.token.AuthenticationToken
 import com.sympauthy.business.token.LogoutTokenManager
 import com.sympauthy.business.user.User
@@ -33,6 +34,7 @@ import io.micronaut.transaction.annotation.Transactional
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import kotlinx.coroutines.flow.toList
+import java.time.Duration
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 import java.util.*
@@ -58,7 +60,8 @@ open class GrantManager(
     @Inject private val tokenMetrics: TokenMetrics,
     @Inject private val logoutTokenManager: LogoutTokenManager,
     @Inject private val clientManager: ClientManager,
-    @Inject private val auditManager: AuditManager
+    @Inject private val auditManager: AuditManager,
+    @Inject private val securityEventManager: SecurityEventManager
 ) {
 
     /**
@@ -454,17 +457,19 @@ open class GrantManager(
             revokedBy = revokedBy,
             revokedById = revokedById,
             revoker = revoker,
-            sessionLapseDates = toldSessions.values.flatMap { it.entries }.associate { it.key.id to it.value }
+            toldSessions = toldSessions.mapKeys { (grant, _) -> grant.id }
         )
-        toldSessions.forEach { (client, lapseDates) -> logoutTokenManager.queueLogoutTokens(client, lapseDates) }
+        toldSessions.entries.groupBy { (_, session) -> session.client }.forEach { (client, sessions) ->
+            val maxAges = sessions.associate { (grant, session) -> grant to session.maxAge }
+            logoutTokenManager.queueLogoutTokens(client, maxAges)
+        }
         return revoked
     }
 
     /**
-     * The grants among [grants] whose client is told they were revoked, by the client, each mapped to the date until
-     * which it is worth telling: those carrying `openid` that handed their client an id token, which is what gave the
-     * client a session to end, of a client referencing a receiver of a logout token or of a stream. A grant still
-     * waiting for its code to be exchanged holds no token.
+     * The session each grant among [grants] gave its client, where the client is told it ended: a grant carrying
+     * `openid` that handed its client an id token, which is what gave the client a session to end, of a client sent a
+     * logout token or a `session-revoked`. A grant still waiting for its code to be exchanged holds no token.
      *
      * [grants] are the grants a revocation selected as live and then wrote, both under its lock. A grant carrying
      * `openid` names a person, and every revocation reaching it holds that person's lock, so none of them was taken
@@ -473,16 +478,16 @@ open class GrantManager(
      *
      * A session is worth telling of until the grant would have lapsed on its own: past the latest expiry among its
      * tokens and its codes, and past its lifetime, nothing under it could still be used. A grant holding a token that
-     * never expires, with no lifetime, is mapped to null, worth telling of for ever.
+     * never expires, with no lifetime, is worth telling of for ever. The time left is measured once, so a logout token
+     * and a `session-revoked` telling of one session are worth delivering for as long.
      */
-    private suspend fun findToldSessions(grants: List<Grant>): Map<Client, Map<Grant, LocalDateTime?>> {
+    private suspend fun findToldSessions(grants: List<Grant>): Map<Grant, ToldSession> {
         val revokedByClient = grants
             .filter { BuiltInGrantableScopeId.OPENID in it.grantedScopes }
             .groupBy(Grant::clientId)
             .mapNotNull { (clientId, grants) ->
-                val client = clientManager.findClientByIdOrNull(clientId)
-                client
-                    ?.takeIf { logoutTokenManager.isSentFor(it) || it.sharedSignalsReceiver != null }
+                clientManager.findClientByIdOrNull(clientId)
+                    ?.takeIf { logoutTokenManager.isSentFor(it) || securityEventManager.isSessionRevokedSentFor(it) }
                     ?.let { it to grants }
             }
         if (revokedByClient.isEmpty()) return emptyMap()
@@ -490,17 +495,23 @@ open class GrantManager(
             .chunked(REVOCATION_CHUNK_SIZE)
             .flatMap { grantRepository.findLifetimesByIdIn(it) }
             .associateBy { it.grantId }
-        return revokedByClient.associate { (client, grants) ->
-            client to grants.mapNotNull { grant ->
+        // Measured against this instance's clock, as the expiry of every token under the grant was written.
+        val now = LocalDateTime.now()
+        return revokedByClient.flatMap { (client, grants) ->
+            grants.mapNotNull { grant ->
                 val lifetime = lifetimes[grant.id]?.takeIf { it.tokenCount > 0 } ?: return@mapNotNull null
                 val lapseDate = if (lifetime.unexpiringTokenCount > 0) {
                     null
                 } else {
                     listOfNotNull(lifetime.latestTokenExpirationDate, lifetime.latestCodeExpirationDate).maxOrNull()
                 }
-                grant to listOfNotNull(lapseDate, grant.expirationDate).minOrNull()
-            }.toMap()
-        }.filterValues { it.isNotEmpty() }
+                val expirationDate = listOfNotNull(lapseDate, grant.expirationDate).minOrNull()
+                grant to ToldSession(
+                    client = client,
+                    maxAge = expirationDate?.let { Duration.between(now, it).coerceAtLeast(Duration.ZERO) }
+                )
+            }
+        }.toMap()
     }
 
     private suspend fun findMatching(criteria: GrantRevocationCriteria): List<GrantEntity> =

@@ -150,7 +150,7 @@ class ReceiversConfigValidator {
                 endpoint = parsed.sharedSignalsEndpoint ?: return null,
                 authorizationHeader = parsed.sharedSignalsAuthorizationHeader,
                 events = parsed.sharedSignalsEvents?.map { it ?: return null }?.toSet()
-                    ?: SecurityEventType.subscribable.toSet()
+                    ?: SecurityEventType.subscribableTypes.toSet()
             )
         } else {
             null
@@ -165,9 +165,9 @@ class ReceiversConfigValidator {
     }
 
     /**
-     * Whether [issuer] may be the issuer of a transmitter: an `https` URL with no path, query or fragment. OpenID
-     * Shared Signals Framework 1.0 §7.1 has every event carry it as `iss`, and a path would move the discovery
-     * document to a location of its own.
+     * Whether [issuer] may be the issuer of a transmitter: an `https` URL with no path, query or fragment, a lone
+     * terminating `/` aside. OpenID Shared Signals Framework 1.0 §7.1 has every event carry it as `iss`, and a path
+     * would move the discovery document to a location of its own; §7.2 drops a terminating `/` before placing it.
      */
     private fun isTransmitterIssuer(issuer: String): Boolean {
         val uri = try {
@@ -175,8 +175,9 @@ class ReceiversConfigValidator {
         } catch (_: URISyntaxException) {
             return false
         }
-        return uri.scheme == HTTPS && !uri.host.isNullOrEmpty() && uri.rawPath.isNullOrEmpty() &&
-            uri.rawQuery == null && uri.rawFragment == null
+        val hasNoPath = uri.rawPath.isNullOrEmpty() || uri.rawPath == "/"
+        return uri.scheme == HTTPS && !uri.host.isNullOrEmpty() && hasNoPath && uri.rawQuery == null &&
+            uri.rawFragment == null
     }
 
     private companion object {
