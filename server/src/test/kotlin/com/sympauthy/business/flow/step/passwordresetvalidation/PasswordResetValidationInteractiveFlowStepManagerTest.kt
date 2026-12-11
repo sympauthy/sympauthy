@@ -1,5 +1,7 @@
 package com.sympauthy.business.flow.step.passwordresetvalidation
 
+import com.sympauthy.business.audit.AuditFailure
+import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.flow.InteractiveFlow
 import com.sympauthy.business.flow.InteractiveFlowSessionManager
@@ -68,6 +70,9 @@ class PasswordResetValidationInteractiveFlowStepManagerTest {
 
     @SpyK
     var authenticationMetrics = AuthenticationMetrics(metrics.openTelemetry)
+
+    @MockK(relaxed = true)
+    lateinit var auditManager: AuditManager
 
     @InjectMockKs
     lateinit var manager: PasswordResetValidationInteractiveFlowStepManager
@@ -162,6 +167,7 @@ class PasswordResetValidationInteractiveFlowStepManagerTest {
             )
         )
         coVerify(exactly = 0) { sessionManager.setAuthenticatedUserId(any(), any(), any()) }
+        coVerify { auditManager.recordFailedPasswordReset(userId, AuditFailure.INVALID_CREDENTIALS) }
     }
 
     @Test
@@ -175,6 +181,33 @@ class PasswordResetValidationInteractiveFlowStepManagerTest {
         }
 
         assertEquals("flow.password.reset.invalid_code", exception.detailsId)
+        coVerify(exactly = 0) { auditManager.recordFailedPasswordReset(any(), any()) }
+    }
+
+    @Test
+    fun `validateCode - Refuses a blank code, recording no failed reset`() = runTest {
+        coEvery { passwordResetManager.fetchCarriedPasswordResetOrNull(session) } returns reset()
+
+        assertThrows<BusinessException> {
+            manager.validateCode(session, flow, " ", observedRequestOf())
+        }
+
+        coVerify(exactly = 0) { auditManager.recordFailedPasswordReset(any(), any()) }
+    }
+
+    @Test
+    fun `validateCode - Refuses the code of an account no longer enabled, recorded as refused for it`() = runTest {
+        coEvery { passwordResetManager.fetchCarriedPasswordResetOrNull(session) } returns reset()
+        coEvery { validationCodeManager.findCodeForReasonsDuringSession(session, any(), true) } returns
+            listOf(code("482913"))
+        coEvery { userManager.findByIdOrNull(userId) } returns user.copy(status = UserStatus.DISABLED)
+
+        val exception = assertThrows<BusinessException> {
+            manager.validateCode(session, flow, "482913", observedRequestOf())
+        }
+
+        assertEquals("flow.password.reset.invalid_code", exception.detailsId)
+        coVerify { auditManager.recordFailedPasswordReset(userId, AuditFailure.ACCOUNT_DISABLED) }
     }
 
     @Test

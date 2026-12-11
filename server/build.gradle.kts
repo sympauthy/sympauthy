@@ -128,7 +128,8 @@ dependencies {
 
     // Telemetry. See docs/design/telemetry.md.
     implementation("io.micronaut.tracing:micronaut-tracing-opentelemetry-http")
-    runtimeOnly("io.opentelemetry:opentelemetry-exporter-otlp") {
+    // Compiled against, since the record of security events is sent by an exporter copied from the SDK's own.
+    implementation("io.opentelemetry:opentelemetry-exporter-otlp") {
         // The JDK's sender replaces OkHttp's. A sender is chosen by what is on the classpath, so excluding this
         // one and adding the JDK's is the whole switch.
         exclude(group = "io.opentelemetry", module = "opentelemetry-exporter-sender-okhttp")

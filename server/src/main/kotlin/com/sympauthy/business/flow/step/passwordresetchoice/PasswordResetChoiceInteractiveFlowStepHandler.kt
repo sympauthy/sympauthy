@@ -1,5 +1,6 @@
 package com.sympauthy.business.flow.step.passwordresetchoice
 
+import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.claim.CollectedClaimManager
 import com.sympauthy.business.flow.DebugInformation
 import com.sympauthy.business.flow.InteractiveFlowSession
@@ -35,7 +36,8 @@ class PasswordResetChoiceInteractiveFlowStepHandler(
     @Inject private val passwordManager: PasswordManager,
     @Inject private val grantManager: GrantManager,
     @Inject private val userManager: UserManager,
-    @Inject private val messageSender: PasswordResetMessageSender
+    @Inject private val messageSender: PasswordResetMessageSender,
+    @Inject private val auditManager: AuditManager
 ) : InteractiveFlowStepHandler {
 
     override val step = InteractiveFlowStep.PASSWORD_RESET_CHOICE
@@ -99,6 +101,7 @@ class PasswordResetChoiceInteractiveFlowStepHandler(
         return PreparedTerminalEffect.Apply {
             val replacement = passwordManager.replacePasswords(user, newPassword)
             authorizationManager.setPasswordId(session, replacement.passwordId)
+            auditManager.recordPasswordReset(user.id)
             grantManager.revokeGrantsByPasswords(user.id, replacement.replacedPasswordIds, changedAt)
             address?.let { messageSender.sendPasswordChanged(it, changedAt) }
         }

@@ -819,9 +819,8 @@ Who revoked a grant and when is read only while the grant is stored: an administ
 grant until the next run, which is long enough to see that a revocation took. A token whose grant is
 gone is a token this server does not know, which every surface refuses already, so keeping the row
 longer changes nothing a caller's tokens observe. A retention period would be a configuration key
-and a second rule for a record kept after it stopped mattering to anything it governs: an audit
-trail, which [security](security.md#what-this-document-does-not-settle) leaves to a feature of its
-own.
+and a second rule for a record kept after it stopped mattering to anything it governs: [the audit
+record](audit.md) keeps that, as a Logoff naming who revoked the grant, for a retention of its own.
 
 The code is the exception, and not for the record's sake: a grant a stored code names is kept so
 that a later replay of the code reaches it, and is collected once the code is.
@@ -1187,10 +1186,9 @@ startup records the key of the one created in its place.
 **Rationale:**
 
 A grant and a consent already keep who revoked them on their own row, and an administrator reads
-the invitation, not a trail of events. Until an audit trail exists,
-[security](security.md#what-this-document-does-not-settle) counts on the rows themselves to say who
-did what; once one does, it records each event as it happens, which a field on the row neither
-replaces nor is replaced by.
+the invitation, not a trail of events. [The audit record](audit.md) records each creation and
+revocation as it happens, which a field on the row neither replaces nor is replaced by: the record
+says what happened, and the row what the invitation is now.
 
 A page showing who created an invitation needs an answer for every invitation, and one a client
 revoked would show nobody if only an administrator were recorded. The client and the bootstrap key
@@ -1273,7 +1271,7 @@ else would give one moment two names.
 
 The first is not available: the state a flow travels under carries no identity, so whoever holds it
 could move a person's date. The second would stop the date meaning the person was here, and a record
-of attempts belongs to an audit log.
+of attempts belongs to [the audit record](audit.md).
 
 Between the last two, a person who re-authenticated to link a provider proved a credential and is
 not dormant, and limiting the date to authorizations would report that they are. What the wider rule
@@ -4287,6 +4285,237 @@ code was not kept: it would be a second name the panel ignores, and a reason to 
 step itself followed: its label was an English constant on the enum, a second copy of the name the
 session collection's capability document already reads from a bundle, so a step is published as its
 value and named there.
+
+---
+
+## The audit record
+
+### Is an event OCSF, or a catalogue of the server's own?
+
+**Decision:** An event is the OCSF 1.9.0 event it is, identified by its class and its activity, and
+the server keeps no event code of its own.
+
+**Options considered:**
+
+- **OCSF alone**, the classes as OCSF defines them with no profile applied.
+- **A catalogue of the server's own codes**, rendered to OCSF for a SIEM and to Shared Signals for a
+  client's risk platform.
+- **A JSON line per event, in a shape of the server's own**, written by a log sink — what was first
+  designed.
+
+**Rationale:**
+
+A SIEM reads OCSF without a parser written for this server, and an operator reads the same shape in
+every SIEM. A catalogue of the server's own would be two names for each event and a mapping kept
+between them, and the Shared Signals events a client is told of can be drawn from the OCSF event as
+well as from a code. A JSON line is a log line, delivered through a queue that drops under pressure,
+and a SIEM is reached through the collector every deployment exporting telemetry already names.
+
+No profile is applied: the classes as OCSF defines them carry what the server records, and an
+optional attribute filled broadly — `user.email_addr`, `user.full_name`, `updated_user` — is a
+decision about a person's data of its own, the last carrying the claim values an Update leaves out.
+
+### Can a deployment turn the record off?
+
+**Decision:** No. The record is always written, and no key turns it off, or turns off a category of
+its events.
+
+**Options considered:**
+
+- **Always written.**
+- **A key turning it off.**
+- **A key per category of events.**
+
+**Rationale:**
+
+A security record a configuration can silence is not one: whoever can change the file erases what
+they do next from the record. What a deployment chooses is how long the record keeps an event, and
+whether telemetry carries it to a SIEM.
+
+### Which refusals are recorded?
+
+**Decision:** A refused sign-in is recorded only against an account, each guess an event of its own,
+and a refusal that is a client's bug or an ordinary answer is not recorded at all.
+
+**Options considered:**
+
+- **Every refused sign-in, an unknown identifier included as typed.**
+- **Only refusals against an account.**
+- **Every refused request**, an exchange or a claim write included.
+
+**Rationale:**
+
+An identifier no account holds names nobody, and keeping it would break the security context's
+*nothing unidentified is kept* for what the sign-in metric already shows: how large a guessing run
+is. Against an account, the record is what says which accounts were tried, from where and how often.
+
+An exchange refused, a claim write refused or a sign-up whose identifier is taken is a client's bug
+or an answer to an ordinary request, not a guess, and recording it would bury the guesses. An
+account that is not enabled is refused without its password being checked, since it is refused
+either way and the record says why.
+
+### Is a provider's error a refused sign-in?
+
+**Decision:** No. Only a provider identity resolving to another account, or to none, is a failed
+Logon; whatever the provider answers, and a provider that cannot answer, records nothing.
+
+**Options considered:**
+
+- **A failed Logon for every re-authentication through a provider that does not prove the account.**
+- **A failed Logon only for an identity that is not the account's.**
+
+**Rationale:**
+
+An `error` a provider redirects back with is the person declining at the provider, which is leaving,
+or this server's request or the provider's outage, and none of them says anything of the account's
+credentials. Recorded, a provider's outage would read in a SIEM as a run against every account that
+re-authenticated meanwhile. An identity that is not the account's is somebody proving an identity
+that does not belong to it.
+
+### Which changes are recorded?
+
+**Decision:** The events the audit record's table lists. Refreshes, reads, an authorization code
+exchanged and a `client_credentials` token issued are not recorded, and a change somebody starts is
+recorded when the person completes it.
+
+**Options considered:**
+
+- **Only the events first proposed** — sign-ins, revocations and second factors.
+- **The events listed.**
+- **Every token issued and refreshed beside them.**
+
+**Rationale:**
+
+Every event listed is one an operator may need to answer for. A refresh says nothing new about the
+account, at the volume that would bury the rest; OCSF defines its ticket activities for Kerberos,
+and a code exchange adds nothing to its sign-in's Logon and grant. An enrolment an administrator
+starts or a link a client starts has not happened until the person finishes it, and it is the
+person's act when they do.
+
+### Is an event published after the commit, or written in its transaction?
+
+**Decision:** An event is written in the transaction of the change it records, and leaves through
+the delivery that carries a mail and a logout token.
+
+**Options considered:**
+
+- **Published after the commit, from buffers held in memory** — what was first designed.
+- **Written in the transaction, as an item of the delivery.**
+- **Read from the table by a cursor of its own and exported from there.**
+
+**Rationale:**
+
+A buffer in memory loses what it holds when the process is killed, and an event published after its
+commit is lost with a process that dies before publishing it; no other server surveyed documents
+what becomes of an event whose request is cancelled. Written in the transaction, a change that rolls
+back takes its event with it and one that commits keeps it. What it costs is an insert per event on
+the change's connection, and a revocation reaching many grants holds its transaction the longer for
+its Logoffs, as it already does for its logout tokens.
+
+A cursor of its own would rebuild what delivery already does: the retries, the expiry and the
+sharing between instances. Every remote sink the surveyed servers feed — Auth0's log streams,
+ZITADEL's and Authentik's webhooks — is fed from a durable record rather than from memory.
+
+### Does the record point at the security context's places, or copy them?
+
+**Decision:** It keeps its own copy of where each request came from.
+
+**Options considered:**
+
+- **A reference to the place the security context keeps** — what the security context first planned.
+- **A copy on each event.**
+
+**Rationale:**
+
+The security context's places are merged per person and expire on their own retention, so a
+reference would lead nowhere once a place had not been seen for a while, and would read the place as
+it is now rather than as the request carried it. The record has to stand on its own until
+`audit.retention` deletes it.
+
+### How does an event say which request it came from?
+
+**Decision:** By the trace and the span of the request, kept beside the event and exported on its
+log record, read off the request the change runs under.
+
+**Options considered:**
+
+- **A request id and a flow session id on every event.**
+- **The trace and the span, handed down from the route as parameters.**
+- **The trace and the span, read off the request the change runs under**, with where it came from.
+
+**Rationale:**
+
+The trace and the span lead to the application's log lines for the request by OpenTelemetry's own
+means, which a request id and a session id of the server's would only reproduce. A recorded change
+passes through managers that have no other use for the request, and a parameter on each would say
+nothing of the change; read where the event is written, a manager stays callable without a request
+and records an event without them outside one.
+
+### Is an event exported on its own, or with every event a poll took?
+
+**Decision:** On its own: each attempt exports one event as one log record.
+
+**Options considered:**
+
+- **One export per poll, carrying every event it took.**
+- **One export per event.**
+
+**Rationale:**
+
+A poll takes at most `advanced.queue.batch-size` items whatever the exports carry, so grouping them
+sends no more records a second. One record the collector refuses would fail every record exported
+beside it, and an export that fails leaves one item alone to be retried.
+
+### Is the record exported through the SDK's log pipeline?
+
+**Decision:** No. It is sent by an OTLP exporter of its own, copied from the one the SDK builds for
+its logs, and reports to the collector's condition as a signal of its own.
+
+**Options considered:**
+
+- **Through the SDK's log pipeline**, beside the operational logs.
+- **An exporter of its own, copied from the SDK's.**
+- **An exporter of its own, under keys of its own.**
+
+**Rationale:**
+
+The SDK's pipeline drops a record under pressure, which the record cannot afford. Copied from the
+SDK's exporter, the record reaches the collector the deployment names with the settings it already
+wrote, and a deployment writes no key for it. The collector's answers are the SDK's to read: a
+permanent refusal is retried until the item expires, and a partial success rejecting the record is
+lost to the SIEM, rather than this server reading OTLP's answers itself.
+
+### What becomes of an event queued when the export is turned off?
+
+**Decision:** It waits, and is sent once the export is on again, or given up at its expiry. An event
+written while the export is off is never sent.
+
+**Options considered:**
+
+- **Give up what waits when the export is turned off.**
+- **Keep it, as delivery keeps the items of a destination that stops delivering.**
+
+**Rationale:**
+
+The copy in the SIEM is what has to be complete, and an export turned off for a moment would lose
+what was waiting. What was written while it was off never entered the queue: the SIEM receives what
+happened from the moment the export is on.
+
+### Is an account's record pseudonymized when it is deleted?
+
+**Decision:** Not by this record. The server deletes no account, and the rule is left to the change
+that builds deletion.
+
+**Options considered:**
+
+- **Pseudonymize an account's events now**, ahead of a deletion.
+- **Leave it to deletion.**
+
+**Rationale:**
+
+Nothing deletes an account, so nothing could trigger the rule. The change that builds deletion keeps
+the account's events, records the deletion, and stops the events naming the account, so that nobody
+erases their own tracks by deleting their account.
 
 ---
 

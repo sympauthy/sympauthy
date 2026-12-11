@@ -1,6 +1,7 @@
 package com.sympauthy.business.claim
 
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audit.AuditCause
 import com.sympauthy.business.authorization.RequestedClaims
 import com.sympauthy.business.client.Client
 import com.sympauthy.business.flow.CompletedInteractiveFlowSession
@@ -50,6 +51,7 @@ class ConsentAwareCollectedClaimManagerTest {
     private val storefront = Audience(id = "storefront", tokenAudience = "storefront")
     private val client = clientOf(audience)
     private val storefrontClient = clientOf(storefront)
+    private val cause = AuditCause.Client("web")
 
     private fun clientOf(audience: Audience) = Client(
         id = "client-of-${audience.id}",
@@ -752,7 +754,8 @@ class ConsentAwareCollectedClaimManagerTest {
             every { claim } returns claim2
         }
 
-        val user = mockk<User>()
+        val userId = UUID.randomUUID()
+        val user = mockk<User> { every { id } returns userId }
         val consentedScopes = listOf(scope1)
 
         val collectedClaim1 = mockk<CollectedClaim>()
@@ -760,7 +763,9 @@ class ConsentAwareCollectedClaimManagerTest {
         every {
             consentAwareClaimManager.listClaimsCollectedInFlowWithScopes(client, consentedScopes)
         } returns listOf(claim1)
-        coEvery { collectedClaimManager.applyUpdates(user, listOf(update1)) } returns listOf(collectedClaim1)
+        coEvery {
+            collectedClaimManager.applyUpdates(user, listOf(update1), AuditCause.Person(userId))
+        } returns listOf(collectedClaim1)
 
         val result = manager.updateInFlow(user, client, listOf(update1, update2), consentedScopes)
 
@@ -790,9 +795,11 @@ class ConsentAwareCollectedClaimManagerTest {
         }
 
         every { claimManager.listIdentifierClaims() } returns emptyList()
-        coEvery { collectedClaimManager.applyUpdates(user, listOf(update1)) } returns listOf(collectedClaim1)
+        coEvery { collectedClaimManager.applyUpdates(user, listOf(update1), cause) } returns listOf(collectedClaim1)
 
-        val result = manager.updateByClient(user, audience, listOf(update1, update2), doors(consentedScopes))
+        val result = manager.updateByClient(
+            user, audience, listOf(update1, update2), doors(consentedScopes), cause
+        )
 
         assertEquals(1, result.count())
         assertSame(collectedClaim1, result[0])
@@ -811,9 +818,9 @@ class ConsentAwareCollectedClaimManagerTest {
         // applyUpdates is stubbed for the empty list alone: reaching the assertion is proof the refused
         // update never travelled to the write.
         every { claimManager.listIdentifierClaims() } returns emptyList()
-        coEvery { collectedClaimManager.applyUpdates(user, emptyList()) } returns emptyList()
+        coEvery { collectedClaimManager.applyUpdates(user, emptyList(), cause) } returns emptyList()
 
-        val result = manager.updateByClient(user, storefront, listOf(update), doors(listOf(scope)))
+        val result = manager.updateByClient(user, storefront, listOf(update), doors(listOf(scope)), cause)
 
         assertTrue(result.isEmpty())
     }
@@ -831,9 +838,9 @@ class ConsentAwareCollectedClaimManagerTest {
         every { claimManager.listIdentifierClaims() } returns listOf(emailClaim)
         // applyUpdates is stubbed for the empty list alone: reaching the assertion is proof the refused
         // update never travelled to the write.
-        coEvery { collectedClaimManager.applyUpdates(user, emptyList()) } returns emptyList()
+        coEvery { collectedClaimManager.applyUpdates(user, emptyList(), cause) } returns emptyList()
 
-        val result = manager.updateByClient(user, audience, listOf(update), doors(listOf(scope)))
+        val result = manager.updateByClient(user, audience, listOf(update), doors(listOf(scope)), cause)
 
         assertTrue(result.isEmpty())
     }
@@ -857,10 +864,10 @@ class ConsentAwareCollectedClaimManagerTest {
 
         every { claimManager.listIdentifierClaims() } returns emptyList()
         coEvery {
-            collectedClaimManager.applyUpdates(user, listOf(update))
+            collectedClaimManager.applyUpdates(user, listOf(update), cause)
         } returns listOf(collectedShared, collectedBilling)
 
-        val result = manager.updateByClient(user, storefront, listOf(update), doors(listOf(scope)))
+        val result = manager.updateByClient(user, storefront, listOf(update), doors(listOf(scope)), cause)
 
         assertEquals(1, result.count())
         assertSame(collectedShared, result[0])
@@ -896,11 +903,11 @@ class ConsentAwareCollectedClaimManagerTest {
 
         every { claimManager.listIdentifierClaims() } returns emptyList()
         coEvery {
-            collectedClaimManager.applyUpdates(user, listOf(writableUpdate))
+            collectedClaimManager.applyUpdates(user, listOf(writableUpdate), cause)
         } returns listOf(collectedWritable)
 
         val result = manager.updateByPerson(
-            user, audience.id, listOf(writableUpdate, collectedOnlyUpdate), doors(listOf(scope))
+            user, audience.id, listOf(writableUpdate, collectedOnlyUpdate), doors(listOf(scope)), cause
         )
 
         assertEquals(listOf(collectedWritable), result)
@@ -919,9 +926,9 @@ class ConsentAwareCollectedClaimManagerTest {
         every { claimManager.listIdentifierClaims() } returns listOf(emailClaim)
         // applyUpdates is stubbed for the empty list alone: reaching the assertion is proof the refused
         // update never travelled to the write.
-        coEvery { collectedClaimManager.applyUpdates(user, emptyList()) } returns emptyList()
+        coEvery { collectedClaimManager.applyUpdates(user, emptyList(), cause) } returns emptyList()
 
-        val result = manager.updateByPerson(user, audience.id, listOf(update), doors(listOf(scope)))
+        val result = manager.updateByPerson(user, audience.id, listOf(update), doors(listOf(scope)), cause)
 
         assertTrue(result.isEmpty())
     }
@@ -940,9 +947,9 @@ class ConsentAwareCollectedClaimManagerTest {
         }
 
         every { claimManager.listIdentifierClaims() } returns emptyList()
-        coEvery { collectedClaimManager.applyUpdates(user, listOf(update)) } returns listOf(collected)
+        coEvery { collectedClaimManager.applyUpdates(user, listOf(update), cause) } returns listOf(collected)
 
-        val result = manager.updateByPerson(user, audience.id, listOf(update), doors(listOf(scope)))
+        val result = manager.updateByPerson(user, audience.id, listOf(update), doors(listOf(scope)), cause)
 
         assertEquals(listOf(collected), result)
     }

@@ -1,6 +1,7 @@
 package com.sympauthy.business.claim
 
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audit.AuditCause
 import com.sympauthy.business.authorization.RequestedClaims
 import com.sympauthy.business.client.Client
 import com.sympauthy.business.flow.CancelledInteractiveFlowSession
@@ -229,11 +230,12 @@ class ConsentAwareCollectedClaimManager(
             consentedScopes = consentedScopes
         )
         val applicableUpdates = updates.filter { it.claim in collectableClaims }
-        return collectedClaimManager.applyUpdates(user, applicableUpdates)
+        return collectedClaimManager.applyUpdates(user, applicableUpdates, AuditCause.Person(user.id))
     }
 
     /**
-     * Update the claims collected for the [user] on behalf of a client of the [audience].
+     * Update the claims collected for the [user] on behalf of a client of the [audience], recorded as made by
+     * [cause].
      *
      * Only claims of that audience and writable by a client through [doors] are applied. Updates
      * targeting any other claim are silently ignored.
@@ -251,18 +253,20 @@ class ConsentAwareCollectedClaimManager(
         user: User,
         audience: Audience,
         updates: List<CollectedClaimUpdate>,
-        doors: ClaimAclTokenDoors
+        doors: ClaimAclTokenDoors,
+        cause: AuditCause
     ): List<CollectedClaim> = applyUpdatesThroughDoors(
         user = user,
         audienceId = audience.id,
         updates = updates,
+        cause = cause,
         canBeWritten = doors::canBeWrittenByClient,
         canBeRead = doors::canBeReadByClient
     )
 
     /**
      * Update the claims collected for the [user] through their own access token, issued for the audience
-     * [audienceId].
+     * [audienceId], recorded as made by [cause].
      *
      * Only claims of that audience and writable by the person through [doors] are applied. Updates
      * targeting any other claim are silently ignored.
@@ -279,24 +283,27 @@ class ConsentAwareCollectedClaimManager(
         user: User,
         audienceId: String,
         updates: List<CollectedClaimUpdate>,
-        doors: ClaimAclTokenDoors
+        doors: ClaimAclTokenDoors,
+        cause: AuditCause
     ): List<CollectedClaim> = applyUpdatesThroughDoors(
         user = user,
         audienceId = audienceId,
         updates = updates,
+        cause = cause,
         canBeWritten = doors::canBeWrittenByPerson,
         canBeRead = doors::canBeReadByPerson
     )
 
     /**
      * Apply the [updates] that are not of an identifier claim, are of the audience [audienceId], and that
-     * [canBeWritten] lets through, then answer the [user]'s claims of that audience that [canBeRead] lets
-     * through.
+     * [canBeWritten] lets through, recorded as made by [cause], then answer the [user]'s claims of that audience
+     * that [canBeRead] lets through.
      */
     private suspend fun applyUpdatesThroughDoors(
         user: User,
         audienceId: String,
         updates: List<CollectedClaimUpdate>,
+        cause: AuditCause,
         canBeWritten: (EnabledClaim) -> Boolean,
         canBeRead: (EnabledClaim) -> Boolean
     ): List<CollectedClaim> {
@@ -306,7 +313,7 @@ class ConsentAwareCollectedClaimManager(
                 it.claim.belongsToAudience(audienceId) &&
                 canBeWritten(it.claim)
         }
-        val collectedClaims = collectedClaimManager.applyUpdates(user, applicableUpdates)
+        val collectedClaims = collectedClaimManager.applyUpdates(user, applicableUpdates, cause)
         return collectedClaims.filter {
             it.claim.belongsToAudience(audienceId) && canBeRead(it.claim)
         }

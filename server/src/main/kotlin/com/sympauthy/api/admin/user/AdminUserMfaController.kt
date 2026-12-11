@@ -23,6 +23,7 @@ import com.sympauthy.api.admin.AdminCollectionCapabilitiesResourceMapper
 import com.sympauthy.api.collectionCriteriaOf
 import com.sympauthy.api.exception.httpExceptionOf
 import com.sympauthy.api.orNotFound
+import com.sympauthy.business.audit.AuditCause
 import com.sympauthy.business.client.ClientManager
 import com.sympauthy.business.client.ClientRedirectUriManager
 import com.sympauthy.business.collection.MfaEnrollmentCollectionManager
@@ -40,11 +41,13 @@ import com.sympauthy.platform.orDefault
 import com.sympauthy.platform.telemetry.ObservedRequestFilter.Companion.OBSERVED_REQUEST
 import com.sympauthy.security.SecurityRule.ADMIN_USERS_READ
 import com.sympauthy.security.SecurityRule.ADMIN_USERS_WRITE
+import com.sympauthy.security.userId
 import io.micronaut.http.HttpRequest
 import io.micronaut.http.HttpStatus
 import io.micronaut.http.HttpStatus.NOT_FOUND
 import io.micronaut.http.annotation.*
 import io.micronaut.security.annotation.Secured
+import io.micronaut.security.authentication.Authentication
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.enums.Explode
@@ -188,14 +191,15 @@ class AdminUserMfaController(
     @Status(HttpStatus.NO_CONTENT)
     suspend fun revokeMfaMethod(
         @PathVariable @Parameter(description = "Identifier of the user.") userId: UUID,
-        @PathVariable @Parameter(description = "Identifier of the MFA method to revoke.") mfaId: UUID
+        @PathVariable @Parameter(description = "Identifier of the MFA method to revoke.") mfaId: UUID,
+        authentication: Authentication
     ) {
         userManager.findByIdOrNull(userId).orNotFound()
         val enrollment = totpManager.findConfirmedEnrollmentOrNull(mfaId).orNotFound()
         if (enrollment.userId != userId) {
             throw httpExceptionOf(NOT_FOUND, "not_found", "description.not_found")
         }
-        totpManager.deleteEnrollment(enrollment)
+        totpManager.deleteEnrollment(enrollment, AuditCause.Administrator(authentication.userId))
     }
 
     @Operation(

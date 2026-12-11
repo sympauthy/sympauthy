@@ -22,6 +22,7 @@ import com.sympauthy.api.admin.AdminCollectionCapabilitiesResource
 import com.sympauthy.api.admin.AdminCollectionCapabilitiesResourceMapper
 import com.sympauthy.api.collectionCriteriaOf
 import com.sympauthy.api.orNotFound
+import com.sympauthy.business.audit.AuditCause
 import com.sympauthy.business.client.ClientManager
 import com.sympauthy.business.client.ClientRedirectUriManager
 import com.sympauthy.business.collection.UserProviderCollectionManager
@@ -37,10 +38,12 @@ import com.sympauthy.platform.orDefault
 import com.sympauthy.platform.telemetry.ObservedRequestFilter.Companion.OBSERVED_REQUEST
 import com.sympauthy.security.SecurityRule.ADMIN_USERS_READ
 import com.sympauthy.security.SecurityRule.ADMIN_USERS_WRITE
+import com.sympauthy.security.userId
 import io.micronaut.http.HttpRequest
 import io.micronaut.http.HttpStatus
 import io.micronaut.http.annotation.*
 import io.micronaut.security.annotation.Secured
+import io.micronaut.security.authentication.Authentication
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.enums.Explode
@@ -181,11 +184,12 @@ class AdminUserProviderController(
     @Status(HttpStatus.NO_CONTENT)
     suspend fun unlinkProvider(
         @PathVariable @Parameter(description = "Identifier of the user.") userId: UUID,
-        @PathVariable @Parameter(description = "Identifier of the provider to unlink.") providerId: String
+        @PathVariable @Parameter(description = "Identifier of the provider to unlink.") providerId: String,
+        authentication: Authentication
     ) {
         userManager.findByIdOrNull(userId).orNotFound()
         val link = providerClaimsManager.findByUserIdAndProviderIdOrNull(userId, providerId).orNotFound()
-        providerClaimsManager.deleteProviderLink(link)
+        providerClaimsManager.deleteProviderLink(link, AuditCause.Administrator(authentication.userId))
     }
 
     @Operation(

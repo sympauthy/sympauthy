@@ -7,6 +7,7 @@ import com.sympauthy.api.collectionRequest
 import com.sympauthy.api.defaultPaginationUtil
 import com.sympauthy.api.exception.LocalizedHttpException
 import com.sympauthy.api.noCapabilities
+import com.sympauthy.business.audit.AuditCause
 import com.sympauthy.business.client.Client
 import com.sympauthy.business.client.ClientManager
 import com.sympauthy.business.client.ClientRedirectUriManager
@@ -26,8 +27,10 @@ import com.sympauthy.business.provider.ProviderManager
 import com.sympauthy.business.provider.ProviderUserInfo
 import com.sympauthy.business.provider.RawProviderClaims
 import com.sympauthy.business.securitycontext.edge.observedRequestOf
+import com.sympauthy.business.token.AuthenticationToken
 import com.sympauthy.business.user.User
 import com.sympauthy.business.user.UserManager
+import com.sympauthy.security.UserAuthentication
 import io.micronaut.http.HttpStatus
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -97,10 +100,17 @@ class AdminUserProviderControllerTest {
 
     private val observed = observedRequestOf()
     private val userId: UUID = UUID.randomUUID()
+    private val adminId: UUID = UUID.randomUUID()
     private val user = mockk<User>()
     private val linkedAt: LocalDateTime = LocalDateTime.of(2026, 1, 15, 14, 30, 0)
 
     private val lastFetchedAt: LocalDateTime = LocalDateTime.of(2026, 3, 2, 9, 0, 0)
+
+    private fun authenticationOf(userId: UUID): UserAuthentication = mockk {
+        every { authenticationToken } returns mockk<AuthenticationToken> {
+            every { grant } returns mockk { every { this@mockk.userId } returns userId }
+        }
+    }
 
     private fun mockProviderUserInfo(
         providerId: String = "discord",
@@ -170,11 +180,13 @@ class AdminUserProviderControllerTest {
         val providerInfo = mockProviderUserInfo()
         coEvery { userManager.findByIdOrNull(userId) } returns user
         coEvery { providerClaimsManager.findByUserIdAndProviderIdOrNull(userId, "discord") } returns providerInfo
-        coEvery { providerClaimsManager.deleteProviderLink(providerInfo) } returns 1
+        coEvery {
+            providerClaimsManager.deleteProviderLink(providerInfo, AuditCause.Administrator(adminId))
+        } returns 1
 
-        controller.unlinkProvider(userId, "discord")
+        controller.unlinkProvider(userId, "discord", authenticationOf(adminId))
 
-        coVerify { providerClaimsManager.deleteProviderLink(providerInfo) }
+        coVerify { providerClaimsManager.deleteProviderLink(providerInfo, AuditCause.Administrator(adminId)) }
     }
 
     @Test
@@ -182,7 +194,7 @@ class AdminUserProviderControllerTest {
         coEvery { userManager.findByIdOrNull(userId) } returns null
 
         val exception = assertThrows<LocalizedHttpException> {
-            controller.unlinkProvider(userId, "discord")
+            controller.unlinkProvider(userId, "discord", mockk<UserAuthentication>())
         }
 
         assertEquals(HttpStatus.NOT_FOUND, exception.status)
@@ -194,7 +206,7 @@ class AdminUserProviderControllerTest {
         coEvery { providerClaimsManager.findByUserIdAndProviderIdOrNull(userId, "discord") } returns null
 
         val exception = assertThrows<LocalizedHttpException> {
-            controller.unlinkProvider(userId, "discord")
+            controller.unlinkProvider(userId, "discord", mockk<UserAuthentication>())
         }
 
         assertEquals(HttpStatus.NOT_FOUND, exception.status)

@@ -1,5 +1,6 @@
 package com.sympauthy.business.flow.step.passwordresetchoice
 
+import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.claim.CollectedClaimManager
 import com.sympauthy.business.flow.DebugInformation
 import com.sympauthy.business.flow.FailedInteractiveFlowSession
@@ -60,6 +61,9 @@ class PasswordResetChoiceInteractiveFlowStepHandlerTest {
 
     @MockK
     lateinit var messageSender: PasswordResetMessageSender
+
+    @MockK(relaxed = true)
+    lateinit var auditManager: AuditManager
 
     @InjectMockKs
     lateinit var handler: PasswordResetChoiceInteractiveFlowStepHandler

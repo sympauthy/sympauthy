@@ -1,11 +1,15 @@
 package com.sympauthy.business.user
 
+import com.sympauthy.business.audit.AuditCause
+import com.sympauthy.business.audit.AuditManager
+import com.sympauthy.business.audit.AuditUserChanges
 import com.sympauthy.business.claim.ClaimDataType
 import com.sympauthy.business.claim.ClaimManager
 import com.sympauthy.business.claim.ClaimValueMapper
 import com.sympauthy.business.claim.EnabledClaim
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
+import com.sympauthy.business.provider.ProviderUserInfoMapper
 import com.sympauthy.data.claim.CollectedClaimEntity
 import com.sympauthy.data.claim.CollectedClaimRepository
 import com.sympauthy.data.lock.ObjectLockRepository
@@ -77,6 +81,9 @@ class ProvisionalAccountManagerTest {
     @MockK
     lateinit var claimValueMapper: ClaimValueMapper
 
+    @MockK(relaxed = true)
+    lateinit var auditManager: AuditManager
+
     lateinit var manager: ProvisionalAccountManager
 
     private val sessionId = UUID.randomUUID()
@@ -104,6 +111,8 @@ class ProvisionalAccountManagerTest {
             providerUserInfoRepository = providerUserInfoRepository,
             validationCodeRepository = validationCodeRepository,
             totpEnrollmentRepository = totpEnrollmentRepository,
+            providerUserInfoMapper = ProviderUserInfoMapper(),
+            auditManager = auditManager,
             jobMetrics = JobMetrics(OpenTelemetry.noop())
         )
     }
@@ -118,6 +127,7 @@ class ProvisionalAccountManagerTest {
         coEvery { providerUserInfoRepository.clearSessionId(userId, sessionId) } returns 0
         coEvery { totpEnrollmentRepository.clearSessionId(userId, sessionId) } returns 0
         coEvery { userRepository.clearSessionId(userId, sessionId) } returns 1
+        nothingGivenAtSignUp()
 
         manager.promote(session)
 
@@ -217,10 +227,84 @@ class ProvisionalAccountManagerTest {
         coEvery { providerUserInfoRepository.clearSessionId(userId, sessionId) } returns 1
         coEvery { totpEnrollmentRepository.clearSessionId(userId, sessionId) } returns 0
         coEvery { userRepository.clearSessionId(userId, sessionId) } returns 1
+        nothingGivenAtSignUp()
 
         manager.promote(session)
 
         coVerify { userRepository.clearSessionId(userId, sessionId) }
+    }
+
+    @Test
+    fun `promote - Record the account created, what its person gave it and the second factor it enrolled`() =
+        runTest {
+            provisionalUser()
+            noIdentifierClaim()
+            coEvery { providerUserInfoRepository.findByUserId(userId) } returns listOf(
+                link("discord", "subject-1").copy(email = "ada@discord.example.com")
+            )
+            coEvery {
+                providerUserInfoRepository.findByProviderIdAndSubjectAndSessionIdIsNull("discord", "subject-1")
+            } returns null
+            coEvery { passwordRepository.clearSessionId(userId, sessionId) } returns 0
+            coEvery { collectedClaimRepository.clearSessionId(userId, sessionId) } returns 3
+            coEvery { providerUserInfoRepository.clearSessionId(userId, sessionId) } returns 1
+            coEvery { totpEnrollmentRepository.clearSessionId(userId, sessionId) } returns 1
+            coEvery { userRepository.clearSessionId(userId, sessionId) } returns 1
+            coEvery { collectedClaimRepository.findByUserId(userId) } returns listOf(
+                claimEntity("email", "ada@discord.example.com"),
+                claimEntity("nickname", "ada", verified = true),
+                claimEntity("website", "https://ada.example.com")
+            )
+            coEvery { totpEnrollmentRepository.findByUserIdAndConfirmedDateIsNotNull(userId) } returns listOf(mockk())
+
+            manager.promote(session)
+
+            coVerifyOrder {
+                userRepository.clearSessionId(userId, sessionId)
+                auditManager.recordUserCreated(userId)
+                auditManager.recordUserUpdated(
+                    userId,
+                    AuditUserChanges(
+                        claimsChanged = listOf("nickname", "website"),
+                        claimsValidated = listOf("nickname"),
+                        providerLinked = "discord"
+                    ),
+                    AuditCause.Person(userId)
+                )
+                auditManager.recordMfaFactorEnabled(userId)
+            }
+        }
+
+    @Test
+    fun `promote - Record no second factor for an account that enrolled none`() = runTest {
+        provisionalUser()
+        noIdentifierClaim()
+        coEvery { providerUserInfoRepository.findByUserId(userId) } returns emptyList()
+        coEvery { passwordRepository.clearSessionId(userId, sessionId) } returns 1
+        coEvery { collectedClaimRepository.clearSessionId(userId, sessionId) } returns 0
+        coEvery { providerUserInfoRepository.clearSessionId(userId, sessionId) } returns 0
+        coEvery { totpEnrollmentRepository.clearSessionId(userId, sessionId) } returns 0
+        coEvery { userRepository.clearSessionId(userId, sessionId) } returns 1
+        nothingGivenAtSignUp()
+
+        manager.promote(session)
+
+        coVerify { auditManager.recordUserCreated(userId) }
+        coVerify(exactly = 0) { auditManager.recordMfaFactorEnabled(any()) }
+    }
+
+    @Test
+    fun `promote - Record nothing for a promotion refused`() = runTest {
+        provisionalUser()
+        noIdentifierClaim()
+        coEvery { providerUserInfoRepository.findByUserId(userId) } returns listOf(link("discord", "subject-1"))
+        coEvery {
+            providerUserInfoRepository.findByProviderIdAndSubjectAndSessionIdIsNull("discord", "subject-1")
+        } returns link("discord", "subject-1")
+
+        assertThrows<BusinessException> { manager.promote(session) }
+
+        coVerify(exactly = 0) { auditManager.recordUserCreated(any()) }
     }
 
     @Test
@@ -304,6 +388,12 @@ class ProvisionalAccountManagerTest {
         )
     }
 
+    /** The sign-up gave the account no claim and enrolled no second factor. */
+    private fun nothingGivenAtSignUp() {
+        coEvery { collectedClaimRepository.findByUserId(userId) } returns emptyList()
+        coEvery { totpEnrollmentRepository.findByUserIdAndConfirmedDateIsNotNull(userId) } returns emptyList()
+    }
+
     private fun noIdentifierClaim() {
         every { claimManager.listIdentifierClaims() } returns emptyList()
         coEvery { userManager.findTakenIdentifierOrNull(userId, emptyList(), emptyMap()) } returns null
@@ -328,6 +418,7 @@ class ProvisionalAccountManagerTest {
         coEvery { providerUserInfoRepository.clearSessionId(userId, sessionId) } returns 0
         coEvery { totpEnrollmentRepository.clearSessionId(userId, sessionId) } returns 0
         coEvery { userRepository.clearSessionId(userId, sessionId) } returns 1
+        nothingGivenAtSignUp()
 
         manager.promote(session)
 
@@ -350,6 +441,7 @@ class ProvisionalAccountManagerTest {
         coEvery { providerUserInfoRepository.clearSessionId(userId, sessionId) } returns 0
         coEvery { totpEnrollmentRepository.clearSessionId(userId, sessionId) } returns 0
         coEvery { userRepository.clearSessionId(userId, sessionId) } returns 1
+        nothingGivenAtSignUp()
 
         manager.promote(session)
 
@@ -371,12 +463,12 @@ class ProvisionalAccountManagerTest {
         every { claimValueMapper.toFoldedValueOfStored(value, ClaimDataType.STRING) } returns value
     }
 
-    private fun claimEntity(claim: String, value: String) = CollectedClaimEntity(
+    private fun claimEntity(claim: String, value: String, verified: Boolean? = null) = CollectedClaimEntity(
         userId = userId,
         claim = claim,
         value = value,
         foldedEqualityHash = value.hashCode().toLong(),
-        verified = null,
+        verified = verified,
         collectionDate = LocalDateTime.now(),
         verificationDate = null,
         sessionId = sessionId

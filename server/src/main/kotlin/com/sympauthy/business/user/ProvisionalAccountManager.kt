@@ -1,11 +1,16 @@
 package com.sympauthy.business.user
 
+import com.sympauthy.business.audit.AuditCause
+import com.sympauthy.business.audit.AuditManager
+import com.sympauthy.business.audit.AuditUserChanges
 import com.sympauthy.business.claim.Claim
 import com.sympauthy.business.claim.ClaimManager
 import com.sympauthy.business.claim.ClaimValueMapper
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
+import com.sympauthy.business.provider.ProviderUserInfoMapper
+import com.sympauthy.business.provider.RawProviderClaims
 import com.sympauthy.data.claim.CollectedClaimRepository
 import com.sympauthy.data.mfa.TotpEnrollmentRepository
 import com.sympauthy.data.password.PasswordRepository
@@ -49,6 +54,8 @@ open class ProvisionalAccountManager(
     @Inject private val providerUserInfoRepository: ProviderUserInfoRepository,
     @Inject private val totpEnrollmentRepository: TotpEnrollmentRepository,
     @Inject private val validationCodeRepository: ValidationCodeRepository,
+    @Inject private val providerUserInfoMapper: ProviderUserInfoMapper,
+    @Inject private val auditManager: AuditManager,
     @Inject private val jobMetrics: JobMetrics
 ) {
 
@@ -74,7 +81,9 @@ open class ProvisionalAccountManager(
      * The account's own [LockKey.User] is named beside them whenever there are any, and an account holding no
      * identity takes nothing; `docs/design/provisional-user.md` is why.
      *
-     * The whole of it — the checks and the five writes — belongs to the caller's transaction, so an account
+     * The account is recorded as created, with what its sign-up gave it, under the same locks.
+     *
+     * The whole of it — the checks, the five writes and the events — belongs to the caller's transaction, so an account
      * either becomes real in full or stays provisional and is collected, and the locks are held until that
      * transaction ends. What the caller does under them stays database work for that reason. See
      * [com.sympauthy.business.flow.InteractiveFlowEngine].
@@ -87,8 +96,8 @@ open class ProvisionalAccountManager(
 
         val claimIds = claimManager.listIdentifierClaims().map(Claim::id)
         val identifierValues = identifierValuesOf(userId, claimIds)
-        val links = providerUserInfoRepository.findByUserId(userId)
-            .map { ProvisionalLink(providerId = it.id.providerId, subject = it.subject) }
+        val providerUserInfos = providerUserInfoRepository.findByUserId(userId)
+        val links = providerUserInfos.map { ProvisionalLink(providerId = it.id.providerId, subject = it.subject) }
 
         lockManager.withLock(keysOver(userId, identifierValues.values.toList(), links)) {
             checkIdentifierClaimsStillFree(userId, claimIds, identifierValues)
@@ -102,6 +111,42 @@ open class ProvisionalAccountManager(
             providerUserInfoRepository.clearSessionId(userId, sessionId)
             totpEnrollmentRepository.clearSessionId(userId, sessionId)
             userRepository.clearSessionId(userId, sessionId)
+            recordSignUp(
+                userId = userId,
+                providerClaims = providerUserInfos.map(providerUserInfoMapper::toRawProviderUserInfo),
+                linkedProviderId = links.firstOrNull()?.providerId
+            )
+        }
+    }
+
+    /**
+     * Record the account [userId] a sign-up created, as `docs/design/audit.md` has a sign-up recorded once it
+     * completes: a Create, one Update naming the claims the person gave it, those a validation code proved and the
+     * provider it linked, and an Enable MFA Factors where it enrolled a second factor.
+     *
+     * A claim one of [providerClaims] answers is the provider's data, as at every later sign-in, and is not named.
+     * [linkedProviderId] is the provider the sign-up linked, null where it linked none.
+     */
+    private suspend fun recordSignUp(
+        userId: UUID,
+        providerClaims: List<RawProviderClaims>,
+        linkedProviderId: String?
+    ) {
+        val givenClaims = collectedClaimRepository.findByUserId(userId)
+            .filter { row -> row.value != null && providerClaims.all { it.getClaimValueOrNull(row.claim) == null } }
+        auditManager.recordUserCreated(userId)
+        auditManager.recordUserUpdated(
+            userId = userId,
+            changes = AuditUserChanges(
+                claimsChanged = givenClaims.map { it.claim }.distinct().sorted(),
+                claimsValidated = givenClaims.filter { it.verified == true }.map { it.claim }.distinct().sorted(),
+                providerLinked = linkedProviderId,
+                providerUnlinked = null
+            ),
+            cause = AuditCause.Person(userId)
+        )
+        if (totpEnrollmentRepository.findByUserIdAndConfirmedDateIsNotNull(userId).isNotEmpty()) {
+            auditManager.recordMfaFactorEnabled(userId)
         }
     }
 

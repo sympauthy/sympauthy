@@ -1,6 +1,7 @@
 package com.sympauthy.business.flow.step.reauthentication
 
 import com.sympauthy.business.exception.BusinessException
+import com.sympauthy.business.flow.InteractiveFlowSignInRecorder
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.VerifiedCredential
 import com.sympauthy.business.provider.EnabledProvider
@@ -34,6 +35,9 @@ class ReauthenticationCredentialApplierTest {
 
     @MockK
     lateinit var providerClaimsManager: ProviderClaimsManager
+
+    @MockK(relaxed = true)
+    lateinit var signInRecorder: InteractiveFlowSignInRecorder
 
     @InjectMockKs
     lateinit var applier: ReauthenticationCredentialApplier

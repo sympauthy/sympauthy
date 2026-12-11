@@ -1,6 +1,7 @@
 package com.sympauthy.business.grant
 
 import com.sympauthy.api.exception.OAuth2Exception
+import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.authorization.RequestedClaims
 import com.sympauthy.business.client.Client
 import com.sympauthy.business.client.ClientManager
@@ -37,6 +38,7 @@ import io.micronaut.data.exceptions.DataIntegrityViolationException
 import io.micronaut.data.exceptions.EntityExistsException
 import io.micronaut.data.repository.jpa.criteria.PredicateSpecification
 import io.mockk.CapturingSlot
+import io.mockk.MockKMatcherScope
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
@@ -59,6 +61,7 @@ import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
 import java.time.Duration
 import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
 import java.util.*
 
 @ExtendWith(MockKExtension::class)
@@ -77,6 +80,8 @@ class GrantManagerTest {
 
     private val clientManager = mockk<ClientManager>()
 
+    private val auditManager = mockk<AuditManager>(relaxed = true)
+
     private val web = mockk<Client>()
 
     private fun grantManager(grantExpiration: Duration? = null) = GrantManager(
@@ -87,7 +92,8 @@ class GrantManagerTest {
         uncheckedAuthConfig = authConfig(grantExpiration),
         tokenMetrics = tokenMetrics,
         logoutTokenManager = logoutTokenManager,
-        clientManager = clientManager
+        clientManager = clientManager,
+        auditManager = auditManager
     )
 
     private fun authConfig(grantExpiration: Duration?): AuthConfig = EnabledAuthConfig(
@@ -312,7 +318,8 @@ class GrantManagerTest {
 
     /**
      * Select [live] among the grants [ids] name, and [exchanged] among the grants exchanged from them, at the date
-     * the first select is asked for, and answer how many of the grants selected the update by id wrote.
+     * the first select is asked for, and answer how many of the grants selected the update by id wrote, at that date
+     * to the microsecond. Return the date.
      */
     private fun selected(
         ids: List<UUID>,
@@ -321,7 +328,7 @@ class GrantManagerTest {
         revokedBy: String,
         revokedById: UUID?,
         written: Int = live.size + exchanged.size
-    ) {
+    ): CapturingSlot<LocalDateTime> {
         val revokedAt = slot<LocalDateTime>()
         coEvery { grantRepository.findLiveIdsByIdInAt(ids, capture(revokedAt)) } returns live
         coEvery {
@@ -329,9 +336,13 @@ class GrantManagerTest {
         } returns exchanged
         coEvery {
             grantRepository.updateRevokedAtByIdIn(
-                live + exchanged, match { it == revokedAt.captured }, revokedBy, revokedById
+                live + exchanged,
+                match { it == revokedAt.captured.truncatedTo(ChronoUnit.MICROS) },
+                revokedBy,
+                revokedById
             )
         } returns written
+        return revokedAt
     }
 
     @Test
@@ -560,12 +571,40 @@ class GrantManagerTest {
     }
 
     /** Revoke [entity] as its client would, the revocation selecting and then reading it by its identifier. */
-    private suspend fun revokeAsClient(entity: GrantEntity) {
+    private suspend fun revokeAsClient(
+        entity: GrantEntity,
+        readBack: (LocalDateTime) -> GrantEntity = { revoked(entity, it, "CLIENT") }
+    ) {
         val ids = listOf(entity.id!!)
-        selected(ids, live = ids, exchanged = emptyList(), "CLIENT", null)
-        coEvery { grantRepository.findByIdIn(ids) } returns listOf(entity)
+        val revokedAt = selected(ids, live = ids, exchanged = emptyList(), "CLIENT", null)
+        coEvery { grantRepository.findByIdIn(ids) } answers {
+            listOf(readBack(revokedAt.captured.truncatedTo(ChronoUnit.MICROS)))
+        }
         grantManager().revokeGrant(GrantMapper().toGrant(entity), GrantRevokedBy.CLIENT, null)
     }
+
+    /** The logout tokens queued for [entity] as the revocation wrote it, each worth delivering until [until]. */
+    private fun MockKMatcherScope.writtenFor(entity: GrantEntity, until: LocalDateTime?) =
+        match<Map<Grant, LocalDateTime?>> { it.keys.single().id == entity.id && it.values.single() == until }
+
+    /** [entity] as a revocation by [revokedBy] at [revokedAt] wrote it. */
+    private fun revoked(entity: GrantEntity, revokedAt: LocalDateTime, revokedBy: String, revokedById: UUID? = null) =
+        GrantEntity(
+            userId = entity.userId,
+            clientId = entity.clientId,
+            audienceId = entity.audienceId,
+            grantType = entity.grantType,
+            grantedScopes = entity.grantedScopes,
+            consentedScopes = entity.consentedScopes,
+            clientScopes = entity.clientScopes,
+            sessionId = entity.sessionId,
+            actorGrantId = entity.actorGrantId,
+            creationDate = entity.creationDate,
+            expirationDate = entity.expirationDate,
+            revokedAt = revokedAt,
+            revokedBy = revokedBy,
+            revokedById = revokedById
+        ).apply { id = entity.id }
 
     @Test
     fun `revokeGrant - Queues a logout token for a grant carrying openid until it would have lapsed`() = runTest {
@@ -580,7 +619,7 @@ class GrantManagerTest {
             )
         )
         coEvery {
-            logoutTokenManager.queueLogoutTokens(web, mapOf(GrantMapper().toGrant(entity) to latestToken))
+            logoutTokenManager.queueLogoutTokens(web, writtenFor(entity, latestToken))
         } returns Unit
 
         revokeAsClient(entity)
@@ -596,7 +635,7 @@ class GrantManagerTest {
                 lifetime(entity, latestTokenExpirationDate = LocalDateTime.now().plusHours(1), unexpiringTokenCount = 1)
             )
             coEvery {
-                logoutTokenManager.queueLogoutTokens(web, mapOf(GrantMapper().toGrant(entity) to grantExpiration))
+                logoutTokenManager.queueLogoutTokens(web, writtenFor(entity, grantExpiration))
             } returns Unit
 
             revokeAsClient(entity)
@@ -611,7 +650,7 @@ class GrantManagerTest {
                 lifetime(entity, unexpiringTokenCount = 1)
             )
             coEvery {
-                logoutTokenManager.queueLogoutTokens(web, mapOf(GrantMapper().toGrant(entity) to null))
+                logoutTokenManager.queueLogoutTokens(web, writtenFor(entity, null))
             } returns Unit
 
             revokeAsClient(entity)
@@ -648,6 +687,31 @@ class GrantManagerTest {
 
         coVerify(exactly = 0) { grantRepository.findLifetimesByIdIn(any()) }
     }
+
+    @Test
+    fun `revokeGrant - Records a Logoff for the grants it wrote, revoked as the revocation says`() = runTest {
+        val entity = openIdEntity(UUID.randomUUID(), openId = false)
+
+        revokeAsClient(entity)
+
+        coVerifyOrder {
+            grantRepository.updateRevokedAtByIdIn(listOf(entity.id!!), any(), "CLIENT", null)
+            auditManager.recordLogoffs(
+                match { it.map(Grant::id) == listOf(entity.id) }, GrantRevokedBy.CLIENT, null, null
+            )
+        }
+    }
+
+    @Test
+    fun `revokeGrant - Records no Logoff and queues no logout token for a grant another revocation wrote first`() =
+        runTest {
+            val entity = openIdEntity(UUID.randomUUID())
+
+            revokeAsClient(entity) { revoked(entity, it.minusSeconds(1), "ADMIN", UUID.randomUUID()) }
+
+            coVerify { auditManager.recordLogoffs(emptyList(), GrantRevokedBy.CLIENT, null, null) }
+            coVerify(exactly = 0) { clientManager.findClientByIdOrNull(any()) }
+        }
 
     @Test
     fun `revokeGrant - Records no revocation whose logout tokens could not be queued`() = runTest {

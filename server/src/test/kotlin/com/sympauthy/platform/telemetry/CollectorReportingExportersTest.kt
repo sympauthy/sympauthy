@@ -136,6 +136,18 @@ class CollectorReportingExportersTest {
     }
 
     @Test
+    fun `export - Keeps the collector degraded until the record of security events exports again`() {
+        val metrics = mockk<MetricExporter> { every { export(any()) } returns CompletableResultCode.ofSuccess() }
+
+        report.export(CollectorReport.Signal.AUDIT, emptyMap()) { CompletableResultCode.ofFailure() }
+        CollectorReportingMetricExporter(metrics, report).export(emptyList())
+        verify(exactly = 0) { conditionMonitor.reportSuccess(any(), any()) }
+
+        report.export(CollectorReport.Signal.AUDIT, emptyMap()) { CompletableResultCode.ofSuccess() }
+        verify(exactly = 1) { conditionMonitor.reportSuccess(Condition.Collector, any()) }
+    }
+
+    @Test
     fun `getDefaultAggregation - Answers what the wrapped exporter was configured with`() {
         val aggregation = Aggregation.base2ExponentialBucketHistogram()
         val delegate = mockk<MetricExporter> {

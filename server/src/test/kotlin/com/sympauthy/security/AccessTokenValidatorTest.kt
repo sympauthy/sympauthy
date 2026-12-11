@@ -77,7 +77,7 @@ class AccessTokenValidatorTest {
      * alone, so every scenario runs it instead of stubbing an answer to it.
      */
     private val grantManager = GrantManager(
-        mockk(), mockk(), mockk(), mockk(), mockk(), TokenMetrics(OpenTelemetry.noop()), mockk(), mockk()
+        mockk(), mockk(), mockk(), mockk(), mockk(), TokenMetrics(OpenTelemetry.noop()), mockk(), mockk(), mockk()
     )
 
     private fun validator() = AccessTokenValidator(

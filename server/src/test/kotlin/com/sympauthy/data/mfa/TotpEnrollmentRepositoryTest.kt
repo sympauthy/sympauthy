@@ -86,6 +86,26 @@ class TotpEnrollmentRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
+    fun `findConfirmedUserIdsByUserIdIn - Answers each account among them holding a confirmed enrollment once`(
+        database: Database
+    ) = withFixture(database) {
+        val enrollments = repository<TotpEnrollmentRepository>()
+        val confirmedUserId = newUser()
+        val pendingUserId = newUser()
+        val elsewhereUserId = newUser()
+        saveEnrollment(confirmedUserId, confirmedDate = BASE_DATE.plusMinutes(1))
+        saveEnrollment(confirmedUserId, confirmedDate = BASE_DATE.plusMinutes(2))
+        saveEnrollment(pendingUserId)
+        saveEnrollment(elsewhereUserId, confirmedDate = BASE_DATE.plusMinutes(1))
+
+        assertEquals(
+            listOf(confirmedUserId),
+            enrollments.findConfirmedUserIdsByUserIdIn(listOf(confirmedUserId, pendingUserId, newUser()))
+        )
+    }
+
+    @ParameterizedTest
+    @EnumSource(Database::class)
     fun `findByUserIdAndEnrollingSessionId - Keeps the enrollment pending in that session`(database: Database) =
         withFixture(database) {
             val enrollments = repository<TotpEnrollmentRepository>()

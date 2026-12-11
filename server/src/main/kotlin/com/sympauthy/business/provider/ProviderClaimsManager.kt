@@ -1,7 +1,11 @@
 package com.sympauthy.business.provider
 
+import com.sympauthy.business.audit.AuditCause
+import com.sympauthy.business.audit.AuditManager
+import com.sympauthy.business.audit.AuditUserChanges
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.data.provider.ProviderUserInfoRepository
+import io.micronaut.transaction.annotation.Transactional
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.time.LocalDateTime
@@ -15,9 +19,10 @@ import java.util.*
  * manages the lifecycle of interactive flow sessions without handling the authorization flow logic.
  */
 @Singleton
-class ProviderClaimsManager(
+open class ProviderClaimsManager(
     @Inject private val userInfoRepository: ProviderUserInfoRepository,
-    @Inject private val userInfoMapper: ProviderUserInfoMapper
+    @Inject private val userInfoMapper: ProviderUserInfoMapper,
+    @Inject private val auditManager: AuditManager
 ) {
 
     /**
@@ -68,8 +73,23 @@ class ProviderClaimsManager(
         }
     }
 
-    suspend fun deleteProviderLink(link: ProviderUserInfo): Int {
-        return userInfoRepository.deleteByProviderIdAndUserId(link.providerId, link.userId)
+    /**
+     * Delete [link], removed by [cause], and record it as an Update unlinking its provider where a link went, and
+     * answer how many did.
+     *
+     * The deletion and the event recording it commit together, so neither is kept without the other.
+     */
+    @Transactional
+    open suspend fun deleteProviderLink(link: ProviderUserInfo, cause: AuditCause): Int {
+        val deleted = userInfoRepository.deleteByProviderIdAndUserId(link.providerId, link.userId)
+        if (deleted > 0) {
+            auditManager.recordUserUpdated(
+                userId = link.userId,
+                changes = AuditUserChanges(providerUnlinked = link.providerId),
+                cause = cause
+            )
+        }
+        return deleted
     }
 
     /**

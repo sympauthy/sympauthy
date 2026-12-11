@@ -7,6 +7,7 @@ import com.sympauthy.api.collectionRequest
 import com.sympauthy.api.defaultPaginationUtil
 import com.sympauthy.api.exception.LocalizedHttpException
 import com.sympauthy.api.noCapabilities
+import com.sympauthy.business.audit.AuditCause
 import com.sympauthy.business.client.Client
 import com.sympauthy.business.client.ClientManager
 import com.sympauthy.business.client.ClientRedirectUriManager
@@ -24,11 +25,13 @@ import com.sympauthy.business.flow.type.mfaenrollment.MfaEnrollmentInteractiveFl
 import com.sympauthy.business.mfa.TotpEnrollment
 import com.sympauthy.business.mfa.TotpManager
 import com.sympauthy.business.securitycontext.edge.observedRequestOf
+import com.sympauthy.business.token.AuthenticationToken
 import com.sympauthy.business.user.User
 import com.sympauthy.business.user.UserManager
 import com.sympauthy.config.mfa.DisabledMfaConfig
 import com.sympauthy.config.mfa.EnabledMfaConfig
 import com.sympauthy.config.mfa.MfaConfig
+import com.sympauthy.security.UserAuthentication
 import io.micronaut.http.HttpStatus
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -108,7 +111,14 @@ class AdminUserMfaControllerTest {
     private val userId: UUID = UUID.randomUUID()
     private val user = mockk<User>()
     private val mfaId: UUID = UUID.randomUUID()
+    private val adminId: UUID = UUID.randomUUID()
     private val confirmedDate: LocalDateTime = LocalDateTime.of(2026, 2, 10, 8, 45, 0)
+
+    private fun authenticationOf(userId: UUID): UserAuthentication = mockk {
+        every { authenticationToken } returns mockk<AuthenticationToken> {
+            every { grant } returns mockk { every { this@mockk.userId } returns userId }
+        }
+    }
 
     private fun mockEnrollment(
         id: UUID = mfaId,
@@ -178,11 +188,11 @@ class AdminUserMfaControllerTest {
         val enrollment = mockEnrollment()
         coEvery { userManager.findByIdOrNull(userId) } returns user
         coEvery { totpManager.findConfirmedEnrollmentOrNull(mfaId) } returns enrollment
-        coEvery { totpManager.deleteEnrollment(enrollment) } returns Unit
+        coEvery { totpManager.deleteEnrollment(enrollment, AuditCause.Administrator(adminId)) } returns Unit
 
-        controller().revokeMfaMethod(userId, mfaId)
+        controller().revokeMfaMethod(userId, mfaId, authenticationOf(adminId))
 
-        coVerify { totpManager.deleteEnrollment(enrollment) }
+        coVerify { totpManager.deleteEnrollment(enrollment, AuditCause.Administrator(adminId)) }
     }
 
     @Test
@@ -190,7 +200,7 @@ class AdminUserMfaControllerTest {
         coEvery { userManager.findByIdOrNull(userId) } returns null
 
         val exception = assertThrows<LocalizedHttpException> {
-            controller().revokeMfaMethod(userId, mfaId)
+            controller().revokeMfaMethod(userId, mfaId, mockk<UserAuthentication>())
         }
 
         assertEquals(HttpStatus.NOT_FOUND, exception.status)
@@ -202,7 +212,7 @@ class AdminUserMfaControllerTest {
         coEvery { totpManager.findConfirmedEnrollmentOrNull(mfaId) } returns null
 
         val exception = assertThrows<LocalizedHttpException> {
-            controller().revokeMfaMethod(userId, mfaId)
+            controller().revokeMfaMethod(userId, mfaId, mockk<UserAuthentication>())
         }
 
         assertEquals(HttpStatus.NOT_FOUND, exception.status)
@@ -216,7 +226,7 @@ class AdminUserMfaControllerTest {
         coEvery { totpManager.findConfirmedEnrollmentOrNull(mfaId) } returns enrollment
 
         val exception = assertThrows<LocalizedHttpException> {
-            controller().revokeMfaMethod(userId, mfaId)
+            controller().revokeMfaMethod(userId, mfaId, mockk<UserAuthentication>())
         }
 
         assertEquals(HttpStatus.NOT_FOUND, exception.status)

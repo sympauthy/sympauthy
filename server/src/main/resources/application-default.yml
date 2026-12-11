@@ -73,6 +73,11 @@ advanced:
 audiences:
   default: { }
 
+audit:
+  # Ninety days, long enough to answer what happened to an account over the last quarter, and short
+  # enough that an operator who never looks is not holding a year of addresses.
+  retention: 90d
+
 auth:
   authorization-code:
     # A minute rather than the ten RFC 6749 §4.1.2 allows, because a client exchanges a code as soon

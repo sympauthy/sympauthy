@@ -53,7 +53,7 @@ class AuthorizationCodeManagerTest {
      */
     private val grantManager = spyk(
         GrantManager(
-            mockk(), mockk(), mockk(), mockk(), mockk(), TokenMetrics(OpenTelemetry.noop()), mockk(), mockk()
+            mockk(), mockk(), mockk(), mockk(), mockk(), TokenMetrics(OpenTelemetry.noop()), mockk(), mockk(), mockk()
         )
     )
     private val authConfig = EnabledAuthConfig(

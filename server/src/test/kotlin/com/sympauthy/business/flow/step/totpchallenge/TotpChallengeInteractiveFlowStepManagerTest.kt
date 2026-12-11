@@ -1,7 +1,9 @@
 package com.sympauthy.business.flow.step.totpchallenge
 
+import com.sympauthy.business.audit.AuditFailure
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.flow.InteractiveFlowSessionManager
+import com.sympauthy.business.flow.InteractiveFlowSignInRecorder
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.mfa.TotpManager
@@ -23,6 +25,7 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
+import java.util.*
 
 @Suppress("unused")
 @ExtendWith(MockKExtension::class)
@@ -42,6 +45,9 @@ class TotpChallengeInteractiveFlowStepManagerTest {
 
     @SpyK
     var authenticationMetrics = AuthenticationMetrics(metrics.openTelemetry)
+
+    @MockK(relaxed = true)
+    lateinit var signInRecorder: InteractiveFlowSignInRecorder
 
     @InjectMockKs
     lateinit var manager: TotpChallengeInteractiveFlowStepManager
@@ -102,6 +108,7 @@ class TotpChallengeInteractiveFlowStepManagerTest {
 
     @Test
     fun `validateTotpChallenge - Records a refused code as a refused second factor`() = runTest {
+        every { user.id } returns UUID.randomUUID()
         coEvery { totpManager.isCodeValidForUser(user, "000000") } returns false
 
         assertThrows<BusinessException> { manager.validateTotpChallenge(session, user, "000000") }
@@ -118,6 +125,24 @@ class TotpChallengeInteractiveFlowStepManagerTest {
                 )
             )
         )
+    }
+
+    @Test
+    fun `validateTotpChallenge - Record a wrong code as a failed sign-in against the account`() = runTest {
+        val userId = UUID.randomUUID()
+        every { user.id } returns userId
+        coEvery { totpManager.isCodeValidForUser(user, "000000") } returns false
+
+        assertThrows<BusinessException> { manager.validateTotpChallenge(session, user, "000000") }
+
+        coVerify { signInRecorder.recordFailedSignIn(session, userId, AuditFailure.INVALID_CREDENTIALS) }
+    }
+
+    @Test
+    fun `validateTotpChallenge - Record no failed sign-in for a code left blank`() = runTest {
+        assertThrows<BusinessException> { manager.validateTotpChallenge(session, user, " ") }
+
+        coVerify(exactly = 0) { signInRecorder.recordFailedSignIn(any(), any(), any(), any()) }
     }
 
     @Test
@@ -148,6 +173,7 @@ class TotpChallengeInteractiveFlowStepManagerTest {
 
     @Test
     fun `validateTotpChallenge - Throws recoverable exception when code does not match any enrollment`() = runTest {
+        every { user.id } returns UUID.randomUUID()
         coEvery { totpManager.isCodeValidForUser(user, "000000") } returns false
 
         val exception = assertThrows<BusinessException> {

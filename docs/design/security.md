@@ -600,13 +600,9 @@ its own work.
 no impossible-travel check, no risk score, and no geolocation from an IP database — only what an
 edge said. A correct credential is a correct credential.
 
-**It does not log an audit trail.** Who did what, and when, is reconstructible from application logs
-and from the rows themselves, not from a designed record. A grant and a consent keep who revoked
-them, and an invitation [keeps who created it and who revoked
-it](design-faq.md#where-does-an-invitation-keep-who-created-it-and-who-revoked-it), each [named in
-the detail an administrator
-reads](design-faq.md#how-does-an-invitation-name-who-created-it-revoked-it-and-signed-up-with-it).
-An audit primitive is designed and not yet built.
+**It does not keep the record of who did what, and when.** [The audit record](audit.md) does: the
+sign-ins refused and accepted, the grants revoked, and the changes to an account and its
+invitations, each kept for `audit.retention` and sent to the deployment's SIEM.
 
 **It does not encrypt tokens at rest beyond hashing what must be hashed.** What the storage layer
 does underneath is the deployment's.

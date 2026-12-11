@@ -454,6 +454,34 @@ abstract class AbstractSympauthyIT {
         }
     }
 
+    /**
+     * The audit log records [collector] took after its first [since] that [about] holds of, once there are as many as
+     * [expected] names, asserting that their event names are [expected] in any order. A record taken twice is counted
+     * once, since the export is at least once and a SIEM drops a duplicate by its `metadata.uid`.
+     *
+     * A record [expected] does not name fails the assertion only where it arrived before the last expected one, so a
+     * scenario proving a request records nothing makes it before a request whose record it expects.
+     */
+    protected fun awaitRecords(
+        collector: MockCollector,
+        expected: List<String>,
+        since: Int = 0,
+        about: (AuditLogRecord) -> Boolean = { true },
+    ): List<AuditLogRecord> {
+        val deadline = System.nanoTime() + AWAIT_LIMIT.toNanos()
+        var records = emptyList<AuditLogRecord>()
+        while (records.size < expected.size && System.nanoTime() < deadline) {
+            Thread.sleep(AWAIT_INTERVAL.toMillis())
+            records = collector.records.drop(since).filter(about).distinctBy { it["metadata.uid"] }
+        }
+        assertEquals(
+            expected.sorted(),
+            records.map { it.eventName }.sorted(),
+            "the records taken within $AWAIT_LIMIT: $records",
+        )
+        return records
+    }
+
     // --- HTTP / JWT helpers -------------------------------------------------------------------------
 
     /**

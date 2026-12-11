@@ -106,8 +106,10 @@ presenting that many places is either a person on a train or somebody enumeratin
 present them at will, which [logging](logging.md) keeps below WARN.
 
 **Nothing unidentified is kept.** A place a session recorded belongs to that session and is
-collected with it, so a failed sign-in and an abandoned flow leave nothing behind, and completing a
-flow consumes every place it held. There is no retention setting for a population that is not
+collected with it, so a failed sign-in and an abandoned flow leave nothing behind here, and
+completing a flow consumes every place it held. A failed sign-in against an account leaves its place
+in [the audit record](audit.md#a-failed-sign-in-is-recorded-only-against-an-account) instead, for
+`audit.retention`. There is no retention setting for a population that is not
 stored.
 
 **A place is kept for as long as it goes on being used**, and

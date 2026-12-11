@@ -2,6 +2,7 @@ package com.sympauthy.api.oauth2
 
 import com.sympauthy.api.exception.OAuth2Exception
 import com.sympauthy.api.oauth2.ClientAuthenticationUtil.Companion.BASIC_CHALLENGE
+import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.client.Client
 import com.sympauthy.business.client.ClientManager
 import com.sympauthy.business.oauth2.OAuth2ErrorCode.INVALID_CLIENT
@@ -11,6 +12,7 @@ import io.micronaut.http.HttpRequest
 import io.micronaut.http.HttpStatus.BAD_REQUEST
 import io.micronaut.http.HttpStatus.UNAUTHORIZED
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK
@@ -29,6 +31,9 @@ class ClientAuthenticationUtilTest {
 
     @MockK
     lateinit var clientManager: ClientManager
+
+    @MockK(relaxed = true)
+    lateinit var auditManager: AuditManager
 
     @InjectMockKs
     lateinit var util: ClientAuthenticationUtil
@@ -90,17 +95,30 @@ class ClientAuthenticationUtilTest {
     @Test
     fun `resolveClient - Throws with a challenge when credentials in the body are wrong`() = runTest {
         coEvery { clientManager.authenticateClientOrNull("client1", "wrong") } returns null
+        coEvery { clientManager.findClientByIdOrNull("client1") } returns mockk()
 
         val exception = assertThrows<OAuth2Exception> {
             util.resolveClient(mockRequestWithoutAuth(), "client1", "wrong")
         }
         assertChallenged(exception)
         assertEquals("authentication.wrong", exception.detailsId)
+        coVerify { auditManager.recordFailedClientAuthentication("client1") }
+    }
+
+    @Test
+    fun `resolveClient - Record no failure for a client the configuration does not declare`() = runTest {
+        coEvery { clientManager.authenticateClientOrNull("unknown", "wrong") } returns null
+        coEvery { clientManager.findClientByIdOrNull("unknown") } returns null
+
+        assertThrows<OAuth2Exception> { util.resolveClient(mockRequestWithoutAuth(), "unknown", "wrong") }
+
+        coVerify(exactly = 0) { auditManager.recordFailedClientAuthentication(any()) }
     }
 
     @Test
     fun `resolveClient - Throws with a challenge when Basic Auth credentials are wrong`() = runTest {
         coEvery { clientManager.authenticateClientOrNull("client1", "wrong") } returns null
+        coEvery { clientManager.findClientByIdOrNull("client1") } returns mockk()
 
         val exception = assertThrows<OAuth2Exception> {
             util.resolveClient(mockRequestWithBasicAuth("client1", "wrong"), null, null)
@@ -238,11 +256,13 @@ class ClientAuthenticationUtilTest {
         }
         assertNotChallenged(exception)
         assertEquals("authentication.wrong", exception.detailsId)
+        coVerify(exactly = 0) { auditManager.recordFailedClientAuthentication(any()) }
     }
 
     @Test
     fun `resolveClientAllowingPublic - Rejects wrong credentials in the body, without a challenge`() = runTest {
         coEvery { clientManager.authenticateClientOrNull("client1", "wrong") } returns null
+        coEvery { clientManager.findClientByIdOrNull("client1") } returns mockk()
 
         val exception = assertThrows<OAuth2Exception> {
             util.resolveClientAllowingPublic(
@@ -276,6 +296,7 @@ class ClientAuthenticationUtilTest {
     @Test
     fun `resolveClientAllowingPublic - Throws with a challenge when Basic Auth credentials are wrong`() = runTest {
         coEvery { clientManager.authenticateClientOrNull("client1", "wrong") } returns null
+        coEvery { clientManager.findClientByIdOrNull("client1") } returns mockk()
 
         val exception = assertThrows<OAuth2Exception> {
             util.resolveClientAllowingPublic(

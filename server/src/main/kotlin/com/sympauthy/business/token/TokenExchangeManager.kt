@@ -4,6 +4,7 @@ import com.sympauthy.api.exception.oauth2ExceptionOf
 import com.sympauthy.api.exception.withRefusalAs
 import com.sympauthy.business.actas.ActAsRuleManager
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.claim.ClaimAclContext
 import com.sympauthy.business.claim.ClaimAclManager
 import com.sympauthy.business.claim.CollectedClaimManager
@@ -36,7 +37,8 @@ open class TokenExchangeManager(
     @Inject private val claimAclManager: ClaimAclManager,
     @Inject private val userManager: UserManager,
     @Inject private val collectedClaimManager: CollectedClaimManager,
-    @Inject private val actAsRuleManager: ActAsRuleManager
+    @Inject private val actAsRuleManager: ActAsRuleManager,
+    @Inject private val auditManager: AuditManager
 ) {
 
     /**
@@ -53,9 +55,9 @@ open class TokenExchangeManager(
      * revoking that grant revokes this one, and a token of this one is refused once that grant is no longer
      * live. It expires no later than the subject token does.
      *
-     * The act-as grant and its token are written together. Committed alone, the grant is one no token and no
-     * code names yet, which the collecting job may delete as finished before the token is written under it, and
-     * a failure writing the token would leave a grant nothing was ever issued under.
+     * The act-as grant, the Account Switch recording it and its token are written together. Committed alone, the
+     * grant is one no token and no code names yet, which the collecting job may delete as finished before the token
+     * is written under it, and a failure writing the token would leave a grant nothing was ever issued under.
      */
     @Transactional
     open suspend fun exchangeForActAsToken(
@@ -80,6 +82,7 @@ open class TokenExchangeManager(
             audienceId = targetAudience.id,
             actorToken = actorToken
         )
+        auditManager.recordAccountSwitch(grant)
         return accessTokenGenerator.generateAccessToken(
             grant = grant,
             audience = targetAudience,

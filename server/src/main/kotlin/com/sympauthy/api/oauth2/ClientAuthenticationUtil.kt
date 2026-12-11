@@ -1,6 +1,7 @@
 package com.sympauthy.api.oauth2
 
 import com.sympauthy.api.exception.OAuth2Exception
+import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.client.Client
 import com.sympauthy.business.client.ClientManager
 import com.sympauthy.business.oauth2.OAuth2ErrorCode.INVALID_CLIENT
@@ -23,6 +24,10 @@ import java.nio.charset.StandardCharsets.UTF_8
  * A request sending a secret both ways is refused with `invalid_request`, which RFC 6749 §5.2 names for one that
  * *"utilizes more than one mechanism for authenticating the client"*, before either credential is checked.
  *
+ * A secret presented for a configured client that does not match it is recorded as that client failing to
+ * authenticate, as `docs/design/audit.md` has it; a request naming no configured client, or sending no secret,
+ * names nobody and records nothing.
+ *
  * Every other refusal is `invalid_client`, RFC 6749 §5.2. It carries [BASIC_CHALLENGE], and so answers `401`, wherever
  * no public client can be the one refused: on credentials sent in the header, and on every refusal of a client
  * that must be confidential. `docs/design/security.md` says why the rest are answered `400`.
@@ -37,7 +42,8 @@ import java.nio.charset.StandardCharsets.UTF_8
  */
 @Singleton
 class ClientAuthenticationUtil(
-    @Inject private val clientManager: ClientManager
+    @Inject private val clientManager: ClientManager,
+    @Inject private val auditManager: AuditManager
 ) {
 
     /**
@@ -55,7 +61,7 @@ class ClientAuthenticationUtil(
         if (clientId == null) {
             throw missingCredentialsException(challenged = true)
         }
-        return clientManager.authenticateClientOrNull(clientId, clientSecret)
+        return authenticateOrNull(clientId, clientSecret)
             ?: throw wrongCredentialsException(challenged = true)
     }
 
@@ -78,7 +84,7 @@ class ClientAuthenticationUtil(
         val client = if (clientSecret.isNullOrBlank()) {
             clientManager.findPublicClientByIdOrNull(clientId)
         } else {
-            clientManager.authenticateClientOrNull(clientId, clientSecret)
+            authenticateOrNull(clientId, clientSecret)
         }
         return client ?: throw wrongCredentialsException(challenged = false)
     }
@@ -118,8 +124,20 @@ class ClientAuthenticationUtil(
         if (clientId == null || clientSecret == null) {
             throw wrongCredentialsException(challenged = true)
         }
-        return clientManager.authenticateClientOrNull(clientId, clientSecret)
+        return authenticateOrNull(clientId, clientSecret)
             ?: throw wrongCredentialsException(challenged = true)
+    }
+
+    /**
+     * The confidential client [clientId] where [clientSecret] is its secret, or null, recording a failure where
+     * [clientId] names a configured client and a secret was sent that is not its.
+     */
+    private suspend fun authenticateOrNull(clientId: String, clientSecret: String?): Client? {
+        val client = clientManager.authenticateClientOrNull(clientId, clientSecret)
+        if (client == null && !clientSecret.isNullOrEmpty() && clientManager.findClientByIdOrNull(clientId) != null) {
+            auditManager.recordFailedClientAuthentication(clientId)
+        }
+        return client
     }
 
     /**

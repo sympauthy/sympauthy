@@ -6,7 +6,8 @@ by, every log record stamped with the trace it was written under, and — once a
 traces on — a span per request it serves, per call it makes, per query a request sends its
 database, and per wait and stage of a request its route does not name.
 All of it leaves through one SDK, over one exporter, to one collector a deployment names, and none
-of it leaves until one is named.
+of it leaves until one is named. [The record of security events](audit.md) reaches the same
+collector over an exporter of its own, copied from the SDK's.
 
 The rules a change is held to — what an exported attribute may carry, how an instrument is named
 — are [the telemetry standard](../standards/telemetry-standard.md). What the server says on its
@@ -160,7 +161,8 @@ unsent and counted under no kind, since every kind is counted under the set this
 
 **What waits to be delivered is counted by `destination` and `kind`.** For a mail, `destination` is
 `mail` and `kind` is the value `mail` carries on a send; for a logout token, `destination` is the
-receiver's, `receiver:<id>`, named as its condition is, and `kind` is `backchannel_logout`.
+receiver's, `receiver:<id>`, named as its condition is, and `kind` is `backchannel_logout`; for a
+security event, `destination` is `collector` and `kind` is `audit`.
 `sympauthy.queue.pending` and `sympauthy.queue.oldest_age`, in seconds and `0` when nothing waits,
 are read by each poll and published as it read them; every instance reads the same backlog, so a
 dashboard takes the largest value across instances rather than their sum. A backlog alone degrades
@@ -495,10 +497,11 @@ failed export writes the ERROR, every failure after it is counted, and an export
 followed by the quiet period recovers it in one line. `/health` lists it as `collector`. One
 condition stands for every signal, since a deployment names one collector for them all.
 
-**It recovers only once every signal whose last export failed has exported again.** A deployment
-may still send a signal to an endpoint of its own, and the metrics leave every ten seconds while a
-span leaves only once a request is served: their successes alone would recover the condition in
-every lull in traffic while every span export still failed.
+**It recovers only once every signal whose last export failed has exported again**, [the record of
+security events](audit.md#each-event-leaves-in-an-export-of-its-own) counted as a signal of its
+own. A deployment may still send a signal to an endpoint of its own, and the metrics leave every ten
+seconds while a span leaves only once a request is served: their successes alone would recover the
+condition in every lull in traffic while every span export still failed.
 
 **Every failed export counts, whatever the collector answered.** The request is composed by this
 server alone, so a refusal says the collector, or what this server was configured to reach it with,
@@ -506,7 +509,8 @@ is wrong — the reason a `4xx` answering the authorization webhook counts too.
 
 **The recovery line says what the outage lost.** It counts the spans and log records in every export
 that failed. A metric loses nothing worth counting, since each is exported as its running total and
-the next export that succeeds carries what a failed one did not.
+the next export that succeeds carries what a failed one did not, and neither does a security event,
+whose failed export is retried.
 
 **What the SDK's own queues drop is not counted on the console.** The SDK calls nothing back when a
 queue is full; the drop is in its own metrics, visible at the collector and nowhere on the console.
@@ -533,7 +537,9 @@ result to the SDK's own autoconfiguration. Every bean of it is conditioned on
 **What the server adds to the framework's integration is in `platform/telemetry/`, beside the
 instruments.** A customizer
 wraps every exporter the SDK builds so that each export is reported to the collector's condition,
-and a second adds the instance's id to the resource the SDK builds; the signals' own additions are
+and hands the log exporter to `AuditRecordExporter`, which copies it for [the record of security
+events](audit.md); a second adds the instance's id to the resource the SDK builds, which that
+record is exported under too; the signals' own additions are
 under each of them above. They report on the server rather than serve anything, which puts them
 where [no audience sees them](architecture.md#a-mechanism-no-audience-sees).
 
@@ -550,13 +556,11 @@ server declares takes readiness down — [the `config` layer
 standard](../standards/config-layer-code-standard.md) says why the framework's keys cannot be held
 to that.
 
-**A record of security events.** An audit trail is a different object, with a different retention
-and a different audience, from the operational records exported here.
-
-**A scenario exporting to a collector.** The integration suite runs no server against one. The
-unit tests prove the redaction, a query's span and the reports to the collector's condition, piece
-by piece; what the server assembled sends — the trace across a webhook call, nothing at all with the
-flag off — no test checks.
+**A scenario checking the operational signals at a collector.** The integration suite runs a server
+against a collector of its own, which checks [the record of security events](audit.md) and the
+collector's condition alone. The unit tests prove the redaction, a query's span and the reports to
+the condition, piece by piece; the trace across a webhook call, and nothing at all leaving with the
+flag off, no test checks.
 
 ### Logs
 

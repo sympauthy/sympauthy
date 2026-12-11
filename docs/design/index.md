@@ -40,6 +40,9 @@ to change it, and why it was settled that way. The rules a change is held to are
 - **[The security context](security-context.md)** — the address, the user agent and the location a
   request is believed to carry: which proxy a deployment names, what naming one promises and what it
   does not, and how long a place somebody signs in from is kept.
+- **[The audit record](audit.md)** — the record of the server's security events: which are recorded
+  and which are not, the OCSF event each is written as, who it names as its actor and where it says
+  the request came from, how long it is kept, and how each reaches a SIEM through the collector.
 - **[Delivery](delivery.md)** — what the server promised somebody not waiting on the request: when
   an item leaves, how long it is retried against its destination, how the instances share the work,
   and what an operator sees of it.

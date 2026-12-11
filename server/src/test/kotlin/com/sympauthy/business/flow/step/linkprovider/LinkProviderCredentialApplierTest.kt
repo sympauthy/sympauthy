@@ -1,5 +1,6 @@
 package com.sympauthy.business.flow.step.linkprovider
 
+import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.claim.ClaimManager
 import com.sympauthy.business.claim.CollectedClaimManager
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
@@ -47,6 +48,9 @@ class LinkProviderCredentialApplierTest {
 
     @MockK
     lateinit var uncheckedAuthConfig: AuthConfig
+
+    @MockK(relaxed = true)
+    lateinit var auditManager: AuditManager
 
     @InjectMockKs
     lateinit var applier: LinkProviderCredentialApplier

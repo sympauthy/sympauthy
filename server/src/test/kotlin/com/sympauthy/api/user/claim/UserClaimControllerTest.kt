@@ -3,6 +3,7 @@ package com.sympauthy.api.user.claim
 import com.sympauthy.api.CollectedClaimUpdateMapper
 import com.sympauthy.api.exception.AccessTokenChallengeException
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audit.AuditCause
 import com.sympauthy.business.claim.ClaimAcl
 import com.sympauthy.business.claim.ClaimAclManager
 import com.sympauthy.business.claim.ClaimAclTokenDoors
@@ -213,24 +214,58 @@ class UserClaimControllerTest {
         stubClaims(doors, nameClaim)
         every { collectedClaimUpdateMapper.toUpdates(body) } returns updates
         coEvery {
-            consentAwareCollectedClaimManager.updateByPerson(user, AUDIENCE, updates, doors)
+            consentAwareCollectedClaimManager.updateByPerson(
+                user, AUDIENCE, updates, doors, AuditCause.PersonThroughClient(userId, "client")
+            )
         } returns collectedClaims
         coEvery { generatedClaimsManager.computeValuesReadableByPerson(user, doors) } returns generatedClaimValues
         every { claimMapper.toResource(collectedClaims, generatedClaimValues) } returns resource
 
-        val result = controller.updateClaims(authentication(), body)
+        val result = controller.updateClaims(authentication(writes = true), body)
+
+        assertSame(resource, result)
+    }
+
+    @Test
+    fun `updateClaims - Record the write of an act-as token as its client's alone`() = runTest {
+        val doors = mockk<ClaimAclTokenDoors> {
+            every { canBeWrittenByPerson(nameClaim) } returns true
+        }
+        val body = mapOf<String, Any?>(NAME_CLAIM to "Alice")
+        val updates = listOf(mockk<CollectedClaimUpdate>())
+        val collectedClaims = listOf(mockk<CollectedClaim>())
+        val generatedClaimValues = mapOf<String, Any?>("sub" to userId.toString())
+        val resource = mockk<UserClaimResource>()
+
+        stubClaims(doors, nameClaim)
+        every { collectedClaimUpdateMapper.toUpdates(body) } returns updates
+        coEvery {
+            consentAwareCollectedClaimManager.updateByPerson(
+                user, AUDIENCE, updates, doors, AuditCause.Client("client")
+            )
+        } returns collectedClaims
+        coEvery { generatedClaimsManager.computeValuesReadableByPerson(user, doors) } returns generatedClaimValues
+        every { claimMapper.toResource(collectedClaims, generatedClaimValues) } returns resource
+
+        val result = controller.updateClaims(authentication(writes = true, actorGrantId = UUID.randomUUID()), body)
 
         assertSame(resource, result)
     }
 
     /**
      * The person's authentication, through a bearer token issued to the [client] under a grant of the [user].
-     * What the ACL reads off it is stubbed only where the call [reachesTheAcl].
+     * What the ACL reads off it is stubbed only where the call [reachesTheAcl], and the act-as grant it was
+     * exchanged from, [actorGrantId], only where the call [writes].
      */
-    private fun authentication(reachesTheAcl: Boolean = true): UserAuthentication {
+    private fun authentication(
+        reachesTheAcl: Boolean = true,
+        writes: Boolean = false,
+        actorGrantId: UUID? = null
+    ): UserAuthentication {
         val grant = mockk<Grant> {
             every { userId } returns this@UserClaimControllerTest.userId
             if (reachesTheAcl) every { authenticationDate } returns null
+            if (writes) every { this@mockk.actorGrantId } returns actorGrantId
         }
         val token = mockk<AuthenticationToken> {
             every { this@mockk.grant } returns grant

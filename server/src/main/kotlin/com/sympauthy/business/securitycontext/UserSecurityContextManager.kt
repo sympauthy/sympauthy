@@ -147,6 +147,31 @@ open class UserSecurityContextManager(
     )
 
     /**
+     * The place a credential was last proven at in the session [sessionId], or null where none was.
+     *
+     * The session keeps it until it is folded, once the completion has committed, so it is read inside that
+     * completion.
+     */
+    suspend fun findProvenPlaceOrNull(sessionId: UUID): ObservedPlace? {
+        val proven = sessionRepository.findBySessionId(sessionId)
+            .filter { it.provenDate != null }
+            .maxByOrNull { it.provenDate!! }
+            ?: return null
+        return ObservedPlace(
+            ipAddress = proven.ip,
+            userAgent = proven.userAgent,
+            geo = SecurityContextGeo(
+                countryCode = proven.countryCode,
+                regionCode = proven.regionCode,
+                region = proven.region,
+                city = proven.city,
+                postalCode = null,
+                timeZone = proven.timeZone
+            ).orNullIfEmpty()
+        )
+    }
+
+    /**
      * Fold what the completed [session] observed into the places its user is known to sign in from, and
      * answer nothing.
      *
