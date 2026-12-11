@@ -688,6 +688,25 @@ class GrantManagerTest {
     }
 
     @Test
+    fun `revokeGrants - Counts the grants the update wrote rather than the grants it selected`() = runTest {
+        val actor = clientCredentialsEntity()
+        matching(first = listOf(actor), again = listOf(actor))
+        val ids = listOf(actor.id!!)
+        // Another revocation took one of the grants exchanged from it out of service after the select.
+        val exchanged = listOf(UUID.randomUUID(), UUID.randomUUID())
+        selected(ids, live = ids, exchanged = exchanged, "ADMIN", null, written = 2)
+        revokedRead()
+
+        val count = grantManager().revokeGrants(
+            GrantRevocationCriteria(clientIds = setOf("client")),
+            GrantRevokedBy.ADMIN,
+            null
+        )
+
+        assertEquals(2, count)
+    }
+
+    @Test
     fun `revokeGrants - Writes a grant both matched and exchanged from one matched once`() = runTest {
         val actor = clientCredentialsEntity()
         val exchanged = clientCredentialsEntity()
