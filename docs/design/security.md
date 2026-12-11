@@ -102,9 +102,8 @@ what the client wants back — `openid` an identity, `offline_access` a refresh 
 represents no authority a rule could weigh: the request asks, the client's `allowed-scopes` decides
 whether it may, and `BuiltInGrantableScope`, the authoritative list, marks it granted on that alone.
 No scope granting rule decides one, so a user granting rule naming one is refused at startup, and
-the authorization webhook is told of none. Every deployment serves them, and none may declare one.
-`offline_access` is granted for no other reason than the request: the webhook cannot grant it to a
-request that did not name it.
+the authorization webhook is told of none and cannot grant one to a request that did not name it.
+Every deployment serves them, and none may declare one.
 
 **`offline_access` is dropped, not refused, where no refresh token can be issued.** Where the
 deployment issues none or the client is not allowed the `refresh_token` grant, the scope is left

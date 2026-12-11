@@ -6,7 +6,6 @@ import com.sympauthy.business.client.ClientManager
 import com.sympauthy.business.flow.InteractiveFlowSession
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.type.oauth2authorize.OAuth2AuthorizeInteractiveFlowTypeManager
-import com.sympauthy.business.scope.BuiltInGrantableScopeId
 import com.sympauthy.business.scope.EnabledScope
 import com.sympauthy.business.scope.GrantableUserScope
 import com.sympauthy.business.scope.ScopeManager
@@ -55,9 +54,8 @@ class AuthorizationWebhookUserScopeGrantingManager(
      *
      * If no webhook is configured on the client, returns an empty result so scopes flow to the next method.
      *
-     * The webhook may grant additional grantable scopes beyond those requested, as long as they are within
-     * the client's `allowed-scopes` configuration, except `offline_access`, which is granted on the request
-     * alone.
+     * The webhook may grant additional grantable scopes beyond those requested, as long as the client may hold
+     * them, as [ScopeManager.findForClientOrNull] says.
      */
     suspend fun applyAuthorizationWebhookScopeGranting(
         session: InteractiveFlowSession,
@@ -104,15 +102,11 @@ class AuthorizationWebhookUserScopeGrantingManager(
 
                 // Process additional scopes granted by the webhook beyond the requested ones
                 val requestedScopeIds = requestedScopes.map { it.scope }.toSet()
-                val allowedScopeIds = client.allowedScopes?.map { it.scope }?.toSet()
                 response.scopes
                     .filter { (scopeId, decision) -> decision == GRANT && scopeId !in requestedScopeIds }
                     .forEach { (scopeId, _) ->
-                        val scope = scopeManager.find(scopeId)
-                        if (scope is GrantableUserScope &&
-                            scopeId != BuiltInGrantableScopeId.OFFLINE_ACCESS &&
-                            (allowedScopeIds == null || scopeId in allowedScopeIds)
-                        ) {
+                        val scope = scopeManager.findForClientOrNull(client, scopeId)
+                        if (scope is GrantableUserScope) {
                             granted.add(scope)
                         }
                     }

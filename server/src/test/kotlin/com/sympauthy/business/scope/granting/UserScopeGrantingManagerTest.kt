@@ -22,6 +22,8 @@ import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.util.*
 import kotlin.test.assertEquals
 
@@ -152,6 +154,65 @@ class UserScopeGrantingManagerTest {
 
         assertTrue(result.grantedScopes.isEmpty())
         assertEquals(listOf(offlineAccess), result.declinedScopes)
+    }
+
+    /**
+     * Grant an authorization asking for [requestedScopeIds] through one method granting `scope1` and
+     * [autoGrantedScopeId] whatever it is handed.
+     */
+    private suspend fun grantThroughMethodGrantingAutoGrantedScope(
+        autoGrantedScopeId: String,
+        requestedScopeIds: List<String>
+    ): UserGrantScopesResult {
+        val scope1 = GrantableUserScope("scope1", publishedIn = emptySet())
+        val autoGrantedScope = GrantableUserScope(autoGrantedScopeId, publishedIn = emptySet())
+        val oauth2 = InteractiveFlowSessionTypeOAuth2Authorize(
+            sessionId = UUID.randomUUID(),
+            clientId = "test-client",
+            redirectUri = "https://example.com/callback",
+            requestedScopes = requestedScopeIds
+        )
+        val method: suspend (
+            session: InteractiveFlowSession,
+            requestedScopes: List<EnabledScope>,
+            collectedClaims: List<CollectedClaim>
+        ) -> ScopeGrantingMethodResult = { _, _, _ ->
+            ScopeGrantingMethodResult(source = GrantedBy.WEBHOOK, grantedScopes = listOf(scope1, autoGrantedScope))
+        }
+        val client = mockk<Client>()
+        coEvery { scopeManager.findOrThrow("scope1") } returns scope1
+        if (autoGrantedScopeId in requestedScopeIds) {
+            coEvery { scopeManager.findOrThrow(autoGrantedScopeId) } returns autoGrantedScope
+            if (autoGrantedScopeId == BuiltInGrantableScopeId.OFFLINE_ACCESS) {
+                every { refreshTokenGenerator.canIssueRefreshToken(client) } returns true
+            }
+        }
+        every { scopeGrantingManager.getScopeGrantingMethods() } returns listOf(method)
+
+        return scopeGrantingManager.grantScopes(mockk(), oauth2, client, emptyList())
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = [BuiltInGrantableScopeId.OPENID, BuiltInGrantableScopeId.OFFLINE_ACCESS])
+    fun `grantScopes - Keep out an auto-granted scope a method grants beyond the request`(
+        autoGrantedScopeId: String
+    ) = runBlocking {
+        val result = grantThroughMethodGrantingAutoGrantedScope(autoGrantedScopeId, listOf("scope1"))
+
+        assertEquals(listOf("scope1"), result.grantedScopes.map { it.scope })
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = [BuiltInGrantableScopeId.OPENID, BuiltInGrantableScopeId.OFFLINE_ACCESS])
+    fun `grantScopes - Grant a requested auto-granted scope once when a method grants it again`(
+        autoGrantedScopeId: String
+    ) = runBlocking {
+        val result = grantThroughMethodGrantingAutoGrantedScope(
+            autoGrantedScopeId,
+            requestedScopeIds = listOf(autoGrantedScopeId, "scope1")
+        )
+
+        assertEquals(listOf(autoGrantedScopeId, "scope1"), result.grantedScopes.map { it.scope })
     }
 
     @Test
