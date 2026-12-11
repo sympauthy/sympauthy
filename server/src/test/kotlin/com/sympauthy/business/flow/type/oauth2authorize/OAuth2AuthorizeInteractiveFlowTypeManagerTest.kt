@@ -661,6 +661,108 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
         assertEquals(OAuth2ErrorCode.INVALID_SCOPE, requestErrorSlot.captured)
     }
 
+    /**
+     * Starts an authorization for a client of an audience with [signUpEnabled] and [invitationEnabled], carrying a
+     * pending invitation of that audience, and answers the refusal recorded on the session and the invitation
+     * stored on it.
+     */
+    private suspend fun startAuthorizationWithInvitation(
+        signUpEnabled: Boolean,
+        invitationEnabled: Boolean
+    ): Triple<BusinessException?, OAuth2ErrorCode?, UUID?> {
+        val audience = Audience(
+            id = "test-audience",
+            tokenAudience = "test-audience",
+            signUpEnabled = signUpEnabled,
+            invitationEnabled = invitationEnabled
+        )
+        val client = mockk<Client> {
+            every { authorizationFlow } returns null
+            every { supportsGrantType(any()) } returns true
+            every { this@mockk.audience } returns audience
+        }
+        val invitation = mockk<Invitation> {
+            every { id } returns UUID.randomUUID()
+        }
+        setupDefaultFlow()
+        setupValidClient(client)
+        coEvery { invitationManager.validateToken("invitation-token", audience) } returns invitation
+        val errorSlot = slot<BusinessException?>()
+        val requestErrorSlot = slot<OAuth2ErrorCode?>()
+        val invitationIdSlot = slot<UUID?>()
+        coEvery {
+            manager.startOAuth2Session(
+                client = any(),
+                clientState = any(),
+                clientNonce = any(),
+                flow = any(),
+                scopes = any(),
+                redirectUri = any(),
+                codeChallenge = any(),
+                codeChallengeMethod = any(),
+                invitationId = captureNullable(invitationIdSlot),
+                error = captureNullable(errorSlot),
+                requestError = captureNullable(requestErrorSlot)
+            )
+        } returns mockk()
+
+        manager.startAuthorizationWith(
+            UncheckedAuthorizationRequest(
+                clientId = "client",
+                redirectUri = "https://example.com/callback",
+                scopes = null,
+                state = null,
+                nonce = null,
+                codeChallenge = "test-challenge",
+                codeChallengeMethod = null,
+                invitationToken = "invitation-token",
+                maxAge = null,
+                claims = null,
+                uiLocales = null,
+                prompt = null,
+                requestObject = null,
+                requestObjectUri = null
+            )
+        )
+
+        return Triple(errorSlot.captured, requestErrorSlot.captured, invitationIdSlot.captured)
+    }
+
+    @Test
+    fun `startAuthorizationWith - Refuses an invitation of an audience allowing neither sign-up nor invitations`() =
+        runTest {
+            val (error, requestError, invitationId) = startAuthorizationWithInvitation(
+                signUpEnabled = false,
+                invitationEnabled = false
+            )
+
+            assertEquals("flow.sign_up.disabled", error?.detailsId)
+            assertEquals(OAuth2ErrorCode.INVALID_REQUEST, requestError)
+            assertNull(invitationId)
+        }
+
+    @Test
+    fun `startAuthorizationWith - Keeps an invitation of an audience allowing sign-up`() = runTest {
+        val (error, _, invitationId) = startAuthorizationWithInvitation(
+            signUpEnabled = true,
+            invitationEnabled = false
+        )
+
+        assertNull(error)
+        assertNotNull(invitationId)
+    }
+
+    @Test
+    fun `startAuthorizationWith - Keeps an invitation of an audience allowing invitations`() = runTest {
+        val (error, _, invitationId) = startAuthorizationWithInvitation(
+            signUpEnabled = false,
+            invitationEnabled = true
+        )
+
+        assertNull(error)
+        assertNotNull(invitationId)
+    }
+
     @Test
     @Suppress("MaxLineLength")
     fun `startAuthorizationWith - Keeps the redirect URI of a client not allowed the grant to answer unauthorized_client`() =
