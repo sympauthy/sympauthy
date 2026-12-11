@@ -310,34 +310,55 @@ class GrantManagerTest {
         assertNull(grant.expirationDate)
     }
 
+    /**
+     * Select [live] among the grants [ids] name, and [exchanged] among the grants exchanged from them, at the date
+     * the first select is asked for, and answer how many of the grants selected the update by id wrote.
+     */
+    private fun selected(
+        ids: List<UUID>,
+        live: List<UUID>,
+        exchanged: List<UUID>,
+        revokedBy: String,
+        revokedById: UUID?,
+        written: Int = live.size + exchanged.size
+    ) {
+        val revokedAt = slot<LocalDateTime>()
+        coEvery { grantRepository.findLiveIdsByIdInAt(ids, capture(revokedAt)) } returns live
+        coEvery {
+            grantRepository.findLiveIdsByActorGrantIdInAt(ids, match { it == revokedAt.captured })
+        } returns exchanged
+        coEvery {
+            grantRepository.updateRevokedAtByIdIn(
+                live + exchanged, match { it == revokedAt.captured }, revokedBy, revokedById
+            )
+        } returns written
+    }
+
     @Test
     fun `revokeGrant - Revokes the grant and the grants exchanged from it holding the lock over the account`() =
         runTest {
             val userId = UUID.randomUUID()
             val grant = mockGrant(userId)
-            val revokedAt = slot<LocalDateTime>()
-            val cascadeRevokedAt = slot<LocalDateTime>()
-            coEvery { grantRepository.updateRevokedAt(grant.id, capture(revokedAt), "CLIENT", null) } returns 1
-            coEvery {
-                grantRepository.updateRevokedAtByActorGrantId(grant.id, capture(cascadeRevokedAt), "CLIENT", null)
-            } returns 0
-            revokedReadBack()
+            val ids = listOf(grant.id)
+            selected(ids, live = ids, exchanged = emptyList(), "CLIENT", null)
+            revokedRead()
 
             grantManager().revokeGrant(grant, GrantRevokedBy.CLIENT, null)
 
-            assertEquals(revokedAt.captured, cascadeRevokedAt.captured)
             coVerifyOrder {
                 objectLockRepository.lock(LockKey.User(userId).stripe)
-                grantRepository.updateRevokedAt(grant.id, any(), "CLIENT", null)
-                grantRepository.updateRevokedAtByActorGrantId(grant.id, any(), "CLIENT", null)
+                grantRepository.findLiveIdsByIdInAt(ids, any())
+                grantRepository.findLiveIdsByActorGrantIdInAt(ids, any())
+                grantRepository.updateRevokedAtByIdIn(ids, any(), "CLIENT", null)
             }
         }
 
     @Test
     fun `revokeGrant - Takes no lock for a grant no person is behind`() = runTest {
         val grant = mockGrant(null)
-        coEvery { grantRepository.updateRevokedAt(grant.id, any(), "CLIENT", null) } returns 1
-        coEvery { grantRepository.updateRevokedAtByActorGrantId(grant.id, any(), "CLIENT", null) } returns 2
+        val exchanged = listOf(UUID.randomUUID(), UUID.randomUUID())
+        selected(listOf(grant.id), live = listOf(grant.id), exchanged = exchanged, "CLIENT", null)
+        revokedRead()
 
         grantManager().revokeGrant(grant, GrantRevokedBy.CLIENT, null)
 
@@ -347,10 +368,11 @@ class GrantManagerTest {
     @Test
     fun `revokeGrant - Counts the grant and the grants exchanged from it under its client`() = runTest {
         val grant = mockGrant(null)
-        coEvery { grantRepository.updateRevokedAt(grant.id, any(), "AUTHORIZATION_CODE_REPLAYED", null) } returns 1
-        coEvery {
-            grantRepository.updateRevokedAtByActorGrantId(grant.id, any(), "AUTHORIZATION_CODE_REPLAYED", null)
-        } returns 2
+        val exchanged = listOf(UUID.randomUUID(), UUID.randomUUID())
+        selected(
+            listOf(grant.id), live = listOf(grant.id), exchanged = exchanged, "AUTHORIZATION_CODE_REPLAYED", null
+        )
+        revokedRead()
 
         grantManager().revokeGrant(grant, GrantRevokedBy.AUTHORIZATION_CODE_REPLAYED, null)
 
@@ -386,9 +408,9 @@ class GrantManagerTest {
         val bobWeb = authorizationCodeEntity(bob, "web")
         matching(first = listOf(anaWeb), again = listOf(anaWeb, bobWeb))
         val ids = listOf(anaWeb.id!!, bobWeb.id!!)
-        coEvery { grantRepository.updateRevokedAtByIdIn(ids, any(), "ADMIN", adminId) } returns 2
-        coEvery { grantRepository.updateRevokedAtByActorGrantIdIn(ids, any(), "ADMIN", adminId) } returns 1
-        revokedReadBack()
+        val exchanged = UUID.randomUUID()
+        selected(ids, live = ids, exchanged = listOf(exchanged), "ADMIN", adminId)
+        revokedRead()
 
         val count = grantManager().revokeGrants(
             GrantRevocationCriteria(userIds = setOf(ana, bob), clientIds = setOf("web")),
@@ -403,7 +425,8 @@ class GrantManagerTest {
         }
         coVerifyOrder {
             objectLockRepository.lock(any())
-            grantRepository.updateRevokedAtByIdIn(ids, any(), "ADMIN", adminId)
+            grantRepository.findLiveIdsByIdInAt(ids, any())
+            grantRepository.updateRevokedAtByIdIn(ids + exchanged, any(), "ADMIN", adminId)
         }
     }
 
@@ -415,9 +438,8 @@ class GrantManagerTest {
         val carlWeb = authorizationCodeEntity(UUID.randomUUID(), "web")
         matching(first = listOf(anaWeb, clientCredentials), again = listOf(anaWeb, clientCredentials, carlWeb))
         val ids = listOf(anaWeb.id!!, clientCredentials.id!!)
-        coEvery { grantRepository.updateRevokedAtByIdIn(ids, any(), "ADMIN", null) } returns 2
-        coEvery { grantRepository.updateRevokedAtByActorGrantIdIn(ids, any(), "ADMIN", null) } returns 0
-        revokedReadBack()
+        selected(ids, live = ids, exchanged = emptyList(), "ADMIN", null)
+        revokedRead()
 
         val count = grantManager().revokeGrants(
             GrantRevocationCriteria(clientIds = setOf("web", "client")),
@@ -447,12 +469,12 @@ class GrantManagerTest {
         val userId = UUID.randomUUID()
         val adminId = UUID.randomUUID()
         val revokedAt = LocalDateTime.of(2026, 12, 10, 9, 30)
+        val ids = List(3) { UUID.randomUUID() }
         coEvery {
-            grantRepository.updateRevokedAtByUserIdAndAudienceIdAndActorGrantIdIsNull(
-                userId, "audience", revokedAt, "CONSENT_REVOKED", adminId
-            )
-        } returns 3
-        revokedReadBack()
+            grantRepository.findLiveIdsByUserIdAndAudienceIdAndActorGrantIdIsNullAt(userId, "audience", revokedAt)
+        } returns ids
+        coEvery { grantRepository.updateRevokedAtByIdIn(ids, revokedAt, "CONSENT_REVOKED", adminId) } returns 3
+        revokedRead()
 
         val count = grantManager().revokeGrantsByUserAndAudience(
             userId = userId,
@@ -465,9 +487,8 @@ class GrantManagerTest {
         assertEquals(3, count)
         coVerifyOrder {
             objectLockRepository.lock(LockKey.User(userId).stripe)
-            grantRepository.updateRevokedAtByUserIdAndAudienceIdAndActorGrantIdIsNull(
-                userId, "audience", revokedAt, "CONSENT_REVOKED", adminId
-            )
+            grantRepository.findLiveIdsByUserIdAndAudienceIdAndActorGrantIdIsNullAt(userId, "audience", revokedAt)
+            grantRepository.updateRevokedAtByIdIn(ids, revokedAt, "CONSENT_REVOKED", adminId)
         }
     }
 
@@ -476,17 +497,18 @@ class GrantManagerTest {
         val userId = UUID.randomUUID()
         val passwordIds = listOf(UUID.randomUUID(), UUID.randomUUID())
         val revokedAt = LocalDateTime.of(2026, 12, 10, 9, 30)
-        coEvery {
-            grantRepository.updateRevokedAtByPasswordIdIn(passwordIds, revokedAt, "PASSWORD_RESET", null)
-        } returns 2
-        revokedReadBack()
+        val ids = List(2) { UUID.randomUUID() }
+        coEvery { grantRepository.findLiveIdsByPasswordIdInAt(passwordIds, revokedAt) } returns ids
+        coEvery { grantRepository.updateRevokedAtByIdIn(ids, revokedAt, "PASSWORD_RESET", null) } returns 2
+        revokedRead()
 
         val count = grantManager().revokeGrantsByPasswords(userId, passwordIds, revokedAt)
 
         assertEquals(2, count)
         coVerifyOrder {
             objectLockRepository.lock(LockKey.User(userId).stripe)
-            grantRepository.updateRevokedAtByPasswordIdIn(passwordIds, revokedAt, "PASSWORD_RESET", null)
+            grantRepository.findLiveIdsByPasswordIdInAt(passwordIds, revokedAt)
+            grantRepository.updateRevokedAtByIdIn(ids, revokedAt, "PASSWORD_RESET", null)
         }
         verify { tokenMetrics.recordRevocations("password_reset", null, 2) }
     }
@@ -495,12 +517,12 @@ class GrantManagerTest {
     fun `revokeGrantsByPasswords - Revokes nothing for an account that held no password`() = runTest {
         assertEquals(0, grantManager().revokeGrantsByPasswords(UUID.randomUUID(), emptyList(), LocalDateTime.now()))
 
-        coVerify(exactly = 0) { grantRepository.updateRevokedAtByPasswordIdIn(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { grantRepository.findLiveIdsByPasswordIdInAt(any(), any()) }
     }
 
-    /** Answer [grants] to a revocation reading back the grants it wrote its date on. */
-    private fun revokedReadBack(vararg grants: GrantEntity) {
-        coEvery { grantRepository.findByUserIdInAndRevokedAt(any(), any()) } returns grants.toList()
+    /** Answer [grants] to a revocation reading the grants it wrote. */
+    private fun revokedRead(vararg grants: GrantEntity) {
+        coEvery { grantRepository.findByIdIn(any()) } returns grants.toList()
     }
 
     /** An `authorization_code` row of [userId] opened for `web`, carrying `openid` where [openId]. */
@@ -537,14 +559,11 @@ class GrantManagerTest {
         coEvery { logoutTokenManager.isSentFor(this@GrantManagerTest.web) } returns web
     }
 
-    /** Revoke [entity] as its client would, the revocation writing at the date the read-back is then asked for. */
+    /** Revoke [entity] as its client would, the revocation selecting and then reading it by its identifier. */
     private suspend fun revokeAsClient(entity: GrantEntity) {
-        val revokedAt = slot<LocalDateTime>()
-        coEvery { grantRepository.updateRevokedAt(entity.id!!, capture(revokedAt), "CLIENT", null) } returns 1
-        coEvery { grantRepository.updateRevokedAtByActorGrantId(entity.id!!, any(), "CLIENT", null) } returns 0
-        coEvery {
-            grantRepository.findByUserIdInAndRevokedAt(listOf(entity.userId!!), match { it == revokedAt.captured })
-        } returns listOf(entity)
+        val ids = listOf(entity.id!!)
+        selected(ids, live = ids, exchanged = emptyList(), "CLIENT", null)
+        coEvery { grantRepository.findByIdIn(ids) } returns listOf(entity)
         grantManager().revokeGrant(GrantMapper().toGrant(entity), GrantRevokedBy.CLIENT, null)
     }
 
@@ -643,15 +662,49 @@ class GrantManagerTest {
     }
 
     @Test
-    fun `revokeGrants - Reads back the grants of the accounts it locked in chunks`() = runTest {
-        val userIds = List(1001) { UUID.randomUUID() }.toSet()
-        matching(first = emptyList(), again = emptyList())
-        val chunks = mutableListOf<Collection<UUID>>()
-        coEvery { grantRepository.findByUserIdInAndRevokedAt(capture(chunks), any()) } returns emptyList()
+    fun `revokeGrants - Selects, writes and reads the grants it reaches in chunks`() = runTest {
+        val entities = List(1001) { clientCredentialsEntity() }
+        matching(first = entities, again = entities)
+        val selects = mutableListOf<Collection<UUID>>()
+        val updates = mutableListOf<List<UUID>>()
+        val reads = mutableListOf<Collection<UUID>>()
+        coEvery { grantRepository.findLiveIdsByIdInAt(capture(selects), any()) } answers { firstArg<List<UUID>>() }
+        coEvery { grantRepository.findLiveIdsByActorGrantIdInAt(any(), any()) } returns emptyList()
+        coEvery { grantRepository.updateRevokedAtByIdIn(capture(updates), any(), "ADMIN", null) } answers {
+            firstArg<List<UUID>>().size
+        }
+        coEvery { grantRepository.findByIdIn(capture(reads)) } returns emptyList()
 
-        grantManager().revokeGrants(GrantRevocationCriteria(userIds = userIds), GrantRevokedBy.ADMIN, null)
+        val count = grantManager().revokeGrants(
+            GrantRevocationCriteria(clientIds = setOf("client")),
+            GrantRevokedBy.ADMIN,
+            null
+        )
 
-        assertEquals(listOf(1000, 1), chunks.map { it.size })
+        assertEquals(1001, count)
+        assertEquals(listOf(1000, 1), selects.map { it.size })
+        assertEquals(listOf(1000, 1), updates.map { it.size })
+        assertEquals(listOf(1000, 1), reads.map { it.size })
+    }
+
+    @Test
+    fun `revokeGrants - Writes a grant both matched and exchanged from one matched once`() = runTest {
+        val actor = clientCredentialsEntity()
+        val exchanged = clientCredentialsEntity()
+        matching(first = listOf(actor, exchanged), again = listOf(actor, exchanged))
+        val ids = listOf(actor.id!!, exchanged.id!!)
+        coEvery { grantRepository.findLiveIdsByIdInAt(ids, any()) } returns ids
+        coEvery { grantRepository.findLiveIdsByActorGrantIdInAt(ids, any()) } returns listOf(exchanged.id!!)
+        coEvery { grantRepository.updateRevokedAtByIdIn(ids, any(), "ADMIN", null) } returns 2
+        revokedRead()
+
+        val count = grantManager().revokeGrants(
+            GrantRevocationCriteria(clientIds = setOf("client")),
+            GrantRevokedBy.ADMIN,
+            null
+        )
+
+        assertEquals(2, count)
     }
 
     @Test

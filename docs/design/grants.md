@@ -412,7 +412,7 @@ revocation finds their tokens and revokes their grant.
 **An act-as grant is revoked with the grant it was exchanged from without the lock over the account
 it acts as.** Nothing writes a token under an act-as grant once the exchange that opened it is done,
 so no refresh or exchange can be racing to keep one live, and two revocations of the same act-as
-grant are settled by the database, each being one update that writes only a grant still live. A
+grant are settled by the database, each writing it by an update that writes only a grant still live. A
 revocation of the person's grants still takes their lock, as it does for every other grant it
 reaches. Taking the locks of the persons acted as when the grant they were exchanged from is revoked
 would hand a client revoking its own token a lock over every one of them — [the design
@@ -424,17 +424,19 @@ with, without reading its expiry, resolves the client it names, checks the URL t
 `ClientRedirectUriManager`, and only then revokes the grant `sid` names through `GrantManager`.
 `sid` is a generated claim like `auth_time`, which `IdTokenGenerator` writes.
 
-**`GrantManager` reads back, under the lock its revocation holds, the grants the revocation wrote
-its date on**, and hands each one carrying `openid` and holding a token to `LogoutTokenManager`,
+**A revocation selects, under the lock it holds, the identifiers of the live grants it reaches,
+and writes them by identifier**, so which grants it reaches is decided once, by the select, and the
+grants written are the grants selected. `GrantManager` reads those grants back by the same
+identifiers, and hands each one carrying `openid` and holding a token to `LogoutTokenManager`,
 which queues a logout token for every receiver of its client declaring `backchannel-logout`. Every
 revocation of a grant naming a person takes that person's lock, but for an act-as grant, which
-carries no `openid`, so no other revocation writes a grant the read looks for between the update and
-the read. `ReceiverDeliverer` attempts them: it signs each through `LogoutTokenGenerator` with the
+carries no `openid`, so no other revocation takes a grant carrying `openid` out of service between
+the select and the update. `ReceiverDeliverer` attempts them: it signs each through `LogoutTokenGenerator` with the
 key id tokens are signed with, posts it through `BackchannelLogoutClient`, and reads the endpoint's
 answer as a `DeliveryAttempt`.
 
 **`GrantStatus` is where a grant stands, and `GrantManager` reads it.** A grant is live when it
-passes the condition every revocation in `GrantRepository` writes under, read at the same moment,
+passes the condition every revocation in `GrantRepository` selects by, read at the same moment,
 so a grant listed live is one a revocation then would take out of service. The rest is read off the
 grant itself. `GrantCollectionManager` is the administrator's collection, read in memory like every
 other one there. It reads the identifier claims of every grant's person only when a free text was

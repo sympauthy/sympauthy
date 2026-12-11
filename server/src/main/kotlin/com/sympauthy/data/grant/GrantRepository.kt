@@ -45,7 +45,7 @@ interface GrantRepository : CoroutineCrudRepository<GrantEntity, UUID>, Coroutin
      * The identifiers of every grant a revocation written at [revokedAt] would reach, which is what being live
      * means.
      *
-     * It reads the same condition the revocations below write under, so a grant read as live here is one a
+     * It reads the same condition the revocations below select by, so a grant read as live here is one a
      * revocation at that moment takes out of service, and one read otherwise is one it would leave as it is.
      */
     @Query(
@@ -70,42 +70,66 @@ interface GrantRepository : CoroutineCrudRepository<GrantEntity, UUID>, Coroutin
     )
     suspend fun findLiveByIdAt(id: UUID, revokedAt: LocalDateTime): GrantEntity?
 
-    @Query(
-        """
-        UPDATE grants
-        SET revoked_at = :revokedAt, revoked_by = :revokedBy, revoked_by_id = :revokedById
-        WHERE id = :id
-          $LIVE_AT_REVOKED_AT
-        """
-    )
-    suspend fun updateRevokedAt(
-        id: UUID,
-        revokedAt: LocalDateTime,
-        revokedBy: String,
-        revokedById: UUID?
-    ): Int
-
     /**
-     * Revoke every grant a token exchange (RFC 8693) opened from a token of the grant identified by
-     * [actorGrantId]. Returns the number of grants revoked.
+     * The identifiers of the grants among [ids] that a revocation written at [revokedAt] would reach.
      */
     @Query(
         """
-        UPDATE grants
-        SET revoked_at = :revokedAt, revoked_by = :revokedBy, revoked_by_id = :revokedById
-        WHERE actor_grant_id = :actorGrantId
+        SELECT id FROM grants
+        WHERE id IN (:ids)
           $LIVE_AT_REVOKED_AT
         """
     )
-    suspend fun updateRevokedAtByActorGrantId(
-        actorGrantId: UUID,
-        revokedAt: LocalDateTime,
-        revokedBy: String,
-        revokedById: UUID?
-    ): Int
+    suspend fun findLiveIdsByIdInAt(ids: Collection<UUID>, revokedAt: LocalDateTime): List<UUID>
 
     /**
-     * Revoke every grant among [ids]. Returns the number of grants revoked.
+     * The identifiers of the grants a token exchange (RFC 8693) opened from a token of one of the grants
+     * identified by [actorGrantIds], that a revocation written at [revokedAt] would reach.
+     */
+    @Query(
+        """
+        SELECT id FROM grants
+        WHERE actor_grant_id IN (:actorGrantIds)
+          $LIVE_AT_REVOKED_AT
+        """
+    )
+    suspend fun findLiveIdsByActorGrantIdInAt(actorGrantIds: Collection<UUID>, revokedAt: LocalDateTime): List<UUID>
+
+    /**
+     * The identifiers of the grants opened by proving one of the passwords identified by [passwordIds], that a
+     * revocation written at [revokedAt] would reach.
+     */
+    @Query(
+        """
+        SELECT id FROM grants
+        WHERE password_id IN (:passwordIds)
+          $LIVE_AT_REVOKED_AT
+        """
+    )
+    suspend fun findLiveIdsByPasswordIdInAt(passwordIds: Collection<UUID>, revokedAt: LocalDateTime): List<UUID>
+
+    /**
+     * The identifiers of the grants of [userId] opened for the audience identified by [audienceId], except the
+     * act-as grants opened for it, that a revocation written at [revokedAt] would reach.
+     */
+    @Query(
+        """
+        SELECT id FROM grants
+        WHERE user_id = :userId AND audience_id = :audienceId AND actor_grant_id IS NULL
+          $LIVE_AT_REVOKED_AT
+        """
+    )
+    suspend fun findLiveIdsByUserIdAndAudienceIdAndActorGrantIdIsNullAt(
+        userId: UUID,
+        audienceId: String,
+        revokedAt: LocalDateTime
+    ): List<UUID>
+
+    /**
+     * Revoke every grant among [ids] that is still live at [revokedAt]. Returns the number of grants revoked.
+     *
+     * It keeps the condition the selects above read, so a grant that stopped being live since one of them read
+     * it is not written a second time.
      */
     @Query(
         """
@@ -122,50 +146,7 @@ interface GrantRepository : CoroutineCrudRepository<GrantEntity, UUID>, Coroutin
         revokedById: UUID?
     ): Int
 
-    /**
-     * Revoke every grant a token exchange (RFC 8693) opened from a token of one of the grants identified by
-     * [actorGrantIds]. Returns the number of grants revoked.
-     */
-    @Query(
-        """
-        UPDATE grants
-        SET revoked_at = :revokedAt, revoked_by = :revokedBy, revoked_by_id = :revokedById
-        WHERE actor_grant_id IN (:actorGrantIds)
-          $LIVE_AT_REVOKED_AT
-        """
-    )
-    suspend fun updateRevokedAtByActorGrantIdIn(
-        actorGrantIds: List<UUID>,
-        revokedAt: LocalDateTime,
-        revokedBy: String,
-        revokedById: UUID?
-    ): Int
-
-    /**
-     * Revoke every grant opened by proving one of the passwords identified by [passwordIds]. Returns the
-     * number of grants revoked.
-     */
-    @Query(
-        """
-        UPDATE grants
-        SET revoked_at = :revokedAt, revoked_by = :revokedBy, revoked_by_id = :revokedById
-        WHERE password_id IN (:passwordIds)
-          $LIVE_AT_REVOKED_AT
-        """
-    )
-    suspend fun updateRevokedAtByPasswordIdIn(
-        passwordIds: List<UUID>,
-        revokedAt: LocalDateTime,
-        revokedBy: String,
-        revokedById: UUID?
-    ): Int
-
-    /**
-     * The grants of the accounts among [userIds] that were revoked at [revokedAt] exactly. [revokedAt] has to be
-     * stored whole, with no precision the column drops, for a grant written at it to match.
-     */
-    @Query("SELECT * FROM grants WHERE user_id IN (:userIds) AND revoked_at = :revokedAt")
-    suspend fun findByUserIdInAndRevokedAt(userIds: Collection<UUID>, revokedAt: LocalDateTime): List<GrantEntity>
+    suspend fun findByIdIn(ids: Collection<UUID>): List<GrantEntity>
 
     /**
      * How long what was issued under each of the grants [ids] lives, read off its tokens and its authorization
@@ -199,26 +180,6 @@ interface GrantRepository : CoroutineCrudRepository<GrantEntity, UUID>, Coroutin
      */
     @Query("SELECT DISTINCT audience_id FROM grants")
     suspend fun findDistinctAudienceIds(): List<String>
-
-    /**
-     * Revoke every grant of [userId] opened for the audience identified by [audienceId], except the act-as
-     * grants opened for it. Returns the number of grants revoked.
-     */
-    @Query(
-        """
-        UPDATE grants
-        SET revoked_at = :revokedAt, revoked_by = :revokedBy, revoked_by_id = :revokedById
-        WHERE user_id = :userId AND audience_id = :audienceId AND actor_grant_id IS NULL
-          $LIVE_AT_REVOKED_AT
-        """
-    )
-    suspend fun updateRevokedAtByUserIdAndAudienceIdAndActorGrantIdIsNull(
-        userId: UUID,
-        audienceId: String,
-        revokedAt: LocalDateTime,
-        revokedBy: String,
-        revokedById: UUID?
-    ): Int
 
     /**
      * Delete every grant no token is left under and no authorization code names, and answer how many there
