@@ -56,6 +56,8 @@ dependencies {
     testImplementation(libs.testcontainers.sympauthy)
     // Parse the OIDC discovery document and verify id_token signatures against the server's JWKS.
     testImplementation(libs.nimbus.jose.jwt)
+    // Decode the OTLP export requests the mock collector receives.
+    testImplementation(libs.opentelemetry.proto)
 
     testRuntimeOnly(libs.junit.platform.launcher)
     testRuntimeOnly(libs.slf4j.simple)

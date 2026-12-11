@@ -1,5 +1,8 @@
 package com.sympauthy.business.claim
 
+import com.sympauthy.business.audit.AuditCause
+import com.sympauthy.business.audit.AuditManager
+import com.sympauthy.business.audit.AuditUserChanges
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.user.ProvisionalAccountManager
@@ -34,7 +37,8 @@ open class CollectedClaimManager(
     @Inject private val collectedClaimMapper: CollectedClaimMapper,
     @Inject private val collectedClaimUpdateMapper: CollectedClaimUpdateMapper,
     @Inject private val claimValueValidator: ClaimValueValidator,
-    @Inject private val claimValueMapper: ClaimValueMapper
+    @Inject private val claimValueMapper: ClaimValueMapper,
+    @Inject private val auditManager: AuditManager
 ) {
 
     /**
@@ -171,23 +175,28 @@ open class CollectedClaimManager(
      * the [user]'s claims as they were rather than some of them changed. The same commit is what releases
      * the lock: released any earlier, a competitor checking the same value would find it free and write it
      * before the rows holding it were visible.
+     *
+     * A write to a committed [user] that changes a value is recorded as an Update made by [cause], in the same
+     * transaction; a caller passing no [cause] records nothing, and neither does a write leaving every value as it
+     * was. A provisional account is recorded once its sign-up completes.
      */
     @Transactional
     open suspend fun applyUpdates(
         user: User,
-        applicableUpdates: List<CollectedClaimUpdate>
+        applicableUpdates: List<CollectedClaimUpdate>,
+        cause: AuditCause? = null
     ): List<CollectedClaim> {
         if (user.sessionId != null) {
-            return writeUpdates(user, applicableUpdates)
+            return writeUpdates(user, applicableUpdates, null)
         }
         val identifierValues = getIdentifierFoldedValuesIn(applicableUpdates)
         if (identifierValues.isEmpty()) {
-            return writeUpdates(user, applicableUpdates)
+            return writeUpdates(user, applicableUpdates, cause)
         }
         val keys = identifierValues.values.map(LockKey::IdentifierValue)
         return lockManager.withLock(keys) {
             checkIdentifierValuesFree(user, identifierValues)
-            writeUpdates(user, applicableUpdates)
+            writeUpdates(user, applicableUpdates, cause)
         }
     }
 
@@ -287,7 +296,8 @@ open class CollectedClaimManager(
 
     internal suspend fun writeUpdates(
         user: User,
-        applicableUpdates: List<CollectedClaimUpdate>
+        applicableUpdates: List<CollectedClaimUpdate>,
+        cause: AuditCause?
     ): List<CollectedClaim> = coroutineScope {
         val collectionDate = LocalDateTime.now()
         val existingEntityByClaimMap = collectedClaimRepository.findByUserId(user.id)
@@ -307,8 +317,16 @@ open class CollectedClaimManager(
             .toSet()
         val nonUpdatedOrDeletedEntities = existingEntityByClaimMap.values
             .filter { !updatedAndDeletedClaims.contains(it.claim) }
+        val createdEntities = deferredCreatedEntities.await()
 
-        (deferredCreatedEntities.await() + updatedEntities + nonUpdatedOrDeletedEntities)
+        if (cause != null) {
+            val changedClaims = (createdEntities.map(CollectedClaimEntity::claim) + updatedAndDeletedClaims)
+                .distinct()
+                .sorted()
+            auditManager.recordUserUpdated(user.id, AuditUserChanges(claimsChanged = changedClaims), cause)
+        }
+
+        (createdEntities + updatedEntities + nonUpdatedOrDeletedEntities)
             .mapNotNull(collectedClaimMapper::toCollectedClaim)
     }
 
@@ -364,8 +382,13 @@ open class CollectedClaimManager(
      *
      * [value] is the one a code reached. A claim written since holds a value nothing proved, and is left
      * unverified, as `docs/design/claims.md` has a verification be the value's.
+     *
+     * The claims of a committed [user] it marks are recorded as an Update its person made, in the same transaction,
+     * so neither the marks nor the event recording them is kept without the other. A provisional account is
+     * recorded once its sign-up completes.
      */
-    suspend fun markClaimsVerified(
+    @Transactional
+    open suspend fun markClaimsVerified(
         user: User,
         claims: List<EnabledClaim>,
         value: String
@@ -373,13 +396,21 @@ open class CollectedClaimManager(
         val verificationDate = LocalDateTime.now()
         // !! because a value that is not null never writes as null.
         val storedValue = claimValueMapper.toEntity(value)!!
-        return claims.map(Claim::id).sumOf {
+        val verifiedClaims = claims.map(Claim::id).filter {
             collectedClaimRepository.updateClaimsToVerified(
                 userId = user.id,
                 claim = it,
                 value = storedValue,
                 verificationDate = verificationDate
+            ) > 0
+        }
+        if (user.sessionId == null) {
+            auditManager.recordUserUpdated(
+                userId = user.id,
+                changes = AuditUserChanges(claimsValidated = verifiedClaims.distinct().sorted()),
+                cause = AuditCause.Person(user.id)
             )
-        } > 0
+        }
+        return verifiedClaims.isNotEmpty()
     }
 }

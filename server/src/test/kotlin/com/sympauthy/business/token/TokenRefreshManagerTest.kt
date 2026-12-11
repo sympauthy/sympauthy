@@ -71,7 +71,7 @@ class TokenRefreshManagerTest {
     @SpyK
     var grantManager = GrantManager(
         mockk(), mockk(), mockk(), userManager, mockk(),
-        TokenMetrics(OpenTelemetry.noop()), mockk(), mockk()
+        TokenMetrics(OpenTelemetry.noop()), mockk(), mockk(), mockk()
     )
 
     @MockK

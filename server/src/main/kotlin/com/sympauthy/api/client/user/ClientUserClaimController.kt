@@ -9,6 +9,7 @@ import com.sympauthy.api.TemporarilyUnavailableResponse
 import com.sympauthy.api.UNAUTHORIZED_RESPONSE_DESCRIPTION
 import com.sympauthy.api.client.CLIENT_USER_NOT_FOUND_RESPONSE_DESCRIPTION
 import com.sympauthy.api.orNotFound
+import com.sympauthy.business.audit.AuditCause
 import com.sympauthy.business.claim.Claim
 import com.sympauthy.business.claim.ClaimAclManager
 import com.sympauthy.business.claim.ClaimManager
@@ -152,7 +153,7 @@ class ClientUserClaimController(
         // The write answers every claim this client may read after it, which is the same set the read would.
         val updates = collectedClaimUpdateMapper.toUpdates(body)
         val claims = consentAwareCollectedClaimManager.updateByClient(
-            clientUser.user, client.audience, updates, doors
+            clientUser.user, client.audience, updates, doors, AuditCause.Client(client.id)
         )
         val generatedClaimValues = generatedClaimsManager.computeValuesReadableByClient(clientUser.user, doors)
         return claimMapper.toResource(userId, claims, generatedClaimValues)

@@ -1,5 +1,6 @@
 package com.sympauthy.business.flow.provider
 
+import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.claim.ClaimManager
 import com.sympauthy.business.claim.CollectedClaimManager
 import com.sympauthy.business.claim.EnabledClaim
@@ -10,6 +11,7 @@ import com.sympauthy.business.flow.InteractiveFlowCredentialDispatcher
 import com.sympauthy.business.flow.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.InteractiveFlowHandlerRegistry
 import com.sympauthy.business.flow.InteractiveFlowSessionManager
+import com.sympauthy.business.flow.InteractiveFlowSignInRecorder
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.InteractiveFlowStepPage
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
@@ -132,6 +134,12 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
     @MockK
     lateinit var remoteCallMonitor: RemoteCallMonitor
 
+    @MockK(relaxed = true)
+    lateinit var signInRecorder: InteractiveFlowSignInRecorder
+
+    @MockK(relaxed = true)
+    lateinit var auditManager: AuditManager
+
     private val metrics = InMemoryMetrics()
 
     @SpyK
@@ -152,7 +160,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
             handlerRegistry = InteractiveFlowHandlerRegistry(
                 handlers = emptyList(),
                 credentialAppliers = listOf(
-                    ReauthenticationCredentialApplier(reauthenticationManager, providerClaimsManager),
+                    ReauthenticationCredentialApplier(reauthenticationManager, providerClaimsManager, signInRecorder),
                     AccountEstablishingCredentialApplier(
                         sessionManager = sessionManager,
                         authorizationManager = authorizationManager,
@@ -168,7 +176,8 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
                         claimManager = claimManager,
                         collectedClaimManager = collectedClaimManager,
                         lockManager = lockManager,
-                        uncheckedAuthConfig = uncheckedAuthConfig
+                        uncheckedAuthConfig = uncheckedAuthConfig,
+                        auditManager = auditManager
                     )
                 ),
                 flowTypeHandlers = emptyList()

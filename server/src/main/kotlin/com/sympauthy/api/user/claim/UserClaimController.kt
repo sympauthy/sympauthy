@@ -8,6 +8,7 @@ import com.sympauthy.api.UNAUTHORIZED_RESPONSE_DESCRIPTION
 import com.sympauthy.api.USER_SURFACE
 import com.sympauthy.api.exception.accessTokenChallengeExceptionOf
 import com.sympauthy.api.orNotFound
+import com.sympauthy.business.audit.AuditCause
 import com.sympauthy.business.claim.Claim
 import com.sympauthy.business.claim.ClaimAclManager
 import com.sympauthy.business.claim.ClaimManager
@@ -167,7 +168,13 @@ class UserClaimController(
 
         // The write answers every claim the person may read after it, which is the same set the read would.
         val updates = collectedClaimUpdateMapper.toUpdates(body)
-        val claims = consentAwareCollectedClaimManager.updateByPerson(user, audienceId, updates, doors)
+        // An act-as token is its client acting alone; any other is the person acting through it.
+        val cause = if (userAuth.authenticationToken.grant.actorGrantId != null) {
+            AuditCause.Client(userAuth.client.id)
+        } else {
+            AuditCause.PersonThroughClient(user.id, userAuth.client.id)
+        }
+        val claims = consentAwareCollectedClaimManager.updateByPerson(user, audienceId, updates, doors, cause)
         val generatedClaimValues = generatedClaimsManager.computeValuesReadableByPerson(user, doors)
         return claimMapper.toResource(claims, generatedClaimValues)
     }

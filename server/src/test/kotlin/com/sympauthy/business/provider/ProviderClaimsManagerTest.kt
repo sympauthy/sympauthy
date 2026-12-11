@@ -1,5 +1,6 @@
 package com.sympauthy.business.provider
 
+import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.data.provider.ProviderUserInfoEntity
 import com.sympauthy.data.provider.ProviderUserInfoRepository
@@ -29,6 +30,9 @@ class ProviderClaimsManagerTest {
 
     @MockK
     lateinit var userInfoMapper: ProviderUserInfoMapper
+
+    @MockK(relaxed = true)
+    lateinit var auditManager: AuditManager
 
     @InjectMockKs
     lateinit var manager: ProviderClaimsManager

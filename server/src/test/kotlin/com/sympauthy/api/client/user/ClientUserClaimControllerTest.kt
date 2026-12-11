@@ -3,6 +3,7 @@ package com.sympauthy.api.client.user
 import com.sympauthy.api.CollectedClaimUpdateMapper
 import com.sympauthy.api.exception.LocalizedHttpException
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audit.AuditCause
 import com.sympauthy.business.claim.ClaimAclContext
 import com.sympauthy.business.claim.ClaimAclManager
 import com.sympauthy.business.claim.ClaimAclTokenDoors
@@ -212,7 +213,9 @@ class ClientUserClaimControllerTest {
         every { collectedClaimUpdateMapper.toUpdates(body) } returns updates
         // The read is left unstubbed: reaching the assertion is proof the answer is the one the write returned.
         coEvery {
-            consentAwareCollectedClaimManager.updateByClient(user, audience, updates, doors)
+            consentAwareCollectedClaimManager.updateByClient(
+                user, audience, updates, doors, AuditCause.Client("client")
+            )
         } returns collectedClaims
         coEvery { generatedClaimsManager.computeValuesReadableByClient(user, doors) } returns generatedClaimValues
         every { claimMapper.toResource(userId, collectedClaims, generatedClaimValues) } returns resource

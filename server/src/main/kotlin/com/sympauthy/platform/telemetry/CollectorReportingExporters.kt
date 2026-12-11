@@ -14,8 +14,9 @@ import io.opentelemetry.sdk.trace.data.SpanData
 import io.opentelemetry.sdk.trace.export.SpanExporter
 
 /**
- * Reports the exports of every signal to [Condition.Collector], which recovers only once every signal whose
- * last export failed has exported again, for the reason `docs/design/telemetry.md` gives.
+ * Reports the exports of every signal to [Condition.Collector], the record of security events included, which
+ * recovers only once every signal whose last export failed has exported again, for the reason
+ * `docs/design/telemetry.md` gives.
  */
 class CollectorReport(
     private val conditionMonitor: ConditionMonitor
@@ -69,7 +70,11 @@ class CollectorReport(
         }
     }
 
-    internal enum class Signal { TRACES, METRICS, LOGS }
+    /**
+     * What an export carried: one of the SDK's signals, or the record of security events, which
+     * [AuditRecordExporter] exports apart from them.
+     */
+    internal enum class Signal { TRACES, METRICS, LOGS, AUDIT }
 }
 
 /**

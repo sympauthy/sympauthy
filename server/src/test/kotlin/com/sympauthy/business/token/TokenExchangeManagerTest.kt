@@ -3,6 +3,7 @@ package com.sympauthy.business.token
 import com.sympauthy.api.exception.OAuth2Exception
 import com.sympauthy.business.actas.ActAsRuleManager
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.claim.ClaimAclContext
 import com.sympauthy.business.claim.ClaimAclManager
 import com.sympauthy.business.claim.ClaimAclTokenDoors
@@ -24,6 +25,7 @@ import com.sympauthy.business.user.UserManager
 import com.sympauthy.platform.telemetry.TokenMetrics
 import io.micronaut.http.HttpStatus.INTERNAL_SERVER_ERROR
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.junit5.MockKExtension
 import io.mockk.mockk
@@ -48,7 +50,7 @@ class TokenExchangeManagerTest {
      */
     private val grantManager = spyk(
         GrantManager(
-            mockk(), mockk(), mockk(), mockk(), mockk(), TokenMetrics(OpenTelemetry.noop()), mockk(), mockk()
+            mockk(), mockk(), mockk(), mockk(), mockk(), TokenMetrics(OpenTelemetry.noop()), mockk(), mockk(), mockk()
         )
     )
     private val accessTokenGenerator = mockk<AccessTokenGenerator>()
@@ -56,6 +58,7 @@ class TokenExchangeManagerTest {
     private val userManager = mockk<UserManager>()
     private val collectedClaimManager = mockk<CollectedClaimManager>()
     private val actAsRuleManager = mockk<ActAsRuleManager>()
+    private val auditManager = mockk<AuditManager>(relaxed = true)
 
     private val defaultAudience = Audience(id = "default", tokenAudience = "default-aud")
     private val backendAudience = Audience(id = "backend", tokenAudience = "backend-aud")
@@ -79,7 +82,8 @@ class TokenExchangeManagerTest {
             claimAclManager = claimAclManager,
             userManager = userManager,
             collectedClaimManager = collectedClaimManager,
-            actAsRuleManager = actAsRuleManager
+            actAsRuleManager = actAsRuleManager,
+            auditManager = auditManager
         )
 
     /**
@@ -260,6 +264,7 @@ class TokenExchangeManagerTest {
             manager().exchangeForActAsToken(actingClient, exchange(userId.toString()))
         }
         assertEquals(INVALID_REQUEST, ex.errorCode)
+        coVerify(exactly = 0) { auditManager.recordAccountSwitch(any()) }
     }
 
     @Test
@@ -298,11 +303,12 @@ class TokenExchangeManagerTest {
         stubKnownUser()
         coEvery { actAsRuleManager.isActAsAllowed(actingClient, emptyList()) } returns true
         val encoded = mockk<EncodedAuthenticationToken>()
-        stubIssuance(actorToken, defaultAudience, encoded)
+        val grant = stubIssuance(actorToken, defaultAudience, encoded)
 
         val result = manager().exchangeForActAsToken(actingClient, exchange(userId.toString()))
 
         assertEquals(encoded, result)
+        coVerify { auditManager.recordAccountSwitch(grant) }
     }
 
     @Test

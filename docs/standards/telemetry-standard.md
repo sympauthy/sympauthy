@@ -30,7 +30,9 @@ collector.
 
 **Everything leaves through the one SDK the tracing module builds.** A library exporting through a
 client of its own — a Micrometer registry, a second OTLP exporter, a vendor's agent — is not
-added.
+added. [The record of security events](../design/audit.md) is the one exception: its exporter,
+`AuditRecordExporter`, is a copy of the SDK's own log exporter, so that a record never waits in a
+queue that drops it.
 
 **An exporter the SDK builds is reported to `Condition.Collector`.** Wrap it in
 `TelemetryExportCustomizer`, through the `CollectorReport` the other signals share, so that its
@@ -48,6 +50,9 @@ declares.** A path naming an account, a client's id and a provider's id are iden
 
 **An attribute never carries a credential or a value a person typed.** A token, a code, a state, a
 secret, a password, a claim's value, or a query string that may hold one.
+
+**The OCSF event a security record carries as its body is not held to these rules.** What it
+carries is [the audit record](../design/audit.md)'s to decide, and it never carries a claim's value.
 
 ## Logs
 
@@ -180,8 +185,6 @@ response twin and the client's empty; a deployment that names one owns what it c
 
 **The sampler a deployment turns traces on with.** Nothing here constrains what a deployment writes
 under `otel.traces.sampler`.
-
-**A record of security events.** It is not telemetry, and nothing here governs its delivery.
 
 ---
 

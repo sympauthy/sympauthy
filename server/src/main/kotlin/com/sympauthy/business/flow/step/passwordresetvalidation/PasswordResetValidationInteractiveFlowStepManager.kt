@@ -1,5 +1,6 @@
 package com.sympauthy.business.flow.step.passwordresetvalidation
 
+import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.flow.InteractiveFlow
 import com.sympauthy.business.flow.InteractiveFlowSession
@@ -40,7 +41,8 @@ open class PasswordResetValidationInteractiveFlowStepManager(
     @Inject private val userManager: UserManager,
     @Inject private val validationCodeManager: ValidationCodeManager,
     @Inject private val userSecurityContextManager: UserSecurityContextManager,
-    @Inject private val authenticationMetrics: AuthenticationMetrics
+    @Inject private val authenticationMetrics: AuthenticationMetrics,
+    @Inject private val auditManager: AuditManager
 ) {
 
     /**
@@ -53,6 +55,8 @@ open class PasswordResetValidationInteractiveFlowStepManager(
      *
      * Recorded as an attempt of `kind` `reset`, unless it reached a session where proving the account no longer
      * applies, which authenticates nobody.
+     *
+     * A wrong code typed for an account is recorded as a failed Password Reset of it.
      *
      * Throws the recoverable `flow.password.reset.invalid_code` where [code] matches no code sent to that account
      * in [session], matches one that has expired, or where no code was sent at all — the identifier typed being
@@ -74,10 +78,16 @@ open class PasswordResetValidationInteractiveFlowStepManager(
             return@recordAttemptOfDeclaredKind session
         }
 
-        val user = findProvenUserOrNull(session, passwordReset, code) ?: throw recoverableBusinessExceptionOf(
-            detailsId = "flow.password.reset.invalid_code",
-            descriptionId = "description.flow.password.reset.invalid_code"
-        )
+        val user = findProvenUserOrNull(session, passwordReset, code)
+        if (user == null) {
+            // Recorded against the account the code was sent to; a code typed for an identifier no account holds
+            // names nobody.
+            passwordReset.userId?.let { auditManager.recordFailedPasswordReset(it) }
+            throw recoverableBusinessExceptionOf(
+                detailsId = "flow.password.reset.invalid_code",
+                descriptionId = "description.flow.password.reset.invalid_code"
+            )
+        }
 
         // Stamped before the flow advances, as a password sign-in stamps it: completing the flow folds it. Outside
         // the transaction below, since the stamp fails quietly and a failed statement aborts a transaction on

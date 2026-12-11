@@ -85,7 +85,9 @@ the reason a pattern carries no caller data.
 **What a span, a metric or an exported attribute may carry.** [The telemetry
 standard](telemetry-standard.md) holds it.
 
-**A record of security events.** Its delivery is not a log line's, and nothing here governs it.
+**A record of security events.** It is not a log line: [the telemetry
+standard](telemetry-standard.md) governs its export, and [the audit record](../design/audit.md) what
+it carries.
 
 **The console's format.** It is written for a person to read, and nothing here shapes it beyond the
 caller data it may not carry.

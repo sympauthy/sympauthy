@@ -1,5 +1,6 @@
 package com.sympauthy.business.flow.step.passwordresetvalidation
 
+import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.flow.InteractiveFlow
 import com.sympauthy.business.flow.InteractiveFlowSessionManager
@@ -68,6 +69,9 @@ class PasswordResetValidationInteractiveFlowStepManagerTest {
 
     @SpyK
     var authenticationMetrics = AuthenticationMetrics(metrics.openTelemetry)
+
+    @MockK(relaxed = true)
+    lateinit var auditManager: AuditManager
 
     @InjectMockKs
     lateinit var manager: PasswordResetValidationInteractiveFlowStepManager

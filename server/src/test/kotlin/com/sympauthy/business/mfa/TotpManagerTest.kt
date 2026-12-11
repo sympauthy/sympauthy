@@ -1,5 +1,7 @@
 package com.sympauthy.business.mfa
 
+import com.sympauthy.business.audit.AuditCause
+import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.user.User
 import com.sympauthy.data.lock.ObjectLockRepository
@@ -40,6 +42,9 @@ class TotpManagerTest {
 
     @SpyK
     var lockManager = LockManager(objectLockRepository, HeldStripes(), LockMetrics(OpenTelemetry.noop()))
+
+    @MockK(relaxed = true)
+    lateinit var auditManager: AuditManager
 
     @InjectMockKs
     lateinit var manager: TotpManager
@@ -204,7 +209,7 @@ class TotpManagerTest {
             creationDate = LocalDateTime.now(),
             confirmedDate = null
         )
-        val updatedEntity = mockk<TotpEnrollmentEntity>()
+        val updatedEntity = mockk<TotpEnrollmentEntity> { every { sessionId } returns null }
         val updatedEnrollment = mockk<TotpEnrollment>()
 
         coJustRun { totpEnrollmentRepository.confirm(enrollmentId, any()) }
@@ -219,7 +224,34 @@ class TotpManagerTest {
             objectLockRepository.lock(LockKey.User(userId).stripe)
             totpEnrollmentRepository.confirm(enrollmentId, any())
             totpEnrollmentRepository.deleteByUserIdAndConfirmedDateIsNull(userId)
+            auditManager.recordMfaFactorEnabled(userId)
         }
+    }
+
+    @Test
+    fun `confirmEnrollment - Record nothing for an enrollment of an account still being signed up`() = runTest {
+        val enrollmentId = UUID.randomUUID()
+        val currentStep = System.currentTimeMillis() / 1000 / TotpManager.TIME_STEP_SECONDS
+        val validCode = manager.generateCode(RFC_SECRET, currentStep)
+        val enrollment = TotpEnrollment(
+            id = enrollmentId,
+            userId = userId,
+            secret = RFC_SECRET,
+            creationDate = LocalDateTime.now(),
+            confirmedDate = null
+        )
+        val updatedEntity = mockk<TotpEnrollmentEntity> {
+            every { this@mockk.sessionId } returns this@TotpManagerTest.sessionId
+        }
+
+        coJustRun { totpEnrollmentRepository.confirm(enrollmentId, any()) }
+        coEvery { totpEnrollmentRepository.deleteByUserIdAndConfirmedDateIsNull(userId) } returns 1
+        coEvery { totpEnrollmentRepository.findById(enrollmentId) } returns updatedEntity
+        every { totpEnrollmentMapper.toTotpEnrollment(updatedEntity) } returns mockk()
+
+        manager.confirmEnrollment(enrollment, validCode)
+
+        coVerify(exactly = 0) { auditManager.recordMfaFactorEnabled(any()) }
     }
 
     @Test
@@ -292,15 +324,20 @@ class TotpManagerTest {
     }
 
     @Test
-    fun `deleteEnrollment - Deletes enrollment by id`() = runTest {
+    fun `deleteEnrollment - Deletes enrollment by id and records it removed by the cause`() = runTest {
         val enrollmentId = UUID.randomUUID()
-        val enrollment = mockk<TotpEnrollment> { every { id } returns enrollmentId }
+        val enrollment = mockk<TotpEnrollment> {
+            every { id } returns enrollmentId
+            every { this@mockk.userId } returns this@TotpManagerTest.userId
+        }
+        val cause = AuditCause.Administrator(UUID.randomUUID())
 
         coEvery { totpEnrollmentRepository.deleteById(enrollmentId) } returns 1
 
-        manager.deleteEnrollment(enrollment)
+        manager.deleteEnrollment(enrollment, cause)
 
         coVerify { totpEnrollmentRepository.deleteById(enrollmentId) }
+        coVerify { auditManager.recordMfaFactorDisabled(userId, cause) }
     }
 
     @Test

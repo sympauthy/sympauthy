@@ -364,9 +364,9 @@ extending it, so the overloads taking a built string are not there to be called.
 
 ## What this document does not settle
 
-**A record of security events.** An audit trail kept for operators and for the person concerned is
-not a log line, and nothing here is its delivery: a queue that drops under pressure is the wrong
-home for a record somebody will be held to.
+**A record of security events.** It is not a log line, and nothing here is its delivery: a queue
+that drops under pressure is the wrong home for a record somebody will be held to, and [the audit
+record](audit.md) goes through [delivery](delivery.md) instead.
 
 **The security context.** Its writes stay on the request path, in the order a later step of the
 same flow reads them; [the security context](security-context.md) is their design, and nothing here

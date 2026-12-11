@@ -4,6 +4,7 @@ import com.sympauthy.config.actas.ActAsRulesConfig
 import com.sympauthy.config.admin.AdminConfig
 import com.sympauthy.config.advanced.AdvancedConfig
 import com.sympauthy.config.audience.AudiencesConfig
+import com.sympauthy.config.audit.AuditConfig
 import com.sympauthy.config.auth.AuthConfig
 import com.sympauthy.config.claim.ClaimTemplatesConfig
 import com.sympauthy.config.claim.ClaimsConfig
@@ -44,6 +45,7 @@ class ConfigReadiness(
     @Inject private val adminConfig: AdminConfig,
     @Inject private val advancedConfig: AdvancedConfig,
     @Inject private val audiencesConfig: AudiencesConfig,
+    @Inject private val auditConfig: AuditConfig,
     @Inject private val authConfig: AuthConfig,
     @Inject private val authorizationFlowsConfig: AuthorizationFlowsConfig,
     @Inject private val claimTemplatesConfig: ClaimTemplatesConfig,
@@ -69,6 +71,7 @@ class ConfigReadiness(
         adminConfig,
         advancedConfig,
         audiencesConfig,
+        auditConfig,
         authConfig,
         authorizationFlowsConfig,
         bootstrapInvitationsConfig,

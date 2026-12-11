@@ -1,5 +1,6 @@
 package com.sympauthy.business.invitation
 
+import com.sympauthy.business.audit.AuditCause
 import java.util.*
 
 /**
@@ -51,3 +52,13 @@ val InvitationActor.userIdOrNull: UUID?
  */
 val InvitationActor.clientIdOrNull: String?
     get() = (this as? InvitationActor.Client)?.clientId
+
+/**
+ * Who this actor is as a recorded event names them: an administrator, a client, or the server itself for a bootstrap
+ * invitation.
+ */
+fun InvitationActor.toAuditCause(): AuditCause = when (this) {
+    is InvitationActor.Admin -> AuditCause.Administrator(userId)
+    is InvitationActor.Client -> AuditCause.Client(clientId)
+    is InvitationActor.Bootstrap -> AuditCause.Server
+}

@@ -19,7 +19,12 @@ enum class LeasedJob {
      * Deleting the tokens and codes that are done with, and then the grants left with neither — see
      * `docs/design/grants.md`.
      */
-    CLEAN_FINISHED_GRANTS;
+    CLEAN_FINISHED_GRANTS,
+
+    /**
+     * Deleting the recorded security events older than `audit.retention` — see `docs/design/audit.md`.
+     */
+    CLEAN_EXPIRED_AUDIT_EVENTS;
 
     /** The `job_leases` row this job takes, spelled the way the migration seeded it. */
     val leaseName: String

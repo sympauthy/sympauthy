@@ -1,6 +1,7 @@
 package com.sympauthy.business.invitation
 
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.claim.ClaimAclTokenDoors
 import com.sympauthy.business.claim.ClaimManager
 import com.sympauthy.business.claim.ClaimValueValidator
@@ -17,6 +18,7 @@ import com.sympauthy.config.advanced.orThrow
 import com.sympauthy.data.invitation.InvitationEntity
 import com.sympauthy.data.invitation.InvitationRepository
 import com.sympauthy.platform.log.loggerForClass
+import io.micronaut.transaction.annotation.Transactional
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import kotlinx.coroutines.flow.toList
@@ -31,7 +33,7 @@ import java.util.*
  * Raw tokens are returned only once at creation time and never stored in plaintext.
  */
 @Singleton
-class InvitationManager(
+open class InvitationManager(
     @Inject private val claimManager: ClaimManager,
     @Inject private val claimValueValidator: ClaimValueValidator,
     @Inject private val collectedClaimManager: CollectedClaimManager,
@@ -40,7 +42,8 @@ class InvitationManager(
     @Inject private val invitationHashGenerator: InvitationHashGenerator,
     @Inject private val invitationTokenGenerator: InvitationTokenGenerator,
     @Inject private val invitationMapper: InvitationMapper,
-    @Inject private val uncheckedAdvancedConfig: AdvancedConfig
+    @Inject private val uncheckedAdvancedConfig: AdvancedConfig,
+    @Inject private val auditManager: AuditManager
 ) {
 
     private val logger = loggerForClass()
@@ -60,8 +63,13 @@ class InvitationManager(
      * is creating it — see [validateAndCleanClaims]. [lockedClaims] names those of [claims] the invitation
      * locks, and is checked by [validateLockedClaims] once [claims] are. [expiresAt] is resolved by
      * [resolveExpiresAt], which refuses one that is not in the future.
+     *
+     * The invitation and the Entity Management / Create recording it commit together, so neither is kept without
+     * the other. The token is hashed inside that transaction: an invitation is created rarely, and a connection
+     * held through one hash costs less than a write of the invitation that outlives its record.
      */
-    suspend fun createInvitation(
+    @Transactional
+    open suspend fun createInvitation(
         audience: Audience,
         claims: Map<String, String>?,
         lockedClaims: List<String>?,
@@ -101,8 +109,9 @@ class InvitationManager(
             createdAt = now,
             expiresAt = resolvedExpiresAt,
         )
-        val saved = invitationRepository.save(entity)
-        return invitationMapper.toInvitation(saved) to encodedToken
+        val invitation = invitationMapper.toInvitation(invitationRepository.save(entity))
+        auditManager.recordInvitationCreated(invitation.id, createdBy.toAuditCause())
+        return invitation to encodedToken
     }
 
     /**
@@ -447,14 +456,21 @@ class InvitationManager(
      * Throws a non-recoverable [BusinessException] `invitation.cannot_revoke` when the invitation is no longer
      * pending, expired included. The write checks that, not [invitation]: its caller read it earlier, and a
      * sign-up may have consumed it since.
+     *
+     * The revocation and the Entity Management / Deactivate recording it commit together, so neither is kept
+     * without the other.
      */
-    suspend fun revokeInvitation(invitation: Invitation, revokedBy: InvitationActor): Invitation {
+    @Transactional
+    open suspend fun revokeInvitation(invitation: Invitation, revokedBy: InvitationActor): Invitation {
         val revoked = invitationRepository.revokeIfPending(
             id = invitation.id,
             revokedAt = LocalDateTime.now(),
             revokedBy = revokedBy.kind.name,
             revokedById = revokedBy.id
         )
+        if (revoked > 0) {
+            auditManager.recordInvitationRevoked(invitation.id, revokedBy.toAuditCause())
+        }
         val current = findById(invitation.id)
         if (revoked == 0) {
             throw businessExceptionOf(

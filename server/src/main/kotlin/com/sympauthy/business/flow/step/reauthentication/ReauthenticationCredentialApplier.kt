@@ -1,8 +1,10 @@
 package com.sympauthy.business.flow.step.reauthentication
 
+import com.sympauthy.business.audit.AuditFailure
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.flow.InteractiveFlowCredentialApplier
 import com.sympauthy.business.flow.InteractiveFlowSession
+import com.sympauthy.business.flow.InteractiveFlowSignInRecorder
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.VerifiedCredential
@@ -22,7 +24,8 @@ import jakarta.inject.Singleton
 @Singleton
 class ReauthenticationCredentialApplier(
     @Inject private val reauthenticationManager: ReauthenticationInteractiveFlowStepManager,
-    @Inject private val providerClaimsManager: ProviderClaimsManager
+    @Inject private val providerClaimsManager: ProviderClaimsManager,
+    @Inject private val signInRecorder: InteractiveFlowSignInRecorder
 ) : InteractiveFlowCredentialApplier {
 
     override val steps = setOf(InteractiveFlowStep.REAUTHENTICATION)
@@ -68,6 +71,10 @@ class ReauthenticationCredentialApplier(
             is VerifiedCredential.ProviderIdentity -> {
                 val linkedUserInfo = credential.linkedUserInfo
                 if (reauthentication == null || linkedUserInfo?.userId != reauthentication.userId) {
+                    // Somebody proved an identity that is not the account's: a failed sign-in against it.
+                    reauthentication?.let {
+                        signInRecorder.recordFailedSignIn(session, it.userId, AuditFailure.OTHER)
+                    }
                     throw recoverableBusinessExceptionOf(
                         detailsId = "provider.not_linked",
                         descriptionId = "description.provider.not_linked",

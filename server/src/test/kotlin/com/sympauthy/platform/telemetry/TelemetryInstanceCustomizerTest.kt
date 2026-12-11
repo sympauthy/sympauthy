@@ -1,5 +1,6 @@
 package com.sympauthy.platform.telemetry
 
+import io.mockk.mockk
 import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.common.Attributes
 import io.opentelemetry.sdk.resources.Resource
@@ -9,7 +10,7 @@ import java.util.*
 
 class TelemetryInstanceCustomizerTest {
 
-    private val customizer = TelemetryInstanceCustomizer()
+    private val customizer = TelemetryInstanceCustomizer(mockk(relaxed = true))
 
     private val instanceId = UUID.randomUUID()
 

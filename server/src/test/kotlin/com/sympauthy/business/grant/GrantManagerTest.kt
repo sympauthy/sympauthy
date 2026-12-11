@@ -1,6 +1,7 @@
 package com.sympauthy.business.grant
 
 import com.sympauthy.api.exception.OAuth2Exception
+import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.authorization.RequestedClaims
 import com.sympauthy.business.client.Client
 import com.sympauthy.business.client.ClientManager
@@ -77,6 +78,8 @@ class GrantManagerTest {
 
     private val clientManager = mockk<ClientManager>()
 
+    private val auditManager = mockk<AuditManager>(relaxed = true)
+
     private val web = mockk<Client>()
 
     private fun grantManager(grantExpiration: Duration? = null) = GrantManager(
@@ -87,7 +90,8 @@ class GrantManagerTest {
         uncheckedAuthConfig = authConfig(grantExpiration),
         tokenMetrics = tokenMetrics,
         logoutTokenManager = logoutTokenManager,
-        clientManager = clientManager
+        clientManager = clientManager,
+        auditManager = auditManager
     )
 
     private fun authConfig(grantExpiration: Duration?): AuthConfig = EnabledAuthConfig(
@@ -647,6 +651,18 @@ class GrantManagerTest {
         revokeAsClient(entity)
 
         coVerify(exactly = 0) { grantRepository.findLifetimesByIdIn(any()) }
+    }
+
+    @Test
+    fun `revokeGrant - Records a Logoff for the grants it wrote, revoked as the revocation says`() = runTest {
+        val entity = openIdEntity(UUID.randomUUID(), openId = false)
+
+        revokeAsClient(entity)
+
+        coVerifyOrder {
+            grantRepository.updateRevokedAtByIdIn(listOf(entity.id!!), any(), "CLIENT", null)
+            auditManager.recordLogoffs(listOf(GrantMapper().toGrant(entity)), GrantRevokedBy.CLIENT, null)
+        }
     }
 
     @Test

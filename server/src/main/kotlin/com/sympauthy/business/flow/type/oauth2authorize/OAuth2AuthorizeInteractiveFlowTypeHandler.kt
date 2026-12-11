@@ -1,6 +1,8 @@
 package com.sympauthy.business.flow.type.oauth2authorize
 
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audit.AuditAuthProtocol
+import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.authorization.AuthorizationCodeManager
 import com.sympauthy.business.claim.CollectedClaimManager
 import com.sympauthy.business.consent.ConsentManager
@@ -15,6 +17,7 @@ import com.sympauthy.business.flow.PreparedTerminalEffect
 import com.sympauthy.business.grant.GrantManager
 import com.sympauthy.business.invitation.InvitationManager
 import com.sympauthy.business.password.PasswordManager
+import com.sympauthy.business.scope.BuiltInGrantableScopeId
 import com.sympauthy.business.scope.granting.UserGrantScopesResult
 import com.sympauthy.business.scope.granting.UserScopeGrantingManager
 import com.sympauthy.business.user.User
@@ -46,6 +49,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandler(
     @Inject private val userManager: UserManager,
     @Inject private val passwordManager: PasswordManager,
     @Inject private val uncheckedFeaturesConfig: FeaturesConfig,
+    @Inject private val auditManager: AuditManager,
 ) : InteractiveFlowTypeHandler {
 
     override val flowType = InteractiveFlowType.OAUTH2_AUTHORIZE
@@ -153,7 +157,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandler(
      * complete takes it and the second is refused.
      *
      * The person's last authentication moves last, to the moment their credential was proven, which is the
-     * `auth_time` of the tokens the code leads to.
+     * `auth_time` of the tokens the code leads to, and the sign-in is recorded as a Logon opening the grant.
      *
      * Throws the non-recoverable `flow.authorization_flow.complete.password_replaced` where the password the session
      * proved has been replaced since, by a reset in another session. See `docs/design/grants.md`.
@@ -183,6 +187,18 @@ class OAuth2AuthorizeInteractiveFlowTypeHandler(
         val grant = grantManager.createAuthorizationCodeGrant(session, oauth2, userId, audience.id)
         authorizationCodeManager.generateCode(oauth2, grant)
         oauth2.authenticationDate?.let { userManager.markAuthenticated(userId, it) }
+        auditManager.recordLogon(
+            sessionId = session.id,
+            userId = userId,
+            clientId = oauth2.clientId,
+            grant = grant,
+            authProtocol = if (BuiltInGrantableScopeId.OPENID in oauth2.requestedScopes) {
+                AuditAuthProtocol.OPENID
+            } else {
+                AuditAuthProtocol.OAUTH2
+            },
+            isMfa = session.mfaPassed
+        )
     }
 
     private suspend fun checkPasswordStillStored(user: User, passwordId: UUID) {

@@ -1,5 +1,8 @@
 package com.sympauthy.business.flow.step.linkprovider
 
+import com.sympauthy.business.audit.AuditCause
+import com.sympauthy.business.audit.AuditManager
+import com.sympauthy.business.audit.AuditUserChanges
 import com.sympauthy.business.claim.ClaimManager
 import com.sympauthy.business.claim.CollectedClaimManager
 import com.sympauthy.business.exception.businessExceptionOf
@@ -39,7 +42,8 @@ class LinkProviderCredentialApplier(
     @Inject private val claimManager: ClaimManager,
     @Inject private val collectedClaimManager: CollectedClaimManager,
     @Inject private val lockManager: LockManager,
-    @Inject private val uncheckedAuthConfig: AuthConfig
+    @Inject private val uncheckedAuthConfig: AuthConfig,
+    @Inject private val auditManager: AuditManager
 ) : InteractiveFlowCredentialApplier {
 
     private val logger = loggerForClass()
@@ -123,6 +127,9 @@ class LinkProviderCredentialApplier(
      * end state `flow.link_provider.identifier_conflict` exists to refuse. One call naming both, since a
      * second one in this transaction is refused.
      *
+     * The link is recorded as an Update the person made, under the same lock and in the same transaction: the
+     * person completing the link made it, whoever started it.
+     *
      * Advancing the flow stays outside: completing takes a lock of its own, and a transaction still
      * holding this one would refuse it as a second lock naming keys this one does not hold.
      */
@@ -168,6 +175,11 @@ class LinkProviderCredentialApplier(
             // on the session (LinkProviderInteractiveFlowStepManager), and promotion is one-way, so its
             // session id is null and reading it back would only re-answer that.
             providerClaimsManager.saveUserInfo(provider, userId, sessionId = null, rawUserInfo)
+            auditManager.recordUserUpdated(
+                userId = userId,
+                changes = AuditUserChanges(providerLinked = provider.id),
+                cause = AuditCause.Person(userId)
+            )
             logger.debug { "Linked provider ${provider.id} (subject ${rawUserInfo.subject}) to user $userId." }
         }
     }

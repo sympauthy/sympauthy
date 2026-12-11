@@ -868,8 +868,9 @@ the languages whatever type it runs. Handing the languages on to a provider the 
 through is open too.
 
 **It does not record who left or went back, or from which page.** A session's outcome and the flow
-metric say a person left, and nothing counts a back, which ends no session; a trail of each
-departure and each back belongs to an audit log nothing writes yet.
+metric say a person left, and nothing counts a back, which ends no session. A departure is not a
+security event, so [the audit record](audit.md) does not record one, and a trail of departures is
+not planned.
 
 **It does not map the browser's Back to going back.** Back in the browser returns to a page a link
 was followed from, which [writes nothing](#a-step-is-one-page), and otherwise reloads an earlier

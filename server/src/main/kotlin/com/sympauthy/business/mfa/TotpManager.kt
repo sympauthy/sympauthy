@@ -1,5 +1,7 @@
 package com.sympauthy.business.mfa
 
+import com.sympauthy.business.audit.AuditCause
+import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.mfa.TotpManager.Companion.CLOCK_SKEW_STEPS
 import com.sympauthy.business.user.User
@@ -8,6 +10,7 @@ import com.sympauthy.data.mfa.TotpEnrollmentRepository
 import com.sympauthy.platform.lock.LockKey
 import com.sympauthy.platform.lock.LockManager
 import com.sympauthy.platform.random.RandomGenerator
+import io.micronaut.transaction.annotation.Transactional
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.net.URLEncoder
@@ -19,11 +22,12 @@ import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
 @Singleton
-class TotpManager(
+open class TotpManager(
     @Inject private val randomGenerator: RandomGenerator,
     @Inject private val totpEnrollmentRepository: TotpEnrollmentRepository,
     @Inject private val totpEnrollmentMapper: TotpEnrollmentMapper,
-    @Inject private val lockManager: LockManager
+    @Inject private val lockManager: LockManager,
+    @Inject private val auditManager: AuditManager
 ) {
 
     companion object {
@@ -84,14 +88,20 @@ class TotpManager(
      *
      * The enrollment is confirmed and the others deleted under the account's [LockKey.User], so an enrollment
      * another session initiates is either deleted here or initiated after the account holds a confirmed one.
+     *
+     * An enrollment of a committed account is recorded as an Enable MFA Factors in the same transaction; one a
+     * sign-up is still writing is recorded once the account it belongs to is created.
      */
     suspend fun confirmEnrollment(enrollment: TotpEnrollment, code: String): TotpEnrollment? {
         if (!isCodeValid(enrollment.secret, code)) return null
         return lockManager.withLock(listOf(LockKey.User(enrollment.userId))) {
             totpEnrollmentRepository.confirm(enrollment.id, LocalDateTime.now())
             totpEnrollmentRepository.deleteByUserIdAndConfirmedDateIsNull(enrollment.userId)
-            totpEnrollmentRepository.findById(enrollment.id)
-                ?.let(totpEnrollmentMapper::toTotpEnrollment)
+            val confirmed = totpEnrollmentRepository.findById(enrollment.id)
+            if (confirmed != null && confirmed.sessionId == null) {
+                auditManager.recordMfaFactorEnabled(enrollment.userId)
+            }
+            confirmed?.let(totpEnrollmentMapper::toTotpEnrollment)
         }
     }
 
@@ -154,10 +164,14 @@ class TotpManager(
     }
 
     /**
-     * Deletes the given TOTP [enrollment].
+     * Deletes the given TOTP [enrollment], removed by [cause], and records it as a Disable MFA Factors.
+     *
+     * The deletion and the event recording it commit together, so neither is kept without the other.
      */
-    suspend fun deleteEnrollment(enrollment: TotpEnrollment) {
+    @Transactional
+    open suspend fun deleteEnrollment(enrollment: TotpEnrollment, cause: AuditCause) {
         totpEnrollmentRepository.deleteById(enrollment.id)
+        auditManager.recordMfaFactorDisabled(enrollment.userId, cause)
     }
 
     /**

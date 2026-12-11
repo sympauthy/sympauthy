@@ -1,6 +1,7 @@
 package com.sympauthy.business.flow.type.oauth2authorize
 
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.authorization.AuthorizationCodeManager
 import com.sympauthy.business.authorization.CodeChallengeMethod
 import com.sympauthy.business.claim.CollectedClaim
@@ -81,6 +82,9 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
 
     @MockK
     lateinit var uncheckedFeaturesConfig: EnabledFeaturesConfig
+
+    @MockK(relaxed = true)
+    lateinit var auditManager: AuditManager
 
     @InjectMockKs
     lateinit var handler: OAuth2AuthorizeInteractiveFlowTypeHandler

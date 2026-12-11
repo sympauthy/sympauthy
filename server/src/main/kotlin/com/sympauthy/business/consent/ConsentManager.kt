@@ -1,6 +1,8 @@
 package com.sympauthy.business.consent
 
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audit.AuditCause
+import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.grant.GrantManager
 import com.sympauthy.business.grant.GrantRevokedBy
 import com.sympauthy.business.user.User
@@ -33,7 +35,8 @@ open class ConsentManager(
     @Inject private val grantManager: GrantManager,
     @Inject private val consentMapper: ConsentMapper,
     @Inject private val userManager: UserManager,
-    @Inject private val lockManager: LockManager
+    @Inject private val lockManager: LockManager,
+    @Inject private val auditManager: AuditManager
 ) {
 
     /**
@@ -56,7 +59,8 @@ open class ConsentManager(
      *
      * The revocation of the active consent and the insert replacing it commit together, so an insert that fails
      * — the PostgreSQL index catching a writer that forgot the lock — leaves the old consent in service rather
-     * than the account with no consent for the audience and the scopes it held gone.
+     * than the account with no consent for the audience and the scopes it held gone. The scopes it adds to the
+     * consent are recorded in the same transaction, and nothing where it adds none.
      */
     @Transactional
     open suspend fun saveConsent(
@@ -81,6 +85,12 @@ open class ConsentManager(
             } else {
                 scopes
             }
+            val addedScopes = if (existingConsent != null && revokedExisting) {
+                scopes.distinct() - existingConsent.scopes.toSet()
+            } else {
+                scopes.distinct()
+            }
+            auditManager.recordPrivilegesAssigned(user.id, addedScopes)
 
             val entity = ConsentEntity(
                 userId = user.id,
@@ -188,7 +198,8 @@ open class ConsentManager(
      * A grant opened for the audience rests on its consent whichever client holds it, not only one opened for
      * [Consent.promptedByClientId]; see `docs/design/grants.md`.
      *
-     * Both are written under [lockConsentForUser], and commit together, so a failure revoking the grants leaves
+     * Both are written under [lockConsentForUser], with the Remove Privileges recording the revocation, and commit
+     * together, so a failure revoking the grants leaves
      * the consent in service rather than revoked with its grants still live — which a second attempt could not
      * repair, since it finds the consent already revoked and revokes no grant.
      *
@@ -210,6 +221,14 @@ open class ConsentManager(
                 revokedById = revokedById
             )
             if (updatedCount > 0) {
+                auditManager.recordPrivilegesRemoved(
+                    userId = consent.userId,
+                    scopes = consent.scopes,
+                    cause = when (revokedBy) {
+                        ConsentRevokedBy.ADMIN -> AuditCause.Administrator(revokedById)
+                        ConsentRevokedBy.USER -> AuditCause.Person(revokedById)
+                    }
+                )
                 grantManager.revokeGrantsByUserAndAudience(
                     userId = consent.userId,
                     audienceId = consent.audienceId,

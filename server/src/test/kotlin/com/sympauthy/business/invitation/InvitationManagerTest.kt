@@ -1,6 +1,7 @@
 package com.sympauthy.business.invitation
 
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.claim.ClaimAclTokenDoors
 import com.sympauthy.business.claim.ClaimManager
 import com.sympauthy.business.claim.ClaimValueValidator
@@ -58,6 +59,9 @@ class InvitationManagerTest {
 
     @MockK
     lateinit var uncheckedAdvancedConfig: AdvancedConfig
+
+    @MockK(relaxed = true)
+    lateinit var auditManager: AuditManager
 
     @InjectMockKs
     lateinit var manager: InvitationManager

@@ -6,22 +6,28 @@ import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.common.Attributes
 import io.opentelemetry.sdk.autoconfigure.AutoConfiguredOpenTelemetrySdkBuilder
 import io.opentelemetry.sdk.resources.Resource
+import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.util.*
 
 /**
  * Exports this process as an instance of its own, under a `service.instance.id` it draws when it starts, as
- * `docs/design/telemetry.md` says.
+ * `docs/design/telemetry.md` says, and hands that resource to [AuditRecordExporter], whose records leave under it
+ * too.
  *
  * Under one identical resource, the running totals of two instances would interleave into one that appears to
  * reset.
  */
 @Singleton
 @Requires(property = TELEMETRY_ENABLED, notEquals = "false")
-class TelemetryInstanceCustomizer : OpenTelemetryBuilderCustomizer {
+class TelemetryInstanceCustomizer(
+    @Inject private val auditRecordExporter: AuditRecordExporter
+) : OpenTelemetryBuilderCustomizer {
 
     override fun configure(builder: AutoConfiguredOpenTelemetrySdkBuilder) {
-        builder.addResourceCustomizer { resource, _ -> identify(resource, UUID.randomUUID()) }
+        builder.addResourceCustomizer { resource, _ ->
+            identify(resource, UUID.randomUUID()).also(auditRecordExporter::useResource)
+        }
     }
 
     /**

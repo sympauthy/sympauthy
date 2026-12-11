@@ -1,11 +1,13 @@
 package com.sympauthy.business.flow.step.signin
 
+import com.sympauthy.business.audit.AuditFailure
 import com.sympauthy.business.claim.CollectedClaimManager
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.flow.InteractiveFlowCredentialDispatcher
 import com.sympauthy.business.flow.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.InteractiveFlowHandlerRegistry
 import com.sympauthy.business.flow.InteractiveFlowSessionManager
+import com.sympauthy.business.flow.InteractiveFlowSignInRecorder
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.InteractiveFlowStepPage
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
@@ -80,6 +82,9 @@ class SignInInteractiveFlowStepManagerTest {
     @MockK
     lateinit var uncheckedAuthConfig: AuthConfig
 
+    @MockK(relaxed = true)
+    lateinit var signInRecorder: InteractiveFlowSignInRecorder
+
     private val metrics = InMemoryMetrics()
 
     @SpyK
@@ -97,7 +102,7 @@ class SignInInteractiveFlowStepManagerTest {
             handlerRegistry = InteractiveFlowHandlerRegistry(
                 handlers = emptyList(),
                 credentialAppliers = listOf(
-                    ReauthenticationCredentialApplier(reauthenticationManager, providerClaimsManager),
+                    ReauthenticationCredentialApplier(reauthenticationManager, providerClaimsManager, signInRecorder),
                     AccountEstablishingCredentialApplier(
                         sessionManager = sessionManager,
                         authorizationManager = authorizationManager,
@@ -118,7 +123,8 @@ class SignInInteractiveFlowStepManagerTest {
                 credentialDispatcher = credentialDispatcher,
                 userManager = userManager,
                 uncheckedAuthConfig = uncheckedAuthConfig,
-                authenticationMetrics = authenticationMetrics
+                authenticationMetrics = authenticationMetrics,
+                signInRecorder = signInRecorder
             )
         )
     }
@@ -401,6 +407,48 @@ class SignInInteractiveFlowStepManagerTest {
         }
 
         coVerify(exactly = 0) { userSecurityContextManager.markProven(any(), any()) }
+    }
+
+    @Test
+    fun `signInWithPassword - Record a wrong password as a failed sign-in against the account, named as typed`() =
+        runTest {
+            val session = mockk<OnGoingInteractiveFlowSession>()
+            every { manager.signInEnabled } returns true
+            coEvery { manager.findByAnyIdentifierClaimValue(login) } returns user
+            coEvery { passwordManager.findMatchingPasswordIdOrNull(user, password) } returns null
+
+            assertThrows<BusinessException> {
+                manager.signInWithPassword(session, signingIn, login, password, observedRequestOf())
+            }
+
+            coVerify { signInRecorder.recordFailedSignIn(session, userId, AuditFailure.INVALID_CREDENTIALS, login) }
+        }
+
+    @Test
+    fun `signInWithPassword - Record a sign-in into a disabled account as refused for it`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        every { manager.signInEnabled } returns true
+        coEvery { manager.findByAnyIdentifierClaimValue(login) } returns user.copy(status = UserStatus.DISABLED)
+
+        assertThrows<BusinessException> {
+            manager.signInWithPassword(session, signingIn, login, password, observedRequestOf())
+        }
+
+        coVerify { signInRecorder.recordFailedSignIn(session, userId, AuditFailure.ACCOUNT_DISABLED, login) }
+        coVerify(exactly = 0) { passwordManager.findMatchingPasswordIdOrNull(any(), any()) }
+    }
+
+    @Test
+    fun `signInWithPassword - Record no failed sign-in for a login no account holds`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        every { manager.signInEnabled } returns true
+        coEvery { manager.findByAnyIdentifierClaimValue(login) } returns null
+
+        assertThrows<BusinessException> {
+            manager.signInWithPassword(session, signingIn, login, password, observedRequestOf())
+        }
+
+        coVerify(exactly = 0) { signInRecorder.recordFailedSignIn(any(), any(), any(), any()) }
     }
 
     @Test

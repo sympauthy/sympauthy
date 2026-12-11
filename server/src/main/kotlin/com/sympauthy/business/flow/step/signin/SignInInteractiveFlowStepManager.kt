@@ -1,11 +1,13 @@
 package com.sympauthy.business.flow.step.signin
 
+import com.sympauthy.business.audit.AuditFailure
 import com.sympauthy.business.claim.CollectedClaimManager
 import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.flow.InteractiveFlowCredentialDispatcher
 import com.sympauthy.business.flow.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.InteractiveFlowSession
+import com.sympauthy.business.flow.InteractiveFlowSignInRecorder
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.VerifiedCredential
 import com.sympauthy.business.flow.recordAttemptOfDeclaredKind
@@ -34,7 +36,8 @@ class SignInInteractiveFlowStepManager(
     @Inject private val credentialDispatcher: InteractiveFlowCredentialDispatcher,
     @Inject private val userManager: UserManager,
     @Inject private val uncheckedAuthConfig: AuthConfig,
-    @Inject private val authenticationMetrics: AuthenticationMetrics
+    @Inject private val authenticationMetrics: AuthenticationMetrics,
+    @Inject private val signInRecorder: InteractiveFlowSignInRecorder
 ) {
 
     /**
@@ -79,18 +82,26 @@ class SignInInteractiveFlowStepManager(
         observedRequest: ObservedRequest
     ): InteractiveFlowSession =
         authenticationMetrics.recordAttemptOfDeclaredKind(PASSWORD, null, SIGN_IN) { declareKind ->
-            val credential = verifyPassword(login, password)
+            val credential = verifyPassword(session, login, password)
             credentialDispatcher.apply(session, current, credential, observedRequest, declareKind)
         }
 
     /**
      * Return the enabled account [login] identifies and the one of its passwords [password] matches.
      *
+     * An account [login] identifies that is not enabled, or whose passwords [password] matches none of, is recorded
+     * as a failed sign-in of [session] against it, named by [login] as typed. A [login] no account holds names nobody,
+     * and records nothing.
+     *
      * Throws the recoverable `flow.password.sign_in.invalid` where either is absent, where no enabled account holds
      * [login], and where [password] matches none of its passwords alike, and the internal
      * `flow.password.sign_in.disabled` while [signInEnabled] is false. Nothing is bound on any session.
      */
-    private suspend fun verifyPassword(login: String?, password: String?): VerifiedCredential.Password {
+    private suspend fun verifyPassword(
+        session: OnGoingInteractiveFlowSession,
+        login: String?,
+        password: String?
+    ): VerifiedCredential.Password {
         if (!signInEnabled) {
             throw internalBusinessExceptionOf("flow.password.sign_in.disabled")
         }
@@ -104,6 +115,7 @@ class SignInInteractiveFlowStepManager(
         val user = findByAnyIdentifierClaimValue(login)
         // The user does not exist or has been created using a third-party provider.
         if (user == null || user.status != UserStatus.ENABLED) {
+            user?.let { signInRecorder.recordFailedSignIn(session, it.id, AuditFailure.ACCOUNT_DISABLED, login) }
             throw recoverableBusinessExceptionOf(
                 detailsId = "flow.password.sign_in.invalid",
                 descriptionId = "description.flow.password.sign_in.invalid"
@@ -111,10 +123,13 @@ class SignInInteractiveFlowStepManager(
         }
 
         val passwordId = passwordManager.findMatchingPasswordIdOrNull(user, password)
-            ?: throw recoverableBusinessExceptionOf(
+        if (passwordId == null) {
+            signInRecorder.recordFailedSignIn(session, user.id, AuditFailure.INVALID_CREDENTIALS, login)
+            throw recoverableBusinessExceptionOf(
                 detailsId = "flow.password.sign_in.invalid",
                 descriptionId = "description.flow.password.sign_in.invalid"
             )
+        }
         return VerifiedCredential.Password(user = user, passwordId = passwordId)
     }
 }

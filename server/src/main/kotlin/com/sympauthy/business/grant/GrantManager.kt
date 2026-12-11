@@ -2,6 +2,7 @@ package com.sympauthy.business.grant
 
 import com.sympauthy.api.exception.OAuth2Exception
 import com.sympauthy.api.exception.oauth2ExceptionOf
+import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.authorization.RequestedClaims
 import com.sympauthy.business.client.Client
 import com.sympauthy.business.client.ClientManager
@@ -54,7 +55,8 @@ open class GrantManager(
     @Inject private val uncheckedAuthConfig: AuthConfig,
     @Inject private val tokenMetrics: TokenMetrics,
     @Inject private val logoutTokenManager: LogoutTokenManager,
-    @Inject private val clientManager: ClientManager
+    @Inject private val clientManager: ClientManager,
+    @Inject private val auditManager: AuditManager
 ) {
 
     /**
@@ -420,24 +422,31 @@ open class GrantManager(
         }.distinct()
 
     /**
-     * Revoke the grants [ids] at [revokedAt], each that is still live then, queue the logout tokens they send, and
-     * return how many there were.
+     * Revoke the grants [ids] at [revokedAt], each that is still live then, record a Logoff for each a person is
+     * behind, queue the logout tokens they send, and return how many there were.
      */
     private suspend fun revokeByIds(
         ids: List<UUID>,
         revokedAt: LocalDateTime,
         revokedBy: GrantRevokedBy,
         revokedById: UUID?
-    ): Int = ids.chunked(REVOCATION_CHUNK_SIZE)
-        .sumOf { grantRepository.updateRevokedAtByIdIn(it, revokedAt, revokedBy.name, revokedById) }
-        .also { queueLogoutTokens(ids) }
+    ): Int {
+        val revoked = ids.chunked(REVOCATION_CHUNK_SIZE)
+            .sumOf { grantRepository.updateRevokedAtByIdIn(it, revokedAt, revokedBy.name, revokedById) }
+        val grants = ids.chunked(REVOCATION_CHUNK_SIZE)
+            .flatMap { grantRepository.findByIdIn(it) }
+            .map(grantMapper::toGrant)
+        auditManager.recordLogoffs(grants, revokedBy, revokedById)
+        queueLogoutTokens(grants)
+        return revoked
+    }
 
     /**
-     * Queue a logout token for every grant among [ids] that carries `openid` and handed its client an id token,
+     * Queue a logout token for every grant among [grants] that carries `openid` and handed its client an id token,
      * which is what gave the client a session for a logout token to end: a grant still waiting for its code to be
      * exchanged holds no token.
      *
-     * [ids] are the grants a revocation selected as live and then wrote, both under its lock. A grant carrying
+     * [grants] are the grants a revocation selected as live and then wrote, both under its lock. A grant carrying
      * `openid` names a person, and every revocation reaching it holds that person's lock, so none of them was taken
      * out of service by another revocation in between. An act-as grant is revoked without the lock over the person
      * it acts as, but carries no `openid`.
@@ -446,10 +455,8 @@ open class GrantManager(
      * tokens and its codes, and past its lifetime, nothing under it could still be used. A grant holding a token that
      * never expires, with no lifetime, has one worth delivering for ever.
      */
-    private suspend fun queueLogoutTokens(ids: List<UUID>) {
-        val revokedByClient = ids.chunked(REVOCATION_CHUNK_SIZE)
-            .flatMap { grantRepository.findByIdIn(it) }
-            .map(grantMapper::toGrant)
+    private suspend fun queueLogoutTokens(grants: List<Grant>) {
+        val revokedByClient = grants
             .filter { BuiltInGrantableScopeId.OPENID in it.grantedScopes }
             .groupBy(Grant::clientId)
             .mapNotNull { (clientId, grants) ->

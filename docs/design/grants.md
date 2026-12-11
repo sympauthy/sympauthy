@@ -299,8 +299,8 @@ grant, and the margin is what keeps the job from deleting that grant beneath it.
 
 **A revoked grant is deleted on the next run, with its tokens.** Until then an administrator reads
 who revoked it and when; afterwards it is answered as a grant this server does not hold, and a token
-whose grant is gone is refused as surely as one whose grant is revoked. A record kept past that in
-case somebody wants it would be an audit trail, which no surface shows. A refresh token without an
+whose grant is gone is refused as surely as one whose grant is revoked. The revocation outlives it
+in [the audit record](audit.md), as a Logoff naming who revoked it. A refresh token without an
 expiry keeps its grant for as long as it is not revoked. [The design
 FAQ](design-faq.md#is-a-revoked-grant-kept) holds the retention that lost.
 
@@ -466,8 +466,8 @@ the OpenID Grant Management API, which would let a client query and revoke a gra
 served; the name leaves room for it.
 
 **It does not keep a record of revocations.** A revoked grant is deleted on the next run, and with
-it who revoked it and when; an audit trail is a gap
-[security](security.md#what-this-document-does-not-settle) names of its own.
+it who revoked it and when; [the audit record](audit.md) keeps each revocation, for
+`audit.retention`.
 
 **It does not list the tokens under a grant.** An administrator reads a grant and what it records,
 and nothing of the tokens issued under it: how often it was refreshed, and when its last token

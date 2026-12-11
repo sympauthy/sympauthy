@@ -1,6 +1,8 @@
 package com.sympauthy.business.consent
 
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audit.AuditCause
+import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.grant.GrantManager
 import com.sympauthy.business.grant.GrantRevokedBy
 import com.sympauthy.business.user.User
@@ -51,6 +53,9 @@ class ConsentManagerTest {
 
     /** The real manager over the stripe table, so a test can say which row was taken before what. */
     var lockManager: LockManager = LockManager(objectLockRepository, HeldStripes(), LockMetrics(OpenTelemetry.noop()))
+
+    @MockK(relaxed = true)
+    lateinit var auditManager: AuditManager
 
     @InjectMockKs
     lateinit var consentManager: ConsentManager
@@ -115,6 +120,27 @@ class ConsentManagerTest {
         coVerify(exactly = 1) {
             consentRepository.updateRevokedAt(existingId, any(), "USER", userId)
         }
+    }
+
+    @Test
+    fun `saveConsent - Record as assigned only the scopes the consent did not hold`() = runTest {
+        coJustRun { userManager.checkPromoted(user.id) }
+        val existingId = UUID.randomUUID()
+        val existingEntity = mockk<ConsentEntity> {
+            every { id } returns existingId
+            every { this@mockk.scopes } returns arrayOf("read")
+        }
+
+        coEvery {
+            consentRepository.findByUserIdAndAudienceIdAndRevokedAtIsNull(userId, audienceId)
+        } returns existingEntity
+        coEvery { consentRepository.updateRevokedAt(existingId, any(), "USER", userId) } returns 1
+        coEvery { consentRepository.save(any<ConsentEntity>()) } answers { firstArg() }
+        every { consentMapper.toConsent(any()) } returns mockk()
+
+        consentManager.saveConsent(user, audience, clientId, scopes)
+
+        coVerify { auditManager.recordPrivilegesAssigned(userId, listOf("write")) }
     }
 
     @Test
@@ -196,6 +222,23 @@ class ConsentManagerTest {
     }
 
     @Test
+    fun `revokeConsent - Record the scopes it revoked as removed by whoever revoked them`() = runTest {
+        coEvery { consentRepository.updateRevokedAt(consentId, any(), "ADMIN", adminId) } returns 1
+        coEvery { grantManager.revokeGrantsByUserAndAudience(any(), any(), any(), any(), any()) } returns 0
+        coEvery { consentRepository.updateRevokedAt(consentId, any(), "USER", userId) } returns 1
+
+        consentManager.revokeConsent(consent(), ConsentRevokedBy.ADMIN, adminId)
+        consentManager.revokeConsent(consent(), ConsentRevokedBy.USER, userId)
+
+        coVerifyOrder {
+            consentRepository.updateRevokedAt(consentId, any(), "ADMIN", adminId)
+            auditManager.recordPrivilegesRemoved(userId, scopes, AuditCause.Administrator(adminId))
+            consentRepository.updateRevokedAt(consentId, any(), "USER", userId)
+            auditManager.recordPrivilegesRemoved(userId, scopes, AuditCause.Person(userId))
+        }
+    }
+
+    @Test
     fun `revokeConsent - Revokes no grant where updating the consent reaches no row`() = runTest {
         coEvery { consentRepository.updateRevokedAt(consentId, any(), "ADMIN", adminId) } returns 0
 
@@ -204,6 +247,7 @@ class ConsentManagerTest {
         coVerify(exactly = 0) {
             grantManager.revokeGrantsByUserAndAudience(any(), any(), any(), any(), any())
         }
+        coVerify(exactly = 0) { auditManager.recordPrivilegesRemoved(any(), any(), any()) }
     }
 
     private fun consent() = Consent(

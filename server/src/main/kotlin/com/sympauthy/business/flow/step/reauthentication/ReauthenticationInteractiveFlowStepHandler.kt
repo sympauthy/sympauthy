@@ -1,10 +1,13 @@
 package com.sympauthy.business.flow.step.reauthentication
 
+import com.sympauthy.business.audit.AuditAuthProtocol
+import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.flow.DebugInformation
 import com.sympauthy.business.flow.InteractiveFlowSession
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.InteractiveFlowStepHandler
 import com.sympauthy.business.flow.InteractiveFlowStepPage
+import com.sympauthy.business.flow.InteractiveFlowType
 import com.sympauthy.business.flow.InteractiveFlowWalkContext
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.PreparedTerminalEffect
@@ -37,6 +40,7 @@ class ReauthenticationInteractiveFlowStepHandler(
     @Inject private val linkProviderManager: LinkProviderInteractiveFlowStepManager,
     @Inject private val mfaManager: InteractiveFlowSessionMfaManager,
     @Inject private val userManager: UserManager,
+    @Inject private val auditManager: AuditManager,
 ) : InteractiveFlowStepHandler {
 
     override val step = InteractiveFlowStep.REAUTHENTICATION
@@ -106,11 +110,26 @@ class ReauthenticationInteractiveFlowStepHandler(
     /**
      * Move the person's last authentication to the moment the gate saw their credential: they proved one, and
      * the flow it guarded is completing, even though that flow opens no grant.
+     *
+     * Where that flow is no authorization, the sign-in is recorded here as a Logon opening no session, with no
+     * authorization behind it; an authorization records its own Logon, beside the grant it opens.
      */
     override suspend fun prepareTerminalEffect(session: OnGoingInteractiveFlowSession): PreparedTerminalEffect {
         val userId = session.userId ?: return PreparedTerminalEffect.None
         val provenDate = reauthenticationManager.fetchReauthenticationOrNull(session)?.primaryCredentialProvenDate
             ?: return PreparedTerminalEffect.None
-        return PreparedTerminalEffect.Apply { userManager.markAuthenticated(userId, provenDate) }
+        return PreparedTerminalEffect.Apply {
+            userManager.markAuthenticated(userId, provenDate)
+            if (session.flowType != InteractiveFlowType.OAUTH2_AUTHORIZE) {
+                auditManager.recordLogon(
+                    sessionId = session.id,
+                    userId = userId,
+                    clientId = session.initiatingClientId,
+                    grant = null,
+                    authProtocol = AuditAuthProtocol.UNKNOWN,
+                    isMfa = session.mfaPassed
+                )
+            }
+        }
     }
 }

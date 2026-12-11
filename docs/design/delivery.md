@@ -1,12 +1,14 @@
 # Delivery
 
 What this server promises somebody who is not waiting on the request that made the promise: a mail,
-and the logout token a client receives through OpenID Connect Back-Channel Logout. This document
-holds when such an **item** leaves, how long it is tried against its **destination** — the mail
-server, or a [receiver](receivers.md) — how the instances share the work, and what an operator sees
-of it. Which mails exist, what each answer of the mail server means for one, and how a mail is drawn
-are [mail](mail.md)'s; when a logout token is sent and what each answer of a receiver means for one
-are [the grants](grants.md#how-a-client-is-told-a-grant-was-revoked)'; the metrics an item is
+the logout token a client receives through OpenID Connect Back-Channel Logout, and a security event
+the deployment's SIEM receives through its collector. This document holds when such an **item**
+leaves, how long it is tried against its **destination** — the mail server, a
+[receiver](receivers.md), or the collector — how the instances share the work, and what an operator
+sees of it. Which mails exist, what each answer of the mail server means for one, and how a mail is
+drawn are [mail](mail.md)'s; when a logout token is sent and what each answer of a receiver means
+for one are [the grants](grants.md#how-a-client-is-told-a-grant-was-revoked)'; which security events
+are recorded and how one is exported are [the audit record](audit.md)'s; the metrics an item is
 counted under are [telemetry](telemetry.md)'s.
 
 ## An item leaves only once the change it reports has committed
@@ -28,9 +30,10 @@ answers. An attempt made on a nudge never waits behind the ones a backlog holds,
 FAQ](design-faq.md#is-an-item-attempted-on-a-nudge-or-only-by-the-poll) holds why there is a poll
 beside it.
 
-**An item nobody waits on a page for is left to the poll**, as a receiver's are. A mass revocation
-writes a logout token per grant it reached, and a nudge would post every one of them at once to the
-same receiver, beside the cap below; a poll takes them within `advanced.queue.poll-interval`.
+**An item nobody waits on a page for is left to the poll**, as a receiver's and the collector's are.
+A mass revocation writes a logout token per grant it reached, and a nudge would post every one of
+them at once to the same receiver, beside the cap below; a poll takes them within
+`advanced.queue.poll-interval`.
 
 **Every instance also looks for what is due, every `advanced.queue.poll-interval`.** That picks up
 what an instance left when it died, a retry whose time has come, and an item whose nudge never came:
