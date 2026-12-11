@@ -906,8 +906,9 @@ say who acts in the audience it crosses into before an act-as token may name one
 
 ### Does revoking a grant lock the accounts of the grants exchanged from it?
 
-**Decision:** No. Revoking a grant revokes the act-as grants exchanged from it in one update,
-holding the lock over the account of the grant revoked and over no account an act-as grant acts as.
+**Decision:** No. Revoking a grant revokes the act-as grants exchanged from it in the same
+transaction, holding the lock over the account of the grant revoked and over no account an act-as
+grant acts as.
 
 **Options considered:**
 
@@ -929,7 +930,7 @@ would take a lock over every person it has acted as, which for a service acting 
 covers nearly every stripe and holds every refresh and sign-in of the deployment behind one request
 any client may send. And a person acted as for the first time while the revocation waits for those
 locks is one it does not hold, so the act-as grant opened for them would be left live where the
-single update would have reached it.
+select made under the grant's own lock would have reached it.
 
 Locking the grant exchanged from closes the window in which an exchange opens an act-as grant from
 a grant being revoked. That window leaves an act-as grant unrevoked whose tokens are refused anyway,

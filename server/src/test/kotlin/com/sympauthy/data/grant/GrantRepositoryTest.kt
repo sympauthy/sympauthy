@@ -17,9 +17,9 @@ import java.util.*
 
 /**
  * The arrays a grant carries, the two reads telling a live grant from one that is not, the reads a revocation
- * and the administrator's collection select by, the five updates that revoke one — each reached by a different
- * key, and each leaving a grant already revoked or lapsed as it was — and the delete collecting the finished
- * ones.
+ * and the administrator's collection select by — a revocation's selecting the live grants, each by a different
+ * key — the update revoking a grant by its identifier, which leaves one already revoked or lapsed as it was, and
+ * the delete collecting the finished ones.
  */
 class GrantRepositoryTest {
 
@@ -161,46 +161,47 @@ class GrantRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updateRevokedAt - Revokes the grant it names`(database: Database) = withFixture(database) {
-        val grants = repository<GrantRepository>()
-        val userId = newUser()
-        val id = saveLiveGrant(userId)
-        val untouched = saveLiveGrant(userId)
+    fun `findLiveIdsByIdInAt - Selects the live grants among those it names`(database: Database) =
+        withFixture(database) {
+            val grants = repository<GrantRepository>()
+            val userId = newUser()
+            val first = saveLiveGrant(userId)
+            val second = saveLiveGrant(userId, clientId = otherClientId)
+            val revokedEarlier = saveRevokedEarlierGrant(userId)
+            val lapsed = saveLapsedGrant(userId)
+            val tokenless = newGrant(userId, clientId = clientId, audienceId = audienceId)
+            saveLiveGrant(userId)
 
-        assertEquals(1, grants.updateRevokedAt(id, revokedAt, "ADMIN", userId))
+            val found = grants.findLiveIdsByIdInAt(listOf(first, second, revokedEarlier, lapsed, tokenless), revokedAt)
 
-        val stored = grants.findById(id)!!
-        assertEquals(revokedAt, stored.revokedAt)
-        assertEquals("ADMIN", stored.revokedBy)
-        assertEquals(userId, stored.revokedById)
-        assertNull(grants.findById(untouched)!!.revokedAt)
-    }
+            assertEquals(setOf(first, second), found.toSet())
+        }
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updateRevokedAt - Takes a grant holding a token without an expiry as live`(database: Database) =
+    fun `findLiveIdsByIdInAt - Takes a grant holding a token without an expiry as live`(database: Database) =
         withFixture(database) {
             val grants = repository<GrantRepository>()
             val id = newGrant(newUser(), clientId = clientId, audienceId = audienceId)
             newToken(id, expirationDate = null, type = "REFRESH")
 
-            assertEquals(1, grants.updateRevokedAt(id, revokedAt, "CLIENT", null))
+            assertEquals(listOf(id), grants.findLiveIdsByIdInAt(listOf(id), revokedAt))
         }
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updateRevokedAt - Takes a grant whose code is still to be exchanged as live`(database: Database) =
+    fun `findLiveIdsByIdInAt - Takes a grant whose code is still to be exchanged as live`(database: Database) =
         withFixture(database) {
             val grants = repository<GrantRepository>()
             val id = newGrant(newUser(), clientId = clientId, audienceId = audienceId)
             newCode(id, "grant-repository-test-pending-code", expirationDate = liveUntil)
 
-            assertEquals(1, grants.updateRevokedAt(id, revokedAt, "ADMIN", null))
+            assertEquals(listOf(id), grants.findLiveIdsByIdInAt(listOf(id), revokedAt))
         }
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updateRevokedAt - Leaves a grant whose code is exchanged or expired, with no token, as it was`(
+    fun `findLiveIdsByIdInAt - Leaves out a grant whose code is exchanged or expired, with no token`(
         database: Database
     ) = withFixture(database) {
         val grants = repository<GrantRepository>()
@@ -212,13 +213,12 @@ class GrantRepositoryTest {
         val expired = newGrant(newUser(), clientId = clientId, audienceId = audienceId)
         newCode(expired, "grant-repository-test-expired-code", expirationDate = revokedAt.minusMinutes(1))
 
-        assertEquals(0, grants.updateRevokedAt(exchanged, revokedAt, "ADMIN", null))
-        assertEquals(0, grants.updateRevokedAt(expired, revokedAt, "ADMIN", null))
+        assertTrue(grants.findLiveIdsByIdInAt(listOf(exchanged, expired), revokedAt).isEmpty())
     }
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updateRevokedAt - Leaves a grant past its own lifetime as it was`(database: Database) =
+    fun `findLiveIdsByIdInAt - Leaves out a grant past its own lifetime`(database: Database) =
         withFixture(database) {
             val grants = repository<GrantRepository>()
             val id = newGrant(
@@ -229,48 +229,27 @@ class GrantRepositoryTest {
             )
             newToken(id, expirationDate = null, type = "REFRESH")
 
-            assertEquals(0, grants.updateRevokedAt(id, revokedAt, "ADMIN", null))
+            assertTrue(grants.findLiveIdsByIdInAt(listOf(id), revokedAt).isEmpty())
         }
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updateRevokedAt - Leaves a grant already revoked, or lapsed, as it was`(database: Database) =
+    fun `findLiveIdsByActorGrantIdInAt - Selects the live grants exchanged from any of them`(database: Database) =
         withFixture(database) {
             val grants = repository<GrantRepository>()
             val userId = newUser()
-            val revokedEarlier = saveRevokedEarlierGrant(userId)
-            val lapsed = saveLapsedGrant(userId)
-            val tokenless = newGrant(userId, clientId = clientId, audienceId = audienceId)
+            val firstActor = saveLiveGrant(userId = null, grantType = "client_credentials", sessionId = null)
+            val secondActor = saveLiveGrant(userId = null, grantType = "client_credentials", sessionId = null)
+            val fromFirst = saveLiveGrant(userId, actorGrantId = firstActor)
+            val fromSecond = saveLiveGrant(userId, actorGrantId = secondActor)
+            saveRevokedEarlierGrant(userId, actorGrantId = firstActor)
+            saveLapsedGrant(userId, actorGrantId = firstActor)
+            saveLiveGrant(userId)
 
-            assertEquals(0, grants.updateRevokedAt(revokedEarlier, revokedAt, "ADMIN", userId))
-            assertEquals(0, grants.updateRevokedAt(lapsed, revokedAt, "ADMIN", userId))
-            assertEquals(0, grants.updateRevokedAt(tokenless, revokedAt, "ADMIN", userId))
+            val found = grants.findLiveIdsByActorGrantIdInAt(listOf(firstActor, secondActor), revokedAt)
 
-            grants.assertLeftAsTheyWere(revokedEarlier, lapsed)
-            assertNull(grants.findById(tokenless)!!.revokedAt)
+            assertEquals(setOf(fromFirst, fromSecond), found.toSet())
         }
-
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `updateRevokedAtByActorGrantId - Revokes the live grants exchanged from it and counts them`(
-        database: Database
-    ) = withFixture(database) {
-        val grants = repository<GrantRepository>()
-        val userId = newUser()
-        val actorGrantId = saveLiveGrant(userId = null, grantType = "client_credentials", sessionId = null)
-        val exchanged = saveLiveGrant(userId, actorGrantId = actorGrantId)
-        val revokedEarlier = saveRevokedEarlierGrant(userId, actorGrantId = actorGrantId)
-        val lapsed = saveLapsedGrant(userId, actorGrantId = actorGrantId)
-        val unrelated = saveLiveGrant(userId)
-
-        val count = grants.updateRevokedAtByActorGrantId(actorGrantId, revokedAt, "CLIENT", null)
-
-        assertEquals(1, count)
-        assertEquals(revokedAt, grants.findById(exchanged)?.revokedAt)
-        assertNull(grants.findById(actorGrantId)!!.revokedAt)
-        assertNull(grants.findById(unrelated)!!.revokedAt)
-        grants.assertLeftAsTheyWere(revokedEarlier, lapsed)
-    }
 
     @ParameterizedTest
     @EnumSource(Database::class)
@@ -289,33 +268,13 @@ class GrantRepositoryTest {
             )
 
             assertEquals(2, count)
-            assertEquals(revokedAt, grants.findById(first)?.revokedAt)
+            val stored = grants.findById(first)!!
+            assertEquals(revokedAt, stored.revokedAt)
+            assertEquals("ADMIN", stored.revokedBy)
+            assertEquals(userId, stored.revokedById)
             assertEquals(revokedAt, grants.findById(second)?.revokedAt)
             assertNull(grants.findById(unnamed)!!.revokedAt)
             grants.assertLeftAsTheyWere(revokedEarlier, lapsed)
-        }
-
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `updateRevokedAtByActorGrantIdIn - Revokes the live grants exchanged from any of them`(database: Database) =
-        withFixture(database) {
-            val grants = repository<GrantRepository>()
-            val userId = newUser()
-            val firstActor = saveLiveGrant(userId = null, grantType = "client_credentials", sessionId = null)
-            val secondActor = saveLiveGrant(userId = null, grantType = "client_credentials", sessionId = null)
-            val fromFirst = saveLiveGrant(userId, actorGrantId = firstActor)
-            val fromSecond = saveLiveGrant(userId, actorGrantId = secondActor)
-            val lapsed = saveLapsedGrant(userId, actorGrantId = firstActor)
-
-            val count = grants.updateRevokedAtByActorGrantIdIn(
-                listOf(firstActor, secondActor), revokedAt, "ADMIN", null
-            )
-
-            assertEquals(2, count)
-            assertEquals(revokedAt, grants.findById(fromFirst)?.revokedAt)
-            assertEquals(revokedAt, grants.findById(fromSecond)?.revokedAt)
-            assertNull(grants.findById(firstActor)!!.revokedAt)
-            assertNull(grants.findById(lapsed)!!.revokedAt)
         }
 
     @ParameterizedTest
@@ -372,46 +331,36 @@ class GrantRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updateRevokedAtByUserIdAndAudienceIdAndActorGrantIdIsNull - Revokes the live grants of the audience`(
+    fun `findLiveIdsByUserIdAndAudienceIdAndActorGrantIdIsNullAt - Selects the live grants of the audience`(
         database: Database
     ) = withFixture(database) {
         val grants = repository<GrantRepository>()
         val userId = newUser()
         val otherUserId = newUser()
-        val revoked = saveLiveGrant(userId)
+        val live = saveLiveGrant(userId)
         val otherClient = saveLiveGrant(userId, clientId = otherClientId)
-        val revokedEarlier = saveRevokedEarlierGrant(userId)
-        val lapsed = saveLapsedGrant(userId)
-        val otherAudience = saveLiveGrant(userId, audienceId = otherAudienceId)
-        val otherUser = saveLiveGrant(otherUserId)
+        saveRevokedEarlierGrant(userId)
+        saveLapsedGrant(userId)
+        saveLiveGrant(userId, audienceId = otherAudienceId)
+        saveLiveGrant(otherUserId)
 
-        val count = grants.updateRevokedAtByUserIdAndAudienceIdAndActorGrantIdIsNull(
-            userId, audienceId, revokedAt, "CONSENT_REVOKED", userId
-        )
+        val found = grants.findLiveIdsByUserIdAndAudienceIdAndActorGrantIdIsNullAt(userId, audienceId, revokedAt)
 
-        assertEquals(2, count)
-        assertEquals(revokedAt, grants.findById(revoked)?.revokedAt)
-        assertEquals(revokedAt, grants.findById(otherClient)?.revokedAt)
-        assertNull(grants.findById(otherAudience)!!.revokedAt)
-        assertNull(grants.findById(otherUser)!!.revokedAt)
-        grants.assertLeftAsTheyWere(revokedEarlier, lapsed)
+        assertEquals(setOf(live, otherClient), found.toSet())
     }
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updateRevokedAtByUserIdAndAudienceIdAndActorGrantIdIsNull - Leaves an act-as grant in service`(
+    fun `findLiveIdsByUserIdAndAudienceIdAndActorGrantIdIsNullAt - Leaves out an act-as grant`(
         database: Database
     ) = withFixture(database) {
         val grants = repository<GrantRepository>()
         val userId = newUser()
-        val actAs = saveLiveGrant(userId, sessionId = null, actorGrantId = UUID.randomUUID())
+        saveLiveGrant(userId, sessionId = null, actorGrantId = UUID.randomUUID())
 
-        val count = grants.updateRevokedAtByUserIdAndAudienceIdAndActorGrantIdIsNull(
-            userId, audienceId, revokedAt, "CONSENT_REVOKED", userId
-        )
+        val found = grants.findLiveIdsByUserIdAndAudienceIdAndActorGrantIdIsNullAt(userId, audienceId, revokedAt)
 
-        assertEquals(0, count)
-        assertNull(grants.findById(actAs)!!.revokedAt)
+        assertTrue(found.isEmpty())
     }
 
     @ParameterizedTest
@@ -441,52 +390,40 @@ class GrantRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updateRevokedAtByPasswordIdIn - Revokes the live grants the passwords opened`(database: Database) =
+    fun `findLiveIdsByPasswordIdInAt - Selects the live grants the passwords opened`(database: Database) =
         withFixture(database) {
             val grants = repository<GrantRepository>()
             val userId = newUser()
             val replaced = UUID.randomUUID()
             val otherReplaced = UUID.randomUUID()
-            val revoked = saveLiveGrant(userId, passwordId = replaced)
-            val otherRevoked = saveLiveGrant(userId, passwordId = otherReplaced)
-            val otherPassword = saveLiveGrant(userId, passwordId = UUID.randomUUID())
-            val provider = saveLiveGrant(userId)
-            val revokedEarlier = newGrant(
-                userId, passwordId = replaced, revokedAt = earlierRevokedAt, revokedBy = "CLIENT"
-            ).also { newToken(it, expirationDate = liveUntil) }
-            val lapsed = newGrant(userId, passwordId = replaced)
+            val live = saveLiveGrant(userId, passwordId = replaced)
+            val otherLive = saveLiveGrant(userId, passwordId = otherReplaced)
+            saveLiveGrant(userId, passwordId = UUID.randomUUID())
+            saveLiveGrant(userId)
+            newGrant(userId, passwordId = replaced, revokedAt = earlierRevokedAt, revokedBy = "CLIENT")
+                .also { newToken(it, expirationDate = liveUntil) }
+            newGrant(userId, passwordId = replaced)
                 .also { newToken(it, expirationDate = revokedAt.minusMinutes(1)) }
 
-            val count = grants.updateRevokedAtByPasswordIdIn(
-                listOf(replaced, otherReplaced), revokedAt, "PASSWORD_RESET", null
-            )
+            val found = grants.findLiveIdsByPasswordIdInAt(listOf(replaced, otherReplaced), revokedAt)
 
-            assertEquals(2, count)
-            assertEquals("PASSWORD_RESET", grants.findById(revoked)?.revokedBy)
-            assertEquals(revokedAt, grants.findById(otherRevoked)?.revokedAt)
-            assertNull(grants.findById(otherPassword)!!.revokedAt)
-            assertNull(grants.findById(provider)!!.revokedAt)
-            grants.assertLeftAsTheyWere(revokedEarlier, lapsed)
+            assertEquals(setOf(live, otherLive), found.toSet())
         }
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findByUserIdInAndRevokedAt - Reads the grants of those accounts the revocation at that date reached`(
-        database: Database
-    ) = withFixture(database) {
-        val grants = repository<GrantRepository>()
-        val userId = newUser()
-        val otherUserId = newUser()
-        val revoked = saveLiveGrant(userId)
-        val otherRevoked = saveLiveGrant(otherUserId)
-        val revokedEarlier = saveRevokedEarlierGrant(userId)
-        grants.updateRevokedAtByIdIn(listOf(revoked, otherRevoked), revokedAt, "ADMIN", null)
+    fun `findByIdIn - Reads the grants it names, whatever state they are in`(database: Database) =
+        withFixture(database) {
+            val grants = repository<GrantRepository>()
+            val userId = newUser()
+            val live = saveLiveGrant(userId)
+            val revokedEarlier = saveRevokedEarlierGrant(userId)
+            saveLiveGrant(userId)
 
-        val found = grants.findByUserIdInAndRevokedAt(listOf(userId), revokedAt).mapNotNull(GrantEntity::id)
+            val found = grants.findByIdIn(listOf(live, revokedEarlier)).mapNotNull(GrantEntity::id)
 
-        assertEquals(listOf(revoked), found)
-        assertTrue(revokedEarlier !in found)
-    }
+            assertEquals(setOf(live, revokedEarlier), found.toSet())
+        }
 
     @ParameterizedTest
     @EnumSource(Database::class)
