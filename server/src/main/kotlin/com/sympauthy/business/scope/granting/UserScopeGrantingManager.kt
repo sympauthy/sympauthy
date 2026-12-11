@@ -10,6 +10,7 @@ import com.sympauthy.business.scope.BuiltInGrantableScopeId
 import com.sympauthy.business.scope.EnabledScope
 import com.sympauthy.business.scope.GrantableUserScope
 import com.sympauthy.business.scope.ScopeManager
+import com.sympauthy.business.scope.isAutoGrantedScope
 import com.sympauthy.business.token.RefreshTokenGenerator
 import com.sympauthy.config.features.FeaturesConfig
 import com.sympauthy.config.features.orThrow
@@ -68,11 +69,7 @@ class UserScopeGrantingManager(
         val requestedGrantableScopes = allRequestedScopes.filterIsInstance<GrantableUserScope>()
 
         // Auto-grant built-in grantable scopes that are marked as auto-granted (e.g. openid)
-        val autoGrantedScopeIds = BuiltInGrantableScope.entries
-            .filter { it.autoGranted }
-            .map { it.scope }
-            .toSet()
-        val (autoGrantable, needsRules) = requestedGrantableScopes.partition { it.scope in autoGrantedScopeIds }
+        val (autoGrantable, needsRules) = requestedGrantableScopes.partition { it.scope.isAutoGrantedScope() }
         val (autoGranted, autoDeclined) = autoGrantable.partition {
             it.scope != BuiltInGrantableScopeId.OFFLINE_ACCESS || refreshTokenGenerator.canIssueRefreshToken(client)
         }

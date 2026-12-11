@@ -6,10 +6,10 @@ import com.sympauthy.business.client.ClientManager
 import com.sympauthy.business.flow.InteractiveFlowSession
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.type.oauth2authorize.OAuth2AuthorizeInteractiveFlowTypeManager
-import com.sympauthy.business.scope.BuiltInGrantableScopeId
 import com.sympauthy.business.scope.EnabledScope
 import com.sympauthy.business.scope.GrantableUserScope
 import com.sympauthy.business.scope.ScopeManager
+import com.sympauthy.business.scope.isAutoGrantedScope
 import com.sympauthy.client.authorization.webhook.AuthorizationWebhookClient
 import com.sympauthy.client.authorization.webhook.AuthorizationWebhookRequest
 import com.sympauthy.client.authorization.webhook.AuthorizationWebhookResult
@@ -56,8 +56,8 @@ class AuthorizationWebhookUserScopeGrantingManager(
      * If no webhook is configured on the client, returns an empty result so scopes flow to the next method.
      *
      * The webhook may grant additional grantable scopes beyond those requested, as long as they are within
-     * the client's `allowed-scopes` configuration, except `offline_access`, which is granted on the request
-     * alone.
+     * the client's `allowed-scopes` configuration, except the auto-granted ones, such as `openid` and
+     * `offline_access`, which are granted on the request alone.
      */
     suspend fun applyAuthorizationWebhookScopeGranting(
         session: InteractiveFlowSession,
@@ -110,7 +110,7 @@ class AuthorizationWebhookUserScopeGrantingManager(
                     .forEach { (scopeId, _) ->
                         val scope = scopeManager.find(scopeId)
                         if (scope is GrantableUserScope &&
-                            scopeId != BuiltInGrantableScopeId.OFFLINE_ACCESS &&
+                            !scopeId.isAutoGrantedScope() &&
                             (allowedScopeIds == null || scopeId in allowedScopeIds)
                         ) {
                             granted.add(scope)
