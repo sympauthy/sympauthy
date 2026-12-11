@@ -130,7 +130,8 @@ class InvitationAdministrationFeatureIT : AbstractSympauthyIT() {
      *
      * `features.grant-unhandled-scopes` is what hands the client its invitation scopes, there being no granting
      * rule for them. Its default scopes are emptied: the template's are not among the ones it allows, and a client
-     * scope is never a default one.
+     * scope is never a default one. The `default` audience enables invitations, which an audience leaves off unless
+     * told to.
      */
     private fun withAdminAndApp(
         database: Database,
@@ -140,6 +141,7 @@ class InvitationAdministrationFeatureIT : AbstractSympauthyIT() {
             InteractiveFlowRegistry.forClient(Client.publicClient(ADMIN_CLIENT_ID)).use { admin ->
                 val app = mapOf(
                     "features" to mapOf("grant-unhandled-scopes" to true),
+                    "audiences" to mapOf("default" to mapOf("invitation-enabled" to true)),
                     "clients" to mapOf(
                         APP_CLIENT_ID to mapOf(
                             "public" to false,

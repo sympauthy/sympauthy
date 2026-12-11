@@ -121,7 +121,8 @@ class InvitationManagerTest {
     private fun committedUser() =
         User(id = UUID.randomUUID(), status = UserStatus.ENABLED, creationDate = NOW, sessionId = null)
 
-    private fun audience(id: String): Audience = Audience(id = id, tokenAudience = id)
+    private fun audience(id: String, invitationEnabled: Boolean = true): Audience =
+        Audience(id = id, tokenAudience = id, invitationEnabled = invitationEnabled)
 
     private fun createInvitation(
         id: UUID = UUID.randomUUID(),
@@ -352,12 +353,40 @@ class InvitationManagerTest {
     }
 
     @Test
+    fun `createInvitation - Refuses an audience that does not enable invitations before checking anything else`() =
+        runTest {
+            val exception = assertThrows<BusinessException> {
+                manager.createInvitation(
+                    audience = audience(AUDIENCE, invitationEnabled = false),
+                    claims = mapOf("unknown_claim" to "value"),
+                    lockedClaims = listOf("unassigned_claim"),
+                    note = null,
+                    expiresAt = NOW,
+                    createdBy = InvitationActor.Admin(UUID.randomUUID())
+                )
+            }
+            assertEquals("invitation.disabled", exception.detailsId)
+            assertTrue(exception.recoverable)
+            coVerify(exactly = 0) { invitationRepository.save(any()) }
+        }
+
+    @Test
     fun `validateToken - Returns invitation when valid`() = runTest {
         val invitation = createInvitation(audienceId = "default")
         mockTokenLookup("validToken", invitation)
 
         val result = manager.validateToken("validToken", audience(AUDIENCE))
         assertEquals(invitation, result)
+    }
+
+    @Test
+    fun `validateToken - Throws before reading the token when the audience does not enable invitations`() = runTest {
+        val exception = assertThrows<BusinessException> {
+            manager.validateToken("validToken", audience(AUDIENCE, invitationEnabled = false))
+        }
+        assertEquals("invitation.disabled", exception.detailsId)
+        assertEquals(AUDIENCE, exception.values["audience"])
+        verify(exactly = 0) { invitationTokenGenerator.decode(any()) }
     }
 
     @Test

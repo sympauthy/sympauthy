@@ -146,7 +146,8 @@ open class AuthorizeController(
                 description = "Token of an invitation to bind to the interactive flow session, letting the " +
                     "end-user sign up where the audience of the client takes sign-ups by invitation only. An " +
                     "invitation that is unknown, consumed, revoked, expired or for another audience fails the " +
-                    "authorization request. When absent, no invitation is bound.",
+                    "authorization request, and so does any invitation where the audience of the client does not " +
+                    "enable invitations. When absent, no invitation is bound.",
                 schema = Schema(
                     type = "string"
                 )

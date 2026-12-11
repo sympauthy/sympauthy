@@ -60,8 +60,9 @@ open class InvitationManager(
      * pass null, which means no ACL check at all rather than a client holding no scope.
      *
      * [audience] is the audience the invitation is for, and the pre-assigned [claims] are held to it whoever
-     * is creating it — see [validateAndCleanClaims]. [lockedClaims] names those of [claims] the invitation
-     * locks, and is checked by [validateLockedClaims] once [claims] are. [expiresAt] is resolved by
+     * is creating it — see [validateAndCleanClaims]. Throws a recoverable `invitation.disabled` where [audience]
+     * does not enable invitations, before anything else is checked. [lockedClaims] names those of [claims] the
+     * invitation locks, and is checked by [validateLockedClaims] once [claims] are. [expiresAt] is resolved by
      * [resolveExpiresAt], which refuses one that is not in the future.
      *
      * The invitation and the Entity Management / Create recording it commit together, so neither is kept without
@@ -78,6 +79,7 @@ open class InvitationManager(
         createdBy: InvitationActor,
         doors: ClaimAclTokenDoors? = null
     ): Pair<Invitation, String> {
+        checkInvitationEnabled(audience)
         val validatedClaims = validateAndCleanClaims(claims, audience.id, doors)
         val validatedLockedClaims = validateLockedClaims(lockedClaims, validatedClaims)
 
@@ -268,10 +270,27 @@ open class InvitationManager(
     }
 
     /**
+     * Check that [audience] enables invitations.
+     *
+     * Throws a recoverable `invitation.disabled` where it does not.
+     */
+    private fun checkInvitationEnabled(audience: Audience) {
+        if (!audience.invitationEnabled) {
+            throw recoverableBusinessExceptionOf(
+                detailsId = "invitation.disabled",
+                descriptionId = "description.invitation.disabled",
+                "audience" to audience.id
+            )
+        }
+    }
+
+    /**
      * Validate a raw invitation token for use during the authorize flow.
-     * Checks that the invitation exists, is pending, not expired, and is for the [audience] of the client.
+     * Checks that the [audience] of the client enables invitations, then that the invitation exists, is
+     * pending, not expired, and is for that [audience].
      */
     suspend fun validateToken(rawToken: String, audience: Audience): Invitation {
+        checkInvitationEnabled(audience)
         val invitation = findByRawTokenOrNull(rawToken)
             ?: throw recoverableBusinessExceptionOf(
                 detailsId = "invitation.invalid_token",

@@ -83,6 +83,7 @@ class ClientInvitationController(
             ApiResponse(
                 responseCode = "400",
                 description = INVITATION_EXPIRES_AT_BAD_REQUEST_DESCRIPTION + "\n" +
+                    "- `invitation.disabled`: the audience of this client does not enable invitations.\n" +
                     "- `invitation.unknown_claim`: `claims` names a claim that is not configured or " +
                     "not enabled.\n" +
                     "- `invitation.claim_of_another_audience`: `claims` names a claim restricted to another " +

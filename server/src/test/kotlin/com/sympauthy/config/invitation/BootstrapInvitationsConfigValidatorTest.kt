@@ -20,8 +20,9 @@ class BootstrapInvitationsConfigValidatorTest {
     private val validator = BootstrapInvitationsConfigValidator()
 
     private val audiencesById = mapOf(
-        "default" to Audience(id = "default", tokenAudience = "default"),
-        "billing" to Audience(id = "billing", tokenAudience = "billing")
+        "default" to Audience(id = "default", tokenAudience = "default", invitationEnabled = true),
+        "billing" to Audience(id = "billing", tokenAudience = "billing", invitationEnabled = true),
+        "closed" to Audience(id = "closed", tokenAudience = "closed", invitationEnabled = false)
     )
 
     private fun claim(id: String, audienceId: String? = null) = PersonalClaim(
@@ -61,6 +62,18 @@ class BootstrapInvitationsConfigValidatorTest {
             ctx, listOf(properties(audience, claims, lockedClaims)), audiencesById, enabledClaims
         )
         return ctx to result
+    }
+
+    @Test
+    fun `validate - Refuse an audience that does not enable invitations`() {
+        val (ctx, result) = validate(audience = "closed", claims = null, enabledClaims = emptyList())
+
+        assertEquals(
+            listOf("config.bootstrap_invitation.audience.invitation_disabled"),
+            ctx.errors.map { it.messageId }
+        )
+        assertEquals(listOf("invitations.first-admin.audience"), ctx.errors.map { it.key })
+        assertTrue(result.isEmpty())
     }
 
     @Test

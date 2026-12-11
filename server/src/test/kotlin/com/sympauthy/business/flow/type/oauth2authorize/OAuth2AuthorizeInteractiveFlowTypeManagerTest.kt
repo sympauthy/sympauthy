@@ -662,31 +662,28 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     /**
-     * Starts an authorization for a client of an audience with [signUpEnabled] and [invitationEnabled], carrying a
-     * pending invitation of that audience, and answers the refusal recorded on the session and the invitation
-     * stored on it.
+     * Starts an authorization for a client carrying an invitation token, which the invitation manager refuses with
+     * [refusal] or, where it is null, answers with a pending invitation, and answers the refusal recorded on the
+     * session and the invitation stored on it.
      */
     private suspend fun startAuthorizationWithInvitation(
-        signUpEnabled: Boolean,
-        invitationEnabled: Boolean
+        refusal: BusinessException?
     ): Triple<BusinessException?, OAuth2ErrorCode?, UUID?> {
-        val audience = Audience(
-            id = "test-audience",
-            tokenAudience = "test-audience",
-            signUpEnabled = signUpEnabled,
-            invitationEnabled = invitationEnabled
-        )
+        val audience = Audience(id = "test-audience", tokenAudience = "test-audience")
         val client = mockk<Client> {
             every { authorizationFlow } returns null
             every { supportsGrantType(any()) } returns true
             every { this@mockk.audience } returns audience
         }
-        val invitation = mockk<Invitation> {
-            every { id } returns UUID.randomUUID()
-        }
         setupDefaultFlow()
         setupValidClient(client)
-        coEvery { invitationManager.validateToken("invitation-token", audience) } returns invitation
+        if (refusal != null) {
+            coEvery { invitationManager.validateToken("invitation-token", audience) } throws refusal
+        } else {
+            coEvery { invitationManager.validateToken("invitation-token", audience) } returns mockk<Invitation> {
+                every { id } returns UUID.randomUUID()
+            }
+        }
         val errorSlot = slot<BusinessException?>()
         val requestErrorSlot = slot<OAuth2ErrorCode?>()
         val invitationIdSlot = slot<UUID?>()
@@ -729,35 +726,19 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `startAuthorizationWith - Refuses an invitation of an audience allowing neither sign-up nor invitations`() =
-        runTest {
-            val (error, requestError, invitationId) = startAuthorizationWithInvitation(
-                signUpEnabled = false,
-                invitationEnabled = false
-            )
+    fun `startAuthorizationWith - Fails the session with the refusal of the invitation`() = runTest {
+        val refusal = businessExceptionOf("invitation.disabled")
 
-            assertEquals("flow.sign_up.disabled", error?.detailsId)
-            assertEquals(OAuth2ErrorCode.INVALID_REQUEST, requestError)
-            assertNull(invitationId)
-        }
+        val (error, requestError, invitationId) = startAuthorizationWithInvitation(refusal)
 
-    @Test
-    fun `startAuthorizationWith - Keeps an invitation of an audience allowing sign-up`() = runTest {
-        val (error, _, invitationId) = startAuthorizationWithInvitation(
-            signUpEnabled = true,
-            invitationEnabled = false
-        )
-
-        assertNull(error)
-        assertNotNull(invitationId)
+        assertSame(refusal, error)
+        assertEquals(OAuth2ErrorCode.INVALID_REQUEST, requestError)
+        assertNull(invitationId)
     }
 
     @Test
-    fun `startAuthorizationWith - Keeps an invitation of an audience allowing invitations`() = runTest {
-        val (error, _, invitationId) = startAuthorizationWithInvitation(
-            signUpEnabled = false,
-            invitationEnabled = true
-        )
+    fun `startAuthorizationWith - Keeps an invitation the invitation manager accepts`() = runTest {
+        val (error, _, invitationId) = startAuthorizationWithInvitation(refusal = null)
 
         assertNull(error)
         assertNotNull(invitationId)
