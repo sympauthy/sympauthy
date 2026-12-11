@@ -2,7 +2,7 @@ package com.sympauthy.config.admin
 
 import com.sympauthy.config.Config
 import com.sympauthy.config.exception.ConfigurationException
-import com.sympauthy.config.invalidConfig
+import com.sympauthy.config.exception.InvalidConfigException
 
 sealed class AdminConfig(
     configurationErrors: List<ConfigurationException>? = null
@@ -25,6 +25,6 @@ class DisabledAdminConfig(
 fun AdminConfig.orThrow(): EnabledAdminConfig {
     return when (this) {
         is EnabledAdminConfig -> this
-        is DisabledAdminConfig -> throw this.invalidConfig
+        is DisabledAdminConfig -> throw InvalidConfigException()
     }
 }

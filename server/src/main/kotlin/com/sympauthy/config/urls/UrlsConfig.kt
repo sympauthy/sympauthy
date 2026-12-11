@@ -2,7 +2,7 @@ package com.sympauthy.config.urls
 
 import com.sympauthy.config.Config
 import com.sympauthy.config.exception.ConfigurationException
-import com.sympauthy.config.invalidConfig
+import com.sympauthy.config.exception.InvalidConfigException
 import com.sympauthy.platform.hasLocalHost
 import io.micronaut.http.uri.UriBuilder
 import java.net.URI
@@ -33,7 +33,7 @@ fun UrlsConfig.getOrNull(): EnabledUrlsConfig? {
 }
 
 fun UrlsConfig.orThrow(): EnabledUrlsConfig {
-    return this.getOrNull() ?: throw this.invalidConfig
+    return this.getOrNull() ?: throw InvalidConfigException()
 }
 
 fun UrlsConfig.buildUponRoot(): UriBuilder {

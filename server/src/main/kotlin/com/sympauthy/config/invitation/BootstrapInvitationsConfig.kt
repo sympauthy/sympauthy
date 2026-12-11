@@ -3,7 +3,7 @@ package com.sympauthy.config.invitation
 import com.sympauthy.business.audience.Audience
 import com.sympauthy.config.Config
 import com.sympauthy.config.exception.ConfigurationException
-import com.sympauthy.config.invalidConfig
+import com.sympauthy.config.exception.InvalidConfigException
 
 sealed class BootstrapInvitationsConfig(
     configurationErrors: List<ConfigurationException>? = null
@@ -20,7 +20,7 @@ class DisabledBootstrapInvitationsConfig(
 fun BootstrapInvitationsConfig.orThrow(): EnabledBootstrapInvitationsConfig {
     return when (this) {
         is EnabledBootstrapInvitationsConfig -> this
-        is DisabledBootstrapInvitationsConfig -> throw this.invalidConfig
+        is DisabledBootstrapInvitationsConfig -> throw InvalidConfigException()
     }
 }
 

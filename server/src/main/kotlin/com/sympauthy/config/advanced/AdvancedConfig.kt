@@ -7,7 +7,7 @@ import com.sympauthy.business.securitycontext.edge.IpProvider
 import com.sympauthy.config.Config
 import com.sympauthy.config.ConfiguredImplementation
 import com.sympauthy.config.exception.ConfigurationException
-import com.sympauthy.config.invalidConfig
+import com.sympauthy.config.exception.InvalidConfigException
 import java.time.Duration
 
 sealed class AdvancedConfig(
@@ -255,6 +255,6 @@ val AdvancedConfig.circuitBreakersOrShipped: CircuitBreakersConfig
 fun AdvancedConfig.orThrow(): EnabledAdvancedConfig {
     return when (this) {
         is EnabledAdvancedConfig -> this
-        is DisabledAdvancedConfig -> throw this.invalidConfig
+        is DisabledAdvancedConfig -> throw InvalidConfigException()
     }
 }

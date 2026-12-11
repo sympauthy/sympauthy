@@ -4,7 +4,7 @@ import com.sympauthy.business.branding.BrandImage
 import com.sympauthy.business.branding.DarkMode
 import com.sympauthy.config.Config
 import com.sympauthy.config.exception.ConfigurationException
-import com.sympauthy.config.invalidConfig
+import com.sympauthy.config.exception.InvalidConfigException
 import java.net.URI
 
 sealed class UIConfig(
@@ -26,7 +26,7 @@ class DisabledUIConfig(
 fun UIConfig.orThrow(): EnabledUIConfig {
     return when (this) {
         is EnabledUIConfig -> this
-        is DisabledUIConfig -> throw this.invalidConfig
+        is DisabledUIConfig -> throw InvalidConfigException()
     }
 }
 

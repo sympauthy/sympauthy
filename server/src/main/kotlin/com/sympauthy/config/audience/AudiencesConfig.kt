@@ -3,7 +3,7 @@ package com.sympauthy.config.audience
 import com.sympauthy.business.audience.Audience
 import com.sympauthy.config.Config
 import com.sympauthy.config.exception.ConfigurationException
-import com.sympauthy.config.invalidConfig
+import com.sympauthy.config.exception.InvalidConfigException
 
 sealed class AudiencesConfig(
     configurationErrors: List<ConfigurationException>? = null
@@ -20,6 +20,6 @@ class DisabledAudiencesConfig(
 fun AudiencesConfig.orThrow(): EnabledAudiencesConfig {
     return when (this) {
         is EnabledAudiencesConfig -> this
-        is DisabledAudiencesConfig -> throw this.invalidConfig
+        is DisabledAudiencesConfig -> throw InvalidConfigException()
     }
 }

@@ -1,8 +1,5 @@
 package com.sympauthy.config
 
-import com.sympauthy.exception.LocalizedException
-import com.sympauthy.exception.localizedExceptionOf
-
 /**
  * Base class of every configuration model other code injects. Each domain is a sealed type with an
  * enabled variant and a disabled one carrying the [configurationErrors] that stopped the enabled
@@ -15,15 +12,3 @@ open class Config(
      */
     val configurationErrors: List<Exception>? = null
 )
-
-val Config.invalidConfig: LocalizedException
-    get() = localizedExceptionOf(INVALID_CONFIG_DETAILS_ID)
-
-/**
- * Whether this failure says the configuration is invalid, which the verdict on it announced once at startup
- * and every request reaching that configuration meets again.
- */
-val LocalizedException.isInvalidConfig: Boolean
-    get() = detailsId == INVALID_CONFIG_DETAILS_ID
-
-internal const val INVALID_CONFIG_DETAILS_ID = "config.invalid"

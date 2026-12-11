@@ -14,7 +14,7 @@ import com.sympauthy.business.oauth2.OAuth2ErrorCode.INVALID_CLIENT
 import com.sympauthy.business.oauth2.OAuth2ErrorCode.INVALID_REQUEST
 import com.sympauthy.business.oauth2.OAuth2ErrorCode.SERVER_ERROR
 import com.sympauthy.business.oauth2.OAuth2ErrorCode.TEMPORARILY_UNAVAILABLE
-import com.sympauthy.config.isInvalidConfig
+import com.sympauthy.config.exception.InvalidConfigException
 import com.sympauthy.exception.LocalizedErrorMapper
 import com.sympauthy.exception.LocalizedException
 import com.sympauthy.platform.health.ConditionMonitor
@@ -109,7 +109,7 @@ class LocalizedExceptionHandler(
      */
     fun record(failure: Throwable, answered: LocalizedException) {
         if (localizedErrorMapper.toHttpStatus(answered).code < 500) return
-        if (failure is LocalizedException && failure.isInvalidConfig) return
+        if (failure is InvalidConfigException) return
         if (conditionMonitor.absorb(failure)) return
         if (failure is LocalizedException) {
             logger.warn(failure) { "Server failure ${answered.detailsId} ${answered.values}" }

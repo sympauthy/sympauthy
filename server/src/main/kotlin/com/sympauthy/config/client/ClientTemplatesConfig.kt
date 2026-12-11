@@ -6,10 +6,8 @@ import com.sympauthy.business.flow.AuthorizationFlow
 import com.sympauthy.business.receiver.Receiver
 import com.sympauthy.business.scope.EnabledScope
 import com.sympauthy.config.Config
-import com.sympauthy.config.INVALID_CONFIG_DETAILS_ID
 import com.sympauthy.config.exception.ConfigurationException
-import com.sympauthy.config.invalidConfig
-import com.sympauthy.exception.localizedExceptionOf
+import com.sympauthy.config.exception.InvalidConfigException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
 
@@ -28,12 +26,12 @@ class DisabledClientTemplatesConfig(
 fun ClientTemplatesConfig.orThrow(): EnabledClientTemplatesConfig {
     return when (this) {
         is EnabledClientTemplatesConfig -> this
-        is DisabledClientTemplatesConfig -> throw this.invalidConfig
+        is DisabledClientTemplatesConfig -> throw InvalidConfigException()
     }
 }
 
 suspend fun Flow<ClientTemplatesConfig>.orThrow(): EnabledClientTemplatesConfig {
-    val config = firstOrNull() ?: throw localizedExceptionOf(INVALID_CONFIG_DETAILS_ID)
+    val config = firstOrNull() ?: throw InvalidConfigException()
     return config.orThrow()
 }
 

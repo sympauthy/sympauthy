@@ -1,7 +1,6 @@
 package com.sympauthy.exception
 
 import com.sympauthy.api.exception.LocalizedHttpException
-import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.config.features.FeaturesConfig
 import com.sympauthy.config.features.orNull
 import com.sympauthy.platform.renderOrNull
@@ -89,15 +88,5 @@ class LocalizedErrorMapper(
  * The status this failure is answered with: the one it names, where it names one, and otherwise a `400` for a
  * failure the caller can recover from and a `500` for one it cannot.
  */
-fun LocalizedException.answeredHttpStatus(): HttpStatus {
-    val exceptionStatus = when (this) {
-        is LocalizedHttpException -> status
-        is BusinessException -> recommendedStatus
-        else -> null
-    }
-    return when {
-        exceptionStatus != null -> exceptionStatus
-        recoverable -> HttpStatus.BAD_REQUEST
-        else -> HttpStatus.INTERNAL_SERVER_ERROR
-    }
-}
+fun LocalizedException.answeredHttpStatus(): HttpStatus = answeredStatus
+    ?: if (recoverable) HttpStatus.BAD_REQUEST else HttpStatus.INTERNAL_SERVER_ERROR

@@ -5,7 +5,7 @@ import io.micronaut.http.HttpStatus
 /**
  * Base class for exceptions where the message is localized in a resource bundle.
  */
-open class LocalizedException(
+abstract class LocalizedException(
     /**
      * Whether the error is caused by a user action or a system issue.
      * If recoverable, the user can take action to resolve the issue.
@@ -46,12 +46,3 @@ open class LocalizedException(
         }
     }
 }
-
-fun localizedExceptionOf(
-    detailsId: String,
-    vararg values: Pair<String, String>
-) = LocalizedException(
-    recoverable = false,
-    detailsId = detailsId,
-    values = mapOf(*values)
-)

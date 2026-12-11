@@ -1,6 +1,7 @@
 package com.sympauthy.business.provider
 
 import com.sympauthy.business.exception.businessExceptionOf
+import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.provider.config.ProviderOAuth2Config
 import com.sympauthy.business.provider.config.ProviderOpenIdConnectConfig
 import com.sympauthy.client.openidconnect.OpenIdConnectDiscoveryClient
@@ -121,10 +122,10 @@ open class ProviderManager(
     }
 
     private fun Exception.toLocalizedException(config: ProviderConfig) = this as? LocalizedException
-        ?: LocalizedException(
+        ?: internalBusinessExceptionOf(
             detailsId = "provider.openid_connect.discovery_failed",
-            values = mapOf("issuer" to config.id),
-            throwable = this
+            throwable = this,
+            values = arrayOf("issuer" to config.id)
         )
 
     /**
@@ -184,7 +185,17 @@ open class ProviderManager(
                 val discovery = remoteCallMonitor.observe(
                     Condition.Provider(config.id), DISCOVERY_OPERATION, Throwable::remoteOutcome
                 ) {
-                    openIdConnectDiscoveryClient.fetchDiscovery(input.issuer)
+                    try {
+                        openIdConnectDiscoveryClient.fetchDiscovery(input.issuer)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (e: Exception) {
+                        throw internalBusinessExceptionOf(
+                            detailsId = "provider.openid_connect.discovery_failed",
+                            throwable = e,
+                            values = arrayOf("issuer" to input.issuer.toString())
+                        )
+                    }
                 }
                 ProviderOpenIdConnectConfig(
                     clientId = input.clientId,

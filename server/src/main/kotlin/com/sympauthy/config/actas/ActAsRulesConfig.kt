@@ -3,7 +3,7 @@ package com.sympauthy.config.actas
 import com.sympauthy.business.actas.ActAsRule
 import com.sympauthy.config.Config
 import com.sympauthy.config.exception.ConfigurationException
-import com.sympauthy.config.invalidConfig
+import com.sympauthy.config.exception.InvalidConfigException
 
 sealed class ActAsRulesConfig(
     configurationErrors: List<ConfigurationException>? = null
@@ -20,6 +20,6 @@ class DisabledActAsRulesConfig(
 fun ActAsRulesConfig.orThrow(): EnabledActAsRulesConfig {
     return when (this) {
         is EnabledActAsRulesConfig -> this
-        is DisabledActAsRulesConfig -> throw this.invalidConfig
+        is DisabledActAsRulesConfig -> throw InvalidConfigException()
     }
 }

@@ -9,7 +9,6 @@ import com.nimbusds.jose.crypto.MACSigner
 import com.nimbusds.jose.crypto.MACVerifier
 import com.nimbusds.jose.crypto.RSASSASigner
 import com.nimbusds.jose.crypto.RSASSAVerifier
-import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.jwt.HashAlgorithm.SHA256
 import com.sympauthy.business.key.CryptoKeys
@@ -67,8 +66,6 @@ sealed class JwtAlgorithmImpl {
     fun initializeWithKeys(cryptoKeys: CryptoKeys): JwtSigningConfig {
         return try {
             unsafeInitialize(cryptoKeys)
-        } catch (e: BusinessException) {
-            throw e
         } catch (t: Throwable) {
             throw internalBusinessExceptionOf(
                 detailsId = "jwt.invalid_key",

@@ -3,7 +3,7 @@ package com.sympauthy.config.scope
 import com.sympauthy.business.scope.ScopePublicationPlace
 import com.sympauthy.config.Config
 import com.sympauthy.config.exception.ConfigurationException
-import com.sympauthy.config.invalidConfig
+import com.sympauthy.config.exception.InvalidConfigException
 
 sealed class ScopeTemplatesConfig(
     configurationErrors: List<ConfigurationException>? = null
@@ -20,7 +20,7 @@ class DisabledScopeTemplatesConfig(
 fun ScopeTemplatesConfig.orThrow(): EnabledScopeTemplatesConfig {
     return when (this) {
         is EnabledScopeTemplatesConfig -> this
-        is DisabledScopeTemplatesConfig -> throw this.invalidConfig
+        is DisabledScopeTemplatesConfig -> throw InvalidConfigException()
     }
 }
 

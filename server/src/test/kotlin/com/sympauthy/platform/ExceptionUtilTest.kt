@@ -1,7 +1,7 @@
 package com.sympauthy.platform
 
 import com.sympauthy.config.exception.configExceptionOf
-import com.sympauthy.exception.localizedExceptionOf
+import com.sympauthy.platform.exception.platformExceptionOf
 import io.micronaut.context.StaticMessageSource
 import io.micronaut.data.exceptions.DataIntegrityViolationException
 import io.micronaut.data.exceptions.EntityExistsException
@@ -43,7 +43,7 @@ class ExceptionUtilTest {
 
     @Test
     fun `getKeyAndLocalizedMessage - Interpolates the values of a LocalizedException`() {
-        val exception = localizedExceptionOf(
+        val exception = platformExceptionOf(
             "config.claim.audience.not_found",
             "key" to "claims.email.audience",
             "audience" to "nonexistent-audience",

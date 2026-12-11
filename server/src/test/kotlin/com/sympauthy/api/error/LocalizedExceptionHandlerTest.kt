@@ -24,8 +24,7 @@ import com.sympauthy.business.oauth2.OAuth2ErrorCode.SERVER_ERROR
 import com.sympauthy.business.oauth2.OAuth2ErrorCode.TEMPORARILY_UNAVAILABLE
 import com.sympauthy.business.token.WwwAuthenticateChallenge.InsufficientUserAuthentication
 import com.sympauthy.business.token.WwwAuthenticateChallenge.InvalidToken
-import com.sympauthy.config.Config
-import com.sympauthy.config.invalidConfig
+import com.sympauthy.config.exception.InvalidConfigException
 import com.sympauthy.exception.LocalizedErrorMapper
 import com.sympauthy.exception.LocalizedException
 import com.sympauthy.platform.health.Condition
@@ -183,7 +182,7 @@ class LocalizedExceptionHandlerTest {
     fun `handle - Log nothing for a configuration found invalid, which the startup verdict announced`() {
         stubResource(HttpStatus.INTERNAL_SERVER_ERROR)
 
-        handler.handle(request(), Config().invalidConfig)
+        handler.handle(request(), InvalidConfigException())
 
         assertEquals(emptyList<ILoggingEvent>(), written.list)
     }
