@@ -53,6 +53,11 @@ class AuthorizationFlowsConfigValidator {
             validateClaimsUri = UriBuilder.of(flowUri).path("claims/validate").build(),
             errorUri = UriBuilder.of(flowUri).path("error").build(),
             confirmUri = UriBuilder.of(flowUri).path("confirm").build(),
+            resetPassword = ResetPasswordPages(
+                resetPasswordUri = UriBuilder.of(flowUri).path("reset-password").build(),
+                validateUri = UriBuilder.of(flowUri).path("reset-password/validate").build(),
+                chooseUri = UriBuilder.of(flowUri).path("reset-password/choose").build()
+            ),
         )
     }
 
