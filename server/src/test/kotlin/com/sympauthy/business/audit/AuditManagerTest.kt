@@ -4,6 +4,9 @@ import com.sympauthy.business.grant.Grant
 import com.sympauthy.business.grant.GrantRevokedBy
 import com.sympauthy.business.securitycontext.ObservedPlace
 import com.sympauthy.business.securitycontext.UserSecurityContextManager
+import com.sympauthy.business.sharedsignals.CredentialChangeType
+import com.sympauthy.business.sharedsignals.CredentialType
+import com.sympauthy.business.sharedsignals.SecurityEventManager
 import com.sympauthy.config.audit.EnabledAuditConfig
 import com.sympauthy.data.audit.AuditEventEntity
 import com.sympauthy.data.audit.AuditEventRepository
@@ -14,6 +17,7 @@ import io.micronaut.json.tree.JsonNode
 import io.micronaut.serde.ObjectMapper
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.junit5.MockKExtension
 import io.mockk.mockk
@@ -27,6 +31,7 @@ import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import java.time.Duration
+import java.time.LocalDateTime
 import java.util.*
 
 @ExtendWith(MockKExtension::class)
@@ -47,6 +52,8 @@ class AuditManagerTest {
 
     private val retention = Duration.ofDays(400)
 
+    private val securityEventManager = mockk<SecurityEventManager>(relaxed = true)
+
     private val manager = AuditManager(
         auditEventRepository = auditEventRepository,
         auditEventMapper = auditEventMapper,
@@ -55,7 +62,8 @@ class AuditManagerTest {
         queuedAuditEventMapper = QueuedAuditEventMapper(ObjectMapper.getDefault()),
         queueManager = queueManager,
         auditRecordExporter = auditRecordExporter,
-        uncheckedAuditConfig = EnabledAuditConfig(retention = retention)
+        uncheckedAuditConfig = EnabledAuditConfig(retention = retention),
+        securityEventManager = securityEventManager
     )
 
     private val userId = UUID.randomUUID()
@@ -154,6 +162,55 @@ class AuditManagerTest {
         assertEquals(personal.id, logoff.sessionId)
         assertEquals(AuditAuthProtocol.OPENID, logoff.authProtocol)
         coVerify { auditUserResolver.resolveActor(AuditCause.Administrator(adminId), any()) }
+    }
+
+    @Test
+    fun `recordLogoffs - Tell the stream of a client the sessions named, drawn from their Logoffs`() = runTest {
+        recording(exportOn = false)
+        val told = mockk<Grant> {
+            every { id } returns UUID.randomUUID()
+            every { this@mockk.userId } returns this@AuditManagerTest.userId
+            every { clientId } returns "web"
+            every { grantedScopes } returns listOf("openid")
+        }
+        val untold = mockk<Grant> {
+            every { id } returns UUID.randomUUID()
+            every { this@mockk.userId } returns this@AuditManagerTest.userId
+            every { clientId } returns "web"
+            every { grantedScopes } returns listOf("openid")
+        }
+        val lapseDates = mapOf(told.id to LocalDateTime.now().plusDays(1))
+
+        manager.recordLogoffs(listOf(told, untold), GrantRevokedBy.ADMIN, adminId, sessionLapseDates = lapseDates)
+
+        val logoff = written.single { it.sessionId == told.id }
+        coVerify { securityEventManager.queueSessionRevoked(mapOf(told to logoff), lapseDates) }
+    }
+
+    @Test
+    fun `recordPasswordReset - Tell it as a credential-change updating a password`() = runTest {
+        recording(exportOn = false)
+
+        manager.recordPasswordReset(userId)
+
+        coVerify {
+            securityEventManager.queueCredentialChange(
+                written.single(), CredentialType.PASSWORD, CredentialChangeType.UPDATE
+            )
+        }
+    }
+
+    @Test
+    fun `recordMfaFactorEnabled - Tell an enrolment and a removal as credential-changes of an app`() = runTest {
+        recording(exportOn = false)
+
+        manager.recordMfaFactorEnabled(userId)
+        manager.recordMfaFactorDisabled(userId, AuditCause.Administrator(adminId))
+
+        coVerifyOrder {
+            securityEventManager.queueCredentialChange(written[0], CredentialType.APP, CredentialChangeType.CREATE)
+            securityEventManager.queueCredentialChange(written[1], CredentialType.APP, CredentialChangeType.DELETE)
+        }
     }
 
     @Test

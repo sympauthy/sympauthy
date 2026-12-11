@@ -7,6 +7,9 @@ import com.sympauthy.business.securitycontext.ObservedPlace
 import com.sympauthy.business.securitycontext.ObservedRequest
 import com.sympauthy.business.securitycontext.UserSecurityContextManager
 import com.sympauthy.business.securitycontext.toPlace
+import com.sympauthy.business.sharedsignals.CredentialChangeType
+import com.sympauthy.business.sharedsignals.CredentialType
+import com.sympauthy.business.sharedsignals.SecurityEventManager
 import com.sympauthy.config.audit.AuditConfig
 import com.sympauthy.config.audit.EnabledAuditConfig
 import com.sympauthy.data.audit.AuditEventEntity
@@ -41,6 +44,10 @@ import java.util.concurrent.ConcurrentHashMap
  * **Every event one transaction writes shares one correlation id**, the change's, so a SIEM reads the events of a
  * sign-up or of an administrator's request together.
  *
+ * **Every event a client's risk platform is told of is queued for its OpenID Shared Signals stream by the method
+ * recording it**, drawn from the event it wrote and in the same transaction, so that an event is told exactly when it
+ * is recorded — see `docs/design/shared-signals.md`.
+ *
  * **Where the request behind an event came from, and its trace, are read off the request the change is made under**,
  * as a span reads them, rather than handed down from the route through every manager the change passes. An event
  * written outside a request — at startup, by a job — carries neither.
@@ -54,7 +61,8 @@ open class AuditManager(
     @Inject private val queuedAuditEventMapper: QueuedAuditEventMapper,
     @Inject private val queueManager: QueueManager,
     @Inject private val auditRecordExporter: AuditRecordExporter,
-    @Inject private val uncheckedAuditConfig: AuditConfig
+    @Inject private val uncheckedAuditConfig: AuditConfig,
+    @Inject private val securityEventManager: SecurityEventManager
 ) {
 
     /**
@@ -181,19 +189,24 @@ open class AuditManager(
      * Its actor is [revoker] where one is given, and is otherwise read from that cause and from the grant: see
      * [causeOfRevocation]. A caller passes [revoker] where it knows more than the grant records: a consent revoked
      * by an account of its own records the same id whether the person or an administrator revoked it.
+     *
+     * Each grant [sessionLapseDates] names handed its client a session, and its Logoff is told to the client's stream
+     * as a `session-revoked`, worth delivering until the date the grant is mapped to, or for ever where it is null. A
+     * grant it does not name tells nothing.
      */
     @Transactional
     open suspend fun recordLogoffs(
         grants: List<Grant>,
         revokedBy: GrantRevokedBy,
         revokedById: UUID?,
-        revoker: AuditCause? = null
+        revoker: AuditCause? = null,
+        sessionLapseDates: Map<UUID, LocalDateTime?> = emptyMap()
     ) {
         val place = currentPlaceOrNull()
         // A revocation reaching many grants reads their people, and its actor, at once.
         val resolved: ResolvedUsers = mutableMapOf()
         auditUserResolver.resolveUsers(grants.mapNotNull(Grant::userId) + listOfNotNull(revokedById), resolved)
-        val events = grants.mapNotNull { grant ->
+        val logoffs = grants.mapNotNull { grant ->
             val userId = grant.userId ?: return@mapNotNull null
             val authProtocol = if (BuiltInGrantableScopeId.OPENID in grant.grantedScopes) {
                 AuditAuthProtocol.OPENID
@@ -213,9 +226,13 @@ open class AuditManager(
                 service = auditUserResolver.resolveService(grant.clientId),
                 authProtocol = authProtocol,
                 sessionId = grant.id
-            )
+            ).let { grant to it }
         }
-        record(events)
+        record(logoffs.map { it.second })
+        securityEventManager.queueSessionRevoked(
+            logoffs.filter { (grant, _) -> grant.id in sessionLapseDates }.toMap(),
+            sessionLapseDates
+        )
     }
 
     /**
@@ -265,11 +282,13 @@ open class AuditManager(
     }
 
     /**
-     * Record a Password Reset: the person [userId] replaced their password through the reset.
+     * Record a Password Reset: the person [userId] replaced their password through the reset, told as a
+     * `credential-change` updating a password.
      */
     @Transactional
     open suspend fun recordPasswordReset(userId: UUID) {
-        recordUserManagement(AuditActivity.PASSWORD_RESET, userId, AuditCause.Person(userId))
+        val reset = recordUserManagement(AuditActivity.PASSWORD_RESET, userId, AuditCause.Person(userId))
+        securityEventManager.queueCredentialChange(reset, CredentialType.PASSWORD, CredentialChangeType.UPDATE)
     }
 
     /**
@@ -293,19 +312,23 @@ open class AuditManager(
     }
 
     /**
-     * Record an Enable MFA Factors: the person [userId] enrolled a second factor.
+     * Record an Enable MFA Factors: the person [userId] enrolled a second factor, told as a `credential-change`
+     * creating one.
      */
     @Transactional
     open suspend fun recordMfaFactorEnabled(userId: UUID) {
-        recordUserManagement(AuditActivity.ENABLE_MFA_FACTORS, userId, AuditCause.Person(userId))
+        val enabled = recordUserManagement(AuditActivity.ENABLE_MFA_FACTORS, userId, AuditCause.Person(userId))
+        securityEventManager.queueCredentialChange(enabled, CredentialType.APP, CredentialChangeType.CREATE)
     }
 
     /**
-     * Record a Disable MFA Factors: [cause] removed a second factor of the person [userId].
+     * Record a Disable MFA Factors: [cause] removed a second factor of the person [userId], told as a
+     * `credential-change` deleting one.
      */
     @Transactional
     open suspend fun recordMfaFactorDisabled(userId: UUID, cause: AuditCause) {
-        recordUserManagement(AuditActivity.DISABLE_MFA_FACTORS, userId, cause)
+        val disabled = recordUserManagement(AuditActivity.DISABLE_MFA_FACTORS, userId, cause)
+        securityEventManager.queueCredentialChange(disabled, CredentialType.APP, CredentialChangeType.DELETE)
     }
 
     /**
@@ -348,22 +371,20 @@ open class AuditManager(
         cause: AuditCause,
         privileges: List<String>? = null,
         changes: AuditUserChanges? = null
-    ) {
+    ): AuditEvent {
         val resolved: ResolvedUsers = mutableMapOf()
-        record(
-            listOf(
-                newEvent(
-                    activity = activity,
-                    failure = null,
-                    user = auditUserResolver.resolveUser(userId, AuditUserType.USER, resolved = resolved),
-                    actor = auditUserResolver.resolveActor(cause, resolved),
-                    place = currentPlaceOrNull()
-                ).copy(
-                    privileges = privileges,
-                    changes = changes
-                )
-            )
+        val event = newEvent(
+            activity = activity,
+            failure = null,
+            user = auditUserResolver.resolveUser(userId, AuditUserType.USER, resolved = resolved),
+            actor = auditUserResolver.resolveActor(cause, resolved),
+            place = currentPlaceOrNull()
+        ).copy(
+            privileges = privileges,
+            changes = changes
         )
+        record(listOf(event))
+        return event
     }
 
     private suspend fun recordInvitation(activity: AuditActivity, invitationId: UUID, cause: AuditCause) {

@@ -11,6 +11,9 @@ const val OAUTH2_SURFACE = "/api/oauth2"
 /** The OpenID Connect endpoints, named by their specification. */
 const val OPENID_SURFACE = "/api/openid"
 
+/** The stream endpoints of OpenID Shared Signals, found through its discovery document. */
+const val SSF_SURFACE = "/api/ssf"
+
 /** The interactive flow the sign-in pages drive. */
 const val FLOW_SURFACE = "/api/v1/flow"
 

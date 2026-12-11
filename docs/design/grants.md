@@ -252,6 +252,10 @@ composed by this server alone](logging.md#when-the-server-is-not-fully-operation
 says the endpoint the deployment declared is not the one answering. [The design
 FAQ](design-faq.md#which-answers-of-a-logout-endpoint-are-retried) holds the splits that lost.
 
+**A client whose stream lists `session-revoked` is pushed one beside its logout token**, for the
+same grants and for as long, through [OpenID Shared Signals](shared-signals.md), which says who
+revoked the grant.
+
 **A logout token whose receiver, callback, client or the reference between them is gone is given up
 at its next attempt**, as [a stored record naming what the configuration no longer offers
 is](../standards/config-layer-code-standard.md#nothing-is-carried-across-a-restart), and counted.
@@ -428,11 +432,12 @@ with, without reading its expiry, resolves the client it names, checks the URL t
 writes them by identifier**, so which grants it reaches is decided once, by the select, and the
 grants written are the grants selected. `GrantManager` reads those grants back by the same
 identifiers, and hands each one carrying `openid` and holding a token to `LogoutTokenManager`, which
-queues a logout token for every receiver of its client declaring `backchannel-logout`. Every
-revocation of a grant naming a person takes that person's lock, but for an act-as grant, which
-carries no `openid`, so no other revocation takes a grant carrying `openid` out of service between
-the select and the update. `ReceiverDeliverer` attempts them: it signs each through
-`LogoutTokenGenerator` with the key id tokens are signed with, posts it through
+queues a logout token for every receiver of its client declaring `backchannel-logout`; it hands
+`AuditManager`, as it records each Logoff, how long each of those sessions is worth telling, which
+queues its `session-revoked`. Every revocation of a grant naming a person takes that person's lock,
+but for an act-as grant, which carries no `openid`, so no other revocation takes a grant carrying
+`openid` out of service between the select and the update. `ReceiverDeliverer` attempts them: it
+signs each through `LogoutTokenGenerator` with the key id tokens are signed with, posts it through
 `BackchannelLogoutClient`, and reads the endpoint's answer as a `DeliveryAttempt`.
 
 **`GrantStatus` is where a grant stands, and `GrantManager` reads it.** A grant is live when it

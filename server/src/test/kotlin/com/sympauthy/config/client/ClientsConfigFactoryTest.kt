@@ -9,6 +9,7 @@ import com.sympauthy.business.receiver.Callback
 import com.sympauthy.business.receiver.Receiver
 import com.sympauthy.business.receiver.ReceiverAuthorization
 import com.sympauthy.business.receiver.ReceiverBackchannelLogout
+import com.sympauthy.business.receiver.ReceiverSharedSignals
 import com.sympauthy.business.scope.BuiltInGrantableScopeId
 import com.sympauthy.business.scope.ClientScope
 import com.sympauthy.business.scope.ConsentableUserScope
@@ -17,6 +18,7 @@ import com.sympauthy.business.scope.EnabledScope
 import com.sympauthy.business.scope.GrantableUserScope
 import com.sympauthy.business.scope.Scope
 import com.sympauthy.business.scope.ScopeType
+import com.sympauthy.business.sharedsignals.SecurityEventType
 import com.sympauthy.config.ConfigParser
 import com.sympauthy.config.ConfigTemplateResolver
 import com.sympauthy.config.audience.EnabledAudiencesConfig
@@ -184,7 +186,12 @@ class ClientsConfigFactoryTest {
         ).takeIf { Callback.AUTHORIZATION in callbacks },
         backchannelLogout = ReceiverBackchannelLogout(
             uri = URI.create("https://$id.example.com/backchannel-logout")
-        ).takeIf { Callback.BACKCHANNEL_LOGOUT in callbacks }
+        ).takeIf { Callback.BACKCHANNEL_LOGOUT in callbacks },
+        sharedSignals = ReceiverSharedSignals(
+            endpoint = URI.create("https://$id.example.com/ssf/events"),
+            authorizationHeader = null,
+            events = SecurityEventType.subscribable.toSet()
+        ).takeIf { Callback.SHARED_SIGNALS in callbacks }
     )
 
     private fun apps(
@@ -302,6 +309,41 @@ class ClientsConfigFactoryTest {
             errorsOf(result)
         )
     }
+
+    @Test
+    fun `provideClients - Client referencing two receivers of the shared-signals callback is refused`() = runTest {
+        val factory = factoryReferencing(
+            listOf(receiver("risk", Callback.SHARED_SIGNALS), receiver("other", Callback.SHARED_SIGNALS)),
+            apps()
+        )
+
+        val result = factory.provideClients(listOf(clientReferencing("app-a", listOf("risk", "other")))).first()
+
+        assertEquals(
+            listOf("clients.app-a.receivers" to "config.client.receivers.shared_signals_declared_twice"),
+            errorsOf(result)
+        )
+    }
+
+    @Test
+    fun `provideClients - Stream sent session-revoked while no client referencing it opens a session is refused`() =
+        runTest {
+            val factory = factoryReferencing(listOf(receiver("risk", Callback.SHARED_SIGNALS)), apps())
+            val machine = clientReferencing("machine", listOf("risk")).apply {
+                allowedGrantTypes = listOf("client_credentials")
+            }
+
+            val refused = factory.provideClients(listOf(machine)).first()
+
+            assertEquals(
+                listOf("receivers.risk.shared-signals.events" to "config.receiver.shared_signals.events.unreachable"),
+                errorsOf(refused)
+            )
+
+            val accepted = factory.provideClients(listOf(machine, clientReferencing("app-a", listOf("risk")))).first()
+
+            assertInstanceOf(EnabledClientsConfig::class.java, accepted)
+        }
 
     @Test
     fun `provideClients - Client writing a policy no receiver of its follows is refused`() = runTest {

@@ -3,6 +3,7 @@ package com.sympauthy.api
 import com.sympauthy.business.scope.AdminScope
 import com.sympauthy.business.scope.BuiltInClientScope
 import com.sympauthy.compiledClassesOf
+import com.sympauthy.security.SecurityRule.CLIENT_SSF_STREAM_READ
 import com.sympauthy.security.SecurityRule.HAS_STATE
 import com.sympauthy.security.SecurityRule.IS_CLIENT
 import com.sympauthy.security.SecurityRule.IS_USER
@@ -31,6 +32,7 @@ class SurfaceGateTest {
         "$USER_SURFACE" to setOf(IS_USER),
         "$OAUTH2_SURFACE" to setOf(IS_ANONYMOUS),
         "$OPENID_SURFACE" to setOf(IS_ANONYMOUS),
+        "$SSF_SURFACE" to setOf(CLIENT_SSF_STREAM_READ),
     )
 
     /**
@@ -46,6 +48,7 @@ class SurfaceGateTest {
     private val outsideSurfaces = mapOf(
         "/.well-known/openid-configuration" to setOf(IS_ANONYMOUS),
         "/.well-known/public.jwk" to setOf(IS_ANONYMOUS),
+        "/.well-known/ssf-configuration" to setOf(IS_ANONYMOUS),
         "/openapi.yml" to setOf(IS_ANONYMOUS),
         "/version" to setOf(IS_ANONYMOUS),
         "/flow/{path:[^\\.]*}" to emptySet(),
@@ -71,6 +74,7 @@ class SurfaceGateTest {
         "com.sympauthy.api.user" to USER_SURFACE,
         "com.sympauthy.api.oauth2" to OAUTH2_SURFACE,
         "com.sympauthy.api.openid" to OPENID_SURFACE,
+        "com.sympauthy.api.ssf" to SSF_SURFACE,
     )
 
     private val routes: List<Route> by lazy {

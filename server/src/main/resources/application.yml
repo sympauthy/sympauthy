@@ -9,8 +9,8 @@ micronaut:
 
   http:
     services:
-      # A logout token goes to the endpoint the deployment declared for a receiver, and nowhere else: a redirect is
-      # given up rather than followed.
+      # A logout token or a Security Event Token goes to the endpoint the deployment declared for a receiver, and
+      # nowhere else: a redirect is given up rather than followed.
       receiver-events:
         follow-redirects: false
 

@@ -31,6 +31,7 @@ object SecurityRule {
     const val CLIENT_USERS_PROVIDERS_WRITE = "SCOPE_${BuiltInClientScopeId.USERS_PROVIDERS_WRITE}"
     const val CLIENT_INVITATIONS_READ = "SCOPE_${BuiltInClientScopeId.INVITATIONS_READ}"
     const val CLIENT_INVITATIONS_WRITE = "SCOPE_${BuiltInClientScopeId.INVITATIONS_WRITE}"
+    const val CLIENT_SSF_STREAM_READ = "SCOPE_${BuiltInClientScopeId.SSF_STREAM_READ}"
 
     private const val SCOPE_PREFIX = "SCOPE_"
 

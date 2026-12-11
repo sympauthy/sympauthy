@@ -66,6 +66,7 @@ a client changes one field, so two concurrent edits of different fields both sur
 | no such row, or one the caller may not know exists | `404` |
 | a method, a `Content-Type` or an `Accept` the route does not answer | `405`, `415`, `406` |
 | a body larger than the server accepts | `413` |
+| an action asked for again before its interval has passed | `429`, with `Retry-After` |
 | the server could not complete the operation | `500` |
 | the database is not called for now, and the request needed it | `503`, with `Retry-After` |
 
@@ -193,7 +194,10 @@ reach it. `brand.json` follows [the JSON rules](#json) all the same, and answers
 **Caching.** No validator, no cache header and no conditional request, including on the discovery
 document and the key set.
 
-**Rate limiting.** Nothing throttles anything, on any surface.
+**Rate limiting.** Nothing limits how often a caller may send a request, on any surface. The one
+interval enforced is a protocol action's: [a client asks for a Shared Signals verification
+event](../design/shared-signals.md#what-a-client-reads-of-its-stream) at most once a minute, since
+each one makes this server push to its receiver.
 
 **Bulk creation and long-running work.** Nothing creates many rows in one request, and nothing takes
 long enough to need a job resource. An action reaching many existing items is [a route like

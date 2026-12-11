@@ -17,11 +17,24 @@ class ReceiverConfigurationProperties(
     var secret: String? = null
     var callbacks: List<String>? = null
     var backchannelLogout: BackchannelLogoutConfig? = null
+    var sharedSignals: SharedSignalsConfig? = null
 
     @ConfigurationProperties("backchannel-logout")
     interface BackchannelLogoutConfig {
         @get:Nullable
         val uri: String?
+    }
+
+    @ConfigurationProperties("shared-signals")
+    interface SharedSignalsConfig {
+        @get:Nullable
+        val endpoint: String?
+
+        @get:Nullable
+        val authorizationHeader: String?
+
+        @get:Nullable
+        val events: List<String>?
     }
 
     companion object {

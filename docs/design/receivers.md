@@ -4,10 +4,11 @@ A receiver is a server of the deployment's that this server calls about a client
 The authorization webhook, asked during an authorization which scopes to grant, is the callback
 named `authorization`; the logout token of OpenID Connect Back-Channel Logout, posted when a grant
 of the client is revoked, is the one named `backchannel-logout`, and [the
-grants](grants.md#how-a-client-is-told-a-grant-was-revoked) hold when one is sent. This document
-covers what a deployment declares for one, what a client
-references, and why a receiver is one dependency whichever clients it serves. What a degraded
-dependency does to serving, and what its breaker does, is [logging](logging.md)'s.
+grants](grants.md#how-a-client-is-told-a-grant-was-revoked) hold when one is sent; the events of a
+client's OpenID Shared Signals stream are the one named `shared-signals`, and [Shared
+Signals](shared-signals.md) holds which are sent. This document covers what a deployment declares
+for one, what a client references, and why a receiver is one dependency whichever clients it serves.
+What a degraded dependency does to serving, and what its breaker does, is [logging](logging.md)'s.
 
 ## A receiver is declared once, and a client references it by id
 
@@ -22,8 +23,10 @@ Leaving the one callback built on the client would leave it apart from the decla
 hold every callback — see [the design
 FAQ](design-faq.md#is-a-receiver-only-for-the-callbacks-a-queue-delivers).
 
-**A callback that decides is declared by only one of a client's receivers.** An authorization
-waits on one answer, so a list in which two receivers declare `authorization` is refused.
+**A callback a client has one of is declared by only one of its receivers.** An authorization waits
+on one answer, so a list in which two receivers declare `authorization` is refused, and a client has
+[one stream](shared-signals.md#a-clients-stream-is-the-configurations), so is one in which two
+declare `shared-signals`.
 
 **A receiver that no client references, or that declares no callback, is refused at startup.**
 Either would be a dependency on `/health` that nothing ever calls, and a value that cannot apply
@@ -46,7 +49,10 @@ declares it.** The `authorization` callback is signed with `receivers.<id>.secre
 `receivers.<id>.url`, so both are required while a receiver declares it and refused where it does
 not. The `backchannel-logout` callback is posted to `receivers.<id>.backchannel-logout.uri`,
 required while the receiver declares it and refused where it does not; it needs no credential, since
-a logout token is signed with this server's key.
+a logout token is signed with this server's key. The `shared-signals` callback is pushed to
+`receivers.<id>.shared-signals.endpoint`, with the header
+`receivers.<id>.shared-signals.authorization-header` where one is written, and its keys are refused
+where the receiver does not declare it.
 
 **A logout endpoint is an absolute `https` URL with no fragment.** A logout token carries a person's
 identifier and their session, and Back-Channel Logout §2.2 refuses a fragment.
@@ -97,7 +103,8 @@ of their callbacks there, each naming its client.
 **While a receiver's breaker is open, its waiting items are left untouched.** No poll attempts them,
 their retries do not advance, and each is still given up at its expiry; once the open duration has
 passed, the first call to the receiver, whatever makes it, is the test call. A receiver's
-authorization webhook failing and its logout endpoint failing move the one breaker.
+authorization webhook failing, its logout endpoint failing and its stream endpoint failing move the
+one breaker.
 
 ## What implements it
 

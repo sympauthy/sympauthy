@@ -12,6 +12,7 @@ import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.flow.InteractiveFlowSession
 import com.sympauthy.business.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.oauth2.OAuth2ErrorCode.INVALID_GRANT
+import com.sympauthy.business.receiver.Receiver
 import com.sympauthy.business.scope.granting.GrantedBy
 import com.sympauthy.business.token.AuthenticationToken
 import com.sympauthy.business.token.LogoutTokenManager
@@ -564,10 +565,16 @@ class GrantManagerTest {
         latestCodeExpirationDate = latestCodeExpirationDate
     )
 
-    /** Resolve `web` to a client whose revoked grants send a logout token where [web]. */
-    private fun sentFor(web: Boolean) {
+    /**
+     * Resolve `web` to a client whose revoked grants send a logout token where [web], and which has a stream where
+     * [stream].
+     */
+    private fun sentFor(web: Boolean, stream: Boolean = false) {
         coEvery { clientManager.findClientByIdOrNull("web") } returns this.web
         coEvery { logoutTokenManager.isSentFor(this@GrantManagerTest.web) } returns web
+        if (!web) {
+            every { this@GrantManagerTest.web.sharedSignalsReceiver } returns if (stream) mockk<Receiver>() else null
+        }
     }
 
     /** Revoke [entity] as its client would, the revocation selecting and then reading it by its identifier. */
@@ -624,6 +631,24 @@ class GrantManagerTest {
 
         revokeAsClient(entity)
     }
+
+    @Test
+    fun `revokeGrant - Hands the record a session told to its client's stream, until it would have lapsed`() =
+        runTest {
+            val entity = openIdEntity(UUID.randomUUID())
+            val latestToken = LocalDateTime.now().plusDays(30)
+            sentFor(web = false, stream = true)
+            coEvery { grantRepository.findLifetimesByIdIn(listOf(entity.id!!)) } returns listOf(
+                lifetime(entity, latestTokenExpirationDate = latestToken)
+            )
+            coEvery { logoutTokenManager.queueLogoutTokens(web, writtenFor(entity, latestToken)) } returns Unit
+
+            revokeAsClient(entity)
+
+            coVerify {
+                auditManager.recordLogoffs(any(), GrantRevokedBy.CLIENT, null, null, mapOf(entity.id!! to latestToken))
+            }
+        }
 
     @Test
     fun `revokeGrant - Queues a logout token until the lifetime of a grant holding a token that never expires`() =
@@ -697,7 +722,7 @@ class GrantManagerTest {
         coVerifyOrder {
             grantRepository.updateRevokedAtByIdIn(listOf(entity.id!!), any(), "CLIENT", null)
             auditManager.recordLogoffs(
-                match { it.map(Grant::id) == listOf(entity.id) }, GrantRevokedBy.CLIENT, null, null
+                match { it.map(Grant::id) == listOf(entity.id) }, GrantRevokedBy.CLIENT, null, null, emptyMap()
             )
         }
     }
@@ -709,7 +734,7 @@ class GrantManagerTest {
 
             revokeAsClient(entity) { revoked(entity, it.minusSeconds(1), "ADMIN", UUID.randomUUID()) }
 
-            coVerify { auditManager.recordLogoffs(emptyList(), GrantRevokedBy.CLIENT, null, null) }
+            coVerify { auditManager.recordLogoffs(emptyList(), GrantRevokedBy.CLIENT, null, null, emptyMap()) }
             coVerify(exactly = 0) { clientManager.findClientByIdOrNull(any()) }
         }
 

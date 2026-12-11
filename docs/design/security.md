@@ -49,6 +49,12 @@ lost to it.
 **Discovery is public**, deliberately and by specification. It lists endpoints that answer for
 themselves and a key set that is public by definition.
 
+**The Shared Signals stream endpoints are the one protocol prefix gated on a scope.** OpenID Shared
+Signals leaves the authorization scheme to the two parties (§7.1.1), and the scheme this server
+publishes is RFC 6749: each endpoint under `/api/ssf` takes the client's own `client_credentials`
+token carrying `ssf:stream:read`, and answers about that client's stream alone — see [Shared
+Signals](shared-signals.md#what-a-client-reads-of-its-stream).
+
 ### The flow surface
 
 **The flow surface is protected by the state**, and by CORS. Its origins are the pages a deployment
@@ -378,10 +384,10 @@ and are told `invalid_token`.
 
 **Both challenges name the realm `sympauthy`.** RFC 6750 §3 requires a `Bearer` challenge to carry a
 parameter, and one answering a request that presented no token has no error to carry. A token is
-accepted on the userinfo endpoint and on the client, user and admin surfaces, so no one surface
-names the space it is good in, and the realm names the server. The `Basic` challenge of [a client
-that fails to authenticate](#the-protocol-surfaces) names its surface, because client credentials
-are accepted on that one and nowhere else.
+accepted on the userinfo endpoint, the Shared Signals stream endpoints and the client, user and
+admin surfaces, so no one surface names the space it is good in, and the realm names the server. The
+`Basic` challenge of [a client that fails to authenticate](#the-protocol-surfaces) names its
+surface, because client credentials are accepted on that one and nowhere else.
 
 **`insufficient_scope` names the scope where the refusal knows it.** RFC 6750 §3.1 lets it say
 which scope the request requires, space-separated in a `scope` parameter. The framework's `403`

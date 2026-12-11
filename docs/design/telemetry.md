@@ -162,7 +162,9 @@ unsent and counted under no kind, since every kind is counted under the set this
 **What waits to be delivered is counted by `destination` and `kind`.** For a mail, `destination` is
 `mail` and `kind` is the value `mail` carries on a send; for a logout token, `destination` is the
 receiver's, `receiver:<id>`, named as its condition is, and `kind` is `backchannel_logout`; for a
-security event, `destination` is `collector` and `kind` is `audit`.
+Shared Signals event, the destination is the receiver's too, and `kind` is the event's —
+`session_revoked`, `credential_change` or `verification`; for a security event, `destination` is
+`collector` and `kind` is `audit`.
 `sympauthy.queue.pending` and `sympauthy.queue.oldest_age`, in seconds and `0` when nothing waits,
 are read by each poll and published as it read them; every instance reads the same backlog, so a
 dashboard takes the largest value across instances rather than their sum. A backlog alone degrades
