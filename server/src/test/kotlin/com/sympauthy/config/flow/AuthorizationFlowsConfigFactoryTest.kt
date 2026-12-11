@@ -58,6 +58,18 @@ class AuthorizationFlowsConfigFactoryTest {
     }
 
     @Test
+    fun `provideAuthorizationFlows - Offer the reset pages the bundled flow serves`() {
+        val factory = factory(EnabledUrlsConfig(root = URI.create("https://auth.example.com")))
+
+        val result = factory.provideAuthorizationFlows(emptyList())
+
+        val pages = (result as EnabledAuthorizationFlowsConfig).bundledFlow.resetPassword!!
+        assertEquals(URI.create("https://auth.example.com/flow/reset-password"), pages.resetPasswordUri)
+        assertEquals(URI.create("https://auth.example.com/flow/reset-password/validate"), pages.validateUri)
+        assertEquals(URI.create("https://auth.example.com/flow/reset-password/choose"), pages.chooseUri)
+    }
+
+    @Test
     fun `provideAuthorizationFlows - Serve the configured flows beside the bundled one`() {
         val factory = factory(EnabledUrlsConfig(root = URI.create("https://auth.example.com")))
 
@@ -107,8 +119,8 @@ class AuthorizationFlowsConfigFactoryTest {
             listOf(webFlowProperties(id = "custom", root = "https://pages.example.com"))
         )
 
-        val flows = (result as EnabledAuthorizationFlowsConfig).flows
-        assertTrue(flows.all { (it as InteractiveFlow).resetPassword == null })
+        val flow = (result as EnabledAuthorizationFlowsConfig).flows.last() as InteractiveFlow
+        assertNull(flow.resetPassword)
     }
 
     @Test
