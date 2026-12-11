@@ -2,6 +2,7 @@ package com.sympauthy.api.flow.step.signin
 
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.sympauthy.api.flow.PasswordResource
+import com.sympauthy.api.flow.ProviderResource
 import com.sympauthy.api.flow.STEP_BACK_URL_DESCRIPTION
 import com.sympauthy.api.flow.STEP_CANCEL_URL_DESCRIPTION
 import com.sympauthy.api.flow.STEP_REDIRECT_URL_DESCRIPTION
@@ -29,8 +30,9 @@ data class SignInFlowResource(
     @get:Schema(
         name = "sign_up_redirect_url",
         description = "URL of the sign-up step, for an end-user who has no user yet. Absent when the client's " +
-            "audience does not allow signing up, when the flow configures no sign-up step, when the end-user " +
-            "is re-authenticating, or when `redirect_url` is present."
+            "audience does not allow signing up, when signing up with a password is disabled and no provider " +
+            "is enabled, when the flow configures no sign-up step, when the end-user is re-authenticating, or " +
+            "when `redirect_url` is present."
     )
     @get:JsonProperty("sign_up_redirect_url")
     val signUpRedirectUrl: String? = null,

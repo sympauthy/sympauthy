@@ -31,6 +31,7 @@ import com.sympauthy.business.flow.metricName
 import com.sympauthy.business.invitation.InvitationManager
 import com.sympauthy.business.invitation.LockedClaim
 import com.sympauthy.business.oauth2.OAuth2ErrorCode
+import com.sympauthy.business.provider.ProviderManager
 import com.sympauthy.business.scope.ConsentableUserScope
 import com.sympauthy.business.scope.EnabledScope
 import com.sympauthy.business.scope.Scope
@@ -75,6 +76,7 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
     @Inject private val collectedClaimManager: CollectedClaimManager,
     @Inject private val scopeManager: ScopeManager,
     @Inject private val clientRedirectUriManager: ClientRedirectUriManager,
+    @Inject private val providerManager: ProviderManager,
     @Inject private val uncheckedAuthConfig: AuthConfig,
     @Inject private val flowMetrics: FlowMetrics,
 ) {
@@ -267,16 +269,23 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
 
     /**
      * Return whether an authorization request of [client] holding [promptValues], refused for nothing, opens on the
-     * sign-up page of [flow]: `create` is among them, and that page offers the end-user a way to sign up. It offers
-     * none where the client's audience does not let the end-user sign up uninvited, where signing up with a password
-     * is not enabled, or where [flow] declares no sign-up page, and `create` is then served as if absent; see
+     * sign-up page of [flow]: `create` is among them, the client's audience lets the end-user sign up uninvited, and
+     * that page [offers a way to sign up][isSignUpPageOffering]. `create` is served as if absent otherwise; see
      * `docs/design/oauth2-authorization.md`.
      */
-    private fun isOpenedOnSignUp(promptValues: Set<String>, client: Client, flow: InteractiveFlow): Boolean {
+    private suspend fun isOpenedOnSignUp(promptValues: Set<String>, client: Client, flow: InteractiveFlow): Boolean {
         return Prompt.CREATE.wireName in promptValues &&
             client.audience.signUpEnabled &&
-            uncheckedAuthConfig.orThrow().passwordEnabled &&
-            flow.signUpUri != null
+            isSignUpPageOffering(flow)
+    }
+
+    /**
+     * Return whether the sign-up page of [flow] offers the end-user a way to sign up, whoever they are: [flow]
+     * declares a sign-up page, and signing up with a password or with a provider is enabled.
+     */
+    private suspend fun isSignUpPageOffering(flow: InteractiveFlow): Boolean {
+        return flow.signUpUri != null &&
+            (uncheckedAuthConfig.orThrow().passwordEnabled || providerManager.listEnabledProviders().isNotEmpty())
     }
 
     /**
@@ -533,6 +542,15 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
 
     private fun isSignUpAllowed(audience: Audience, oauth2: InteractiveFlowSessionTypeOAuth2Authorize): Boolean {
         return audience.signUpEnabled || (audience.invitationEnabled && oauth2.invitationId != null)
+    }
+
+    /**
+     * Return true if the end-user in [session] is offered the sign-up page of [flow]: [sign-up is
+     * allowed][isSignUpAllowed] for them, and that page offers a way to sign up — [flow] declares one, and signing up
+     * with a password or with a provider is enabled.
+     */
+    suspend fun isSignUpOffered(session: OnGoingInteractiveFlowSession, flow: InteractiveFlow): Boolean {
+        return isSignUpAllowed(session) && isSignUpPageOffering(flow)
     }
 
     /**

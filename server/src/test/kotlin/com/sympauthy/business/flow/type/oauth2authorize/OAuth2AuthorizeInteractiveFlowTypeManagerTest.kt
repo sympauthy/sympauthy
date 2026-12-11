@@ -29,6 +29,8 @@ import com.sympauthy.business.invitation.InvitationManager
 import com.sympauthy.business.invitation.LockedClaim
 import com.sympauthy.business.invitation.ProposedClaim
 import com.sympauthy.business.oauth2.OAuth2ErrorCode
+import com.sympauthy.business.provider.EnabledProvider
+import com.sympauthy.business.provider.ProviderManager
 import com.sympauthy.business.scope.EnabledScope
 import com.sympauthy.business.scope.ScopeManager
 import com.sympauthy.config.auth.EnabledAuthConfig
@@ -90,6 +92,9 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
 
     @MockK
     lateinit var clientRedirectUriManager: ClientRedirectUriManager
+
+    @MockK
+    lateinit var providerManager: ProviderManager
 
     @MockK
     lateinit var uncheckedAuthConfig: EnabledAuthConfig
@@ -1347,15 +1352,29 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
         }
 
     @Test
-    fun `startAuthorizationWith - Ignores create where signing up with a password is not enabled`() = runTest {
-        every { uncheckedAuthConfig.passwordEnabled } returns false
+    fun `startAuthorizationWith - Opens on the sign-up page where only a provider lets the end-user sign up`() =
+        runTest {
+            every { uncheckedAuthConfig.passwordEnabled } returns false
+            coEvery { providerManager.listEnabledProviders() } returns listOf(mockk<EnabledProvider>())
+            every { defaultFlow.signUpUri } returns URI("https://auth.example.com/sign-up")
 
-        assertFalse(startWithPrompt("create", client = clientOfAudience(signUpEnabled = true)).third.opensOnSignUp)
-    }
+            assertTrue(startWithPrompt("create", client = clientOfAudience(signUpEnabled = true)).third.opensOnSignUp)
+        }
+
+    @Test
+    fun `startAuthorizationWith - Ignores create where neither a password nor a provider lets the end-user sign up`() =
+        runTest {
+            every { uncheckedAuthConfig.passwordEnabled } returns false
+            coEvery { providerManager.listEnabledProviders() } returns emptyList()
+            every { defaultFlow.signUpUri } returns URI("https://auth.example.com/sign-up")
+
+            assertFalse(
+                startWithPrompt("create", client = clientOfAudience(signUpEnabled = true)).third.opensOnSignUp
+            )
+        }
 
     @Test
     fun `startAuthorizationWith - Ignores create where the flow declares no sign-up page`() = runTest {
-        every { uncheckedAuthConfig.passwordEnabled } returns true
         every { defaultFlow.signUpUri } returns null
 
         assertFalse(startWithPrompt("create", client = clientOfAudience(signUpEnabled = true)).third.opensOnSignUp)
@@ -1736,6 +1755,55 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
             }
             assertEquals(HttpStatus.BAD_REQUEST, exception.recommendedStatus)
         }
+    }
+
+    @Test
+    fun `isSignUpOffered - Offers the sign-up page where signing up with a password is enabled`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        coEvery { manager.isSignUpAllowed(session) } returns true
+        every { defaultFlow.signUpUri } returns URI("https://auth.example.com/sign-up")
+        every { uncheckedAuthConfig.passwordEnabled } returns true
+
+        assertTrue(manager.isSignUpOffered(session, defaultFlow))
+    }
+
+    @Test
+    fun `isSignUpOffered - Offers the sign-up page where only a provider is enabled`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        coEvery { manager.isSignUpAllowed(session) } returns true
+        every { defaultFlow.signUpUri } returns URI("https://auth.example.com/sign-up")
+        every { uncheckedAuthConfig.passwordEnabled } returns false
+        coEvery { providerManager.listEnabledProviders() } returns listOf(mockk<EnabledProvider>())
+
+        assertTrue(manager.isSignUpOffered(session, defaultFlow))
+    }
+
+    @Test
+    fun `isSignUpOffered - Offers no sign-up page where neither a password nor a provider is enabled`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        coEvery { manager.isSignUpAllowed(session) } returns true
+        every { defaultFlow.signUpUri } returns URI("https://auth.example.com/sign-up")
+        every { uncheckedAuthConfig.passwordEnabled } returns false
+        coEvery { providerManager.listEnabledProviders() } returns emptyList()
+
+        assertFalse(manager.isSignUpOffered(session, defaultFlow))
+    }
+
+    @Test
+    fun `isSignUpOffered - Offers no sign-up page where the flow declares none`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        coEvery { manager.isSignUpAllowed(session) } returns true
+        every { defaultFlow.signUpUri } returns null
+
+        assertFalse(manager.isSignUpOffered(session, defaultFlow))
+    }
+
+    @Test
+    fun `isSignUpOffered - Offers no sign-up page where the end-user may not sign up`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        coEvery { manager.isSignUpAllowed(session) } returns false
+
+        assertFalse(manager.isSignUpOffered(session, defaultFlow))
     }
 
     private fun oauth2With(

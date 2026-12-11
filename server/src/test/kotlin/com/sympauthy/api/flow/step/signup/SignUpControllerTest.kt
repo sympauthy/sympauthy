@@ -7,6 +7,8 @@ import com.sympauthy.api.flow.CollectableClaimResourceMapper
 import com.sympauthy.api.flow.InteractiveFlowRoute
 import com.sympauthy.api.flow.PasswordRuleResource
 import com.sympauthy.api.flow.PasswordRuleResourceMapper
+import com.sympauthy.api.flow.ProviderResource
+import com.sympauthy.api.flow.ProviderResourceMapper
 import com.sympauthy.api.flow.SimpleFlowResource
 import com.sympauthy.business.claim.ClaimManager
 import com.sympauthy.business.claim.CollectedClaimUpdate
@@ -17,6 +19,7 @@ import com.sympauthy.business.flow.InteractiveFlowSession
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.SIGN_IN_ANY_ACCOUNT
+import com.sympauthy.business.flow.step.passwordreset.PasswordResetInteractiveFlowStepManager
 import com.sympauthy.business.flow.step.signup.SignUpInteractiveFlowStepManager
 import com.sympauthy.business.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.flow.type.oauth2authorize.OAuth2AuthorizeInteractiveFlowTypeManager
@@ -24,6 +27,8 @@ import com.sympauthy.business.flow.type.oauth2authorize.SessionInvitationClaims
 import com.sympauthy.business.invitation.LockedClaim
 import com.sympauthy.business.password.PasswordManager
 import com.sympauthy.business.password.PasswordRule
+import com.sympauthy.business.provider.EnabledProvider
+import com.sympauthy.business.provider.ProviderManager
 import com.sympauthy.business.securitycontext.edge.observedRequestOf
 import com.sympauthy.security.StateAuthentication
 import io.micronaut.http.HttpRequest
@@ -52,7 +57,13 @@ class SignUpControllerTest {
     lateinit var signUpManager: SignUpInteractiveFlowStepManager
 
     @MockK
+    lateinit var passwordResetManager: PasswordResetInteractiveFlowStepManager
+
+    @MockK
     lateinit var passwordManager: PasswordManager
+
+    @MockK
+    lateinit var providerManager: ProviderManager
 
     @MockK
     lateinit var authorizationManager: OAuth2AuthorizeInteractiveFlowTypeManager
@@ -67,13 +78,16 @@ class SignUpControllerTest {
     lateinit var collectableClaimResourceMapper: CollectableClaimResourceMapper
 
     @MockK
+    lateinit var providerResourceMapper: ProviderResourceMapper
+
+    @MockK
     lateinit var interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil
 
     private val controller by lazy {
         SignUpController(
-            claimManager, signUpManager, passwordManager, authorizationManager, pageUriMapper,
-            collectedClaimUpdateMapper, collectableClaimResourceMapper, PasswordRuleResourceMapper(),
-            interactiveAuthFlowSessionControllerUtil
+            claimManager, signUpManager, passwordResetManager, passwordManager, providerManager,
+            authorizationManager, pageUriMapper, collectedClaimUpdateMapper, collectableClaimResourceMapper,
+            PasswordRuleResourceMapper(), providerResourceMapper, interactiveAuthFlowSessionControllerUtil
         )
     }
 
@@ -86,17 +100,22 @@ class SignUpControllerTest {
 
     /**
      * Stubs what the sign-up step reads for a person with no account yet, on a session establishing its account by
-     * [establishingStep], whether or not [passwordEnabled] offers them a password.
+     * [establishingStep], whether or not [passwordEnabled] offers them a password, with the [providers] enabled and
+     * whether [resetOffered] offers a password reset.
      */
     private fun givenTheSignUpStep(
         passwordEnabled: Boolean,
-        establishingStep: InteractiveFlowStep = InteractiveFlowStep.SIGN_IN
+        establishingStep: InteractiveFlowStep = InteractiveFlowStep.SIGN_IN,
+        providers: List<EnabledProvider> = emptyList(),
+        resetOffered: Boolean = false
     ) {
         every { session.steps } returns listOf(
             establishingStep, InteractiveFlowStep.CLAIMS, InteractiveFlowStep.CLAIMS_VALIDATION
         )
         coEvery { authorizationManager.isSignUpAllowed(session) } returns true
-        every { signUpManager.signUpEnabled } returns passwordEnabled
+        every { signUpManager.passwordSignUpEnabled } returns passwordEnabled
+        coEvery { providerManager.listEnabledProviders() } returns providers
+        every { passwordResetManager.isOffered(flow) } returns resetOffered
         if (establishingStep == InteractiveFlowStep.SIGN_IN) {
             coEvery { pageUriMapper.getSignInRedirectUri(session, flow) } returns signInUri
         }
@@ -152,6 +171,58 @@ class SignUpControllerTest {
 
             assertNull(result.password)
         }
+
+    @Test
+    fun `getSignUpConfiguration - Offers the enabled providers while signing up with a password is disabled`() =
+        runTest {
+            val provider = mockk<EnabledProvider>()
+            val resource = ProviderResource(id = "example", name = "Example", authorizeUrl = "https://example.com")
+            givenTheSignUpStep(passwordEnabled = false, providers = listOf(provider))
+            coEvery { providerResourceMapper.toResources(listOf(provider), session) } returns listOf(resource)
+
+            val result = controller.getSignUpConfiguration(
+                StateAuthentication("encoded-state"), observedRequestOf(), httpRequest
+            )
+
+            assertEquals(listOf(resource), result.providers)
+        }
+
+    @Test
+    fun `getSignUpConfiguration - Offers no provider where none is enabled`() = runTest {
+        givenTheSignUpStep(passwordEnabled = false)
+
+        val result = controller.getSignUpConfiguration(
+            StateAuthentication("encoded-state"), observedRequestOf(), httpRequest
+        )
+
+        assertNull(result.providers)
+        coVerify(exactly = 0) { providerResourceMapper.toResources(any(), any()) }
+    }
+
+    @Test
+    fun `getSignUpConfiguration - Links to the password reset where the flow offers one`() = runTest {
+        val resetUri = URI.create("https://flow.example.com/reset?state=encoded-state")
+        givenTheSignUpStep(passwordEnabled = false, resetOffered = true)
+        coEvery { pageUriMapper.getResetPasswordRedirectUriOrNull(session, flow) } returns resetUri
+
+        val result = controller.getSignUpConfiguration(
+            StateAuthentication("encoded-state"), observedRequestOf(), httpRequest
+        )
+
+        assertEquals(resetUri.toString(), result.resetPasswordRedirectUrl)
+    }
+
+    @Test
+    fun `getSignUpConfiguration - Links to no password reset where the flow offers none`() = runTest {
+        givenTheSignUpStep(passwordEnabled = false)
+
+        val result = controller.getSignUpConfiguration(
+            StateAuthentication("encoded-state"), observedRequestOf(), httpRequest
+        )
+
+        assertNull(result.resetPasswordRedirectUrl)
+        coVerify(exactly = 0) { pageUriMapper.getResetPasswordRedirectUriOrNull(any(), any()) }
+    }
 
     @Test
     fun `getSignUpConfiguration - Links back to the sign-in where the session establishes its account by signing in`() =

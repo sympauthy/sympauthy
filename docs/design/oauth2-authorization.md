@@ -56,12 +56,12 @@ changes, so a person sent to sign up who already holds an account is not locked 
 design FAQ](design-faq.md#how-is-promptcreate-served) holds the answers that lost.
 
 **`create` is served as if absent where the sign-up page offers no way to sign up**: the client's
-audience does not let a person sign up uninvited, signing up with a password is not enabled — a
-provider is offered on the sign-in page, not on the sign-up page — or the client's flow declares no
-sign-up page. The person is shown the sign-in page and nothing is refused: the discovery document
-lists `create` for the whole server while signing up is allowed audience by audience, and a person
-sent to sign up may already hold an account. A request carrying an invitation starts on the sign-up
-page whether or not it carries `create`, as [below](#what-the-person-goes-through).
+audience does not let a person sign up uninvited, neither signing up with a password nor any
+provider is enabled, or the client's flow declares no sign-up page. The person is shown the sign-in
+page and nothing is refused: the discovery document lists `create` for the whole server while
+signing up is allowed audience by audience, and a person sent to sign up may already hold an
+account. A request carrying an invitation starts on the sign-up page whether or not it carries
+`create`, as [below](#what-the-person-goes-through).
 
 **`consent` and a value this server does not understand are served as if absent**, as §3.1.2.1
 recommends, and the discovery document lists `none`, `login`, `select_account` and `create` under

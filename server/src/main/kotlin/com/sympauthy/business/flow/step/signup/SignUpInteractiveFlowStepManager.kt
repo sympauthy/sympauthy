@@ -56,7 +56,7 @@ open class SignUpInteractiveFlowStepManager(
     /**
      * True if the sign-up by login/password is enabled. False otherwise.
      */
-    val signUpEnabled: Boolean
+    val passwordSignUpEnabled: Boolean
         get() = uncheckedAuthConfig.orThrow().passwordEnabled
 
     /**
@@ -66,8 +66,8 @@ open class SignUpInteractiveFlowStepManager(
      * discarded, and so is the update of an identifier claim the session's invitation locks: the account holds the
      * invitation's value for it, as [OAuth2AuthorizeInteractiveFlowTypeManager.listLockedClaims] answers it.
      *
-     * Throws the internal `flow.password.sign_up.disabled` while [signUpEnabled] is false, whatever the audience
-     * allows: the step offers no password form then, and an account created anyway would hold a credential
+     * Throws the internal `flow.password.sign_up.disabled` while [passwordSignUpEnabled] is false, whatever the
+     * audience allows: the step offers no password form then, and an account created anyway would hold a credential
      * sign-in refuses.
      *
      * Throws the recoverable `flow.password.sign_up.missing_password` where [password] is absent or blank, and
@@ -91,7 +91,7 @@ open class SignUpInteractiveFlowStepManager(
         // identity is held to the same rule, by InteractiveFlowCredentialDispatcher.
         if (!session.acceptsAnyUser) return session
         return authenticationMetrics.recordAttempt(PASSWORD, null, SIGN_UP, Throwable::toOutcome) {
-            if (!signUpEnabled) {
+            if (!passwordSignUpEnabled) {
                 throw internalBusinessExceptionOf("flow.password.sign_up.disabled")
             }
             signUp(session, unfilteredUpdates, password, observedRequest)

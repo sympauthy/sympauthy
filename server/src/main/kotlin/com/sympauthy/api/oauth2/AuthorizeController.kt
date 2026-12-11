@@ -189,9 +189,9 @@ open class AuthorizeController(
                     "through. With `create`, the end-user is shown the sign-up step rather than the sign-in step, " +
                     "and may go to the sign-in step from there. `create` is ignored, and the end-user shown the " +
                     "sign-in step, where `audiences.<id>.sign-up-enabled` is `false` for the audience of the " +
-                    "client and no `invitation_token` is sent, where `auth.by-password.enabled` is `false` or " +
-                    "`auth.identifier-claims` is empty, or where the flow of the client configures no URL of its " +
-                    "own for the sign-up step. " +
+                    "client and no `invitation_token` is sent, where no provider is enabled and either " +
+                    "`auth.by-password.enabled` is `false` or `auth.identifier-claims` is empty, or where the flow " +
+                    "of the client configures no URL of its own for the sign-up step. " +
                     "Any other value is ignored, except beside `none`. When absent, the end-user is shown the flow.",
                 schema = Schema(
                     type = "string"

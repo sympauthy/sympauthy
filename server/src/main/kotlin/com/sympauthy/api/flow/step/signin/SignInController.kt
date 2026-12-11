@@ -16,14 +16,12 @@ import com.sympauthy.api.flow.FLOW_REDIRECT_RESPONSE_DESCRIPTION
 import com.sympauthy.api.flow.FLOW_STATE_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.flow.InteractiveFlowRoute
 import com.sympauthy.api.flow.PasswordResource
-import com.sympauthy.api.flow.ProvidersController.Companion.FLOW_PROVIDER_AUTHORIZE_ENDPOINT
-import com.sympauthy.api.flow.ProvidersController.Companion.FLOW_PROVIDER_ENDPOINTS
+import com.sympauthy.api.flow.ProviderResourceMapper
 import com.sympauthy.api.flow.SimpleFlowResource
 import com.sympauthy.business.claim.ClaimManager
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.flow.InteractiveFlow
 import com.sympauthy.business.flow.InteractiveFlowCurrentStep
-import com.sympauthy.business.flow.InteractiveFlowSession
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.InteractiveFlowStepPage
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
@@ -38,10 +36,6 @@ import com.sympauthy.business.provider.ProviderClaimsManager
 import com.sympauthy.business.provider.ProviderManager
 import com.sympauthy.business.securitycontext.ObservedRequest
 import com.sympauthy.business.user.UserManager
-import com.sympauthy.config.urls.EnabledUrlsConfig
-import com.sympauthy.config.urls.UrlsConfig
-import com.sympauthy.config.urls.getUri
-import com.sympauthy.config.urls.orThrow
 import com.sympauthy.platform.orDefault
 import com.sympauthy.platform.telemetry.ObservedRequestFilter.Companion.OBSERVED_REQUEST
 import com.sympauthy.security.SecurityRule.HAS_STATE
@@ -74,8 +68,8 @@ class SignInController(
     @Inject private val userManager: UserManager,
     @Inject private val pageUriMapper: InteractiveFlowStepPageUriMapper,
     @Inject private val collectableClaimResourceMapper: CollectableClaimResourceMapper,
-    @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil,
-    @Inject private val uncheckedUrlsConfig: UrlsConfig
+    @Inject private val providerResourceMapper: ProviderResourceMapper,
+    @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil
 ) {
 
     @Operation(
@@ -125,7 +119,6 @@ class SignInController(
         locale: Locale,
         state: String?
     ): SignInFlowResource {
-        val urlsConfig = uncheckedUrlsConfig.orThrow()
         // When the step names the account to prove, only that account's methods are offered — password if it has
         // one, providers already linked to it. Otherwise every configured method is offered.
         val reauthUser = signIn.userId?.let { userManager.findById(it) }
@@ -152,12 +145,9 @@ class SignInController(
         }
         val providers = offeredProviders
             .takeIf(List<EnabledProvider>::isNotEmpty)
-            ?.map { getProvider(it, session, urlsConfig) }
+            ?.let { providerResourceMapper.toResources(it, session) }
 
-        val signUpRedirectUrl = if (
-            signIn.signUpAllowed &&
-            authorizationManager.isSignUpAllowed(session) && flow.signUpUri != null
-        ) {
+        val signUpRedirectUrl = if (signIn.signUpAllowed && authorizationManager.isSignUpOffered(session, flow)) {
             pageUriMapper.getSignUpRedirectUri(session, flow)?.toString()
         } else null
 
@@ -207,23 +197,6 @@ class SignInController(
         val providerId = linkProviderManager.fetchLinkProviderOrNull(session)?.providerId ?: return null
         return enabledProviders.firstOrNull { it.id == providerId }
             ?.let { LinkProviderReferenceResource(id = it.id, name = it.name) }
-    }
-
-    private suspend fun getProvider(
-        provider: EnabledProvider,
-        session: InteractiveFlowSession,
-        urlsConfig: EnabledUrlsConfig
-    ): ProviderResource {
-        val authorizeUri = urlsConfig.getUri(
-            FLOW_PROVIDER_ENDPOINTS + FLOW_PROVIDER_AUTHORIZE_ENDPOINT,
-            "providerId" to provider.id
-        )
-        val authorizeUrl = pageUriMapper.appendState(session, authorizeUri)
-        return ProviderResource(
-            id = provider.id,
-            name = provider.name,
-            authorizeUrl = authorizeUrl.toString()
-        )
     }
 
     @Operation(

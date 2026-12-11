@@ -3743,9 +3743,10 @@ listed cannot be found by a client reading the document.
 
 **Decision:** `create` sends the person to the sign-up page, served beside the sign-in the
 authorization stands on, and the authorization does not keep it. Where the sign-up page offers no
-way to sign up — the audience does not let a person sign up uninvited, signing up with a password is
-not enabled, or the flow declares no sign-up page — it is served as if absent and the person is
-shown the sign-in page. The discovery document lists it for the whole server.
+way to sign up — the audience does not let a person sign up uninvited, neither signing up with a
+password nor any provider is enabled, or the flow declares no sign-up page — it is served as if
+absent and the person is shown the sign-in page. The discovery document lists it for the whole
+server.
 
 **Options considered:**
 
