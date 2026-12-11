@@ -2,6 +2,7 @@ package com.sympauthy.business.audit
 
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.platform.telemetry.SpanReference
+import io.micronaut.json.tree.JsonNode
 import io.micronaut.serde.ObjectMapper
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -16,7 +17,10 @@ class QueuedAuditEventMapperTest {
         eventName = "ocsf.authentication.logon",
         failed = true,
         time = LocalDateTime.of(2026, 12, 11, 9, 30, 15),
-        event = """{"class_uid":3002,"status":"Failure","privileges":["openid"],"is_mfa":false}""",
+        event = ObjectMapper.getDefault().readValue(
+            """{"class_uid":3002,"status":"Failure","privileges":["openid"],"is_mfa":false}""",
+            JsonNode::class.java
+        )!!,
         trace = SpanReference(traceId = "0af7651916cd43dd8448eb211c80319c", spanId = "b7ad6b7169203331")
     )
 

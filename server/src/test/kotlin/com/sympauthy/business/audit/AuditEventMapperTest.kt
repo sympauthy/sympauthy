@@ -45,11 +45,10 @@ class AuditEventMapperTest {
         trace = null
     )
 
-    private fun json(event: AuditEvent): JsonNode =
-        objectMapper.readValue(mapper.toOcsfJson(event), JsonNode::class.java)!!
+    private fun json(event: AuditEvent): JsonNode = mapper.toOcsfDocument(event)
 
     @Test
-    fun `toOcsfJson - Write every id beside its caption`() {
+    fun `toOcsfDocument - Write every id beside its caption`() {
         val document = json(
             event(AuditActivity.LOGON)
                 .copy(service = AuditService("web", "Web"), authProtocol = AuditAuthProtocol.OPENID)
@@ -59,7 +58,7 @@ class AuditEventMapperTest {
             "category_uid" to 3, "category_name" to "Identity & Access Management",
             "class_uid" to 3002, "class_name" to "Authentication",
             "activity_id" to 1, "activity_name" to "Logon",
-            "type_uid" to 300_201, "type_name" to "Authentication: Logon",
+            "type_uid" to 300_201L, "type_name" to "Authentication: Logon",
             "severity_id" to 1, "severity" to "Informational",
             "status_id" to 1, "status" to "Success",
             "auth_protocol_id" to 4, "auth_protocol" to "OpenID"

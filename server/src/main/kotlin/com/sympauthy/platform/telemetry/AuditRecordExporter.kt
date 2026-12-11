@@ -1,7 +1,6 @@
 package com.sympauthy.platform.telemetry
 
 import io.micronaut.context.annotation.Value
-import io.micronaut.json.JsonMapper
 import io.micronaut.json.tree.JsonNode
 import io.opentelemetry.api.common.Attributes
 import io.opentelemetry.api.common.KeyValue
@@ -17,7 +16,7 @@ import io.opentelemetry.sdk.logs.data.Body
 import io.opentelemetry.sdk.logs.data.LogRecordData
 import io.opentelemetry.sdk.logs.export.LogRecordExporter
 import io.opentelemetry.sdk.resources.Resource
-import jakarta.inject.Inject
+import jakarta.annotation.PreDestroy
 import jakarta.inject.Singleton
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.time.Instant
@@ -40,7 +39,6 @@ import io.opentelemetry.api.common.Value as OtelValue
  */
 @Singleton
 class AuditRecordExporter(
-    @Inject private val jsonMapper: JsonMapper,
     @param:Value("\${$TELEMETRY_ENABLED:true}") private val telemetryEnabled: Boolean,
     @param:Value("\${otel.logs.exporter:otlp}") private val logsExporters: List<String>
 ) {
@@ -66,7 +64,8 @@ class AuditRecordExporter(
 
     /**
      * Copy [sdkExporter], the log exporter the SDK built, where it is one of OTLP's, and report each export through
-     * [report]. Any other exporter is not copied.
+     * [report]. Any other exporter is not copied. A copy installed before is shut down, since nothing exports
+     * through it any more.
      */
     internal fun install(sdkExporter: LogRecordExporter, report: CollectorReport) {
         val copy = when (sdkExporter) {
@@ -74,7 +73,18 @@ class AuditRecordExporter(
             is OtlpGrpcLogRecordExporter -> sdkExporter.toBuilder().build()
             else -> return
         }
+        installed?.exporter?.shutdown()
         installed = Installed(copy, report)
+    }
+
+    /**
+     * Shut the copied exporter down with the server: it holds a sender of its own, which the SDK's shutdown does not
+     * reach.
+     */
+    @PreDestroy
+    fun close() {
+        installed?.exporter?.shutdown()
+        installed = null
     }
 
     /**
@@ -85,18 +95,23 @@ class AuditRecordExporter(
     }
 
     /**
-     * Export [record] alone, and answer whether the collector took it. False also where nothing is installed.
+     * Export [record] alone, and answer whether the collector took it. False also where nothing is installed, and
+     * where the export threw, an `Error` included: [CollectorReport] has reported that throw to the collector's
+     * condition already.
      */
     suspend fun export(record: AuditRecord): Boolean {
         val (exporter, report) = installed ?: return false
         val data = toLogRecordData(record)
-        val result = report.export(CollectorReport.Signal.AUDIT, emptyMap()) { exporter.export(listOf(data)) }
+        val result = try {
+            report.export(CollectorReport.Signal.AUDIT, emptyMap()) { exporter.export(listOf(data)) }
+        } catch (_: Throwable) {
+            return false
+        }
         return result.await()
     }
 
     internal fun toLogRecordData(record: AuditRecord): LogRecordData {
         val timestamp = record.timestamp.let { TimeUnit.SECONDS.toNanos(it.epochSecond) + it.nano }
-        val body = jsonMapper.readValue(record.body, JsonNode::class.java)?.let(::toValue) ?: OtelValue.empty()
         val spanContext = record.trace
             ?.let { SpanContext.create(it.traceId, it.spanId, TraceFlags.getDefault(), TraceState.getDefault()) }
             ?.takeIf(SpanContext::isValid)
@@ -107,8 +122,7 @@ class AuditRecordExporter(
             spanContext = spanContext,
             severity = record.severity,
             eventName = record.eventName,
-            body = body,
-            bodyText = record.body
+            body = toValue(record.body)
         )
     }
 
@@ -157,7 +171,7 @@ data class AuditRecord(
     val eventName: String,
     val severity: Severity,
     val timestamp: Instant,
-    val body: String,
+    val body: JsonNode,
     val trace: SpanReference?
 )
 
@@ -172,8 +186,7 @@ private class AuditLogRecordData(
     private val spanContext: SpanContext,
     private val severity: Severity,
     private val eventName: String,
-    private val body: OtelValue<*>,
-    private val bodyText: String
+    private val body: OtelValue<*>
 ) : LogRecordData {
     override fun getResource(): Resource = resource
     override fun getInstrumentationScopeInfo(): InstrumentationScopeInfo = AuditRecordExporter.SCOPE
@@ -184,7 +197,7 @@ private class AuditLogRecordData(
     override fun getSeverityText(): String = severity.name
 
     @Deprecated("Superseded by getBodyValue", ReplaceWith("getBodyValue()"))
-    override fun getBody(): Body = Body.string(bodyText)
+    override fun getBody(): Body = Body.string(body.asString())
     override fun getBodyValue(): OtelValue<*> = body
     override fun getAttributes(): Attributes = Attributes.empty()
     override fun getTotalAttributeCount(): Int = 0

@@ -1,6 +1,7 @@
 package com.sympauthy.business.audit
 
 import com.sympauthy.platform.telemetry.SpanReference
+import io.micronaut.json.tree.JsonNode
 import java.time.LocalDateTime
 
 /**
@@ -14,6 +15,6 @@ data class QueuedAuditEvent(
     val eventName: String,
     val failed: Boolean,
     val time: LocalDateTime,
-    val event: String,
+    val event: JsonNode,
     val trace: SpanReference?
 )

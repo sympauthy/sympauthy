@@ -124,7 +124,8 @@ class SignInInteractiveFlowStepManagerTest {
                 userManager = userManager,
                 uncheckedAuthConfig = uncheckedAuthConfig,
                 authenticationMetrics = authenticationMetrics,
-                signInRecorder = signInRecorder
+                signInRecorder = signInRecorder,
+                reauthenticationManager = reauthenticationManager
             )
         )
     }
@@ -436,6 +437,39 @@ class SignInInteractiveFlowStepManagerTest {
 
         coVerify { signInRecorder.recordFailedSignIn(session, userId, AuditFailure.ACCOUNT_DISABLED, login) }
         coVerify(exactly = 0) { passwordManager.findMatchingPasswordIdOrNull(any(), any()) }
+    }
+
+    @Test
+    fun `signInWithPassword - Record a wrong password at a re-authentication against the account it names`() =
+        runTest {
+            val session = mockk<OnGoingInteractiveFlowSession>()
+            val reauthenticatedId = UUID.randomUUID()
+            val current = reauthenticating(session, reauthenticatedId)
+            every { manager.signInEnabled } returns true
+            coEvery { manager.findByAnyIdentifierClaimValue(login) } returns user
+            coEvery { passwordManager.findMatchingPasswordIdOrNull(user, password) } returns null
+
+            assertThrows<BusinessException> {
+                manager.signInWithPassword(session, current, login, password, observedRequestOf())
+            }
+
+            coVerify { signInRecorder.recordFailedSignIn(session, reauthenticatedId, AuditFailure.INVALID_CREDENTIALS) }
+            coVerify(exactly = 0) { signInRecorder.recordFailedSignIn(any(), userId, any(), any()) }
+        }
+
+    @Test
+    fun `signInWithPassword - Record a wrong password of the re-authenticated account, named as typed`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        val current = reauthenticating(session, userId)
+        every { manager.signInEnabled } returns true
+        coEvery { manager.findByAnyIdentifierClaimValue(login) } returns user
+        coEvery { passwordManager.findMatchingPasswordIdOrNull(user, password) } returns null
+
+        assertThrows<BusinessException> {
+            manager.signInWithPassword(session, current, login, password, observedRequestOf())
+        }
+
+        coVerify { signInRecorder.recordFailedSignIn(session, userId, AuditFailure.INVALID_CREDENTIALS, login) }
     }
 
     @Test

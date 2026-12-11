@@ -107,7 +107,7 @@ because it is what a SIEM matches sign-ins on.
 | An authorization adds scopes the person had not consented to | User Management / Assign Privileges |
 | An administrator revokes a consent | User Management / Remove Privileges |
 | A password reset completes | User Management / Password Reset |
-| A wrong reset code is entered for an account | User Management / Password Reset, failed |
+| A reset code is refused for an account: a wrong code, or a right one for an account no longer enabled | User Management / Password Reset, failed |
 | A second factor is enrolled or removed | User Management / Enable or Disable MFA Factors |
 | An account is created — a sign-up, a first sign-in through a provider, an invitation accepted | User Management / Create |
 | A claim's value changes, a claim is proven by a validation code, or a provider is linked or unlinked | User Management / Update |

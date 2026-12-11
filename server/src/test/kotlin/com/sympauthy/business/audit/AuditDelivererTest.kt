@@ -5,6 +5,7 @@ import com.sympauthy.platform.queue.QueueItem
 import com.sympauthy.platform.telemetry.AuditRecord
 import com.sympauthy.platform.telemetry.AuditRecordExporter
 import com.sympauthy.platform.telemetry.SpanReference
+import io.micronaut.json.tree.JsonNode
 import io.micronaut.serde.ObjectMapper
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -34,6 +35,8 @@ class AuditDelivererTest {
 
     private val time = LocalDateTime.of(2026, 12, 11, 9, 30)
 
+    private val document = ObjectMapper.getDefault().readValue("""{"class_uid":3002}""", JsonNode::class.java)!!
+
     private val trace = SpanReference(traceId = "0af7651916cd43dd8448eb211c80319c", spanId = "b7ad6b7169203331")
 
     private fun item(failed: Boolean = false, payload: String? = null) = QueueItem(
@@ -45,7 +48,7 @@ class AuditDelivererTest {
                 eventName = "ocsf.authentication.logon",
                 failed = failed,
                 time = time,
-                event = """{"class_uid":3002}""",
+                event = document,
                 trace = trace
             )
         ),
@@ -90,7 +93,7 @@ class AuditDelivererTest {
                     eventName = "ocsf.authentication.logon",
                     severity = Severity.INFO,
                     timestamp = time.toInstant(ZoneOffset.UTC),
-                    body = """{"class_uid":3002}""",
+                    body = document,
                     trace = trace
                 )
             )

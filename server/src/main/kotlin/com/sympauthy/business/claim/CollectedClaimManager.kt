@@ -312,7 +312,8 @@ open class CollectedClaimManager(
         }
         val updatedEntities = updateExistingClaims(existingEntityByClaimMap, applicableUpdates, collectionDate)
 
-        val updatedAndDeletedClaims = (updatedEntities + deferredDeletedEntities.await())
+        val deletedEntities = deferredDeletedEntities.await()
+        val updatedAndDeletedClaims = (updatedEntities + deletedEntities)
             .map(CollectedClaimEntity::claim)
             .toSet()
         val nonUpdatedOrDeletedEntities = existingEntityByClaimMap.values
@@ -320,7 +321,11 @@ open class CollectedClaimManager(
         val createdEntities = deferredCreatedEntities.await()
 
         if (cause != null) {
-            val changedClaims = (createdEntities.map(CollectedClaimEntity::claim) + updatedAndDeletedClaims)
+            // A row created or deleted holding no value changed nothing anybody reads: the claim had none before and
+            // has none after. An update is written only where the value differs.
+            val changedClaims = (createdEntities.filter { it.value != null } + updatedEntities +
+                deletedEntities.filter { it.value != null })
+                .map(CollectedClaimEntity::claim)
                 .distinct()
                 .sorted()
             auditManager.recordUserUpdated(user.id, AuditUserChanges(claimsChanged = changedClaims), cause)

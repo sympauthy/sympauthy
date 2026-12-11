@@ -151,6 +151,14 @@ open class TotpManager(
     }
 
     /**
+     * The accounts among [userIds] holding a confirmed enrollment, read without loading any enrollment's secret.
+     */
+    suspend fun findEnrolledUserIds(userIds: Collection<UUID>): Set<UUID> {
+        if (userIds.isEmpty()) return emptySet()
+        return totpEnrollmentRepository.findConfirmedUserIdsByUserIdIn(userIds).toSet()
+    }
+
+    /**
      * Returns the confirmed TOTP enrollment with the given [enrollmentId], or null if not found or not confirmed.
      *
      * The only reader here keyed by the enrollment rather than by the user it belongs to, so it is the only

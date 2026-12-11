@@ -2,7 +2,6 @@ package com.sympauthy.business.audit
 
 import com.sympauthy.config.audit.AuditConfig
 import com.sympauthy.config.audit.EnabledAuditConfig
-import com.sympauthy.data.audit.AuditEventEntity
 import com.sympauthy.data.audit.AuditEventRepository
 import com.sympauthy.platform.lock.LeasedJob.CLEAN_EXPIRED_AUDIT_EVENTS
 import com.sympauthy.platform.log.loggerForClass
@@ -67,9 +66,9 @@ open class AuditEventCleaner(
      */
     @Transactional
     internal open suspend fun deleteBatchBefore(cutoff: LocalDateTime): Int {
-        val claimed = auditEventRepository.claimExpired(cutoff, BATCH_SIZE)
+        val claimed = auditEventRepository.claimExpiredIds(cutoff, BATCH_SIZE)
         if (claimed.isEmpty()) return 0
-        auditEventRepository.deleteByIdIn(claimed.map(AuditEventEntity::id))
+        auditEventRepository.deleteByIdIn(claimed)
         return claimed.size
     }
 

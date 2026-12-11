@@ -10,6 +10,7 @@ import com.sympauthy.data.audit.AuditEventRepository
 import com.sympauthy.platform.queue.NewQueueItem
 import com.sympauthy.platform.queue.QueueManager
 import com.sympauthy.platform.telemetry.AuditRecordExporter
+import io.micronaut.json.tree.JsonNode
 import io.micronaut.serde.ObjectMapper
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -61,12 +62,15 @@ class AuditManagerTest {
 
     private val adminId = UUID.randomUUID()
 
+    private val document = ObjectMapper.getDefault().readValue("""{"class_uid":3002}""", JsonNode::class.java)!!
+
     /** The events written, in the order the mapper was handed them. */
     private val written = mutableListOf<AuditEvent>()
 
     /** Stub the write of every event, with telemetry exporting logs where [exportOn]. */
     private fun recording(exportOn: Boolean) {
-        every { auditEventMapper.toOcsfJson(capture(written)) } returns """{"class_uid":3002}"""
+        every { auditEventMapper.toOcsfDocument(capture(written)) } returns document
+        every { auditEventMapper.toText(document) } returns """{"class_uid":3002}"""
         every { auditEventRepository.saveAll(any<List<AuditEventEntity>>()) } returns flowOf()
         every { auditRecordExporter.isExportOn } returns exportOn
     }
@@ -153,6 +157,55 @@ class AuditManagerTest {
     }
 
     @Test
+    fun `recordLogoffs - Read the people of every grant, and the revoker, at once`() = runTest {
+        recording(exportOn = false)
+        val otherId = UUID.randomUUID()
+        val grants = listOf(userId, otherId).map { personId ->
+            mockk<Grant> {
+                every { id } returns UUID.randomUUID()
+                every { this@mockk.userId } returns personId
+                every { clientId } returns "web"
+                every { grantedScopes } returns emptyList()
+            }
+        }
+
+        manager.recordLogoffs(grants, GrantRevokedBy.ADMIN, adminId)
+
+        assertEquals(2, written.size)
+        coVerify(exactly = 1) { auditUserResolver.resolveUsers(listOf(userId, otherId, adminId), any()) }
+    }
+
+    @Test
+    fun `recordLogoffs - Name the revoker the caller gives over the one the grant records`() = runTest {
+        recording(exportOn = false)
+        val grant = mockk<Grant> {
+            every { id } returns UUID.randomUUID()
+            every { this@mockk.userId } returns this@AuditManagerTest.userId
+            every { clientId } returns "web"
+            every { grantedScopes } returns emptyList()
+        }
+
+        manager.recordLogoffs(listOf(grant), GrantRevokedBy.CONSENT_REVOKED, userId, AuditCause.Administrator(userId))
+
+        coVerify { auditUserResolver.resolveActor(AuditCause.Administrator(userId), any()) }
+    }
+
+    @Test
+    fun `recordLogon - Read the person once, as the account and as the actor`() = runTest {
+        recording(exportOn = false)
+        val sessionId = UUID.randomUUID()
+        coEvery { userSecurityContextManager.findProvenPlaceOrNull(sessionId) } returns null
+        val forUser = slot<ResolvedUsers>()
+        val forActor = slot<ResolvedUsers>()
+
+        manager.recordLogon(sessionId, userId, "web", null, AuditAuthProtocol.OAUTH2, isMfa = false)
+
+        coVerify { auditUserResolver.resolveUser(userId, AuditUserType.USER, null, capture(forUser)) }
+        coVerify { auditUserResolver.resolveActor(AuditCause.Person(userId), capture(forActor)) }
+        assertSame(forUser.captured, forActor.captured)
+    }
+
+    @Test
     fun `recordLogoffs - Record nothing where no grant has a person behind it`() = runTest {
         val clientCredentials = mockk<Grant> { every { userId } returns null }
 
@@ -223,7 +276,7 @@ class AuditManagerTest {
         val queued = slot<List<NewQueueItem>>()
         coEvery { queueManager.enqueueAll(capture(queued)) } returns Unit
 
-        manager.recordFailedPasswordReset(userId)
+        manager.recordFailedPasswordReset(userId, AuditFailure.INVALID_CREDENTIALS)
 
         assertEquals(true, queuedEventOf(queued.captured.single()).failed)
     }

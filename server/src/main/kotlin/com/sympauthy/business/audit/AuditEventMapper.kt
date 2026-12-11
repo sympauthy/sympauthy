@@ -2,6 +2,7 @@ package com.sympauthy.business.audit
 
 import com.sympauthy.business.securitycontext.ObservedPlace
 import io.micronaut.context.annotation.Value
+import io.micronaut.json.tree.JsonNode
 import io.micronaut.serde.ObjectMapper
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
@@ -21,7 +22,12 @@ class AuditEventMapper(
     /**
      * The OCSF document [event] is written as.
      */
-    fun toOcsfJson(event: AuditEvent): String = objectMapper.writeValueAsString(toOcsfEvent(event))
+    fun toOcsfDocument(event: AuditEvent): JsonNode = objectMapper.writeValueToTree(toOcsfEvent(event))
+
+    /**
+     * [document] as the text the record keeps it in.
+     */
+    fun toText(document: JsonNode): String = objectMapper.writeValueAsString(document)
 
     internal fun toOcsfEvent(event: AuditEvent): OcsfEvent {
         val activity = event.activity

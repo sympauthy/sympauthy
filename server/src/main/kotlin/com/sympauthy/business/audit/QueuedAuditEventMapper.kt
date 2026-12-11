@@ -24,7 +24,7 @@ class QueuedAuditEventMapper(
             eventName = queued.eventName,
             failed = queued.failed,
             time = queued.time,
-            event = objectMapper.readValue(queued.event, JsonNode::class.java) ?: JsonNode.nullNode(),
+            event = queued.event,
             traceId = queued.trace?.traceId,
             spanId = queued.trace?.spanId
         )
@@ -45,7 +45,7 @@ class QueuedAuditEventMapper(
             eventName = read.eventName,
             failed = read.failed,
             time = read.time,
-            event = objectMapper.writeValueAsString(read.event),
+            event = read.event,
             trace = SpanReference.ofOrNull(read.traceId, read.spanId)
         )
     }

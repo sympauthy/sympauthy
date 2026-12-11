@@ -205,7 +205,8 @@ class ConsentManagerTest {
         } returns 1
         coEvery {
             grantManager.revokeGrantsByUserAndAudience(
-                userId, audienceId, capture(grantsRevokedAt), GrantRevokedBy.CONSENT_REVOKED, adminId
+                userId, audienceId, capture(grantsRevokedAt), GrantRevokedBy.CONSENT_REVOKED, adminId,
+                AuditCause.Administrator(adminId)
             )
         } returns 2
 
@@ -216,7 +217,7 @@ class ConsentManagerTest {
             objectLockRepository.lock(LockKey.User(userId).stripe)
             consentRepository.updateRevokedAt(consentId, any(), "ADMIN", adminId)
             grantManager.revokeGrantsByUserAndAudience(
-                userId, audienceId, any(), GrantRevokedBy.CONSENT_REVOKED, adminId
+                userId, audienceId, any(), GrantRevokedBy.CONSENT_REVOKED, adminId, AuditCause.Administrator(adminId)
             )
         }
     }
@@ -224,7 +225,7 @@ class ConsentManagerTest {
     @Test
     fun `revokeConsent - Record the scopes it revoked as removed by whoever revoked them`() = runTest {
         coEvery { consentRepository.updateRevokedAt(consentId, any(), "ADMIN", adminId) } returns 1
-        coEvery { grantManager.revokeGrantsByUserAndAudience(any(), any(), any(), any(), any()) } returns 0
+        coEvery { grantManager.revokeGrantsByUserAndAudience(any(), any(), any(), any(), any(), any()) } returns 0
         coEvery { consentRepository.updateRevokedAt(consentId, any(), "USER", userId) } returns 1
 
         consentManager.revokeConsent(consent(), ConsentRevokedBy.ADMIN, adminId)
@@ -239,13 +240,28 @@ class ConsentManagerTest {
     }
 
     @Test
+    fun `revokeConsent - Name an administrator revoking a consent of their own as one, on the grants too`() = runTest {
+        coEvery { consentRepository.updateRevokedAt(consentId, any(), "ADMIN", userId) } returns 1
+        coEvery { grantManager.revokeGrantsByUserAndAudience(any(), any(), any(), any(), any(), any()) } returns 1
+
+        consentManager.revokeConsent(consent(), ConsentRevokedBy.ADMIN, userId)
+
+        coVerify { auditManager.recordPrivilegesRemoved(userId, scopes, AuditCause.Administrator(userId)) }
+        coVerify {
+            grantManager.revokeGrantsByUserAndAudience(
+                userId, audienceId, any(), GrantRevokedBy.CONSENT_REVOKED, userId, AuditCause.Administrator(userId)
+            )
+        }
+    }
+
+    @Test
     fun `revokeConsent - Revokes no grant where updating the consent reaches no row`() = runTest {
         coEvery { consentRepository.updateRevokedAt(consentId, any(), "ADMIN", adminId) } returns 0
 
         consentManager.revokeConsent(consent(), ConsentRevokedBy.ADMIN, adminId)
 
         coVerify(exactly = 0) {
-            grantManager.revokeGrantsByUserAndAudience(any(), any(), any(), any(), any())
+            grantManager.revokeGrantsByUserAndAudience(any(), any(), any(), any(), any(), any())
         }
         coVerify(exactly = 0) { auditManager.recordPrivilegesRemoved(any(), any(), any()) }
     }

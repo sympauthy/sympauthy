@@ -361,4 +361,21 @@ class TotpManagerTest {
         assertSame(enrollment1, result[0])
         assertSame(enrollment2, result[1])
     }
+
+    @Test
+    fun `findEnrolledUserIds - Answers the accounts holding a confirmed enrollment`() = runTest {
+        val enrolled = UUID.randomUUID()
+        val other = UUID.randomUUID()
+        coEvery { totpEnrollmentRepository.findConfirmedUserIdsByUserIdIn(listOf(enrolled, other)) } returns
+            listOf(enrolled)
+
+        assertEquals(setOf(enrolled), manager.findEnrolledUserIds(listOf(enrolled, other)))
+    }
+
+    @Test
+    fun `findEnrolledUserIds - Reads nothing for no account`() = runTest {
+        assertEquals(emptySet<UUID>(), manager.findEnrolledUserIds(emptyList()))
+
+        coVerify(exactly = 0) { totpEnrollmentRepository.findConfirmedUserIdsByUserIdIn(any()) }
+    }
 }

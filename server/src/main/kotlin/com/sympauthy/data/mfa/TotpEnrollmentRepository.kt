@@ -15,6 +15,14 @@ interface TotpEnrollmentRepository : CoroutineCrudRepository<TotpEnrollmentEntit
 
     suspend fun existsByUserIdAndConfirmedDateIsNotNull(userId: UUID): Boolean
 
+    /**
+     * The accounts among [userIds] holding a confirmed enrollment, each once, read without the secrets.
+     */
+    @Query(
+        "SELECT DISTINCT user_id FROM totp_enrollments WHERE user_id IN (:userIds) AND confirmed_date IS NOT NULL"
+    )
+    suspend fun findConfirmedUserIdsByUserIdIn(userIds: Collection<UUID>): List<UUID>
+
     suspend fun findByIdAndSessionIdIsNull(id: UUID): TotpEnrollmentEntity?
 
     /**

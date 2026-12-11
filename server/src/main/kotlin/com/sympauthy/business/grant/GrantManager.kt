@@ -2,6 +2,7 @@ package com.sympauthy.business.grant
 
 import com.sympauthy.api.exception.OAuth2Exception
 import com.sympauthy.api.exception.oauth2ExceptionOf
+import com.sympauthy.business.audit.AuditCause
 import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.authorization.RequestedClaims
 import com.sympauthy.business.client.Client
@@ -33,6 +34,7 @@ import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import kotlinx.coroutines.flow.toList
 import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
 import java.util.*
 
 /**
@@ -423,20 +425,29 @@ open class GrantManager(
 
     /**
      * Revoke the grants [ids] at [revokedAt], each that is still live then, record a Logoff for each a person is
-     * behind, queue the logout tokens they send, and return how many there were.
+     * behind, queue the logout tokens they send, and return how many there were. [revoker] names who revoked them
+     * where the grants' record cannot, as [AuditManager.recordLogoffs] takes it.
+     *
+     * Only the grants this revocation wrote are recorded and sent a logout token. A grant another revocation took out
+     * of service between the select and the write — an act-as grant, revoked without its person's lock — is read
+     * back carrying that revocation, which records it.
      */
     private suspend fun revokeByIds(
         ids: List<UUID>,
         revokedAt: LocalDateTime,
         revokedBy: GrantRevokedBy,
-        revokedById: UUID?
+        revokedById: UUID?,
+        revoker: AuditCause? = null
     ): Int {
+        // Written to the microsecond both dialects keep, so that the grants read back are told apart by it.
+        val writtenAt = revokedAt.truncatedTo(ChronoUnit.MICROS)
         val revoked = ids.chunked(REVOCATION_CHUNK_SIZE)
-            .sumOf { grantRepository.updateRevokedAtByIdIn(it, revokedAt, revokedBy.name, revokedById) }
+            .sumOf { grantRepository.updateRevokedAtByIdIn(it, writtenAt, revokedBy.name, revokedById) }
         val grants = ids.chunked(REVOCATION_CHUNK_SIZE)
             .flatMap { grantRepository.findByIdIn(it) }
             .map(grantMapper::toGrant)
-        auditManager.recordLogoffs(grants, revokedBy, revokedById)
+            .filter { it.revokedAt == writtenAt && it.revokedBy == revokedBy && it.revokedById == revokedById }
+        auditManager.recordLogoffs(grants, revokedBy, revokedById, revoker)
         queueLogoutTokens(grants)
         return revoked
     }
@@ -519,7 +530,8 @@ open class GrantManager(
     /**
      * Revoke every grant of [userId] opened for the audience identified by [audienceId] that is still live,
      * except the act-as ones, recording it as revoked at [revokedAt], and return how many there were. Why a
-     * consent spares the act-as grants is `docs/design/grants.md`.
+     * consent spares the act-as grants is `docs/design/grants.md`. [revoker] names who revoked them, as
+     * [AuditManager.recordLogoffs] takes it.
      *
      * The grants are selected and written holding the lock over the account of [userId], which is released only
      * when they commit: a refresh or a code exchange under one of those grants either has its tokens committed
@@ -532,7 +544,8 @@ open class GrantManager(
         audienceId: String,
         revokedAt: LocalDateTime,
         revokedBy: GrantRevokedBy,
-        revokedById: UUID?
+        revokedById: UUID?,
+        revoker: AuditCause? = null
     ): Int {
         return lockManager.withLock(listOf(LockKey.User(userId))) {
             val ids = grantRepository.findLiveIdsByUserIdAndAudienceIdAndActorGrantIdIsNullAt(
@@ -540,7 +553,7 @@ open class GrantManager(
                 audienceId = audienceId,
                 revokedAt = revokedAt
             )
-            revokeByIds(ids, revokedAt, revokedBy, revokedById)
+            revokeByIds(ids, revokedAt, revokedBy, revokedById, revoker)
         }.also { tokenMetrics.recordRevocations(revokedBy.metricName, null, it) }
     }
 }

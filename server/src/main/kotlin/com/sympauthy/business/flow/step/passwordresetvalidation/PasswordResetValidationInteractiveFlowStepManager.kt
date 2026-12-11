@@ -1,5 +1,6 @@
 package com.sympauthy.business.flow.step.passwordresetvalidation
 
+import com.sympauthy.business.audit.AuditFailure
 import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.flow.InteractiveFlow
@@ -80,9 +81,6 @@ open class PasswordResetValidationInteractiveFlowStepManager(
 
         val user = findProvenUserOrNull(session, passwordReset, code)
         if (user == null) {
-            // Recorded against the account the code was sent to; a code typed for an identifier no account holds
-            // names nobody.
-            passwordReset.userId?.let { auditManager.recordFailedPasswordReset(it) }
             throw recoverableBusinessExceptionOf(
                 detailsId = "flow.password.reset.invalid_code",
                 descriptionId = "description.flow.password.reset.invalid_code"
@@ -120,6 +118,10 @@ open class PasswordResetValidationInteractiveFlowStepManager(
     /**
      * Return the account [passwordReset] sent a code to where [code] is one of the codes it was sent in [session]
      * and has not expired, and where the account may still be reset. Otherwise, return null.
+     *
+     * A [code] matching none of them is recorded as a failed Password Reset of that account, and a code proving an
+     * account no longer enabled as one refused for it. A blank code and an expired one prove nothing either way,
+     * and record nothing, and neither does a code typed for an identifier no account holds: it names nobody.
      */
     private suspend fun findProvenUserOrNull(
         session: OnGoingInteractiveFlowSession,
@@ -128,9 +130,18 @@ open class PasswordResetValidationInteractiveFlowStepManager(
     ): User? {
         val userId = passwordReset.userId ?: return null
         if (code.isNullOrBlank()) return null
-        val matching = findResetCodes(session, userId).firstOrNull { it.code == code } ?: return null
+        val matching = findResetCodes(session, userId).firstOrNull { it.code == code }
+        if (matching == null) {
+            auditManager.recordFailedPasswordReset(userId, AuditFailure.INVALID_CREDENTIALS)
+            return null
+        }
         if (matching.expired) return null
-        return userManager.findByIdOrNull(userId)?.takeIf { it.status == UserStatus.ENABLED }
+        val user = userManager.findByIdOrNull(userId) ?: return null
+        if (user.status != UserStatus.ENABLED) {
+            auditManager.recordFailedPasswordReset(userId, AuditFailure.ACCOUNT_DISABLED)
+            return null
+        }
+        return user
     }
 
     private suspend fun findResetCodes(session: InteractiveFlowSession, userId: UUID) =

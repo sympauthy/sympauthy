@@ -221,20 +221,22 @@ open class ConsentManager(
                 revokedById = revokedById
             )
             if (updatedCount > 0) {
+                val revoker = when (revokedBy) {
+                    ConsentRevokedBy.ADMIN -> AuditCause.Administrator(revokedById)
+                    ConsentRevokedBy.USER -> AuditCause.Person(revokedById)
+                }
                 auditManager.recordPrivilegesRemoved(
                     userId = consent.userId,
                     scopes = consent.scopes,
-                    cause = when (revokedBy) {
-                        ConsentRevokedBy.ADMIN -> AuditCause.Administrator(revokedById)
-                        ConsentRevokedBy.USER -> AuditCause.Person(revokedById)
-                    }
+                    cause = revoker
                 )
                 grantManager.revokeGrantsByUserAndAudience(
                     userId = consent.userId,
                     audienceId = consent.audienceId,
                     revokedAt = now,
                     revokedBy = GrantRevokedBy.CONSENT_REVOKED,
-                    revokedById = revokedById
+                    revokedById = revokedById,
+                    revoker = revoker
                 )
             }
         }

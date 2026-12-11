@@ -1,5 +1,6 @@
 package com.sympauthy.business.audit
 
+import com.sympauthy.business.claim.CollectedClaim
 import com.sympauthy.business.claim.CollectedClaimManager
 import com.sympauthy.business.client.ClientManager
 import com.sympauthy.business.mfa.TotpManager
@@ -28,16 +29,48 @@ class AuditUserResolver(
      * The account [userId] as [type]: named by the value of the first claim of `auth.identifier-claims` it holds,
      * or by [typedIdentifier] where one is given, and said to have a second factor where it holds one.
      *
-     * An account holding none of the identifier claims, and given no [typedIdentifier], has no name.
+     * An account holding none of the identifier claims, and given no [typedIdentifier], has no name. A caller naming
+     * the accounts of one event, or of many at once, passes [resolved]: an account read into it is not read again.
+     * One named by a [typedIdentifier] is neither taken from it nor kept in it, since that name is the typing's.
      */
-    suspend fun resolveUser(userId: UUID, type: AuditUserType, typedIdentifier: String? = null): AuditUser {
-        val name = typedIdentifier ?: findIdentifierOrNull(userId)
-        return AuditUser(
+    suspend fun resolveUser(
+        userId: UUID,
+        type: AuditUserType,
+        typedIdentifier: String? = null,
+        resolved: ResolvedUsers? = null
+    ): AuditUser {
+        if (typedIdentifier != null) {
+            return AuditUser(uid = userId.toString(), name = typedIdentifier, type = type, hasMfa = hasMfa(userId))
+        }
+        resolved?.get(userId)?.let { return it.copy(type = type) }
+        val user = AuditUser(
             uid = userId.toString(),
-            name = name,
+            name = chooseIdentifierOrNull(collectedClaimManagerProvider.get().findIdentifierByUserId(userId)),
             type = type,
-            hasMfa = totpManagerProvider.get().findEnrolledMethodTypes(userId).isNotEmpty()
+            hasMfa = hasMfa(userId)
         )
+        resolved?.put(userId, user)
+        return user
+    }
+
+    /**
+     * Read the accounts [userIds] into [resolved] all at once, as [resolveUser] would read each, leaving out those
+     * it holds already.
+     */
+    suspend fun resolveUsers(userIds: Collection<UUID>, resolved: ResolvedUsers) {
+        val missing = userIds.filterNot(resolved::containsKey).distinct()
+        if (missing.isEmpty()) return
+        val identifiers = collectedClaimManagerProvider.get().listIdentifierByUserIds(missing)
+            .groupBy(CollectedClaim::userId)
+        val enrolled = totpManagerProvider.get().findEnrolledUserIds(missing)
+        missing.forEach { userId ->
+            resolved[userId] = AuditUser(
+                uid = userId.toString(),
+                name = chooseIdentifierOrNull(identifiers[userId].orEmpty()),
+                type = AuditUserType.USER,
+                hasMfa = userId in enrolled
+            )
+        }
     }
 
     /**
@@ -57,35 +90,34 @@ class AuditUserResolver(
     }
 
     /**
-     * The actor [cause] names. A caller naming many events at once passes [resolved], in which each account is
-     * read once and kept for the next.
+     * The actor [cause] names, its account read through [resolved] as [resolveUser] reads it.
      */
     suspend fun resolveActor(cause: AuditCause, resolved: ResolvedUsers? = null): AuditActor = when (cause) {
         is AuditCause.Person -> AuditActor(
-            user = resolveUser(cause.userId, AuditUserType.USER, resolved),
+            user = resolveUser(cause.userId, AuditUserType.USER, resolved = resolved),
             application = null
         )
         is AuditCause.PersonThroughClient -> AuditActor(
-            user = resolveUser(cause.userId, AuditUserType.USER, resolved),
+            user = resolveUser(cause.userId, AuditUserType.USER, resolved = resolved),
             application = resolveApplication(cause.clientId)
         )
         is AuditCause.Administrator -> AuditActor(
-            user = resolveUser(cause.userId, AuditUserType.ADMIN, resolved),
+            user = resolveUser(cause.userId, AuditUserType.ADMIN, resolved = resolved),
             application = null
         )
         is AuditCause.Client -> AuditActor(user = null, application = resolveApplication(cause.clientId))
         AuditCause.Server -> AuditActor(user = null, application = AuditApplication(uid = null, name = SERVER_NAME))
     }
 
-    /**
-     * The account [userId] as [type], read once into [resolved] where one is given.
-     */
-    suspend fun resolveUser(userId: UUID, type: AuditUserType, resolved: ResolvedUsers?): AuditUser =
-        resolved?.getOrPut(userId to type) { resolveUser(userId, type) } ?: resolveUser(userId, type)
+    private suspend fun hasMfa(userId: UUID): Boolean =
+        totpManagerProvider.get().findEnrolledMethodTypes(userId).isNotEmpty()
 
-    private suspend fun findIdentifierOrNull(userId: UUID): String? {
+    /**
+     * The value of the first of [identifiers] in the order `auth.identifier-claims` lists their claims in.
+     */
+    private fun chooseIdentifierOrNull(identifiers: List<CollectedClaim>): String? {
         val order = (uncheckedAuthConfig as? EnabledAuthConfig)?.identifierClaims.orEmpty()
-        return collectedClaimManagerProvider.get().findIdentifierByUserId(userId)
+        return identifiers
             .filter { it.value != null }
             .minByOrNull { order.indexOf(it.claim.id).takeIf { index -> index >= 0 } ?: Int.MAX_VALUE }
             ?.value
@@ -104,6 +136,6 @@ class AuditUserResolver(
 }
 
 /**
- * The accounts already named while naming many events at once, by their id and the type they were named as.
+ * The accounts already read while naming one event, or many at once, by their id.
  */
-typealias ResolvedUsers = MutableMap<Pair<UUID, AuditUserType>, AuditUser>
+typealias ResolvedUsers = MutableMap<UUID, AuditUser>

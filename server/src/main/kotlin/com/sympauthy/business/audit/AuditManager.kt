@@ -79,13 +79,14 @@ open class AuditManager(
         isMfa: Boolean
     ) {
         val place = userSecurityContextManager.findProvenPlaceOrNull(sessionId) ?: currentPlaceOrNull()
+        val resolved: ResolvedUsers = mutableMapOf()
         record(
             listOf(
                 newEvent(
                     activity = AuditActivity.LOGON,
                     failure = null,
-                    user = auditUserResolver.resolveUser(userId, AuditUserType.USER),
-                    actor = auditUserResolver.resolveActor(AuditCause.Person(userId)),
+                    user = auditUserResolver.resolveUser(userId, AuditUserType.USER, resolved = resolved),
+                    actor = auditUserResolver.resolveActor(AuditCause.Person(userId), resolved),
                     place = place
                 ).copy(
                     service = auditUserResolver.resolveService(clientId),
@@ -177,13 +178,21 @@ open class AuditManager(
      * Record a Logoff for each of [grants] a person is behind, revoked by [revokedBy] and [revokedById] as each
      * grant records it. A grant with no person behind it records nothing.
      *
-     * Its actor is read from that cause, and from the grant: see [causeOfRevocation].
+     * Its actor is [revoker] where one is given, and is otherwise read from that cause and from the grant: see
+     * [causeOfRevocation]. A caller passes [revoker] where it knows more than the grant records: a consent revoked
+     * by an account of its own records the same id whether the person or an administrator revoked it.
      */
     @Transactional
-    open suspend fun recordLogoffs(grants: List<Grant>, revokedBy: GrantRevokedBy, revokedById: UUID?) {
+    open suspend fun recordLogoffs(
+        grants: List<Grant>,
+        revokedBy: GrantRevokedBy,
+        revokedById: UUID?,
+        revoker: AuditCause? = null
+    ) {
         val place = currentPlaceOrNull()
-        // A revocation reaching many grants names their people, and its actor, once each.
+        // A revocation reaching many grants reads their people, and its actor, at once.
         val resolved: ResolvedUsers = mutableMapOf()
+        auditUserResolver.resolveUsers(grants.mapNotNull(Grant::userId) + listOfNotNull(revokedById), resolved)
         val events = grants.mapNotNull { grant ->
             val userId = grant.userId ?: return@mapNotNull null
             val authProtocol = if (BuiltInGrantableScopeId.OPENID in grant.grantedScopes) {
@@ -194,9 +203,9 @@ open class AuditManager(
             newEvent(
                 activity = AuditActivity.LOGOFF,
                 failure = null,
-                user = auditUserResolver.resolveUser(userId, AuditUserType.USER, resolved),
+                user = auditUserResolver.resolveUser(userId, AuditUserType.USER, resolved = resolved),
                 actor = auditUserResolver.resolveActor(
-                    causeOfRevocation(grant, userId, revokedBy, revokedById),
+                    revoker ?: causeOfRevocation(grant, userId, revokedBy, revokedById),
                     resolved
                 ),
                 place = place
@@ -264,17 +273,17 @@ open class AuditManager(
     }
 
     /**
-     * Record a failed Password Reset: a wrong reset code was entered for the account [userId].
+     * Record a failed Password Reset of the account [userId], refused for [failure].
      *
      * Its own transaction, for the reason [recordFailedLogon] gives.
      */
     @Transactional(propagation = TransactionDefinition.Propagation.REQUIRES_NEW)
-    open suspend fun recordFailedPasswordReset(userId: UUID) {
+    open suspend fun recordFailedPasswordReset(userId: UUID, failure: AuditFailure) {
         record(
             listOf(
                 newEvent(
                     activity = AuditActivity.PASSWORD_RESET,
-                    failure = AuditFailure.INVALID_CREDENTIALS,
+                    failure = failure,
                     user = auditUserResolver.resolveUser(userId, AuditUserType.USER),
                     actor = null,
                     place = currentPlaceOrNull()
@@ -340,13 +349,14 @@ open class AuditManager(
         privileges: List<String>? = null,
         changes: AuditUserChanges? = null
     ) {
+        val resolved: ResolvedUsers = mutableMapOf()
         record(
             listOf(
                 newEvent(
                     activity = activity,
                     failure = null,
-                    user = auditUserResolver.resolveUser(userId, AuditUserType.USER),
-                    actor = auditUserResolver.resolveActor(cause),
+                    user = auditUserResolver.resolveUser(userId, AuditUserType.USER, resolved = resolved),
+                    actor = auditUserResolver.resolveActor(cause, resolved),
                     place = currentPlaceOrNull()
                 ).copy(
                     privileges = privileges,
@@ -396,20 +406,21 @@ open class AuditManager(
      */
     private suspend fun record(events: List<AuditEvent>) {
         if (events.isEmpty()) return
-        val written = events.map { event ->
-            event to AuditEventEntity(
+        val documents = events.map(auditEventMapper::toOcsfDocument)
+        val entities = events.zip(documents) { event, document ->
+            AuditEventEntity(
                 id = event.id,
                 creationDate = event.time,
-                event = auditEventMapper.toOcsfJson(event),
+                event = auditEventMapper.toText(document),
                 traceId = event.trace?.traceId,
                 spanId = event.trace?.spanId
             )
         }
-        auditEventRepository.saveAll(written.map { it.second }).collect()
+        auditEventRepository.saveAll(entities).collect()
         if (!auditRecordExporter.isExportOn) return
         val retention = (uncheckedAuditConfig as? EnabledAuditConfig)?.retention
         queueManager.enqueueAll(
-            written.map { (event, entity) ->
+            events.zip(documents) { event, document ->
                 NewQueueItem(
                     destination = AuditDeliverer.DESTINATION,
                     kind = AuditDeliverer.KIND,
@@ -418,7 +429,7 @@ open class AuditManager(
                             eventName = event.activity.eventName,
                             failed = event.failure != null,
                             time = event.time,
-                            event = entity.event,
+                            event = document,
                             trace = event.trace
                         )
                     ),

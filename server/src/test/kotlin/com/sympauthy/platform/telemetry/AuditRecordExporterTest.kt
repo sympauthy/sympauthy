@@ -2,7 +2,9 @@ package com.sympauthy.platform.telemetry
 
 import com.sympauthy.platform.health.Condition
 import com.sympauthy.platform.health.ConditionMonitor
+import io.micronaut.json.tree.JsonNode
 import io.micronaut.serde.ObjectMapper
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import io.opentelemetry.api.common.KeyValue
@@ -22,7 +24,7 @@ import io.opentelemetry.api.common.Value as OtelValue
 class AuditRecordExporterTest {
 
     private fun exporter(telemetryEnabled: Boolean = true, logsExporters: List<String> = listOf("otlp")) =
-        AuditRecordExporter(ObjectMapper.getDefault(), telemetryEnabled, logsExporters)
+        AuditRecordExporter(telemetryEnabled, logsExporters)
 
     private val trace = SpanReference(traceId = "0af7651916cd43dd8448eb211c80319c", spanId = "b7ad6b7169203331")
 
@@ -30,7 +32,7 @@ class AuditRecordExporterTest {
         eventName = "ocsf.authentication.logon",
         severity = Severity.WARN,
         timestamp = Instant.ofEpochSecond(1_796_981_400L, 123_000_000L),
-        body = body,
+        body = ObjectMapper.getDefault().readValue(body, JsonNode::class.java)!!,
         trace = trace
     )
 
@@ -120,5 +122,47 @@ class AuditRecordExporterTest {
         assertTrue(exporter.isExporting)
         assertFalse(exporter.export(record()))
         verify { conditionMonitor.reportFailures(Condition.Collector, 1, any(), any(), emptyMap()) }
+    }
+
+    @Test
+    fun `export - Answer false where the export throws, an Error included`() = runTest {
+        val conditionMonitor = mockk<ConditionMonitor>(relaxed = true)
+        val exporter = exporter()
+        val throwing = mockk<OtlpHttpLogRecordExporter> {
+            every { export(any()) } throws NoClassDefFoundError("io/opentelemetry/exporter/sender")
+        }
+
+        exporter.install(otlpCopying(throwing), CollectorReport(conditionMonitor))
+
+        assertFalse(exporter.export(record()))
+        verify { conditionMonitor.reportFailures(Condition.Collector, 1, any(), any(), emptyMap()) }
+    }
+
+    @Test
+    fun `install - Shut down the copy installed before`() {
+        val first = mockk<OtlpHttpLogRecordExporter>(relaxed = true)
+        val exporter = exporter()
+
+        exporter.install(otlpCopying(first), CollectorReport(mockk()))
+        exporter.install(otlpCopying(mockk(relaxed = true)), CollectorReport(mockk()))
+
+        verify { first.shutdown() }
+    }
+
+    @Test
+    fun `close - Shut down the copy installed`() {
+        val copy = mockk<OtlpHttpLogRecordExporter>(relaxed = true)
+        val exporter = exporter()
+        exporter.install(otlpCopying(copy), CollectorReport(mockk()))
+
+        exporter.close()
+
+        verify { copy.shutdown() }
+        assertFalse(exporter.isExporting)
+    }
+
+    /** An OTLP exporter whose copy is [copy]. */
+    private fun otlpCopying(copy: OtlpHttpLogRecordExporter): OtlpHttpLogRecordExporter = mockk {
+        every { toBuilder().build() } returns copy
     }
 }

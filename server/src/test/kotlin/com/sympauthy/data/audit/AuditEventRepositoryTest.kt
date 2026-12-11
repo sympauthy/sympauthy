@@ -48,13 +48,13 @@ class AuditEventRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `claimExpired - Takes only what was recorded before the cutoff`(database: Database) =
+    fun `claimExpiredIds - Takes only what was recorded before the cutoff`(database: Database) =
         withFixture(database) {
             val events = repository<AuditEventRepository>()
             val expired = saveEvent(creationDate = BASE_DATE.minusDays(500))
             val kept = saveEvent(creationDate = BASE_DATE)
 
-            val claimed = events.claimExpired(BASE_DATE.minusDays(400), limit = 1_000).map { it.id }
+            val claimed = events.claimExpiredIds(BASE_DATE.minusDays(400), limit = 1_000)
 
             assertTrue(expired.id in claimed, "The expired event was not claimed.")
             assertFalse(kept.id in claimed, "An event recorded since the cutoff was claimed.")
@@ -62,13 +62,13 @@ class AuditEventRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `claimExpired - Takes no more than it asked for`(database: Database) = withFixture(database) {
+    fun `claimExpiredIds - Takes no more than it asked for`(database: Database) = withFixture(database) {
         val events = repository<AuditEventRepository>()
         saveEvent(creationDate = BASE_DATE.minusDays(500))
         saveEvent(creationDate = BASE_DATE.minusDays(500))
 
-        assertEquals(1, events.claimExpired(BASE_DATE, limit = 1).size)
-        assertEquals(2, events.claimExpired(BASE_DATE, limit = 2).size)
+        assertEquals(1, events.claimExpiredIds(BASE_DATE, limit = 1).size)
+        assertEquals(2, events.claimExpiredIds(BASE_DATE, limit = 2).size)
     }
 
     /**
@@ -76,7 +76,7 @@ class AuditEventRepositoryTest {
      */
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `claimExpired - Skips what another run is holding rather than waiting for it`(database: Database) =
+    fun `claimExpiredIds - Skips what another run is holding rather than waiting for it`(database: Database) =
         withFixture(database) {
             val events = repository<AuditEventRepository>()
             val held = saveEvent(creationDate = BASE_DATE.minusDays(500))
@@ -86,7 +86,7 @@ class AuditEventRepositoryTest {
             try {
                 holder.hold(held.id)
 
-                val claimed = events.claimExpired(BASE_DATE, limit = 1_000).map { it.id }
+                val claimed = events.claimExpiredIds(BASE_DATE, limit = 1_000)
 
                 assertFalse(held.id in claimed, "An event another run was holding was claimed anyway.")
                 assertTrue(free.id in claimed, "An event nobody held was skipped, so nothing was claimed at all.")

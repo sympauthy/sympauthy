@@ -207,9 +207,15 @@ class CollectedClaimManagerTest {
             val userId = UUID.randomUUID()
             val user = mockk<User> { every { id } returns userId }
             val cause = AuditCause.Client("web")
-            val createdEntity = mockk<CollectedClaimEntity> { every { claim } returns "website" }
+            val createdEntity = mockk<CollectedClaimEntity> {
+                every { claim } returns "website"
+                every { value } returns "\"https://example.com\""
+            }
             val updatedEntity = mockk<CollectedClaimEntity> { every { claim } returns "nickname" }
-            val deletedEntity = mockk<CollectedClaimEntity> { every { claim } returns "locale" }
+            val deletedEntity = mockk<CollectedClaimEntity> {
+                every { claim } returns "locale"
+                every { value } returns "\"fr\""
+            }
             val keptEntity = mockk<CollectedClaimEntity> { every { claim } returns "zoneinfo" }
             val updates = listOf(mockk<CollectedClaimUpdate>())
 
@@ -230,6 +236,31 @@ class CollectedClaimManagerTest {
                 )
             }
         }
+
+    @Test
+    fun `writeUpdates - Record no change for a row created or deleted holding no value`() = runTest {
+        val userId = UUID.randomUUID()
+        val user = mockk<User> { every { id } returns userId }
+        val createdEntity = mockk<CollectedClaimEntity> {
+            every { claim } returns "website"
+            every { value } returns null
+        }
+        val deletedEntity = mockk<CollectedClaimEntity> {
+            every { claim } returns "locale"
+            every { value } returns null
+        }
+        val updates = listOf(mockk<CollectedClaimUpdate>())
+
+        coEvery { collectedClaimRepository.findByUserId(userId) } returns listOf(deletedEntity)
+        coEvery { manager.createMissingClaims(user, any(), updates, any()) } returns listOf(createdEntity)
+        coEvery { manager.updateExistingClaims(any(), updates, any()) } returns emptyList()
+        coEvery { manager.deleteExistingClaimsUpdatedToNull(any(), updates) } returns listOf(deletedEntity)
+        every { collectedClaimMapper.toCollectedClaim(any()) } returns null
+
+        manager.writeUpdates(user = user, applicableUpdates = updates, cause = AuditCause.Person(userId))
+
+        coVerify { auditManager.recordUserUpdated(userId, AuditUserChanges(claimsChanged = emptyList()), any()) }
+    }
 
     @Test
     fun `writeUpdates - Record nothing where no cause is given`() = runTest {
