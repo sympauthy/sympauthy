@@ -5,8 +5,8 @@ package com.sympauthy.business.scope
  *
  * These scopes are always available and cannot be configured or disabled via YAML configuration.
  * Scopes marked as [autoGranted] are granted on the request alone: automatically granted when requested, never
- * granted by the authorization webhook to a request that did not name them, and refused at startup in a user
- * scope granting rule.
+ * granted by a scope granting method, such as the authorization webhook, to a request that did not name them,
+ * and refused at startup in a user scope granting rule.
  *
  * @see BuiltInGrantableScopeId for the string constants used in configuration and token claims.
  */
@@ -38,8 +38,7 @@ enum class BuiltInGrantableScope(
 fun String.isBuiltInGrantableScope(): Boolean = BuiltInGrantableScope.entries.any { it.scope == this }
 
 /**
- * Return true if the scope id belongs to a [BuiltInGrantableScope] that is [BuiltInGrantableScope.autoGranted],
- * so granted on the request alone.
+ * Return true if the scope id belongs to a [BuiltInGrantableScope] marked as [BuiltInGrantableScope.autoGranted].
  */
 fun String.isAutoGrantedScope(): Boolean = BuiltInGrantableScope.entries.any { it.autoGranted && it.scope == this }
 

@@ -42,14 +42,10 @@ class ScopeGrantingRulesConfigValidatorTest {
 
     @ParameterizedTest
     @ValueSource(strings = [BuiltInGrantableScopeId.OPENID, BuiltInGrantableScopeId.OFFLINE_ACCESS])
-    fun `validateUserRules - Refuses an auto-granted scope, which no rule can decide`(
-        autoGrantedScopeId: String
-    ) = runTest {
+    fun `validateUserRules - Refuses an auto-granted scope, which no rule can decide`(scopeId: String) = runTest {
         val ctx = ConfigParsingContext()
 
-        val rules = validator.validateUserRules(
-            ctx, listOf(rule("my-scope", autoGrantedScopeId)), scopesById
-        )
+        val rules = validator.validateUserRules(ctx, listOf(rule("my-scope", scopeId)), scopesById)
 
         assertTrue(rules.isEmpty())
         val error = ctx.errors.single()
