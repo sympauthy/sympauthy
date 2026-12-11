@@ -2,7 +2,7 @@ package com.sympauthy.config.provider
 
 import com.sympauthy.config.Config
 import com.sympauthy.config.exception.ConfigurationException
-import com.sympauthy.config.invalidConfig
+import com.sympauthy.config.exception.InvalidConfigException
 
 sealed class ProvidersConfig(
     configurationErrors: List<ConfigurationException>? = null
@@ -19,7 +19,7 @@ class DisabledProvidersConfig(
 fun ProvidersConfig.orThrow(): EnabledProvidersConfig {
     return when (this) {
         is EnabledProvidersConfig -> this
-        is DisabledProvidersConfig -> throw this.invalidConfig
+        is DisabledProvidersConfig -> throw InvalidConfigException()
     }
 }
 

@@ -9,6 +9,7 @@ import com.sympauthy.platform.health.Condition
 import com.sympauthy.platform.health.ConditionMonitor
 import com.sympauthy.platform.health.RemoteCallMonitor
 import io.micronaut.http.HttpResponse
+import io.micronaut.http.HttpStatus.INTERNAL_SERVER_ERROR
 import io.micronaut.http.client.exceptions.HttpClientResponseException
 import io.mockk.coEvery
 import io.mockk.junit5.MockKExtension
@@ -97,7 +98,7 @@ class ProviderManagerTest {
 
             val cause = (manager.listProviders().single() as DisabledProvider).cause
             assertTrue(cause is BusinessException)
-            assertFalse(cause.recoverable)
+            assertEquals(INTERNAL_SERVER_ERROR, cause.answeredStatus)
             assertEquals("provider.openid_connect.discovery_failed", cause.detailsId)
             assertEquals(mapOf("issuer" to issuer.toString()), cause.values)
             assertSame(refused, cause.cause)

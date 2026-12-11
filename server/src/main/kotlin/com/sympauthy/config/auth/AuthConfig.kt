@@ -2,7 +2,7 @@ package com.sympauthy.config.auth
 
 import com.sympauthy.config.Config
 import com.sympauthy.config.exception.ConfigurationException
-import com.sympauthy.config.invalidConfig
+import com.sympauthy.config.exception.InvalidConfigException
 
 sealed class AuthConfig(
     configurationErrors: List<ConfigurationException>? = null
@@ -38,6 +38,6 @@ class DisabledAuthConfig(
 fun AuthConfig.orThrow(): EnabledAuthConfig {
     return when (this) {
         is EnabledAuthConfig -> this
-        is DisabledAuthConfig -> throw this.invalidConfig
+        is DisabledAuthConfig -> throw InvalidConfigException()
     }
 }

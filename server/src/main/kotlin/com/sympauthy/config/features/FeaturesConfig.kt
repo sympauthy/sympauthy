@@ -2,7 +2,7 @@ package com.sympauthy.config.features
 
 import com.sympauthy.config.Config
 import com.sympauthy.config.exception.ConfigurationException
-import com.sympauthy.config.invalidConfig
+import com.sympauthy.config.exception.InvalidConfigException
 
 sealed class FeaturesConfig(
     configurationErrors: List<ConfigurationException>? = null
@@ -49,6 +49,6 @@ fun FeaturesConfig.orNull(): EnabledFeaturesConfig? {
 fun FeaturesConfig.orThrow(): EnabledFeaturesConfig {
     return when (this) {
         is EnabledFeaturesConfig -> this
-        is DisabledFeaturesConfig -> throw this.invalidConfig
+        is DisabledFeaturesConfig -> throw InvalidConfigException()
     }
 }

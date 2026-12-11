@@ -2,7 +2,7 @@ package com.sympauthy.config.mfa
 
 import com.sympauthy.config.Config
 import com.sympauthy.config.exception.ConfigurationException
-import com.sympauthy.config.invalidConfig
+import com.sympauthy.config.exception.InvalidConfigException
 
 sealed class MfaConfig(
     configurationErrors: List<ConfigurationException>? = null
@@ -33,6 +33,6 @@ class DisabledMfaConfig(
 fun MfaConfig.orThrow(): EnabledMfaConfig {
     return when (this) {
         is EnabledMfaConfig -> this
-        is DisabledMfaConfig -> throw this.invalidConfig
+        is DisabledMfaConfig -> throw InvalidConfigException()
     }
 }

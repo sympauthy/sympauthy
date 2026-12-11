@@ -4,7 +4,7 @@ import com.sympauthy.business.scope.EnabledScope
 import com.sympauthy.business.scope.Scope
 import com.sympauthy.config.Config
 import com.sympauthy.config.exception.ConfigurationException
-import com.sympauthy.config.invalidConfig
+import com.sympauthy.config.exception.InvalidConfigException
 
 sealed class ScopesConfig(
     configurationErrors: List<ConfigurationException>? = null
@@ -33,7 +33,7 @@ class DisabledScopesConfig(
 fun ScopesConfig.orThrow(): EnabledScopesConfig {
     return when (this) {
         is EnabledScopesConfig -> this
-        is DisabledScopesConfig -> throw this.invalidConfig
+        is DisabledScopesConfig -> throw InvalidConfigException()
     }
 }
 

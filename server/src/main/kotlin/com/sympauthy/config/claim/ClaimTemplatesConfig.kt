@@ -6,7 +6,7 @@ import com.sympauthy.business.claim.ClaimKind
 import com.sympauthy.business.claim.ClaimPublicationPlace
 import com.sympauthy.config.Config
 import com.sympauthy.config.exception.ConfigurationException
-import com.sympauthy.config.invalidConfig
+import com.sympauthy.config.exception.InvalidConfigException
 
 sealed class ClaimTemplatesConfig(
     configurationErrors: List<ConfigurationException>? = null
@@ -23,7 +23,7 @@ class DisabledClaimTemplatesConfig(
 fun ClaimTemplatesConfig.orThrow(): EnabledClaimTemplatesConfig {
     return when (this) {
         is EnabledClaimTemplatesConfig -> this
-        is DisabledClaimTemplatesConfig -> throw this.invalidConfig
+        is DisabledClaimTemplatesConfig -> throw InvalidConfigException()
     }
 }
 

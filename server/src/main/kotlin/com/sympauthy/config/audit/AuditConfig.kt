@@ -2,7 +2,7 @@ package com.sympauthy.config.audit
 
 import com.sympauthy.config.Config
 import com.sympauthy.config.exception.ConfigurationException
-import com.sympauthy.config.invalidConfig
+import com.sympauthy.config.exception.InvalidConfigException
 import java.time.Duration
 
 sealed class AuditConfig(
@@ -23,6 +23,6 @@ class DisabledAuditConfig(
 fun AuditConfig.orThrow(): EnabledAuditConfig {
     return when (this) {
         is EnabledAuditConfig -> this
-        is DisabledAuditConfig -> throw this.invalidConfig
+        is DisabledAuditConfig -> throw InvalidConfigException()
     }
 }

@@ -8,7 +8,6 @@ import com.sympauthy.business.scope.EnabledScope
 import com.sympauthy.config.Config
 import com.sympauthy.config.exception.ConfigurationException
 import com.sympauthy.config.exception.InvalidConfigException
-import com.sympauthy.config.invalidConfig
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
 
@@ -27,7 +26,7 @@ class DisabledClientTemplatesConfig(
 fun ClientTemplatesConfig.orThrow(): EnabledClientTemplatesConfig {
     return when (this) {
         is EnabledClientTemplatesConfig -> this
-        is DisabledClientTemplatesConfig -> throw this.invalidConfig
+        is DisabledClientTemplatesConfig -> throw InvalidConfigException()
     }
 }
 

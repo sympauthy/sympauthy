@@ -18,8 +18,9 @@ is [the API standard](api-standard.md#errors).
 **Every failure carries a code and the values to interpolate into it, in the type its layer
 throws.** `LocalizedException` is the root the `business`, `api`, `config` and `platform` types
 extend, adding an optional second code for the person's version and whether the caller could
-recover; it is extended and rendered, never thrown. `OAuth2Exception` carries the protocol's code beside the same
-keys and `ConfigurationException` the configuration key it refuses, and neither extends the root.
+recover; it is extended and rendered, never thrown. `OAuth2Exception` carries the protocol's code
+beside the same keys and `ConfigurationException` the configuration key it refuses, and neither
+extends the root.
 
 | Layer | Throws | Meaning |
 | --- | --- | --- |

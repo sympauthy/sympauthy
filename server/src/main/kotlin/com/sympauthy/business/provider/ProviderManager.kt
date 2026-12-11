@@ -121,15 +121,12 @@ open class ProviderManager(
         }
     }
 
-    private fun Exception.toLocalizedException(config: ProviderConfig): LocalizedException {
-        if (this is LocalizedException) return this
-        val issuer = (config.auth as? ProviderOpenIdConnectInputConfig)?.issuer?.toString() ?: config.id
-        return internalBusinessExceptionOf(
+    private fun Exception.toLocalizedException(config: ProviderConfig) = this as? LocalizedException
+        ?: internalBusinessExceptionOf(
             detailsId = "provider.openid_connect.discovery_failed",
             throwable = this,
-            values = arrayOf("issuer" to issuer)
+            values = arrayOf("issuer" to config.id)
         )
-    }
 
     /**
      * Every provider the configuration declares, resolved or not.
@@ -188,7 +185,17 @@ open class ProviderManager(
                 val discovery = remoteCallMonitor.observe(
                     Condition.Provider(config.id), DISCOVERY_OPERATION, Throwable::remoteOutcome
                 ) {
-                    openIdConnectDiscoveryClient.fetchDiscovery(input.issuer)
+                    try {
+                        openIdConnectDiscoveryClient.fetchDiscovery(input.issuer)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (e: Exception) {
+                        throw internalBusinessExceptionOf(
+                            detailsId = "provider.openid_connect.discovery_failed",
+                            throwable = e,
+                            values = arrayOf("issuer" to input.issuer.toString())
+                        )
+                    }
                 }
                 ProviderOpenIdConnectConfig(
                     clientId = input.clientId,

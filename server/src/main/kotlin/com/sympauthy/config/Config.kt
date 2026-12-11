@@ -1,7 +1,5 @@
 package com.sympauthy.config
 
-import com.sympauthy.config.exception.InvalidConfigException
-
 /**
  * Base class of every configuration model other code injects. Each domain is a sealed type with an
  * enabled variant and a disabled one carrying the [configurationErrors] that stopped the enabled
@@ -14,6 +12,3 @@ open class Config(
      */
     val configurationErrors: List<Exception>? = null
 )
-
-val Config.invalidConfig: InvalidConfigException
-    get() = InvalidConfigException()

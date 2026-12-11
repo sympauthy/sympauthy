@@ -4,7 +4,7 @@ import com.sympauthy.business.flow.AuthorizationFlow
 import com.sympauthy.business.flow.InteractiveFlow
 import com.sympauthy.config.Config
 import com.sympauthy.config.exception.ConfigurationException
-import com.sympauthy.config.invalidConfig
+import com.sympauthy.config.exception.InvalidConfigException
 
 sealed class AuthorizationFlowsConfig(
     configurationErrors: List<ConfigurationException>? = null
@@ -31,6 +31,6 @@ class EnabledAuthorizationFlowsConfig(
 fun AuthorizationFlowsConfig.orThrow(): EnabledAuthorizationFlowsConfig {
     return when (this) {
         is EnabledAuthorizationFlowsConfig -> this
-        is DisabledAuthorizationFlowsConfig -> throw this.invalidConfig
+        is DisabledAuthorizationFlowsConfig -> throw InvalidConfigException()
     }
 }
