@@ -47,7 +47,7 @@ data class AdminAuditEventResource(
     @get:Schema(
         description = "OCSF `status_detail` of a failure: `INVALID_CREDENTIALS` for a wrong password, second " +
                 "factor, reset code or client secret, `ACCOUNT_DISABLED` for an account that is not enabled. " +
-                "Absent on a success, and on a failure the record gives no detail.",
+                "Absent when the event succeeded, or failed for a reason the record gives no detail of.",
         allowableValues = ["INVALID_CREDENTIALS", "ACCOUNT_DISABLED"]
     )
     @get:JsonProperty("reason")
@@ -56,17 +56,17 @@ data class AdminAuditEventResource(
     @get:JsonProperty("about")
     val about: AdminAuditEventAboutResource,
     @get:Schema(
-        description = "Who acted. Absent on a failure, where nobody has been proven to be anybody."
+        description = "Who acted. Absent when the event failed: nobody has been proven to be anybody then."
     )
     @get:JsonProperty("actor")
     val actor: AdminAuditEventActorResource?,
     @get:Schema(
-        description = "Client an authentication event concerns. Absent where the event concerns none."
+        description = "Client an authentication event concerns. Absent when the event concerns none."
     )
     @get:JsonProperty("client")
     val client: AdminClientReferenceResource?,
     @get:Schema(
-        description = "Address the request behind the event came from. Absent where no request lay behind it."
+        description = "Address the request behind the event came from. Absent when no request lay behind it."
     )
     @get:JsonProperty("address")
     val address: String?

@@ -446,13 +446,12 @@ open class AuditManager(
      */
     private suspend fun record(events: List<AuditEvent>) {
         if (events.isEmpty()) return
-        val documents = events.map(auditEventMapper::toOcsfDocument)
-        val entities = events.zip(documents, auditEventMapper::toEntity)
-        auditEventRepository.saveAll(entities).collect()
+        val written = events.map(auditEventMapper::toWrittenAuditEvent)
+        auditEventRepository.saveAll(written.map(WrittenAuditEvent::entity)).collect()
         if (!auditRecordExporter.isExportOn) return
         val retention = (uncheckedAuditConfig as? EnabledAuditConfig)?.retention
         queueManager.enqueueAll(
-            events.zip(documents) { event, document ->
+            events.zip(written) { event, (document) ->
                 NewQueueItem(
                     destination = AuditDeliverer.DESTINATION,
                     kind = AuditDeliverer.KIND,

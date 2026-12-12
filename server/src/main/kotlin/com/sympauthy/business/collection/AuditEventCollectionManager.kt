@@ -1,12 +1,13 @@
 package com.sympauthy.business.collection
 
 import com.sympauthy.business.audit.AuditActivity
-import com.sympauthy.business.audit.AuditCause
 import com.sympauthy.business.audit.AuditStatus
 import com.sympauthy.business.audit.AuditSubject
 import com.sympauthy.business.audit.RecordedAuditEvent
 import com.sympauthy.business.audit.RecordedAuditEventMapper
+import com.sympauthy.business.claim.Claim
 import com.sympauthy.business.claim.ClaimManager
+import com.sympauthy.business.claim.ClaimValueMapper
 import com.sympauthy.business.claim.CollectedClaimManager
 import com.sympauthy.business.client.CLIENT_FIELD_KEY
 import com.sympauthy.business.client.ClientManager
@@ -43,9 +44,9 @@ import com.sympauthy.business.collection.CollectionFieldType.UUID as UUID_FIELD
  *
  * **Its criteria reach the database**, unlike every other admin collection's: the record is the one table written
  * on every refused guess and kept for `audit.retention`, so reading all of it to answer a page would cost what the
- * record holds rather than what the page shows. The page, the filters, the free text, the order and the total are
- * one query, run over the columns the record copies out of each event; only the events of the page are read whole,
- * with the persons and the clients they name.
+ * record holds rather than what the page shows. The filters, the free text and the order are answered by the
+ * database, over the columns the record copies out of each event, in a statement reading the page and another
+ * counting the total; only the events of the page are read whole, with the persons and the clients they name.
  *
  * **A field over a closed set is answered here**, by the values its criteria leave of the set, so a criterion naming
  * no value at all answers an empty page without a query.
@@ -56,6 +57,7 @@ class AuditEventCollectionManager(
     @Inject private val recordedAuditEventMapper: RecordedAuditEventMapper,
     @Inject private val collectedClaimManager: CollectedClaimManager,
     @Inject private val claimManager: ClaimManager,
+    @Inject private val claimValueMapper: ClaimValueMapper,
     @Inject private val clientManager: ClientManager,
     @Inject private val uncheckedAuditConfig: AuditConfig
 ) {
@@ -79,13 +81,12 @@ class AuditEventCollectionManager(
             operators = DATE_TIME.operators,
             sortable = true
         )
-        val identifierClaims = claimManager.listIdentifierClaims()
-            .filterNot { it.id in SHADOWED_CLAIM_IDS }
+        val identifierClaims = searchedIdentifierClaimIds()
             .map {
                 CollectionField(
-                    name = it.id,
+                    name = it,
                     type = STRING,
-                    key = "claims.${it.id}",
+                    key = "claims.$it",
                     operators = emptySet(),
                     searchable = true
                 )
@@ -160,7 +161,11 @@ class AuditEventCollectionManager(
             return Page(items = emptyList(), page = pageParams.page, size = pageParams.size, total = 0)
         }
         val search = criteria.query?.takeIf(String::isNotBlank)?.let {
-            AuditEventSearch(text = it, aboutUserIds = collectedClaimManager.listUserIdsByIdentifierContaining(it))
+            AuditEventSearch(
+                text = it,
+                identifierClaimIds = searchedIdentifierClaimIds(),
+                storedFragment = claimValueMapper.toStoredFragment(it)
+            )
         }
         val entities = auditEventRepository.findPage(
             criteria = AuditEventCriteria(
@@ -177,10 +182,10 @@ class AuditEventCollectionManager(
         )
         val events = entities.content.map(recordedAuditEventMapper::toRecordedAuditEvent)
         val users = collectedClaimManager.listUsersWithIdentifierClaims(
-            events.flatMap { listOfNotNull(it.aboutUserId, it.actor?.userIdOrNull) }.distinct()
+            events.flatMap { listOfNotNull(it.aboutUserId, it.actor?.userId) }.distinct()
         )
         val clients = clientManager.getClientReferences(
-            events.flatMap { listOfNotNull(it.aboutClientId, it.actor?.clientIdOrNull, it.clientId) }.distinct()
+            events.flatMap { listOfNotNull(it.aboutClientId, it.actor?.clientId, it.clientId) }.distinct()
         )
         return Page(
             items = events.map { event ->
@@ -188,8 +193,8 @@ class AuditEventCollectionManager(
                     event = event,
                     aboutUser = event.aboutUserId?.let(users::get),
                     aboutClient = event.aboutClientId?.let(clients::get),
-                    actorUser = event.actor?.userIdOrNull?.let(users::get),
-                    actorClient = event.actor?.clientIdOrNull?.let(clients::get),
+                    actorUser = event.actor?.userId?.let(users::get),
+                    actorClient = event.actor?.clientId?.let(clients::get),
                     client = event.clientId?.let(clients::get)
                 )
             },
@@ -198,6 +203,14 @@ class AuditEventCollectionManager(
             total = entities.totalSize.toInt()
         )
     }
+
+    /**
+     * The identifier claims `q` matches and the capability document publishes as searched: every one but those
+     * named as one of the collection's own fields or the grammar's parameters.
+     */
+    private fun searchedIdentifierClaimIds(): List<String> = claimManager.listIdentifierClaims()
+        .map(Claim::id)
+        .filterNot { it in SHADOWED_CLAIM_IDS }
 
     /**
      * The values of [all] the criteria on the closed set [field] leave, or null where none names it.
@@ -242,21 +255,6 @@ class AuditEventCollectionManager(
 
     private val RecordedAuditEvent.aboutClientId: String?
         get() = (about as? AuditSubject.Client)?.clientId
-
-    private val AuditCause.userIdOrNull: UUID?
-        get() = when (this) {
-            is AuditCause.Person -> userId
-            is AuditCause.PersonThroughClient -> userId
-            is AuditCause.Administrator -> userId
-            is AuditCause.Client, AuditCause.Server -> null
-        }
-
-    private val AuditCause.clientIdOrNull: String?
-        get() = when (this) {
-            is AuditCause.PersonThroughClient -> clientId
-            is AuditCause.Client -> clientId
-            is AuditCause.Person, is AuditCause.Administrator, AuditCause.Server -> null
-        }
 
     private companion object {
         const val TIME = "time"

@@ -452,11 +452,12 @@ tokens are signed with, posts it through `BackchannelLogoutClient`, and reads th
 as a `DeliveryAttempt`.
 
 **`GrantStatus` is where a grant stands, and `GrantManager` reads it.** A grant is live when it
-passes the condition every revocation in `GrantRepository` selects by, read at the same moment,
-so a grant listed live is one a revocation then would take out of service. The rest is read off the
-grant itself. `GrantCollectionManager` is the administrator's collection, read in memory like every
-other one there. It reads the identifier claims of every grant's person only when a free text was
-sent for them to match, and otherwise the persons of the page it publishes alone.
+passes the condition every revocation in `GrantRepository` selects by, read at the same moment, so a
+grant listed live is one a revocation then would take out of service. The rest is read off the grant
+itself. `GrantCollectionManager` is the administrator's collection, read in memory as the admin
+collections are, the record of security events aside. It reads the identifier claims of every
+grant's person only when a free text was sent for them to match, and otherwise the persons of the
+page it publishes alone.
 
 **`GrantCleaner` is the collecting job**, run by `CleanFinishedGrantCron` under a
 [lease](../standards/locking-standard.md#the-lease) like every job one instance is enough for. It

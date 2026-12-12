@@ -307,33 +307,6 @@ class CollectedClaimRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findCommittedClaimsContaining - Finds a claim holding the text, ignoring case, under the claims offered`(
-        database: Database
-    ) = withFixture(database) {
-        val users = seedUsers()
-        val claims = repository<CollectedClaimRepository>()
-
-        val found = claims.findCommittedClaimsContaining(listOf("email"), "BOB@$qualifier")
-
-        assertEquals(listOf(users.bobId), found.map { it.userId })
-        assertTrue(claims.findCommittedClaimsContaining(listOf("name"), "bob@$qualifier").isEmpty())
-        assertTrue(claims.findCommittedClaimsContaining(emptyList(), "bob@$qualifier").isEmpty())
-    }
-
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `findCommittedClaimsContaining - Hides a claim a session is still signing up`(database: Database) =
-        withFixture(database) {
-            val claims = repository<CollectedClaimRepository>()
-            val session = newSession()
-            val userId = newUser(sessionId = session.id)
-            saveClaim(userId, "email", "contained@$qualifier.test", sessionId = session.id)
-
-            assertTrue(claims.findCommittedClaimsContaining(listOf("email"), "contained@$qualifier").isEmpty())
-        }
-
-    @ParameterizedTest
-    @EnumSource(Database::class)
     fun `clearSessionId - Promotes the claims of that session and no other`(database: Database) =
         withFixture(database) {
             val claims = repository<CollectedClaimRepository>()

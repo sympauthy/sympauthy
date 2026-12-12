@@ -55,10 +55,13 @@ class AdminAuditEventResourceMapper(
     /**
      * Publish [actor], with the account and the client [eventWithReferences] read for it.
      *
-     * The server holds `server` and nothing else, so a console tells it apart from a client named `sympauthy`.
+     * The account is named by its id whether or not it could be read, so a person acting through a client never
+     * reads as the client acting alone. The server holds `server` and nothing else, so a console tells it apart
+     * from a client named `sympauthy`.
      */
     private fun toActorResource(actor: AuditCause, eventWithReferences: AuditEventWithReferences) =
         AdminAuditEventActorResource(
+            userId = actor.userId,
             user = eventWithReferences.actorUser?.let(userMapper::toResource),
             client = eventWithReferences.actorClient?.let(clientMapper::toReferenceResource),
             server = true.takeIf { actor == AuditCause.Server }

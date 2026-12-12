@@ -1,9 +1,12 @@
 package com.sympauthy.data.audit
 
+import com.sympauthy.business.claim.ClaimValueMapper
 import com.sympauthy.data.BASE_DATE
 import com.sympauthy.data.Database
 import com.sympauthy.data.RepositoryFixture
 import com.sympauthy.data.bean
+import com.sympauthy.data.claim.CollectedClaimEntity
+import com.sympauthy.data.claim.CollectedClaimRepository
 import com.sympauthy.data.withFixture
 import io.micronaut.json.JsonMapper
 import io.micronaut.json.tree.JsonNode
@@ -225,7 +228,7 @@ class AuditEventRepositoryTest {
             val byAddress = saveEvent(address = address)
             val byId = saveEvent()
 
-            fun search(text: String) = AuditEventCriteria(search = AuditEventSearch(text, emptyList()))
+            fun search(text: String) = AuditEventCriteria(search = AuditEventSearch(text, emptyList(), text))
 
             assertEquals(
                 listOf(byClient.id),
@@ -252,7 +255,7 @@ class AuditEventRepositoryTest {
             saveEvent(address = "its--$client")
 
             val page = events.findPage(
-                AuditEventCriteria(search = AuditEventSearch("'s_%-$client", emptyList())),
+                AuditEventCriteria(search = AuditEventSearch("'s_%-$client", emptyList(), "'s_%-$client")),
                 newestFirst = false, page = 0, size = 10
             )
 
@@ -261,23 +264,50 @@ class AuditEventRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findPage - Matches an event about an account the search found`(database: Database) =
+    fun `findPage - Matches an event about an account holding one of the claims searched`(database: Database) =
         withFixture(database) {
             val events = repository<AuditEventRepository>()
             val client = uniqueClientId()
-            val found = UUID.randomUUID()
-            val aboutFound = saveEvent(aboutUserId = found, clientId = client)
-            saveEvent(aboutUserId = UUID.randomUUID(), clientId = client)
+            val address = "ana-${UUID.randomUUID()}@example.com"
+            val ana = newUser()
+            saveClaim(ana, "email", address)
+            val aboutAna = saveEvent(aboutUserId = ana, clientId = client)
+            val other = newUser()
+            saveClaim(other, "name", address)
+            saveEvent(aboutUserId = other, clientId = client)
 
             val page = events.findPage(
                 AuditEventCriteria(
                     clientIds = listOf(oneOf(client)),
-                    search = AuditEventSearch("matches-nothing-${UUID.randomUUID()}", listOf(found))
+                    search = AuditEventSearch(address.uppercase(), listOf("email"), address.uppercase())
                 ),
                 newestFirst = false, page = 0, size = 10
             )
 
-            assertEquals(listOf(aboutFound.id), page.content.map(AuditEventEntity::id))
+            assertEquals(listOf(aboutAna.id), page.content.map(AuditEventEntity::id))
+        }
+
+    @ParameterizedTest
+    @EnumSource(Database::class)
+    fun `findPage - Matches no account a session is still signing up`(database: Database) =
+        withFixture(database) {
+            val events = repository<AuditEventRepository>()
+            val client = uniqueClientId()
+            val address = "provisional-${UUID.randomUUID()}@example.com"
+            val session = newSession()
+            val provisional = newUser(sessionId = session.id)
+            saveClaim(provisional, "email", address, sessionId = session.id)
+            saveEvent(aboutUserId = provisional, clientId = client)
+
+            val page = events.findPage(
+                AuditEventCriteria(
+                    clientIds = listOf(oneOf(client)),
+                    search = AuditEventSearch(address, listOf("email"), address)
+                ),
+                newestFirst = false, page = 0, size = 10
+            )
+
+            assertEquals(0, page.totalSize)
         }
 
     @ParameterizedTest
@@ -298,6 +328,28 @@ class AuditEventRepositoryTest {
                 assertEquals(1, clientIds.count { it == clientId }, "$clientId is not named exactly once.")
             }
         }
+
+    /** Saves the claim [claim] of [userId] holding [value], as the claims' mapper stores one. */
+    private suspend fun RepositoryFixture.saveClaim(
+        userId: UUID,
+        claim: String,
+        value: String,
+        sessionId: UUID? = null
+    ) {
+        val claims = repository<CollectedClaimRepository>()
+        claims.save(
+            CollectedClaimEntity(
+                userId = userId,
+                claim = claim,
+                value = repository<ClaimValueMapper>().toEntity(value),
+                foldedEqualityHash = null,
+                verified = null,
+                collectionDate = BASE_DATE,
+                verificationDate = null,
+                sessionId = sessionId
+            )
+        ).id!!.also { id -> deleteOnEnd { claims.deleteById(id) } }
+    }
 
     private fun uniqueClientId() = "AuditEventRepositoryTest-${UUID.randomUUID()}"
 

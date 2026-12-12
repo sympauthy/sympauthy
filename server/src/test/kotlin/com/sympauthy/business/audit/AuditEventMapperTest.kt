@@ -45,16 +45,16 @@ class AuditEventMapperTest {
         trace = null
     )
 
-    private fun json(event: AuditEvent): JsonNode = mapper.toOcsfDocument(event)
+    private fun json(event: AuditEvent): JsonNode = mapper.toWrittenAuditEvent(event).document
 
     @Test
-    fun `toEntity - Copy out what the event is about, who acted, the client it concerns and the address`() {
+    fun `toWrittenAuditEvent - Copy out what the event is about, who acted, the client it concerns and the address`() {
         val logon = event(
             AuditActivity.LOGON,
             place = ObservedPlace(ipAddress = "203.0.113.42", userAgent = null, geo = null)
         ).copy(service = AuditService("mobile", "Mobile"))
 
-        val entity = mapper.toEntity(logon, json(logon))
+        val entity = mapper.toWrittenAuditEvent(logon).entity
 
         assertEquals(logon.id, entity.id)
         assertEquals(logon.time, entity.creationDate)
@@ -69,14 +69,14 @@ class AuditEventMapperTest {
     }
 
     @Test
-    fun `toEntity - Name the client a failed client authentication is about, and no actor`() {
+    fun `toWrittenAuditEvent - Name the client a failed client authentication is about, and no actor`() {
         val failed = event(
             AuditActivity.LOGON,
             failure = AuditFailure.INVALID_CREDENTIALS,
             user = AuditUser(uid = "backend", name = null, type = AuditUserType.SERVICE, hasMfa = null)
         ).copy(service = AuditService("backend", "Backend"))
 
-        val entity = mapper.toEntity(failed, json(failed))
+        val entity = mapper.toWrittenAuditEvent(failed).entity
 
         assertEquals("INVALID_CREDENTIALS", entity.failure)
         assertNull(entity.aboutUserId)
@@ -86,14 +86,14 @@ class AuditEventMapperTest {
     }
 
     @Test
-    fun `toEntity - Name no client an event of another class concerns`() {
+    fun `toWrittenAuditEvent - Name no client an event of another class concerns`() {
         val update = event(AuditActivity.UPDATE_USER).copy(service = AuditService("web", "Web"))
 
-        assertNull(mapper.toEntity(update, json(update)).clientId)
+        assertNull(mapper.toWrittenAuditEvent(update).entity.clientId)
     }
 
     @Test
-    fun `toOcsfDocument - Write every id beside its caption`() {
+    fun `toWrittenAuditEvent - Write every id beside its caption`() {
         val document = json(
             event(AuditActivity.LOGON)
                 .copy(service = AuditService("web", "Web"), authProtocol = AuditAuthProtocol.OPENID)

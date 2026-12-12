@@ -7,6 +7,7 @@ import com.sympauthy.business.audit.AuditSubject
 import com.sympauthy.business.audit.RecordedAuditEvent
 import com.sympauthy.business.audit.RecordedAuditEventMapper
 import com.sympauthy.business.claim.ClaimManager
+import com.sympauthy.business.claim.ClaimValueMapper
 import com.sympauthy.business.claim.CollectedClaimManager
 import com.sympauthy.business.claim.EnabledClaim
 import com.sympauthy.business.client.ClientManager
@@ -24,7 +25,8 @@ import com.sympauthy.data.audit.AuditEventRepository
 import com.sympauthy.data.audit.AuditEventSearch
 import com.sympauthy.data.audit.findPage
 import io.micronaut.data.model.Pageable
-import io.micronaut.data.repository.jpa.criteria.PredicateSpecification
+import io.micronaut.data.repository.jpa.criteria.QuerySpecification
+import io.micronaut.serde.ObjectMapper
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -97,6 +99,7 @@ class AuditEventCollectionManagerTest {
             collectedClaimManager = collectedClaimManager,
             claimManager = claimManager,
             clientManager = clientManager,
+            claimValueMapper = ClaimValueMapper(ObjectMapper.getDefault()),
             uncheckedAuditConfig = EnabledAuditConfig(retention = retention) as AuditConfig
         )
     }
@@ -214,7 +217,7 @@ class AuditEventCollectionManagerTest {
         assertEquals(0, page.total)
         assertTrue(page.items.isEmpty())
         coVerify(exactly = 0) {
-            auditEventRepository.findAll(any<PredicateSpecification<AuditEventEntity>>(), any<Pageable>())
+            auditEventRepository.findAll(any<QuerySpecification<AuditEventEntity>>(), any<Pageable>())
         }
     }
 
@@ -245,13 +248,12 @@ class AuditEventCollectionManagerTest {
     }
 
     @Test
-    fun `listEvents - Search the accounts whose identifiers hold the text`() = runTest {
+    fun `listEvents - Search the identifier claims published as searched, as their values are stored`() = runTest {
         knownPage()
-        coEvery { collectedClaimManager.listUserIdsByIdentifierContaining("ana@") } returns listOf(anaId)
 
-        manager.listEvents(criteriaOf(query = "ana@"), firstPage)
+        manager.listEvents(criteriaOf(query = "ana\"@"), firstPage)
 
-        assertEquals(AuditEventSearch("ana@", listOf(anaId)), asked.captured.search)
+        assertEquals(AuditEventSearch("ana\"@", listOf("email"), "ana\\\"@"), asked.captured.search)
     }
 
     @Test

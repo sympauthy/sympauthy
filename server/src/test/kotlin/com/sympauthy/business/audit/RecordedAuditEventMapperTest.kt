@@ -46,7 +46,7 @@ class RecordedAuditEventMapperTest {
     )
 
     private fun readBack(event: AuditEvent): RecordedAuditEvent =
-        mapper.toRecordedAuditEvent(writer.toEntity(event, writer.toOcsfDocument(event)))
+        mapper.toRecordedAuditEvent(writer.toWrittenAuditEvent(event).entity)
 
     @Test
     fun `toRecordedAuditEvent - Read a failed sign-in against an account, with no actor`() {
@@ -113,7 +113,7 @@ class RecordedAuditEventMapperTest {
 
     @Test
     fun `toRecordedAuditEvent - Refuse an activity the server does not record`() {
-        val entity = writer.toEntity(event(), writer.toOcsfDocument(event()))
+        val entity = writer.toWrittenAuditEvent(event()).entity
 
         val thrown = assertThrows<BusinessException> {
             mapper.toRecordedAuditEvent(entity.copyWith(activity = "SHUTDOWN"))
@@ -122,18 +122,30 @@ class RecordedAuditEventMapperTest {
         assertEquals("mapper.audit_event.invalid_property", thrown.detailsId)
     }
 
-    private fun AuditEventEntity.copyWith(activity: String) = AuditEventEntity(
-        id = id,
-        creationDate = creationDate,
-        event = event,
-        traceId = traceId,
-        spanId = spanId,
-        activity = activity,
-        failure = failure,
-        aboutUserId = aboutUserId,
-        aboutClientId = aboutClientId,
-        actorClientId = actorClientId,
-        clientId = clientId,
-        address = address
-    )
+    @Test
+    fun `toRecordedAuditEvent - Refuse a document that does not read as an OCSF event`() {
+        val entity = writer.toWrittenAuditEvent(event()).entity
+
+        val thrown = assertThrows<BusinessException> {
+            mapper.toRecordedAuditEvent(entity.copyWith(event = "{}"))
+        }
+
+        assertEquals("mapper.audit_event.invalid_property", thrown.detailsId)
+    }
+
+    private fun AuditEventEntity.copyWith(activity: String = this.activity, event: String = this.event) =
+        AuditEventEntity(
+            id = id,
+            creationDate = creationDate,
+            event = event,
+            traceId = traceId,
+            spanId = spanId,
+            activity = activity,
+            failure = failure,
+            aboutUserId = aboutUserId,
+            aboutClientId = aboutClientId,
+            actorClientId = actorClientId,
+            clientId = clientId,
+            address = address
+        )
 }

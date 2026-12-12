@@ -4976,8 +4976,9 @@ console draws page numbers and a total.
 
 ### Is the security event collection read in memory, as the others are?
 
-**Decision:** No. Its criteria, its order, its page and its total are one query, run over columns
-`audit_events` copies out of each event; only the events of the page are read whole.
+**Decision:** No. The database answers its criteria, its free text and its order, over columns
+`audit_events` copies out of each event, in a statement reading the page and another counting the
+total; only the events of the page are read whole.
 
 **Options considered:**
 

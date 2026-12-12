@@ -124,9 +124,24 @@ class AdminAuditEventResourceMapperTest {
             )
         )
 
+        assertEquals(anaId, resource.actor?.userId)
         assertEquals(anaId, resource.actor?.user?.userId)
         assertEquals("mobile", resource.actor?.client?.id)
         assertNull(resource.actor?.server)
+    }
+
+    @Test
+    fun `toResource - Name the person who acted by their id where their account could not be read`() {
+        val actor = mapper.toResource(
+            withReferences(
+                event(actor = AuditCause.PersonThroughClient(anaId, "mobile")),
+                actorClient = ClientReference("mobile", "Mobile app")
+            )
+        ).actor
+
+        assertEquals(anaId, actor?.userId)
+        assertNull(actor?.user)
+        assertEquals("mobile", actor?.client?.id)
     }
 
     @Test
@@ -134,6 +149,7 @@ class AdminAuditEventResourceMapperTest {
         val actor = mapper.toResource(withReferences(event(actor = AuditCause.Server))).actor
 
         assertEquals(true, actor?.server)
+        assertNull(actor?.userId)
         assertNull(actor?.user)
         assertNull(actor?.client)
     }

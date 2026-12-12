@@ -1,18 +1,21 @@
 package com.sympauthy.data.audit
 
+import com.sympauthy.data.claim.CollectedClaimEntity
 import com.sympauthy.data.escapedForLike
 import io.micronaut.data.annotation.Query
 import io.micronaut.data.model.Page
 import io.micronaut.data.model.Pageable
 import io.micronaut.data.model.Sort
 import io.micronaut.data.model.jpa.criteria.PersistentEntityCriteriaBuilder
-import io.micronaut.data.repository.jpa.criteria.PredicateSpecification
+import io.micronaut.data.repository.jpa.criteria.QuerySpecification
 import io.micronaut.data.repository.jpa.kotlin.CoroutineJpaSpecificationExecutor
 import io.micronaut.data.repository.kotlin.CoroutineCrudRepository
+import jakarta.persistence.criteria.CommonAbstractCriteria
 import jakarta.persistence.criteria.CriteriaBuilder
 import jakarta.persistence.criteria.Expression
 import jakarta.persistence.criteria.Predicate
 import jakarta.persistence.criteria.Root
+import jakarta.persistence.criteria.Subquery
 import java.time.LocalDateTime
 import java.util.*
 
@@ -102,19 +105,24 @@ enum class AuditEventComparison { LT, LTE, GT, GTE }
 
 /**
  * A free text matched, partially and ignoring case, against the clients an event names, its address and its id,
- * and satisfied as well by an event about one of [aboutUserIds] — the accounts whose identifiers its caller found
- * the text in.
+ * and against the claims among [identifierClaimIds] the account an event is about holds, as they are now.
+ *
+ * [storedFragment] is [text] as it reads inside a stored claim value, which its caller encodes as the values are.
+ * A claim a session is still signing up is not matched — see `docs/design/provisional-user.md`.
  */
 data class AuditEventSearch(
     val text: String,
-    val aboutUserIds: Collection<UUID>
+    val identifierClaimIds: Collection<String>,
+    val storedFragment: String
 )
 
 /**
  * Read the page [page] of [size] events [criteria] keep, ordered by the moment each was written, newest first
  * where [newestFirst], and then by id, with the number of events they keep in all.
  *
- * Each set is spelled as equalities rather than an `in`, which the criteria query does not read properly.
+ * Each set of values is spelled as equalities rather than an `in`, which the criteria query does not read properly;
+ * the accounts a search matches are a subquery, so their number never reaches the statement. The page and the total
+ * are two statements.
  */
 suspend fun AuditEventRepository.findPage(
     criteria: AuditEventCriteria,
@@ -122,8 +130,8 @@ suspend fun AuditEventRepository.findPage(
     page: Int,
     size: Int
 ): Page<AuditEventEntity> {
-    val specification = PredicateSpecification<AuditEventEntity> { root, builder ->
-        predicatesOf(criteria, root, builder as PersistentEntityCriteriaBuilder)
+    val specification = QuerySpecification<AuditEventEntity> { root, query, builder ->
+        predicatesOf(criteria, root, query, builder as PersistentEntityCriteriaBuilder)
             .takeIf(List<Predicate>::isNotEmpty)
             ?.let { builder.and(*it.toTypedArray()) }
     }
@@ -138,6 +146,7 @@ suspend fun AuditEventRepository.findPage(
 private fun predicatesOf(
     criteria: AuditEventCriteria,
     root: Root<AuditEventEntity>,
+    query: CommonAbstractCriteria,
     builder: PersistentEntityCriteriaBuilder
 ): List<Predicate> = buildList {
     val id = root.get<UUID>(AuditEventEntity::id.name)
@@ -165,13 +174,32 @@ private fun predicatesOf(
         // dialects read.
         val texts = clientColumns + root.get<String>(AuditEventEntity::address.name) +
             builder.function("CONCAT", String::class.java, id, builder.literal(""))
-        add(
-            builder.or(
-                *(texts.map { builder.containsStringIgnoreCase(it, pattern) } +
-                    search.aboutUserIds.map { builder.equal(aboutUserId, it) }).toTypedArray()
-            )
-        )
+        val matches = texts.map { builder.containsStringIgnoreCase(it, pattern) }
+        val aboutMatchingAccount = search.identifierClaimIds.takeIf(Collection<String>::isNotEmpty)?.let {
+            aboutUserId.`in`(query.accountsHolding(search, builder))
+        }
+        add(builder.or(*(matches + listOfNotNull(aboutMatchingAccount)).toTypedArray()))
     }
+}
+
+/**
+ * The accounts holding one of the claims [search] names, committed, with a value holding its fragment.
+ */
+private fun CommonAbstractCriteria.accountsHolding(
+    search: AuditEventSearch,
+    builder: PersistentEntityCriteriaBuilder
+): Subquery<UUID> {
+    val accounts = subquery(UUID::class.java)
+    val claims = accounts.from(CollectedClaimEntity::class.java)
+    val claim = claims.get<String>(CollectedClaimEntity::claim.name)
+    return accounts.select(claims.get(CollectedClaimEntity::userId.name)).where(
+        builder.isNull(claims.get<UUID>(CollectedClaimEntity::sessionId.name)),
+        builder.or(*search.identifierClaimIds.map { builder.equal(claim, it) }.toTypedArray()),
+        builder.containsStringIgnoreCase(
+            claims.get(CollectedClaimEntity::value.name),
+            builder.literal(search.storedFragment.escapedForLike())
+        )
+    )
 }
 
 /**

@@ -47,6 +47,14 @@ class ClaimValueMapper(
     }
 
     /**
+     * [text] as it reads inside a text value [toEntity] stored: escaped the way the JSON string holding it
+     * escapes it, and without the quotes around it, so a search for a part of a value matches the stored row
+     * where the value holds it, and a quote typed alone matches no row's quoting.
+     */
+    fun toStoredFragment(text: String): String =
+        objectMapper.writeValueAsString(text).removePrefix("\"").removeSuffix("\"")
+
+    /**
      * The folded value of [value]: the value as plain text, lowercased, and without the quoting
      * [toEntity] carries. **It answers equality under folding and nothing else**, and is the one
      * definition of what two identifier values being equal means. See `docs/design/identifier-claims.md`.

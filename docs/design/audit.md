@@ -306,6 +306,10 @@ for](design-faq.md#how-does-a-grant-name-the-person-it-was-opened-for). An accou
 changed since a refused sign-in shows its new address against it — see [the design
 FAQ](design-faq.md#is-a-person-in-a-listed-event-read-as-recorded-or-as-they-are-now).
 
+**An actor is named by its account's id beside the account embedded**, so an event whose account can
+no longer be read keeps who acted, and a person acting through a client never reads as the client
+acting alone.
+
 **`user` filters on the account an event is about, and `client` on any client it names** — the one
 it is about, the one that acted and the one it concerns. An administrator who acted is not matched
 by `user`. `q` matches the identifier claims of the account an event is about, the clients it names,
