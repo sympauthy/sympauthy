@@ -4,6 +4,7 @@ import com.sympauthy.api.FLOW_SURFACE
 import com.sympauthy.business.flow.InteractiveFlow
 import com.sympauthy.config.flow.AuthorizationFlowsConfig
 import com.sympauthy.config.flow.EnabledAuthorizationFlowsConfig
+import com.sympauthy.platform.toOrigin
 import io.micronaut.core.order.Ordered
 import io.micronaut.http.*
 import io.micronaut.http.annotation.Filter
@@ -13,6 +14,7 @@ import io.micronaut.http.filter.ServerFilterPhase
 import io.reactivex.rxjava3.core.Flowable
 import jakarta.inject.Inject
 import org.reactivestreams.Publisher
+import java.net.URI
 import kotlin.jvm.optionals.getOrNull
 
 /**
@@ -20,10 +22,10 @@ import kotlin.jvm.optionals.getOrNull
  * configured.
  *
  * ## Allowed origins
- * At first use the filter collects the origin (`scheme://host:port`) from every URI declared across
- * all [InteractiveFlow] instances — both the default bundled flow and user-configured flows —
- * covering `signInUri`, `collectClaimsUri`, `validateClaimsUri`, and `errorUri`. The result is
- * cached as an immutable set for the lifetime of the application.
+ * At first use the filter collects the origin (`scheme://host:port`) of every page across all
+ * [InteractiveFlow] instances — both the default bundled flow and user-configured flows — as
+ * [InteractiveFlow.pageUris] lists them. The result is cached as an immutable set for the lifetime of
+ * the application.
  * If no flows are configured the set is empty and no CORS headers are ever added (fail-secure).
  *
  * ## Request handling
@@ -60,15 +62,7 @@ class FlowCorsFilter(
         return origins
     }
 
-    private fun extractOrigins(flow: InteractiveFlow): Set<String> =
-        setOf(flow.signInUri, flow.collectClaimsUri, flow.validateClaimsUri, flow.errorUri)
-            .map { uri ->
-                buildString {
-                    append(uri.scheme).append("://").append(uri.host)
-                    if (uri.port != -1) append(":").append(uri.port)
-                }
-            }
-            .toSet()
+    private fun extractOrigins(flow: InteractiveFlow): Set<String> = flow.pageUris.map(URI::toOrigin).toSet()
 
     override fun doFilter(
         request: HttpRequest<*>,

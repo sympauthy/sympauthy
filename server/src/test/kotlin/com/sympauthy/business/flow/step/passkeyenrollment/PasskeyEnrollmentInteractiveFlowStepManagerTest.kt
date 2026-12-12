@@ -45,31 +45,17 @@ class PasskeyEnrollmentInteractiveFlowStepManagerTest {
     private val registration = mockk<PasskeyRegistration>()
 
     @Test
-    fun `register - Passes the second factor and puts the passkey step after the selection`() = runTest {
-        val withStep = mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns false }
+    fun `register - Passes the second factor on the passkey step, after the selection`() = runTest {
         val passed = mockk<OnGoingInteractiveFlowSession>()
         every { passkeyManager.checkEnabled() } returns Unit
         coEvery { passkeyManager.register(session, user, registration) } returns mockk()
         coEvery {
-            sessionManager.insertStepIfMissingAfter(
+            sessionManager.passMethodStep(
                 session, InteractiveFlowStep.PASSKEY_ENROLLMENT, InteractiveFlowStep.MFA_ENROLLMENT
             )
-        } returns withStep
-        coEvery { sessionManager.setMfaPassed(withStep) } returns passed
+        } returns passed
 
         assertSame(passed, manager.register(session, user, registration))
-    }
-
-    @Test
-    fun `register - Keeps the moment the second factor passed when the passkey is the second method`() = runTest {
-        val withStep = mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns true }
-        every { passkeyManager.checkEnabled() } returns Unit
-        coEvery { passkeyManager.register(session, user, registration) } returns mockk()
-        coEvery { sessionManager.insertStepIfMissingAfter(session, any(), any()) } returns withStep
-
-        assertSame(withStep, manager.register(session, user, registration))
-
-        coVerify(exactly = 0) { sessionManager.setMfaPassed(any()) }
     }
 
     @Test
@@ -81,7 +67,6 @@ class PasskeyEnrollmentInteractiveFlowStepManagerTest {
 
         assertEquals("flow.passkey.enrollment.invalid", exception.detailsId)
         assertTrue(exception.recoverable)
-        coVerify(exactly = 0) { sessionManager.insertStepIfMissingAfter(any(), any(), any()) }
-        coVerify(exactly = 0) { sessionManager.setMfaPassed(any()) }
+        coVerify(exactly = 0) { sessionManager.passMethodStep(any(), any(), any()) }
     }
 }

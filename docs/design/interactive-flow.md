@@ -441,7 +441,7 @@ redirect. The gate reads the step of a running session only.
 | the choice of a method to enroll | the enrollment of each method it offers and the session has not enrolled; the skip |
 | the TOTP enrollment | nothing |
 | the passkey enrollment | nothing |
-| the choice of a method to challenge | the TOTP challenge; the passkey challenge |
+| the choice of a method to challenge | the challenge of each method enabled |
 | the TOTP challenge | nothing |
 | the passkey challenge | nothing |
 | the claims step | nothing |

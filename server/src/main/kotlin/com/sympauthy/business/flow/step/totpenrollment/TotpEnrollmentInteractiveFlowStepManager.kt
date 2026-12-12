@@ -79,12 +79,10 @@ class TotpEnrollmentInteractiveFlowStepManager(
                 )
             }
 
-            val enrolled = sessionManager.insertStepIfMissingAfter(
+            return@recordAttempt sessionManager.passMethodStep(
                 session,
                 InteractiveFlowStep.TOTP_ENROLLMENT,
                 InteractiveFlowStep.MFA_ENROLLMENT
             )
-            // A second method enrolled from the second choice leaves the moment the first passed the second factor.
-            return@recordAttempt if (enrolled.mfaPassed) enrolled else sessionManager.setMfaPassed(enrolled)
         }
 }

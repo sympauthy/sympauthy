@@ -60,13 +60,11 @@ class PasskeyEnrollmentInteractiveFlowStepManager(
                     detailsId = "flow.passkey.enrollment.invalid",
                     descriptionId = "description.flow.passkey.enrollment.invalid"
                 )
-            val enrolled = sessionManager.insertStepIfMissingAfter(
+            sessionManager.passMethodStep(
                 session,
                 InteractiveFlowStep.PASSKEY_ENROLLMENT,
                 InteractiveFlowStep.MFA_ENROLLMENT
             )
-            // A second method enrolled from the second choice leaves the moment the first passed the second factor.
-            if (enrolled.mfaPassed) enrolled else sessionManager.setMfaPassed(enrolled)
         }
     }
 }

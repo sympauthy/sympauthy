@@ -16,6 +16,7 @@ import com.sympauthy.config.mfa.MfaConfig
 import com.sympauthy.config.mfa.PasskeyConfig
 import com.sympauthy.data.flow.step.mfaenrollment.InteractiveFlowSessionStepMfaEnrollmentEntity
 import com.sympauthy.data.flow.step.mfaenrollment.InteractiveFlowSessionStepMfaEnrollmentRepository
+import io.micronaut.data.exceptions.EntityExistsException
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -153,18 +154,27 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     fun `isOnSecondChoice - false once the second choice is skipped`() = runTest {
         val manager = managerWith(requiredBoth)
         enrolledInSession(InteractiveFlowStep.TOTP_ENROLLMENT, skipped = true)
+        every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP, MfaMethodType.PASSKEY)
 
         assertFalse(manager.isOnSecondChoice(session))
     }
 
     @Test
-    fun `isOnSecondChoice - false where one method alone is enabled`() = runTest {
+    fun `isOnSecondChoice - false where one method alone is enabled, without reading anything`() = runTest {
         val manager = managerWith(optionalMfa)
-        enrolledInSession(InteractiveFlowStep.TOTP_ENROLLMENT)
+        every { session.mfaPassed } returns true
+        every { session.flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
+        every { session.steps } returns listOf(
+            InteractiveFlowStep.SIGN_UP,
+            InteractiveFlowStep.MFA_ENROLLMENT,
+            InteractiveFlowStep.TOTP_ENROLLMENT
+        )
         every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP)
-        coEvery { mfaManager.findEnrolledMethodTypes(userId) } returns listOf(MfaMethodType.TOTP)
 
         assertFalse(manager.isOnSecondChoice(session))
+
+        coVerify(exactly = 0) { enrollmentRepository.findBySessionId(any()) }
+        coVerify(exactly = 0) { mfaManager.findEnrolledMethodTypes(any()) }
     }
 
     @Test
@@ -234,6 +244,17 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
 
         assertEquals(sessionId, saved.captured.sessionId)
         coVerify(exactly = 0) { sessionManager.setMfaPassed(any()) }
+    }
+
+    @Test
+    fun `skipMfa - Returns the session where a concurrent skip recorded the second choice first`() = runTest {
+        val manager = managerWith(requiredBoth)
+        enrolledInSession(InteractiveFlowStep.PASSKEY_ENROLLMENT)
+        every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP, MfaMethodType.PASSKEY)
+        coEvery { mfaManager.findEnrolledMethodTypes(userId) } returns listOf(MfaMethodType.PASSKEY)
+        coEvery { enrollmentRepository.save(any()) } throws EntityExistsException("duplicate key")
+
+        assertSame(session, manager.skipMfa(session))
     }
 
     @Test

@@ -78,17 +78,15 @@ class PasskeyChallengeInteractiveFlowStepManagerTest {
     fun `validatePasskeyChallenge - Passes the second factor and puts the passkey step after the selection`() =
         runTest {
             val passkey = passkeyOf(userId)
-            val withStep = mockk<OnGoingInteractiveFlowSession>()
             val passed = mockk<OnGoingInteractiveFlowSession>()
             every { sessionPasskeyManager.checkEnabled() } returns Unit
             coEvery { passkeyManager.findByCredentialIdOrNull(assertion.credentialId) } returns passkey
             coEvery { sessionPasskeyManager.verifyAssertion(session, passkey, assertion) } returns true
             coEvery {
-                sessionManager.insertStepIfMissingAfter(
+                sessionManager.passMethodStep(
                     session, InteractiveFlowStep.PASSKEY_CHALLENGE, InteractiveFlowStep.MFA_CHALLENGE
                 )
-            } returns withStep
-            coEvery { sessionManager.setMfaPassed(withStep) } returns passed
+            } returns passed
 
             assertSame(passed, manager.validatePasskeyChallenge(session, user, assertion))
         }
@@ -128,7 +126,7 @@ class PasskeyChallengeInteractiveFlowStepManagerTest {
                 session, userId, AuditFailure.INVALID_CREDENTIALS, null, AuditAuthFactor.WEBAUTHN
             )
         }
-        coVerify(exactly = 0) { sessionManager.setMfaPassed(any()) }
+        coVerify(exactly = 0) { sessionManager.passMethodStep(any(), any(), any()) }
     }
 
     @Test

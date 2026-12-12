@@ -51,12 +51,10 @@ class TotpChallengeInteractiveFlowStepManager(
                 descriptionId = "description.flow.mfa.totp.challenge.invalid_code"
             )
         }
-        return@recordAttempt sessionManager.setMfaPassed(
-            sessionManager.insertStepIfMissingAfter(
-                session,
-                InteractiveFlowStep.TOTP_CHALLENGE,
-                InteractiveFlowStep.MFA_CHALLENGE
-            )
+        return@recordAttempt sessionManager.passMethodStep(
+            session,
+            InteractiveFlowStep.TOTP_CHALLENGE,
+            InteractiveFlowStep.MFA_CHALLENGE
         )
     }
 }

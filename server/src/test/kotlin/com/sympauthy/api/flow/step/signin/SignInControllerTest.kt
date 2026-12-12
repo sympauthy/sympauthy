@@ -264,7 +264,7 @@ class SignInControllerTest {
         current: InteractiveFlowCurrentStep,
         passkeyOptions: PasskeyRequestOptions? = null
     ): SignInFlowResource {
-        coEvery { signInManager.getPasskeyRequestOptionsOrNull(session, current, any()) } returns passkeyOptions
+        coEvery { signInManager.getPasskeyRequestOptionsOrNull(session, any()) } returns passkeyOptions
         coEvery { pageUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
         coEvery {
             interactiveAuthFlowSessionControllerUtil.getBackUrlOrNull(session, current, "encoded-state", any())

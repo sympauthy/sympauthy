@@ -119,11 +119,12 @@ enrollment and removal is told to a client's risk platform as [a
 
 ## What implements it
 
-**`PasskeyManager` verifies every ceremony, through [webauthn4j](technology.md#webauthn4j), and is
-the only reader of the `passkeys` table.** A row keeps the credential id the browser names the
-passkey by and the attested credential data holding its public key, and it carries the session id a
-sign-up's rows carry until [the account is promoted](provisional-user.md). It also removes a passkey
-with the grants it opened.
+**`PasskeyManager` verifies every ceremony, through [webauthn4j](technology.md#webauthn4j), and
+answers for the passkeys of a committed account.** A row keeps the credential id the browser names
+the passkey by and the attested credential data holding its public key, and it carries the session
+id a sign-up's rows carry until [the account is promoted](provisional-user.md), which
+`ProvisionalAccountManager` clears or deletes along with the account's other rows. `PasskeyManager`
+also removes a passkey with the grants it opened.
 
 **`InteractiveFlowSessionPasskeyManager` holds what a session's ceremonies share**: the challenge in
 `interactive_flow_session_passkey_challenge`, the options a page hands the browser, and the origins

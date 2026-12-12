@@ -30,6 +30,8 @@ import com.sympauthy.business.flow.PreparedBack
 import com.sympauthy.business.flow.PreparedUndo
 import com.sympauthy.business.flow.SIGN_IN_ANY_ACCOUNT
 import com.sympauthy.business.flow.SuccessVerifyEncodedStateResult
+import com.sympauthy.business.flow.mfa.InteractiveFlowSessionMfaManager
+import com.sympauthy.business.mfa.MfaMethodType
 import com.sympauthy.business.securitycontext.UserSecurityContextManager
 import com.sympauthy.business.securitycontext.edge.observedRequestOf
 import com.sympauthy.business.user.User
@@ -91,6 +93,9 @@ class InteractiveAuthFlowSessionControllerUtilTest {
 
     @MockK
     lateinit var backManager: InteractiveFlowBackManager
+
+    @MockK
+    lateinit var mfaManager: InteractiveFlowSessionMfaManager
 
     @InjectMockKs
     lateinit var util: InteractiveAuthFlowSessionControllerUtil
@@ -458,6 +463,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
             }
             val flow = mockk<InteractiveFlow>()
             stubFlowOf(session, flow)
+            every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP)
             coEvery { engine.currentStepOrNull(session) } returns InteractiveFlowCurrentStep(
                 InteractiveFlowStep.MFA_ENROLLMENT,
                 InteractiveFlowStepPage.MfaSelectionForEnrollment,
@@ -514,6 +520,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
                 session
             )
             stubFlowOf(session, flow)
+            every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP)
             coEvery { engine.currentStepOrNull(session) } returns current
             coEvery { sessionManager.getUser(session) } returns user
 

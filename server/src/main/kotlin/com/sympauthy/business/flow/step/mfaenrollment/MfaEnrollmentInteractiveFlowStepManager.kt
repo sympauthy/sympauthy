@@ -19,6 +19,7 @@ import com.sympauthy.config.mfa.MfaConfig
 import com.sympauthy.config.mfa.orThrow
 import com.sympauthy.data.flow.step.mfaenrollment.InteractiveFlowSessionStepMfaEnrollmentEntity
 import com.sympauthy.data.flow.step.mfaenrollment.InteractiveFlowSessionStepMfaEnrollmentRepository
+import com.sympauthy.platform.isRowAlreadyThere
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.time.LocalDateTime
@@ -97,6 +98,8 @@ class MfaEnrollmentInteractiveFlowStepManager(
     suspend fun isOnSecondChoice(session: OnGoingInteractiveFlowSession): Boolean {
         if (!session.mfaPassed) return false
         if (session.steps.count { it in ENROLLMENT_STEPS } != 1) return false
+        // Answered from the configuration first, so a session with no other method to offer reads nothing.
+        if (getEnrollableMethodTypes(session).all { it.enrollmentStep in session.steps }) return false
         if (fetchSecondChoiceSkippedDateOrNull(session) != null) return false
         return getMethodsLeftToEnroll(session).isNotEmpty()
     }
@@ -126,12 +129,17 @@ class MfaEnrollmentInteractiveFlowStepManager(
      */
     suspend fun skipMfa(session: OnGoingInteractiveFlowSession): OnGoingInteractiveFlowSession {
         if (isOnSecondChoice(session)) {
-            enrollmentRepository.save(
-                InteractiveFlowSessionStepMfaEnrollmentEntity(
-                    sessionId = session.id,
-                    secondChoiceSkippedDate = LocalDateTime.now()
+            try {
+                enrollmentRepository.save(
+                    InteractiveFlowSessionStepMfaEnrollmentEntity(
+                        sessionId = session.id,
+                        secondChoiceSkippedDate = LocalDateTime.now()
+                    )
                 )
-            )
+            } catch (failure: Exception) {
+                // A concurrent skip of the same choice recorded it first.
+                if (!failure.isRowAlreadyThere()) throw failure
+            }
             return session
         }
         if (uncheckedMfaConfig.orThrow().required) {

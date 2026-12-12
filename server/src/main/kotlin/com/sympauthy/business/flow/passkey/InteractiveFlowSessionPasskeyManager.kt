@@ -16,6 +16,8 @@ import com.sympauthy.data.flow.InteractiveFlowSessionPasskeyChallengeEntity
 import com.sympauthy.data.flow.InteractiveFlowSessionPasskeyChallengeRepository
 import com.sympauthy.platform.isRowAlreadyThere
 import com.sympauthy.platform.random.RandomGenerator
+import com.sympauthy.platform.toOrigin
+import io.micronaut.transaction.annotation.Transactional
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.net.URI
@@ -34,7 +36,7 @@ import java.time.LocalDateTime
  * flow surface accepts calls from.
  */
 @Singleton
-class InteractiveFlowSessionPasskeyManager(
+open class InteractiveFlowSessionPasskeyManager(
     @Inject private val challengeRepository: InteractiveFlowSessionPasskeyChallengeRepository,
     @Inject private val passkeyManager: PasskeyManager,
     @Inject private val authorizationFlowManager: AuthorizationFlowManager,
@@ -100,15 +102,25 @@ class InteractiveFlowSessionPasskeyManager(
      * Register the passkey [registration] created in [session] as one of [user]'s, and return it, or null where it does
      * not verify against the session's challenge, as [PasskeyManager.register] verifies it. The challenge is consumed
      * once a passkey is registered.
+     *
+     * Throws the recoverable `flow.passkey.enrollment.invalid` where another ceremony consumed the challenge while this
+     * one verified. The passkey is stored and the challenge consumed in one transaction, so that refusal rolls the
+     * passkey back with what its registration recorded.
      */
-    suspend fun register(
+    @Transactional
+    open suspend fun register(
         session: OnGoingInteractiveFlowSession,
         user: User,
         registration: PasskeyRegistration
     ): Passkey? {
         val ceremony = getCeremonyOrNull(session) ?: return null
         val passkey = passkeyManager.register(user, ceremony, registration) ?: return null
-        challengeRepository.deleteBySessionIdAndChallenge(session.id, ceremony.challenge)
+        if (challengeRepository.deleteBySessionIdAndChallenge(session.id, ceremony.challenge) == 0) {
+            throw recoverableBusinessExceptionOf(
+                detailsId = "flow.passkey.enrollment.invalid",
+                descriptionId = "description.flow.passkey.enrollment.invalid"
+            )
+        }
         return passkey
     }
 
@@ -155,17 +167,12 @@ class InteractiveFlowSessionPasskeyManager(
         val flow = authorizationFlowManager.findInteractiveFlowById(session.flowId)
         return PasskeyCeremony(
             challenge = challenge,
-            origins = flow.pageUris.map(::toOrigin).toSet()
+            origins = flow.pageUris.map(URI::toOrigin).toSet()
         )
     }
 
     private fun getRpId(): String = passkeyManager.passkeyConfigOrNull?.rpId
         ?: throw internalBusinessExceptionOf("passkey.disabled")
-
-    private fun toOrigin(uri: URI): String = buildString {
-        append(uri.scheme).append("://").append(uri.host)
-        if (uri.port != -1) append(":").append(uri.port)
-    }
 
     private companion object {
         /**

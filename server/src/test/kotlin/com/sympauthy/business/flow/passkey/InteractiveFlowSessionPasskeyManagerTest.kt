@@ -9,6 +9,8 @@ import com.sympauthy.business.mfa.Passkey
 import com.sympauthy.business.mfa.PasskeyAssertion
 import com.sympauthy.business.mfa.PasskeyCeremony
 import com.sympauthy.business.mfa.PasskeyManager
+import com.sympauthy.business.mfa.PasskeyRegistration
+import com.sympauthy.business.user.User
 import com.sympauthy.config.mfa.PasskeyConfig
 import com.sympauthy.data.flow.InteractiveFlowSessionPasskeyChallengeEntity
 import com.sympauthy.data.flow.InteractiveFlowSessionPasskeyChallengeRepository
@@ -27,6 +29,7 @@ import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -128,6 +131,43 @@ class InteractiveFlowSessionPasskeyManagerTest {
         coEvery { challengeRepository.save(any()) } throws RuntimeException(EntityExistsException("taken"))
 
         assertArrayEquals(first, manager.getRequestOptions(session, null).challenge)
+    }
+
+    @Test
+    fun `register - Consumes the challenge once the passkey is registered`() = runTest {
+        val user = mockk<User>()
+        val registration = mockk<PasskeyRegistration>()
+        issuedFromTwoOrigins()
+        coEvery { passkeyManager.register(user, any(), registration) } returns passkey
+        coEvery { challengeRepository.deleteBySessionIdAndChallenge(sessionId, issued) } returns 1
+
+        assertSame(passkey, manager.register(session, user, registration))
+    }
+
+    @Test
+    fun `register - Refuses a registration whose challenge another ceremony consumed first`() = runTest {
+        val user = mockk<User>()
+        val registration = mockk<PasskeyRegistration>()
+        issuedFromTwoOrigins()
+        coEvery { passkeyManager.register(user, any(), registration) } returns passkey
+        coEvery { challengeRepository.deleteBySessionIdAndChallenge(sessionId, issued) } returns 0
+
+        val exception = assertThrows<BusinessException> { manager.register(session, user, registration) }
+
+        assertEquals("flow.passkey.enrollment.invalid", exception.detailsId)
+        assertTrue(exception.recoverable)
+    }
+
+    @Test
+    fun `register - Keeps the challenge where the registration does not verify`() = runTest {
+        val user = mockk<User>()
+        val registration = mockk<PasskeyRegistration>()
+        issuedFromTwoOrigins()
+        coEvery { passkeyManager.register(user, any(), registration) } returns null
+
+        assertNull(manager.register(session, user, registration))
+
+        coVerify(exactly = 0) { challengeRepository.deleteBySessionIdAndChallenge(any(), any()) }
     }
 
     @Test

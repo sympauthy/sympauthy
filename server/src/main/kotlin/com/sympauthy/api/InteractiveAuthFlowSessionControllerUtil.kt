@@ -24,6 +24,7 @@ import com.sympauthy.business.flow.PreparedBack
 import com.sympauthy.business.flow.SuccessVerifyEncodedStateResult
 import com.sympauthy.business.flow.VerifyEncodedStateResult
 import com.sympauthy.business.flow.interactiveFlowSessionAlreadyCompletedExceptionOf
+import com.sympauthy.business.flow.mfa.InteractiveFlowSessionMfaManager
 import com.sympauthy.business.securitycontext.ObservedRequest
 import com.sympauthy.business.securitycontext.UserSecurityContextManager
 import com.sympauthy.business.user.User
@@ -60,6 +61,7 @@ class InteractiveAuthFlowSessionControllerUtil(
     @Inject private val authorizationFlowManager: AuthorizationFlowManager,
     @Inject private val engine: InteractiveFlowEngine,
     @Inject private val backManager: InteractiveFlowBackManager,
+    @Inject private val mfaManager: InteractiveFlowSessionMfaManager,
     @Inject private val pageUriMapper: InteractiveFlowStepPageUriMapper,
     @Inject private val userSecurityContextManager: UserSecurityContextManager,
     @Inject private val customSpanTracer: CustomSpanTracer,
@@ -107,7 +109,7 @@ class InteractiveAuthFlowSessionControllerUtil(
         route: InteractiveFlowRoute
     ): InteractiveFlowCurrentStep? {
         return engine.currentStepOrNull(session)
-            ?.takeIf { route in InteractiveFlowRoute.servedOn(it, it.session, flow) }
+            ?.takeIf { route in InteractiveFlowRoute.servedOn(it, it.session, flow, mfaManager::getEnabledMethodTypes) }
     }
 
     /**

@@ -90,7 +90,7 @@ open class ProvisionalAccountManager(
      *
      * The account is recorded as created, with what its sign-up gave it, under the same locks.
      *
-     * The whole of it — the checks, the five writes and the events — belongs to the caller's transaction, so an account
+     * The whole of it — the checks, every write and the events — belongs to the caller's transaction, so an account
      * either becomes real in full or stays provisional and is collected, and the locks are held until that
      * transaction ends. What the caller does under them stays database work for that reason. See
      * [com.sympauthy.business.flow.InteractiveFlowEngine].
@@ -230,13 +230,13 @@ open class ProvisionalAccountManager(
      * The account's own rows go first, every one of them rather than only the provisional ones: the account
      * is going, so anything hanging off it is going too. By the [com.sympauthy.data.SessionScoped]
      * invariant those are the same set — a provisional account owns no committed row — which is why every
-     * one of the five statements can carry the session id and still delete what the account holds.
+     * statement can carry the session id and still delete what the account holds.
      *
      * **Each statement re-asserts provisionality; none of them trusts the read that selected the account**
      * — see `docs/design/provisional-user.md`. PostgreSQL re-checks through `EvalPlanQual`, H2 through the
      * re-check it runs when the row it locked turns out to have changed.
      *
-     * The five deletes commit together, holding every row they removed until then, so a promotion racing the
+     * The deletes commit together, holding every row they removed until then, so a promotion racing the
      * sweep is ordered against it as a whole: whichever reaches the account's rows first, the other finds them
      * as that one left them. Committed one by one, a promotion could land between two deletes and make real an
      * account the sweep had already stripped of its password or its claims.

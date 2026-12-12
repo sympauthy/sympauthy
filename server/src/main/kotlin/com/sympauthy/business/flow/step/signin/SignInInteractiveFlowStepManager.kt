@@ -1,6 +1,7 @@
 package com.sympauthy.business.flow.step.signin
 
 import com.sympauthy.business.audit.AuditAuthFactor
+import com.sympauthy.business.audit.AuditAuthFactor.WEBAUTHN
 import com.sympauthy.business.audit.AuditFailure
 import com.sympauthy.business.claim.CollectedClaimManager
 import com.sympauthy.business.exception.internalBusinessExceptionOf
@@ -129,7 +130,7 @@ class SignInInteractiveFlowStepManager(
         val user = findByAnyIdentifierClaimValue(login)
         // The user does not exist or has been created using a third-party provider.
         if (user == null || user.status != UserStatus.ENABLED) {
-            user?.let { recordFailedSignIn(session, current, it, AuditFailure.ACCOUNT_DISABLED, login) }
+            user?.let { recordFailedSignIn(session, current, it.id, AuditFailure.ACCOUNT_DISABLED, login) }
             throw recoverableBusinessExceptionOf(
                 detailsId = "flow.password.sign_in.invalid",
                 descriptionId = "description.flow.password.sign_in.invalid"
@@ -138,7 +139,7 @@ class SignInInteractiveFlowStepManager(
 
         val passwordId = passwordManager.findMatchingPasswordIdOrNull(user, password)
         if (passwordId == null) {
-            recordFailedSignIn(session, current, user, AuditFailure.INVALID_CREDENTIALS, login)
+            recordFailedSignIn(session, current, user.id, AuditFailure.INVALID_CREDENTIALS, login)
             throw recoverableBusinessExceptionOf(
                 detailsId = "flow.password.sign_in.invalid",
                 descriptionId = "description.flow.password.sign_in.invalid"
@@ -148,15 +149,13 @@ class SignInInteractiveFlowStepManager(
     }
 
     /**
-     * What the sign-in page hands the browser for it to offer passkeys in [session], standing at [current], or null
-     * where it offers none: passkeys are not enabled, or a re-authentication names an account holding none. A
-     * re-authentication asks for the passkeys of the account it names alone; any other sign-in for any passkey the
-     * browser holds for this server, before an identifier is typed, so that asking says nothing about which accounts
-     * exist.
+     * What the sign-in page hands the browser for it to offer passkeys in [session], or null where it offers none:
+     * passkeys are not enabled, or a re-authentication names an account holding none. A re-authentication asks for the
+     * passkeys of the account it names alone; any other sign-in for any passkey the browser holds for this server,
+     * before an identifier is typed, so that asking says nothing about which accounts exist.
      */
     suspend fun getPasskeyRequestOptionsOrNull(
         session: OnGoingInteractiveFlowSession,
-        current: InteractiveFlowCurrentStep?,
         reauthenticatedUser: User?
     ): PasskeyRequestOptions? {
         if (!sessionPasskeyManager.enabled) return null
@@ -205,41 +204,14 @@ class SignInInteractiveFlowStepManager(
         val passkey = passkeyManager.findByCredentialIdOrNull(assertion.credentialId) ?: throw invalidPasskey()
         val user = userManager.findByIdOrNull(passkey.userId)
         if (user == null || user.status != UserStatus.ENABLED) {
-            recordFailedPasskeySignIn(session, current, passkey.userId, AuditFailure.ACCOUNT_DISABLED)
+            recordFailedSignIn(session, current, passkey.userId, AuditFailure.ACCOUNT_DISABLED, authFactor = WEBAUTHN)
             throw invalidPasskey()
         }
         if (!sessionPasskeyManager.verifyAssertion(session, passkey, assertion)) {
-            recordFailedPasskeySignIn(session, current, passkey.userId, AuditFailure.INVALID_CREDENTIALS)
+            recordFailedSignIn(session, current, user.id, AuditFailure.INVALID_CREDENTIALS, authFactor = WEBAUTHN)
             throw invalidPasskey()
         }
         return VerifiedCredential.Passkey(user = user, passkey = passkey)
-    }
-
-    /**
-     * Record that [session] failed to sign into the account [userId] with one of its passkeys, for [failure].
-     *
-     * Where [current] is the re-authentication gate and [userId] is not the account it names, the failure is that
-     * account's instead, as one of invalid credentials.
-     */
-    private suspend fun recordFailedPasskeySignIn(
-        session: OnGoingInteractiveFlowSession,
-        current: InteractiveFlowCurrentStep?,
-        userId: UUID,
-        failure: AuditFailure
-    ) {
-        val (failedUserId, recordedFailure) = if (current?.step == InteractiveFlowStep.REAUTHENTICATION) {
-            val reauthenticatedUserId = reauthenticationManager.fetchReauthenticationOrNull(session)?.userId ?: return
-            if (reauthenticatedUserId == userId) userId to failure
-            else reauthenticatedUserId to AuditFailure.INVALID_CREDENTIALS
-        } else {
-            userId to failure
-        }
-        signInRecorder.recordFailedSignIn(
-            session = session,
-            userId = failedUserId,
-            failure = recordedFailure,
-            authFactor = AuditAuthFactor.WEBAUTHN
-        )
     }
 
     private fun invalidPasskey() = recoverableBusinessExceptionOf(
@@ -248,28 +220,34 @@ class SignInInteractiveFlowStepManager(
     )
 
     /**
-     * Record that [session] failed to sign into [user], whom [login] identifies, for [failure], named by [login] as
-     * typed.
+     * Record that [session] failed to sign into the account [userId] for [failure], named by [login] where the
+     * end-user typed one, and with [authFactor] where the credential was a second factor too.
      *
-     * Where [current] is the re-authentication gate and [user] is not the account it names, the failure is that
-     * account's instead, as one of invalid credentials: [login] was not its identifier, whatever became of [user].
+     * Where [current] is the re-authentication gate and [userId] is not the account it names, the failure is that
+     * account's instead, as one of invalid credentials: [login] was not its identifier, whatever became of [userId].
      */
     private suspend fun recordFailedSignIn(
         session: OnGoingInteractiveFlowSession,
         current: InteractiveFlowCurrentStep?,
-        user: User,
+        userId: UUID,
         failure: AuditFailure,
-        login: String
+        login: String? = null,
+        authFactor: AuditAuthFactor? = null
     ) {
-        if (current?.step != InteractiveFlowStep.REAUTHENTICATION) {
-            signInRecorder.recordFailedSignIn(session, user.id, failure, login)
-            return
-        }
-        val reauthenticatedUserId = reauthenticationManager.fetchReauthenticationOrNull(session)?.userId ?: return
-        if (reauthenticatedUserId == user.id) {
-            signInRecorder.recordFailedSignIn(session, user.id, failure, login)
+        val failedUserId = if (current?.step == InteractiveFlowStep.REAUTHENTICATION) {
+            reauthenticationManager.fetchReauthenticationOrNull(session)?.userId ?: return
         } else {
-            signInRecorder.recordFailedSignIn(session, reauthenticatedUserId, AuditFailure.INVALID_CREDENTIALS)
+            userId
+        }
+        if (failedUserId == userId) {
+            signInRecorder.recordFailedSignIn(session, userId, failure, login, authFactor)
+        } else {
+            signInRecorder.recordFailedSignIn(
+                session = session,
+                userId = failedUserId,
+                failure = AuditFailure.INVALID_CREDENTIALS,
+                authFactor = authFactor
+            )
         }
     }
 }

@@ -71,12 +71,10 @@ class PasskeyChallengeInteractiveFlowStepManager(
                 )
                 throw invalidPasskey()
             }
-            sessionManager.setMfaPassed(
-                sessionManager.insertStepIfMissingAfter(
-                    session,
-                    InteractiveFlowStep.PASSKEY_CHALLENGE,
-                    InteractiveFlowStep.MFA_CHALLENGE
-                )
+            sessionManager.passMethodStep(
+                session,
+                InteractiveFlowStep.PASSKEY_CHALLENGE,
+                InteractiveFlowStep.MFA_CHALLENGE
             )
         }
     }

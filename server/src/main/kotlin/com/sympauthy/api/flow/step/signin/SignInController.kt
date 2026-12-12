@@ -159,7 +159,7 @@ class SignInController(
             pageUriMapper.getResetPasswordRedirectUriOrNull(session, flow)?.toString()
         } else null
 
-        val passkey = signInManager.getPasskeyRequestOptionsOrNull(session, current, reauthUser)
+        val passkey = signInManager.getPasskeyRequestOptionsOrNull(session, reauthUser)
             ?.let(passkeyMapper::toResource)
 
         // A re-authenticating account with no offerable method (no password set, no passkey, its providers disabled

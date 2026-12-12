@@ -27,6 +27,15 @@ fun mergeUri(base: URI, uri: URI): URI {
 }
 
 /**
+ * The origin this URI is served from, as a browser names it in an `Origin` header: `scheme://host`, followed by
+ * `:port` where the URI names one.
+ */
+fun URI.toOrigin(): String = buildString {
+    append(scheme).append("://").append(host)
+    if (port != -1) append(":").append(port)
+}
+
+/**
  * Whether the host of this URI is reserved for a machine or a local network, so that nothing on the internet can
  * reach it: a name of a single label, as `localhost` is, a name reserved for a local network, or a loopback,
  * unspecified, private, shared or link-local address, IPv4 or IPv6. A URI without a host is local too.
