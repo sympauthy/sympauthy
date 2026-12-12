@@ -227,6 +227,21 @@ longer declares, so a row such a client left behind stays one a caller filters o
 **`default_sort` is spelled the way `sort` is**, prefix included, and it is absent where the
 collection has none.
 
+**A collection whose rows are events publishes `time`: the `date_time` field holding each event's
+moment, and how long the collection keeps one.** A console draws its time range from it, so a page
+offering "every event kept" needs no scope reading the configuration.
+
+```json
+"time": { "field": "time", "retention": "P90D" }
+```
+
+**`retention` is an ISO-8601 duration in the largest unit dividing it, and absent where rows do not
+expire.** Write days for a whole number of days (`P90D`), then hours, minutes or seconds (`PT36H`),
+and seconds with a fraction for the rest (`PT1.5S`).
+
+**The time field filters as any `date_time` field does, and no criterion on it is required.** A
+range is a `gte` beside a `lte`, and a bound older than the retention answers what is still kept.
+
 **The document answers for exactly what the collection beside it accepts.** A field absent from it
 is a field the collection refuses, and a field present in it is one the collection admits under
 every operator it lists — which is what makes the refusals above a contract rather than a surprise.

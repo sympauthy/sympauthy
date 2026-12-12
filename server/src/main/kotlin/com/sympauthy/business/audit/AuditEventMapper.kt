@@ -1,12 +1,14 @@
 package com.sympauthy.business.audit
 
 import com.sympauthy.business.securitycontext.ObservedPlace
+import com.sympauthy.data.audit.AuditEventEntity
 import io.micronaut.context.annotation.Value
 import io.micronaut.json.tree.JsonNode
 import io.micronaut.serde.ObjectMapper
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.time.ZoneOffset
+import java.util.*
 
 /**
  * Writes a recorded event as the OCSF 1.9.0 event `docs/design/audit.md` shapes: every attribute OCSF requires or
@@ -20,14 +22,33 @@ class AuditEventMapper(
 ) {
 
     /**
-     * The OCSF document [event] is written as.
+     * [event] as the record writes it: the OCSF event it is, built once, as the document the collector is sent and as
+     * the row keeping that document beside the columns copied out of it, which the administration API reads the record
+     * by.
      */
-    fun toOcsfDocument(event: AuditEvent): JsonNode = objectMapper.writeValueToTree(toOcsfEvent(event))
-
-    /**
-     * [document] as the text the record keeps it in.
-     */
-    fun toText(document: JsonNode): String = objectMapper.writeValueAsString(document)
+    fun toWrittenAuditEvent(event: AuditEvent): WrittenAuditEvent {
+        val ocsfEvent = toOcsfEvent(event)
+        val document = objectMapper.writeValueToTree(ocsfEvent)
+        val user = ocsfEvent.user
+        val isClient = user?.typeId == AuditUserType.SERVICE.typeId
+        return WrittenAuditEvent(
+            document = document,
+            entity = AuditEventEntity(
+                id = event.id,
+                creationDate = event.time,
+                event = objectMapper.writeValueAsString(document),
+                traceId = event.trace?.traceId,
+                spanId = event.trace?.spanId,
+                activity = event.activity.name,
+                failure = event.failure?.name,
+                aboutUserId = user?.takeUnless { isClient }?.uid?.let(UUID::fromString),
+                aboutClientId = user?.takeIf { isClient }?.uid,
+                actorClientId = ocsfEvent.actor?.application?.uid,
+                clientId = ocsfEvent.service?.uid,
+                address = ocsfEvent.srcEndpoint?.ip
+            )
+        )
+    }
 
     internal fun toOcsfEvent(event: AuditEvent): OcsfEvent {
         val activity = event.activity
@@ -139,3 +160,11 @@ class AuditEventMapper(
         private const val INVITATION = "invitation"
     }
 }
+
+/**
+ * An event as the record writes it: [document], the OCSF event it is, and [entity], the row keeping that document.
+ */
+data class WrittenAuditEvent(
+    val document: JsonNode,
+    val entity: AuditEventEntity
+)

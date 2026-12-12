@@ -8,11 +8,13 @@ import com.sympauthy.business.collection.CollectionFieldType.STRING
 import com.sympauthy.business.collection.CollectionFieldValue
 import com.sympauthy.business.collection.CollectionOperator
 import com.sympauthy.business.collection.CollectionSortKey
+import com.sympauthy.business.collection.CollectionTime
 import com.sympauthy.platform.DEFAULT_LOCALE
 import io.micronaut.context.i18n.ResourceBundleMessageSource
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
+import java.time.Duration
 
 /**
  * Reads the bundles the server ships rather than doubles of them, because what the mapper answers
@@ -123,5 +125,34 @@ class AdminCollectionCapabilitiesResourceMapperTest {
     @Test
     fun `toResource - Answer no order where the collection's own is the unique key it ends on`() {
         assertNull(toResource(listOf(createdAt)).defaultSort)
+    }
+
+    @Test
+    fun `toResource - Publish the time of a collection of events, and its retention in days`() {
+        val capabilities = CollectionCapabilities(
+            fields = listOf(createdAt),
+            defaultSort = emptyList(),
+            time = CollectionTime(createdAt, Duration.ofDays(90))
+        )
+
+        val time = mapper.toResource(capabilities, DEFAULT_LOCALE).time
+
+        assertEquals("created_at", time?.field)
+        assertEquals("P90D", time?.retention)
+    }
+
+    @Test
+    fun `toResource - Publish no time where the collection holds no events`() {
+        assertNull(toResource(listOf(createdAt)).time)
+    }
+
+    @Test
+    fun `toIsoDuration - Write a duration in the largest unit that divides it`() {
+        assertEquals("P30D", mapper.toIsoDuration(Duration.ofDays(30)))
+        assertEquals("PT36H", mapper.toIsoDuration(Duration.ofHours(36)))
+        assertEquals("PT90M", mapper.toIsoDuration(Duration.ofMinutes(90)))
+        assertEquals("PT45S", mapper.toIsoDuration(Duration.ofSeconds(45)))
+        assertEquals("PT1.5S", mapper.toIsoDuration(Duration.ofMillis(1_500)))
+        assertEquals("PT86400.25S", mapper.toIsoDuration(Duration.ofDays(1).plusMillis(250)))
     }
 }

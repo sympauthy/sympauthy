@@ -84,6 +84,7 @@ clients:
       - admin:grants:read
       - admin:grants:write
       - admin:interactive-flow-sessions:read
+      - admin:audit:read
     default-scopes:
       - openid
       - offline_access
@@ -99,6 +100,7 @@ clients:
       - admin:grants:read
       - admin:grants:write
       - admin:interactive-flow-sessions:read
+      - admin:audit:read
 
 rules:
   user:
@@ -114,6 +116,7 @@ rules:
         - admin:grants:read
         - admin:grants:write
         - admin:interactive-flow-sessions:read
+        - admin:audit:read
       expressions:
         - 'CLAIM("is_sympauthy_admin") = "true"'
 

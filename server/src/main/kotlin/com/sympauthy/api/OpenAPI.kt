@@ -127,7 +127,8 @@ private const val ACCESS_TOKEN_PRESENTATION_DESCRIPTION = "The access token is s
                         OAuthScope(name = AdminScopeId.INVITATIONS_WRITE),
                         OAuthScope(name = AdminScopeId.GRANTS_READ),
                         OAuthScope(name = AdminScopeId.GRANTS_WRITE),
-                        OAuthScope(name = AdminScopeId.INTERACTIVE_FLOW_SESSIONS_READ)
+                        OAuthScope(name = AdminScopeId.INTERACTIVE_FLOW_SESSIONS_READ),
+                        OAuthScope(name = AdminScopeId.AUDIT_READ)
                     ]
                 )
             )

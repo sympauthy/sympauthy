@@ -1,5 +1,7 @@
 package com.sympauthy.business.audit
 
+import com.sympauthy.platform.PublishedUnderAnotherName
+
 /**
  * What a recorded security event says happened: an OCSF 1.9.0 class and one of its activities. Which events are
  * recorded under each is `docs/design/audit.md`.
@@ -8,7 +10,7 @@ enum class AuditActivity(
     val ocsfClass: OcsfClass,
     val activityId: Int,
     val activityName: String
-) {
+) : PublishedUnderAnotherName {
     LOGON(OcsfClass.AUTHENTICATION, 1, "Logon"),
     LOGOFF(OcsfClass.AUTHENTICATION, 2, "Logoff"),
     ACCOUNT_SWITCH(OcsfClass.AUTHENTICATION, 7, "Account Switch"),
@@ -35,11 +37,17 @@ enum class AuditActivity(
         get() = "${ocsfClass.className}: $activityName"
 
     /**
-     * The name the log record exporting an event of this activity carries: `ocsf.`, then the class's and the
-     * activity's names in lower case, their words joined by underscores.
+     * The class's and the activity's names in lower case, their words joined by underscores —
+     * `authentication.logon` — which is what the administration API lists an event of this activity as.
+     */
+    override val publishedName: String
+        get() = "${ocsfClass.className.toSnakeCase()}.${activityName.toSnakeCase()}"
+
+    /**
+     * The name the log record exporting an event of this activity carries: `ocsf.`, then [publishedName].
      */
     val eventName: String
-        get() = "ocsf.${ocsfClass.className.toSnakeCase()}.${activityName.toSnakeCase()}"
+        get() = "ocsf.$publishedName"
 }
 
 /**

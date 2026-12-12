@@ -12,6 +12,7 @@ package com.sympauthy.business.scope
  * - `consent`: manage consents.
  * - `grants`: read the grants tokens are issued under, and revoke them by grant, person, client or audience.
  * - `interactive-flow-sessions`: read the interactive flow sessions currently in flight.
+ * - `audit`: read the record of the server's security events.
  *
  * @see AdminScopeId for the string constants used in configuration and token claims.
  */
@@ -28,7 +29,8 @@ enum class AdminScope(
     INVITATIONS_WRITE(AdminScopeId.INVITATIONS_WRITE),
     GRANTS_READ(AdminScopeId.GRANTS_READ),
     GRANTS_WRITE(AdminScopeId.GRANTS_WRITE),
-    INTERACTIVE_FLOW_SESSIONS_READ(AdminScopeId.INTERACTIVE_FLOW_SESSIONS_READ);
+    INTERACTIVE_FLOW_SESSIONS_READ(AdminScopeId.INTERACTIVE_FLOW_SESSIONS_READ),
+    AUDIT_READ(AdminScopeId.AUDIT_READ);
 }
 
 /**
@@ -56,4 +58,5 @@ object AdminScopeId {
      * to re-grant.
      */
     const val INTERACTIVE_FLOW_SESSIONS_READ = "admin:interactive-flow-sessions:read"
+    const val AUDIT_READ = "admin:audit:read"
 }

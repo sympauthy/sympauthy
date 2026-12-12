@@ -77,8 +77,7 @@ class AuditManagerTest {
 
     /** Stub the write of every event, with telemetry exporting logs where [exportOn]. */
     private fun recording(exportOn: Boolean) {
-        every { auditEventMapper.toOcsfDocument(capture(written)) } returns document
-        every { auditEventMapper.toText(document) } returns """{"class_uid":3002}"""
+        every { auditEventMapper.toWrittenAuditEvent(capture(written)) } returns WrittenAuditEvent(document, mockk())
         every { auditEventRepository.saveAll(any<List<AuditEventEntity>>()) } returns flowOf()
         every { auditRecordExporter.isExportOn } returns exportOn
     }

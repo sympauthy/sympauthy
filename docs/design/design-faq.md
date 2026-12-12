@@ -4916,6 +4916,86 @@ Nothing deletes an account, so nothing could trigger the rule. The change that b
 the account's events, records the deletion, and stops the events naming the account, so that nobody
 erases their own tracks by deleting their account.
 
+### Is a listed event OCSF, or the server's own format?
+
+**Decision:** The server's own format, carrying OCSF's codes. An item is a summary — its type the
+OCSF class and activity in lower case, its status OCSF's, its reason the event's `status_detail` —
+and no code of the server's own.
+
+**Options considered:**
+
+- **The OCSF event as recorded.**
+- **A summary carrying codes of the server's own** — `sign_in`, `grant_revocation`.
+- **A summary carrying OCSF's codes.**
+
+**Rationale:**
+
+An administrator reading the list is not expected to know OCSF, and OCSF is not written for them,
+so the event as recorded would leave the console to parse it. Codes of the server's own would be the
+catalogue the record turned down, and a second spelling of each kind to keep in step with OCSF. The
+summary adds a format and no vocabulary, and a console composes a row's label — a sign-in, a refused
+one, a client's failed authentication — from the type, the status and what the event is about.
+
+### Is a person in a listed event read as recorded, or as they are now?
+
+**Decision:** As they are now. A person an event names is read from their account and embedded as a
+grant embeds the person it was opened for.
+
+**Options considered:**
+
+- **The identifier recorded with the event.**
+- **The account's identifier claims as they are now.**
+
+**Rationale:**
+
+The record holds one value per person, the first identifier claim the account held, without the
+claim it belongs to, so every event already recorded would name a value with no claim, and a person
+would have one shape here and another everywhere else on the administration surface. The cost is
+that an event shows who the account is now rather than who it was: an account whose address changed
+since a refused sign-in shows its new address against it.
+
+### Does the security event collection read newest first?
+
+**Decision:** No. Its own order is the moment an event was written, oldest first, as every
+collection's is; a console reading newest first asks for `sort=-time` beside an upper bound on
+`time` it fixes when the list loads.
+
+**Options considered:**
+
+- **Newest first as the collection's own order.**
+- **Cursor paging**, which a list read from its newest end usually takes.
+- **The standard's order, with the console fixing a bound.**
+
+**Rationale:**
+
+Newest first departs from the collection standard's rule that a new row appends at the tail, which
+is what keeps a walk through the pages from shifting under its reader. The bound gives the console
+the same guarantee without the departure: an event written while the administrator turns pages falls
+outside it, and a refresh moves it. Cursor paging is a grammar the standard does not have, and the
+console draws page numbers and a total.
+
+### Is the security event collection read in memory, as the others are?
+
+**Decision:** No. The database answers its criteria, its free text and its order, over columns
+`audit_events` copies out of each event, in a statement reading the page and another counting the
+total; only the events of the page are read whole.
+
+**Options considered:**
+
+- **In memory, as every other admin collection is.**
+- **The time bound in the database, the rest in memory.**
+- **Every criterion in the database, over columns copied out of the event.**
+
+**Rationale:**
+
+The other collections are read in memory because their rows stay in the thousands. The record does
+not: it is written on every refused guess, and nothing limits how many a run against one account
+makes, for as long as `audit.retention` keeps them. Reading it whole would cost what the record
+holds rather than what the page shows, and narrowing only the time leaves "every event kept", which
+the console offers, reading all of it. The JSON column is the one copy of each event, but querying
+it would be spelled once per dialect, so the columns a criterion reaches are copied out of it as it
+is written.
+
 ---
 
 ## Code layout

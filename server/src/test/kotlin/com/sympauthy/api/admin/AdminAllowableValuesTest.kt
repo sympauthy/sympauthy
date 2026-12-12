@@ -1,5 +1,6 @@
 package com.sympauthy.api.admin
 
+import com.sympauthy.api.admin.audit.AdminAuditEventResource
 import com.sympauthy.api.admin.claim.AdminClaimResource
 import com.sympauthy.api.admin.client.AdminClientResource
 import com.sympauthy.api.admin.flow.AdminInteractiveFlowSessionAllowableValuesTest
@@ -17,6 +18,9 @@ import com.sympauthy.api.admin.user.AdminUserMfaMethodResource
 import com.sympauthy.api.admin.user.AdminUserResource
 import com.sympauthy.api.allowableValuesOf
 import com.sympauthy.api.assertEveryStandardClaimGroupDescribed
+import com.sympauthy.business.audit.AuditActivity
+import com.sympauthy.business.audit.AuditFailure
+import com.sympauthy.business.audit.AuditStatus
 import com.sympauthy.business.claim.ClaimDataType
 import com.sympauthy.business.claim.ClaimKind
 import com.sympauthy.business.claim.ClaimOrigin
@@ -132,6 +136,16 @@ class AdminAllowableValuesTest {
     @Test
     fun `Every behaviour on a failed webhook call is published on the client`() {
         assertPublished(AuthorizationWebhookOnFailure.entries, AdminClientResource::class, "onFailure")
+    }
+
+    @Test
+    fun `Every activity, outcome and failure detail is published on the security event`() {
+        assertPublished(AuditActivity.entries, AdminAuditEventResource::class, "type")
+        assertPublished(AuditStatus.entries, AdminAuditEventResource::class, "status")
+        assertEquals(
+            AuditFailure.entries.mapNotNull(AuditFailure::statusDetail).toSet(),
+            allowableValuesOf(AdminAuditEventResource::class, "reason").toSet()
+        )
     }
 
     @Test
