@@ -26,9 +26,17 @@ class AuthorizationFlowsConfigFactory(
 
         val ctx = ConfigParsingContext()
         val parsed = flowsParser.parse(ctx, propertiesList)
-        val totpMfaEnabled = (uncheckedMfaConfig as? EnabledMfaConfig)?.totp == true
-        val flows = flowsValidator.validate(ctx, parsed, rootUri, totpMfaEnabled)
+        val mfaConfig = uncheckedMfaConfig as? EnabledMfaConfig
+        val flows = flowsValidator.validate(
+            ctx = ctx,
+            parsed = parsed,
+            rootUri = rootUri,
+            totpMfaEnabled = mfaConfig?.totp == true,
+            passkeyRpId = mfaConfig?.passkey?.rpId
+        )
+        val bundledFlow = flowsValidator.bundledFlow(rootUri)
+        mfaConfig?.passkey?.rpId?.let { flowsValidator.validatePasskeyDomain(ctx, bundledFlow, it) }
         return if (ctx.hasErrors) DisabledAuthorizationFlowsConfig(ctx.errors)
-        else EnabledAuthorizationFlowsConfig(flowsValidator.bundledFlow(rootUri), flows)
+        else EnabledAuthorizationFlowsConfig(bundledFlow, flows)
     }
 }

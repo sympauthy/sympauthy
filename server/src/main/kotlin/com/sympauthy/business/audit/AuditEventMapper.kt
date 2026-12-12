@@ -33,8 +33,8 @@ class AuditEventMapper(
         val activity = event.activity
         val ocsfClass = activity.ocsfClass
         val isAuthentication = ocsfClass == OcsfClass.AUTHENTICATION
-        val isMfaFactorChange = activity == AuditActivity.ENABLE_MFA_FACTORS ||
-            activity == AuditActivity.DISABLE_MFA_FACTORS
+        val carriesAuthFactor = activity == AuditActivity.ENABLE_MFA_FACTORS ||
+            activity == AuditActivity.DISABLE_MFA_FACTORS || activity == AuditActivity.LOGON
         return OcsfEvent(
             metadata = OcsfMetadata(
                 uid = event.id.toString(),
@@ -69,7 +69,7 @@ class AuditEventMapper(
             privileges = event.privileges?.takeIf {
                 activity == AuditActivity.ASSIGN_PRIVILEGES || activity == AuditActivity.REMOVE_PRIVILEGES
             },
-            authFactors = if (isMfaFactorChange) listOf(TOTP_FACTOR) else null,
+            authFactors = event.authFactor?.takeIf { carriesAuthFactor }?.let { listOf(toOcsfAuthFactor(it)) },
             entity = event.invitationId?.takeIf { ocsfClass == OcsfClass.ENTITY_MANAGEMENT }?.let {
                 OcsfManagedEntity(uid = it.toString(), typeId = OTHER_ID, type = INVITATION)
             },
@@ -87,6 +87,12 @@ class AuditEventMapper(
         typeId = user.type.typeId,
         type = user.type.typeName,
         hasMfa = user.hasMfa
+    )
+
+    private fun toOcsfAuthFactor(factor: AuditAuthFactor): OcsfAuthFactor = OcsfAuthFactor(
+        factorTypeId = factor.factorTypeId,
+        factorType = factor.factorType,
+        isTotp = factor.isTotp
     )
 
     private fun toOcsfActor(actor: AuditActor): OcsfActor = OcsfActor(
@@ -131,10 +137,5 @@ class AuditEventMapper(
         private const val IMPERSONATE = "Impersonate"
         private const val OTHER_ID = 99
         private const val INVITATION = "invitation"
-
-        /**
-         * The one kind of second factor the server offers, a TOTP, which OCSF counts as an OTP.
-         */
-        private val TOTP_FACTOR = OcsfAuthFactor(factorTypeId = 7, factorType = "OTP", isTotp = true)
     }
 }

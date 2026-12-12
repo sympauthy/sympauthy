@@ -34,7 +34,8 @@ data class MfaFlowResource(
     val backUrl: String? = null,
     @get:Schema(
         description = "URL that skips the MFA enrollment and continues the flow. Absent unless the step is an " +
-            "optional enrollment: `mfa.required` is `false`, and no client or administrator asked for it."
+            "optional enrollment — `mfa.required` is `false`, and no client or administrator asked for it — or the " +
+            "end-user already enrolled an MFA method in this interactive flow session and is offered another."
     )
     @get:JsonProperty("skip_redirect_url")
     val skipRedirectUrl: String? = null
@@ -47,7 +48,7 @@ data class MfaFlowResource(
 data class MfaMethodResource(
     @get:Schema(
         description = "Type of the MFA method.",
-        allowableValues = ["totp"]
+        allowableValues = ["totp", "passkey"]
     )
     val method: String,
     @get:Schema(

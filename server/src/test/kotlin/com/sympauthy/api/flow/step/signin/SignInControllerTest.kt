@@ -4,6 +4,7 @@ import com.sympauthy.api.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.api.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.flow.CollectableClaimResourceMapper
 import com.sympauthy.api.flow.InteractiveFlowRoute
+import com.sympauthy.api.flow.PasskeyResourceMapper
 import com.sympauthy.api.flow.ProviderResourceMapper
 import com.sympauthy.business.claim.ClaimManager
 import com.sympauthy.business.flow.InteractiveFlow
@@ -12,6 +13,7 @@ import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.InteractiveFlowStepPage
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.SIGN_IN_ANY_ACCOUNT
+import com.sympauthy.business.flow.passkey.PasskeyRequestOptions
 import com.sympauthy.business.flow.step.linkprovider.InteractiveFlowSessionStepLinkProvider
 import com.sympauthy.business.flow.step.linkprovider.LinkProviderInteractiveFlowStepManager
 import com.sympauthy.business.flow.step.passwordreset.PasswordResetInteractiveFlowStepManager
@@ -88,7 +90,7 @@ class SignInControllerTest {
         SignInController(
             claimManager, signInManager, passwordResetManager, passwordManager, providerManager,
             providerClaimsManager, authorizationManager, linkProviderManager, userManager,
-            pageUriMapper, collectableClaimResourceMapper, providerResourceMapper,
+            pageUriMapper, collectableClaimResourceMapper, providerResourceMapper, PasskeyResourceMapper(),
             interactiveAuthFlowSessionControllerUtil
         )
     }
@@ -212,6 +214,30 @@ class SignInControllerTest {
         }
 
     @Test
+    fun `getSignInConfiguration - Proves an account a gate names with its passkey alone`() = runTest {
+        val userId = UUID.randomUUID()
+        val user = mockk<User> { every { id } returns userId }
+        coEvery { userManager.findById(userId) } returns user
+        every { signInManager.signInEnabled } returns true
+        coEvery { passwordManager.hasPassword(user) } returns false
+        coEvery { providerManager.listEnabledProviders() } returns emptyList()
+        coEvery { providerClaimsManager.findByUserId(userId) } returns emptyList()
+        every { session.steps } returns listOf(InteractiveFlowStep.REAUTHENTICATION)
+        val options = PasskeyRequestOptions(
+            challenge = byteArrayOf(1, 2, 3),
+            rpId = "example.com",
+            allowedCredentialIds = listOf(byteArrayOf(4, 5))
+        )
+
+        val result = getSignInConfiguration(reauthenticating(userId), options)
+
+        assertNull(result.password)
+        assertNull(result.providers)
+        assertEquals("AQID", result.passkey?.challenge)
+        assertEquals(listOf("BAU"), result.passkey?.allowCredentials?.map { it.id })
+    }
+
+    @Test
     fun `getSignInConfiguration - Names no provider once the link ahead has resolved`() = runTest {
         val userId = UUID.randomUUID()
         val user = mockk<User> { every { id } returns userId }
@@ -234,7 +260,11 @@ class SignInControllerTest {
      * Run the step's `GET` on [session] standing where [current] says, the route being served there, and answer the
      * configuration it is served.
      */
-    private suspend fun getSignInConfiguration(current: InteractiveFlowCurrentStep): SignInFlowResource {
+    private suspend fun getSignInConfiguration(
+        current: InteractiveFlowCurrentStep,
+        passkeyOptions: PasskeyRequestOptions? = null
+    ): SignInFlowResource {
+        coEvery { signInManager.getPasskeyRequestOptionsOrNull(session, current, any()) } returns passkeyOptions
         coEvery { pageUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
         coEvery {
             interactiveAuthFlowSessionControllerUtil.getBackUrlOrNull(session, current, "encoded-state", any())

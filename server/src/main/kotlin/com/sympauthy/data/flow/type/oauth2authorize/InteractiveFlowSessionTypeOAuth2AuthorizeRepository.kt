@@ -11,8 +11,8 @@ interface InteractiveFlowSessionTypeOAuth2AuthorizeRepository :
     suspend fun findBySessionId(sessionId: UUID): InteractiveFlowSessionTypeOAuth2AuthorizeEntity?
 
     /**
-     * Write the moment a credential of the session's account was proven, and the password it was where it
-     * was one, and answer how many rows that moved — zero where the session has no OAuth2 record.
+     * Write the moment a credential of the session's account was proven, and the password or the passkey it was
+     * where it was one, and answer how many rows that moved — zero where the session has no OAuth2 record.
      *
      * It answers a count where its two scope-writing neighbours answer nothing, because nothing reads
      * the record back after it: a lost write there surfaces on the next `fetchOAuth2`, and a lost write
@@ -21,7 +21,8 @@ interface InteractiveFlowSessionTypeOAuth2AuthorizeRepository :
     suspend fun updateAuthenticationDate(
         @Id sessionId: UUID,
         authenticationDate: LocalDateTime,
-        passwordId: UUID?
+        passwordId: UUID?,
+        passkeyId: UUID?
     ): Int
 
     /**

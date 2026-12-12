@@ -1,5 +1,6 @@
 package com.sympauthy.business.flow.step.reauthentication
 
+import com.sympauthy.business.audit.AuditAuthFactor
 import com.sympauthy.business.audit.AuditAuthProtocol
 import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.flow.DebugInformation
@@ -32,7 +33,8 @@ import jakarta.inject.Singleton
  *
  * When the account is MFA-enrolled, a fresh [InteractiveFlowStep.MFA_CHALLENGE] is inserted as a follow-up
  * (like [com.sympauthy.business.flow.step.signin.SignInInteractiveFlowStepHandler] does) so
- * re-authentication is at least as strong as the account's own login.
+ * re-authentication is at least as strong as the account's own login — unless a passkey proved the account, which
+ * passes the second factor too.
  */
 @Singleton
 class ReauthenticationInteractiveFlowStepHandler(
@@ -116,8 +118,8 @@ class ReauthenticationInteractiveFlowStepHandler(
      */
     override suspend fun prepareTerminalEffect(session: OnGoingInteractiveFlowSession): PreparedTerminalEffect {
         val userId = session.userId ?: return PreparedTerminalEffect.None
-        val provenDate = reauthenticationManager.fetchReauthenticationOrNull(session)?.primaryCredentialProvenDate
-            ?: return PreparedTerminalEffect.None
+        val reauthentication = reauthenticationManager.fetchReauthenticationOrNull(session)
+        val provenDate = reauthentication?.primaryCredentialProvenDate ?: return PreparedTerminalEffect.None
         return PreparedTerminalEffect.Apply {
             userManager.markAuthenticated(userId, provenDate)
             if (session.flowType != InteractiveFlowType.OAUTH2_AUTHORIZE) {
@@ -127,7 +129,10 @@ class ReauthenticationInteractiveFlowStepHandler(
                     clientId = session.initiatingClientId,
                     grant = null,
                     authProtocol = AuditAuthProtocol.UNKNOWN,
-                    isMfa = session.mfaPassed
+                    isMfa = session.mfaPassed,
+                    authFactor = AuditAuthFactor.WEBAUTHN.takeIf {
+                        reauthentication.passkeyId != null || InteractiveFlowStep.PASSKEY_CHALLENGE in session.steps
+                    }
                 )
             }
         }

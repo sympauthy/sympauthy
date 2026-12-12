@@ -62,6 +62,17 @@ about is whichever is more permissive.
 
 The primitives underneath: hashing, key generation, the algorithms the configuration allows.
 
+### [webauthn4j](https://webauthn4j.github.io/webauthn4j/en/)
+
+Every WebAuthn ceremony a [passkey](passkeys.md) goes through: reading what a browser answers,
+checking the domain, the origin, the challenge and the flags it carries, and verifying the signature
+with the key the passkey was registered with. A ceremony is a binary format, a COSE key and three
+signature algorithms, and getting any of them wrong is a credential accepted that should not be, so
+it is the verification Spring Security and Keycloak already rely on rather than one written here. It
+reads its model through Jackson 3, the version the framework runs on, and that model is declared to
+[the native image](../standards/native-image-standard.md) under the server's own metadata, since
+the library ships none.
+
 ## Configuration and content
 
 ### [EvalEx](https://github.com/ezylang/EvalEx)

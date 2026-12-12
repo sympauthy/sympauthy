@@ -70,11 +70,13 @@ interface InteractiveFlowStepHandler {
     suspend fun prepareUndo(session: OnGoingInteractiveFlowSession): PreparedUndo
 
     /**
-     * What going back from this step's own page withdraws on the ongoing [session], where the step is a gate the
-     * end-user's own action put in front of the others, or null where it is not. A back from a step that withdraws
-     * nothing goes back over the steps before it instead, as [prepareUndo] answers them. The default is null.
+     * What going back from this step's own page withdraws on the ongoing [session]: [PreparedUndo.Apply] where the
+     * step is a gate the end-user's own action put in front of the others, [PreparedUndo.Stop] where the end-user
+     * stands on it again having changed the account on a step after it, which no back crosses, or null where neither
+     * holds. A back from a step that answers null goes back over the steps before it instead, as [prepareUndo] answers
+     * them. The default is null.
      */
-    suspend fun prepareWithdrawal(session: OnGoingInteractiveFlowSession): PreparedUndo.Apply? = null
+    suspend fun prepareWithdrawal(session: OnGoingInteractiveFlowSession): PreparedUndo? = null
 
     /**
      * The steps whose page this step's page is served beside: while one of them drives the session, this step's page

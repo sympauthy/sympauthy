@@ -3,6 +3,7 @@ package com.sympauthy.business.audit
 import com.sympauthy.business.claim.CollectedClaim
 import com.sympauthy.business.claim.CollectedClaimManager
 import com.sympauthy.business.mfa.MfaMethodType
+import com.sympauthy.business.mfa.PasskeyManager
 import com.sympauthy.business.mfa.TotpManager
 import com.sympauthy.config.auth.EnabledAuthConfig
 import io.mockk.coEvery
@@ -25,9 +26,12 @@ class AuditUserResolverTest {
 
     private val totpManager = mockk<TotpManager>()
 
+    private val passkeyManager = mockk<PasskeyManager>()
+
     private val resolver = AuditUserResolver(
         collectedClaimManagerProvider = Provider { collectedClaimManager },
         totpManagerProvider = Provider { totpManager },
+        passkeyManagerProvider = Provider { passkeyManager },
         clientManager = mockk(),
         uncheckedAuthConfig = mockk<EnabledAuthConfig> {
             every { identifierClaims } returns listOf("preferred_username", "email")
@@ -58,8 +62,18 @@ class AuditUserResolverTest {
         }
 
     @Test
+    fun `resolveUser - Say an account holding a passkey alone has a second factor`() = runTest {
+        coEvery { collectedClaimManager.findIdentifierByUserId(userId) } returns emptyList()
+        coEvery { totpManager.findEnrolledMethodTypes(userId) } returns emptyList()
+        coEvery { passkeyManager.isEnrolled(userId) } returns true
+
+        assertEquals(true, resolver.resolveUser(userId, AuditUserType.USER).hasMfa)
+    }
+
+    @Test
     fun `resolveUser - Name the account by the identifier as typed, keeping nothing`() = runTest {
         coEvery { totpManager.findEnrolledMethodTypes(userId) } returns emptyList()
+        coEvery { passkeyManager.isEnrolled(userId) } returns false
         val resolved: ResolvedUsers = mutableMapOf()
 
         val user = resolver.resolveUser(userId, AuditUserType.USER, typedIdentifier = "Ada", resolved = resolved)
@@ -74,6 +88,7 @@ class AuditUserResolverTest {
         coEvery { collectedClaimManager.findIdentifierByUserId(userId) } returns
             listOf(identifier(userId, "email", "ada@example.com"))
         coEvery { totpManager.findEnrolledMethodTypes(userId) } returns emptyList()
+        coEvery { passkeyManager.isEnrolled(userId) } returns false
         val resolved: ResolvedUsers = mutableMapOf()
 
         val asUser = resolver.resolveUser(userId, AuditUserType.USER, resolved = resolved)
@@ -95,6 +110,7 @@ class AuditUserResolverTest {
             identifier(userId, "preferred_username", "ada")
         )
         coEvery { totpManager.findEnrolledUserIds(listOf(userId, otherId)) } returns setOf(otherId)
+        coEvery { passkeyManager.findEnrolledUserIds(listOf(userId, otherId)) } returns emptySet()
 
         resolver.resolveUsers(listOf(userId, otherId, knownId, userId), resolved)
 

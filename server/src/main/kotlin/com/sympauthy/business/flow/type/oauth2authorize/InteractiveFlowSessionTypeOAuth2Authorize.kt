@@ -109,6 +109,12 @@ data class InteractiveFlowSessionTypeOAuth2Authorize(
     val passwordId: UUID? = null,
 
     /**
+     * Identifier of the passkey proven at [authenticationDate], which the grant this authorization opens records so
+     * that removing the passkey revokes it. Null where the credential proven was not a passkey.
+     */
+    val passkeyId: UUID? = null,
+
+    /**
      * Consentable scopes that the user consented to during the authorization process.
      */
     val consentedScopes: List<String>? = null,

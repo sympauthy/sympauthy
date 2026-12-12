@@ -7,8 +7,8 @@ import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.InteractiveFlowStepPage
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.PreparedUndo
+import com.sympauthy.business.flow.mfa.CHALLENGE_STEPS
 import com.sympauthy.business.mfa.MfaMethodType
-import com.sympauthy.business.mfa.TotpManager
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -31,9 +31,6 @@ class MfaChallengeInteractiveFlowStepHandlerTest {
 
     @MockK
     lateinit var challengeManager: MfaChallengeInteractiveFlowStepManager
-
-    @MockK
-    lateinit var totpManager: TotpManager
 
     @MockK
     lateinit var sessionManager: InteractiveFlowSessionManager
@@ -64,7 +61,7 @@ class MfaChallengeInteractiveFlowStepHandlerTest {
         val backToSelection = mockk<OnGoingInteractiveFlowSession>()
         coEvery { challengeManager.isChoiceOffered(userId) } returns true
         coEvery {
-            sessionManager.removeSteps(answered, listOf(InteractiveFlowStep.TOTP_CHALLENGE))
+            sessionManager.removeSteps(answered, CHALLENGE_STEPS)
         } returns backToSelection
 
         val undo = handler.prepareUndo(answered) as PreparedUndo.Apply
@@ -139,10 +136,20 @@ class MfaChallengeInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `followUpSteps - Follows up with the TOTP challenge while MFA is not passed`() = runTest {
-        val session = mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns false }
+    fun `followUpSteps - Follows up with the one method the account holds while MFA is not passed`() = runTest {
+        val session = session()
+        coEvery { challengeManager.getChallengeableMethodTypes(userId) } returns listOf(MfaMethodType.PASSKEY)
 
-        assertEquals(listOf(InteractiveFlowStep.TOTP_CHALLENGE), handler.followUpSteps(session))
+        assertEquals(listOf(InteractiveFlowStep.PASSKEY_CHALLENGE), handler.followUpSteps(session))
+    }
+
+    @Test
+    fun `followUpSteps - Follows up with nothing where the account holds several methods`() = runTest {
+        val session = session()
+        coEvery { challengeManager.getChallengeableMethodTypes(userId) } returns
+            listOf(MfaMethodType.TOTP, MfaMethodType.PASSKEY)
+
+        assertEquals(emptyList<InteractiveFlowStep>(), handler.followUpSteps(session))
     }
 
     @Test
@@ -159,7 +166,7 @@ class MfaChallengeInteractiveFlowStepHandlerTest {
             every { this@mockk.userId } returns this@MfaChallengeInteractiveFlowStepHandlerTest.userId
             every { this@mockk.mfaPassedDate } returns mfaPassedDate
         }
-        coEvery { totpManager.findEnrolledMethodTypes(userId) } returns listOf(MfaMethodType.TOTP)
+        coEvery { challengeManager.getChallengeableMethodTypes(userId) } returns listOf(MfaMethodType.TOTP)
 
         assertEquals(
             listOf(
@@ -177,7 +184,7 @@ class MfaChallengeInteractiveFlowStepHandlerTest {
                 every { this@mockk.userId } returns this@MfaChallengeInteractiveFlowStepHandlerTest.userId
                 every { mfaPassedDate } returns null
             }
-            coEvery { totpManager.findEnrolledMethodTypes(userId) } returns emptyList()
+            coEvery { challengeManager.getChallengeableMethodTypes(userId) } returns emptyList()
 
             val information = handler.debugInformation(session)
 

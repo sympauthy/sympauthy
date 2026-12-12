@@ -12,6 +12,7 @@ import com.sympauthy.business.client.Client
 import com.sympauthy.business.client.ClientManager
 import com.sympauthy.business.client.ClientRedirectUriManager
 import com.sympauthy.business.collection.MfaEnrollmentCollectionManager
+import com.sympauthy.business.collection.MfaEnrollmentCollectionManager.EnrolledMfaMethod
 import com.sympauthy.business.collection.Page
 import com.sympauthy.business.collection.PageParams
 import com.sympauthy.business.exception.BusinessException
@@ -22,6 +23,9 @@ import com.sympauthy.business.flow.InteractiveFlowStepPage
 import com.sympauthy.business.flow.InteractiveFlowStepResult
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.type.mfaenrollment.MfaEnrollmentInteractiveFlowTypeManager
+import com.sympauthy.business.mfa.MfaMethodType
+import com.sympauthy.business.mfa.Passkey
+import com.sympauthy.business.mfa.PasskeyManager
 import com.sympauthy.business.mfa.TotpEnrollment
 import com.sympauthy.business.mfa.TotpManager
 import com.sympauthy.business.securitycontext.edge.observedRequestOf
@@ -59,6 +63,9 @@ class AdminUserMfaControllerTest {
     lateinit var totpManager: TotpManager
 
     @MockK
+    lateinit var passkeyManager: PasskeyManager
+
+    @MockK
     lateinit var mfaMapper: AdminUserMfaMethodResourceMapper
 
     @MockK
@@ -89,10 +96,11 @@ class AdminUserMfaControllerTest {
     lateinit var interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil
 
     private fun controller(
-        mfaConfig: MfaConfig = EnabledMfaConfig(totp = true, required = false)
+        mfaConfig: MfaConfig = EnabledMfaConfig(totp = true, passkey = null, required = false)
     ) = AdminUserMfaController(
         userManager = userManager,
         totpManager = totpManager,
+        passkeyManager = passkeyManager,
         mfaEnrollmentCollectionManager = mfaEnrollmentCollectionManager,
         mfaMapper = mfaMapper,
         capabilitiesMapper = capabilitiesMapper,
@@ -120,6 +128,22 @@ class AdminUserMfaControllerTest {
         }
     }
 
+    private fun mockMethod(): EnrolledMfaMethod = EnrolledMfaMethod(
+        id = mfaId,
+        type = MfaMethodType.TOTP,
+        creationDate = confirmedDate,
+        confirmedDate = confirmedDate
+    )
+
+    private fun mockPasskey(passkeyUserId: UUID = userId): Passkey = Passkey(
+        id = mfaId,
+        userId = passkeyUserId,
+        credentialId = ByteArray(16),
+        attestedCredentialData = ByteArray(64),
+        attachment = null,
+        creationDate = confirmedDate
+    )
+
     private fun mockEnrollment(
         id: UUID = mfaId,
         enrollmentUserId: UUID = userId,
@@ -140,7 +164,7 @@ class AdminUserMfaControllerTest {
 
     @Test
     fun `listMfaMethods - Map every enrollment the page holds, and publish the page it came in`() = runTest {
-        val enrollment = mockEnrollment()
+        val enrollment = mockMethod()
         val resource = mockResource()
         coEvery { mfaEnrollmentCollectionManager.capabilities() } returns noCapabilities()
         coEvery { userManager.findByIdOrNull(userId) } returns user
@@ -210,12 +234,40 @@ class AdminUserMfaControllerTest {
     fun `revokeMfaMethod - Returns 404 when MFA method not found`() = runTest {
         coEvery { userManager.findByIdOrNull(userId) } returns user
         coEvery { totpManager.findConfirmedEnrollmentOrNull(mfaId) } returns null
+        coEvery { passkeyManager.findByIdOrNull(mfaId) } returns null
 
         val exception = assertThrows<LocalizedHttpException> {
             controller().revokeMfaMethod(userId, mfaId, mockk<UserAuthentication>())
         }
 
         assertEquals(HttpStatus.NOT_FOUND, exception.status)
+    }
+
+    @Test
+    fun `revokeMfaMethod - Deletes the passkey the identifier names where it names no TOTP enrollment`() = runTest {
+        val passkey = mockPasskey()
+        coEvery { userManager.findByIdOrNull(userId) } returns user
+        coEvery { totpManager.findConfirmedEnrollmentOrNull(mfaId) } returns null
+        coEvery { passkeyManager.findByIdOrNull(mfaId) } returns passkey
+        coEvery { passkeyManager.deletePasskey(passkey, AuditCause.Administrator(adminId)) } returns Unit
+
+        controller().revokeMfaMethod(userId, mfaId, authenticationOf(adminId))
+
+        coVerify { passkeyManager.deletePasskey(passkey, AuditCause.Administrator(adminId)) }
+    }
+
+    @Test
+    fun `revokeMfaMethod - Returns 404 when the passkey belongs to different user`() = runTest {
+        coEvery { userManager.findByIdOrNull(userId) } returns user
+        coEvery { totpManager.findConfirmedEnrollmentOrNull(mfaId) } returns null
+        coEvery { passkeyManager.findByIdOrNull(mfaId) } returns mockPasskey(passkeyUserId = UUID.randomUUID())
+
+        val exception = assertThrows<LocalizedHttpException> {
+            controller().revokeMfaMethod(userId, mfaId, mockk<UserAuthentication>())
+        }
+
+        assertEquals(HttpStatus.NOT_FOUND, exception.status)
+        coVerify(exactly = 0) { passkeyManager.deletePasskey(any(), any()) }
     }
 
     @Test

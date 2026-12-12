@@ -83,6 +83,8 @@ dependencies {
     implementation("io.micronaut.security:micronaut-security-oauth2")
     implementation("io.micronaut.security:micronaut-security-jwt")
     implementation(libs.bouncycastle.bcprov)
+    // WebAuthn: verifying the passkeys a person registers and signs in with. See docs/design/technology.md.
+    implementation(libs.webauthn4j.core)
 
     // Reactive programming
     implementation("io.micronaut.rxjava3:micronaut-rxjava3")
@@ -157,6 +159,8 @@ dependencies {
     testImplementation(libs.mockk)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.mock.webserver)
+    // An authenticator and a browser emulated in memory, which register and sign with real keys.
+    testImplementation(libs.webauthn4j.test)
     testImplementation(kotlin("test"))
     // The PostgreSQL a repository test runs against is a container, so the default `test` task requires
     // Docker. See docs/standards/testing-standard.md.

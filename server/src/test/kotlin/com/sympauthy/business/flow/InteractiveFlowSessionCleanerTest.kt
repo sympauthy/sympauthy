@@ -1,11 +1,13 @@
 package com.sympauthy.business.flow
 
 import com.sympauthy.data.flow.InteractiveFlowSessionEntity
+import com.sympauthy.data.flow.InteractiveFlowSessionPasskeyChallengeRepository
 import com.sympauthy.data.flow.InteractiveFlowSessionRepository
 import com.sympauthy.data.flow.InteractiveFlowSessionSecurityContextRepository
 import com.sympauthy.data.flow.provider.InteractiveFlowSessionProviderRepository
 import com.sympauthy.data.flow.step.confirm.InteractiveFlowSessionStepConfirmRepository
 import com.sympauthy.data.flow.step.linkprovider.InteractiveFlowSessionStepLinkProviderRepository
+import com.sympauthy.data.flow.step.mfaenrollment.InteractiveFlowSessionStepMfaEnrollmentRepository
 import com.sympauthy.data.flow.step.passwordreset.InteractiveFlowSessionStepPasswordResetRepository
 import com.sympauthy.data.flow.step.reauthentication.InteractiveFlowSessionStepReauthenticationRepository
 import com.sympauthy.data.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2AuthorizeRepository
@@ -60,6 +62,12 @@ class InteractiveFlowSessionCleanerTest {
 
     @MockK
     lateinit var totpEnrollmentRepository: TotpEnrollmentRepository
+
+    @MockK
+    lateinit var mfaEnrollmentRepository: InteractiveFlowSessionStepMfaEnrollmentRepository
+
+    @MockK
+    lateinit var passkeyChallengeRepository: InteractiveFlowSessionPasskeyChallengeRepository
 
     @SpyK
     var flowMetrics = FlowMetrics(OpenTelemetry.noop())
@@ -142,6 +150,8 @@ class InteractiveFlowSessionCleanerTest {
         { reauthenticationRepository.deleteBySessionIdIn(listOf(expiredSessionId)) },
         { passwordResetRepository.deleteBySessionIdIn(listOf(expiredSessionId)) },
         { linkProviderRepository.deleteBySessionIdIn(listOf(expiredSessionId)) },
+        { mfaEnrollmentRepository.deleteBySessionIdIn(listOf(expiredSessionId)) },
+        { passkeyChallengeRepository.deleteBySessionIdIn(listOf(expiredSessionId)) },
         { securityContextRepository.deleteBySessionIdIn(listOf(expiredSessionId)) },
         { totpEnrollmentRepository.deleteByEnrollingSessionIdIn(listOf(expiredSessionId)) },
     )
@@ -167,6 +177,8 @@ class InteractiveFlowSessionCleanerTest {
         coEvery { reauthenticationRepository.deleteBySessionIdIn(idList) } returns 0
         coEvery { passwordResetRepository.deleteBySessionIdIn(idList) } returns 0
         coEvery { linkProviderRepository.deleteBySessionIdIn(idList) } returns 0
+        coEvery { mfaEnrollmentRepository.deleteBySessionIdIn(idList) } returns 0
+        coEvery { passkeyChallengeRepository.deleteBySessionIdIn(idList) } returns 0
         coEvery { securityContextRepository.deleteBySessionIdIn(idList) } returns 0
         coEvery { totpEnrollmentRepository.deleteByEnrollingSessionIdIn(idList) } returns 0
         coEvery { sessionRepository.deleteByIds(idList) } returns ids.size

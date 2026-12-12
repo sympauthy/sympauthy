@@ -23,10 +23,10 @@ data class AdminInteractiveFlowSessionDebugInformationResource(
                 "- `sign_in`, `sign_up`: none.\n" +
                 "- `claims`: `missing_claims`.\n" +
                 "- `claims_validation`: `validation_media`.\n" +
-                "- `mfa_enrollment`: `enrolled_methods`, `mfa_passed_at`.\n" +
-                "- `totp_enrollment`: `mfa_passed_at`.\n" +
+                "- `mfa_enrollment`: `enrolled_methods`, `mfa_passed_at`, `second_choice_skipped_at`.\n" +
+                "- `totp_enrollment`, `passkey_enrollment`: `mfa_passed_at`.\n" +
                 "- `mfa_challenge`: `mfa_passed_at`, `challengeable_methods`.\n" +
-                "- `totp_challenge`: `mfa_passed_at`.\n" +
+                "- `totp_challenge`, `passkey_challenge`: `mfa_passed_at`.\n" +
                 "- `reauthentication`: `user_id`, `primary_credential_proven_at`.\n" +
                 "- `link_provider`: `target_provider_id`, `target_subject`, `authorizing_provider_id`.\n" +
                 "- `password_reset`: `code_sent_to_user_id`, `requested_at`.\n" +

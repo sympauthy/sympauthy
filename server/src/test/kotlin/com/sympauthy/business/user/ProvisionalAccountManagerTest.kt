@@ -1,5 +1,6 @@
 package com.sympauthy.business.user
 
+import com.sympauthy.business.audit.AuditAuthFactor
 import com.sympauthy.business.audit.AuditCause
 import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.audit.AuditUserChanges
@@ -9,10 +10,15 @@ import com.sympauthy.business.claim.ClaimValueMapper
 import com.sympauthy.business.claim.EnabledClaim
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
+import com.sympauthy.business.mfa.PasskeyAttachment
+import com.sympauthy.business.mfa.PasskeyMapper
 import com.sympauthy.business.provider.ProviderUserInfoMapper
+import com.sympauthy.business.sharedsignals.CredentialType
 import com.sympauthy.data.claim.CollectedClaimEntity
 import com.sympauthy.data.claim.CollectedClaimRepository
 import com.sympauthy.data.lock.ObjectLockRepository
+import com.sympauthy.data.mfa.PasskeyEntity
+import com.sympauthy.data.mfa.PasskeyRepository
 import com.sympauthy.data.mfa.TotpEnrollmentRepository
 import com.sympauthy.data.password.PasswordRepository
 import com.sympauthy.data.provider.ProviderUserInfoEntity
@@ -68,6 +74,9 @@ class ProvisionalAccountManagerTest {
     lateinit var totpEnrollmentRepository: TotpEnrollmentRepository
 
     @MockK
+    lateinit var passkeyRepository: PasskeyRepository
+
+    @MockK
     lateinit var validationCodeRepository: ValidationCodeRepository
 
     /**
@@ -111,6 +120,8 @@ class ProvisionalAccountManagerTest {
             providerUserInfoRepository = providerUserInfoRepository,
             validationCodeRepository = validationCodeRepository,
             totpEnrollmentRepository = totpEnrollmentRepository,
+            passkeyRepository = passkeyRepository,
+            passkeyMapper = PasskeyMapper(),
             providerUserInfoMapper = ProviderUserInfoMapper(),
             auditManager = auditManager,
             jobMetrics = JobMetrics(OpenTelemetry.noop())
@@ -126,6 +137,7 @@ class ProvisionalAccountManagerTest {
         coEvery { collectedClaimRepository.clearSessionId(userId, sessionId) } returns 2
         coEvery { providerUserInfoRepository.clearSessionId(userId, sessionId) } returns 0
         coEvery { totpEnrollmentRepository.clearSessionId(userId, sessionId) } returns 0
+        coEvery { passkeyRepository.clearSessionId(userId, sessionId) } returns 0
         coEvery { userRepository.clearSessionId(userId, sessionId) } returns 1
         nothingGivenAtSignUp()
 
@@ -136,6 +148,7 @@ class ProvisionalAccountManagerTest {
             collectedClaimRepository.clearSessionId(userId, sessionId)
             providerUserInfoRepository.clearSessionId(userId, sessionId)
             totpEnrollmentRepository.clearSessionId(userId, sessionId)
+            passkeyRepository.clearSessionId(userId, sessionId)
             userRepository.clearSessionId(userId, sessionId)
         }
     }
@@ -226,6 +239,7 @@ class ProvisionalAccountManagerTest {
         coEvery { collectedClaimRepository.clearSessionId(userId, sessionId) } returns 1
         coEvery { providerUserInfoRepository.clearSessionId(userId, sessionId) } returns 1
         coEvery { totpEnrollmentRepository.clearSessionId(userId, sessionId) } returns 0
+        coEvery { passkeyRepository.clearSessionId(userId, sessionId) } returns 0
         coEvery { userRepository.clearSessionId(userId, sessionId) } returns 1
         nothingGivenAtSignUp()
 
@@ -249,6 +263,7 @@ class ProvisionalAccountManagerTest {
             coEvery { collectedClaimRepository.clearSessionId(userId, sessionId) } returns 3
             coEvery { providerUserInfoRepository.clearSessionId(userId, sessionId) } returns 1
             coEvery { totpEnrollmentRepository.clearSessionId(userId, sessionId) } returns 1
+            coEvery { passkeyRepository.clearSessionId(userId, sessionId) } returns 0
             coEvery { userRepository.clearSessionId(userId, sessionId) } returns 1
             coEvery { collectedClaimRepository.findByUserId(userId) } returns listOf(
                 claimEntity("email", "ada@discord.example.com"),
@@ -256,6 +271,16 @@ class ProvisionalAccountManagerTest {
                 claimEntity("website", "https://ada.example.com")
             )
             coEvery { totpEnrollmentRepository.findByUserIdAndConfirmedDateIsNotNull(userId) } returns listOf(mockk())
+            coEvery { passkeyRepository.findByUserId(userId) } returns listOf(
+                PasskeyEntity(
+                    userId = userId,
+                    credentialId = ByteArray(16),
+                    attestedCredentialData = ByteArray(64),
+                    authenticatorAttachment = PasskeyAttachment.CROSS_PLATFORM.name,
+                    creationDate = LocalDateTime.now(),
+                    sessionId = sessionId
+                ).apply { id = UUID.randomUUID() }
+            )
 
             manager.promote(session)
 
@@ -271,7 +296,8 @@ class ProvisionalAccountManagerTest {
                     ),
                     AuditCause.Person(userId)
                 )
-                auditManager.recordMfaFactorEnabled(userId)
+                auditManager.recordMfaFactorEnabled(userId, AuditAuthFactor.OTP, CredentialType.APP)
+                auditManager.recordMfaFactorEnabled(userId, AuditAuthFactor.WEBAUTHN, CredentialType.FIDO2_ROAMING)
             }
         }
 
@@ -284,13 +310,14 @@ class ProvisionalAccountManagerTest {
         coEvery { collectedClaimRepository.clearSessionId(userId, sessionId) } returns 0
         coEvery { providerUserInfoRepository.clearSessionId(userId, sessionId) } returns 0
         coEvery { totpEnrollmentRepository.clearSessionId(userId, sessionId) } returns 0
+        coEvery { passkeyRepository.clearSessionId(userId, sessionId) } returns 0
         coEvery { userRepository.clearSessionId(userId, sessionId) } returns 1
         nothingGivenAtSignUp()
 
         manager.promote(session)
 
         coVerify { auditManager.recordUserCreated(userId) }
-        coVerify(exactly = 0) { auditManager.recordMfaFactorEnabled(any()) }
+        coVerify(exactly = 0) { auditManager.recordMfaFactorEnabled(any(), any(), any()) }
     }
 
     @Test
@@ -315,6 +342,7 @@ class ProvisionalAccountManagerTest {
         coEvery { collectedClaimRepository.deleteByUserIdInAndSessionIdIsNotNull(listOf(abandonedId)) } returns 2
         coEvery { providerUserInfoRepository.deleteByUserIdInAndSessionIdIsNotNull(listOf(abandonedId)) } returns 0
         coEvery { totpEnrollmentRepository.deleteByUserIdInAndSessionIdIsNotNull(listOf(abandonedId)) } returns 0
+        coEvery { passkeyRepository.deleteByUserIdInAndSessionIdIsNotNull(listOf(abandonedId)) } returns 0
         coEvery { userRepository.deleteByIdInAndSessionIdIsNotNull(listOf(abandonedId)) } returns 1
 
         assertEquals(1, manager.deleteAbandoned())
@@ -324,6 +352,7 @@ class ProvisionalAccountManagerTest {
             collectedClaimRepository.deleteByUserIdInAndSessionIdIsNotNull(listOf(abandonedId))
             providerUserInfoRepository.deleteByUserIdInAndSessionIdIsNotNull(listOf(abandonedId))
             totpEnrollmentRepository.deleteByUserIdInAndSessionIdIsNotNull(listOf(abandonedId))
+            passkeyRepository.deleteByUserIdInAndSessionIdIsNotNull(listOf(abandonedId))
             userRepository.deleteByIdInAndSessionIdIsNotNull(listOf(abandonedId))
         }
     }
@@ -350,6 +379,7 @@ class ProvisionalAccountManagerTest {
         coEvery { collectedClaimRepository.deleteByUserIdInAndSessionIdIsNotNull(userIds) } returns 2
         coEvery { providerUserInfoRepository.deleteByUserIdInAndSessionIdIsNotNull(userIds) } returns 0
         coEvery { totpEnrollmentRepository.deleteByUserIdInAndSessionIdIsNotNull(userIds) } returns 0
+        coEvery { passkeyRepository.deleteByUserIdInAndSessionIdIsNotNull(userIds) } returns 0
         coEvery { userRepository.deleteByIdInAndSessionIdIsNotNull(userIds) } returns 1
 
         manager.discard(signingUp, userId)
@@ -360,6 +390,7 @@ class ProvisionalAccountManagerTest {
             collectedClaimRepository.deleteByUserIdInAndSessionIdIsNotNull(userIds)
             providerUserInfoRepository.deleteByUserIdInAndSessionIdIsNotNull(userIds)
             totpEnrollmentRepository.deleteByUserIdInAndSessionIdIsNotNull(userIds)
+            passkeyRepository.deleteByUserIdInAndSessionIdIsNotNull(userIds)
             userRepository.deleteByIdInAndSessionIdIsNotNull(userIds)
         }
     }
@@ -392,6 +423,7 @@ class ProvisionalAccountManagerTest {
     private fun nothingGivenAtSignUp() {
         coEvery { collectedClaimRepository.findByUserId(userId) } returns emptyList()
         coEvery { totpEnrollmentRepository.findByUserIdAndConfirmedDateIsNotNull(userId) } returns emptyList()
+        coEvery { passkeyRepository.findByUserId(userId) } returns emptyList()
     }
 
     private fun noIdentifierClaim() {
@@ -417,6 +449,7 @@ class ProvisionalAccountManagerTest {
         coEvery { collectedClaimRepository.clearSessionId(userId, sessionId) } returns 1
         coEvery { providerUserInfoRepository.clearSessionId(userId, sessionId) } returns 0
         coEvery { totpEnrollmentRepository.clearSessionId(userId, sessionId) } returns 0
+        coEvery { passkeyRepository.clearSessionId(userId, sessionId) } returns 0
         coEvery { userRepository.clearSessionId(userId, sessionId) } returns 1
         nothingGivenAtSignUp()
 
@@ -440,6 +473,7 @@ class ProvisionalAccountManagerTest {
         coEvery { collectedClaimRepository.clearSessionId(userId, sessionId) } returns 0
         coEvery { providerUserInfoRepository.clearSessionId(userId, sessionId) } returns 0
         coEvery { totpEnrollmentRepository.clearSessionId(userId, sessionId) } returns 0
+        coEvery { passkeyRepository.clearSessionId(userId, sessionId) } returns 0
         coEvery { userRepository.clearSessionId(userId, sessionId) } returns 1
         nothingGivenAtSignUp()
 

@@ -2,22 +2,27 @@ package com.sympauthy.business.flow.step.mfaenrollment
 
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.flow.InteractiveFlowSessionManager
+import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.InteractiveFlowStepPage
 import com.sympauthy.business.flow.InteractiveFlowType
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.mfa.AvailableMfaMethod
+import com.sympauthy.business.flow.mfa.InteractiveFlowSessionMfaManager
 import com.sympauthy.business.flow.mfa.MfaAutoRedirect
 import com.sympauthy.business.flow.mfa.MfaMethodSelection
 import com.sympauthy.business.mfa.MfaMethodType
-import com.sympauthy.business.mfa.TotpManager
 import com.sympauthy.config.mfa.EnabledMfaConfig
 import com.sympauthy.config.mfa.MfaConfig
+import com.sympauthy.config.mfa.PasskeyConfig
+import com.sympauthy.data.flow.step.mfaenrollment.InteractiveFlowSessionStepMfaEnrollmentEntity
+import com.sympauthy.data.flow.step.mfaenrollment.InteractiveFlowSessionStepMfaEnrollmentRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.impl.annotations.MockK
 import io.mockk.junit5.MockKExtension
 import io.mockk.mockk
+import io.mockk.slot
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -26,6 +31,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
+import java.time.LocalDateTime
 import java.util.*
 
 @ExtendWith(MockKExtension::class)
@@ -35,41 +41,73 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     lateinit var sessionManager: InteractiveFlowSessionManager
 
     @MockK
-    lateinit var totpManager: TotpManager
+    lateinit var mfaManager: InteractiveFlowSessionMfaManager
+
+    @MockK
+    lateinit var enrollmentRepository: InteractiveFlowSessionStepMfaEnrollmentRepository
 
     private val userId = UUID.randomUUID()
+    private val sessionId = UUID.randomUUID()
     private val session = mockk<OnGoingInteractiveFlowSession>()
 
     private fun managerWith(mfaConfig: MfaConfig) = MfaEnrollmentInteractiveFlowStepManager(
         sessionManager = sessionManager,
+        mfaManager = mfaManager,
         uncheckedMfaConfig = mfaConfig,
-        totpManager = totpManager
+        enrollmentRepository = enrollmentRepository
     )
 
-    private val optionalMfa = EnabledMfaConfig(totp = true, required = false)
-    private val requiredMfa = EnabledMfaConfig(totp = true, required = true)
+    private val optionalMfa = EnabledMfaConfig(totp = true, passkey = null, required = false)
+    private val requiredMfa = EnabledMfaConfig(totp = true, passkey = null, required = true)
+    private val requiredBoth = EnabledMfaConfig(
+        totp = true,
+        passkey = PasskeyConfig(rpId = "example.com"),
+        required = true
+    )
+
+    private val totp = AvailableMfaMethod(type = MfaMethodType.TOTP, page = InteractiveFlowStepPage.MfaTotpEnroll)
+    private val passkey = AvailableMfaMethod(
+        type = MfaMethodType.PASSKEY,
+        page = InteractiveFlowStepPage.MfaPasskeyEnroll
+    )
+
+    /** A session standing on the first choice: nothing enrolled, no second factor passed. */
+    private fun onFirstChoice(flowType: InteractiveFlowType = InteractiveFlowType.OAUTH2_AUTHORIZE) {
+        every { session.mfaPassed } returns false
+        every { session.flowType } returns flowType
+    }
+
+    /** A session that enrolled [enrolled] in it, which passed its second factor. */
+    private fun enrolledInSession(enrolled: InteractiveFlowStep, skipped: Boolean = false) {
+        every { session.id } returns sessionId
+        every { session.mfaPassed } returns true
+        every { session.userId } returns userId
+        every { session.flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
+        every { session.steps } returns
+            listOf(InteractiveFlowStep.SIGN_UP, InteractiveFlowStep.MFA_ENROLLMENT, enrolled)
+        coEvery { enrollmentRepository.findBySessionId(sessionId) } returns if (skipped) {
+            InteractiveFlowSessionStepMfaEnrollmentEntity(sessionId, LocalDateTime.now())
+        } else {
+            null
+        }
+    }
 
     @Test
     fun `getEnrollmentRoutingResult - optional and not standalone - offers TOTP enrollment with skip`() = runTest {
         val manager = managerWith(optionalMfa)
-        every { session.flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
+        onFirstChoice()
+        every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP)
 
         val result = manager.getEnrollmentRoutingResult(session)
 
-        assertEquals(
-            MfaMethodSelection(
-                methods = listOf(
-                    AvailableMfaMethod(type = MfaMethodType.TOTP, page = InteractiveFlowStepPage.MfaTotpEnroll)
-                ),
-                skippable = true
-            ),
-            result
-        )
+        assertEquals(MfaMethodSelection(methods = listOf(totp), skippable = true), result)
     }
 
     @Test
     fun `getEnrollmentRoutingResult - required - auto-redirects to TOTP enrollment`() = runTest {
         val manager = managerWith(requiredMfa)
+        onFirstChoice()
+        every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP)
 
         val result = manager.getEnrollmentRoutingResult(session)
 
@@ -77,13 +115,64 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `getEnrollmentRoutingResult - standalone - auto-redirects to TOTP enrollment`() = runTest {
+    fun `getEnrollmentRoutingResult - required with both methods - offers both and no skip`() = runTest {
+        val manager = managerWith(requiredBoth)
+        onFirstChoice()
+        every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP, MfaMethodType.PASSKEY)
+
+        val result = manager.getEnrollmentRoutingResult(session)
+
+        assertEquals(MfaMethodSelection(methods = listOf(totp, passkey), skippable = false), result)
+    }
+
+    @Test
+    fun `getEnrollmentRoutingResult - standalone - offers TOTP alone, even where passkeys are enabled`() = runTest {
         val manager = managerWith(optionalMfa)
-        every { session.flowType } returns InteractiveFlowType.MFA_ENROLLMENT
+        onFirstChoice(InteractiveFlowType.MFA_ENROLLMENT)
+        every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP, MfaMethodType.PASSKEY)
 
         val result = manager.getEnrollmentRoutingResult(session)
 
         assertEquals(MfaAutoRedirect(InteractiveFlowStepPage.MfaTotpEnroll), result)
+    }
+
+    @Test
+    fun `getEnrollmentRoutingResult - second choice - offers the other method and a skip, even when required`() =
+        runTest {
+            val manager = managerWith(requiredBoth)
+            enrolledInSession(InteractiveFlowStep.PASSKEY_ENROLLMENT)
+            every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP, MfaMethodType.PASSKEY)
+            coEvery { mfaManager.findEnrolledMethodTypes(userId) } returns listOf(MfaMethodType.PASSKEY)
+
+            val result = manager.getEnrollmentRoutingResult(session)
+
+            assertEquals(MfaMethodSelection(methods = listOf(totp), skippable = true), result)
+        }
+
+    @Test
+    fun `isOnSecondChoice - false once the second choice is skipped`() = runTest {
+        val manager = managerWith(requiredBoth)
+        enrolledInSession(InteractiveFlowStep.TOTP_ENROLLMENT, skipped = true)
+
+        assertFalse(manager.isOnSecondChoice(session))
+    }
+
+    @Test
+    fun `isOnSecondChoice - false where one method alone is enabled`() = runTest {
+        val manager = managerWith(optionalMfa)
+        enrolledInSession(InteractiveFlowStep.TOTP_ENROLLMENT)
+        every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP)
+        coEvery { mfaManager.findEnrolledMethodTypes(userId) } returns listOf(MfaMethodType.TOTP)
+
+        assertFalse(manager.isOnSecondChoice(session))
+    }
+
+    @Test
+    fun `isOnSecondChoice - false while no method was enrolled`() = runTest {
+        val manager = managerWith(requiredBoth)
+        every { session.mfaPassed } returns false
+
+        assertFalse(manager.isOnSecondChoice(session))
     }
 
     @Test
@@ -110,21 +199,47 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
+    fun `isSelectionPresented - true under a required enrollment offering two methods`() = runTest {
+        val manager = managerWith(requiredBoth)
+        every { session.flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
+        every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP, MfaMethodType.PASSKEY)
+
+        assertTrue(manager.isSelectionPresented(session))
+    }
+
+    @Test
     fun `skipMfa - Sets mfaPassed and returns updated session when optional and not enrolled`() = runTest {
         val manager = managerWith(optionalMfa)
         val updatedSession = mockk<OnGoingInteractiveFlowSession>()
 
+        every { session.mfaPassed } returns false
         every { session.flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
         every { session.userId } returns userId
-        coEvery { totpManager.findConfirmedEnrollments(userId) } returns emptyList()
+        coEvery { mfaManager.findEnrolledMethodTypes(userId) } returns emptyList()
         coEvery { sessionManager.setMfaPassed(session) } returns updatedSession
 
         assertSame(updatedSession, manager.skipMfa(session))
     }
 
     @Test
+    fun `skipMfa - Records the second choice skipped, whatever mfa required says`() = runTest {
+        val manager = managerWith(requiredBoth)
+        enrolledInSession(InteractiveFlowStep.PASSKEY_ENROLLMENT)
+        every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP, MfaMethodType.PASSKEY)
+        coEvery { mfaManager.findEnrolledMethodTypes(userId) } returns listOf(MfaMethodType.PASSKEY)
+        val saved = slot<InteractiveFlowSessionStepMfaEnrollmentEntity>()
+        coEvery { enrollmentRepository.save(capture(saved)) } answers { saved.captured }
+
+        assertSame(session, manager.skipMfa(session))
+
+        assertEquals(sessionId, saved.captured.sessionId)
+        coVerify(exactly = 0) { sessionManager.setMfaPassed(any()) }
+    }
+
+    @Test
     fun `skipMfa - Throws when MFA is required`() = runTest {
         val manager = managerWith(requiredMfa)
+        every { session.mfaPassed } returns false
 
         val exception = assertThrows<BusinessException> { manager.skipMfa(session) }
 
@@ -136,6 +251,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     @Test
     fun `skipMfa - Throws for a standalone enrollment`() = runTest {
         val manager = managerWith(optionalMfa)
+        every { session.mfaPassed } returns false
         every { session.flowType } returns InteractiveFlowType.MFA_ENROLLMENT
 
         val exception = assertThrows<BusinessException> { manager.skipMfa(session) }
@@ -149,9 +265,10 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     fun `skipMfa - Throws when optional but user is enrolled`() = runTest {
         val manager = managerWith(optionalMfa)
 
+        every { session.mfaPassed } returns false
         every { session.flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
         every { session.userId } returns userId
-        coEvery { totpManager.findConfirmedEnrollments(userId) } returns listOf(mockk())
+        coEvery { mfaManager.findEnrolledMethodTypes(userId) } returns listOf(MfaMethodType.TOTP)
 
         val exception = assertThrows<BusinessException> { manager.skipMfa(session) }
 

@@ -15,11 +15,14 @@ import com.sympauthy.api.flow.FLOW_QUERY_STATE_UNAUTHORIZED_DESCRIPTION
 import com.sympauthy.api.flow.FLOW_REDIRECT_RESPONSE_DESCRIPTION
 import com.sympauthy.api.flow.FLOW_STATE_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.flow.InteractiveFlowRoute
+import com.sympauthy.api.flow.PasskeyAssertionInputResource
+import com.sympauthy.api.flow.PasskeyResourceMapper
 import com.sympauthy.api.flow.PasswordResource
 import com.sympauthy.api.flow.ProviderResourceMapper
 import com.sympauthy.api.flow.SimpleFlowResource
 import com.sympauthy.business.claim.ClaimManager
 import com.sympauthy.business.exception.businessExceptionOf
+import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.flow.InteractiveFlow
 import com.sympauthy.business.flow.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.InteractiveFlowStep
@@ -69,6 +72,7 @@ class SignInController(
     @Inject private val pageUriMapper: InteractiveFlowStepPageUriMapper,
     @Inject private val collectableClaimResourceMapper: CollectableClaimResourceMapper,
     @Inject private val providerResourceMapper: ProviderResourceMapper,
+    @Inject private val passkeyMapper: PasskeyResourceMapper,
     @Inject private val interactiveAuthFlowSessionControllerUtil: InteractiveAuthFlowSessionControllerUtil
 ) {
 
@@ -155,10 +159,13 @@ class SignInController(
             pageUriMapper.getResetPasswordRedirectUriOrNull(session, flow)?.toString()
         } else null
 
-        // A re-authenticating account with no offerable method (no password set, its providers disabled or
-        // unlinked) would otherwise be served an empty sign-in page with no way to prove ownership — fail the
+        val passkey = signInManager.getPasskeyRequestOptionsOrNull(session, current, reauthUser)
+            ?.let(passkeyMapper::toResource)
+
+        // A re-authenticating account with no offerable method (no password set, no passkey, its providers disabled
+        // or unlinked) would otherwise be served an empty sign-in page with no way to prove ownership — fail the
         // flow with a clear error instead of stranding the end-user on a dead-end step.
-        if (reauthUser != null && password == null && providers == null) {
+        if (reauthUser != null && password == null && providers == null && passkey == null) {
             throw businessExceptionOf(
                 "flow.reauthentication.no_method",
                 "description.flow.reauthentication.no_method"
@@ -168,6 +175,7 @@ class SignInController(
         return SignInFlowResource(
             password = password,
             providers = providers,
+            passkey = passkey,
             linkProvider = reauthUser?.let { getLinkProviderOrNull(session, enabledProviders) },
             signUpRedirectUrl = signUpRedirectUrl,
             resetPasswordRedirectUrl = resetPasswordRedirectUrl,
@@ -239,6 +247,58 @@ class SignInController(
                     current = current,
                     login = inputResource.login,
                     password = inputResource.password,
+                    observedRequest = observedRequest
+                )
+            },
+            mapRedirectUriToResource = { redirectUri -> SimpleFlowResource(redirectUri.toString()) }
+        )
+
+    @Operation(
+        description = "Sign the end-user in with the passkey the browser answered with. The passkey names the user, " +
+            "so no identifier is sent, and it passes the MFA challenge too. An end-user re-authenticating must sign " +
+            "in as the user they must prove. " + FLOW_OFF_STEP_ACTION_DESCRIPTION + " " + FLOW_FAILURE_DESCRIPTION,
+        responses = [
+            ApiResponse(
+                responseCode = "200",
+                description = FLOW_REDIRECT_RESPONSE_DESCRIPTION,
+                useReturnTypeSchema = true
+            ),
+            ApiResponse(
+                responseCode = "400",
+                description = FLOW_STATE_BAD_REQUEST_DESCRIPTION +
+                    "\n- `flow.passkey.disabled`: `mfa.passkey.enabled` is not `true` in the configuration.\n" +
+                    "- `flow.passkey.sign_in.invalid`: the passkey is not one this server holds for an enabled " +
+                    "user, or its signature does not verify: it was used from a page outside the flow, without user " +
+                    "verification, or for another challenge.\n" +
+                    "- `flow.reauthentication.wrong_account`: the end-user is re-authenticating, and the passkey is " +
+                    "another user's.\n" +
+                    BODY_BAD_REQUEST_DESCRIPTION
+            ),
+            ApiResponse(responseCode = "401", description = FLOW_HEADER_STATE_UNAUTHORIZED_DESCRIPTION),
+            ApiResponse(responseCode = "413", description = BODY_TOO_LARGE_RESPONSE_DESCRIPTION)
+        ],
+        tags = ["flow"]
+    )
+    @Post("/passkey")
+    suspend fun signInWithPasskey(
+        authentication: Authentication,
+        @RequestAttribute(OBSERVED_REQUEST) observedRequest: ObservedRequest,
+        @Body inputResource: PasskeyAssertionInputResource
+    ): SimpleFlowResource =
+        interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionThenUpdateAndRedirect(
+            state = authentication.stateOrNull,
+            observedRequest = observedRequest,
+            route = InteractiveFlowRoute.SIGN_IN,
+            update = { session, _, current ->
+                val assertion = passkeyMapper.toAssertionOrNull(inputResource)
+                    ?: throw recoverableBusinessExceptionOf(
+                        detailsId = "flow.passkey.sign_in.invalid",
+                        descriptionId = "description.flow.passkey.sign_in.invalid"
+                    )
+                signInManager.signInWithPasskey(
+                    session = session,
+                    current = current,
+                    assertion = assertion,
                     observedRequest = observedRequest
                 )
             },

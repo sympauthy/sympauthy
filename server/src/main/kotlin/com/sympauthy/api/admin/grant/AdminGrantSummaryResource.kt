@@ -54,7 +54,8 @@ data class AdminGrantSummaryResource(
     @get:Schema(
         description = GRANT_REVOKED_BY_PROPERTY_DESCRIPTION,
         allowableValues = [
-            "client", "admin", "consent_revoked", "authorization_code_replayed", "password_reset", "logout"
+            "client", "admin", "consent_revoked", "authorization_code_replayed", "password_reset",
+            "passkey_removed", "logout"
         ]
     )
     @get:JsonProperty("revoked_by")

@@ -1,5 +1,6 @@
 package com.sympauthy.business.user
 
+import com.sympauthy.business.audit.AuditAuthFactor
 import com.sympauthy.business.audit.AuditCause
 import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.audit.AuditUserChanges
@@ -9,9 +10,13 @@ import com.sympauthy.business.claim.ClaimValueMapper
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
+import com.sympauthy.business.mfa.PasskeyMapper
+import com.sympauthy.business.mfa.credentialType
 import com.sympauthy.business.provider.ProviderUserInfoMapper
 import com.sympauthy.business.provider.RawProviderClaims
+import com.sympauthy.business.sharedsignals.CredentialType
 import com.sympauthy.data.claim.CollectedClaimRepository
+import com.sympauthy.data.mfa.PasskeyRepository
 import com.sympauthy.data.mfa.TotpEnrollmentRepository
 import com.sympauthy.data.password.PasswordRepository
 import com.sympauthy.data.provider.ProviderUserInfoRepository
@@ -53,6 +58,8 @@ open class ProvisionalAccountManager(
     @Inject private val collectedClaimRepository: CollectedClaimRepository,
     @Inject private val providerUserInfoRepository: ProviderUserInfoRepository,
     @Inject private val totpEnrollmentRepository: TotpEnrollmentRepository,
+    @Inject private val passkeyRepository: PasskeyRepository,
+    @Inject private val passkeyMapper: PasskeyMapper,
     @Inject private val validationCodeRepository: ValidationCodeRepository,
     @Inject private val providerUserInfoMapper: ProviderUserInfoMapper,
     @Inject private val auditManager: AuditManager,
@@ -110,6 +117,7 @@ open class ProvisionalAccountManager(
             collectedClaimRepository.clearSessionId(userId, sessionId)
             providerUserInfoRepository.clearSessionId(userId, sessionId)
             totpEnrollmentRepository.clearSessionId(userId, sessionId)
+            passkeyRepository.clearSessionId(userId, sessionId)
             userRepository.clearSessionId(userId, sessionId)
             recordSignUp(
                 userId = userId,
@@ -122,7 +130,8 @@ open class ProvisionalAccountManager(
     /**
      * Record the account [userId] a sign-up created, as `docs/design/audit.md` has a sign-up recorded once it
      * completes: a Create, one Update naming the claims the person gave it, those a validation code proved and the
-     * provider it linked, and an Enable MFA Factors where it enrolled a second factor.
+     * provider it linked, and an Enable MFA Factors for each second factor it enrolled: its TOTP authenticator, and
+     * each passkey.
      *
      * A claim one of [providerClaims] answers is the provider's data, as at every later sign-in, and is not named.
      * [linkedProviderId] is the provider the sign-up linked, null where it linked none.
@@ -146,7 +155,10 @@ open class ProvisionalAccountManager(
             cause = AuditCause.Person(userId)
         )
         if (totpEnrollmentRepository.findByUserIdAndConfirmedDateIsNotNull(userId).isNotEmpty()) {
-            auditManager.recordMfaFactorEnabled(userId)
+            auditManager.recordMfaFactorEnabled(userId, AuditAuthFactor.OTP, CredentialType.APP)
+        }
+        passkeyRepository.findByUserId(userId).map(passkeyMapper::toPasskey).forEach {
+            auditManager.recordMfaFactorEnabled(userId, AuditAuthFactor.WEBAUTHN, it.credentialType)
         }
     }
 
@@ -203,6 +215,7 @@ open class ProvisionalAccountManager(
         collectedClaimRepository.deleteByUserIdInAndSessionIdIsNotNull(userIds)
         providerUserInfoRepository.deleteByUserIdInAndSessionIdIsNotNull(userIds)
         totpEnrollmentRepository.deleteByUserIdInAndSessionIdIsNotNull(userIds)
+        passkeyRepository.deleteByUserIdInAndSessionIdIsNotNull(userIds)
         userRepository.deleteByIdInAndSessionIdIsNotNull(userIds)
     }
 
@@ -239,6 +252,7 @@ open class ProvisionalAccountManager(
         collectedClaimRepository.deleteByUserIdInAndSessionIdIsNotNull(userIds)
         providerUserInfoRepository.deleteByUserIdInAndSessionIdIsNotNull(userIds)
         totpEnrollmentRepository.deleteByUserIdInAndSessionIdIsNotNull(userIds)
+        passkeyRepository.deleteByUserIdInAndSessionIdIsNotNull(userIds)
 
         return userRepository.deleteByIdInAndSessionIdIsNotNull(userIds).also {
             jobMetrics.recordDeletions(CLEAN_ABANDONED_ACCOUNTS.leaseName, "account", it.toLong())

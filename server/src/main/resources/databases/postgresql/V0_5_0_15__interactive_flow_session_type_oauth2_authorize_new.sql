@@ -19,6 +19,7 @@ CREATE TABLE interactive_flow_session_type_oauth2_authorize
 
     authentication_date       timestamp,
     password_id               uuid,
+    passkey_id                uuid,
 
     consented_scopes          text[],
     consented_at              timestamp,

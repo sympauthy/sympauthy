@@ -13,4 +13,8 @@ data class InteractiveFlowSessionStepReauthenticationEntity(
     val sessionId: UUID,
     val userId: UUID,
     val primaryCredentialProvenDate: LocalDateTime? = null,
+    /**
+     * Identifier of the passkey that proved the account, null where another credential proved it or none has yet.
+     */
+    val passkeyId: UUID? = null,
 )

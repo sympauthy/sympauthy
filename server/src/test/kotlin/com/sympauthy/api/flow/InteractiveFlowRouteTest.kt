@@ -4,6 +4,7 @@ import com.sympauthy.business.flow.InteractiveFlow
 import com.sympauthy.business.flow.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.InteractiveFlowStepPage
+import com.sympauthy.business.flow.InteractiveFlowType
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.SIGN_IN_ANY_ACCOUNT
 import io.mockk.every
@@ -150,7 +151,11 @@ class InteractiveFlowRouteTest {
         val flow = mockk<InteractiveFlow>()
 
         assertEquals(
-            setOf(InteractiveFlowRoute.MFA_CHALLENGE, InteractiveFlowRoute.TOTP_CHALLENGE),
+            setOf(
+                InteractiveFlowRoute.MFA_CHALLENGE,
+                InteractiveFlowRoute.TOTP_CHALLENGE,
+                InteractiveFlowRoute.PASSKEY_CHALLENGE
+            ),
             InteractiveFlowRoute.servedOn(
                 InteractiveFlowCurrentStep(
                     InteractiveFlowStep.MFA_CHALLENGE,
@@ -198,6 +203,52 @@ class InteractiveFlowRouteTest {
                 InteractiveFlowCurrentStep(InteractiveFlowStep.CLAIMS, InteractiveFlowStepPage.CollectClaims, session),
                 session,
                 flow
+            )
+        )
+    }
+
+    @Test
+    fun `servedOn - Serves beside the choice of a method to enroll each method the session has not enrolled`() {
+        val session = mockk<OnGoingInteractiveFlowSession> {
+            every { steps } returns listOf(
+                InteractiveFlowStep.SIGN_UP,
+                InteractiveFlowStep.MFA_ENROLLMENT,
+                InteractiveFlowStep.PASSKEY_ENROLLMENT
+            )
+            every { flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
+        }
+
+        assertEquals(
+            setOf(InteractiveFlowRoute.MFA_ENROLLMENT, InteractiveFlowRoute.TOTP_ENROLLMENT),
+            InteractiveFlowRoute.servedOn(
+                InteractiveFlowCurrentStep(
+                    InteractiveFlowStep.MFA_ENROLLMENT,
+                    InteractiveFlowStepPage.MfaSelectionForEnrollment,
+                    session
+                ),
+                session,
+                mockk()
+            )
+        )
+    }
+
+    @Test
+    fun `servedOn - Serves no passkey enrollment beside an enrollment a client or an administrator started`() {
+        val session = mockk<OnGoingInteractiveFlowSession> {
+            every { steps } returns listOf(InteractiveFlowStep.CONFIRM, InteractiveFlowStep.MFA_ENROLLMENT)
+            every { flowType } returns InteractiveFlowType.MFA_ENROLLMENT
+        }
+
+        assertEquals(
+            setOf(InteractiveFlowRoute.MFA_ENROLLMENT, InteractiveFlowRoute.TOTP_ENROLLMENT),
+            InteractiveFlowRoute.servedOn(
+                InteractiveFlowCurrentStep(
+                    InteractiveFlowStep.MFA_ENROLLMENT,
+                    InteractiveFlowStepPage.MfaSelectionForEnrollment,
+                    session
+                ),
+                session,
+                mockk()
             )
         )
     }

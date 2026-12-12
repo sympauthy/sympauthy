@@ -17,6 +17,7 @@ class InteractiveFlowSessionStepReauthenticationMapper {
             sessionId = entity.sessionId,
             userId = entity.userId,
             primaryCredentialProvenDate = entity.primaryCredentialProvenDate,
+            passkeyId = entity.passkeyId,
         )
     }
 }

@@ -69,7 +69,7 @@ class ClientMfaEnrollmentController(
     @Operation(
         description = "Start enrolling an MFA method for the user `access_token` was issued for. Send the " +
             "end-user's browser to `redirect_url`: the end-user confirms the enrollment, enrolls the MFA method, " +
-            "and is sent back to `return_uri`. " +
+            "and is sent back to `return_uri`. The MFA method offered is TOTP alone, never a passkey. " +
             RETURN_URL_DESCRIPTION,
         tags = ["client"],
         responses = [
@@ -104,8 +104,8 @@ class ClientMfaEnrollmentController(
         @RequestAttribute(OBSERVED_REQUEST) observedRequest: ObservedRequest,
         @Body resource: ClientMfaEnrollmentInputResource
     ): ClientMfaEnrollmentResource {
-        // Fail fast (before creating any session) when MFA is not enabled on this server.
-        if ((uncheckedMfaConfig as? EnabledMfaConfig)?.enabled != true) {
+        // Fail fast (before creating any session) when TOTP, the one method such an enrollment offers, is not enabled.
+        if ((uncheckedMfaConfig as? EnabledMfaConfig)?.totp != true) {
             throw recoverableBusinessExceptionOf(
                 "client.mfa.enrollment.mfa_disabled",
                 "description.client.mfa.enrollment.mfa_disabled"

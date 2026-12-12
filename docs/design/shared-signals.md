@@ -71,7 +71,8 @@ its own (§7.2). A lone terminating `/` is no path, since §7.2 drops it before 
 **`session-revoked` goes to the client of the grant revoked, and to no other.** It is sent on
 exactly the revocations [a logout token is sent
 on](grants.md#how-a-client-is-told-a-grant-was-revoked) — an administrator's, a consent revoked, a
-password reset, a replayed code, a logout, the client's own call to the revocation endpoint — for a
+password reset, a passkey removed, a replayed code, a logout, the client's own call to the
+revocation endpoint — for a
 grant carrying `openid` that handed the client an id token, whatever the person's consent is by
 then. A client hears of its own sessions; another client's are not its business. A client whose
 receivers declare both `backchannel-logout` and `shared-signals` receives both, for each grant. [The
@@ -80,8 +81,10 @@ lost.
 
 **`credential-change` goes to the stream of every client whose audience the person consented to**,
 when a password reset replaces a password — `credential_type: password`, `change_type: update` — and
-when a second factor is enrolled or removed — `credential_type: app`, `change_type: create` or
-`delete`. A client never learns of an account it was not granted, and a client of one audience never
+when a second factor is enrolled or removed — `change_type: create` or `delete`, under
+`credential_type: app` for a TOTP authenticator, `fido2-roaming` for a passkey registered on a
+security key or a phone apart from the device, and `fido2-platform` for any other passkey. A client
+never learns of an account it was not granted, and a client of one audience never
 learns what happened to a person of another. [A password changes only through a
 reset](passwords.md#what-this-document-does-not-settle), so a password change, once there is one,
 adds its own.

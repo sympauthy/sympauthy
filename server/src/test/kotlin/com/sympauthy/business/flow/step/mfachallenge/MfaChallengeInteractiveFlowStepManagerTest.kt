@@ -2,10 +2,10 @@ package com.sympauthy.business.flow.step.mfachallenge
 
 import com.sympauthy.business.flow.InteractiveFlowStepPage
 import com.sympauthy.business.flow.mfa.AvailableMfaMethod
+import com.sympauthy.business.flow.mfa.InteractiveFlowSessionMfaManager
 import com.sympauthy.business.flow.mfa.MfaAutoRedirect
 import com.sympauthy.business.flow.mfa.MfaMethodSelection
 import com.sympauthy.business.mfa.MfaMethodType
-import com.sympauthy.business.mfa.TotpManager
 import com.sympauthy.business.user.User
 import io.mockk.coEvery
 import io.mockk.every
@@ -25,7 +25,7 @@ import java.util.*
 class MfaChallengeInteractiveFlowStepManagerTest {
 
     @MockK
-    lateinit var totpManager: TotpManager
+    lateinit var mfaManager: InteractiveFlowSessionMfaManager
 
     @InjectMockKs
     lateinit var manager: MfaChallengeInteractiveFlowStepManager
@@ -34,49 +34,50 @@ class MfaChallengeInteractiveFlowStepManagerTest {
     private val user = mockk<User> { every { id } returns userId }
 
     @Test
-    fun `getChallengeRoutingResult - single enrolled method - auto-redirects to TOTP challenge`() = runTest {
-        coEvery { totpManager.findConfirmedEnrollments(userId) } returns listOf(mockk())
-
-        val result = manager.getChallengeRoutingResult(user)
-
-        assertEquals(MfaAutoRedirect(InteractiveFlowStepPage.MfaTotpChallenge), result)
-    }
-
-    @Test
-    fun `getChallengeRoutingResult - several enrolled methods - offers a choice without skip`() = runTest {
-        coEvery { totpManager.findConfirmedEnrollments(userId) } returns listOf(mockk(), mockk())
-
-        val result = manager.getChallengeRoutingResult(user)
+    fun `getChallengeRoutingResult - single enrolled method - auto-redirects to its challenge`() = runTest {
+        coEvery { mfaManager.findEnrolledMethodTypes(userId) } returns listOf(MfaMethodType.PASSKEY)
 
         assertEquals(
-            MfaMethodSelection(
-                methods = listOf(
-                    AvailableMfaMethod(type = MfaMethodType.TOTP, page = InteractiveFlowStepPage.MfaTotpChallenge)
-                ),
-                skippable = false
-            ),
-            result
+            MfaAutoRedirect(InteractiveFlowStepPage.MfaPasskeyChallenge),
+            manager.getChallengeRoutingResult(user)
         )
     }
 
     @Test
-    fun `isChoiceOffered - Offered where the account enrolled several methods`() = runTest {
-        coEvery { totpManager.findConfirmedEnrollments(userId) } returns listOf(mockk(), mockk())
+    fun `getChallengeRoutingResult - several enrolled methods - offers a choice without skip`() = runTest {
+        coEvery { mfaManager.findEnrolledMethodTypes(userId) } returns listOf(MfaMethodType.TOTP, MfaMethodType.PASSKEY)
+
+        assertEquals(
+            MfaMethodSelection(
+                methods = listOf(
+                    AvailableMfaMethod(type = MfaMethodType.TOTP, page = InteractiveFlowStepPage.MfaTotpChallenge),
+                    AvailableMfaMethod(type = MfaMethodType.PASSKEY, page = InteractiveFlowStepPage.MfaPasskeyChallenge)
+                ),
+                skippable = false
+            ),
+            manager.getChallengeRoutingResult(user)
+        )
+    }
+
+    @Test
+    fun `isChoiceOffered - Offered where the account holds several methods`() = runTest {
+        coEvery { mfaManager.findEnrolledMethodTypes(userId) } returns listOf(MfaMethodType.TOTP, MfaMethodType.PASSKEY)
 
         assertTrue(manager.isChoiceOffered(userId))
     }
 
     @Test
-    fun `isChoiceOffered - Not offered where the account enrolled a single method`() = runTest {
-        coEvery { totpManager.findConfirmedEnrollments(userId) } returns listOf(mockk())
+    fun `isChoiceOffered - Not offered where the account holds a single method`() = runTest {
+        coEvery { mfaManager.findEnrolledMethodTypes(userId) } returns listOf(MfaMethodType.TOTP)
 
         assertFalse(manager.isChoiceOffered(userId))
     }
 
     @Test
-    fun `isChoiceOffered - Not offered where the account enrolled none`() = runTest {
-        coEvery { totpManager.findConfirmedEnrollments(userId) } returns emptyList()
+    fun `isChoiceOffered - Offered where the account holds none, so that nothing passes a challenge for nothing`() =
+        runTest {
+            coEvery { mfaManager.findEnrolledMethodTypes(userId) } returns emptyList()
 
-        assertFalse(manager.isChoiceOffered(userId))
-    }
+            assertTrue(manager.isChoiceOffered(userId))
+        }
 }

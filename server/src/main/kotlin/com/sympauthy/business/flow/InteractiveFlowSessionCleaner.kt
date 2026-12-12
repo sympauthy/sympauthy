@@ -1,11 +1,13 @@
 package com.sympauthy.business.flow
 
 import com.sympauthy.data.flow.InteractiveFlowSessionEntity
+import com.sympauthy.data.flow.InteractiveFlowSessionPasskeyChallengeRepository
 import com.sympauthy.data.flow.InteractiveFlowSessionRepository
 import com.sympauthy.data.flow.InteractiveFlowSessionSecurityContextRepository
 import com.sympauthy.data.flow.provider.InteractiveFlowSessionProviderRepository
 import com.sympauthy.data.flow.step.confirm.InteractiveFlowSessionStepConfirmRepository
 import com.sympauthy.data.flow.step.linkprovider.InteractiveFlowSessionStepLinkProviderRepository
+import com.sympauthy.data.flow.step.mfaenrollment.InteractiveFlowSessionStepMfaEnrollmentRepository
 import com.sympauthy.data.flow.step.passwordreset.InteractiveFlowSessionStepPasswordResetRepository
 import com.sympauthy.data.flow.step.reauthentication.InteractiveFlowSessionStepReauthenticationRepository
 import com.sympauthy.data.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2AuthorizeRepository
@@ -40,6 +42,8 @@ open class InteractiveFlowSessionCleaner(
     @Inject private val reauthenticationRepository: InteractiveFlowSessionStepReauthenticationRepository,
     @Inject private val passwordResetRepository: InteractiveFlowSessionStepPasswordResetRepository,
     @Inject private val linkProviderRepository: InteractiveFlowSessionStepLinkProviderRepository,
+    @Inject private val mfaEnrollmentRepository: InteractiveFlowSessionStepMfaEnrollmentRepository,
+    @Inject private val passkeyChallengeRepository: InteractiveFlowSessionPasskeyChallengeRepository,
     @Inject private val securityContextRepository: InteractiveFlowSessionSecurityContextRepository,
     @Inject private val validationCodeRepository: ValidationCodeRepository,
     @Inject private val totpEnrollmentRepository: TotpEnrollmentRepository,
@@ -82,6 +86,12 @@ open class InteractiveFlowSessionCleaner(
         val deferredLinkProviderCount = async {
             linkProviderRepository.deleteBySessionIdIn(expiredSessionIds)
         }
+        val deferredMfaEnrollmentCount = async {
+            mfaEnrollmentRepository.deleteBySessionIdIn(expiredSessionIds)
+        }
+        val deferredPasskeyChallengeCount = async {
+            passkeyChallengeRepository.deleteBySessionIdIn(expiredSessionIds)
+        }
         // Only the enrollments never confirmed are still attached to a session: confirming one released it.
         val deferredTotpEnrollmentCount = async {
             totpEnrollmentRepository.deleteByEnrollingSessionIdIn(expiredSessionIds)
@@ -100,6 +110,8 @@ open class InteractiveFlowSessionCleaner(
         deferredReauthenticationCount.await()
         deferredPasswordResetCount.await()
         deferredLinkProviderCount.await()
+        deferredMfaEnrollmentCount.await()
+        deferredPasskeyChallengeCount.await()
         deferredSecurityContextCount.await()
         deferredTotpEnrollmentCount.await()
 

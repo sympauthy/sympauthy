@@ -37,6 +37,9 @@ to change it, and why it was settled that way. The rules a change is held to are
 - **[Passwords](passwords.md)** — the credential a person chooses: the form it is compared in, the
   length it is held to, where that is checked and where it is not, and how a forgotten one is reset
   from the sign-in step.
+- **[Passkeys](passkeys.md)** — the credential a person's device keeps: where an account enrolls
+  one beside TOTP, how it signs a person in and passes the second factor at once, what a ceremony
+  with one is held to, and what removing one revokes.
 - **[The security context](security-context.md)** — the address, the user agent and the location a
   request is believed to carry: which proxy a deployment names, what naming one promises and what it
   does not, and how long a place somebody signs in from is kept.

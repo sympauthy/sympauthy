@@ -730,7 +730,8 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
      * Record on this [session]'s OAuth2 record that the end-user has just proven a credential of the
      * account the authorization is for — a password checked, a third-party provider's callback resolved
      * to that account, the account created at sign-up, or a code proving a password reset — and that the
-     * credential was the password identified by [passwordId], or none where [passwordId] is null.
+     * credential was the password identified by [passwordId] or the passkey identified by [passkeyId], or neither where
+     * both are null.
      *
      * The date it writes is what every token issued out of this authorization states as `auth_time`, so
      * **call it only where a credential has verified *and* resolved this session's user**, which is the
@@ -749,12 +750,17 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
      * credential was proven at does: a lost stamp here ships an authorization whose every token states
      * no `auth_time`, which a resource server reads as a token issued before the claim existed.
      */
-    suspend fun setAuthenticationDate(session: OnGoingInteractiveFlowSession, passwordId: UUID?) {
+    suspend fun setAuthenticationDate(
+        session: OnGoingInteractiveFlowSession,
+        passwordId: UUID?,
+        passkeyId: UUID? = null
+    ) {
         checkAuthorization(session)
         val updated = oauth2Repository.updateAuthenticationDate(
             sessionId = session.id,
             authenticationDate = LocalDateTime.now(),
-            passwordId = passwordId
+            passwordId = passwordId,
+            passkeyId = passkeyId
         )
         checkUpdated(session, updated)
     }

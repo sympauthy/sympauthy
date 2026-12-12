@@ -119,6 +119,9 @@ class AuthenticationMetrics(
         /** A one-time code from an authenticator app. */
         const val TOTP = "totp"
 
+        /** A passkey, unlocked by the person on their device. */
+        const val PASSKEY = "passkey"
+
         /** Proving who one is, to an account that exists. */
         const val SIGN_IN = "sign_in"
 

@@ -1,17 +1,13 @@
 package com.sympauthy.business.flow.step.totpenrollment
 
-import com.sympauthy.business.claim.ClaimManager
-import com.sympauthy.business.claim.CollectedClaim
-import com.sympauthy.business.claim.CollectedClaimManager
-import com.sympauthy.business.claim.EnabledClaim
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.flow.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
+import com.sympauthy.business.mfa.MfaAccountLabelResolver
 import com.sympauthy.business.mfa.TotpEnrollment
 import com.sympauthy.business.mfa.TotpManager
 import com.sympauthy.business.user.User
-import com.sympauthy.config.auth.EnabledAuthConfig
 import com.sympauthy.platform.telemetry.AuthenticationMetrics
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -21,7 +17,6 @@ import io.mockk.impl.annotations.MockK
 import io.mockk.impl.annotations.SpyK
 import io.mockk.junit5.MockKExtension
 import io.mockk.mockk
-import io.mockk.slot
 import io.opentelemetry.api.OpenTelemetry
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -46,13 +41,7 @@ class TotpEnrollmentInteractiveFlowStepManagerTest {
     var sessionManager = InteractiveFlowSessionManager(mockk(), mockk(), mockk(), mockk(), mockk(), mockk(), mockk())
 
     @MockK
-    lateinit var claimManager: ClaimManager
-
-    @MockK
-    lateinit var collectedClaimManager: CollectedClaimManager
-
-    @MockK
-    lateinit var uncheckedAuthConfig: EnabledAuthConfig
+    lateinit var labelResolver: MfaAccountLabelResolver
 
     @SpyK
     var authenticationMetrics = AuthenticationMetrics(OpenTelemetry.noop())
@@ -65,78 +54,19 @@ class TotpEnrollmentInteractiveFlowStepManagerTest {
     private val session = mockk<OnGoingInteractiveFlowSession>()
 
     @Test
-    fun `getAccount - uses the first configured identifier claim regardless of collected order`() = runTest {
-        // Config order (username before email) must win over collection/DB order (email first).
-        val account = accountLabelFor(
-            // The second configured claim is never reached, so nothing is read off it.
-            identifierClaims = listOf(claim("preferred_username"), mockk()),
-            collected = listOf(
-                collectedClaim("email"),
-                collectedClaim("preferred_username", "alice")
-            )
-        )
-        assertEquals("alice", account)
-    }
-
-    @Test
-    fun `getAccount - falls back to the next identifier claim when the first is not collected`() = runTest {
-        val account = accountLabelFor(
-            identifierClaims = listOf(claim("preferred_username"), claim("email")),
-            collected = listOf(collectedClaim("email", "alice@example.com"))
-        )
-        assertEquals("alice@example.com", account)
-    }
-
-    @Test
-    fun `getAccount - skips an identifier claim whose collected value is null`() = runTest {
-        val account = accountLabelFor(
-            identifierClaims = listOf(claim("preferred_username"), claim("email")),
-            collected = listOf(
-                collectedClaim("preferred_username", null),
-                collectedClaim("email", "alice@example.com")
-            )
-        )
-        assertEquals("alice@example.com", account)
-    }
-
-    @Test
-    fun `getAccount - falls back to the user id when no identifier claim is collected`() = runTest {
-        val account = accountLabelFor(
-            // Nothing is collected, so no configured claim is ever compared against one.
-            identifierClaims = listOf(mockk()),
-            collected = emptyList()
-        )
-        assertEquals(userId.toString(), account)
-    }
-
-    @Test
-    fun `getAccount - falls back to the user id when no identifier claim is configured`() = runTest {
-        val account = accountLabelFor(
-            identifierClaims = emptyList(),
-            // Nothing is configured, so the collected claim is never looked at.
-            collected = listOf(mockk())
-        )
-        assertEquals(userId.toString(), account)
-    }
-
-    @Test
-    fun `getEnrollmentData - derives the issuer host, builds the otpauth uri and returns the base32 secret`() =
+    fun `getEnrollmentData - Names the server and the account, builds the otpauth uri and returns the base32 secret`() =
         runTest {
             val enrollment = enrollment()
             coEvery { totpManager.getOrInitiatePendingEnrollment(user, session) } returns enrollment
-            every { uncheckedAuthConfig.issuer } returns "https://auth.example.com"
-            coEvery { collectedClaimManager.findIdentifierByUserId(userId) } returns
-                    listOf(collectedClaim("email", "alice@example.com"))
-            every { claimManager.listIdentifierClaims() } returns listOf(claim("email"))
-            val issuerSlot = slot<String>()
+            every { labelResolver.resolveIssuer() } returns "auth.example.com"
+            coEvery { labelResolver.resolveAccount(user) } returns "alice@example.com"
             every {
-                totpManager.buildOtpauthUri(capture(issuerSlot), any(), enrollment.secret)
+                totpManager.buildOtpauthUri("auth.example.com", "alice@example.com", enrollment.secret)
             } returns "otpauth://totp/stub"
             every { totpManager.encodeSecretToBase32(enrollment.secret) } returns "BASE32SECRET"
 
             val data = manager.getEnrollmentData(session, user)
 
-            assertEquals("auth.example.com", issuerSlot.captured)
             assertEquals(enrollment, data.enrollment)
             assertEquals("otpauth://totp/stub", data.uri)
             assertEquals("BASE32SECRET", data.secret)
@@ -159,6 +89,7 @@ class TotpEnrollmentInteractiveFlowStepManagerTest {
                 InteractiveFlowStep.MFA_ENROLLMENT
             )
         } returns withStep
+        every { withStep.mfaPassed } returns false
         coEvery { sessionManager.setMfaPassed(withStep) } returns updatedSession
 
         assertSame(updatedSession, manager.confirmEnrollment(session, user, "123456"))
@@ -168,6 +99,7 @@ class TotpEnrollmentInteractiveFlowStepManagerTest {
     fun `confirmEnrollment - Puts no step where the session carries no selection`() = runTest {
         val updatedSession = mockk<OnGoingInteractiveFlowSession>()
         every { session.steps } returns listOf(InteractiveFlowStep.CONFIRM)
+        every { session.mfaPassed } returns false
         givenTheEnrollmentIsConfirmed()
         coEvery { sessionManager.setMfaPassed(session) } returns updatedSession
 
@@ -185,6 +117,7 @@ class TotpEnrollmentInteractiveFlowStepManagerTest {
                 InteractiveFlowStep.MFA_ENROLLMENT,
                 InteractiveFlowStep.TOTP_ENROLLMENT
             )
+            every { session.mfaPassed } returns false
             givenTheEnrollmentIsConfirmed()
             coEvery { sessionManager.setMfaPassed(session) } returns updatedSession
 
@@ -250,28 +183,6 @@ class TotpEnrollmentInteractiveFlowStepManagerTest {
                 pending.copy(confirmedDate = LocalDateTime.now())
     }
 
-    /**
-     * Sets up [getEnrollmentData] with the given identifier claims and collected claims,
-     * runs it, and returns the account label passed to [TotpManager.buildOtpauthUri].
-     */
-    private suspend fun accountLabelFor(
-        identifierClaims: List<EnabledClaim>,
-        collected: List<CollectedClaim>
-    ): String {
-        val enrollment = enrollment()
-        coEvery { totpManager.getOrInitiatePendingEnrollment(user, session) } returns enrollment
-        every { uncheckedAuthConfig.issuer } returns "https://auth.example.com"
-        coEvery { collectedClaimManager.findIdentifierByUserId(userId) } returns collected
-        every { claimManager.listIdentifierClaims() } returns identifierClaims
-        val accountSlot = slot<String>()
-        every { totpManager.buildOtpauthUri(any(), capture(accountSlot), any()) } returns "otpauth://totp/stub"
-        every { totpManager.encodeSecretToBase32(any()) } returns "BASE32SECRET"
-
-        manager.getEnrollmentData(session, user)
-
-        return accountSlot.captured
-    }
-
     private fun enrollment() = TotpEnrollment(
         id = UUID.randomUUID(),
         userId = userId,
@@ -280,18 +191,25 @@ class TotpEnrollmentInteractiveFlowStepManagerTest {
         confirmedDate = null
     )
 
-    private fun claim(id: String): EnabledClaim = mockk {
-        every { this@mockk.id } returns id
-    }
+    @Test
+    fun `confirmEnrollment - Keeps the moment the second factor passed when a second method is enrolled`() = runTest {
+        val withStep = mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns true }
+        every { session.steps } returns listOf(
+            InteractiveFlowStep.SIGN_UP,
+            InteractiveFlowStep.MFA_ENROLLMENT,
+            InteractiveFlowStep.PASSKEY_ENROLLMENT
+        )
+        givenTheEnrollmentIsConfirmed()
+        coEvery {
+            sessionManager.insertStepAfter(
+                session,
+                InteractiveFlowStep.TOTP_ENROLLMENT,
+                InteractiveFlowStep.MFA_ENROLLMENT
+            )
+        } returns withStep
 
-    /** A collected claim the lookup matches on; only the one it matches is read for its value. */
-    private fun collectedClaim(claimId: String): CollectedClaim {
-        val claim = claim(claimId)
-        return mockk {
-            every { this@mockk.claim } returns claim
-        }
-    }
+        assertSame(withStep, manager.confirmEnrollment(session, user, "123456"))
 
-    private fun collectedClaim(claimId: String, collectedValue: Any?): CollectedClaim =
-        collectedClaim(claimId).also { every { it.value } returns collectedValue }
+        coVerify(exactly = 0) { sessionManager.setMfaPassed(any()) }
+    }
 }

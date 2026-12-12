@@ -55,6 +55,11 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeEntity(
      * written as the flow completes.
      */
     val passwordId: UUID? = null,
+    /**
+     * Identifier of the passkey proven at [authenticationDate], which the grant this authorization opens records.
+     * Null where the credential proven was not a passkey.
+     */
+    val passkeyId: UUID? = null,
 
     val consentedScopes: Array<String>? = null,
     val consentedAt: LocalDateTime? = null,

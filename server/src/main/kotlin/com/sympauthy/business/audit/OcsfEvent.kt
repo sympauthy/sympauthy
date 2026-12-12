@@ -95,7 +95,7 @@ data class OcsfSession(
 data class OcsfAuthFactor(
     @get:JsonProperty("factor_type_id") val factorTypeId: Int,
     @get:JsonProperty("factor_type") val factorType: String,
-    @get:JsonProperty("is_totp") val isTotp: Boolean
+    @get:JsonProperty("is_totp") val isTotp: Boolean? = null
 )
 
 @Serdeable

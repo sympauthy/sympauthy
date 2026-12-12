@@ -4,6 +4,7 @@ import com.sympauthy.business.flow.InteractiveFlow
 import com.sympauthy.business.flow.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.InteractiveFlowStepPage
+import com.sympauthy.business.flow.InteractiveFlowType
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.establishingStepOrNull
 
@@ -16,7 +17,7 @@ import com.sympauthy.business.flow.establishingStepOrNull
  * `docs/design/interactive-flow.md`.
  */
 enum class InteractiveFlowRoute {
-    /** The sign-in page's `GET` and its `POST` signing in with a password. */
+    /** The sign-in page's `GET`, and its `POST`s signing in with a password and with a passkey. */
     SIGN_IN,
 
     /** The sign-up page's `GET` and its `POST` creating an account. */
@@ -43,11 +44,17 @@ enum class InteractiveFlowRoute {
     /** The TOTP enrollment page: its `GET` handing out the secret and its `POST` confirming it. */
     TOTP_ENROLLMENT,
 
+    /** The passkey enrollment page: its `GET` handing out what creates a passkey and its `POST` registering it. */
+    PASSKEY_ENROLLMENT,
+
     /** The choice of a method to challenge. */
     MFA_CHALLENGE,
 
     /** The TOTP challenge page: its `GET` and its `POST` answering the challenge. */
     TOTP_CHALLENGE,
+
+    /** The passkey challenge page: its `GET` handing out what asks for a passkey and its `POST` answering with one. */
+    PASSKEY_CHALLENGE,
 
     /** The claims page: its `GET` and its `POST` collecting the claims. */
     CLAIMS,
@@ -103,10 +110,21 @@ enum class InteractiveFlowRoute {
 
             InteractiveFlowStep.PASSWORD_RESET_CHOICE -> setOf(PASSWORD_RESET_CHOICE)
             InteractiveFlowStep.CONFIRM -> setOf(CONFIRM)
-            InteractiveFlowStep.MFA_ENROLLMENT -> setOf(MFA_ENROLLMENT, TOTP_ENROLLMENT)
+            // A method already enrolled in the session is not offered again by the second choice, and a passkey is not
+            // offered by an enrollment a client or an administrator started.
+            InteractiveFlowStep.MFA_ENROLLMENT -> setOfNotNull(
+                MFA_ENROLLMENT,
+                TOTP_ENROLLMENT.takeIf { InteractiveFlowStep.TOTP_ENROLLMENT !in session.steps },
+                PASSKEY_ENROLLMENT.takeIf {
+                    InteractiveFlowStep.PASSKEY_ENROLLMENT !in session.steps &&
+                        session.flowType != InteractiveFlowType.MFA_ENROLLMENT
+                }
+            )
             InteractiveFlowStep.TOTP_ENROLLMENT -> setOf(TOTP_ENROLLMENT)
-            InteractiveFlowStep.MFA_CHALLENGE -> setOf(MFA_CHALLENGE, TOTP_CHALLENGE)
+            InteractiveFlowStep.PASSKEY_ENROLLMENT -> setOf(PASSKEY_ENROLLMENT)
+            InteractiveFlowStep.MFA_CHALLENGE -> setOf(MFA_CHALLENGE, TOTP_CHALLENGE, PASSKEY_CHALLENGE)
             InteractiveFlowStep.TOTP_CHALLENGE -> setOf(TOTP_CHALLENGE)
+            InteractiveFlowStep.PASSKEY_CHALLENGE -> setOf(PASSKEY_CHALLENGE)
             InteractiveFlowStep.CLAIMS -> setOf(CLAIMS)
             InteractiveFlowStep.CLAIMS_VALIDATION -> setOf(CLAIMS_VALIDATION, CLAIMS)
             InteractiveFlowStep.LINK_PROVIDER -> setOf(PROVIDER_AUTHORIZE)

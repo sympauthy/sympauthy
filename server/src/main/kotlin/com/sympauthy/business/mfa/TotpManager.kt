@@ -1,9 +1,11 @@
 package com.sympauthy.business.mfa
 
+import com.sympauthy.business.audit.AuditAuthFactor
 import com.sympauthy.business.audit.AuditCause
 import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.mfa.TotpManager.Companion.CLOCK_SKEW_STEPS
+import com.sympauthy.business.sharedsignals.CredentialType
 import com.sympauthy.business.user.User
 import com.sympauthy.data.mfa.TotpEnrollmentEntity
 import com.sympauthy.data.mfa.TotpEnrollmentRepository
@@ -99,7 +101,7 @@ open class TotpManager(
             totpEnrollmentRepository.deleteByUserIdAndConfirmedDateIsNull(enrollment.userId)
             val confirmed = totpEnrollmentRepository.findById(enrollment.id)
             if (confirmed != null && confirmed.sessionId == null) {
-                auditManager.recordMfaFactorEnabled(enrollment.userId)
+                auditManager.recordMfaFactorEnabled(enrollment.userId, AuditAuthFactor.OTP, CredentialType.APP)
             }
             confirmed?.let(totpEnrollmentMapper::toTotpEnrollment)
         }
@@ -179,7 +181,7 @@ open class TotpManager(
     @Transactional
     open suspend fun deleteEnrollment(enrollment: TotpEnrollment, cause: AuditCause) {
         totpEnrollmentRepository.deleteById(enrollment.id)
-        auditManager.recordMfaFactorDisabled(enrollment.userId, cause)
+        auditManager.recordMfaFactorDisabled(enrollment.userId, cause, AuditAuthFactor.OTP, CredentialType.APP)
     }
 
     /**

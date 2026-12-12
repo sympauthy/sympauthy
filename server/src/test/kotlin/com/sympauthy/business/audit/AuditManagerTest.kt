@@ -201,17 +201,23 @@ class AuditManagerTest {
     }
 
     @Test
-    fun `recordMfaFactorEnabled - Tell an enrolment and a removal as credential-changes of an app`() = runTest {
-        recording(exportOn = false)
+    fun `recordMfaFactorEnabled - Tell an enrolment and a removal as credential-changes of their credential type`() =
+        runTest {
+            recording(exportOn = false)
 
-        manager.recordMfaFactorEnabled(userId)
-        manager.recordMfaFactorDisabled(userId, AuditCause.Administrator(adminId))
+            manager.recordMfaFactorEnabled(userId, AuditAuthFactor.OTP, CredentialType.APP)
+            manager.recordMfaFactorDisabled(
+                userId, AuditCause.Administrator(adminId), AuditAuthFactor.WEBAUTHN, CredentialType.FIDO2_ROAMING
+            )
 
-        coVerifyOrder {
-            securityEventManager.queueCredentialChange(written[0], CredentialType.APP, CredentialChangeType.CREATE)
-            securityEventManager.queueCredentialChange(written[1], CredentialType.APP, CredentialChangeType.DELETE)
+            assertEquals(listOf(AuditAuthFactor.OTP, AuditAuthFactor.WEBAUTHN), written.map { it.authFactor })
+            coVerifyOrder {
+                securityEventManager.queueCredentialChange(written[0], CredentialType.APP, CredentialChangeType.CREATE)
+                securityEventManager.queueCredentialChange(
+                    written[1], CredentialType.FIDO2_ROAMING, CredentialChangeType.DELETE
+                )
+            }
         }
-    }
 
     @Test
     fun `recordLogoffs - Read the people of every grant, and the revoker, at once`() = runTest {

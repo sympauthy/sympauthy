@@ -452,7 +452,10 @@ class InteractiveAuthFlowSessionControllerUtilTest {
     fun `fetchOnGoingSessionThenRunAndRedirect - Runs the route on the session the step was read from`() =
         runTest {
             val session = ongoingInFlow(UUID.randomUUID())
-            val walked = mockk<OnGoingInteractiveFlowSession>()
+            val walked = mockk<OnGoingInteractiveFlowSession> {
+                every { steps } returns listOf(InteractiveFlowStep.SIGN_UP, InteractiveFlowStep.MFA_ENROLLMENT)
+                every { flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
+            }
             val flow = mockk<InteractiveFlow>()
             stubFlowOf(session, flow)
             coEvery { engine.currentStepOrNull(session) } returns InteractiveFlowCurrentStep(

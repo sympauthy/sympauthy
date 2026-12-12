@@ -44,7 +44,8 @@ internal const val GRANT_REVOKED_BY_PROPERTY_DESCRIPTION =
         "What revoked the grant: `client` is its client, through the revocation endpoint; `admin` an " +
         "administrator; `consent_revoked` the consent it rests on being revoked; `authorization_code_replayed` " +
         "its authorization code being presented again; `password_reset` the password it was opened with being " +
-        "replaced by a reset; `logout` the person signing out of its client through the logout endpoint. " +
+        "replaced by a reset; `passkey_removed` the passkey it was opened with being removed by an administrator; " +
+        "`logout` the person signing out of its client through the logout endpoint. " +
         "Absent unless it is `revoked`."
 
 internal const val GRANT_GRANTED_SCOPES_PROPERTY_DESCRIPTION =
@@ -108,14 +109,15 @@ data class AdminGrantDetailResource(
     @get:Schema(
         description = GRANT_REVOKED_BY_PROPERTY_DESCRIPTION,
         allowableValues = [
-            "client", "admin", "consent_revoked", "authorization_code_replayed", "password_reset", "logout"
+            "client", "admin", "consent_revoked", "authorization_code_replayed", "password_reset",
+            "passkey_removed", "logout"
         ]
     )
     @get:JsonProperty("revoked_by")
     val revokedBy: String?,
     @get:Schema(
         description = "Identifier of the user who revoked the grant as an administrator. Absent unless " +
-                "`revoked_by` is `admin`."
+                "`revoked_by` is `admin`, or `passkey_removed` and an administrator removed the passkey."
     )
     @get:JsonProperty("revoked_by_user_id")
     val revokedByUserId: UUID?,

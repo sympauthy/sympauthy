@@ -1,8 +1,10 @@
 package com.sympauthy.business.flow.step.signin
 
+import com.sympauthy.business.audit.AuditAuthFactor
 import com.sympauthy.business.audit.AuditFailure
 import com.sympauthy.business.claim.CollectedClaimManager
 import com.sympauthy.business.exception.BusinessException
+import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.flow.InteractiveFlowCredentialDispatcher
 import com.sympauthy.business.flow.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.InteractiveFlowHandlerRegistry
@@ -12,10 +14,14 @@ import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.InteractiveFlowStepPage
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.SIGN_IN_ANY_ACCOUNT
+import com.sympauthy.business.flow.passkey.InteractiveFlowSessionPasskeyManager
 import com.sympauthy.business.flow.step.reauthentication.InteractiveFlowSessionStepReauthentication
 import com.sympauthy.business.flow.step.reauthentication.ReauthenticationCredentialApplier
 import com.sympauthy.business.flow.step.reauthentication.ReauthenticationInteractiveFlowStepManager
 import com.sympauthy.business.flow.type.oauth2authorize.OAuth2AuthorizeInteractiveFlowTypeManager
+import com.sympauthy.business.mfa.Passkey
+import com.sympauthy.business.mfa.PasskeyAssertion
+import com.sympauthy.business.mfa.PasskeyManager
 import com.sympauthy.business.password.PasswordManager
 import com.sympauthy.business.provider.ProviderClaimsManager
 import com.sympauthy.business.securitycontext.UserSecurityContextManager
@@ -30,6 +36,7 @@ import com.sympauthy.platform.telemetry.CustomSpanTracer
 import com.sympauthy.platform.telemetry.InMemoryMetrics
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.impl.annotations.MockK
 import io.mockk.impl.annotations.SpyK
@@ -85,6 +92,12 @@ class SignInInteractiveFlowStepManagerTest {
     @MockK(relaxed = true)
     lateinit var signInRecorder: InteractiveFlowSignInRecorder
 
+    @MockK
+    lateinit var passkeyManager: PasskeyManager
+
+    @MockK
+    lateinit var sessionPasskeyManager: InteractiveFlowSessionPasskeyManager
+
     private val metrics = InMemoryMetrics()
 
     @SpyK
@@ -125,7 +138,9 @@ class SignInInteractiveFlowStepManagerTest {
                 uncheckedAuthConfig = uncheckedAuthConfig,
                 authenticationMetrics = authenticationMetrics,
                 signInRecorder = signInRecorder,
-                reauthenticationManager = reauthenticationManager
+                reauthenticationManager = reauthenticationManager,
+                passkeyManager = passkeyManager,
+                sessionPasskeyManager = sessionPasskeyManager
             )
         )
     }
@@ -530,4 +545,171 @@ class SignInInteractiveFlowStepManagerTest {
         coVerify(exactly = 0) { userSecurityContextManager.markProven(any(), any()) }
         coVerify(exactly = 0) { authorizationManager.setAuthenticationDate(any(), any()) }
     }
+
+    private val passkey = Passkey(
+        id = UUID.randomUUID(),
+        userId = userId,
+        credentialId = byteArrayOf(1, 2, 3),
+        attestedCredentialData = ByteArray(64),
+        attachment = null,
+        creationDate = LocalDateTime.now()
+    )
+
+    private val assertion = PasskeyAssertion(
+        credentialId = passkey.credentialId,
+        clientDataJson = ByteArray(8),
+        authenticatorData = ByteArray(37),
+        signature = ByteArray(64),
+        userHandle = null
+    )
+
+    /** Passkeys are enabled, and the passkey [assertion] names is held for [holder]. */
+    private fun stubPasskeyHeld(holder: User? = user) {
+        every { sessionPasskeyManager.checkEnabled() } returns Unit
+        coEvery { passkeyManager.findByCredentialIdOrNull(passkey.credentialId) } returns passkey
+        coEvery { userManager.findByIdOrNull(userId) } returns holder
+    }
+
+    @Test
+    fun `signInWithPasskey - Signs the account in and passes its second factor`() = runTest {
+        val session = acceptingAnyUser()
+        stubPasskeyHeld()
+        coEvery { sessionPasskeyManager.verifyAssertion(session, passkey, assertion) } returns true
+        val signedIn = mockk<OnGoingInteractiveFlowSession>()
+        val passed = mockk<OnGoingInteractiveFlowSession>()
+        coEvery { sessionManager.setAuthenticatedUserId(session, userId, any()) } returns signedIn
+        coEvery { authorizationManager.setAuthenticationDate(signedIn, null, passkey.id) } returns Unit
+        coEvery { sessionManager.setMfaPassed(signedIn) } returns passed
+
+        val result = manager.signInWithPasskey(session, signingIn, assertion, observedRequestOf())
+
+        assertSame(passed, result)
+        coVerifyOrder {
+            userSecurityContextManager.markProven(sessionId, any())
+            sessionManager.setAuthenticatedUserId(session, userId, any())
+            authorizationManager.setAuthenticationDate(signedIn, null, passkey.id)
+            sessionManager.setMfaPassed(signedIn)
+        }
+    }
+
+    @Test
+    fun `signInWithPasskey - Refuses while passkeys are disabled, before reading any passkey`() = runTest {
+        val session = acceptingAnyUser()
+        every { sessionPasskeyManager.checkEnabled() } throws
+            recoverableBusinessExceptionOf("flow.passkey.disabled", "description.flow.passkey.disabled")
+
+        val exception = assertThrows<BusinessException> {
+            manager.signInWithPasskey(session, signingIn, assertion, observedRequestOf())
+        }
+
+        assertEquals("flow.passkey.disabled", exception.detailsId)
+        coVerify(exactly = 0) { passkeyManager.findByCredentialIdOrNull(any()) }
+        coVerify(exactly = 0) { signInRecorder.recordFailedSignIn(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `signInWithPasskey - Refuses a passkey the server does not hold and records nothing`() = runTest {
+        val session = acceptingAnyUser()
+        every { sessionPasskeyManager.checkEnabled() } returns Unit
+        coEvery { passkeyManager.findByCredentialIdOrNull(passkey.credentialId) } returns null
+
+        val exception = assertThrows<BusinessException> {
+            manager.signInWithPasskey(session, signingIn, assertion, observedRequestOf())
+        }
+
+        assertEquals("flow.passkey.sign_in.invalid", exception.detailsId)
+        assertTrue(exception.recoverable)
+        coVerify(exactly = 0) { signInRecorder.recordFailedSignIn(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `signInWithPasskey - Records a signature that does not verify against the account of the passkey`() = runTest {
+        val session = acceptingAnyUser()
+        stubPasskeyHeld()
+        coEvery { sessionPasskeyManager.verifyAssertion(session, passkey, assertion) } returns false
+
+        val exception = assertThrows<BusinessException> {
+            manager.signInWithPasskey(session, signingIn, assertion, observedRequestOf())
+        }
+
+        assertEquals("flow.passkey.sign_in.invalid", exception.detailsId)
+        coVerify {
+            signInRecorder.recordFailedSignIn(
+                session, userId, AuditFailure.INVALID_CREDENTIALS, null, AuditAuthFactor.WEBAUTHN
+            )
+        }
+        coVerify(exactly = 0) { sessionManager.setAuthenticatedUserId(any(), any(), any()) }
+    }
+
+    @Test
+    fun `signInWithPasskey - Refuses the passkey of an account not enabled before checking its signature`() = runTest {
+        val session = acceptingAnyUser()
+        stubPasskeyHeld(user.copy(status = UserStatus.DISABLED))
+
+        val exception = assertThrows<BusinessException> {
+            manager.signInWithPasskey(session, signingIn, assertion, observedRequestOf())
+        }
+
+        assertEquals("flow.passkey.sign_in.invalid", exception.detailsId)
+        coVerify {
+            signInRecorder.recordFailedSignIn(
+                session, userId, AuditFailure.ACCOUNT_DISABLED, null, AuditAuthFactor.WEBAUTHN
+            )
+        }
+        coVerify(exactly = 0) { sessionPasskeyManager.verifyAssertion(any(), any(), any()) }
+    }
+
+    @Test
+    fun `signInWithPasskey - Re-authentication proves the account the gate names, passkey included`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        val observedRequest = observedRequestOf()
+        stubPasskeyHeld()
+        coEvery { sessionPasskeyManager.verifyAssertion(session, passkey, assertion) } returns true
+        val current = reauthenticating(session, userId)
+        coEvery {
+            reauthenticationManager.markAccountProven(
+                session, reauthenticationOf(userId), null, observedRequest, passkey.id
+            )
+        } returns session
+
+        assertSame(session, manager.signInWithPasskey(session, current, assertion, observedRequest))
+    }
+
+    @Test
+    fun `signInWithPasskey - Re-authentication refuses the verified passkey of another account and records nothing`() =
+        runTest {
+            val session = mockk<OnGoingInteractiveFlowSession> { every { this@mockk.userId } returns null }
+            stubPasskeyHeld()
+            coEvery { sessionPasskeyManager.verifyAssertion(session, passkey, assertion) } returns true
+            val current = reauthenticating(session, UUID.randomUUID())
+
+            val exception = assertThrows<BusinessException> {
+                manager.signInWithPasskey(session, current, assertion, observedRequestOf())
+            }
+
+            assertEquals("flow.reauthentication.wrong_account", exception.detailsId)
+            coVerify(exactly = 0) { signInRecorder.recordFailedSignIn(any(), any(), any(), any(), any()) }
+            coVerify(exactly = 0) { sessionManager.setAuthenticatedUserId(any(), any(), any()) }
+        }
+
+    @Test
+    fun `signInWithPasskey - Re-authentication records against the gate a passkey of another account not verified`() =
+        runTest {
+            val session = mockk<OnGoingInteractiveFlowSession>()
+            stubPasskeyHeld()
+            coEvery { sessionPasskeyManager.verifyAssertion(session, passkey, assertion) } returns false
+            val namedId = UUID.randomUUID()
+            val current = reauthenticating(session, namedId)
+
+            val exception = assertThrows<BusinessException> {
+                manager.signInWithPasskey(session, current, assertion, observedRequestOf())
+            }
+
+            assertEquals("flow.passkey.sign_in.invalid", exception.detailsId)
+            coVerify {
+                signInRecorder.recordFailedSignIn(
+                    session, namedId, AuditFailure.INVALID_CREDENTIALS, null, AuditAuthFactor.WEBAUTHN
+                )
+            }
+        }
 }

@@ -55,7 +55,9 @@ class AdminGrantResourceMapper(
             expiresAt = grant.expirationDate,
             revokedAt = grant.revokedAt,
             revokedBy = grant.revokedBy?.wireName,
-            revokedByUserId = grant.revokedById.takeIf { grant.revokedBy == GrantRevokedBy.ADMIN },
+            revokedByUserId = grant.revokedById.takeIf {
+                grant.revokedBy == GrantRevokedBy.ADMIN || grant.revokedBy == GrantRevokedBy.PASSKEY_REMOVED
+            },
             actorGrantId = grant.actorGrantId,
             grantedScopes = grant.grantedScopes,
             grantedAt = grant.grantedAt,

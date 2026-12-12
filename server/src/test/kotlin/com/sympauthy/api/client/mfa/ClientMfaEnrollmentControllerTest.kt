@@ -23,6 +23,7 @@ import com.sympauthy.business.user.UserManager
 import com.sympauthy.config.mfa.DisabledMfaConfig
 import com.sympauthy.config.mfa.EnabledMfaConfig
 import com.sympauthy.config.mfa.MfaConfig
+import com.sympauthy.config.mfa.PasskeyConfig
 import com.sympauthy.security.ClientAuthentication
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -124,7 +125,7 @@ class ClientMfaEnrollmentControllerTest {
             } returns enrollUri
             coEvery { sessionManager.encodeState(steppedSession) } returns "encoded-state"
 
-            val result = controller(EnabledMfaConfig(totp = true, required = false)).startEnrollment(
+            val result = controller(EnabledMfaConfig(totp = true, passkey = null, required = false)).startEnrollment(
                 authentication,
                 observed,
                 ClientMfaEnrollmentInputResource(
@@ -170,7 +171,7 @@ class ClientMfaEnrollmentControllerTest {
         } returns enrollUri
         coEvery { sessionManager.encodeState(steppedSession) } returns "encoded-state"
 
-        val result = controller(EnabledMfaConfig(totp = true, required = false)).startEnrollment(
+        val result = controller(EnabledMfaConfig(totp = true, passkey = null, required = false)).startEnrollment(
             authentication,
             observed,
             ClientMfaEnrollmentInputResource(accessToken = "user-access-token", returnState = "xyz")
@@ -194,7 +195,7 @@ class ClientMfaEnrollmentControllerTest {
             recoverableBusinessExceptionOf("client.return_uri.missing", "description.client.return_uri.missing")
 
         val exception = assertThrows<BusinessException> {
-            controller(EnabledMfaConfig(totp = true, required = false)).startEnrollment(
+            controller(EnabledMfaConfig(totp = true, passkey = null, required = false)).startEnrollment(
                 authentication,
                 observed,
                 ClientMfaEnrollmentInputResource(accessToken = "user-access-token")
@@ -225,6 +226,27 @@ class ClientMfaEnrollmentControllerTest {
     }
 
     @Test
+    fun `startEnrollment - Fails with mfa_disabled while TOTP is off, whatever passkeys are set to`() = runTest {
+        val authentication = clientAuthentication()
+
+        val exception = assertThrows<BusinessException> {
+            controller(
+                EnabledMfaConfig(totp = false, passkey = PasskeyConfig(rpId = "example.com"), required = false)
+            ).startEnrollment(
+                authentication,
+                observed,
+                ClientMfaEnrollmentInputResource(
+                    accessToken = "user-access-token",
+                    returnUri = "https://client.example.com/done"
+                )
+            )
+        }
+
+        assertEquals("client.mfa.enrollment.mfa_disabled", exception.detailsId)
+        coVerify(exactly = 0) { mfaEnrollmentManager.startMfaEnrollmentSession(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
     fun `startEnrollment - Fails with invalid_access_token when the token cannot be introspected`() = runTest {
         val client = mockk<Client>()
         val authentication = clientAuthentication(client)
@@ -232,7 +254,7 @@ class ClientMfaEnrollmentControllerTest {
         coEvery { tokenManager.introspectToken(client, "bad-token", ACCESS) } returns null
 
         val exception = assertThrows<BusinessException> {
-            controller(EnabledMfaConfig(totp = true, required = false)).startEnrollment(
+            controller(EnabledMfaConfig(totp = true, passkey = null, required = false)).startEnrollment(
                 authentication,
                 observed,
                 ClientMfaEnrollmentInputResource(
@@ -258,7 +280,7 @@ class ClientMfaEnrollmentControllerTest {
             coEvery { tokenManager.introspectToken(client, "client-token", ACCESS) } returns clientOnlyToken
 
             val exception = assertThrows<BusinessException> {
-                controller(EnabledMfaConfig(totp = true, required = false)).startEnrollment(
+                controller(EnabledMfaConfig(totp = true, passkey = null, required = false)).startEnrollment(
                     authentication,
                     observed,
                     ClientMfaEnrollmentInputResource(
@@ -285,7 +307,7 @@ class ClientMfaEnrollmentControllerTest {
         coEvery { userManager.findByIdOrNull(userId) } returns null
 
         val exception = assertThrows<BusinessException> {
-            controller(EnabledMfaConfig(totp = true, required = false)).startEnrollment(
+            controller(EnabledMfaConfig(totp = true, passkey = null, required = false)).startEnrollment(
                 authentication,
                 observed,
                 ClientMfaEnrollmentInputResource(
