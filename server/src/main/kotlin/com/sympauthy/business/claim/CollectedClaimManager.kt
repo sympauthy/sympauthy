@@ -11,6 +11,7 @@ import com.sympauthy.business.user.UserManager
 import com.sympauthy.business.user.UserWithIdentifierClaims
 import com.sympauthy.data.claim.CollectedClaimEntity
 import com.sympauthy.data.claim.CollectedClaimRepository
+import com.sympauthy.data.claim.findCommittedClaimsContaining
 import com.sympauthy.platform.lock.LockKey
 import com.sympauthy.platform.lock.LockManager
 import io.micronaut.transaction.annotation.Transactional
@@ -108,6 +109,15 @@ open class CollectedClaimManager(
         return collectedClaimRepository.findByUserIdInListAndClaimInList(userIds, claimIds)
             .mapNotNull(collectedClaimMapper::toCollectedClaim)
     }
+
+    /**
+     * The accounts holding an identifier claim whose value holds [text], ignoring case, each once. An account a flow
+     * is still signing up holds none yet.
+     */
+    suspend fun listUserIdsByIdentifierContaining(text: String): List<UUID> = collectedClaimRepository
+        .findCommittedClaimsContaining(claimManager.listIdentifierClaims().map(Claim::id), text)
+        .map(CollectedClaimEntity::userId)
+        .distinct()
 
     /**
      * The accounts [userIds] name, with their identifier claims, keyed by identifier.

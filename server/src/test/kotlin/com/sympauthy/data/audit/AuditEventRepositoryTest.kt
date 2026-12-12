@@ -21,8 +21,8 @@ import java.time.LocalDateTime
 import java.util.*
 
 /**
- * The record of security events: the event written as a JSON column and read back as the document it was, and
- * the claim the retention sweep takes.
+ * The record of security events: the event written as a JSON column and read back as the document it was, the
+ * claim the retention sweep takes, and the page the administration API reads it by.
  */
 class AuditEventRepositoryTest {
 
@@ -109,6 +109,200 @@ class AuditEventRepositoryTest {
         assertEquals(kept.id, events.findById(kept.id)?.id)
     }
 
+    @ParameterizedTest
+    @EnumSource(Database::class)
+    fun `findPage - Keeps the activities asked for, and the outcome`(database: Database) = withFixture(database) {
+        val events = repository<AuditEventRepository>()
+        val client = uniqueClientId()
+        val logon = saveEvent(activity = "LOGON", clientId = client)
+        val failedLogon = saveEvent(activity = "LOGON", failure = "INVALID_CREDENTIALS", clientId = client)
+        saveEvent(activity = "LOGOFF", clientId = client)
+
+        val logons = events.findPage(
+            AuditEventCriteria(activities = setOf("LOGON"), clientIds = listOf(oneOf(client))),
+            newestFirst = false, page = 0, size = 10
+        )
+        val failures = events.findPage(
+            AuditEventCriteria(failed = true, clientIds = listOf(oneOf(client))),
+            newestFirst = false, page = 0, size = 10
+        )
+        val none = events.findPage(
+            AuditEventCriteria(activities = emptySet(), clientIds = listOf(oneOf(client))),
+            newestFirst = false, page = 0, size = 10
+        )
+
+        assertEquals(setOf(logon.id, failedLogon.id), logons.content.map(AuditEventEntity::id).toSet())
+        assertEquals(listOf(failedLogon.id), failures.content.map(AuditEventEntity::id))
+        assertEquals(0, none.totalSize)
+    }
+
+    @ParameterizedTest
+    @EnumSource(Database::class)
+    fun `findPage - Keeps an event about no account where an account is excluded`(database: Database) =
+        withFixture(database) {
+            val events = repository<AuditEventRepository>()
+            val client = uniqueClientId()
+            val excluded = UUID.randomUUID()
+            val other = saveEvent(aboutUserId = UUID.randomUUID(), clientId = client)
+            val aboutNoAccount = saveEvent(aboutClientId = client)
+            saveEvent(aboutUserId = excluded, clientId = client)
+
+            val page = events.findPage(
+                AuditEventCriteria(
+                    aboutUserIds = listOf(AuditEventCondition.NoneOf(excluded)),
+                    clientIds = listOf(oneOf(client))
+                ),
+                newestFirst = false, page = 0, size = 10
+            )
+
+            assertEquals(setOf(other.id, aboutNoAccount.id), page.content.map(AuditEventEntity::id).toSet())
+        }
+
+    @ParameterizedTest
+    @EnumSource(Database::class)
+    fun `findPage - Reads a client off every column naming one`(database: Database) = withFixture(database) {
+        val events = repository<AuditEventRepository>()
+        val client = uniqueClientId()
+        val user = UUID.randomUUID()
+        val about = saveEvent(aboutUserId = user, aboutClientId = client)
+        val actor = saveEvent(aboutUserId = user, actorClientId = client)
+        val concerned = saveEvent(aboutUserId = user, clientId = client)
+        val unrelated = saveEvent(aboutUserId = user, clientId = uniqueClientId())
+
+        val naming = events.findPage(
+            AuditEventCriteria(clientIds = listOf(oneOf(client))),
+            newestFirst = false, page = 0, size = 10
+        )
+        val notNaming = events.findPage(
+            AuditEventCriteria(
+                aboutUserIds = listOf(AuditEventCondition.OneOf(listOf(user))),
+                clientIds = listOf(AuditEventCondition.NoneOf(client))
+            ),
+            newestFirst = false, page = 0, size = 10
+        )
+
+        assertEquals(setOf(about.id, actor.id, concerned.id), naming.content.map(AuditEventEntity::id).toSet())
+        assertEquals(listOf(unrelated.id), notNaming.content.map(AuditEventEntity::id))
+    }
+
+    @ParameterizedTest
+    @EnumSource(Database::class)
+    fun `findPage - Bounds the moment written, orders by it either way, and counts what it kept`(
+        database: Database
+    ) = withFixture(database) {
+        val events = repository<AuditEventRepository>()
+        val client = uniqueClientId()
+        val first = saveEvent(creationDate = BASE_DATE.minusHours(3), clientId = client)
+        val second = saveEvent(creationDate = BASE_DATE.minusHours(2), clientId = client)
+        val third = saveEvent(creationDate = BASE_DATE.minusHours(1), clientId = client)
+        saveEvent(creationDate = BASE_DATE, clientId = client)
+        val criteria = AuditEventCriteria(
+            creationDates = listOf(
+                AuditEventCondition.Compared(AuditEventComparison.GTE, BASE_DATE.minusHours(3)),
+                AuditEventCondition.Compared(AuditEventComparison.LT, BASE_DATE)
+            ),
+            clientIds = listOf(oneOf(client))
+        )
+
+        val oldestFirst = events.findPage(criteria, newestFirst = false, page = 0, size = 2)
+        val newestFirst = events.findPage(criteria, newestFirst = true, page = 0, size = 2)
+        val lastPage = events.findPage(criteria, newestFirst = true, page = 1, size = 2)
+
+        assertEquals(listOf(first.id, second.id), oldestFirst.content.map(AuditEventEntity::id))
+        assertEquals(listOf(third.id, second.id), newestFirst.content.map(AuditEventEntity::id))
+        assertEquals(listOf(first.id), lastPage.content.map(AuditEventEntity::id))
+        assertEquals(3, newestFirst.totalSize)
+    }
+
+    @ParameterizedTest
+    @EnumSource(Database::class)
+    fun `findPage - Searches the clients, the address and the id, ignoring case`(database: Database) =
+        withFixture(database) {
+            val events = repository<AuditEventRepository>()
+            val client = uniqueClientId()
+            val address = "203.0.113.${(1..254).random()}-${UUID.randomUUID()}"
+            val byClient = saveEvent(actorClientId = client)
+            val byAddress = saveEvent(address = address)
+            val byId = saveEvent()
+
+            fun search(text: String) = AuditEventCriteria(search = AuditEventSearch(text, emptyList()))
+
+            assertEquals(
+                listOf(byClient.id),
+                events.findPage(search(client.uppercase()), false, 0, 10).content.map(AuditEventEntity::id)
+            )
+            assertEquals(
+                listOf(byAddress.id),
+                events.findPage(search(address.drop(4)), false, 0, 10).content.map(AuditEventEntity::id)
+            )
+            assertEquals(
+                listOf(byId.id),
+                events.findPage(search(byId.id.toString().uppercase()), false, 0, 10).content
+                    .map(AuditEventEntity::id)
+            )
+        }
+
+    @ParameterizedTest
+    @EnumSource(Database::class)
+    fun `findPage - Reads a wildcard and a quote in the search as themselves`(database: Database) =
+        withFixture(database) {
+            val events = repository<AuditEventRepository>()
+            val client = uniqueClientId()
+            val quoted = saveEvent(address = "it's_%-$client")
+            saveEvent(address = "its--$client")
+
+            val page = events.findPage(
+                AuditEventCriteria(search = AuditEventSearch("'s_%-$client", emptyList())),
+                newestFirst = false, page = 0, size = 10
+            )
+
+            assertEquals(listOf(quoted.id), page.content.map(AuditEventEntity::id))
+        }
+
+    @ParameterizedTest
+    @EnumSource(Database::class)
+    fun `findPage - Matches an event about an account the search found`(database: Database) =
+        withFixture(database) {
+            val events = repository<AuditEventRepository>()
+            val client = uniqueClientId()
+            val found = UUID.randomUUID()
+            val aboutFound = saveEvent(aboutUserId = found, clientId = client)
+            saveEvent(aboutUserId = UUID.randomUUID(), clientId = client)
+
+            val page = events.findPage(
+                AuditEventCriteria(
+                    clientIds = listOf(oneOf(client)),
+                    search = AuditEventSearch("matches-nothing-${UUID.randomUUID()}", listOf(found))
+                ),
+                newestFirst = false, page = 0, size = 10
+            )
+
+            assertEquals(listOf(aboutFound.id), page.content.map(AuditEventEntity::id))
+        }
+
+    @ParameterizedTest
+    @EnumSource(Database::class)
+    fun `findDistinctClientIds - Names each client once, from every column naming one`(database: Database) =
+        withFixture(database) {
+            val events = repository<AuditEventRepository>()
+            val about = uniqueClientId()
+            val actor = uniqueClientId()
+            val concerned = uniqueClientId()
+            saveEvent(aboutClientId = about)
+            saveEvent(actorClientId = actor, clientId = concerned)
+            saveEvent(clientId = concerned)
+
+            val clientIds = events.findDistinctClientIds()
+
+            listOf(about, actor, concerned).forEach { clientId ->
+                assertEquals(1, clientIds.count { it == clientId }, "$clientId is not named exactly once.")
+            }
+        }
+
+    private fun uniqueClientId() = "AuditEventRepositoryTest-${UUID.randomUUID()}"
+
+    private fun oneOf(clientId: String) = AuditEventCondition.OneOf(listOf(clientId))
+
     /** Opens a transaction on this connection and holds [id] in it, leaving both open. */
     private suspend fun Connection.hold(id: UUID) {
         beginTransaction().awaitFirstOrNull()
@@ -122,7 +316,14 @@ class AuditEventRepositoryTest {
     private suspend fun RepositoryFixture.saveEvent(
         creationDate: LocalDateTime = BASE_DATE,
         event: String = """{"class_uid":3002}""",
-        traceId: String? = null
+        traceId: String? = null,
+        activity: String = "LOGON",
+        failure: String? = null,
+        aboutUserId: UUID? = null,
+        aboutClientId: String? = null,
+        actorClientId: String? = null,
+        clientId: String? = null,
+        address: String? = null
     ): AuditEventEntity {
         val events = repository<AuditEventRepository>()
         return events.save(
@@ -131,7 +332,14 @@ class AuditEventRepositoryTest {
                 creationDate = creationDate,
                 event = event,
                 traceId = traceId,
-                spanId = null
+                spanId = null,
+                activity = activity,
+                failure = failure,
+                aboutUserId = aboutUserId,
+                aboutClientId = aboutClientId,
+                actorClientId = actorClientId,
+                clientId = clientId,
+                address = address
             )
         ).also { saved -> deleteOnEnd { events.deleteById(saved.id) } }
     }

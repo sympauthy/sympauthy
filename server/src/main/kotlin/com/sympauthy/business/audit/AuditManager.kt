@@ -13,7 +13,6 @@ import com.sympauthy.business.sharedsignals.CredentialType
 import com.sympauthy.business.sharedsignals.SecurityEventManager
 import com.sympauthy.config.audit.AuditConfig
 import com.sympauthy.config.audit.EnabledAuditConfig
-import com.sympauthy.data.audit.AuditEventEntity
 import com.sympauthy.data.audit.AuditEventRepository
 import com.sympauthy.platform.database.currentConnectionOrNull
 import com.sympauthy.platform.queue.NewQueueItem
@@ -448,15 +447,7 @@ open class AuditManager(
     private suspend fun record(events: List<AuditEvent>) {
         if (events.isEmpty()) return
         val documents = events.map(auditEventMapper::toOcsfDocument)
-        val entities = events.zip(documents) { event, document ->
-            AuditEventEntity(
-                id = event.id,
-                creationDate = event.time,
-                event = auditEventMapper.toText(document),
-                traceId = event.trace?.traceId,
-                spanId = event.trace?.spanId
-            )
-        }
+        val entities = events.zip(documents, auditEventMapper::toEntity)
         auditEventRepository.saveAll(entities).collect()
         if (!auditRecordExporter.isExportOn) return
         val retention = (uncheckedAuditConfig as? EnabledAuditConfig)?.retention

@@ -32,7 +32,32 @@ data class AdminCollectionCapabilitiesResource(
                 "when the collection orders only by the key no two items share."
     )
     @get:JsonProperty("default_sort")
-    val defaultSort: String?
+    val defaultSort: String?,
+    @get:Schema(
+        description = "Field holding the date and time of each item, and how long the collection keeps one. " +
+                "Absent unless the items of the collection are events."
+    )
+    @get:JsonProperty("time")
+    val time: AdminCollectionTimeResource? = null
+)
+
+@Schema(
+    description = "Field holding the date and time of each item of a collection of events, and how long the " +
+            "collection keeps an item."
+)
+@Serdeable
+data class AdminCollectionTimeResource(
+    @get:Schema(description = "Name of the field, as it is sent in the query string.")
+    @get:JsonProperty("field")
+    val field: String,
+    @get:Schema(
+        description = "How long the collection keeps an item, as an ISO-8601 duration: in days where it is a " +
+                "whole number of days, otherwise in the largest unit that divides it. Absent when the items " +
+                "of the collection do not expire.",
+        example = "P90D"
+    )
+    @get:JsonProperty("retention")
+    val retention: String?
 )
 
 @Schema(

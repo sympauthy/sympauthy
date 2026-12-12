@@ -11,6 +11,8 @@ import com.sympauthy.platform.wireName
 import io.micronaut.context.MessageSource
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
+import java.math.BigDecimal
+import java.time.Duration
 import java.util.Locale
 
 /**
@@ -38,8 +40,35 @@ class AdminCollectionCapabilitiesResourceMapper(
         },
         defaultSort = capabilities.defaultSort
             .takeIf(List<CollectionSortKey>::isNotEmpty)
-            ?.joinToString(",", transform = CollectionSortKey::spelling)
+            ?.joinToString(",", transform = CollectionSortKey::spelling),
+        time = capabilities.time?.let {
+            AdminCollectionTimeResource(field = it.field.name, retention = it.retention?.let(::toIsoDuration))
+        }
     )
+
+    /**
+     * [duration] as an ISO-8601 duration in the largest unit dividing it: `P90D`, `PT36H`, `PT90M`, `PT45S`, and
+     * seconds with a fraction where it is not a whole number of seconds, `PT1.5S`.
+     *
+     * Not [Duration.toString], which never counts days, so a retention a deployment wrote as `90d` would read back
+     * as `PT2160H`.
+     */
+    internal fun toIsoDuration(duration: Duration): String {
+        val seconds = duration.seconds
+        return when {
+            duration.nano != 0 -> {
+                val fractional = BigDecimal.valueOf(seconds)
+                    .add(BigDecimal.valueOf(duration.nano.toLong(), NANO_DIGITS))
+                    .stripTrailingZeros()
+                    .toPlainString()
+                "PT${fractional}S"
+            }
+            seconds % SECONDS_PER_DAY == 0L -> "P${seconds / SECONDS_PER_DAY}D"
+            seconds % SECONDS_PER_HOUR == 0L -> "PT${seconds / SECONDS_PER_HOUR}H"
+            seconds % SECONDS_PER_MINUTE == 0L -> "PT${seconds / SECONDS_PER_MINUTE}M"
+            else -> "PT${seconds}S"
+        }
+    }
 
     private fun toFilterResource(
         field: CollectionField,
@@ -71,4 +100,11 @@ class AdminCollectionCapabilitiesResourceMapper(
     private fun nameOf(key: String, default: String, locale: Locale): String = adminMessageSource
         .getMessage(key, locale)
         .orElseGet { displayMessageSource.getMessage(key, default, locale) }
+
+    private companion object {
+        const val SECONDS_PER_MINUTE = 60L
+        const val SECONDS_PER_HOUR = 3_600L
+        const val SECONDS_PER_DAY = 86_400L
+        const val NANO_DIGITS = 9
+    }
 }

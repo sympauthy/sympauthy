@@ -1,6 +1,8 @@
 package com.sympauthy.data.claim
 
+import com.sympauthy.data.escapedForLike
 import io.micronaut.data.annotation.Query
+import io.micronaut.data.model.jpa.criteria.PersistentEntityCriteriaBuilder
 import io.micronaut.data.repository.jpa.criteria.PredicateSpecification
 import io.micronaut.data.repository.jpa.kotlin.CoroutineJpaSpecificationExecutor
 import io.micronaut.data.repository.kotlin.CoroutineCrudRepository
@@ -83,4 +85,29 @@ suspend fun CollectedClaimRepository.findCommittedClaimsMatching(
         }
     }
     return findAll(PredicateSpecification.where(criteria)).toList()
+}
+
+/**
+ * Find the committed claims among [claimIds] whose value holds [text], ignoring case, or nothing where [claimIds] is
+ * empty. A claim a session is still signing up is excluded — see `docs/design/provisional-user.md`.
+ */
+suspend fun CollectedClaimRepository.findCommittedClaimsContaining(
+    claimIds: Collection<String>,
+    text: String
+): List<CollectedClaimEntity> {
+    if (claimIds.isEmpty()) {
+        return emptyList()
+    }
+    val specification = PredicateSpecification<CollectedClaimEntity> { root, builder ->
+        val claim = root.get<String>(CollectedClaimEntity::claim.name)
+        builder.and(
+            builder.isNull(root.get<UUID>(CollectedClaimEntity::sessionId.name)),
+            builder.or(*claimIds.map { builder.equal(claim, it) }.toTypedArray()),
+            (builder as PersistentEntityCriteriaBuilder).containsStringIgnoreCase(
+                root.get(CollectedClaimEntity::value.name),
+                builder.literal(text.escapedForLike())
+            )
+        )
+    }
+    return findAll(specification).toList()
 }

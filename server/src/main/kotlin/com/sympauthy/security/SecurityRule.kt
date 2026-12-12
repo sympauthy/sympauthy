@@ -24,6 +24,7 @@ object SecurityRule {
     const val ADMIN_GRANTS_READ = "SCOPE_${AdminScopeId.GRANTS_READ}"
     const val ADMIN_GRANTS_WRITE = "SCOPE_${AdminScopeId.GRANTS_WRITE}"
     const val ADMIN_INTERACTIVE_FLOW_SESSIONS_READ = "SCOPE_${AdminScopeId.INTERACTIVE_FLOW_SESSIONS_READ}"
+    const val ADMIN_AUDIT_READ = "SCOPE_${AdminScopeId.AUDIT_READ}"
 
     const val CLIENT_USERS_READ = "SCOPE_${BuiltInClientScopeId.USERS_READ}"
     const val CLIENT_USERS_MFA_READ = "SCOPE_${BuiltInClientScopeId.USERS_MFA_READ}"

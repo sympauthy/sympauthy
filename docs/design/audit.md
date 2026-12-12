@@ -4,10 +4,11 @@ The record of the server's security events: the sign-ins it refused and accepted
 revoked, the consents, passwords, second factors, claims and provider links that changed, and the
 invitations created and revoked. This document holds which events are recorded and which are not,
 the OCSF event each is written as, who an event names as its actor and where it says the request
-came from, how long the record keeps one, and how each reaches the deployment's SIEM through its
-collector. How an item is delivered after its change commits is [delivery](delivery.md)'s; the
-collector, its condition and the keys naming it are [telemetry](telemetry.md)'s; where a request is
-believed to come from is [the security context](security-context.md)'s.
+came from, how long the record keeps one, how each reaches the deployment's SIEM through its
+collector, and how an administrator reads it back. How an item is delivered after its change commits
+is [delivery](delivery.md)'s; the collector, its condition and the keys naming it are
+[telemetry](telemetry.md)'s; where a request is believed to come from is [the security
+context](security-context.md)'s.
 
 ## What the record is for
 
@@ -265,8 +266,9 @@ publication after the commit that lost.
 **An administrator revoking many grants writes a Logoff for each inside that transaction**, which
 it holds the longer for, as a revocation already holds it for its logout tokens.
 
-**How the record is stored is not a contract.** No surface reads it yet: an operator reads it
-through the SIEM, and a deployment with no collector keeps it for the surfaces that will.
+**How the record is stored is not a contract.** The administration API reads it through [the
+collection](#an-administrator-reads-the-record-as-a-collection) and nothing else, and the SIEM reads
+the copy the export delivered.
 
 ## The record is kept for `audit.retention`
 
@@ -274,6 +276,51 @@ through the SIEM, and a deployment with no collector keeps it for the surfaces t
 which are personal data kept no longer than they are read for. The deletion is a job run every
 fifteen minutes under a job lease, like the other cleaners, and counted on
 `sympauthy.job.deletions`.
+
+## An administrator reads the record as a collection
+
+**`GET /api/v1/admin/audit-events` lists the events the record still holds**, under
+`admin:audit:read`, as [every collection does](../standards/collection-standard.md). It answers a
+deployment with no SIEM, and an administrator without access to one, the questions the record is
+kept for: which accounts were tried, from where and how often, and who revoked a grant or removed a
+factor.
+
+**Under that scope alone, an event is read in full**, the identifiers of the people it names and the
+address it came from included. Reading the record is reading whose accounts were tried and from
+where, so requiring `admin:users:read` as well would leave a reader unable to answer the question it
+is read for, as [the grants
+decided](design-faq.md#how-does-a-grant-name-the-person-it-was-opened-for).
+
+**An event is listed in the server's own format, with OCSF's codes.** An administrator is not
+expected to read OCSF, so an item is a summary — what happened, how it ended, what it is about, who
+acted, the client it concerns and the address — and every code it carries is OCSF's: its type is the
+class and the activity [the export names its log records
+by](#each-event-reaches-the-siem-through-the-collector), without `ocsf.`, its status OCSF's status
+and its reason the event's `status_detail`. The list adds a format, not a vocabulary — see [the
+design FAQ](design-faq.md#is-a-listed-event-ocsf-or-the-servers-own-format).
+
+**A person an event names is read as they are now.** The record holds one identifier per person,
+without the claim it belongs to, so a person is read from their account and embedded as [a grant
+embeds the person it was opened
+for](design-faq.md#how-does-a-grant-name-the-person-it-was-opened-for). An account whose address
+changed since a refused sign-in shows its new address against it — see [the design
+FAQ](design-faq.md#is-a-person-in-a-listed-event-read-as-recorded-or-as-they-are-now).
+
+**`user` filters on the account an event is about, and `client` on any client it names** — the one
+it is about, the one that acted and the one it concerns. An administrator who acted is not matched
+by `user`. `q` matches the identifier claims of the account an event is about, the clients it names,
+its address and its id; neither the address nor the id is a filter.
+
+**The collection keeps the standard's order, oldest first.** A console reading newest first asks
+for `sort=-time` beside an upper bound on `time` fixed when the list loads, so events written while
+an administrator turns pages fall outside the bound rather than pushing rows from one page onto the
+next — see [the design
+FAQ](design-faq.md#does-the-security-event-collection-read-newest-first).
+
+**The collection publishes `audit.retention` as how long it keeps an event**, under [the `time` a
+collection of events publishes](../standards/collection-standard.md#the-capability-document), so a
+console draws the time range it offers without a configuration scope. A bound older than the
+retention is not refused: it answers what the record still holds.
 
 ## Each event reaches the SIEM through the collector
 
@@ -364,14 +411,26 @@ neither. A successful Logon reads its place from the session's proven place inst
 **The correlation id is the transaction's**, drawn by its first event and dropped once its
 connection closes, so every event one change writes shares it without a parameter naming it.
 
+**`AuditEventCollectionManager` reads the record for the administration API**, and its criteria
+reach the database: the record is written on every refused guess and kept for `audit.retention`, so
+reading all of it to answer a page would cost what the record holds rather than what the page shows
+— see [the design
+FAQ](design-faq.md#is-the-security-event-collection-read-in-memory-as-the-others-are).
+`audit_events` copies out of each event the columns it is filtered and searched on, written by
+`AuditEventMapper` with the document, and `RecordedAuditEventMapper` reads an event back.
+
 **`AuditDeliverer` delivers the `collector` destination's items** through `AuditRecordExporter`, in
 `platform.telemetry`, which holds the exporter copied from the SDK's and builds each log record. The
 retention job is `CleanExpiredAuditEventCron`, handing the sweep to `AuditEventCleaner`.
 
 ## What this document does not settle
 
-**Reading the record through the administration API.** Its filters, its scope and its paging are a
-feature of their own; until it lands, an operator reads the record in the SIEM.
+**An event's own page.** Reading one event by its id, with its OCSF document, its location, its user
+agent and the events of the same change, is a feature of its own, and so is a filter on who acted,
+on the address, on the correlation id, on the reason or on the location.
+
+**Whether the record is being delivered to the SIEM.** The collector's condition and the queue's
+metrics say it; the administration API does not.
 
 **A person's own security history.** Which events a person sees, and how an OCSF event is told to
 them in their language, are a feature of their own.
