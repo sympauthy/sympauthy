@@ -44,6 +44,11 @@ data class AuditEvent(
      */
     val isMfa: Boolean? = null,
     /**
+     * The second factor an Enable or a Disable MFA Factors changed, and the passkey a Logon used, succeeded or failed.
+     * Null on a Logon no passkey took part in.
+     */
+    val authFactor: AuditAuthFactor? = null,
+    /**
      * The grant a Logon or an Account Switch opened, or a Logoff revoked.
      */
     val sessionId: UUID? = null,
@@ -131,6 +136,22 @@ data class AuditService(
     val uid: String?,
     val name: String?
 )
+
+/**
+ * A kind of second factor, as OCSF's `auth_factors` names it: its `factor_type_id` and `factor_type`, and whether it
+ * is a time-based one-time password.
+ */
+enum class AuditAuthFactor(val factorTypeId: Int, val factorType: String, val isTotp: Boolean?) {
+    /**
+     * A TOTP authenticator, which OCSF counts as an OTP.
+     */
+    OTP(7, "OTP", true),
+
+    /**
+     * A passkey.
+     */
+    WEBAUTHN(10, "WebAuthn", null)
+}
 
 enum class AuditAuthProtocol(val protocolId: Int, val protocolName: String) {
     UNKNOWN(0, "Unknown"),

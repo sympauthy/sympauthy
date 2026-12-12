@@ -35,6 +35,12 @@ data class InteractiveFlowSessionStepReauthentication(
      * enrolled, is handled by a separate appended [InteractiveFlowStep.MFA_CHALLENGE]).
      */
     val primaryCredentialProvenDate: LocalDateTime? = null,
+
+    /**
+     * Identifier of the passkey that proved the account, or null where another credential proved it or none has yet.
+     * A passkey proves the account's second factor too.
+     */
+    val passkeyId: UUID? = null,
 ) {
     /**
      * Whether the end-user has proven the account's primary credential.

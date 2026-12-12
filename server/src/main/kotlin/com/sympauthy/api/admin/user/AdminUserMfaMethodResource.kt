@@ -14,9 +14,12 @@ data class AdminUserMfaMethodResource(
     @get:Schema(description = "Identifier of the MFA method.")
     @get:JsonProperty("mfa_id")
     val mfaId: UUID,
-    @get:Schema(description = "Type of the MFA method.", allowableValues = ["totp"])
+    @get:Schema(description = "Type of the MFA method.", allowableValues = ["totp", "passkey"])
     val type: String,
-    @get:Schema(description = "Date and time at which the end-user confirmed the MFA method, in UTC.")
+    @get:Schema(
+        description = "Date and time at which the end-user confirmed the MFA method, in UTC: when they confirmed " +
+            "a TOTP enrollment with a first code, or registered a passkey."
+    )
     @get:JsonProperty("registered_at")
     val registeredAt: LocalDateTime
 )

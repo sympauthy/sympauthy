@@ -1,0 +1,51 @@
+package com.sympauthy.business.flow.mfa
+
+import com.sympauthy.business.flow.InteractiveFlowStep
+import com.sympauthy.business.flow.InteractiveFlowStepPage
+import com.sympauthy.business.mfa.MfaMethodType
+
+/**
+ * The step a session enrolls [this] method in, right after [InteractiveFlowStep.MFA_ENROLLMENT].
+ */
+val MfaMethodType.enrollmentStep: InteractiveFlowStep
+    get() = when (this) {
+        MfaMethodType.TOTP -> InteractiveFlowStep.TOTP_ENROLLMENT
+        MfaMethodType.PASSKEY -> InteractiveFlowStep.PASSKEY_ENROLLMENT
+    }
+
+/**
+ * The page [this] method is enrolled on.
+ */
+val MfaMethodType.enrollmentPage: InteractiveFlowStepPage
+    get() = when (this) {
+        MfaMethodType.TOTP -> InteractiveFlowStepPage.MfaTotpEnroll
+        MfaMethodType.PASSKEY -> InteractiveFlowStepPage.MfaPasskeyEnroll
+    }
+
+/**
+ * The step a session answers [this] method's challenge in, right after [InteractiveFlowStep.MFA_CHALLENGE].
+ */
+val MfaMethodType.challengeStep: InteractiveFlowStep
+    get() = when (this) {
+        MfaMethodType.TOTP -> InteractiveFlowStep.TOTP_CHALLENGE
+        MfaMethodType.PASSKEY -> InteractiveFlowStep.PASSKEY_CHALLENGE
+    }
+
+/**
+ * The page [this] method's challenge is answered on.
+ */
+val MfaMethodType.challengePage: InteractiveFlowStepPage
+    get() = when (this) {
+        MfaMethodType.TOTP -> InteractiveFlowStepPage.MfaTotpChallenge
+        MfaMethodType.PASSKEY -> InteractiveFlowStepPage.MfaPasskeyChallenge
+    }
+
+/**
+ * The steps a session enrolls a method in, one per method.
+ */
+val ENROLLMENT_STEPS: Set<InteractiveFlowStep> = MfaMethodType.entries.map { it.enrollmentStep }.toSet()
+
+/**
+ * The steps a session answers a method's challenge in, one per method.
+ */
+val CHALLENGE_STEPS: Set<InteractiveFlowStep> = MfaMethodType.entries.map { it.challengeStep }.toSet()

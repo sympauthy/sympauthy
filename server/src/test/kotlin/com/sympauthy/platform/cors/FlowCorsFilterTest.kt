@@ -50,7 +50,8 @@ class FlowCorsFilterTest {
             signInUri = URI.create("$FLOW_ORIGIN/sign-in"),
             collectClaimsUri = URI.create("$FLOW_ORIGIN/claims"),
             validateClaimsUri = URI.create("$FLOW_ORIGIN/validate"),
-            errorUri = URI.create("$OTHER_FLOW_ORIGIN/error")
+            errorUri = URI.create("$OTHER_FLOW_ORIGIN/error"),
+            mfaPasskeyChallengeUri = URI.create("$MFA_ORIGIN/mfa/passkey")
         )
         filter = FlowCorsFilter(EnabledAuthorizationFlowsConfig(flow, emptyList()), corsPreflightHeaders)
     }
@@ -67,7 +68,7 @@ class FlowCorsFilterTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = [FLOW_ORIGIN, OTHER_FLOW_ORIGIN])
+    @ValueSource(strings = [FLOW_ORIGIN, OTHER_FLOW_ORIGIN, MFA_ORIGIN])
     fun `doFilter - Answer a preflight from the origin of a flow's page with the preflight headers`(origin: String) {
         every { corsPreflightHeaders.addTo(any(), ALLOWED_METHODS) } answers {
             firstArg<MutableHttpResponse<*>>().header(HttpHeaders.ACCESS_CONTROL_ALLOW_HEADERS, ALLOWED_HEADERS)
@@ -134,6 +135,9 @@ class FlowCorsFilterTest {
 
         /** On a port of its own, which is part of the origin. */
         const val OTHER_FLOW_ORIGIN = "http://localhost:5173"
+
+        /** Serving only a page past the sign-in and the claims. */
+        const val MFA_ORIGIN = "https://mfa.example.com"
         const val UNKNOWN_ORIGIN = "https://evil.example.com"
         const val ALLOWED_METHODS = "GET, POST, PUT, DELETE, OPTIONS"
         const val ALLOWED_HEADERS = "Content-Type, X-Preflight-Double"

@@ -5,11 +5,14 @@ import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.step.mfachallenge.MfaChallengeInteractiveFlowStepManager
 import com.sympauthy.business.flow.step.mfaenrollment.MfaEnrollmentInteractiveFlowStepManager
+import com.sympauthy.business.mfa.MfaMethodType
+import com.sympauthy.business.mfa.PasskeyManager
 import com.sympauthy.business.mfa.TotpManager
 import com.sympauthy.config.mfa.MfaConfig
 import com.sympauthy.config.mfa.orThrow
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
+import java.util.UUID
 
 /**
  * Manager deciding which second factor the account an interactive flow session established calls for, and whether
@@ -24,27 +27,30 @@ class InteractiveFlowSessionMfaManager(
     @Inject private val sessionManager: InteractiveFlowSessionManager,
     @Inject private val uncheckedMfaConfig: MfaConfig,
     @Inject private val totpManager: TotpManager,
+    @Inject private val passkeyManager: PasskeyManager,
 ) {
 
     /**
      * The second factor to insert right after the step that established the account of [session], or empty where
-     * the account calls for none or an MFA step is already on the session.
+     * the account calls for none, an MFA step is already on the session, or the session passed its second factor
+     * already — a passkey signing it in passes it.
      */
     suspend fun getFollowUpSteps(session: OnGoingInteractiveFlowSession): List<InteractiveFlowStep> {
-        if (hasMfaStep(session)) return emptyList()
+        if (session.mfaPassed || hasMfaStep(session)) return emptyList()
         return listOfNotNull(getRequiredMfaStepOrNull(session))
     }
 
     /**
      * The challenge to insert right after a step that proves the account of [session] rather than establishing it,
      * as a re-authentication does: [InteractiveFlowStep.MFA_CHALLENGE] where the account is enrolled, or empty where
-     * it is not, MFA is disabled, the session holds no account, or an MFA step is already on the session.
+     * it is not, MFA is disabled, the session holds no account, an MFA step is already on the session, or the session
+     * passed its second factor already — a passkey proving the account passes it.
      *
      * Proving an account holds it to the second factor it already has, so this never asks for an enrollment, whether
      * MFA is required or the account signed up in this session.
      */
     suspend fun getChallengeFollowUpSteps(session: OnGoingInteractiveFlowSession): List<InteractiveFlowStep> {
-        if (hasMfaStep(session)) return emptyList()
+        if (session.mfaPassed || hasMfaStep(session)) return emptyList()
         return if (isEnrolled(session)) listOf(InteractiveFlowStep.MFA_CHALLENGE) else emptyList()
     }
 
@@ -71,7 +77,7 @@ class InteractiveFlowSessionMfaManager(
 
     /**
      * Return the MFA step the account of [session] calls for, or null when it calls for none. Evaluated only when
-     * MFA is enabled (TOTP configured):
+     * MFA is enabled (TOTP or passkeys configured):
      * - the account is already enrolled -> [InteractiveFlowStep.MFA_CHALLENGE] (takes precedence over required)
      * - the account signed up during this session -> [InteractiveFlowStep.MFA_ENROLLMENT] (skippable iff MFA
      *   is not required)
@@ -96,25 +102,54 @@ class InteractiveFlowSessionMfaManager(
         it == InteractiveFlowStep.MFA_ENROLLMENT || it == InteractiveFlowStep.MFA_CHALLENGE
     }
 
-    private companion object {
-        /**
-         * The steps a session goes through for its account's second factor.
-         */
-        val SECOND_FACTOR_STEPS = setOf(
-            InteractiveFlowStep.MFA_ENROLLMENT,
-            InteractiveFlowStep.TOTP_ENROLLMENT,
-            InteractiveFlowStep.MFA_CHALLENGE,
-            InteractiveFlowStep.TOTP_CHALLENGE
+    /**
+     * The methods enabled on this server, in the order a selection page lists them.
+     */
+    fun getEnabledMethodTypes(): List<MfaMethodType> {
+        val mfaConfig = uncheckedMfaConfig.orThrow()
+        return listOfNotNull(
+            MfaMethodType.TOTP.takeIf { mfaConfig.totp },
+            MfaMethodType.PASSKEY.takeIf { mfaConfig.passkey != null }
         )
     }
 
     /**
-     * Whether MFA is enabled and the account of [session] has a method enrolled. False for a session holding no
+     * The methods enabled on this server that the account [userId] holds, in the order a selection page lists them.
+     * A method the account holds while it is disabled is not one it is enrolled in.
+     */
+    suspend fun findEnrolledMethodTypes(userId: UUID): List<MfaMethodType> {
+        return getEnabledMethodTypes().filter { type ->
+            when (type) {
+                MfaMethodType.TOTP -> totpManager.findEnrolledMethodTypes(userId).isNotEmpty()
+                MfaMethodType.PASSKEY -> passkeyManager.isEnrolled(userId)
+            }
+        }
+    }
+
+    /**
+     * The methods the account [userId] holds, whether or not each is enabled, as an operator reading a session is
+     * told of them.
+     */
+    suspend fun findHeldMethodTypes(userId: UUID): List<MfaMethodType> {
+        return totpManager.findEnrolledMethodTypes(userId) +
+            listOfNotNull(MfaMethodType.PASSKEY.takeIf { passkeyManager.isEnrolled(userId) })
+    }
+
+    private companion object {
+        /**
+         * The steps a session goes through for its account's second factor.
+         */
+        val SECOND_FACTOR_STEPS = setOf(InteractiveFlowStep.MFA_ENROLLMENT, InteractiveFlowStep.MFA_CHALLENGE) +
+            ENROLLMENT_STEPS + CHALLENGE_STEPS
+    }
+
+    /**
+     * Whether the account of [session] has a method enrolled among those enabled. False for a session holding no
      * account.
      */
     private suspend fun isEnrolled(session: OnGoingInteractiveFlowSession): Boolean {
         if (!uncheckedMfaConfig.orThrow().enabled) return false
-        session.userId ?: return false
-        return totpManager.isEnrolled(sessionManager.getUser(session))
+        val userId = session.userId ?: return false
+        return findEnrolledMethodTypes(userId).isNotEmpty()
     }
 }

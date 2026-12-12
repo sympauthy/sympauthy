@@ -4,8 +4,10 @@ import com.sympauthy.business.flow.InteractiveFlow
 import com.sympauthy.business.flow.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.InteractiveFlowStepPage
+import com.sympauthy.business.flow.InteractiveFlowType
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.SIGN_IN_ANY_ACCOUNT
+import com.sympauthy.business.mfa.MfaMethodType
 import io.mockk.every
 import io.mockk.junit5.MockKExtension
 import io.mockk.mockk
@@ -31,6 +33,13 @@ class InteractiveFlowRouteTest {
         every { this@mockk.steps } returns steps.toList()
     }
 
+    private fun served(
+        current: InteractiveFlowCurrentStep,
+        session: OnGoingInteractiveFlowSession,
+        flow: InteractiveFlow,
+        enabledMethodTypes: List<MfaMethodType> = MfaMethodType.entries
+    ) = InteractiveFlowRoute.servedOn(current, session, flow) { enabledMethodTypes }
+
     private val resetCodeStep = InteractiveFlowCurrentStep(
         InteractiveFlowStep.PASSWORD_RESET_VALIDATION,
         InteractiveFlowStepPage.ResetPasswordValidate,
@@ -39,7 +48,7 @@ class InteractiveFlowRouteTest {
 
     @Test
     fun `servedOn - Serves the sign-up, the reset and the providers beside a sign-in allowing them`() {
-        val served = InteractiveFlowRoute.servedOn(
+        val served = served(
             InteractiveFlowCurrentStep(InteractiveFlowStep.SIGN_IN, SIGN_IN_ANY_ACCOUNT, mockk()),
             mockk(),
             mockk()
@@ -58,7 +67,7 @@ class InteractiveFlowRouteTest {
 
     @Test
     fun `servedOn - Serves neither the sign-up nor the reset beside a re-authentication`() {
-        val served = InteractiveFlowRoute.servedOn(
+        val served = served(
             InteractiveFlowCurrentStep(
                 InteractiveFlowStep.REAUTHENTICATION,
                 InteractiveFlowStepPage.SignIn(UUID.randomUUID(), signUpAllowed = false, passwordResetAllowed = false),
@@ -82,7 +91,7 @@ class InteractiveFlowRouteTest {
                 InteractiveFlowRoute.PASSWORD_RESET,
                 InteractiveFlowRoute.PROVIDER_AUTHORIZE
             ),
-            InteractiveFlowRoute.servedOn(signUp, session, flow(signUpPage))
+            served(signUp, session, flow(signUpPage))
         )
         assertEquals(
             setOf(
@@ -91,13 +100,13 @@ class InteractiveFlowRouteTest {
                 InteractiveFlowRoute.PASSWORD_RESET,
                 InteractiveFlowRoute.PROVIDER_AUTHORIZE
             ),
-            InteractiveFlowRoute.servedOn(signUp, session, flow(null))
+            served(signUp, session, flow(null))
         )
     }
 
     @Test
     fun `servedOn - Serves the sign-in beside the reset code of a session signing in`() {
-        val served = InteractiveFlowRoute.servedOn(
+        val served = served(
             resetCodeStep,
             session(
                 InteractiveFlowStep.PASSWORD_RESET,
@@ -122,7 +131,7 @@ class InteractiveFlowRouteTest {
 
     @Test
     fun `servedOn - Serves no sign-in beside the reset code of an invitation the sign-up page serves`() {
-        val served = InteractiveFlowRoute.servedOn(
+        val served = served(
             resetCodeStep,
             session(
                 InteractiveFlowStep.PASSWORD_RESET,
@@ -150,8 +159,12 @@ class InteractiveFlowRouteTest {
         val flow = mockk<InteractiveFlow>()
 
         assertEquals(
-            setOf(InteractiveFlowRoute.MFA_CHALLENGE, InteractiveFlowRoute.TOTP_CHALLENGE),
-            InteractiveFlowRoute.servedOn(
+            setOf(
+                InteractiveFlowRoute.MFA_CHALLENGE,
+                InteractiveFlowRoute.TOTP_CHALLENGE,
+                InteractiveFlowRoute.PASSKEY_CHALLENGE
+            ),
+            served(
                 InteractiveFlowCurrentStep(
                     InteractiveFlowStep.MFA_CHALLENGE,
                     InteractiveFlowStepPage.MfaSelectionForChallenge,
@@ -163,7 +176,7 @@ class InteractiveFlowRouteTest {
         )
         assertEquals(
             setOf(InteractiveFlowRoute.TOTP_CHALLENGE),
-            InteractiveFlowRoute.servedOn(
+            served(
                 InteractiveFlowCurrentStep(
                     InteractiveFlowStep.TOTP_CHALLENGE,
                     InteractiveFlowStepPage.MfaTotpChallenge,
@@ -182,7 +195,7 @@ class InteractiveFlowRouteTest {
 
         assertEquals(
             setOf(InteractiveFlowRoute.CLAIMS_VALIDATION, InteractiveFlowRoute.CLAIMS),
-            InteractiveFlowRoute.servedOn(
+            served(
                 InteractiveFlowCurrentStep(
                     InteractiveFlowStep.CLAIMS_VALIDATION,
                     InteractiveFlowStepPage.ValidateClaims(null),
@@ -194,10 +207,91 @@ class InteractiveFlowRouteTest {
         )
         assertEquals(
             setOf(InteractiveFlowRoute.CLAIMS),
-            InteractiveFlowRoute.servedOn(
+            served(
                 InteractiveFlowCurrentStep(InteractiveFlowStep.CLAIMS, InteractiveFlowStepPage.CollectClaims, session),
                 session,
                 flow
+            )
+        )
+    }
+
+    @Test
+    fun `servedOn - Serves beside the choice of a method to enroll each method the session has not enrolled`() {
+        val session = mockk<OnGoingInteractiveFlowSession> {
+            every { steps } returns listOf(
+                InteractiveFlowStep.SIGN_UP,
+                InteractiveFlowStep.MFA_ENROLLMENT,
+                InteractiveFlowStep.PASSKEY_ENROLLMENT
+            )
+            every { flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
+        }
+
+        assertEquals(
+            setOf(InteractiveFlowRoute.MFA_ENROLLMENT, InteractiveFlowRoute.TOTP_ENROLLMENT),
+            served(
+                InteractiveFlowCurrentStep(
+                    InteractiveFlowStep.MFA_ENROLLMENT,
+                    InteractiveFlowStepPage.MfaSelectionForEnrollment,
+                    session
+                ),
+                session,
+                mockk()
+            )
+        )
+    }
+
+    @Test
+    fun `servedOn - Serves no passkey enrollment beside an enrollment a client or an administrator started`() {
+        val session = mockk<OnGoingInteractiveFlowSession> {
+            every { steps } returns listOf(InteractiveFlowStep.CONFIRM, InteractiveFlowStep.MFA_ENROLLMENT)
+            every { flowType } returns InteractiveFlowType.MFA_ENROLLMENT
+        }
+
+        assertEquals(
+            setOf(InteractiveFlowRoute.MFA_ENROLLMENT, InteractiveFlowRoute.TOTP_ENROLLMENT),
+            served(
+                InteractiveFlowCurrentStep(
+                    InteractiveFlowStep.MFA_ENROLLMENT,
+                    InteractiveFlowStepPage.MfaSelectionForEnrollment,
+                    session
+                ),
+                session,
+                mockk()
+            )
+        )
+    }
+
+    @Test
+    fun `servedOn - Serves no method turned off beside either choice`() {
+        val session = mockk<OnGoingInteractiveFlowSession> {
+            every { steps } returns listOf(InteractiveFlowStep.SIGN_UP, InteractiveFlowStep.MFA_ENROLLMENT)
+            every { flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
+        }
+
+        assertEquals(
+            setOf(InteractiveFlowRoute.MFA_ENROLLMENT, InteractiveFlowRoute.PASSKEY_ENROLLMENT),
+            served(
+                InteractiveFlowCurrentStep(
+                    InteractiveFlowStep.MFA_ENROLLMENT,
+                    InteractiveFlowStepPage.MfaSelectionForEnrollment,
+                    session
+                ),
+                session,
+                mockk(),
+                listOf(MfaMethodType.PASSKEY)
+            )
+        )
+        assertEquals(
+            setOf(InteractiveFlowRoute.MFA_CHALLENGE, InteractiveFlowRoute.PASSKEY_CHALLENGE),
+            served(
+                InteractiveFlowCurrentStep(
+                    InteractiveFlowStep.MFA_CHALLENGE,
+                    InteractiveFlowStepPage.MfaSelectionForChallenge,
+                    session
+                ),
+                session,
+                mockk(),
+                listOf(MfaMethodType.PASSKEY)
             )
         )
     }

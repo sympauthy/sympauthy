@@ -14,6 +14,7 @@ CREATE TABLE grants
     client_scopes             text array NOT NULL DEFAULT ARRAY[],
     authentication_date       timestamp,
     password_id               uuid,
+    passkey_id                uuid,
 
     requested_id_token_claims text array NOT NULL DEFAULT ARRAY[],
     requested_userinfo_claims text array NOT NULL DEFAULT ARRAY[],
@@ -37,3 +38,4 @@ CREATE INDEX grants__user_id ON grants (user_id);
 CREATE UNIQUE INDEX grants__session_id ON grants (session_id);
 CREATE INDEX grants__actor_grant_id ON grants (actor_grant_id);
 CREATE INDEX grants__password_id ON grants (password_id);
+CREATE INDEX grants__passkey_id ON grants (passkey_id);

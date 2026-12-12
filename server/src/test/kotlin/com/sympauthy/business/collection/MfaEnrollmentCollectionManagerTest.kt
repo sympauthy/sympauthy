@@ -1,6 +1,9 @@
 package com.sympauthy.business.collection
 
 import com.sympauthy.api.criteriaOf
+import com.sympauthy.business.mfa.MfaMethodType
+import com.sympauthy.business.mfa.Passkey
+import com.sympauthy.business.mfa.PasskeyManager
 import com.sympauthy.business.mfa.TotpEnrollment
 import com.sympauthy.business.mfa.TotpManager
 import com.sympauthy.business.user.User
@@ -22,6 +25,9 @@ class MfaEnrollmentCollectionManagerTest {
 
     @MockK
     lateinit var totpManager: TotpManager
+
+    @MockK
+    lateinit var passkeyManager: PasskeyManager
 
     @InjectMockKs
     lateinit var mfaEnrollmentCollectionManager: MfaEnrollmentCollectionManager
@@ -52,6 +58,7 @@ class MfaEnrollmentCollectionManagerTest {
         val tiedFirst = enrollment(id(1))
         val tiedSecond = enrollment(id(2))
         val earlier = enrollment(id(3), confirmedDate = confirmedDate.minusDays(1))
+        coEvery { passkeyManager.findByUserId(userId) } returns emptyList()
         coEvery { totpManager.findConfirmedEnrollments(userId) } returns listOf(tiedSecond, tiedFirst, earlier)
 
         val result = mfaEnrollmentCollectionManager.listConfirmedEnrollments(user, criteriaOf(), firstPage)
@@ -66,6 +73,7 @@ class MfaEnrollmentCollectionManagerTest {
             id(1), confirmedDate = confirmedDate.plusDays(1), creationDate = confirmedDate.minusDays(7)
         )
         val confirmedEarlier = enrollment(id(2))
+        coEvery { passkeyManager.findByUserId(userId) } returns emptyList()
         coEvery { totpManager.findConfirmedEnrollments(userId) } returns listOf(startedEarlier, confirmedEarlier)
 
         val result = mfaEnrollmentCollectionManager.listConfirmedEnrollments(user, criteriaOf(), firstPage)
@@ -75,6 +83,7 @@ class MfaEnrollmentCollectionManagerTest {
 
     @Test
     fun `listConfirmedEnrollments - Return the page the parameters name`() = runTest {
+        coEvery { passkeyManager.findByUserId(userId) } returns emptyList()
         coEvery { totpManager.findConfirmedEnrollments(userId) } returns listOf(
             enrollment(id(1)),
             enrollment(id(2)),
@@ -94,4 +103,24 @@ class MfaEnrollmentCollectionManagerTest {
         sort: String? = null
     ): CollectionCriteria =
         mfaEnrollmentCollectionManager.capabilities().criteriaOf(*filters, sort = sort)
+
+    @Test
+    fun `listConfirmedEnrollments - List the passkeys beside the TOTP enrollments, each confirmed once registered`() =
+        runTest {
+            val passkey = Passkey(
+                id = id(2),
+                userId = userId,
+                credentialId = ByteArray(16),
+                attestedCredentialData = ByteArray(64),
+                attachment = null,
+                creationDate = confirmedDate.minusDays(1)
+            )
+            coEvery { totpManager.findConfirmedEnrollments(userId) } returns listOf(enrollment(id(1)))
+            coEvery { passkeyManager.findByUserId(userId) } returns listOf(passkey)
+
+            val result = mfaEnrollmentCollectionManager.listConfirmedEnrollments(user, criteriaOf(), firstPage)
+
+            assertEquals(listOf(MfaMethodType.PASSKEY, MfaMethodType.TOTP), result.items.map { it.type })
+            assertEquals(passkey.creationDate, result.items.first().confirmedDate)
+        }
 }

@@ -3,6 +3,7 @@ package com.sympauthy.business.audit
 import com.sympauthy.business.claim.CollectedClaim
 import com.sympauthy.business.claim.CollectedClaimManager
 import com.sympauthy.business.client.ClientManager
+import com.sympauthy.business.mfa.PasskeyManager
 import com.sympauthy.business.mfa.TotpManager
 import com.sympauthy.config.auth.AuthConfig
 import com.sympauthy.config.auth.EnabledAuthConfig
@@ -21,6 +22,7 @@ import java.util.*
 class AuditUserResolver(
     @Inject private val collectedClaimManagerProvider: Provider<CollectedClaimManager>,
     @Inject private val totpManagerProvider: Provider<TotpManager>,
+    @Inject private val passkeyManagerProvider: Provider<PasskeyManager>,
     @Inject private val clientManager: ClientManager,
     @Inject private val uncheckedAuthConfig: AuthConfig
 ) {
@@ -62,7 +64,8 @@ class AuditUserResolver(
         if (missing.isEmpty()) return
         val identifiers = collectedClaimManagerProvider.get().listIdentifierByUserIds(missing)
             .groupBy(CollectedClaim::userId)
-        val enrolled = totpManagerProvider.get().findEnrolledUserIds(missing)
+        val enrolled = totpManagerProvider.get().findEnrolledUserIds(missing) +
+            passkeyManagerProvider.get().findEnrolledUserIds(missing)
         missing.forEach { userId ->
             resolved[userId] = AuditUser(
                 uid = userId.toString(),
@@ -110,7 +113,8 @@ class AuditUserResolver(
     }
 
     private suspend fun hasMfa(userId: UUID): Boolean =
-        totpManagerProvider.get().findEnrolledMethodTypes(userId).isNotEmpty()
+        totpManagerProvider.get().findEnrolledMethodTypes(userId).isNotEmpty() ||
+            passkeyManagerProvider.get().isEnrolled(userId)
 
     /**
      * The value of the first of [identifiers] in the order `auth.identifier-claims` lists their claims in.

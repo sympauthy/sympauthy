@@ -115,7 +115,8 @@ that signed up in this session or that the deployment requires to have one. Ever
 the claims an authorization collects, the code it issues — is reached only by a person who passed
 the second factor the account calls for. [The design
 FAQ](design-faq.md#does-the-second-factor-come-before-or-after-the-claims) holds the order that
-lost.
+lost. A [passkey](passkeys.md#signing-in-with-one) that established or proved the account passed the
+second factor with it, so none follows it.
 
 **A gate proving an account names it on its own record, and sets it on the session only once it is
 proven.** A gate put in front of a sign-in runs while nobody is signed in, and the step behind it
@@ -130,6 +131,21 @@ a password reset each set an account on a session that has none, so each is refu
 long as the gate stands, and proving the named account refuses a session already holding another.
 The gate is put in front of every step the session carries, a gate the person asked for included, so
 that it is the step driving the session from the moment it is added.
+
+### A second factor may be enrolled twice
+
+**The choice of a method to enroll offers every method the session may enroll**, with a skip where
+the enrollment is optional, and sends the person straight to the one method where there is nothing
+to pick and no skip. An enrollment a client or an administrator started offers [no
+passkey](passkeys.md#where-a-person-enrolls-one).
+
+**Once one method is enrolled, the same choice is presented again, offering the methods left and a
+skip.** The session stands on the choice of a method to enroll again, so an operator reads it there,
+and the skip is accepted whatever `mfa.required` says, since the account holds a second factor by
+then. The first choice keeps every refusal it has. Skipping the second is the one fact the step
+keeps on a record of its own, and no back is offered from the second choice, since the method
+enrolled is the account's. [The design
+FAQ](design-faq.md#once-a-method-is-enrolled-how-is-another-one-offered) holds the shapes that lost.
 
 ## The session
 
@@ -171,7 +187,9 @@ page shows is kept until that session confirms it or is collected, so the page l
 reload, a second tab — shows the key already in the authenticator rather than a new one, and another
 session of the same account neither reads that secret nor replaces it. Confirming it makes it the
 account's, and drops the secret any other session was showing. [The design
-FAQ](design-faq.md#whose-is-a-totp-secret-waiting-to-be-confirmed) holds the shapes that lost.
+FAQ](design-faq.md#whose-is-a-totp-secret-waiting-to-be-confirmed) holds the shapes that lost. [A
+passkey's challenge](passkeys.md#what-makes-a-ceremony-acceptable) belongs to the session that
+issued it, for the same reason.
 
 **Concern-specific state is not on the session.** Each type or step that needs to remember something
 has its **own record, keyed by the session id**, in a table of its own named for it, read and
@@ -317,13 +335,13 @@ claims collected stay on the account, and the reset keeps the identifier typed, 
 would otherwise ask for anything again. The step is recorded as the one the person went back to, and
 is shown with what it holds until the person submits it.
 
-**Going back stops at a change to the account.** A second factor confirmed is the account's, and
-the person's authenticator holds its key, even for an account being signed up; a provider linked to
-an existing account is written when its callback lands. Undoing either is an operation on the
-account, not a page's way back, so no back is offered across them, and a person who wants out
-cancels. Two writes to an account do not stop it, and stay when the person goes back past the
-sign-in: the claims a provider sign-in refreshed and the claim values submitted on the claims page,
-each a value the account's owner gave. [The design
+**Going back stops at a change to the account.** A second factor confirmed is the account's, and the
+person's authenticator holds its key, even for an account being signed up — a passkey registered
+included; a provider linked to an existing account is written when its callback lands. Undoing
+either is an operation on the account, not a page's way back, so no back is offered across them, and
+a person who wants out cancels. Two writes to an account do not stop it, and stay when the person
+goes back past the sign-in: the claims a provider sign-in refreshed and the claim values submitted
+on the claims page, each a value the account's owner gave. [The design
 FAQ](design-faq.md#does-going-back-undo-a-confirmed-second-factor-or-a-linked-provider) holds the
 shape that lost.
 
@@ -420,10 +438,12 @@ redirect. The gate reads the step of a running session only.
 | the reset's identifier step | nothing |
 | the reset's code step | its resend; sign-in, where it serves the step the reset stands in front of; sign-up; the reset's identifier route; a provider's authorize route |
 | the reset's new password step | nothing |
-| the choice of a method to enroll | the TOTP enrollment; the skip |
+| the choice of a method to enroll | the enrollment of each method it offers and the session has not enrolled; the skip |
 | the TOTP enrollment | nothing |
-| the choice of a method to challenge | the TOTP challenge |
+| the passkey enrollment | nothing |
+| the choice of a method to challenge | the challenge of each method enabled |
 | the TOTP challenge | nothing |
+| the passkey challenge | nothing |
 | the claims step | nothing |
 | the claim validation step | the claims step; its resend |
 | the confirmation | nothing |
@@ -558,10 +578,11 @@ failure, not a production one.
 ### A credential is applied beside the handler
 
 **What a verified credential does to the session is its step's, and a component of that step
-applies it.** A password or a provider's callback is verified the same way whatever drives the
-session, and answers only what it verified: the account a password matched and the password that
-matched it, or the identity a provider vouched for and the account already linked to it. Nothing is
-bound, created or refreshed by verifying, for [the reason the design FAQ
+applies it.** A password, a passkey or a provider's callback is verified the same way whatever drives
+the session, and answers only what it verified: the account a password matched and the password
+that matched it, the account a passkey belongs to and that passkey, or the identity a provider
+vouched for and the account already linked to it. Nothing is bound, created or refreshed by
+verifying, for [the reason the design FAQ
 gives](design-faq.md#does-verifying-a-providers-identity-create-the-account-it-belongs-to). One
 dispatch, `InteractiveFlowCredentialDispatcher`, reads the request's current step and the session,
 and picks the step that applies the credential:

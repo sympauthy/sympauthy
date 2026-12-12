@@ -1,5 +1,7 @@
 package com.sympauthy.business.flow.step.signin
 
+import com.sympauthy.business.audit.AuditAuthFactor
+import com.sympauthy.business.audit.AuditAuthFactor.WEBAUTHN
 import com.sympauthy.business.audit.AuditFailure
 import com.sympauthy.business.claim.CollectedClaimManager
 import com.sympauthy.business.exception.internalBusinessExceptionOf
@@ -11,8 +13,12 @@ import com.sympauthy.business.flow.InteractiveFlowSignInRecorder
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.VerifiedCredential
+import com.sympauthy.business.flow.passkey.InteractiveFlowSessionPasskeyManager
+import com.sympauthy.business.flow.passkey.PasskeyRequestOptions
 import com.sympauthy.business.flow.recordAttemptOfDeclaredKind
 import com.sympauthy.business.flow.step.reauthentication.ReauthenticationInteractiveFlowStepManager
+import com.sympauthy.business.mfa.PasskeyAssertion
+import com.sympauthy.business.mfa.PasskeyManager
 import com.sympauthy.business.password.PasswordManager
 import com.sympauthy.business.securitycontext.ObservedRequest
 import com.sympauthy.business.user.User
@@ -22,14 +28,16 @@ import com.sympauthy.config.auth.AuthConfig
 import com.sympauthy.config.auth.EnabledAuthConfig
 import com.sympauthy.config.auth.orThrow
 import com.sympauthy.platform.telemetry.AuthenticationMetrics
+import com.sympauthy.platform.telemetry.AuthenticationMetrics.Companion.PASSKEY
 import com.sympauthy.platform.telemetry.AuthenticationMetrics.Companion.PASSWORD
 import com.sympauthy.platform.telemetry.AuthenticationMetrics.Companion.SIGN_IN
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
+import java.util.UUID
 
 /**
- * Manager of the sign-in step's password: an end-user signing in with a login and a password, applied to the session
- * as [InteractiveFlowCredentialDispatcher] picks.
+ * Manager of the sign-in step's credentials: an end-user signing in with a login and a password, or with a passkey,
+ * applied to the session as [InteractiveFlowCredentialDispatcher] picks.
  */
 @Singleton
 class SignInInteractiveFlowStepManager(
@@ -40,7 +48,9 @@ class SignInInteractiveFlowStepManager(
     @Inject private val uncheckedAuthConfig: AuthConfig,
     @Inject private val authenticationMetrics: AuthenticationMetrics,
     @Inject private val signInRecorder: InteractiveFlowSignInRecorder,
-    @Inject private val reauthenticationManager: ReauthenticationInteractiveFlowStepManager
+    @Inject private val reauthenticationManager: ReauthenticationInteractiveFlowStepManager,
+    @Inject private val passkeyManager: PasskeyManager,
+    @Inject private val sessionPasskeyManager: InteractiveFlowSessionPasskeyManager
 ) {
 
     /**
@@ -120,7 +130,7 @@ class SignInInteractiveFlowStepManager(
         val user = findByAnyIdentifierClaimValue(login)
         // The user does not exist or has been created using a third-party provider.
         if (user == null || user.status != UserStatus.ENABLED) {
-            user?.let { recordFailedSignIn(session, current, it, AuditFailure.ACCOUNT_DISABLED, login) }
+            user?.let { recordFailedSignIn(session, current, it.id, AuditFailure.ACCOUNT_DISABLED, login) }
             throw recoverableBusinessExceptionOf(
                 detailsId = "flow.password.sign_in.invalid",
                 descriptionId = "description.flow.password.sign_in.invalid"
@@ -129,7 +139,7 @@ class SignInInteractiveFlowStepManager(
 
         val passwordId = passwordManager.findMatchingPasswordIdOrNull(user, password)
         if (passwordId == null) {
-            recordFailedSignIn(session, current, user, AuditFailure.INVALID_CREDENTIALS, login)
+            recordFailedSignIn(session, current, user.id, AuditFailure.INVALID_CREDENTIALS, login)
             throw recoverableBusinessExceptionOf(
                 detailsId = "flow.password.sign_in.invalid",
                 descriptionId = "description.flow.password.sign_in.invalid"
@@ -139,28 +149,105 @@ class SignInInteractiveFlowStepManager(
     }
 
     /**
-     * Record that [session] failed to sign into [user], whom [login] identifies, for [failure], named by [login] as
-     * typed.
+     * What the sign-in page hands the browser for it to offer passkeys in [session], or null where it offers none:
+     * passkeys are not enabled, or a re-authentication names an account holding none. A re-authentication asks for the
+     * passkeys of the account it names alone; any other sign-in for any passkey the browser holds for this server,
+     * before an identifier is typed, so that asking says nothing about which accounts exist.
+     */
+    suspend fun getPasskeyRequestOptionsOrNull(
+        session: OnGoingInteractiveFlowSession,
+        reauthenticatedUser: User?
+    ): PasskeyRequestOptions? {
+        if (!sessionPasskeyManager.enabled) return null
+        if (reauthenticatedUser == null) return sessionPasskeyManager.getRequestOptions(session, null)
+        val passkeys = passkeyManager.findByUserId(reauthenticatedUser.id).takeIf { it.isNotEmpty() } ?: return null
+        return sessionPasskeyManager.getRequestOptions(session, passkeys)
+    }
+
+    /**
+     * Verify the passkey that signed [assertion] in [session], then apply it to [session] as the step [current] and
+     * the session pick, and return the session as it now stands.
      *
-     * Where [current] is the re-authentication gate and [user] is not the account it names, the failure is that
-     * account's instead, as one of invalid credentials: [login] was not its identifier, whatever became of [user].
+     * Applied as a password is, by [InteractiveFlowCredentialDispatcher.apply], and recorded as a sign-in attempt as a
+     * password is. A passkey proves the account and its second factor at once.
+     *
+     * Throws the recoverable `flow.passkey.disabled` while passkeys are not enabled, recording nothing.
+     */
+    suspend fun signInWithPasskey(
+        session: OnGoingInteractiveFlowSession,
+        current: InteractiveFlowCurrentStep?,
+        assertion: PasskeyAssertion,
+        observedRequest: ObservedRequest
+    ): InteractiveFlowSession {
+        sessionPasskeyManager.checkEnabled()
+        return authenticationMetrics.recordAttemptOfDeclaredKind(PASSKEY, null, SIGN_IN) { declareKind ->
+            val credential = verifyPasskey(session, current, assertion)
+            credentialDispatcher.apply(session, current, credential, observedRequest, declareKind)
+        }
+    }
+
+    /**
+     * Return the enabled account whose passkey signed [assertion], and that passkey.
+     *
+     * A passkey the server holds of an account that is not enabled, or that did not sign [assertion], is recorded as a
+     * failed sign-in of [session] against its account, or against the account the re-authentication gate [current]
+     * stands at names. A passkey the server does not hold names nobody, and records nothing.
+     *
+     * Throws the recoverable `flow.passkey.sign_in.invalid` alike for each, so the refusal says nothing about which
+     * accounts exist. Nothing is bound on any session.
+     */
+    private suspend fun verifyPasskey(
+        session: OnGoingInteractiveFlowSession,
+        current: InteractiveFlowCurrentStep?,
+        assertion: PasskeyAssertion
+    ): VerifiedCredential.Passkey {
+        val passkey = passkeyManager.findByCredentialIdOrNull(assertion.credentialId) ?: throw invalidPasskey()
+        val user = userManager.findByIdOrNull(passkey.userId)
+        if (user == null || user.status != UserStatus.ENABLED) {
+            recordFailedSignIn(session, current, passkey.userId, AuditFailure.ACCOUNT_DISABLED, authFactor = WEBAUTHN)
+            throw invalidPasskey()
+        }
+        if (!sessionPasskeyManager.verifyAssertion(session, passkey, assertion)) {
+            recordFailedSignIn(session, current, user.id, AuditFailure.INVALID_CREDENTIALS, authFactor = WEBAUTHN)
+            throw invalidPasskey()
+        }
+        return VerifiedCredential.Passkey(user = user, passkey = passkey)
+    }
+
+    private fun invalidPasskey() = recoverableBusinessExceptionOf(
+        detailsId = "flow.passkey.sign_in.invalid",
+        descriptionId = "description.flow.passkey.sign_in.invalid"
+    )
+
+    /**
+     * Record that [session] failed to sign into the account [userId] for [failure], named by [login] where the
+     * end-user typed one, and with [authFactor] where the credential was a second factor too.
+     *
+     * Where [current] is the re-authentication gate and [userId] is not the account it names, the failure is that
+     * account's instead, as one of invalid credentials: [login] was not its identifier, whatever became of [userId].
      */
     private suspend fun recordFailedSignIn(
         session: OnGoingInteractiveFlowSession,
         current: InteractiveFlowCurrentStep?,
-        user: User,
+        userId: UUID,
         failure: AuditFailure,
-        login: String
+        login: String? = null,
+        authFactor: AuditAuthFactor? = null
     ) {
-        if (current?.step != InteractiveFlowStep.REAUTHENTICATION) {
-            signInRecorder.recordFailedSignIn(session, user.id, failure, login)
-            return
-        }
-        val reauthenticatedUserId = reauthenticationManager.fetchReauthenticationOrNull(session)?.userId ?: return
-        if (reauthenticatedUserId == user.id) {
-            signInRecorder.recordFailedSignIn(session, user.id, failure, login)
+        val failedUserId = if (current?.step == InteractiveFlowStep.REAUTHENTICATION) {
+            reauthenticationManager.fetchReauthenticationOrNull(session)?.userId ?: return
         } else {
-            signInRecorder.recordFailedSignIn(session, reauthenticatedUserId, AuditFailure.INVALID_CREDENTIALS)
+            userId
+        }
+        if (failedUserId == userId) {
+            signInRecorder.recordFailedSignIn(session, userId, failure, login, authFactor)
+        } else {
+            signInRecorder.recordFailedSignIn(
+                session = session,
+                userId = failedUserId,
+                failure = AuditFailure.INVALID_CREDENTIALS,
+                authFactor = authFactor
+            )
         }
     }
 }

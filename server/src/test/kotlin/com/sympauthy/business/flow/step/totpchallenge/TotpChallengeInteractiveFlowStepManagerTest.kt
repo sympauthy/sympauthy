@@ -57,7 +57,7 @@ class TotpChallengeInteractiveFlowStepManagerTest {
 
     @Test
     fun `validateTotpChallenge - Puts the TOTP challenge right after the selection it was answered from`() = runTest {
-        val withStep = mockk<OnGoingInteractiveFlowSession>()
+        val withStep = mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns false }
         val updatedSession = mockk<OnGoingInteractiveFlowSession>()
         every { session.steps } returns listOf(
             InteractiveFlowStep.SIGN_IN,
@@ -81,6 +81,7 @@ class TotpChallengeInteractiveFlowStepManagerTest {
     fun `validateTotpChallenge - Puts no step where the session carries no selection`() = runTest {
         val updatedSession = mockk<OnGoingInteractiveFlowSession>()
         every { session.steps } returns listOf(InteractiveFlowStep.REAUTHENTICATION, InteractiveFlowStep.LINK_PROVIDER)
+        every { session.mfaPassed } returns false
         coEvery { totpManager.isCodeValidForUser(user, "123456") } returns true
         coEvery { sessionManager.setMfaPassed(session) } returns updatedSession
 
@@ -98,6 +99,7 @@ class TotpChallengeInteractiveFlowStepManagerTest {
                 InteractiveFlowStep.MFA_CHALLENGE,
                 InteractiveFlowStep.TOTP_CHALLENGE
             )
+            every { session.mfaPassed } returns false
             coEvery { totpManager.isCodeValidForUser(user, "123456") } returns true
             coEvery { sessionManager.setMfaPassed(session) } returns updatedSession
 

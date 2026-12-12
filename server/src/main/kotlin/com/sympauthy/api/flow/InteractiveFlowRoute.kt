@@ -4,8 +4,10 @@ import com.sympauthy.business.flow.InteractiveFlow
 import com.sympauthy.business.flow.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.InteractiveFlowStepPage
+import com.sympauthy.business.flow.InteractiveFlowType
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.establishingStepOrNull
+import com.sympauthy.business.mfa.MfaMethodType
 
 /**
  * A route of the flow surface that answers a step: a page's `GET` and the actions submitted from it, the resend a
@@ -16,7 +18,7 @@ import com.sympauthy.business.flow.establishingStepOrNull
  * `docs/design/interactive-flow.md`.
  */
 enum class InteractiveFlowRoute {
-    /** The sign-in page's `GET` and its `POST` signing in with a password. */
+    /** The sign-in page's `GET`, and its `POST`s signing in with a password and with a passkey. */
     SIGN_IN,
 
     /** The sign-up page's `GET` and its `POST` creating an account. */
@@ -43,11 +45,17 @@ enum class InteractiveFlowRoute {
     /** The TOTP enrollment page: its `GET` handing out the secret and its `POST` confirming it. */
     TOTP_ENROLLMENT,
 
+    /** The passkey enrollment page: its `GET` handing out what creates a passkey and its `POST` registering it. */
+    PASSKEY_ENROLLMENT,
+
     /** The choice of a method to challenge. */
     MFA_CHALLENGE,
 
     /** The TOTP challenge page: its `GET` and its `POST` answering the challenge. */
     TOTP_CHALLENGE,
+
+    /** The passkey challenge page: its `GET` handing out what asks for a passkey and its `POST` answering with one. */
+    PASSKEY_CHALLENGE,
 
     /** The claims page: its `GET` and its `POST` collecting the claims. */
     CLAIMS,
@@ -59,7 +67,9 @@ enum class InteractiveFlowRoute {
 
         /**
          * The routes answering [session] while it stands on [current], within the configured [flow]: the route
-         * the configured flow sends the end-user to for that step, and the routes served beside it.
+         * the configured flow sends the end-user to for that step, and the routes served beside it. A method's route
+         * is served beside a choice of methods only where the method is among [enabledMethodTypes], which is read
+         * only on such a choice.
          *
          * Each route served beside a step is one a page links the end-user to while the session stands on it,
          * still to be settled. The list is written once here, by the step the session stands on, so a step added
@@ -69,7 +79,8 @@ enum class InteractiveFlowRoute {
         fun servedOn(
             current: InteractiveFlowCurrentStep,
             session: OnGoingInteractiveFlowSession,
-            flow: InteractiveFlow
+            flow: InteractiveFlow,
+            enabledMethodTypes: () -> Collection<MfaMethodType>
         ): Set<InteractiveFlowRoute> = when (current.step) {
             // A re-authentication presents the sign-in page too, naming the account to prove and letting the
             // end-user leave it for neither the sign-up nor the reset.
@@ -103,10 +114,35 @@ enum class InteractiveFlowRoute {
 
             InteractiveFlowStep.PASSWORD_RESET_CHOICE -> setOf(PASSWORD_RESET_CHOICE)
             InteractiveFlowStep.CONFIRM -> setOf(CONFIRM)
-            InteractiveFlowStep.MFA_ENROLLMENT -> setOf(MFA_ENROLLMENT, TOTP_ENROLLMENT)
+            // A method already enrolled in the session is not offered again by the second choice, and a passkey is not
+            // offered by an enrollment a client or an administrator started. A method turned off is offered by neither
+            // choice, even to an account still holding it.
+            InteractiveFlowStep.MFA_ENROLLMENT -> {
+                val enabled = enabledMethodTypes()
+                setOfNotNull(
+                    MFA_ENROLLMENT,
+                    TOTP_ENROLLMENT.takeIf {
+                        MfaMethodType.TOTP in enabled && InteractiveFlowStep.TOTP_ENROLLMENT !in session.steps
+                    },
+                    PASSKEY_ENROLLMENT.takeIf {
+                        MfaMethodType.PASSKEY in enabled &&
+                            InteractiveFlowStep.PASSKEY_ENROLLMENT !in session.steps &&
+                            session.flowType != InteractiveFlowType.MFA_ENROLLMENT
+                    }
+                )
+            }
             InteractiveFlowStep.TOTP_ENROLLMENT -> setOf(TOTP_ENROLLMENT)
-            InteractiveFlowStep.MFA_CHALLENGE -> setOf(MFA_CHALLENGE, TOTP_CHALLENGE)
+            InteractiveFlowStep.PASSKEY_ENROLLMENT -> setOf(PASSKEY_ENROLLMENT)
+            InteractiveFlowStep.MFA_CHALLENGE -> {
+                val enabled = enabledMethodTypes()
+                setOfNotNull(
+                    MFA_CHALLENGE,
+                    TOTP_CHALLENGE.takeIf { MfaMethodType.TOTP in enabled },
+                    PASSKEY_CHALLENGE.takeIf { MfaMethodType.PASSKEY in enabled }
+                )
+            }
             InteractiveFlowStep.TOTP_CHALLENGE -> setOf(TOTP_CHALLENGE)
+            InteractiveFlowStep.PASSKEY_CHALLENGE -> setOf(PASSKEY_CHALLENGE)
             InteractiveFlowStep.CLAIMS -> setOf(CLAIMS)
             InteractiveFlowStep.CLAIMS_VALIDATION -> setOf(CLAIMS_VALIDATION, CLAIMS)
             InteractiveFlowStep.LINK_PROVIDER -> setOf(PROVIDER_AUTHORIZE)

@@ -1,11 +1,18 @@
 package com.sympauthy.platform
 
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.net.URI
 
 class UriUtilTest {
+
+    @Test
+    fun `toOrigin - Names the scheme and the host, and the port only where the URI names one`() {
+        assertEquals("https://flow.example.com", URI.create("https://flow.example.com/sign-in?x=1").toOrigin())
+        assertEquals("http://localhost:5173", URI.create("http://localhost:5173/mfa/passkey").toOrigin())
+    }
 
     @Test
     fun `hasLocalHost - Is true for a name or an address reserved for a machine or a local network`() {

@@ -196,13 +196,20 @@ class AuditEventMapperTest {
     }
 
     @Test
-    fun `toOcsfEvent - Carry the TOTP factor on an Enable and a Disable MFA Factors, and on no other`() {
+    fun `toOcsfEvent - Carry the factor an Enable and a Disable MFA Factors changed, and a Logon used`() {
         listOf(AuditActivity.ENABLE_MFA_FACTORS, AuditActivity.DISABLE_MFA_FACTORS).forEach { activity ->
-            val ocsf = mapper.toOcsfEvent(event(activity))
+            val ocsf = mapper.toOcsfEvent(event(activity).copy(authFactor = AuditAuthFactor.OTP))
 
             assertEquals(listOf(OcsfAuthFactor(factorTypeId = 7, factorType = "OTP", isTotp = true)), ocsf.authFactors)
         }
-        assertNull(mapper.toOcsfEvent(event(AuditActivity.UPDATE_USER)).authFactors)
+        assertEquals(
+            listOf(OcsfAuthFactor(factorTypeId = 10, factorType = "WebAuthn", isTotp = null)),
+            mapper.toOcsfEvent(event(AuditActivity.LOGON).copy(authFactor = AuditAuthFactor.WEBAUTHN)).authFactors
+        )
+        assertNull(mapper.toOcsfEvent(event(AuditActivity.LOGON)).authFactors)
+        assertNull(
+            mapper.toOcsfEvent(event(AuditActivity.UPDATE_USER).copy(authFactor = AuditAuthFactor.OTP)).authFactors
+        )
     }
 
     @Test

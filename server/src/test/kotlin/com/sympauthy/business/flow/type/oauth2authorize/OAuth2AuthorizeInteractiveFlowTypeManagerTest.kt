@@ -1666,7 +1666,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
         val passwordId = UUID.randomUUID()
         val written = slot<LocalDateTime>()
         coEvery {
-            oauth2Repository.updateAuthenticationDate(sessionId, capture(written), passwordId)
+            oauth2Repository.updateAuthenticationDate(sessionId, capture(written), passwordId, null)
         } returns 1
 
         val before = LocalDateTime.now()
@@ -1684,7 +1684,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
             every { id } returns sessionId
             every { flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
         }
-        coEvery { oauth2Repository.updateAuthenticationDate(sessionId, any(), null) } returns 0
+        coEvery { oauth2Repository.updateAuthenticationDate(sessionId, any(), null, null) } returns 0
 
         val exception = assertThrows<BusinessException> { manager.setAuthenticationDate(session, null) }
 
@@ -1702,7 +1702,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
         val exception = assertThrows<BusinessException> { manager.setAuthenticationDate(session, null) }
 
         assertEquals("auth.interactive_flow_session.oauth2.wrong_type", exception.detailsId)
-        coVerify(exactly = 0) { oauth2Repository.updateAuthenticationDate(any(), any(), any()) }
+        coVerify(exactly = 0) { oauth2Repository.updateAuthenticationDate(any(), any(), any(), any()) }
     }
 
     @Test

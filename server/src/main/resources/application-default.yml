@@ -322,6 +322,8 @@ mfa:
   required: false
   totp:
     enabled: false
+  passkey:
+    enabled: false
 
 features:
   allow-access-to-client-without-scope: false

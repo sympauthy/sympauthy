@@ -41,6 +41,7 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeMapper {
             requestError = requestError(entity.requestError),
             authenticationDate = entity.authenticationDate,
             passwordId = entity.passwordId,
+            passkeyId = entity.passkeyId,
             consentedScopes = entity.consentedScopes?.toList(),
             consentedAt = entity.consentedAt,
             consentedBy = consentedBy(entity.consentedBy),

@@ -224,6 +224,156 @@ Initiating the secret on entering the step only moves the write: the step is rea
 another `GET`, or by its URL directly, so the step's own `GET` would still have to initiate one it
 does not find. The claims validation step sends its code on its `GET` the same way.
 
+### Is a passkey sign-in followed by a second factor?
+
+**Decision:** No. Unlocking a passkey signs the person in and passes their second factor at once.
+
+**Options considered:**
+
+- **A passkey as a sign-in credential still followed by a TOTP challenge.**
+- **A passkey as a second factor only**, answering the challenge after a password or a provider.
+- **A passkey proving both** — what was chosen.
+
+**Rationale:**
+
+A passkey created and used with user verification is already two factors: the device the person
+holds, and the fingerprint, face or PIN that unlocks it. A TOTP challenge after it would add nothing
+a second factor is for, and would be exactly the friction passkeys exist to remove. Keeping a
+passkey a second factor only would leave the password in front of it, so nothing would become
+passwordless. A passkey therefore also answers the challenge after a password or a provider sign-in,
+as a TOTP code does.
+
+### Where is a passkey enrolled?
+
+**Decision:** Where a person already chooses their second factor: the enrollment after a sign-up,
+and the one `mfa.required` forces on an account enrolled in nothing.
+
+**Options considered:**
+
+- **Only through an enrollment a client or an administrator starts**, on an account already holding
+  a password or a provider.
+- **Right after any password sign-in**, offered to an account that holds none.
+- **Where the second factor is chosen** — what was chosen.
+
+**Rationale:**
+
+The choice of a second factor is the step a person already meets, and it follows a credential proven
+in the same session, which is what entitles a browser to be handed a credential that signs in. The
+enrollment a client or an administrator starts proves nothing about who drives the browser, as the
+next entry argues, and offering a passkey after every password sign-in is a prompt of its own, left
+for later work.
+
+### May an enrollment a client or an administrator starts offer a passkey?
+
+**Decision:** No. It offers TOTP alone, and is refused while TOTP is off.
+
+**Options considered:**
+
+- **Offer a passkey there as TOTP is.**
+- **Offer it behind a re-authentication**, as linking a provider is.
+- **Offer TOTP alone** — what was chosen.
+
+**Rationale:**
+
+That enrollment confirms the person meant to start it, then enrolls. It proves nothing about who
+drives the browser, which a second factor could afford because it only adds a factor. A passkey is
+also a way to sign in, and minting one there would hand a sign-in credential to a browser nobody
+proved — what [linking a provider is gated behind re-authentication
+for](#does-a-reset-give-an-account-created-through-a-provider-its-first-password). Gating it the
+same way would lift the restriction, and is left for later work rather than half-built here.
+
+### Does the sign-in page ask for an identifier before offering passkeys?
+
+**Decision:** No. The page carries a request for any passkey the browser holds for this server,
+before anything is typed.
+
+**Options considered:**
+
+- **An identifier typed first, then a request listing that account's passkeys.**
+- **A request for any passkey, before anything is typed** — what was chosen.
+
+**Rationale:**
+
+Answering an identifier with the passkeys of its account would say which accounts exist, which [the
+reset](passwords.md#a-forgotten-password) was built not to. A passkey is discoverable and names its
+account itself, so nothing typed is needed. A re-authentication already names its account, so it
+asks for that account's passkeys alone.
+
+### Where does the passkey configuration live?
+
+**Decision:** Under `mfa.passkey`, beside `mfa.totp`.
+
+**Options considered:**
+
+- **Under `auth.by-passkey`**, beside the other ways to sign in.
+- **Under `mfa.passkey`** — what was chosen.
+
+**Rationale:**
+
+Enabling a passkey is what adds a method to the enrollment and the challenge, and a passkey that
+signs in passes the second factor as well. `mfa.required` is read against the methods enabled under
+`mfa`, so keeping the passkey there keeps the rule about which methods may satisfy it in one place.
+
+### Is one WebAuthn challenge issued per ceremony or per session?
+
+**Decision:** Per session. A session issues one challenge, answers it on every load, and consumes it
+once a ceremony with it verifies.
+
+**Options considered:**
+
+- **A new challenge on every load of a page.**
+- **One challenge per kind of ceremony**, a registration's apart from an assertion's.
+- **One challenge per session** — what was chosen.
+
+**Rationale:**
+
+A new challenge on every load refuses the passkey a first tab was about to use as soon as a second
+tab or a reload asks for another, with nothing saying why — the reason [a TOTP secret waiting to be
+confirmed](#whose-is-a-totp-secret-waiting-to-be-confirmed) is kept per session. Splitting it per
+kind of ceremony protects nothing: what the browser signs says whether it registered or
+authenticated, and the verification checks that it did what the page asked.
+
+### Once a method is enrolled, how is another one offered?
+
+**Decision:** The choice of a method to enroll presents its page again, offering the methods left
+and a skip. Skipping it is recorded on the step's own record.
+
+**Options considered:**
+
+- **Nothing more**: one method enrolled ends the enrollment.
+- **A step of its own** for the second method.
+- **The same choice presented again** — what was chosen.
+
+**Rationale:**
+
+A person who enrolled a passkey on one device benefits from a TOTP authenticator as a fallback, and
+the moment they hold a second factor is the moment to offer it. The session stands on the choice of
+a method to enroll again, so an operator reads it as the same step, and a step of its own would be a
+second name for one page. The skip is accepted whatever `mfa.required` says, since the account then
+holds a second factor; and since the method enrolled is the account's, no back is offered from the
+second choice, as [no back crosses a confirmed second
+factor](#does-going-back-undo-a-confirmed-second-factor-or-a-linked-provider).
+
+### Is the JSON of a WebAuthn ceremony spelled as this API spells its own?
+
+**Decision:** No. The options a page hands the browser, and the credential it posts back, are the
+JSON WebAuthn serializes them as: camelCase members, binary values in base64url.
+
+**Options considered:**
+
+- **This API's own spelling**: snake_case members, mapped to WebAuthn's by every page.
+- **WebAuthn's own JSON** — what was chosen.
+
+**Rationale:**
+
+A page passes the options to `PublicKeyCredential.parseCreationOptionsFromJSON` or
+`parseRequestOptionsFromJSON` and posts back what `toJSON` makes of the credential, both defined by
+the WebAuthn specification. A spelling of this API's own would make every page translate one
+specification's structure into another and back, and a translation is where a member gets lost. It
+is the rule the API standard already holds of a protocol endpoint: the structure a specification
+names follows the specification. The members around it, such as the step's `cancel_url`, keep this
+API's spelling.
+
 ---
 
 ## Tokens

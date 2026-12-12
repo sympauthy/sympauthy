@@ -2,6 +2,7 @@ package com.sympauthy.business.sharedsignals
 
 import com.sympauthy.business.audit.AuditActor
 import com.sympauthy.business.audit.AuditUserType
+import com.sympauthy.platform.PublishedUnderAnotherName
 import java.time.Instant
 
 /**
@@ -117,13 +118,23 @@ enum class InitiatingEntity {
 /**
  * The kind of credential a `credential-change` names, its `credential_type`.
  */
-enum class CredentialType {
+enum class CredentialType(override val publishedName: String? = null) : PublishedUnderAnotherName {
     PASSWORD,
 
     /**
      * An authenticator application, which a TOTP second factor lives in.
      */
-    APP
+    APP,
+
+    /**
+     * A passkey living in the device it was registered from, or the account that device syncs it with.
+     */
+    FIDO2_PLATFORM("fido2-platform"),
+
+    /**
+     * A passkey living in a security key or a phone the person carries apart from the device.
+     */
+    FIDO2_ROAMING("fido2-roaming")
 }
 
 /**

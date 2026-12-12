@@ -1,6 +1,7 @@
 package com.sympauthy.business.flow.type.oauth2authorize
 
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audit.AuditAuthFactor
 import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.authorization.AuthorizationCodeManager
 import com.sympauthy.business.authorization.CodeChallengeMethod
@@ -20,6 +21,7 @@ import com.sympauthy.business.grant.Grant
 import com.sympauthy.business.grant.GrantManager
 import com.sympauthy.business.invitation.Invitation
 import com.sympauthy.business.invitation.InvitationManager
+import com.sympauthy.business.mfa.PasskeyManager
 import com.sympauthy.business.password.PasswordManager
 import com.sympauthy.business.scope.EnabledScope
 import com.sympauthy.business.scope.granting.ScopeGrantingMethodResult
@@ -79,6 +81,9 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
 
     @MockK
     lateinit var passwordManager: PasswordManager
+
+    @MockK
+    lateinit var passkeyManager: PasskeyManager
 
     @MockK
     lateinit var uncheckedFeaturesConfig: EnabledFeaturesConfig
@@ -179,6 +184,72 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
             coVerify(exactly = 0) { consentManager.saveConsent(any(), any(), any(), any()) }
             coVerify(exactly = 0) { grantManager.createAuthorizationCodeGrant(any(), any(), any(), any()) }
         }
+
+    @Test
+    fun `prepareTerminalEffect - Refuses the authorization where the passkey it proved was removed since`() =
+        runTest {
+            val userId = UUID.randomUUID()
+            val passkeyId = UUID.randomUUID()
+            val grantedScopeObjects = listOf(mockk<EnabledScope>())
+            val session = createOnGoingSession(userId = userId)
+            val oauth2AfterGranted = oauth2Of(clientId = "client-id", grantedScopes = listOf("read"))
+                .copy(passkeyId = passkeyId)
+
+            coEvery { userManager.findById(userId) } returns testUser
+            val oauth2 = stubAudienceClaims(session, userId, emptyList())
+            coEvery {
+                scopeGrantingManager.grantScopes(session, oauth2, testClient, emptyList())
+            } returns grantScopesResultOf(grantedScopeObjects)
+            coEvery {
+                authorizationManager.setGrantedScopes(session, grantedScopeObjects, any())
+            } returns oauth2AfterGranted
+            every { testUser.id } returns userId
+            coEvery { passkeyManager.isStored(userId, passkeyId) } returns false
+
+            val effect = assertInstanceOf(
+                PreparedTerminalEffect.Apply::class.java,
+                handler.prepareTerminalEffect(session)
+            )
+            val exception = assertThrows<BusinessException> { effect.apply() }
+
+            assertEquals("flow.authorization_flow.complete.passkey_removed", exception.detailsId)
+            assertFalse(exception.recoverable)
+            coVerify(exactly = 0) { grantManager.createAuthorizationCodeGrant(any(), any(), any(), any()) }
+        }
+
+    @Test
+    fun `prepareTerminalEffect - Records the passkey that signed in on the Logon opening the grant`() = runTest {
+        val userId = UUID.randomUUID()
+        val passkeyId = UUID.randomUUID()
+        val grantedScopeObjects = listOf(mockk<EnabledScope>())
+        val session = createOnGoingSession(userId = userId)
+        val oauth2AfterGranted = oauth2Of(clientId = "client-id", grantedScopes = listOf("read"))
+            .copy(passkeyId = passkeyId)
+
+        coEvery { userManager.findById(userId) } returns testUser
+        val oauth2 = stubAudienceClaims(session, userId, emptyList())
+        coEvery {
+            scopeGrantingManager.grantScopes(session, oauth2, testClient, emptyList())
+        } returns grantScopesResultOf(grantedScopeObjects)
+        coEvery {
+            authorizationManager.setGrantedScopes(session, grantedScopeObjects, any())
+        } returns oauth2AfterGranted
+        every { testUser.id } returns userId
+        coEvery { passkeyManager.isStored(userId, passkeyId) } returns true
+        coEvery { consentManager.saveConsent(testUser, testAudience, "client-id", any()) } returns mockk()
+        val grant = mockk<Grant>()
+        coEvery {
+            grantManager.createAuthorizationCodeGrant(session, oauth2AfterGranted, userId, testAudience.id)
+        } returns grant
+        coEvery { authorizationCodeManager.generateCode(oauth2AfterGranted, grant) } returns mockk()
+
+        val effect = assertInstanceOf(PreparedTerminalEffect.Apply::class.java, handler.prepareTerminalEffect(session))
+        effect.apply()
+
+        coVerify {
+            auditManager.recordLogon(session.id, userId, "client-id", grant, any(), any(), AuditAuthFactor.WEBAUTHN)
+        }
+    }
 
     @Test
     fun `prepareTerminalEffect - Opens the grant where the password it proved is still stored`() = runTest {

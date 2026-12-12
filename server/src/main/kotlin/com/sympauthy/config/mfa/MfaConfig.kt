@@ -14,6 +14,11 @@ data class EnabledMfaConfig(
      */
     val totp: Boolean,
     /**
+     * How passkeys are created and used, or null where they are not available: neither as a second factor nor to
+     * sign in with.
+     */
+    val passkey: PasskeyConfig?,
+    /**
      * Whether MFA is required for all users.
      * When true and no method is enrolled, triggers enrollment.
      */
@@ -23,8 +28,19 @@ data class EnabledMfaConfig(
      * Where at least one MFA method is enabled.
      */
     val enabled: Boolean
-        get() = this.totp
+        get() = totp || passkey != null
 }
+
+/**
+ * How the passkeys of this server are created and used.
+ */
+data class PasskeyConfig(
+    /**
+     * The domain every passkey is created for, as a bare host name: a passkey is used only from a page on this domain
+     * or under it.
+     */
+    val rpId: String
+)
 
 class DisabledMfaConfig(
     configurationErrors: List<ConfigurationException>

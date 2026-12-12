@@ -109,6 +109,19 @@ interface GrantRepository : CoroutineCrudRepository<GrantEntity, UUID>, Coroutin
     suspend fun findLiveIdsByPasswordIdInAt(passwordIds: Collection<UUID>, revokedAt: LocalDateTime): List<UUID>
 
     /**
+     * The identifiers of the grants opened by proving the passkey identified by [passkeyId], that a revocation
+     * written at [revokedAt] would reach.
+     */
+    @Query(
+        """
+        SELECT id FROM grants
+        WHERE passkey_id = :passkeyId
+          $LIVE_AT_REVOKED_AT
+        """
+    )
+    suspend fun findLiveIdsByPasskeyIdAt(passkeyId: UUID, revokedAt: LocalDateTime): List<UUID>
+
+    /**
      * The identifiers of the grants of [userId] opened for the audience identified by [audienceId], except the
      * act-as grants opened for it, that a revocation written at [revokedAt] would reach.
      */

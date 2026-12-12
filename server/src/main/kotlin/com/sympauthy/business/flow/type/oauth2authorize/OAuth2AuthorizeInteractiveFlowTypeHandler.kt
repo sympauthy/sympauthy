@@ -1,6 +1,7 @@
 package com.sympauthy.business.flow.type.oauth2authorize
 
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audit.AuditAuthFactor
 import com.sympauthy.business.audit.AuditAuthProtocol
 import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.authorization.AuthorizationCodeManager
@@ -10,12 +11,14 @@ import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.flow.DebugInformation
 import com.sympauthy.business.flow.InteractiveFlowSession
+import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.InteractiveFlowType
 import com.sympauthy.business.flow.InteractiveFlowTypeHandler
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.PreparedTerminalEffect
 import com.sympauthy.business.grant.GrantManager
 import com.sympauthy.business.invitation.InvitationManager
+import com.sympauthy.business.mfa.PasskeyManager
 import com.sympauthy.business.password.PasswordManager
 import com.sympauthy.business.scope.BuiltInGrantableScopeId
 import com.sympauthy.business.scope.granting.UserGrantScopesResult
@@ -48,6 +51,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandler(
     @Inject private val grantManager: GrantManager,
     @Inject private val userManager: UserManager,
     @Inject private val passwordManager: PasswordManager,
+    @Inject private val passkeyManager: PasskeyManager,
     @Inject private val uncheckedFeaturesConfig: FeaturesConfig,
     @Inject private val auditManager: AuditManager,
 ) : InteractiveFlowTypeHandler {
@@ -160,7 +164,9 @@ class OAuth2AuthorizeInteractiveFlowTypeHandler(
      * `auth_time` of the tokens the code leads to, and the sign-in is recorded as a Logon opening the grant.
      *
      * Throws the non-recoverable `flow.authorization_flow.complete.password_replaced` where the password the session
-     * proved has been replaced since, by a reset in another session. See `docs/design/grants.md`.
+     * proved has been replaced since, by a reset in another session, and
+     * `flow.authorization_flow.complete.passkey_removed` where the passkey it proved has been removed since. See
+     * `docs/design/grants.md`.
      */
     private suspend fun recordAuthorization(
         session: OnGoingInteractiveFlowSession,
@@ -177,6 +183,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandler(
             grantedBy = grantScopesResult.grantedBy
         )
         oauth2.passwordId?.let { checkPasswordStillStored(user, it) }
+        oauth2.passkeyId?.let { checkPasskeyStillStored(user, it) }
         consentManager.saveConsent(
             user = user,
             audience = audience,
@@ -197,8 +204,20 @@ class OAuth2AuthorizeInteractiveFlowTypeHandler(
             } else {
                 AuditAuthProtocol.OAUTH2
             },
-            isMfa = session.mfaPassed
+            isMfa = session.mfaPassed,
+            authFactor = AuditAuthFactor.WEBAUTHN.takeIf {
+                oauth2.passkeyId != null || InteractiveFlowStep.PASSKEY_CHALLENGE in session.steps
+            }
         )
+    }
+
+    private suspend fun checkPasskeyStillStored(user: User, passkeyId: UUID) {
+        if (!passkeyManager.isStored(user.id, passkeyId)) {
+            throw businessExceptionOf(
+                detailsId = "flow.authorization_flow.complete.passkey_removed",
+                descriptionId = "description.flow.authorization_flow.complete.passkey_removed"
+            )
+        }
     }
 
     private suspend fun checkPasswordStillStored(user: User, passwordId: UUID) {

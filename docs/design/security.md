@@ -59,7 +59,8 @@ Signals](shared-signals.md#what-a-client-reads-of-its-stream).
 
 **The flow surface is protected by the state**, and by CORS. Its origins are the pages a deployment
 configured, which is the boundary that stops another site driving a person's sign-in in the
-background.
+background. A passkey ceremony is held to a narrower set still, the pages of the one flow serving its
+session, as [passkeys](passkeys.md#what-makes-a-ceremony-acceptable) hold.
 
 ### The client and admin surfaces
 
@@ -292,6 +293,12 @@ A password is one credential an account may hold, and the one a person chooses t
 chosen one is held to, where it is checked and where it is not, and how a person who forgot theirs
 resets it from the sign-in step, are [passwords](passwords.md).
 
+## Passkeys
+
+A passkey is a credential an account holds that passes its second factor too, unlocked on the
+person's device. Where one is enrolled, what a ceremony with one is held to and what removing one
+does are [passkeys](passkeys.md).
+
 ## Tokens
 
 **An access token is validated on every request**, as a signature over this server's own access
@@ -463,8 +470,8 @@ It is stated whether or not a client asked for it, and [the design
 FAQ](design-faq.md#does-a-token-state-auth_time-only-when-a-client-asked-for-it) argues the
 minimum the specification would have allowed.
 
-**It is the moment the credential verified, and nothing else.** A password checked, a third-party
-provider's callback resolved to the account, the account created at sign-up, or a code proving [a
+**It is the moment the credential verified, and nothing else.** A password checked, a passkey
+unlocked, a third-party provider's callback resolved to the account, the account created at sign-up, or a code proving [a
 password reset](passwords.md#a-forgotten-password): the authorization
 records that moment, the grant its code opens copies it, and every token under that grant states
 it. It is recorded only where the credential resolved the session's own user: a credential answers
@@ -478,7 +485,8 @@ instead would cost.
 
 **A second factor does not move it.** Passing one is a step that follows in the same session, so
 `auth_time` says when the credential was proven and whether a second factor followed is a question
-for `amr`, which this server does not publish.
+for `amr`, which this server does not publish. A passkey that signs in proves both at once, so the
+moment it verified is the one stated.
 
 **A refresh reissues it unchanged.** A refresh reissues the identity of the original authentication
 and the time of that authentication is part of it — reading it again would have the server say a

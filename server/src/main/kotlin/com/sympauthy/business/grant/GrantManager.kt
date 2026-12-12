@@ -217,6 +217,7 @@ open class GrantManager(
             clientScopes = emptyList(),
             authenticationDate = oauth2.authenticationDate,
             passwordId = oauth2.passwordId,
+            passkeyId = oauth2.passkeyId,
             requestedClaims = oauth2.requestedClaims,
             sessionId = session.id,
             sessionStartedBy = session.startedBy,
@@ -315,6 +316,7 @@ open class GrantManager(
         clientScopes: List<String>,
         authenticationDate: LocalDateTime?,
         passwordId: UUID?,
+        passkeyId: UUID? = null,
         requestedClaims: RequestedClaims,
         sessionId: UUID?,
         sessionStartedBy: SpanReference?,
@@ -338,6 +340,7 @@ open class GrantManager(
             clientScopes = clientScopes.toTypedArray(),
             authenticationDate = authenticationDate,
             passwordId = passwordId,
+            passkeyId = passkeyId,
             requestedIdTokenClaims = requestedClaims.idTokenClaimIds.toTypedArray(),
             requestedUserinfoClaims = requestedClaims.userInfoClaimIds.toTypedArray(),
             sessionId = sessionId,
@@ -547,6 +550,31 @@ open class GrantManager(
             val ids = grantRepository.findLiveIdsByPasswordIdInAt(passwordIds, revokedAt)
             revokeByIds(ids, revokedAt, GrantRevokedBy.PASSWORD_RESET, null)
         }.also { tokenMetrics.recordRevocations(GrantRevokedBy.PASSWORD_RESET.metricName, null, it) }
+    }
+
+    /**
+     * Revoke every grant of [userId] opened by proving the passkey identified by [passkeyId] that is still live,
+     * recording it as revoked by [GrantRevokedBy.PASSKEY_REMOVED] at [revokedAt] and by the administrator [revokedById]
+     * where one removed it, and return how many there were.
+     *
+     * A grant another credential opened is not reached, a grant whose second factor the passkey answered among them,
+     * for the reason `docs/design/grants.md` gives.
+     *
+     * The grants are selected and written holding the lock over the account of [userId], which is released only
+     * when they commit, for the reason [revokeGrantsByPasswords] holds it. The logout tokens and events the revocation
+     * sends are written in the same transaction, so that they leave only once it has committed.
+     */
+    @Transactional
+    open suspend fun revokeGrantsByPasskey(
+        userId: UUID,
+        passkeyId: UUID,
+        revokedAt: LocalDateTime,
+        revokedById: UUID?
+    ): Int {
+        return lockManager.withLock(listOf(LockKey.User(userId))) {
+            val ids = grantRepository.findLiveIdsByPasskeyIdAt(passkeyId, revokedAt)
+            revokeByIds(ids, revokedAt, GrantRevokedBy.PASSKEY_REMOVED, revokedById)
+        }.also { tokenMetrics.recordRevocations(GrantRevokedBy.PASSKEY_REMOVED.metricName, null, it) }
     }
 
     /**

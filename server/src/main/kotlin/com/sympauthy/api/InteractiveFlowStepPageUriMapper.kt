@@ -83,6 +83,15 @@ class InteractiveFlowStepPageUriMapper(
             session,
             flow.mfaTotpChallengeUri ?: throw internalBusinessExceptionOf("flow.mfa.totp.challenge_uri.missing")
         )
+        InteractiveFlowStepPage.MfaPasskeyEnroll -> appendState(
+            session,
+            flow.mfaPasskeyEnrollUri ?: throw internalBusinessExceptionOf("flow.mfa.passkey.enroll_uri.missing")
+        )
+        InteractiveFlowStepPage.MfaPasskeyChallenge -> appendState(
+            session,
+            flow.mfaPasskeyChallengeUri
+                ?: throw internalBusinessExceptionOf("flow.mfa.passkey.challenge_uri.missing")
+        )
         InteractiveFlowStepPage.Confirm -> appendState(
             session,
             flow.confirmUri ?: throw internalBusinessExceptionOf("flow.confirm.uri.missing")

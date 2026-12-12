@@ -23,6 +23,15 @@ sealed interface VerifiedCredential {
     ) : VerifiedCredential
 
     /**
+     * A passkey of [user]'s, [passkey], that signed the challenge with user verification: it proves the account and
+     * its second factor at once.
+     */
+    data class Passkey(
+        val user: User,
+        val passkey: com.sympauthy.business.mfa.Passkey
+    ) : VerifiedCredential
+
+    /**
      * The identity [provider] vouched for on its callback: the subject and the claims it asserts, in [claims],
      * and [linkedUserInfo], the committed link of that subject to an account, or null where it is linked to none.
      */

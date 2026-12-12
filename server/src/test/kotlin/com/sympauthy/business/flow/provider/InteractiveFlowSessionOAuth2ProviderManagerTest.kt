@@ -222,6 +222,8 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
             InteractiveFlowStep.CLAIMS_VALIDATION -> InteractiveFlowStepPage.ValidateClaims(media = null)
             InteractiveFlowStep.MFA_ENROLLMENT -> InteractiveFlowStepPage.MfaSelectionForEnrollment
             InteractiveFlowStep.TOTP_ENROLLMENT -> InteractiveFlowStepPage.MfaTotpEnroll
+            InteractiveFlowStep.PASSKEY_ENROLLMENT -> InteractiveFlowStepPage.MfaPasskeyEnroll
+            InteractiveFlowStep.PASSKEY_CHALLENGE -> InteractiveFlowStepPage.MfaPasskeyChallenge
             InteractiveFlowStep.MFA_CHALLENGE -> InteractiveFlowStepPage.MfaSelectionForChallenge
             InteractiveFlowStep.TOTP_CHALLENGE -> InteractiveFlowStepPage.MfaTotpChallenge
             InteractiveFlowStep.REAUTHENTICATION ->

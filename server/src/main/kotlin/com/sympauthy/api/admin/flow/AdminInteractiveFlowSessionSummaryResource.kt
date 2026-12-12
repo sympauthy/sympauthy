@@ -36,8 +36,8 @@ data class AdminInteractiveFlowSessionSummaryResource(
                 "it cannot be determined.",
         allowableValues = [
             "confirm", "sign_in", "sign_up", "claims", "claims_validation", "mfa_enrollment", "totp_enrollment",
-            "mfa_challenge", "totp_challenge", "reauthentication", "link_provider", "password_reset",
-            "password_reset_validation", "password_reset_choice"
+            "passkey_enrollment", "mfa_challenge", "totp_challenge", "passkey_challenge", "reauthentication",
+            "link_provider", "password_reset", "password_reset_validation", "password_reset_choice"
         ]
     )
     @get:JsonProperty("current_step")

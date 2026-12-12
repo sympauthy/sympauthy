@@ -80,13 +80,14 @@ because it is what a SIEM matches sign-ins on.
   concerns none — and `auth_protocol_id`: OpenID for a sign-in whose authorization asked for
   `openid` and for the Logoff of a grant carrying it, OAuth 2.0 for the others, an Account Switch
   and a client failing to authenticate, Unknown for a sign-in with no authorization behind it. A
-  Logon carries `is_mfa`, and `session` the grant it opened where it opened one; an Account Switch
+  Logon carries `is_mfa`, `auth_factors` a WebAuthn factor where a passkey took part, and `session`
+  the grant it opened where it opened one; an Account Switch
   carries `session` the act-as grant it opened and `account_switch_type_id` Impersonate; a Logoff
   carries `session` the grant revoked. `session.uid` is the grant's id, the `sid` the client's id
   tokens and logout tokens carry, so a SIEM names a session as the client does.
 - **User Management** carries `user`, the account the change is about; `privileges`, the scopes, on
-  an Assign or a Remove Privileges; `auth_factors`, an OTP factor, on an Enable or a Disable MFA
-  Factors. An Update carries in `unmapped` the ids of the claims it changed, of the claims a
+  an Assign or a Remove Privileges; `auth_factors` on an Enable or a Disable MFA Factors, an OTP
+  factor for a TOTP authenticator and a WebAuthn factor for a passkey. An Update carries in `unmapped` the ids of the claims it changed, of the claims a
   validation code proved, and of the provider linked or unlinked, each only when it holds
   something. It never carries a value.
 - **Entity Management** carries `entity`, the invitation: its id, `type` `invitation`, `type_id`
@@ -99,8 +100,8 @@ because it is what a SIEM matches sign-ins on.
 
 | What happens | OCSF class / activity |
 | --- | --- |
-| A sign-in completes — by password or provider, with or without a second factor, a re-authentication included | Authentication / Logon, succeeded |
-| A sign-in against an account is refused: a wrong password, an account not enabled, a wrong second factor, or a re-authentication through a provider whose identity resolves to another account or to none | Authentication / Logon, failed |
+| A sign-in completes — by password, passkey or provider, with or without a second factor, a re-authentication included | Authentication / Logon, succeeded |
+| A sign-in against an account is refused: a wrong password, a passkey the server holds that does not verify, an account not enabled, a wrong second factor, or a re-authentication through a provider whose identity resolves to another account or to none | Authentication / Logon, failed |
 | A client fails to authenticate at the token, revocation or introspection endpoint, naming a configured client | Authentication / Logon, failed |
 | A token exchange opens an act-as grant | Authentication / Account Switch |
 | A grant a person is behind is revoked, by whichever cause, and an act-as grant revoked however it is reached | Authentication / Logoff |
@@ -172,7 +173,10 @@ one: a change is told exactly when it is recorded.
 ## A sign-in is recorded once it completes
 
 **A successful Logon is written when the flow completes**, so `is_mfa` says whether a second factor
-was proven, and its `session` is the grant the sign-in opened. A re-authentication whose flow opens
+was proven, and its `session` is the grant the sign-in opened. A sign-in with a passkey is one that
+proved its second factor, so its `is_mfa` is true. A Logon carries `auth_factors` wherever a passkey
+was used: to sign in, to re-authenticate, or to answer the second factor of a password or provider
+sign-in; every other Logon carries none. A re-authentication whose flow opens
 no grant — one guarding a provider link — carries no `session`, and no Logoff follows it. An
 abandoned sign-in records nothing.
 
@@ -184,13 +188,18 @@ refused.
 **A failed Logon is written when its step refuses, and names the account the session was signing
 into**: for a re-authentication, the account the session already named. It carries no `actor`,
 because whoever sent the request has not been proven to be anybody; neither does any other failure.
+A failed Logon for a refused passkey carries the WebAuthn factor, so the record says which method was
+refused, and no `is_mfa`, as no failed Logon does.
 
 ## A failed sign-in is recorded only against an account
 
 **A sign-in refused for an identifier no account has records nothing**, and is left to [the sign-in
 metric](telemetry.md#what-an-authorization-server-counts), which already shows how large a guessing
 run is. Recording it would keep an identifier that names nobody, against the security context's
-[nothing unidentified is kept](security-context.md#what-is-kept-and-for-how-long).
+[nothing unidentified is kept](security-context.md#what-is-kept-and-for-how-long). A passkey the
+server does not hold records nothing either, wherever it is refused, and neither does a passkey of
+another account that verified at a re-authentication, as another account's correct password does
+not.
 
 **A guess against an account writes one event each.** [Nothing limits password
 attempts](security.md#what-this-document-does-not-settle), so a run against one account writes as

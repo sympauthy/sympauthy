@@ -590,6 +590,48 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
+    fun `passMethodStep - Puts the method step after its selection, then passes the second factor`() = runTest {
+        val session = ongoingSession(steps = listOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.MFA_CHALLENGE))
+        coEvery { sessionRepository.updateSteps(session.id, any(), STARTING_VERSION) } returns 1
+        coEvery { sessionRepository.updateMfaPassedDate(session.id, any(), STARTING_VERSION + 1) } returns 1
+
+        val result = interactiveFlowSessionManager.passMethodStep(
+            session,
+            methodStep = InteractiveFlowStep.TOTP_CHALLENGE,
+            selectionStep = InteractiveFlowStep.MFA_CHALLENGE
+        )
+
+        assertEquals(
+            listOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.MFA_CHALLENGE, InteractiveFlowStep.TOTP_CHALLENGE),
+            result.steps
+        )
+        assertTrue(result.mfaPassed)
+        assertEquals(STARTING_VERSION + 2, result.version)
+    }
+
+    @Test
+    fun `passMethodStep - Keeps the moment a session already passed the second factor`() = runTest {
+        val firstPassed = LocalDateTime.now().minusMinutes(5)
+        val session = ongoingSession(
+            steps = listOf(
+                InteractiveFlowStep.MFA_ENROLLMENT,
+                InteractiveFlowStep.TOTP_ENROLLMENT,
+                InteractiveFlowStep.PASSKEY_ENROLLMENT
+            ),
+            mfaPassedDate = firstPassed
+        )
+
+        val result = interactiveFlowSessionManager.passMethodStep(
+            session,
+            methodStep = InteractiveFlowStep.PASSKEY_ENROLLMENT,
+            selectionStep = InteractiveFlowStep.MFA_ENROLLMENT
+        )
+
+        assertSame(session, result)
+        coVerify(exactly = 0) { sessionRepository.updateMfaPassedDate(any(), any(), any()) }
+    }
+
+    @Test
     fun `insertStepIfMissingAfter - Writes nothing where the step is already on the session`() = runTest {
         val session = ongoingSession(
             steps = listOf(InteractiveFlowStep.MFA_CHALLENGE, InteractiveFlowStep.TOTP_CHALLENGE)

@@ -99,6 +99,16 @@ class InteractiveFlow(
      */
     val mfaTotpChallengeUri: URI? = null,
     /**
+     * [URI] of the page allowing the user to enroll a passkey.
+     * Null if passkeys are not configured for this flow.
+     */
+    val mfaPasskeyEnrollUri: URI? = null,
+    /**
+     * [URI] of the page allowing the user to answer the challenge of their second factor with a passkey.
+     * Null if passkeys are not configured for this flow.
+     */
+    val mfaPasskeyChallengeUri: URI? = null,
+    /**
      * The pages a password is reset through, or null where the flow names none of them. A flow names all of
      * them or none, so the pages are one value.
      */
@@ -112,6 +122,17 @@ class InteractiveFlow(
      */
     val signUpStepUri: URI
         get() = signUpUri ?: signInUri
+
+    /**
+     * Every page address this flow configures, each once.
+     */
+    val pageUris: Set<URI>
+        get() = listOfNotNull(
+            signInUri, signUpUri, collectClaimsUri, validateClaimsUri, errorUri, confirmUri,
+            mfaSelectionForEnrollmentUri, mfaSelectionForChallengeUri, mfaTotpEnrollUri, mfaTotpChallengeUri,
+            mfaPasskeyEnrollUri, mfaPasskeyChallengeUri,
+            resetPassword?.resetPasswordUri, resetPassword?.validateUri, resetPassword?.chooseUri
+        ).toSet()
 }
 
 /**

@@ -1,6 +1,7 @@
 package com.sympauthy.api.flow.step.signin
 
 import com.fasterxml.jackson.annotation.JsonProperty
+import com.sympauthy.api.flow.PasskeyRequestOptionsResource
 import com.sympauthy.api.flow.PasswordResource
 import com.sympauthy.api.flow.ProviderResource
 import com.sympauthy.api.flow.STEP_BACK_URL_DESCRIPTION
@@ -27,6 +28,14 @@ data class SignInFlowResource(
             "their user. Absent when there is none, or when `redirect_url` is present."
     )
     val providers: List<ProviderResource>? = null,
+    @get:Schema(
+        description = "Options asking the browser for a passkey to sign in with, before any identifier is typed; " +
+            "when re-authenticating, for one of the passkeys of their user only. Absent when " +
+            "`mfa.passkey.enabled` is not `true` in the configuration, when the end-user is re-authenticating and " +
+            "their user holds no passkey, or when `redirect_url` is present."
+    )
+    @get:JsonProperty("passkey")
+    val passkey: PasskeyRequestOptionsResource? = null,
     @get:Schema(
         name = "sign_up_redirect_url",
         description = "URL of the sign-up step, for an end-user who has no user yet. Absent when the client's " +

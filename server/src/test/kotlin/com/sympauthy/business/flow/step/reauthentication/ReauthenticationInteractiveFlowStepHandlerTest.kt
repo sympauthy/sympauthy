@@ -1,5 +1,6 @@
 package com.sympauthy.business.flow.step.reauthentication
 
+import com.sympauthy.business.audit.AuditAuthFactor
 import com.sympauthy.business.audit.AuditAuthProtocol
 import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.flow.DebugInformation
@@ -118,7 +119,7 @@ class ReauthenticationInteractiveFlowStepHandlerTest {
         effect.apply()
 
         coVerify(exactly = 1) { userManager.markAuthenticated(userId, provenDate) }
-        coVerify(exactly = 0) { auditManager.recordLogon(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { auditManager.recordLogon(any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -131,17 +132,42 @@ class ReauthenticationInteractiveFlowStepHandlerTest {
         every { session.flowType } returns InteractiveFlowType.MFA_ENROLLMENT
         every { session.initiatingClientId } returns "web"
         every { session.mfaPassed } returns true
+        every { session.steps } returns listOf(InteractiveFlowStep.REAUTHENTICATION, InteractiveFlowStep.MFA_CHALLENGE)
         coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns
             InteractiveFlowSessionStepReauthentication(UUID.randomUUID(), userId, provenDate)
         coEvery { userManager.markAuthenticated(userId, provenDate) } just runs
 
         val effect = assertInstanceOf(PreparedTerminalEffect.Apply::class.java, handler.prepareTerminalEffect(session))
-        coVerify(exactly = 0) { auditManager.recordLogon(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { auditManager.recordLogon(any(), any(), any(), any(), any(), any(), any()) }
 
         effect.apply()
 
         coVerify {
-            auditManager.recordLogon(sessionId, userId, "web", null, AuditAuthProtocol.UNKNOWN, isMfa = true)
+            auditManager.recordLogon(sessionId, userId, "web", null, AuditAuthProtocol.UNKNOWN, isMfa = true, null)
+        }
+    }
+
+    @Test
+    fun `prepareTerminalEffect - Record the passkey that proved the account on the Logon`() = runTest {
+        val userId = UUID.randomUUID()
+        val sessionId = UUID.randomUUID()
+        val provenDate = LocalDateTime.of(2026, 11, 5, 10, 0)
+        every { session.userId } returns userId
+        every { session.id } returns sessionId
+        every { session.flowType } returns InteractiveFlowType.LINK_PROVIDER
+        every { session.initiatingClientId } returns "web"
+        every { session.mfaPassed } returns true
+        coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns
+            InteractiveFlowSessionStepReauthentication(UUID.randomUUID(), userId, provenDate, UUID.randomUUID())
+        coEvery { userManager.markAuthenticated(userId, provenDate) } just runs
+
+        val effect = assertInstanceOf(PreparedTerminalEffect.Apply::class.java, handler.prepareTerminalEffect(session))
+        effect.apply()
+
+        coVerify {
+            auditManager.recordLogon(
+                sessionId, userId, "web", null, AuditAuthProtocol.UNKNOWN, isMfa = true, AuditAuthFactor.WEBAUTHN
+            )
         }
     }
 

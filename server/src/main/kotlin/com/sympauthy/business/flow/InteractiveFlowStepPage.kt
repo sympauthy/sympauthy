@@ -69,6 +69,16 @@ sealed interface InteractiveFlowStepPage {
     data object MfaTotpChallenge : InteractiveFlowStepPage
 
     /**
+     * The end-user must enroll a passkey.
+     */
+    data object MfaPasskeyEnroll : InteractiveFlowStepPage
+
+    /**
+     * The end-user must answer the challenge of their second factor with a passkey.
+     */
+    data object MfaPasskeyChallenge : InteractiveFlowStepPage
+
+    /**
      * The end-user must provide the claims required to continue the flow.
      */
     data object CollectClaims : InteractiveFlowStepPage

@@ -31,6 +31,7 @@ import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.flow.AuthorizationFlowManager
 import com.sympauthy.business.flow.InteractiveFlowEngine
 import com.sympauthy.business.flow.type.mfaenrollment.MfaEnrollmentInteractiveFlowTypeManager
+import com.sympauthy.business.mfa.PasskeyManager
 import com.sympauthy.business.mfa.TotpManager
 import com.sympauthy.business.scope.AdminScopeId
 import com.sympauthy.business.securitycontext.ObservedRequest
@@ -64,6 +65,7 @@ import java.util.*
 class AdminUserMfaController(
     @Inject private val userManager: UserManager,
     @Inject private val totpManager: TotpManager,
+    @Inject private val passkeyManager: PasskeyManager,
     @Inject private val mfaEnrollmentCollectionManager: MfaEnrollmentCollectionManager,
     @Inject private val mfaMapper: AdminUserMfaMethodResourceMapper,
     @Inject private val capabilitiesMapper: AdminCollectionCapabilitiesResourceMapper,
@@ -79,8 +81,9 @@ class AdminUserMfaController(
 ) {
 
     @Operation(
-        description = "Retrieve the MFA methods enrolled for a user. A method the end-user has not " +
-                "confirmed yet is not listed. " +
+        description = "Retrieve the MFA methods enrolled for a user: their TOTP MFA methods and their passkeys, " +
+                "whether or not the configuration enables each. A method the end-user has not confirmed yet is " +
+                "not listed. " +
                 "MFA methods are ordered by the date they were confirmed, oldest first, unless another " +
                 "order is asked for. " +
                 "Which fields this collection can be filtered and ordered on is published at " +
@@ -168,7 +171,8 @@ class AdminUserMfaController(
 
     @Operation(
         description = "Revoke an MFA method of a user. Where the configuration requires MFA, an end-user " +
-                "left with no MFA method enrolls a new one the next time they sign in.",
+                "left with no MFA method enrolls a new one the next time they sign in. Revoking a passkey also " +
+                "revokes every grant the end-user signed in to with it, with `revoked_by` `passkey_removed`.",
         tags = ["admin"],
         responses = [
             ApiResponse(responseCode = "204", description = "The MFA method was revoked."),
@@ -195,17 +199,22 @@ class AdminUserMfaController(
         authentication: Authentication
     ) {
         userManager.findByIdOrNull(userId).orNotFound()
-        val enrollment = totpManager.findConfirmedEnrollmentOrNull(mfaId).orNotFound()
-        if (enrollment.userId != userId) {
-            throw httpExceptionOf(NOT_FOUND, "not_found", "description.not_found")
+        val enrollment = totpManager.findConfirmedEnrollmentOrNull(mfaId)
+        if (enrollment != null) {
+            if (enrollment.userId != userId) {
+                throw httpExceptionOf(NOT_FOUND, "not_found", "description.not_found")
+            }
+            totpManager.deleteEnrollment(enrollment, AuditCause.Administrator(authentication.userId))
+            return
         }
-        totpManager.deleteEnrollment(enrollment, AuditCause.Administrator(authentication.userId))
+        val passkey = passkeyManager.findByIdOrNull(mfaId)?.takeIf { it.userId == userId }.orNotFound()
+        passkeyManager.deletePasskey(passkey, AuditCause.Administrator(authentication.userId))
     }
 
     @Operation(
         description = "Start enrolling an MFA method for a user. Send the end-user's browser to " +
                 "`redirect_url`: the end-user confirms a request made by an administrator, enrolls the MFA " +
-                "method, and is sent back to `return_uri`. " +
+                "method, and is sent back to `return_uri`. The MFA method offered is TOTP alone, never a passkey. " +
                 RETURN_URL_DESCRIPTION,
         tags = ["admin"],
         responses = [
@@ -242,8 +251,8 @@ class AdminUserMfaController(
         @RequestAttribute(OBSERVED_REQUEST) observedRequest: ObservedRequest,
         @Body resource: AdminUserMfaEnrollmentInputResource
     ): AdminUserMfaEnrollmentResource {
-        // Fail fast (before creating any session) when MFA is not enabled on this server.
-        if ((uncheckedMfaConfig as? EnabledMfaConfig)?.enabled != true) {
+        // Fail fast (before creating any session) when TOTP, the one method such an enrollment offers, is not enabled.
+        if ((uncheckedMfaConfig as? EnabledMfaConfig)?.totp != true) {
             throw recoverableBusinessExceptionOf(
                 "admin.users.mfa.enrollment.mfa_disabled",
                 "description.admin.users.mfa.enrollment.mfa_disabled"

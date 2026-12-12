@@ -83,13 +83,17 @@ open class InteractiveFlowBackManager(
     /**
      * Walk back from [from] on [session]: what [from] withdraws where it is a gate the end-user's own action added,
      * and otherwise the undo of the last step before it the end-user acted on, or [PreparedBack.None] where going back
-     * stops first.
+     * stops first — at [from] itself where the end-user changed the account since they last stood on it.
      */
     private suspend fun prepareBackFrom(
         session: OnGoingInteractiveFlowSession,
         from: InteractiveFlowStep
     ): PreparedBack {
-        handlerRegistry.getForStep(from).prepareWithdrawal(session)?.let { return PreparedBack.Undo(it) }
+        when (val withdrawal = handlerRegistry.getForStep(from).prepareWithdrawal(session)) {
+            is PreparedUndo.Apply -> return PreparedBack.Undo(withdrawal)
+            PreparedUndo.Stop -> return PreparedBack.None
+            PreparedUndo.Pass, null -> Unit
+        }
         val fromIndex = session.steps.indexOf(from)
         if (fromIndex <= 0) return PreparedBack.None
         for (step in session.steps.subList(0, fromIndex).asReversed()) {

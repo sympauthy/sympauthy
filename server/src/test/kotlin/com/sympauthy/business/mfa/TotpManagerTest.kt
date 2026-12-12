@@ -1,8 +1,10 @@
 package com.sympauthy.business.mfa
 
+import com.sympauthy.business.audit.AuditAuthFactor
 import com.sympauthy.business.audit.AuditCause
 import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
+import com.sympauthy.business.sharedsignals.CredentialType
 import com.sympauthy.business.user.User
 import com.sympauthy.data.lock.ObjectLockRepository
 import com.sympauthy.data.mfa.TotpEnrollmentEntity
@@ -224,7 +226,7 @@ class TotpManagerTest {
             objectLockRepository.lock(LockKey.User(userId).stripe)
             totpEnrollmentRepository.confirm(enrollmentId, any())
             totpEnrollmentRepository.deleteByUserIdAndConfirmedDateIsNull(userId)
-            auditManager.recordMfaFactorEnabled(userId)
+            auditManager.recordMfaFactorEnabled(userId, AuditAuthFactor.OTP, CredentialType.APP)
         }
     }
 
@@ -251,7 +253,7 @@ class TotpManagerTest {
 
         manager.confirmEnrollment(enrollment, validCode)
 
-        coVerify(exactly = 0) { auditManager.recordMfaFactorEnabled(any()) }
+        coVerify(exactly = 0) { auditManager.recordMfaFactorEnabled(any(), any(), any()) }
     }
 
     @Test
@@ -337,7 +339,7 @@ class TotpManagerTest {
         manager.deleteEnrollment(enrollment, cause)
 
         coVerify { totpEnrollmentRepository.deleteById(enrollmentId) }
-        coVerify { auditManager.recordMfaFactorDisabled(userId, cause) }
+        coVerify { auditManager.recordMfaFactorDisabled(userId, cause, AuditAuthFactor.OTP, CredentialType.APP) }
     }
 
     @Test

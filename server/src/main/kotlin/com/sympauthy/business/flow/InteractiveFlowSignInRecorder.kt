@@ -1,5 +1,6 @@
 package com.sympauthy.business.flow
 
+import com.sympauthy.business.audit.AuditAuthFactor
 import com.sympauthy.business.audit.AuditAuthProtocol
 import com.sympauthy.business.audit.AuditFailure
 import com.sympauthy.business.audit.AuditManager
@@ -22,13 +23,15 @@ class InteractiveFlowSignInRecorder(
 
     /**
      * Record that [session] failed to sign into the account [userId], for [failure]. [typedIdentifier] is the
-     * identifier as typed, on a sign-in by identifier and password.
+     * identifier as typed, on a sign-in by identifier and password, and [authFactor] the passkey refused, where one
+     * was.
      */
     suspend fun recordFailedSignIn(
         session: InteractiveFlowSession,
         userId: UUID,
         failure: AuditFailure,
-        typedIdentifier: String? = null
+        typedIdentifier: String? = null,
+        authFactor: AuditAuthFactor? = null
     ) {
         val oauth2 = if (session.flowType == InteractiveFlowType.OAUTH2_AUTHORIZE) {
             authorizationManager.fetchOAuth2OrNull(session)
@@ -45,7 +48,8 @@ class InteractiveFlowSignInRecorder(
             failure = failure,
             clientId = oauth2?.clientId ?: session.initiatingClientId,
             authProtocol = authProtocol,
-            typedIdentifier = typedIdentifier
+            typedIdentifier = typedIdentifier,
+            authFactor = authFactor
         )
     }
 }

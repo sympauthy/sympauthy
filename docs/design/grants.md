@@ -15,7 +15,7 @@ is [the OAuth2 authorization](oauth2-authorization.md), and whom a client may ac
 an authorization an interactive flow completes, a `client_credentials` request or a token exchange,
 and records what every token under it has in common: the person if there is one, the client, the
 audience, the scopes and how each set was obtained, when the person authenticated and the password
-they proved where they proved one, and the claims the authorization requested. A token records only
+or the passkey they proved where they proved one, and the claims the authorization requested. A token records only
 what is its own — its type, the grant type it was issued by, its expiry and the key it is bound to.
 
 **An authorization opens its grant before it hands out its code, and the code names it.** The grant
@@ -57,7 +57,8 @@ FAQ](design-faq.md#does-a-grant-outlive-its-client) argues the alternatives.
 ## How a revocation reaches a grant
 
 **Every revocation revokes grants, never a single token.** An administrator revoking the grants a
-request names, a consent revoked, an authorization code replayed, a password reset, a client's call
+request names, a consent revoked, an authorization code replayed, a password reset, a passkey
+removed, a client's call
 to the revocation endpoint and a person signing out of a client each name the grants they reach, and
 every token under them stops working at once. A revocation almost always means everything an
 authorization was issued, and that is one row however often its client refreshed.
@@ -115,6 +116,15 @@ password before the reset, so no grant of it existed to revoke, and one opened a
 stand beside the new password unrevoked. The authorization's completion reads the password again
 under the account's lock, the lock the replacement takes, and fails the flow with
 `flow.authorization_flow.complete.password_replaced` where it is gone.
+
+**Removing a passkey revokes every grant whose account it proved, and no other.** A person whose
+device was lost or stolen has it removed so that whoever holds it is signed out. A grant records the
+passkey that signed its account in or re-authenticated it, as it records a password, and the cause
+is `passkey_removed`, naming the administrator who removed it as one revoking a grant is named. A
+grant a password or a provider opened records no passkey, even where a passkey answered its second
+factor, and is not reached, since that credential did not leak. A sign-in still in progress when its
+passkey is removed opens no grant, and fails with `flow.authorization_flow.complete.passkey_removed`,
+under the same lock a replaced password is read under.
 
 **A code still to be exchanged is reached with its grant.** A revocation finds the grant of a code
 as surely as the grant of a token, so a person signed out, or a consent revoked, between the sign-in
@@ -185,8 +195,8 @@ collected, leaves nothing to revoke, and the person is sent to the client's page
 
 **A client is posted a logout token whenever a grant carrying `openid` that an authorization opened
 for it is taken out of service by a revocation**, whichever revocation it is: an administrator's, a
-consent revoked, a password reset, a replayed code, a logout, the client's own call to the
-revocation endpoint. That is OpenID Connect Back-Channel Logout 1.0, and it is what ends **the
+consent revoked, a password reset, a passkey removed, a replayed code, a logout, the client's own
+call to the revocation endpoint. That is OpenID Connect Back-Channel Logout 1.0, and it is what ends **the
 client's own session** with the person — the cookie its application set after the sign-in — which
 otherwise lives on until a refresh is refused, however soon the tokens under the grant stop working.
 

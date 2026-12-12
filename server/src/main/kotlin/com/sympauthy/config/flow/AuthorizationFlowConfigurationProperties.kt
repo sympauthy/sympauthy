@@ -22,17 +22,23 @@ class AuthorizationFlowConfigurationProperties(
     /** Where the confirm page is served. Required only where a confirm-gated flow is configured. */
     var confirm: String? = null
 
-    /** Where a second factor is picked to enrol. Required only where MFA is enabled. */
+    /** Where a second factor is picked to enrol. Required only where a second factor is enabled. */
     var mfaSelectionForEnrollment: String? = null
 
-    /** Where a second factor is picked to answer a challenge. Required only where MFA is enabled. */
+    /** Where a second factor is picked to answer a challenge. Required only where a second factor is enabled. */
     var mfaSelectionForChallenge: String? = null
 
-    /** Where a TOTP enrolment is completed. Required only where MFA is enabled. */
+    /** Where a TOTP enrolment is completed. Required only where TOTP is enabled. */
     var mfaTotpEnroll: String? = null
 
-    /** Where a TOTP challenge is answered. Required only where MFA is enabled. */
+    /** Where a TOTP challenge is answered. Required only where TOTP is enabled. */
     var mfaTotpChallenge: String? = null
+
+    /** Where a passkey is enrolled. Required only where passkeys are enabled. */
+    var mfaPasskeyEnroll: String? = null
+
+    /** Where a passkey answers the challenge of a second factor. Required only where passkeys are enabled. */
+    var mfaPasskeyChallenge: String? = null
 
     /** Where a person asks to reset a forgotten password. Named with the two below, or not at all. */
     var resetPassword: String? = null

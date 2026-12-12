@@ -69,7 +69,9 @@ enum class InteractiveFlowStep {
      * or started by an [InteractiveFlowType.MFA_ENROLLMENT] type.
      *
      * Settled once a method's step follows it, or the enrollment is skipped. Where there is nothing to pick between,
-     * it presents no page and its follow-up is the one method's step ([TOTP_ENROLLMENT]).
+     * it presents no page and its follow-up is the one method's step ([TOTP_ENROLLMENT] or [PASSKEY_ENROLLMENT]).
+     * Once a method is enrolled, the page is presented again, offering the other method and a skip, until the
+     * end-user enrolls it or skips it.
      */
     MFA_ENROLLMENT,
 
@@ -82,12 +84,19 @@ enum class InteractiveFlowStep {
     TOTP_ENROLLMENT,
 
     /**
+     * The end-user must enroll a passkey, on the passkey enrollment page ([InteractiveFlowStepPage.MfaPasskeyEnroll]).
+     * Settled once a passkey is registered, which passes the session's second factor. Put right after
+     * [MFA_ENROLLMENT] as its follow-up, or when the end-user registers a passkey from the selection page.
+     */
+    PASSKEY_ENROLLMENT,
+
+    /**
      * The end-user must pick the enrolled multi-factor authentication method to answer, on the challenge selection
      * page ([InteractiveFlowStepPage.MfaSelectionForChallenge]). Inserted right after the step that established an
      * enrolled account ([SIGN_IN], [SIGN_UP] or [REAUTHENTICATION]).
      *
      * Settled once a method's step follows it. Where there is nothing to pick between, it presents no page and its
-     * follow-up is the one method's step ([TOTP_CHALLENGE]).
+     * follow-up is the one method's step ([TOTP_CHALLENGE] or [PASSKEY_CHALLENGE]).
      */
     MFA_CHALLENGE,
 
@@ -98,6 +107,14 @@ enum class InteractiveFlowStep {
      * selection page.
      */
     TOTP_CHALLENGE,
+
+    /**
+     * The end-user must answer the challenge of their second factor with one of their passkeys, on the passkey
+     * challenge page ([InteractiveFlowStepPage.MfaPasskeyChallenge]). Settled once a passkey of the account verifies,
+     * which passes the session's second factor. Put right after [MFA_CHALLENGE] as its follow-up, or when the end-user
+     * answers with a passkey from the selection page.
+     */
+    PASSKEY_CHALLENGE,
 
     /**
      * A gate that makes the end-user prove they control the account its re-authentication record

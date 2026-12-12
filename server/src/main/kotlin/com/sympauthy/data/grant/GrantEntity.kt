@@ -59,6 +59,14 @@ class GrantEntity(
      */
     val passwordId: UUID? = null,
     /**
+     * Identifier of the passkey whose proof opened this grant: one a sign-in or a re-authentication unlocked. Null
+     * where no passkey proved the account, a passkey answering a second factor among them.
+     *
+     * Removing that passkey revokes the grant, which is what the column is read for. There is no foreign key, for the
+     * reason [passwordId] has none.
+     */
+    val passkeyId: UUID? = null,
+    /**
      * The claim ids the `claims` request parameter of the authorization behind this grant named for the id
      * token, and the ones it named for `/userinfo`. Empty on a grant no such request is behind, and where
      * the request named nothing.

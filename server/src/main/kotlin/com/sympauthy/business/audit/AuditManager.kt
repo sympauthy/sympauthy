@@ -74,7 +74,7 @@ open class AuditManager(
     /**
      * Record a Logon: the person [userId] signed in, through the flow session [sessionId], to the client [clientId],
      * or to the server where [clientId] is null. [grant] is the grant the sign-in opened, null where it opened none;
-     * [isMfa] whether a second factor was proven.
+     * [isMfa] whether a second factor was proven, and [authFactor] the passkey that took part, where one did.
      *
      * The Logon carries the place the session proved its credential at, rather than the request completing it.
      */
@@ -85,7 +85,8 @@ open class AuditManager(
         clientId: String?,
         grant: Grant?,
         authProtocol: AuditAuthProtocol,
-        isMfa: Boolean
+        isMfa: Boolean,
+        authFactor: AuditAuthFactor? = null
     ) {
         val place = userSecurityContextManager.findProvenPlaceOrNull(sessionId) ?: currentPlaceOrNull()
         val resolved: ResolvedUsers = mutableMapOf()
@@ -101,6 +102,7 @@ open class AuditManager(
                     service = auditUserResolver.resolveService(clientId),
                     authProtocol = authProtocol,
                     isMfa = isMfa,
+                    authFactor = authFactor,
                     sessionId = grant?.id
                 )
             )
@@ -109,7 +111,8 @@ open class AuditManager(
 
     /**
      * Record a failed Logon against the account [userId], refused for [failure], to the client [clientId] or to the
-     * server where it is null. [typedIdentifier] is the identifier as typed, on a sign-in by identifier and password.
+     * server where it is null. [typedIdentifier] is the identifier as typed, on a sign-in by identifier and password,
+     * and [authFactor] the passkey refused, where one was.
      *
      * Its own transaction, since the refusal thrown after it rolls back whatever its caller wrote.
      */
@@ -119,7 +122,8 @@ open class AuditManager(
         failure: AuditFailure,
         clientId: String?,
         authProtocol: AuditAuthProtocol,
-        typedIdentifier: String? = null
+        typedIdentifier: String? = null,
+        authFactor: AuditAuthFactor? = null
     ) {
         record(
             listOf(
@@ -131,7 +135,8 @@ open class AuditManager(
                     place = currentPlaceOrNull()
                 ).copy(
                     service = auditUserResolver.resolveService(clientId),
-                    authProtocol = authProtocol
+                    authProtocol = authProtocol,
+                    authFactor = authFactor
                 )
             )
         )
@@ -257,6 +262,7 @@ open class AuditManager(
         }
         GrantRevokedBy.AUTHORIZATION_CODE_REPLAYED -> AuditCause.Server
         GrantRevokedBy.PASSWORD_RESET -> AuditCause.Person(userId)
+        GrantRevokedBy.PASSKEY_REMOVED -> revokedById?.let(AuditCause::Administrator) ?: AuditCause.Server
         GrantRevokedBy.CLIENT, GrantRevokedBy.LOGOUT -> if (grant.actorGrantId != null) {
             AuditCause.Client(grant.clientId)
         } else {
@@ -313,23 +319,34 @@ open class AuditManager(
     }
 
     /**
-     * Record an Enable MFA Factors: the person [userId] enrolled a second factor, told as a `credential-change`
-     * creating one.
+     * Record an Enable MFA Factors: the person [userId] enrolled a second factor of [authFactor], told as a
+     * `credential-change` creating a credential of [credentialType].
      */
     @Transactional
-    open suspend fun recordMfaFactorEnabled(userId: UUID) {
-        val enabled = recordUserManagement(AuditActivity.ENABLE_MFA_FACTORS, userId, AuditCause.Person(userId))
-        securityEventManager.queueCredentialChange(enabled, CredentialType.APP, CredentialChangeType.CREATE)
+    open suspend fun recordMfaFactorEnabled(
+        userId: UUID,
+        authFactor: AuditAuthFactor,
+        credentialType: CredentialType
+    ) {
+        val enabled = recordUserManagement(
+            AuditActivity.ENABLE_MFA_FACTORS, userId, AuditCause.Person(userId), authFactor = authFactor
+        )
+        securityEventManager.queueCredentialChange(enabled, credentialType, CredentialChangeType.CREATE)
     }
 
     /**
-     * Record a Disable MFA Factors: [cause] removed a second factor of the person [userId], told as a
-     * `credential-change` deleting one.
+     * Record a Disable MFA Factors: [cause] removed a second factor of [authFactor] of the person [userId], told as a
+     * `credential-change` deleting a credential of [credentialType].
      */
     @Transactional
-    open suspend fun recordMfaFactorDisabled(userId: UUID, cause: AuditCause) {
-        val disabled = recordUserManagement(AuditActivity.DISABLE_MFA_FACTORS, userId, cause)
-        securityEventManager.queueCredentialChange(disabled, CredentialType.APP, CredentialChangeType.DELETE)
+    open suspend fun recordMfaFactorDisabled(
+        userId: UUID,
+        cause: AuditCause,
+        authFactor: AuditAuthFactor,
+        credentialType: CredentialType
+    ) {
+        val disabled = recordUserManagement(AuditActivity.DISABLE_MFA_FACTORS, userId, cause, authFactor = authFactor)
+        securityEventManager.queueCredentialChange(disabled, credentialType, CredentialChangeType.DELETE)
     }
 
     /**
@@ -371,7 +388,8 @@ open class AuditManager(
         userId: UUID,
         cause: AuditCause,
         privileges: List<String>? = null,
-        changes: AuditUserChanges? = null
+        changes: AuditUserChanges? = null,
+        authFactor: AuditAuthFactor? = null
     ): AuditEvent {
         val resolved: ResolvedUsers = mutableMapOf()
         val event = newEvent(
@@ -382,7 +400,8 @@ open class AuditManager(
             place = currentPlaceOrNull()
         ).copy(
             privileges = privileges,
-            changes = changes
+            changes = changes,
+            authFactor = authFactor
         )
         record(listOf(event))
         return event

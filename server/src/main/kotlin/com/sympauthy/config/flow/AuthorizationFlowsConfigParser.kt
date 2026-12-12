@@ -21,6 +21,8 @@ data class ParsedAuthorizationFlow(
     val mfaSelectionForChallengeUri: URI?,
     val mfaTotpEnrollUri: URI?,
     val mfaTotpChallengeUri: URI?,
+    val mfaPasskeyEnrollUri: URI?,
+    val mfaPasskeyChallengeUri: URI?,
     val resetPasswordUri: URI?,
     val resetPasswordValidateUri: URI?,
     val resetPasswordChooseUri: URI?
@@ -123,6 +125,22 @@ class AuthorizationFlowsConfigParser(
                 )
             }
         }
+        val mfaPasskeyEnrollUri = properties.mfaPasskeyEnroll?.let {
+            ctx.parse {
+                parser.getUriOrThrow(
+                    properties, "$configKeyPrefix.mfa-passkey-enroll",
+                    AuthorizationFlowConfigurationProperties::mfaPasskeyEnroll
+                )
+            }
+        }
+        val mfaPasskeyChallengeUri = properties.mfaPasskeyChallenge?.let {
+            ctx.parse {
+                parser.getUriOrThrow(
+                    properties, "$configKeyPrefix.mfa-passkey-challenge",
+                    AuthorizationFlowConfigurationProperties::mfaPasskeyChallenge
+                )
+            }
+        }
         val resetPasswordUri = properties.resetPassword?.let {
             ctx.parse {
                 parser.getUriOrThrow(
@@ -161,6 +179,8 @@ class AuthorizationFlowsConfigParser(
             mfaSelectionForChallengeUri = mfaSelectionForChallengeUri,
             mfaTotpEnrollUri = mfaTotpEnrollUri,
             mfaTotpChallengeUri = mfaTotpChallengeUri,
+            mfaPasskeyEnrollUri = mfaPasskeyEnrollUri,
+            mfaPasskeyChallengeUri = mfaPasskeyChallengeUri,
             resetPasswordUri = resetPasswordUri,
             resetPasswordValidateUri = resetPasswordValidateUri,
             resetPasswordChooseUri = resetPasswordChooseUri

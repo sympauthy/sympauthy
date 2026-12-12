@@ -21,7 +21,8 @@ import jakarta.inject.Singleton
  * credential the end-user verified **establishes** the account the session is for, while it may still take any
  * account. The two steps apply a credential alike, and differ only in the step they present.
  *
- * A password signs in the account it matched. A provider identity signs in the account linked to it, refreshing
+ * A password signs in the account it matched, and a passkey the account it belongs to, passing its second factor
+ * too. A provider identity signs in the account linked to it, refreshing
  * its claims, or signs one up — or, where it collides with an existing account, puts in front of every step the
  * session carries the gates that make the end-user prove that account, as
  * [InteractiveAuthFlowSessionProviderEstablisher] decides. Creating an account and gating the session are these
@@ -68,6 +69,19 @@ class AccountEstablishingCredentialApplier(
             // written under.
             authorizationManager.setAuthenticationDate(authenticated, credential.passwordId)
             authenticated
+        }
+
+        is VerifiedCredential.Passkey -> {
+            // Stamped before the flow advances, for the reason a password's is.
+            userSecurityContextManager.markProven(session.id, observedRequest)
+            val authenticated = sessionManager.setAuthenticatedUserId(session, credential.user.id)
+            authorizationManager.setAuthenticationDate(
+                authenticated,
+                passwordId = null,
+                passkeyId = credential.passkey.id
+            )
+            // A passkey unlocked with user verification is the second factor as well: no challenge follows it.
+            sessionManager.setMfaPassed(authenticated)
         }
 
         is VerifiedCredential.ProviderIdentity ->

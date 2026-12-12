@@ -43,10 +43,12 @@ class ReauthenticationCredentialApplier(
      * Record that [credential] proved the account the gate of [session] names, and return the session as it now
      * stands.
      *
-     * A password of another account is refused with the recoverable `flow.reauthentication.wrong_account`, and a
+     * A password or a passkey of another account is refused with the recoverable
+     * `flow.reauthentication.wrong_account`, and a
      * provider identity linked to no account or to another with the recoverable `provider.not_linked`, so the
      * end-user retries on the same sign-in step. A provider
-     * identity proving it has its stored claims refreshed.
+     * identity proving it has its stored claims refreshed, and a passkey proving it passes the session's second factor
+     * too.
      */
     override suspend fun apply(
         session: OnGoingInteractiveFlowSession,
@@ -65,6 +67,22 @@ class ReauthenticationCredentialApplier(
                 }
                 reauthenticationManager.markAccountProven(
                     session, reauthentication, credential.passwordId, observedRequest
+                )
+            }
+
+            is VerifiedCredential.Passkey -> {
+                if (reauthentication == null || credential.user.id != reauthentication.userId) {
+                    throw recoverableBusinessExceptionOf(
+                        detailsId = "flow.reauthentication.wrong_account",
+                        descriptionId = "description.flow.reauthentication.wrong_account"
+                    )
+                }
+                reauthenticationManager.markAccountProven(
+                    session = session,
+                    reauthentication = reauthentication,
+                    passwordId = null,
+                    observedRequest = observedRequest,
+                    passkeyId = credential.passkey.id
                 )
             }
 

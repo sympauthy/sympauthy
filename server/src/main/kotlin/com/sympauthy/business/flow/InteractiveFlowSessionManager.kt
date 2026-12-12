@@ -333,6 +333,23 @@ open class InteractiveFlowSessionManager(
     }
 
     /**
+     * Record that [session] passed its second factor on [methodStep], the step of a method reached from
+     * [selectionStep], the choice of that method: [methodStep] is inserted after [selectionStep] as
+     * [insertStepIfMissingAfter] inserts it, and the second factor is marked as passed where [session] has not passed
+     * it already. Return the updated session.
+     *
+     * A second method enrolled from the second choice keeps the moment the first one passed the second factor.
+     */
+    suspend fun passMethodStep(
+        session: OnGoingInteractiveFlowSession,
+        methodStep: InteractiveFlowStep,
+        selectionStep: InteractiveFlowStep
+    ): OnGoingInteractiveFlowSession {
+        val withStep = insertStepIfMissingAfter(session, methodStep, selectionStep)
+        return if (withStep.mfaPassed) withStep else setMfaPassed(withStep)
+    }
+
+    /**
      * Insert [steps], in the order given, into the ordered step list of the [session] immediately before
      * [beforeStep], persist it in one write, and return the updated session. Falls back to prepending them when
      * [beforeStep] is not present.

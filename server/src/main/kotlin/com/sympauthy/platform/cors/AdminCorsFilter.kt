@@ -5,6 +5,7 @@ import com.sympauthy.config.admin.AdminConfig
 import com.sympauthy.config.admin.EnabledAdminConfig
 import com.sympauthy.config.urls.EnabledUrlsConfig
 import com.sympauthy.config.urls.UrlsConfig
+import com.sympauthy.platform.toOrigin
 import io.micronaut.core.order.Ordered
 import io.micronaut.http.*
 import io.micronaut.http.annotation.Filter
@@ -65,12 +66,7 @@ class AdminCorsFilter(
         if (!config.integratedUi) return CorsMode.Wildcard
 
         val urls = urlsConfig as? EnabledUrlsConfig ?: return CorsMode.Inactive
-        val root = urls.root
-        val origin = buildString {
-            append(root.scheme).append("://").append(root.host)
-            if (root.port != -1) append(":").append(root.port)
-        }
-        return CorsMode.Restricted(origin)
+        return CorsMode.Restricted(urls.root.toOrigin())
     }
 
     override fun doFilter(

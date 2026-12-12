@@ -412,6 +412,24 @@ class GrantRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
+    fun `findLiveIdsByPasskeyIdAt - Selects the live grants the passkey opened`(database: Database) =
+        withFixture(database) {
+            val grants = repository<GrantRepository>()
+            val userId = newUser()
+            val removed = UUID.randomUUID()
+            val live = saveLiveGrant(userId, passkeyId = removed)
+            saveLiveGrant(userId, passkeyId = UUID.randomUUID())
+            saveLiveGrant(userId)
+            newGrant(userId, passkeyId = removed, revokedAt = earlierRevokedAt, revokedBy = "CLIENT")
+                .also { newToken(it, expirationDate = liveUntil) }
+
+            val found = grants.findLiveIdsByPasskeyIdAt(removed, revokedAt)
+
+            assertEquals(listOf(live), found)
+        }
+
+    @ParameterizedTest
+    @EnumSource(Database::class)
     fun `findByIdIn - Reads the grants it names, whatever state they are in`(database: Database) =
         withFixture(database) {
             val grants = repository<GrantRepository>()
@@ -481,7 +499,8 @@ class GrantRepositoryTest {
         grantType: String = "authorization_code",
         sessionId: UUID? = UUID.randomUUID(),
         actorGrantId: UUID? = null,
-        passwordId: UUID? = null
+        passwordId: UUID? = null,
+        passkeyId: UUID? = null
     ): UUID = newGrant(
         userId,
         clientId = clientId,
@@ -489,7 +508,8 @@ class GrantRepositoryTest {
         grantType = grantType,
         sessionId = sessionId,
         actorGrantId = actorGrantId,
-        passwordId = passwordId
+        passwordId = passwordId,
+        passkeyId = passkeyId
     ).also { newToken(it, expirationDate = liveUntil) }
 
     /** Saves a grant revoked before [revokedAt], whose token would otherwise still be live. */

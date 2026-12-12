@@ -121,11 +121,13 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeRepositoryTest {
             saveRecord(other.id!!)
             val authenticationDate = BASE_DATE.plusMinutes(3)
             val passwordId = UUID.randomUUID()
+            val passkeyId = UUID.randomUUID()
 
-            records.updateAuthenticationDate(session.id!!, authenticationDate, passwordId)
+            records.updateAuthenticationDate(session.id!!, authenticationDate, passwordId, passkeyId)
 
             assertEquals(authenticationDate, records.findById(session.id!!)!!.authenticationDate)
             assertEquals(passwordId, records.findById(session.id!!)!!.passwordId)
+            assertEquals(passkeyId, records.findById(session.id!!)!!.passkeyId)
             assertNull(records.findById(other.id!!)!!.authenticationDate)
             assertNull(records.findById(other.id!!)!!.passwordId)
         }
@@ -137,7 +139,7 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeRepositoryTest {
             val records = repository<InteractiveFlowSessionTypeOAuth2AuthorizeRepository>()
             val session = newSession()
             saveRecord(session.id!!)
-            records.updateAuthenticationDate(session.id!!, BASE_DATE, null)
+            records.updateAuthenticationDate(session.id!!, BASE_DATE, null, null)
             val passwordId = UUID.randomUUID()
 
             assertEquals(1, records.updatePasswordId(session.id!!, passwordId))

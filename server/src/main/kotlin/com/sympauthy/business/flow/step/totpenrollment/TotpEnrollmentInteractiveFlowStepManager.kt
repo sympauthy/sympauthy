@@ -1,31 +1,25 @@
 package com.sympauthy.business.flow.step.totpenrollment
 
-import com.sympauthy.business.claim.ClaimManager
-import com.sympauthy.business.claim.CollectedClaimManager
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.flow.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
+import com.sympauthy.business.mfa.MfaAccountLabelResolver
 import com.sympauthy.business.mfa.TotpEnrollment
 import com.sympauthy.business.mfa.TotpManager
 import com.sympauthy.business.user.User
-import com.sympauthy.config.auth.AuthConfig
-import com.sympauthy.config.auth.orThrow
 import com.sympauthy.exception.toOutcome
 import com.sympauthy.platform.telemetry.AuthenticationMetrics
 import com.sympauthy.platform.telemetry.AuthenticationMetrics.Companion.ENROLLMENT
 import com.sympauthy.platform.telemetry.AuthenticationMetrics.Companion.TOTP
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
-import java.net.URI
 
 @Singleton
 class TotpEnrollmentInteractiveFlowStepManager(
     @Inject private val totpManager: TotpManager,
     @Inject private val sessionManager: InteractiveFlowSessionManager,
-    @Inject private val claimManager: ClaimManager,
-    @Inject private val collectedClaimManager: CollectedClaimManager,
-    @Inject private val uncheckedAuthConfig: AuthConfig,
+    @Inject private val labelResolver: MfaAccountLabelResolver,
     @Inject private val authenticationMetrics: AuthenticationMetrics
 ) {
 
@@ -45,8 +39,8 @@ class TotpEnrollmentInteractiveFlowStepManager(
      */
     suspend fun getEnrollmentData(session: OnGoingInteractiveFlowSession, user: User): EnrollmentData {
         val enrollment = totpManager.getOrInitiatePendingEnrollment(user, session)
-        val issuer = getIssuer()
-        val account = getAccount(user)
+        val issuer = labelResolver.resolveIssuer()
+        val account = labelResolver.resolveAccount(user)
         return EnrollmentData(
             enrollment = enrollment,
             uri = totpManager.buildOtpauthUri(issuer, account, enrollment.secret),
@@ -57,10 +51,10 @@ class TotpEnrollmentInteractiveFlowStepManager(
     /**
      * Confirms the pending TOTP enrollment for [user] by validating the [code] from their authenticator app.
      *
-     * On success, also marks the MFA step as passed on the [session]: enrollment confirmation
-     * already proves the end-user controls the authenticator app, so a separate challenge is not needed. Where the
-     * end-user confirmed it from the enrollment selection page, the [InteractiveFlowStep.TOTP_ENROLLMENT] step is put
-     * right after that selection, which it settles.
+     * On success, also marks the MFA step as passed on the [session], where it has not passed it already: enrollment
+     * confirmation already proves the end-user controls the authenticator app, so a separate challenge is not
+     * needed. Where the end-user confirmed it from the enrollment selection page, the
+     * [InteractiveFlowStep.TOTP_ENROLLMENT] step is put right after that selection, which it settles.
      *
      * Throws a recoverable [com.sympauthy.business.exception.BusinessException] if:
      * - no enrollment is waiting for confirmation in the [session].
@@ -85,38 +79,10 @@ class TotpEnrollmentInteractiveFlowStepManager(
                 )
             }
 
-            return@recordAttempt sessionManager.setMfaPassed(
-                sessionManager.insertStepIfMissingAfter(
-                    session,
-                    InteractiveFlowStep.TOTP_ENROLLMENT,
-                    InteractiveFlowStep.MFA_ENROLLMENT
-                )
+            return@recordAttempt sessionManager.passMethodStep(
+                session,
+                InteractiveFlowStep.TOTP_ENROLLMENT,
+                InteractiveFlowStep.MFA_ENROLLMENT
             )
         }
-
-    /**
-     * Derives the TOTP issuer label from the configured auth issuer URL (e.g. "auth.example.com").
-     */
-    private fun getIssuer(): String {
-        val issuerUrl = uncheckedAuthConfig.orThrow().issuer
-        return try {
-            URI(issuerUrl).host ?: issuerUrl
-        } catch (_: Exception) {
-            issuerUrl
-        }
-    }
-
-    /**
-     * Returns the TOTP account label for [user]: the first collected value among the configured
-     * identifier claims (in configured priority order), falling back to the user ID when none are available.
-     */
-    private suspend fun getAccount(user: User): String {
-        val collectedClaims = collectedClaimManager.findIdentifierByUserId(user.id)
-        return claimManager.listIdentifierClaims()
-            .firstNotNullOfOrNull { claim ->
-                collectedClaims.firstOrNull { it.claim.id == claim.id }?.value
-            }
-            ?.toString()
-            ?: user.id.toString()
-    }
 }
