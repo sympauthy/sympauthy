@@ -31,5 +31,13 @@ data class SessionContextResource(
         schema = Schema(type = "string")
     )
     @get:JsonProperty("ui_locales")
-    val uiLocales: List<String>? = null
+    val uiLocales: List<String>? = null,
+
+    @get:Schema(
+        description = "Whether the browser the UI runs in can use a passkey, as the UI last said it with " +
+            "`PATCH /api/v1/flow/context`. Where it is `false`, no step offers a passkey. Absent when the UI said " +
+            "nothing, which is taken as a browser that can."
+    )
+    @get:JsonProperty("passkey")
+    val passkey: Boolean? = null
 )

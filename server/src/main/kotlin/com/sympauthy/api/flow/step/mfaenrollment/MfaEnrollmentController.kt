@@ -4,6 +4,7 @@ import com.sympauthy.api.FLOW_SURFACE
 import com.sympauthy.api.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.api.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.TemporarilyUnavailableResponse
+import com.sympauthy.api.flow.FLOW_FAILURE_DESCRIPTION
 import com.sympauthy.api.flow.FLOW_FAILURE_SEE_OTHER_DESCRIPTION
 import com.sympauthy.api.flow.FLOW_OFF_STEP_GET_DESCRIPTION
 import com.sympauthy.api.flow.FLOW_OFF_STEP_SEE_OTHER_DESCRIPTION
@@ -17,6 +18,7 @@ import com.sympauthy.api.flow.MfaMethodResource
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.mfa.MfaAutoRedirect
 import com.sympauthy.business.flow.mfa.MfaMethodSelection
+import com.sympauthy.business.flow.mfa.MfaPassOver
 import com.sympauthy.business.flow.step.mfaenrollment.MfaEnrollmentInteractiveFlowStepManager
 import com.sympauthy.business.securitycontext.ObservedRequest
 import com.sympauthy.platform.telemetry.ObservedRequestFilter.Companion.OBSERVED_REQUEST
@@ -50,8 +52,11 @@ class MfaEnrollmentController(
     @Operation(
         description = "Retrieve the MFA enrollment step: the MFA methods the end-user can enroll, and " +
             "`skip_redirect_url` when the enrollment is optional. When it is not, the response carries only " +
-            "`redirect_url`, leading to the enrollment of the one MFA method to enroll. " +
-            FLOW_OFF_STEP_GET_DESCRIPTION,
+            "`redirect_url`, leading to the enrollment of the one MFA method to enroll. MFA methods the UI said " +
+            "its browser cannot use are left out. Where none is left, an optional enrollment is skipped and " +
+            "`redirect_url` leads to the step after it, and a required one fails the interactive flow session " +
+            "with `flow.mfa.no_method_for_browser`, `redirect_url` then leading to the error page. " +
+            FLOW_OFF_STEP_GET_DESCRIPTION + " " + FLOW_FAILURE_DESCRIPTION,
         responses = [
             ApiResponse(
                 responseCode = "200",
@@ -71,12 +76,16 @@ class MfaEnrollmentController(
         authentication: Authentication,
         @RequestAttribute(OBSERVED_REQUEST) observedRequest: ObservedRequest
     ): MfaFlowResource =
-        interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithUserThenRunOrRedirect(
+        interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithUserThenRunOrMoveOn(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
             route = InteractiveFlowRoute.MFA_ENROLLMENT,
             run = { session, flow, _, current ->
                 when (val result = mfaEnrollmentManager.getEnrollmentRoutingResult(session)) {
+                    MfaPassOver -> {
+                        mfaEnrollmentManager.skipMfa(session)
+                        null
+                    }
                     is MfaAutoRedirect -> MfaFlowResource(
                         redirectUrl = pageUriMapper.toRedirectUri(session, flow, result.page).toString()
                     )

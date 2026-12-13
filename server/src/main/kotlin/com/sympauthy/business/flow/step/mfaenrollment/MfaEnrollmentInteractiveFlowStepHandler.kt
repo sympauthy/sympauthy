@@ -23,6 +23,9 @@ import jakarta.inject.Singleton
  * or skips the enrollment where it is optional, on the enrollment selection page
  * ([InteractiveFlowStepPage.MfaSelectionForEnrollment]).
  *
+ * Where the browser can use none of the methods offered, the selection page still presents itself, and passes the
+ * enrollment over or fails the session as [MfaEnrollmentInteractiveFlowStepManager.getEnrollmentRoutingResult] says.
+ *
  * The step is settled once a method's step follows it — the method's page records it when the end-user enrolls a
  * method there — or once the session's second factor is passed, which skipping the enrollment does. Where there is
  * nothing to pick between, it presents no page, and its follow-up is the one method's step. Once a method is
@@ -64,10 +67,12 @@ class MfaEnrollmentInteractiveFlowStepHandler(
 
     /**
      * The enrollment the end-user skipped is offered again. [PreparedUndo.Pass] where none was skipped: a method's step
-     * settled it, and is the one to answer.
+     * settled it, and is the one to answer. So where the choice was passed over, offering nothing the browser can use:
+     * the end-user did nothing on it, and undone it would only be passed over again.
      */
     override suspend fun prepareUndo(session: OnGoingInteractiveFlowSession): PreparedUndo {
         if (!session.mfaPassed || session.steps.any { it in ENROLLMENT_STEPS }) return PreparedUndo.Pass
+        if (enrollmentManager.isNothingUsableOffered(session)) return PreparedUndo.Pass
         return PreparedUndo.Apply(sessionManager::unsetMfaPassed)
     }
 

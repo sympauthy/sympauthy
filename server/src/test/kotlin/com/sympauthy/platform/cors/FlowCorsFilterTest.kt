@@ -139,7 +139,7 @@ class FlowCorsFilterTest {
         /** Serving only a page past the sign-in and the claims. */
         const val MFA_ORIGIN = "https://mfa.example.com"
         const val UNKNOWN_ORIGIN = "https://evil.example.com"
-        const val ALLOWED_METHODS = "GET, POST, PUT, DELETE, OPTIONS"
+        const val ALLOWED_METHODS = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
         const val ALLOWED_HEADERS = "Content-Type, X-Preflight-Double"
     }
 }

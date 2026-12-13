@@ -15,6 +15,7 @@ import com.sympauthy.business.flow.InteractiveFlowStepPage
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.SIGN_IN_ANY_ACCOUNT
 import com.sympauthy.business.flow.passkey.InteractiveFlowSessionPasskeyManager
+import com.sympauthy.business.flow.passkey.PasskeyRequestOptions
 import com.sympauthy.business.flow.step.reauthentication.InteractiveFlowSessionStepReauthentication
 import com.sympauthy.business.flow.step.reauthentication.ReauthenticationCredentialApplier
 import com.sympauthy.business.flow.step.reauthentication.ReauthenticationInteractiveFlowStepManager
@@ -591,6 +592,27 @@ class SignInInteractiveFlowStepManagerTest {
             sessionManager.setMfaPassed(signedIn)
         }
     }
+
+    @Test
+    fun `getPasskeyRequestOptionsOrNull - Offers any passkey the browser holds where the pages said nothing`() =
+        runTest {
+            val session = mockk<OnGoingInteractiveFlowSession> { every { passkeyUsable } returns null }
+            val options = mockk<PasskeyRequestOptions>()
+            every { sessionPasskeyManager.enabled } returns true
+            coEvery { sessionPasskeyManager.getRequestOptions(session, null) } returns options
+
+            assertSame(options, manager.getPasskeyRequestOptionsOrNull(session, null))
+        }
+
+    @Test
+    fun `getPasskeyRequestOptionsOrNull - Offers none where the pages said their browser cannot use a passkey`() =
+        runTest {
+            val session = mockk<OnGoingInteractiveFlowSession> { every { passkeyUsable } returns false }
+            every { sessionPasskeyManager.enabled } returns true
+
+            assertNull(manager.getPasskeyRequestOptionsOrNull(session, null))
+            coVerify(exactly = 0) { sessionPasskeyManager.getRequestOptions(any(), any()) }
+        }
 
     @Test
     fun `signInWithPasskey - Refuses while passkeys are disabled, before reading any passkey`() = runTest {

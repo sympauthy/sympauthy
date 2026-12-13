@@ -341,4 +341,22 @@ class InteractiveFlowSessionMfaManagerTest {
 
         assertEquals(listOf(MfaMethodType.TOTP), manager.findEnrolledMethodTypes(userId))
     }
+
+    @Test
+    fun `getUsableMethodTypes - Leaves the passkey out where the pages said their browser cannot use one`() {
+        val session = mockk<OnGoingInteractiveFlowSession> { every { passkeyUsable } returns false }
+        every { uncheckedMfaConfig.totp } returns true
+        every { uncheckedMfaConfig.passkey } returns PasskeyConfig(rpId = "example.com")
+
+        assertEquals(listOf(MfaMethodType.TOTP), manager.getUsableMethodTypes(session))
+    }
+
+    @Test
+    fun `getUsableMethodTypes - Keeps the passkey where the pages said nothing`() {
+        val session = mockk<OnGoingInteractiveFlowSession> { every { passkeyUsable } returns null }
+        every { uncheckedMfaConfig.totp } returns true
+        every { uncheckedMfaConfig.passkey } returns PasskeyConfig(rpId = "example.com")
+
+        assertEquals(listOf(MfaMethodType.TOTP, MfaMethodType.PASSKEY), manager.getUsableMethodTypes(session))
+    }
 }

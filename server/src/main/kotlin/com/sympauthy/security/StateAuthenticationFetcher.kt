@@ -11,8 +11,9 @@ import org.reactivestreams.Publisher
 /**
  * Handles the authentication logic for flow APIs.
  *
- * The authentication fetcher retrieves the state parameter from the request and carries it on the
- * [Authentication] it returns, where [stateOrNull] reads it.
+ * The authentication fetcher retrieves the state from the request — the `Authorization: State` header of a `POST`
+ * and a `PATCH`, the `state` query parameter of any other — and carries it on the [Authentication] it returns, where
+ * [stateOrNull] reads it.
  *
  * It answers on the thread it is called on, without a coroutine: it awaits nothing, and the fetcher after it is then
  * built where the request's context is still bound, which is what [AccessTokenValidator] reads its trace from.
@@ -25,7 +26,7 @@ class StateAuthenticationFetcher : AuthenticationFetcher<HttpRequest<*>> {
             return Publishers.empty()
         }
 
-        val state = if (request.method == HttpMethod.POST) {
+        val state = if (request.method == HttpMethod.POST || request.method == HttpMethod.PATCH) {
             request.headers.authorization
                 .orElse(null)
                 ?.takeIf { it.startsWith("State ") }

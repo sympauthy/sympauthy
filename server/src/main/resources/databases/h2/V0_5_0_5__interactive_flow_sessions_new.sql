@@ -19,6 +19,7 @@ CREATE TABLE interactive_flow_sessions
     return_state         text,
 
     ui_locales           text array NOT NULL DEFAULT ARRAY[],
+    passkey_usable       boolean,
 
     completed_steps      text array NOT NULL DEFAULT ARRAY[],
     reopened_step        text,

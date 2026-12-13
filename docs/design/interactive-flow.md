@@ -137,7 +137,8 @@ that it is the step driving the session from the moment it is added.
 **The choice of a method to enroll offers every method the session may enroll**, with a skip where
 the enrollment is optional, and sends the person straight to the one method where there is nothing
 to pick and no skip. An enrollment a client or an administrator started offers [no
-passkey](passkeys.md#where-a-person-enrolls-one).
+passkey](passkeys.md#where-a-person-enrolls-one), and neither does a session whose browser [cannot
+use one](passkeys.md#a-browser-that-cannot-use-one).
 
 **Once one method is enrolled, the same choice is presented again, offering the methods left and a
 skip.** The session stands on the choice of a method to enroll again, so an operator reads it there,
@@ -170,6 +171,13 @@ page at all — which reads no attached record, so the languages cannot live on 
 whose request named them. Only an
 authorization request names them today, as [its
 `ui_locales`](oauth2-authorization.md#what-a-request-becomes).
+
+**What the pages said of their browser is kept on the session too**, so that every step deciding
+what to offer reads it there rather than off the request in front of it, and a route cannot answer
+differently from the engine. The pages write it whatever step the session stands on, and it is the
+one write that neither checks the version nor moves it: it is no step of the session, so a request
+racing it is never failed by it, and the last one written is kept. What it changes is said in
+[passkeys](passkeys.md#a-browser-that-cannot-use-one).
 
 **The configured flow serving the pages is a session's too, whatever type it runs.** The pages a
 deployment declares under `flows.<id>`, which the admin API publishes as a session's `flow_id`, are
@@ -316,10 +324,12 @@ modification](#the-session) like any other.
 **It leads to the last step the person acted on, and undoes only what they did there.** A step they
 did nothing on is passed over: a choice of method shown nowhere because there was nothing to choose,
 a claims page that would show nothing because it collects only an identifier, the sign-in a reset's
-code settled. Undoing an action also undoes what it added to the session — the second factor that
-followed a sign-in, the re-authentication and the provider link a provider sign-in added when it met
-an existing account — and what the next action adds is worked out afresh, so an account signed in
-to after going back gets the second factor it calls for.
+code settled, a choice of method to enroll [passed
+over](passkeys.md#a-browser-that-cannot-use-one) because the browser could use nothing it offered.
+Undoing an action also undoes what it added to the session — the second factor that followed a
+sign-in, the re-authentication and the provider link a provider sign-in added when it met an
+existing account — and what the next action adds is worked out afresh, so an account signed in to
+after going back gets the second factor it calls for.
 
 **A gate the person's own request added is withdrawn by going back from it.** Going back from the
 password reset's first page, once an identifier was typed, or from its new password page, withdraws
@@ -367,11 +377,18 @@ offered past a sign-up at all.
 ## What frames every page
 
 **What frames every page is read once, from the session's context, rather than off a page.**
-`GET /api/v1/flow/context` answers the client the session was started for and the languages it was
-started with, whatever the session has become — running, ended, expired or failed — since the error
-page needs both as much as any step's does. A `state` resolving to no session is answered with an
-empty context rather than refused, so the error page draws for it as well. The context is not a
-page: it never answers a redirect, and holds no step's configuration, which stays split per page.
+`GET /api/v1/flow/context` answers the client the session was started for, the languages it was
+started with and what the pages said of their browser, whatever the session has become — running,
+ended, expired or failed — since the error page needs them as much as any step's does. A `state`
+resolving to no session is answered with an empty context rather than refused, so the error page
+draws for it as well. The context is not a page: it never answers a redirect, and holds no step's
+configuration, which stays split per page.
+
+**The pages say what their browser can use by updating the context**, with a `PATCH` of it, once
+per session and before the first step is drawn. It answers whatever step a running session stands
+on, as reading the context does, and is refused once the session has ended, since nothing is left
+for it to change. What the pages say and what it changes is said in
+[passkeys](passkeys.md#a-browser-that-cannot-use-one).
 
 **No page carries the client.** A page loads the context before drawing and names the client from
 it, so a session no client started — an enrollment an administrator asked for — names none on any
@@ -441,7 +458,7 @@ redirect. The gate reads the step of a running session only.
 | the choice of a method to enroll | the enrollment of each method it offers and the session has not enrolled; the skip |
 | the TOTP enrollment | nothing |
 | the passkey enrollment | nothing |
-| the choice of a method to challenge | the challenge of each method enabled |
+| the choice of a method to challenge | the challenge of each method enabled that the session's browser can use |
 | the TOTP challenge | nothing |
 | the passkey challenge | nothing |
 | the claims step | nothing |
@@ -898,9 +915,11 @@ was followed from, which [writes nothing](#a-step-is-one-page), and otherwise re
 page; whether a page draws a way back and maps the browser's Back to it is the pages' own.
 
 **It does not model steps that branch on client-supplied data.** Every predicate is a function of
-the session and the configuration. A page that needed the client to say which of two paths to take
-would be a step of its own, not a branch of a page — and a path the person chooses is one too: the
-password reset is a gate the person's request adds, rather than a branch of the sign-in page.
+the session and the configuration; what the pages say of their browser is kept on the session
+before any step reads it, so a step branches on the session, never on the request carrying it. A
+page that needed the client to say which of two paths to take would be a step of its own, not a
+branch of a page — and a path the person chooses is one too: the password reset is a gate the
+person's request adds, rather than a branch of the sign-in page.
 
 ---
 

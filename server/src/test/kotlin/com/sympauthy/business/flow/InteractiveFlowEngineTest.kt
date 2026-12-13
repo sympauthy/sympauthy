@@ -680,6 +680,7 @@ class InteractiveFlowEngineTest {
             flowId = "flow-id",
             expirationDate = LocalDateTime.now().plusHours(1),
             startedBy = null,
+            passkeyUsable = null,
             handBack = null,
             sessionDate = LocalDateTime.now(),
             userId = if (signedIn) UUID.randomUUID() else null,
@@ -969,6 +970,7 @@ class InteractiveFlowEngineTest {
         flowId = "flow-id",
         expirationDate = LocalDateTime.now().plusHours(1),
         startedBy = null,
+        passkeyUsable = null,
         handBack = null,
         sessionDate = LocalDateTime.now(),
         userId = userId,
@@ -985,6 +987,7 @@ class InteractiveFlowEngineTest {
         flowId = "flow-id",
         expirationDate = LocalDateTime.now().plusHours(1),
         startedBy = null,
+        passkeyUsable = null,
         handBack = InteractiveFlowHandBack(
             uri = URI.create("https://client.example.com/callback"),
             type = InteractiveFlowRedirectType.AUTHORIZATION_CODE
@@ -1003,6 +1006,7 @@ class InteractiveFlowEngineTest {
         flowId = "flow-id",
         expirationDate = LocalDateTime.now().plusHours(1),
         startedBy = null,
+        passkeyUsable = null,
         handBack = InteractiveFlowHandBack(
             uri = URI.create("https://client.example.com/callback"),
             type = InteractiveFlowRedirectType.AUTHORIZATION_CODE
@@ -1020,6 +1024,7 @@ class InteractiveFlowEngineTest {
         flowId = "flow-id",
         expirationDate = LocalDateTime.now().plusHours(1),
         startedBy = null,
+        passkeyUsable = null,
         handBack = null,
         errorDetailsId = "error",
         errorDate = LocalDateTime.now(),

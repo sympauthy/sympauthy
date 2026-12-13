@@ -88,6 +88,7 @@ class InteractiveFlowSessionManagerTest {
         flowId = "flow-id",
         expirationDate = LocalDateTime.now().plusHours(1),
         startedBy = null,
+        passkeyUsable = null,
         handBack = handBack,
         sessionDate = LocalDateTime.now(),
         version = version,
@@ -238,6 +239,29 @@ class InteractiveFlowSessionManagerTest {
             interactiveFlowSessionManager.setMfaPassed(session)
         }
         assertEquals(concurrentModificationDetailsId, exception.detailsId)
+    }
+
+    @Test
+    fun `setPasskeyUsable - Persists what the pages said and leaves the version`() = runTest {
+        val session = ongoingSession()
+        coEvery { sessionRepository.updatePasskeyUsable(session.id, false) } returns 1
+
+        val result = interactiveFlowSessionManager.setPasskeyUsable(session, false) as OnGoingInteractiveFlowSession
+
+        assertEquals(false, result.passkeyUsable)
+        assertEquals(STARTING_VERSION, result.version)
+    }
+
+    @Test
+    fun `setPasskeyUsable - Answers the session another request ended first, unchanged`() = runTest {
+        val session = ongoingSession()
+        val entity = mockk<InteractiveFlowSessionEntity>()
+        val ended = mockk<CompletedInteractiveFlowSession>()
+        coEvery { sessionRepository.updatePasskeyUsable(session.id, false) } returns 0
+        coEvery { sessionRepository.findById(session.id) } returns entity
+        every { sessionMapper.toInteractiveFlowSession(entity) } returns ended
+
+        assertSame(ended, interactiveFlowSessionManager.setPasskeyUsable(session, false))
     }
 
     @Test

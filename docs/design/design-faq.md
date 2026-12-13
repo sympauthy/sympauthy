@@ -314,6 +314,36 @@ Enabling a passkey is what adds a method to the enrollment and the challenge, an
 signs in passes the second factor as well. `mfa.required` is read against the methods enabled under
 `mfa`, so keeping the passkey there keeps the rule about which methods may satisfy it in one place.
 
+### How does the server learn that a browser cannot use a passkey?
+
+**Decision:** The pages say it once per session, with a `PATCH` of the session's context, and the
+server keeps it on the session. Pages that say nothing are taken to run in a browser that can. It
+leaves the passkey out of what the session is offered, never out of what the account is enrolled in,
+and an account left with nothing it can use there fails the session.
+
+**Options considered:**
+
+- **Said on every call, in a header**, as `Accept-Language` is.
+- **Pages that say nothing taken to run in a browser that cannot.**
+- **The passkey left out of what the account counts as enrolled in**, as while passkeys are off.
+- **The passkey offered anyway to an account with no other second factor.**
+- **A skip in place of a required enrollment with nothing enrollable.**
+- **Each page building its own fallback** for such a browser.
+- **Kept on the session, said once, offered and never enrolled** — what was chosen.
+
+**Rationale:**
+
+Said on every call, it would have the steps branch on what each request carries, and a route and
+the engine could answer one session differently; kept on the session, every predicate stays a
+function of the session and the configuration. Taking silence as a browser that cannot would take
+passkeys from every deployment running its own pages until they sent the call.
+
+Leaving the passkey out of the account would offer an account holding only a passkey an enrollment,
+or no second factor, on the strength of a password alone; offering it anyway would stall the person
+on a challenge their browser cannot answer. A skip in place of a required enrollment would get
+around `mfa.required`. A fallback on each page would ask every operator writing their own flow to
+rebuild what the person is offered, which is the server's to decide.
+
 ### Is one WebAuthn challenge issued per ceremony or per session?
 
 **Decision:** Per session. A session issues one challenge, answers it on every load, and consumes it

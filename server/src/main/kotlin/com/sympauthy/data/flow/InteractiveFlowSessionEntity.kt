@@ -50,6 +50,12 @@ class InteractiveFlowSessionEntity(
      * in its order. Empty where it carried none.
      */
     val uiLocales: Array<String> = emptyArray(),
+    /**
+     * What the pages last said of whether their browser can use a passkey, or null where they said nothing. Written
+     * without moving [version]; [com.sympauthy.data.flow.InteractiveFlowSessionRepository.updatePasskeyUsable] says
+     * why.
+     */
+    val passkeyUsable: Boolean? = null,
 
     val completedSteps: Array<String> = emptyArray(),
     /**

@@ -37,8 +37,8 @@ class InteractiveFlowRouteTest {
         current: InteractiveFlowCurrentStep,
         session: OnGoingInteractiveFlowSession,
         flow: InteractiveFlow,
-        enabledMethodTypes: List<MfaMethodType> = MfaMethodType.entries
-    ) = InteractiveFlowRoute.servedOn(current, session, flow) { enabledMethodTypes }
+        usableMethodTypes: List<MfaMethodType> = MfaMethodType.entries
+    ) = InteractiveFlowRoute.servedOn(current, session, flow) { usableMethodTypes }
 
     private val resetCodeStep = InteractiveFlowCurrentStep(
         InteractiveFlowStep.PASSWORD_RESET_VALIDATION,

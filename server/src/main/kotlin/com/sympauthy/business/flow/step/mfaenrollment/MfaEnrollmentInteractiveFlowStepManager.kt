@@ -10,9 +10,12 @@ import com.sympauthy.business.flow.mfa.ENROLLMENT_STEPS
 import com.sympauthy.business.flow.mfa.InteractiveFlowSessionMfaManager
 import com.sympauthy.business.flow.mfa.MfaAutoRedirect
 import com.sympauthy.business.flow.mfa.MfaMethodSelection
+import com.sympauthy.business.flow.mfa.MfaPassOver
 import com.sympauthy.business.flow.mfa.MfaRoutingResult
+import com.sympauthy.business.flow.mfa.canUse
 import com.sympauthy.business.flow.mfa.enrollmentPage
 import com.sympauthy.business.flow.mfa.enrollmentStep
+import com.sympauthy.business.flow.mfa.mfaNoMethodForBrowserExceptionOf
 import com.sympauthy.business.flow.step.mfachallenge.MfaChallengeInteractiveFlowStepManager
 import com.sympauthy.business.mfa.MfaMethodType
 import com.sympauthy.config.mfa.MfaConfig
@@ -50,16 +53,23 @@ class MfaEnrollmentInteractiveFlowStepManager(
      * enroll is offered, with a skip where the enrollment is optional (see [isEnrollmentSkippable]); where there is
      * one method and no skip, the end-user is auto-redirected straight to its enrollment, there being no real choice
      * to make.
+     *
+     * Where no method offered can be used in the browser of [session], a choice the end-user may skip is
+     * [MfaPassOver], passed over as a skip of it would be, and one they may not skip throws the non-recoverable
+     * `flow.mfa.no_method_for_browser`: a skip in its place would get around `mfa.required`.
      */
     suspend fun getEnrollmentRoutingResult(session: OnGoingInteractiveFlowSession): MfaRoutingResult {
         if (isOnSecondChoice(session)) {
-            return MfaMethodSelection(
-                methods = getMethodsLeftToEnroll(session).map(::toAvailableMethod),
-                skippable = true
-            )
+            val methods = getMethodsLeftToEnroll(session).filter(session::canUse)
+            if (methods.isEmpty()) return MfaPassOver
+            return MfaMethodSelection(methods = methods.map(::toAvailableMethod), skippable = true)
         }
         val methods = getEnrollableMethodTypes(session)
         val skippable = isEnrollmentSkippable(session)
+        if (isNothingUsableOffered(session)) {
+            if (skippable) return MfaPassOver
+            throw mfaNoMethodForBrowserExceptionOf()
+        }
         val onlyMethod = methods.singleOrNull()
         return if (onlyMethod != null && !skippable) {
             MfaAutoRedirect(onlyMethod.enrollmentPage)
@@ -69,11 +79,28 @@ class MfaEnrollmentInteractiveFlowStepManager(
     }
 
     /**
-     * The methods [session] may enroll, in the order the selection page lists them: every method enabled, but a
-     * passkey where a client or an administrator started the enrollment. That enrollment proves nothing about who
-     * drives the browser, and a passkey would be a sign-in credential handed to it.
+     * The methods [session] may enroll, in the order the selection page lists them: those [session] offers (see
+     * [getOfferedMethodTypes]) that its browser can use.
      */
     fun getEnrollableMethodTypes(session: InteractiveFlowSession): List<MfaMethodType> {
+        return getOfferedMethodTypes(session).filter(session::canUse)
+    }
+
+    /**
+     * Whether the first choice of a method to enroll in [session] offers methods, none of which its browser can use:
+     * they are all passkeys, and the pages said their browser cannot use one. The choice is then passed over where the
+     * end-user may skip it, and fails the session where they may not.
+     */
+    fun isNothingUsableOffered(session: InteractiveFlowSession): Boolean {
+        return getEnrollableMethodTypes(session).isEmpty() && getOfferedMethodTypes(session).isNotEmpty()
+    }
+
+    /**
+     * The methods [session] offers to enroll, whatever its browser can use: every method enabled, but a passkey where
+     * a client or an administrator started the enrollment. That enrollment proves nothing about who drives the
+     * browser, and a passkey would be a sign-in credential handed to it.
+     */
+    private fun getOfferedMethodTypes(session: InteractiveFlowSession): List<MfaMethodType> {
         val enabled = mfaManager.getEnabledMethodTypes()
         return if (session.flowType == InteractiveFlowType.MFA_ENROLLMENT) {
             enabled - MfaMethodType.PASSKEY
@@ -99,7 +126,7 @@ class MfaEnrollmentInteractiveFlowStepManager(
         if (!session.mfaPassed) return false
         if (session.steps.count { it in ENROLLMENT_STEPS } != 1) return false
         // Answered from the configuration first, so a session with no other method to offer reads nothing.
-        if (getEnrollableMethodTypes(session).all { it.enrollmentStep in session.steps }) return false
+        if (getOfferedMethodTypes(session).all { it.enrollmentStep in session.steps }) return false
         if (fetchSecondChoiceSkippedDateOrNull(session) != null) return false
         return getMethodsLeftToEnroll(session).isNotEmpty()
     }
@@ -163,11 +190,13 @@ class MfaEnrollmentInteractiveFlowStepManager(
         enrollmentRepository.findBySessionId(session.id)?.secondChoiceSkippedDate
 
     /**
-     * The methods [session] may enroll that it has not enrolled, and that its account does not hold.
+     * The methods [session] offers to enroll that it has not enrolled, and that its account does not hold, whatever its
+     * browser can use: one left that the browser cannot use is passed over by the selection page, as a skip of it
+     * would be, rather than settled by nothing, so that what the pages say later does not bring it back.
      */
     private suspend fun getMethodsLeftToEnroll(session: OnGoingInteractiveFlowSession): List<MfaMethodType> {
         val held = session.userId?.let { mfaManager.findEnrolledMethodTypes(it) }.orEmpty()
-        return getEnrollableMethodTypes(session).filter { it.enrollmentStep !in session.steps && it !in held }
+        return getOfferedMethodTypes(session).filter { it.enrollmentStep !in session.steps && it !in held }
     }
 
     private fun toAvailableMethod(type: MfaMethodType) = AvailableMfaMethod(type = type, page = type.enrollmentPage)

@@ -463,7 +463,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
             }
             val flow = mockk<InteractiveFlow>()
             stubFlowOf(session, flow)
-            every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP)
+            every { mfaManager.getUsableMethodTypes(any()) } returns listOf(MfaMethodType.TOTP)
             coEvery { engine.currentStepOrNull(session) } returns InteractiveFlowCurrentStep(
                 InteractiveFlowStep.MFA_ENROLLMENT,
                 InteractiveFlowStepPage.MfaSelectionForEnrollment,
@@ -520,7 +520,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
                 session
             )
             stubFlowOf(session, flow)
-            every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP)
+            every { mfaManager.getUsableMethodTypes(any()) } returns listOf(MfaMethodType.TOTP)
             coEvery { engine.currentStepOrNull(session) } returns current
             coEvery { sessionManager.getUser(session) } returns user
 
@@ -585,6 +585,62 @@ class InteractiveAuthFlowSessionControllerUtilTest {
 
         assertEquals("ctrl.flow.not_ongoing", exception.detailsId)
     }
+
+    @Test
+    fun `fetchOnGoingSessionWithUserThenRunOrMoveOn - Fails the session the run refuses, answering its error page`() =
+        runTest {
+            val errorUri = URI.create("https://flow.example.com/error?state=encoded-state")
+            val session = ongoingInFlow(UUID.randomUUID())
+            val failed = mockk<FailedInteractiveFlowSession>()
+            val flow = mockk<InteractiveFlow>()
+            val refusal = businessExceptionOf("flow.mfa.no_method_for_browser")
+            stubFlowOf(session, flow)
+            every { mfaManager.getUsableMethodTypes(any()) } returns emptyList()
+            coEvery { engine.currentStepOrNull(session) } returns mfaChallengeStep(session)
+            coEvery { sessionManager.getUser(session) } returns mockk()
+            coEvery { sessionManager.markAsFailedIfNotRecoverable(session, refusal) } returns failed
+            coEvery { engine.advance(failed) } returns InteractiveFlowStepResult(failed, InteractiveFlowStepPage.Error)
+            coEvery { pageUriMapper.toRedirectUri(failed, flow, InteractiveFlowStepPage.Error) } returns errorUri
+
+            val result = util.fetchOnGoingSessionWithUserThenRunOrMoveOn<URI>(
+                state = "encoded-state",
+                observedRequest = observed,
+                route = InteractiveFlowRoute.MFA_CHALLENGE,
+                run = { _, _, _, _ -> throw refusal },
+                mapRedirectUriToResource = { it }
+            )
+
+            assertEquals(errorUri, result)
+        }
+
+    @Test
+    fun `fetchOnGoingSessionWithUserThenRunOrMoveOn - Redirects from the session the run moved on, read afresh`() =
+        runTest {
+            val stepUri = URI.create("https://flow.example.com/claims?state=encoded-state")
+            val sessionId = UUID.randomUUID()
+            val session = ongoingInFlow(sessionId)
+            val movedOn = mockk<OnGoingInteractiveFlowSession>()
+            val flow = mockk<InteractiveFlow>()
+            stubFlowOf(session, flow)
+            every { mfaManager.getUsableMethodTypes(any()) } returns emptyList()
+            coEvery { engine.currentStepOrNull(session) } returns mfaChallengeStep(session)
+            coEvery { sessionManager.getUser(session) } returns mockk()
+            coEvery { sessionManager.fetchByIdOrNull(sessionId) } returns movedOn
+            coEvery { engine.advance(movedOn) } returns
+                InteractiveFlowStepResult(movedOn, InteractiveFlowStepPage.CollectClaims)
+            coEvery { pageUriMapper.toRedirectUri(movedOn, flow, InteractiveFlowStepPage.CollectClaims) } returns
+                stepUri
+
+            val result = util.fetchOnGoingSessionWithUserThenRunOrMoveOn<URI>(
+                state = "encoded-state",
+                observedRequest = observed,
+                route = InteractiveFlowRoute.MFA_CHALLENGE,
+                run = { _, _, _, _ -> null },
+                mapRedirectUriToResource = { it }
+            )
+
+            assertEquals(stepUri, result)
+        }
 
     @Test
     fun `fetchOnGoingSessionThenRun - Answers off its step without running`() = runTest {
@@ -961,6 +1017,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
         flowId = "flow-id",
         expirationDate = LocalDateTime.of(2026, 8, 31, 10, 0),
         startedBy = null,
+        passkeyUsable = null,
         handBack = null,
         errorDetailsId = errorDetailsId,
         errorDescriptionId = errorDescriptionId,
@@ -979,6 +1036,12 @@ class InteractiveAuthFlowSessionControllerUtilTest {
 
     private fun signInStep(session: OnGoingInteractiveFlowSession) =
         InteractiveFlowCurrentStep(InteractiveFlowStep.SIGN_IN, SIGN_IN_ANY_ACCOUNT, session)
+
+    private fun mfaChallengeStep(session: OnGoingInteractiveFlowSession) = InteractiveFlowCurrentStep(
+        InteractiveFlowStep.MFA_CHALLENGE,
+        InteractiveFlowStepPage.MfaSelectionForChallenge,
+        session
+    )
 
     private fun totpChallengeStep(session: OnGoingInteractiveFlowSession) = InteractiveFlowCurrentStep(
         InteractiveFlowStep.TOTP_CHALLENGE,

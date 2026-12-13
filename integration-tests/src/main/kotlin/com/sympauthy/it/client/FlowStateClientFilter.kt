@@ -24,8 +24,8 @@ class FlowStateHolder {
 
 /**
  * Attaches the state from [FlowStateHolder] to every flow-surface request the generated `@Client("sympauthy")`
- * makes, where the server reads it: an `Authorization: State <state>` header on a `POST`, and the `state`
- * query parameter on any other method.
+ * makes, where the server reads it: an `Authorization: State <state>` header on a `POST` and a `PATCH`, and the
+ * `state` query parameter on any other method.
  *
  * The contract names the state as no operation's parameter, so the generated client exposes none; it is
  * injected here instead of being passed at each call site, as [BearerTokenClientFilter] does for a token.
@@ -37,7 +37,7 @@ class FlowStateClientFilter(private val holder: FlowStateHolder) {
     fun addState(request: MutableHttpRequest<*>) {
         val state = holder.state ?: return
         if (!request.path.startsWith("/api/v1/flow/")) return
-        if (request.method == HttpMethod.POST) {
+        if (request.method == HttpMethod.POST || request.method == HttpMethod.PATCH) {
             // Set rather than added, so the state replaces whatever a filter that ran before this one put there.
             request.headers.set(HttpHeaders.AUTHORIZATION, "State $state")
         } else if (!request.parameters.contains("state")) {

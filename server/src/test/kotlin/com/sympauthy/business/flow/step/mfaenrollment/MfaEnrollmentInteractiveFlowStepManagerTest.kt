@@ -10,6 +10,7 @@ import com.sympauthy.business.flow.mfa.AvailableMfaMethod
 import com.sympauthy.business.flow.mfa.InteractiveFlowSessionMfaManager
 import com.sympauthy.business.flow.mfa.MfaAutoRedirect
 import com.sympauthy.business.flow.mfa.MfaMethodSelection
+import com.sympauthy.business.flow.mfa.MfaPassOver
 import com.sympauthy.business.mfa.MfaMethodType
 import com.sympauthy.config.mfa.EnabledMfaConfig
 import com.sympauthy.config.mfa.MfaConfig
@@ -62,6 +63,12 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     private val requiredMfa = EnabledMfaConfig(totp = true, passkey = null, required = true)
     private val requiredBoth = EnabledMfaConfig(
         totp = true,
+        passkey = PasskeyConfig(rpId = "example.com"),
+        required = true
+    )
+
+    private val passkeyOnly = EnabledMfaConfig(
+        totp = false,
         passkey = PasskeyConfig(rpId = "example.com"),
         required = true
     )
@@ -119,6 +126,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     fun `getEnrollmentRoutingResult - required with both methods - offers both and no skip`() = runTest {
         val manager = managerWith(requiredBoth)
         onFirstChoice()
+        every { session.passkeyUsable } returns null
         every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP, MfaMethodType.PASSKEY)
 
         val result = manager.getEnrollmentRoutingResult(session)
@@ -212,6 +220,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     fun `isSelectionPresented - true under a required enrollment offering two methods`() = runTest {
         val manager = managerWith(requiredBoth)
         every { session.flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
+        every { session.passkeyUsable } returns null
         every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP, MfaMethodType.PASSKEY)
 
         assertTrue(manager.isSelectionPresented(session))
@@ -296,5 +305,86 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
         assertEquals("flow.mfa.skip.not_allowed_when_enrolled", exception.detailsId)
         assertFalse(exception.recoverable)
         coVerify(exactly = 0) { sessionManager.setMfaPassed(any()) }
+    }
+
+    @Test
+    fun `getEnrollmentRoutingResult - Offers what is left with the skip where the browser cannot use a passkey`() =
+        runTest {
+            val manager = managerWith(requiredBoth.copy(required = false))
+            onFirstChoice()
+            every { session.passkeyUsable } returns false
+            every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP, MfaMethodType.PASSKEY)
+
+            val result = manager.getEnrollmentRoutingResult(session)
+
+            assertEquals(MfaMethodSelection(methods = listOf(totp), skippable = true), result)
+        }
+
+    @Test
+    fun `getEnrollmentRoutingResult - Sends straight to the one method left where the browser cannot use a passkey`() =
+        runTest {
+            val manager = managerWith(requiredBoth)
+            onFirstChoice()
+            every { session.passkeyUsable } returns false
+            every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP, MfaMethodType.PASSKEY)
+
+            val result = manager.getEnrollmentRoutingResult(session)
+
+            assertEquals(MfaAutoRedirect(InteractiveFlowStepPage.MfaTotpEnroll), result)
+        }
+
+    @Test
+    fun `getEnrollmentRoutingResult - Passes over an optional choice the browser can use nothing of`() = runTest {
+        val manager = managerWith(passkeyOnly.copy(required = false))
+        onFirstChoice()
+        every { session.passkeyUsable } returns false
+        every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.PASSKEY)
+
+        assertSame(MfaPassOver, manager.getEnrollmentRoutingResult(session))
+    }
+
+    @Test
+    fun `getEnrollmentRoutingResult - Fails a required choice the browser can use nothing of`() = runTest {
+        val manager = managerWith(passkeyOnly)
+        onFirstChoice()
+        every { session.passkeyUsable } returns false
+        every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.PASSKEY)
+
+        val exception = assertThrows<BusinessException> { manager.getEnrollmentRoutingResult(session) }
+
+        assertEquals("flow.mfa.no_method_for_browser", exception.detailsId)
+        assertFalse(exception.recoverable)
+    }
+
+    @Test
+    fun `getEnrollmentRoutingResult - Passes over a second choice left with a passkey the browser cannot use`() =
+        runTest {
+            val manager = managerWith(requiredBoth)
+            enrolledInSession(InteractiveFlowStep.TOTP_ENROLLMENT)
+            every { session.passkeyUsable } returns false
+            every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP, MfaMethodType.PASSKEY)
+            coEvery { mfaManager.findEnrolledMethodTypes(userId) } returns listOf(MfaMethodType.TOTP)
+
+            assertTrue(manager.isOnSecondChoice(session))
+            assertSame(MfaPassOver, manager.getEnrollmentRoutingResult(session))
+        }
+
+    @Test
+    fun `isNothingUsableOffered - true where the choice offers only methods the browser cannot use`() {
+        val manager = managerWith(passkeyOnly.copy(required = false))
+        every { session.flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
+        every { session.passkeyUsable } returns false
+        every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.PASSKEY)
+
+        assertTrue(manager.isNothingUsableOffered(session))
+    }
+
+    @Test
+    fun `isNothingUsableOffered - false where the browser can use a method the choice offers`() {
+        val manager = managerWith(optionalMfa)
+        every { session.flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
+        every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP)
+
+        assertFalse(manager.isNothingUsableOffered(session))
     }
 }

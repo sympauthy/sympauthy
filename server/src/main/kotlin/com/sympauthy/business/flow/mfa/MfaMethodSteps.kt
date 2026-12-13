@@ -1,7 +1,9 @@
 package com.sympauthy.business.flow.mfa
 
+import com.sympauthy.business.flow.InteractiveFlowSession
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.InteractiveFlowStepPage
+import com.sympauthy.business.flow.passkeyOffered
 import com.sympauthy.business.mfa.MfaMethodType
 
 /**
@@ -49,3 +51,12 @@ val ENROLLMENT_STEPS: Set<InteractiveFlowStep> = MfaMethodType.entries.map { it.
  * The steps a session answers a method's challenge in, one per method.
  */
 val CHALLENGE_STEPS: Set<InteractiveFlowStep> = MfaMethodType.entries.map { it.challengeStep }.toSet()
+
+/**
+ * Whether the browser of [this] session can use [type]: any method but a passkey, and a passkey unless the pages of the
+ * session said their browser cannot use one.
+ */
+fun InteractiveFlowSession.canUse(type: MfaMethodType): Boolean = when (type) {
+    MfaMethodType.TOTP -> true
+    MfaMethodType.PASSKEY -> passkeyOffered
+}

@@ -208,6 +208,24 @@ open class InteractiveFlowSessionManager(
     }
 
     /**
+     * Record whether the browser the pages of [session] run in can use a passkey, as [passkeyUsable] says, and return
+     * the session as it now stands: the one the write left, or, where another request ended the session first, the
+     * one that request left, unchanged.
+     *
+     * Unlike every other write, it is not version-guarded and does not move the version: what the pages said of their
+     * browser is no step of the session, so a request racing it is never failed by it, and the last one written is
+     * kept.
+     */
+    suspend fun setPasskeyUsable(
+        session: OnGoingInteractiveFlowSession,
+        passkeyUsable: Boolean
+    ): InteractiveFlowSession {
+        val updated = sessionRepository.updatePasskeyUsable(id = session.id, passkeyUsable = passkeyUsable)
+        if (updated == 0) return fetchByIdOrNull(session.id) ?: session
+        return session.copy(passkeyUsable = passkeyUsable)
+    }
+
+    /**
      * Unset the account the [session] holds, with whether it was signed up in it and the second factor it passed
      * for it, and return the updated session.
      *
@@ -441,6 +459,7 @@ open class InteractiveFlowSessionManager(
             errorValues = error.values,
             expirationDate = session.expirationDate,
             startedBy = session.startedBy,
+            passkeyUsable = session.passkeyUsable,
             handBack = session.handBack
         )
     }
@@ -475,6 +494,7 @@ open class InteractiveFlowSessionManager(
             flowId = session.flowId,
             expirationDate = session.expirationDate,
             startedBy = session.startedBy,
+            passkeyUsable = session.passkeyUsable,
             handBack = handBack,
             userId = session.userId,
             cancelDate = cancelDate,
@@ -588,6 +608,7 @@ open class InteractiveFlowSessionManager(
             flowId = session.flowId,
             expirationDate = session.expirationDate,
             startedBy = session.startedBy,
+            passkeyUsable = session.passkeyUsable,
             handBack = handBack,
             sessionDate = session.sessionDate,
             userId = userId,

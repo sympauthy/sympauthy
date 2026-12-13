@@ -37,8 +37,9 @@ class MfaChallengeInteractiveFlowStepHandler(
     override val step = InteractiveFlowStep.MFA_CHALLENGE
 
     /**
-     * The selection page while the session holding an account enrolled in several methods has not answered one. A
-     * session holding no account is shown it too rather than let through: nothing passes a challenge for nobody.
+     * The selection page while the session holding an account with several methods to answer with has not answered
+     * one. A session holding no account is shown it too rather than let through: nothing passes a challenge for
+     * nobody. So is one whose account holds no method its browser can use, whose selection page fails it.
      */
     override suspend fun nextPageOrNull(
         session: OnGoingInteractiveFlowSession,
@@ -46,7 +47,8 @@ class MfaChallengeInteractiveFlowStepHandler(
     ): InteractiveFlowStepPage? {
         if (session.mfaPassed || session.steps.any { it in CHALLENGE_STEPS }) return null
         val userId = session.userId ?: return InteractiveFlowStepPage.MfaSelectionForChallenge
-        return if (challengeManager.isChoiceOffered(userId)) InteractiveFlowStepPage.MfaSelectionForChallenge else null
+        if (!challengeManager.isChoiceOffered(session, userId)) return null
+        return InteractiveFlowStepPage.MfaSelectionForChallenge
     }
 
     /**
@@ -56,7 +58,8 @@ class MfaChallengeInteractiveFlowStepHandler(
     override suspend fun followUpSteps(session: OnGoingInteractiveFlowSession): List<InteractiveFlowStep> {
         if (session.mfaPassed) return emptyList()
         val userId = session.userId ?: return emptyList()
-        return listOfNotNull(challengeManager.getChallengeableMethodTypes(userId).singleOrNull()?.challengeStep)
+        val methods = challengeManager.getChallengeableMethodTypes(session, userId)
+        return listOfNotNull(methods.singleOrNull()?.challengeStep)
     }
 
     /**
@@ -67,7 +70,7 @@ class MfaChallengeInteractiveFlowStepHandler(
     override suspend fun prepareUndo(session: OnGoingInteractiveFlowSession): PreparedUndo {
         val userId = session.userId ?: return PreparedUndo.Pass
         if (session.mfaPassed || session.steps.none { it in CHALLENGE_STEPS }) return PreparedUndo.Pass
-        if (!challengeManager.isChoiceOffered(userId)) return PreparedUndo.Pass
+        if (!challengeManager.isChoiceOffered(session, userId)) return PreparedUndo.Pass
         return PreparedUndo.Apply { sessionManager.removeSteps(it, CHALLENGE_STEPS) }
     }
 
@@ -84,7 +87,7 @@ class MfaChallengeInteractiveFlowStepHandler(
      */
     override suspend fun debugInformation(session: InteractiveFlowSession): List<DebugInformation> {
         val challengeable = session.userIdOrNull?.let { userId ->
-            challengeManager.getChallengeableMethodTypes(userId).map { it.wireName }
+            challengeManager.getChallengeableMethodTypes(session, userId).map { it.wireName }
         }
         return listOf(
             DebugInformation.Date("mfa_passed_at", session.mfaPassedDateOrNull),

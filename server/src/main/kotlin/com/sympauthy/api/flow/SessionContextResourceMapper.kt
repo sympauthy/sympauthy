@@ -16,7 +16,8 @@ class SessionContextResourceMapper(
         if (session == null) return SessionContextResource()
         return SessionContextResource(
             client = clientMapper.toResourceOrNull(session),
-            uiLocales = session.uiLocales.takeIf { it.isNotEmpty() }
+            uiLocales = session.uiLocales.takeIf { it.isNotEmpty() },
+            passkey = session.passkeyUsable
         )
     }
 }

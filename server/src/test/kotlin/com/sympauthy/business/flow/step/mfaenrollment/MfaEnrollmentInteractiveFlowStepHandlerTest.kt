@@ -59,11 +59,21 @@ class MfaEnrollmentInteractiveFlowStepHandlerTest {
     fun `prepareUndo - Offers the enrollment skipped again`() = runTest {
         val skipped = session(mfaPassed = true)
         val offeredAgain = mockk<OnGoingInteractiveFlowSession>()
+        every { enrollmentManager.isNothingUsableOffered(skipped) } returns false
         coEvery { sessionManager.unsetMfaPassed(skipped) } returns offeredAgain
 
         val undo = handler.prepareUndo(skipped) as PreparedUndo.Apply
 
         assertSame(offeredAgain, undo.apply(skipped))
+    }
+
+    @Test
+    fun `prepareUndo - Passes over a choice passed over, offering nothing the browser can use`() = runTest {
+        val passedOver = session(mfaPassed = true)
+        every { enrollmentManager.isNothingUsableOffered(passedOver) } returns true
+
+        assertEquals(PreparedUndo.Pass, handler.prepareUndo(passedOver))
+        coVerify(exactly = 0) { sessionManager.unsetMfaPassed(any()) }
     }
 
     @Test

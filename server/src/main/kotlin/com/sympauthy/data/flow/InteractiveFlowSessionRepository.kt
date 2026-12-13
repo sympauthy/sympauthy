@@ -35,7 +35,7 @@ import java.util.*
  * writers, so exactly one can observe a given `expectedVersion`. No surrounding transaction is
  * required.
  *
- * The lone exception is the terminal error write. Its `error_values` column is `json`, written through
+ * One exception is the terminal error write. Its `error_values` column is `json`, written through
  * a derived method as `docs/standards/data-layer-code-standard.md` requires, so it is a scalar
  * [failIfOngoing] guard (which bumps the version only while the session is still ongoing) paired with
  * the derived [updateError] inside one transaction.
@@ -161,6 +161,22 @@ interface InteractiveFlowSessionRepository : CoroutineCrudRepository<Interactive
         """
     )
     suspend fun updateReopenedStep(id: UUID, reopenedStep: String?, expectedVersion: Long): Int
+
+    /**
+     * Update of what the pages said of whether their browser can use a passkey, while the session is still ongoing.
+     *
+     * The other exception to the version guard, and it leaves the version as it is: what the pages said is not a
+     * step of the session, so a request racing it neither loses to it nor makes it lose, and the last one written is
+     * kept. It answers 1 where the session was still ongoing, and 0 where it had ended and was left as it was.
+     */
+    @Query(
+        """
+        UPDATE interactive_flow_sessions
+        SET passkey_usable = :passkeyUsable
+        WHERE id = :id AND complete_date IS NULL AND cancel_date IS NULL AND error_date IS NULL
+        """
+    )
+    suspend fun updatePasskeyUsable(id: UUID, passkeyUsable: Boolean): Int
 
     /**
      * Version-guarded update of the completed-step list.
