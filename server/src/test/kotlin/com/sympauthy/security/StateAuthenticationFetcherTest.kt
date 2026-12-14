@@ -92,4 +92,30 @@ class StateAuthenticationFetcherTest {
 
         assertEquals(0, result.size)
     }
+
+    @Test
+    fun `PATCH to flow path with State authorization header returns StateAuthentication with state`() = runTest {
+        val state = "test-jwt"
+        val request = mockk<HttpRequest<*>>()
+        every { request.path } returns "$FLOW_SURFACE/context"
+        every { request.method } returns HttpMethod.PATCH
+        every { request.headers.authorization } returns Optional.of("State $state")
+
+        val result = fetcher.fetchAuthentication(request).asFlow().toList()
+
+        assertEquals(1, result.size)
+        assertEquals(state, (result[0] as StateAuthentication).state)
+    }
+
+    @Test
+    fun `PATCH to flow path with the state only in the query publishes nothing`() = runTest {
+        val request = mockk<HttpRequest<*>>()
+        every { request.path } returns "$FLOW_SURFACE/context"
+        every { request.method } returns HttpMethod.PATCH
+        every { request.headers.authorization } returns Optional.empty()
+
+        val result = fetcher.fetchAuthentication(request).asFlow().toList()
+
+        assertEquals(0, result.size)
+    }
 }

@@ -71,7 +71,14 @@ sealed class InteractiveFlowSession(
      * The span of the request that started the session, which every later request acting on it links to. Null
      * where that request was not traced, and set once when the session is created.
      */
-    val startedBy: SpanReference?
+    val startedBy: SpanReference?,
+
+    /**
+     * Whether the browser the pages of the session run in can use a passkey, as the pages last said it, or null where
+     * they said nothing. Written whatever step the session stands on, and read by every step that offers a passkey;
+     * see `docs/design/passkeys.md`.
+     */
+    val passkeyUsable: Boolean?
 ) : Expirable {
     /**
      * Where and how the end-user is handed back to whoever started the session, whatever way it ends. Set once
@@ -94,6 +101,7 @@ class OnGoingInteractiveFlowSession(
     flowId: String?,
     expirationDate: LocalDateTime,
     startedBy: SpanReference?,
+    passkeyUsable: Boolean?,
     override val handBack: InteractiveFlowHandBack?,
 
     /**
@@ -152,7 +160,8 @@ class OnGoingInteractiveFlowSession(
     uiLocales = uiLocales,
     flowId = flowId,
     expirationDate = expirationDate,
-    startedBy = startedBy
+    startedBy = startedBy,
+    passkeyUsable = passkeyUsable
 ) {
     /**
      * True if the end-user has successfully completed the MFA step for this session.
@@ -191,6 +200,7 @@ class OnGoingInteractiveFlowSession(
         signedUp: Boolean = this.signedUp,
         mfaPassedDate: LocalDateTime? = this.mfaPassedDate,
         reopenedStep: InteractiveFlowStep? = this.reopenedStep,
+        passkeyUsable: Boolean? = this.passkeyUsable,
         version: Long = this.version,
     ) = OnGoingInteractiveFlowSession(
         id = this.id,
@@ -201,6 +211,7 @@ class OnGoingInteractiveFlowSession(
         flowId = this.flowId,
         expirationDate = this.expirationDate,
         startedBy = this.startedBy,
+        passkeyUsable = passkeyUsable,
         handBack = this.handBack,
         sessionDate = this.sessionDate,
         version = version,
@@ -227,6 +238,7 @@ class CompletedInteractiveFlowSession(
     flowId: String?,
     expirationDate: LocalDateTime,
     startedBy: SpanReference?,
+    passkeyUsable: Boolean?,
     override val handBack: InteractiveFlowHandBack,
 
     /**
@@ -268,7 +280,8 @@ class CompletedInteractiveFlowSession(
     uiLocales = uiLocales,
     flowId = flowId,
     expirationDate = expirationDate,
-    startedBy = startedBy
+    startedBy = startedBy,
+    passkeyUsable = passkeyUsable
 )
 
 /**
@@ -283,6 +296,7 @@ class FailedInteractiveFlowSession(
     flowId: String?,
     expirationDate: LocalDateTime,
     startedBy: SpanReference?,
+    passkeyUsable: Boolean?,
     override val handBack: InteractiveFlowHandBack?,
 
     /**
@@ -323,7 +337,8 @@ class FailedInteractiveFlowSession(
     uiLocales = uiLocales,
     flowId = flowId,
     expirationDate = expirationDate,
-    startedBy = startedBy
+    startedBy = startedBy,
+    passkeyUsable = passkeyUsable
 )
 
 /**
@@ -402,6 +417,7 @@ class CancelledInteractiveFlowSession(
     flowId: String?,
     expirationDate: LocalDateTime,
     startedBy: SpanReference?,
+    passkeyUsable: Boolean?,
     override val handBack: InteractiveFlowHandBack,
 
     /**
@@ -422,7 +438,8 @@ class CancelledInteractiveFlowSession(
     uiLocales = uiLocales,
     flowId = flowId,
     expirationDate = expirationDate,
-    startedBy = startedBy
+    startedBy = startedBy,
+    passkeyUsable = passkeyUsable
 )
 
 /**

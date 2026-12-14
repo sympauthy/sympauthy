@@ -103,6 +103,6 @@ class FlowCorsFilter(
     }
 
     companion object {
-        private const val ALLOWED_METHODS = "GET, POST, PUT, DELETE, OPTIONS"
+        private const val ALLOWED_METHODS = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
     }
 }

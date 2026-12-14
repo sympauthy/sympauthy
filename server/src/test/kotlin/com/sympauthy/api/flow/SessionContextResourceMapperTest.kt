@@ -24,7 +24,10 @@ class SessionContextResourceMapperTest {
 
     @Test
     fun `toResource - Name the client and the ui_locales the session was started with`() = runTest {
-        val session = mockk<InteractiveFlowSession> { every { uiLocales } returns listOf("fr-CA", "fr", "en") }
+        val session = mockk<InteractiveFlowSession> {
+            every { uiLocales } returns listOf("fr-CA", "fr", "en")
+            every { passkeyUsable } returns null
+        }
         val client = ClientReferenceResource(id = "billing-web", displayName = "Billing portal")
         coEvery { clientMapper.toResourceOrNull(session) } returns client
 
@@ -36,13 +39,28 @@ class SessionContextResourceMapperTest {
 
     @Test
     fun `toResource - Leave ui_locales absent where the session was started with none`() = runTest {
-        val session = mockk<InteractiveFlowSession> { every { uiLocales } returns emptyList() }
+        val session = mockk<InteractiveFlowSession> {
+            every { uiLocales } returns emptyList()
+            every { passkeyUsable } returns null
+        }
         coEvery { clientMapper.toResourceOrNull(session) } returns null
 
         val resource = mapper.toResource(session)
 
         assertNull(resource.client)
         assertNull(resource.uiLocales)
+        assertNull(resource.passkey)
+    }
+
+    @Test
+    fun `toResource - Carry what the pages last said of their browser using a passkey`() = runTest {
+        val session = mockk<InteractiveFlowSession> {
+            every { uiLocales } returns emptyList()
+            every { passkeyUsable } returns false
+        }
+        coEvery { clientMapper.toResourceOrNull(session) } returns null
+
+        assertEquals(false, mapper.toResource(session).passkey)
     }
 
     @Test

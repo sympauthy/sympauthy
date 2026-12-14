@@ -80,7 +80,7 @@ private const val ACCESS_TOKEN_PRESENTATION_DESCRIPTION = "The access token is s
             name = "flow",
             description = "Endpoints the UI calls to take an end-user through the steps of a flow. A request is " +
                 "gated by the `state` identifying its interactive flow session: in the query string of a " +
-                "`GET`, and as `Authorization: State <state>` on a `POST`."
+                "`GET`, and as `Authorization: State <state>` on a `POST` or a `PATCH`."
         ),
         Tag(
             name = "admin",

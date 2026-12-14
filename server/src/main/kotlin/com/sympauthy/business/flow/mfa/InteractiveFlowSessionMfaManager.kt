@@ -1,5 +1,6 @@
 package com.sympauthy.business.flow.mfa
 
+import com.sympauthy.business.flow.InteractiveFlowSession
 import com.sympauthy.business.flow.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
@@ -111,6 +112,17 @@ class InteractiveFlowSessionMfaManager(
             MfaMethodType.TOTP.takeIf { mfaConfig.totp },
             MfaMethodType.PASSKEY.takeIf { mfaConfig.passkey != null }
         )
+    }
+
+    /**
+     * The methods enabled on this server that the browser of [session] can use, in the order a selection page lists
+     * them: every one, but a passkey where the pages of [session] said their browser cannot use one.
+     *
+     * What [session] is offered, and never what its account counts as enrolled in: an account holding only a passkey
+     * is still enrolled, and may use it from another browser.
+     */
+    fun getUsableMethodTypes(session: InteractiveFlowSession): List<MfaMethodType> {
+        return getEnabledMethodTypes().filter(session::canUse)
     }
 
     /**

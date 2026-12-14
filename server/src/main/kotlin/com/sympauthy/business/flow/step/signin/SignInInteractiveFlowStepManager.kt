@@ -13,10 +13,12 @@ import com.sympauthy.business.flow.InteractiveFlowSignInRecorder
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.VerifiedCredential
+import com.sympauthy.business.flow.mfa.canUse
 import com.sympauthy.business.flow.passkey.InteractiveFlowSessionPasskeyManager
 import com.sympauthy.business.flow.passkey.PasskeyRequestOptions
 import com.sympauthy.business.flow.recordAttemptOfDeclaredKind
 import com.sympauthy.business.flow.step.reauthentication.ReauthenticationInteractiveFlowStepManager
+import com.sympauthy.business.mfa.MfaMethodType
 import com.sympauthy.business.mfa.PasskeyAssertion
 import com.sympauthy.business.mfa.PasskeyManager
 import com.sympauthy.business.password.PasswordManager
@@ -150,7 +152,8 @@ class SignInInteractiveFlowStepManager(
 
     /**
      * What the sign-in page hands the browser for it to offer passkeys in [session], or null where it offers none:
-     * passkeys are not enabled, or a re-authentication names an account holding none. A re-authentication asks for the
+     * passkeys are not enabled, the pages of [session] said their browser cannot use one, or a re-authentication names
+     * an account holding none. A re-authentication asks for the
      * passkeys of the account it names alone; any other sign-in for any passkey the browser holds for this server,
      * before an identifier is typed, so that asking says nothing about which accounts exist.
      */
@@ -158,7 +161,7 @@ class SignInInteractiveFlowStepManager(
         session: OnGoingInteractiveFlowSession,
         reauthenticatedUser: User?
     ): PasskeyRequestOptions? {
-        if (!sessionPasskeyManager.enabled) return null
+        if (!sessionPasskeyManager.enabled || !session.canUse(MfaMethodType.PASSKEY)) return null
         if (reauthenticatedUser == null) return sessionPasskeyManager.getRequestOptions(session, null)
         val passkeys = passkeyManager.findByUserId(reauthenticatedUser.id).takeIf { it.isNotEmpty() } ?: return null
         return sessionPasskeyManager.getRequestOptions(session, passkeys)

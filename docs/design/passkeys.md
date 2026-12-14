@@ -2,16 +2,17 @@
 
 A passkey is a WebAuthn credential a person's device keeps and unlocks with a fingerprint, their
 face or a PIN. Here it is two things at once: a second factor an account enrolls beside TOTP, and a
-way to sign in with nothing typed. This document covers what a deployment turns on, where a person
-enrolls one and uses it, what makes a ceremony acceptable, and what removing one does. Where the
-second factor sits among the steps of a flow is [the interactive
-flow](interactive-flow.md#the-roles-a-step-plays)'s, and what a password is,
+way to sign in with nothing typed. This document covers what a deployment turns on, what a browser
+that cannot use one is offered, where a person enrolls one and uses it, what makes a ceremony
+acceptable, and what removing one does. Where the second factor sits among the steps of a flow is
+[the interactive flow](interactive-flow.md#the-roles-a-step-plays)'s, and what a password is,
 [passwords](passwords.md).
 
 ## What a deployment turns on
 
-**`mfa.passkey.enabled` puts a passkey among the second factors and on the sign-in page.** It is off
-by default, so a deployment that writes nothing sees nothing change. `mfa.required` may then be
+**`mfa.passkey.enabled` puts a passkey among the second factors and on the sign-in page**, for
+every browser its pages do not say [cannot use one](#a-browser-that-cannot-use-one). It is off by
+default, so a deployment that writes nothing sees nothing change. `mfa.required` may then be
 satisfied by a passkey alone, and is refused only where neither TOTP nor passkeys are enabled.
 
 **A passkey is created for one domain, `mfa.passkey.rp-id`, and is used only from a page on it or
@@ -25,6 +26,50 @@ through another.
 refused with `flow.passkey.disabled`, and an account whose only second factor is a passkey counts as
 enrolled in none, as an account holding TOTP does while TOTP is off. Turning passkeys back on makes
 every stored one usable again.
+
+## A browser that cannot use one
+
+**The pages say once per session whether their browser can use a passkey, and the server offers none
+to a browser that cannot.** Only the pages can tell which browser that is: one without WebAuthn, or
+without its JSON form, would be handed a passkey it then fails on with nothing saying why. What the
+person is offered is decided by the server rather than on the pages, so that a deployment writing its own
+pages has nothing of it to rebuild. The pages say it by updating [the session's
+context](interactive-flow.md#what-frames-every-page), which then carries what they last said, and
+every step reads it [from the session](interactive-flow.md#the-session).
+
+**Pages that say nothing are taken to run in a browser that can**, as every browser was before
+pages could say it, so a deployment's own pages keep offering passkeys unchanged. [The design
+FAQ](design-faq.md#how-does-the-server-learn-that-a-browser-cannot-use-a-passkey) holds the shapes
+that lost.
+
+**What the pages say changes only the steps still to be decided.** A passkey enrollment or challenge
+the session already stands on stays, whatever they say later, and an optional enrollment already
+passed over is not brought back.
+
+**It changes what the person is offered, and never which second factors the account counts as
+enrolled in.** An account holding only a passkey is still enrolled, and still challenged, since it
+may use its passkey from another browser; counted as enrolled in nothing, it would be offered an
+enrollment, or no second factor at all, on the strength of a password alone. This differs from
+passkeys [turned off](#what-a-deployment-turns-on), which no browser may use. For such a browser:
+
+- the sign-in page carries no request for a passkey, and a passkey posted anyway is still verified;
+- the choices of a method to enroll and to challenge list no passkey, and send the person straight
+  to the one method left where there is nothing else to pick, as [they
+  do](interactive-flow.md#a-second-factor-may-be-enrolled-twice) for any one method;
+- the passkey enrollment and challenge are never put on the session, and their pages are not served
+  beside a choice.
+
+**An account left with no second factor it can use in that browser fails the session with
+`flow.mfa.no_method_for_browser`**, answered by the choice of a method the person stands on: a
+challenge whose only method is a passkey, and an enrollment `mfa.required` asks for where passkeys
+are the only method enabled. A choice with nothing to pick would leave the person standing on it,
+and a skip in place of a required enrollment would get around `mfa.required`. A re-authentication of
+an account with no other way in is answered `flow.reauthentication.no_method`, as one with no method
+is.
+
+**An optional enrollment with nothing the browser can use is passed over as a skip of it would be**,
+the second choice where only the passkey was left included, and like any optional enrollment it is
+not offered again at a later sign-in. Going back passes over it, since the person did nothing on it.
 
 ## Where a person enrolls one
 
@@ -137,6 +182,17 @@ holds why.
 `VerifiedCredential`** applied as a password is, through [the credential
 dispatch](interactive-flow.md#a-credential-is-applied-beside-the-handler).
 
+**What the pages said of their browser is `InteractiveFlowSession.passkeyUsable`, and `canUse`, in
+`MfaMethodSteps.kt`, is where it is read.** The choices of a method, the routes served beside them
+and the sign-in page all ask it which methods a session's browser can use, so no step decides it
+apart.
+
+**A first choice of a method to enroll passed over is recorded on the enrollment's own row,
+`interactive_flow_session_step_mfa_enrollment`, beside the second choice skipped.** Going back reads
+it there rather than asking the browser again, since what the pages say may change afterwards. The
+pass-over is applied by `MfaEnrollmentInteractiveFlowStepManager.routeEnrollment`, which the
+selection page's `GET` calls, and two loads of that page passing it over at once are taken as one.
+
 ## What this document does not settle
 
 **It does not create an account with a passkey alone.** A person losing the device would have no way
@@ -158,6 +214,12 @@ passkey attempts, which [the security document](security.md#what-this-document-d
 leaves open for every credential.
 
 **It does not set a passkey policy per client or per audience.** MFA policy is global.
+
+**It does not tell an operator what the pages said of their browser**, in the session's record or
+the audit record, and it guesses no capability from a `User-Agent`. Each is open.
+
+**It does not give a person whose only second factor is a passkey their browser cannot use a way
+back** other than another browser; that waits for recovery, as above.
 
 ---
 

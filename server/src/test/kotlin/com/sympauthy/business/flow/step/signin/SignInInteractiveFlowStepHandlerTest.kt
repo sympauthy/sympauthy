@@ -86,6 +86,7 @@ class SignInInteractiveFlowStepHandlerTest {
         flowId = "flow-id",
         expirationDate = LocalDateTime.now().plusHours(1),
         startedBy = null,
+        passkeyUsable = null,
         handBack = null,
         sessionDate = LocalDateTime.now(),
         userId = userId

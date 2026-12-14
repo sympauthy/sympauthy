@@ -59,11 +59,32 @@ class MfaEnrollmentInteractiveFlowStepHandlerTest {
     fun `prepareUndo - Offers the enrollment skipped again`() = runTest {
         val skipped = session(mfaPassed = true)
         val offeredAgain = mockk<OnGoingInteractiveFlowSession>()
+        coEvery { enrollmentManager.fetchFirstChoicePassedOverDateOrNull(skipped) } returns null
+        every { enrollmentManager.isNothingUsableOffered(skipped) } returns false
         coEvery { sessionManager.unsetMfaPassed(skipped) } returns offeredAgain
 
         val undo = handler.prepareUndo(skipped) as PreparedUndo.Apply
 
         assertSame(offeredAgain, undo.apply(skipped))
+    }
+
+    @Test
+    fun `prepareUndo - Passes over a choice passed over, whatever the pages said of their browser since`() = runTest {
+        val passedOver = session(mfaPassed = true)
+        coEvery { enrollmentManager.fetchFirstChoicePassedOverDateOrNull(passedOver) } returns LocalDateTime.now()
+
+        assertEquals(PreparedUndo.Pass, handler.prepareUndo(passedOver))
+        coVerify(exactly = 0) { sessionManager.unsetMfaPassed(any()) }
+    }
+
+    @Test
+    fun `prepareUndo - Passes over a choice skipped that now offers nothing the browser can use`() = runTest {
+        val skipped = session(mfaPassed = true)
+        coEvery { enrollmentManager.fetchFirstChoicePassedOverDateOrNull(skipped) } returns null
+        every { enrollmentManager.isNothingUsableOffered(skipped) } returns true
+
+        assertEquals(PreparedUndo.Pass, handler.prepareUndo(skipped))
+        coVerify(exactly = 0) { sessionManager.unsetMfaPassed(any()) }
     }
 
     @Test
@@ -171,12 +192,14 @@ class MfaEnrollmentInteractiveFlowStepHandlerTest {
             }
             coEvery { mfaManager.findHeldMethodTypes(userId) } returns listOf(MfaMethodType.TOTP, MfaMethodType.PASSKEY)
             coEvery { enrollmentManager.fetchSecondChoiceSkippedDateOrNull(session) } returns skippedDate
+            coEvery { enrollmentManager.fetchFirstChoicePassedOverDateOrNull(session) } returns null
 
             assertEquals(
                 listOf(
                     DebugInformation.TextList("enrolled_methods", listOf("totp", "passkey")),
                     DebugInformation.Date("mfa_passed_at", mfaPassedDate),
-                    DebugInformation.Date("second_choice_skipped_at", skippedDate)
+                    DebugInformation.Date("second_choice_skipped_at", skippedDate),
+                    DebugInformation.Date("first_choice_passed_over_at", null)
                 ),
                 handler.debugInformation(session)
             )
@@ -192,6 +215,7 @@ class MfaEnrollmentInteractiveFlowStepHandlerTest {
             }
             coEvery { mfaManager.findHeldMethodTypes(userId) } returns emptyList()
             coEvery { enrollmentManager.fetchSecondChoiceSkippedDateOrNull(session) } returns null
+            coEvery { enrollmentManager.fetchFirstChoicePassedOverDateOrNull(session) } returns null
 
             val information = handler.debugInformation(session)
 
@@ -205,6 +229,7 @@ class MfaEnrollmentInteractiveFlowStepHandlerTest {
             every { mfaPassedDate } returns null
         }
         coEvery { enrollmentManager.fetchSecondChoiceSkippedDateOrNull(session) } returns null
+        coEvery { enrollmentManager.fetchFirstChoicePassedOverDateOrNull(session) } returns null
 
         val information = handler.debugInformation(session)
 
@@ -216,6 +241,7 @@ class MfaEnrollmentInteractiveFlowStepHandlerTest {
     fun `debugInformation - Answers for a session that reached a terminal status`() = runTest {
         val session = mockk<FailedInteractiveFlowSession>()
         coEvery { enrollmentManager.fetchSecondChoiceSkippedDateOrNull(session) } returns null
+        coEvery { enrollmentManager.fetchFirstChoicePassedOverDateOrNull(session) } returns null
 
         val information = handler.debugInformation(session)
 
@@ -224,6 +250,11 @@ class MfaEnrollmentInteractiveFlowStepHandlerTest {
     }
 
     private companion object {
-        val CODES = listOf("enrolled_methods", "mfa_passed_at", "second_choice_skipped_at")
+        val CODES = listOf(
+            "enrolled_methods",
+            "mfa_passed_at",
+            "second_choice_skipped_at",
+            "first_choice_passed_over_at"
+        )
     }
 }

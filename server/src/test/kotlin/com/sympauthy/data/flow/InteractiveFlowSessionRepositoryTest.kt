@@ -356,4 +356,22 @@ class InteractiveFlowSessionRepositoryTest {
             assertEquals(2L, reloaded.version)
             assertEquals(0, sessions.updateReopenedStep(id, null, expectedVersion = 1))
         }
+
+    @ParameterizedTest
+    @EnumSource(Database::class)
+    fun `updatePasskeyUsable - Writes while ongoing, leaves the version, refuses once terminal`(database: Database) =
+        withFixture(database) {
+            val sessions = repository<InteractiveFlowSessionRepository>()
+            val id = newSession().id!!
+            assertNull(sessions.findById(id)!!.passkeyUsable)
+
+            assertEquals(1, sessions.updatePasskeyUsable(id, false))
+            val reloaded = sessions.findById(id)!!
+            assertEquals(false, reloaded.passkeyUsable)
+            assertEquals(0L, reloaded.version)
+
+            sessions.updateCompleteDate(id, BASE_DATE.plusMinutes(2), expectedVersion = 0)
+            assertEquals(0, sessions.updatePasskeyUsable(id, true))
+            assertEquals(false, sessions.findById(id)!!.passkeyUsable)
+        }
 }

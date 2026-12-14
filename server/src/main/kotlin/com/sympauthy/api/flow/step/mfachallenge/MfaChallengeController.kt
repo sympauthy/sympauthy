@@ -4,6 +4,7 @@ import com.sympauthy.api.FLOW_SURFACE
 import com.sympauthy.api.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.api.InteractiveFlowStepPageUriMapper
 import com.sympauthy.api.TemporarilyUnavailableResponse
+import com.sympauthy.api.flow.FLOW_FAILURE_DESCRIPTION
 import com.sympauthy.api.flow.FLOW_OFF_STEP_GET_DESCRIPTION
 import com.sympauthy.api.flow.FLOW_QUERY_STATE_UNAUTHORIZED_DESCRIPTION
 import com.sympauthy.api.flow.FLOW_SIGNED_IN_SESSION_BAD_REQUEST_DESCRIPTION
@@ -14,6 +15,7 @@ import com.sympauthy.api.flow.MfaMethodResource
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.mfa.MfaAutoRedirect
 import com.sympauthy.business.flow.mfa.MfaMethodSelection
+import com.sympauthy.business.flow.mfa.MfaPassOver
 import com.sympauthy.business.flow.step.mfachallenge.MfaChallengeInteractiveFlowStepManager
 import com.sympauthy.business.securitycontext.ObservedRequest
 import com.sympauthy.platform.telemetry.ObservedRequestFilter.Companion.OBSERVED_REQUEST
@@ -41,7 +43,10 @@ class MfaChallengeController(
     @Operation(
         description = "Retrieve the MFA challenge step: the MFA methods the end-user can prove themselves with. " +
             "Unless the user has enrolled more than one, the response carries only `redirect_url`, leading to " +
-            "the challenge of the one they hold. The challenge cannot be skipped. " + FLOW_OFF_STEP_GET_DESCRIPTION,
+            "the challenge of the one they hold. The challenge cannot be skipped. MFA methods the UI said its " +
+            "browser cannot use are left out, and where they are all the user holds, the interactive flow session " +
+            "fails with `flow.mfa.no_method_for_browser`. " +
+            FLOW_OFF_STEP_GET_DESCRIPTION + " " + FLOW_FAILURE_DESCRIPTION,
         responses = [
             ApiResponse(
                 responseCode = "200",
@@ -61,12 +66,14 @@ class MfaChallengeController(
         authentication: Authentication,
         @RequestAttribute(OBSERVED_REQUEST) observedRequest: ObservedRequest
     ): MfaFlowResource =
-        interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithUserThenRunOrRedirect(
+        interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionWithUserThenRunOrMoveOn(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
             route = InteractiveFlowRoute.MFA_CHALLENGE,
             run = { session, flow, user, current ->
-                when (val result = mfaChallengeManager.getChallengeRoutingResult(user)) {
+                when (val result = mfaChallengeManager.getChallengeRoutingResult(session, user)) {
+                    // Answered null, it would send the page to itself; a challenge with nothing usable fails instead.
+                    MfaPassOver -> error("A challenge is never passed over.")
                     is MfaAutoRedirect -> MfaFlowResource(
                         redirectUrl = pageUriMapper.toRedirectUri(session, flow, result.page).toString()
                     )

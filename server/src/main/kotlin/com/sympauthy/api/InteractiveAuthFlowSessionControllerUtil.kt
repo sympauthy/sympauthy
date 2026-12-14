@@ -109,7 +109,11 @@ class InteractiveAuthFlowSessionControllerUtil(
         route: InteractiveFlowRoute
     ): InteractiveFlowCurrentStep? {
         return engine.currentStepOrNull(session)
-            ?.takeIf { route in InteractiveFlowRoute.servedOn(it, it.session, flow, mfaManager::getEnabledMethodTypes) }
+            ?.takeIf { current ->
+                route in InteractiveFlowRoute.servedOn(current, current.session, flow) {
+                    mfaManager.getUsableMethodTypes(current.session)
+                }
+            }
     }
 
     /**
@@ -212,6 +216,36 @@ class InteractiveAuthFlowSessionControllerUtil(
         observedRequest = observedRequest,
         route = route,
         run = { session, flow, current -> run(session, flow, sessionManager.getUser(session), current) },
+        mapOffStepToResource = { session, flow -> mapRedirectUriToResource(redirectToCurrentStep(session, flow)) }
+    )
+
+    /**
+     * What [fetchOnGoingSessionWithUserThenRunOrRedirect] does, for a step's `GET` that may settle its step rather than
+     * draw its page: where [run] answers null, it moved the session on, and [mapRedirectUriToResource] answers where
+     * the session now stands, read afresh since [run] wrote it. A [LocalizedException] [run] throws is handled as
+     * [handleException] handles one: if recoverable, it is thrown; if unrecoverable, the session is marked as failed
+     * and [mapRedirectUriToResource] answers its error page.
+     */
+    suspend fun <Resource> fetchOnGoingSessionWithUserThenRunOrMoveOn(
+        state: String?,
+        observedRequest: ObservedRequest,
+        route: InteractiveFlowRoute,
+        run: suspend (OnGoingInteractiveFlowSession, InteractiveFlow, User, InteractiveFlowCurrentStep) -> Resource?,
+        mapRedirectUriToResource: suspend (URI) -> Resource
+    ): Resource = runOnServedStep(
+        state = state,
+        observedRequest = observedRequest,
+        route = route,
+        run = { session, flow, current ->
+            val user = sessionManager.getUser(session)
+            val movedOnSession = try {
+                run(session, flow, user, current)?.let { return@runOnServedStep it }
+                sessionManager.fetchByIdOrNull(session.id) ?: session
+            } catch (e: LocalizedException) {
+                handleException(session, e)
+            }
+            mapRedirectUriToResource(redirectToCurrentStep(movedOnSession, flow))
+        },
         mapOffStepToResource = { session, flow -> mapRedirectUriToResource(redirectToCurrentStep(session, flow)) }
     )
 

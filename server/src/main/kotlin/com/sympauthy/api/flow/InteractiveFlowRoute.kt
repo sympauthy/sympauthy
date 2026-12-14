@@ -68,8 +68,8 @@ enum class InteractiveFlowRoute {
         /**
          * The routes answering [session] while it stands on [current], within the configured [flow]: the route
          * the configured flow sends the end-user to for that step, and the routes served beside it. A method's route
-         * is served beside a choice of methods only where the method is among [enabledMethodTypes], which is read
-         * only on such a choice.
+         * is served beside a choice of methods only where the method is among [usableMethodTypes], the methods enabled
+         * that the browser of [session] can use, which is read only on such a choice.
          *
          * Each route served beside a step is one a page links the end-user to while the session stands on it,
          * still to be settled. The list is written once here, by the step the session stands on, so a step added
@@ -80,7 +80,7 @@ enum class InteractiveFlowRoute {
             current: InteractiveFlowCurrentStep,
             session: OnGoingInteractiveFlowSession,
             flow: InteractiveFlow,
-            enabledMethodTypes: () -> Collection<MfaMethodType>
+            usableMethodTypes: () -> Collection<MfaMethodType>
         ): Set<InteractiveFlowRoute> = when (current.step) {
             // A re-authentication presents the sign-in page too, naming the account to prove and letting the
             // end-user leave it for neither the sign-up nor the reset.
@@ -115,17 +115,17 @@ enum class InteractiveFlowRoute {
             InteractiveFlowStep.PASSWORD_RESET_CHOICE -> setOf(PASSWORD_RESET_CHOICE)
             InteractiveFlowStep.CONFIRM -> setOf(CONFIRM)
             // A method already enrolled in the session is not offered again by the second choice, and a passkey is not
-            // offered by an enrollment a client or an administrator started. A method turned off is offered by neither
-            // choice, even to an account still holding it.
+            // offered by an enrollment a client or an administrator started. A method turned off, or one the browser
+            // cannot use, is offered by neither choice, even to an account still holding it.
             InteractiveFlowStep.MFA_ENROLLMENT -> {
-                val enabled = enabledMethodTypes()
+                val usable = usableMethodTypes()
                 setOfNotNull(
                     MFA_ENROLLMENT,
                     TOTP_ENROLLMENT.takeIf {
-                        MfaMethodType.TOTP in enabled && InteractiveFlowStep.TOTP_ENROLLMENT !in session.steps
+                        MfaMethodType.TOTP in usable && InteractiveFlowStep.TOTP_ENROLLMENT !in session.steps
                     },
                     PASSKEY_ENROLLMENT.takeIf {
-                        MfaMethodType.PASSKEY in enabled &&
+                        MfaMethodType.PASSKEY in usable &&
                             InteractiveFlowStep.PASSKEY_ENROLLMENT !in session.steps &&
                             session.flowType != InteractiveFlowType.MFA_ENROLLMENT
                     }
@@ -134,11 +134,11 @@ enum class InteractiveFlowRoute {
             InteractiveFlowStep.TOTP_ENROLLMENT -> setOf(TOTP_ENROLLMENT)
             InteractiveFlowStep.PASSKEY_ENROLLMENT -> setOf(PASSKEY_ENROLLMENT)
             InteractiveFlowStep.MFA_CHALLENGE -> {
-                val enabled = enabledMethodTypes()
+                val usable = usableMethodTypes()
                 setOfNotNull(
                     MFA_CHALLENGE,
-                    TOTP_CHALLENGE.takeIf { MfaMethodType.TOTP in enabled },
-                    PASSKEY_CHALLENGE.takeIf { MfaMethodType.PASSKEY in enabled }
+                    TOTP_CHALLENGE.takeIf { MfaMethodType.TOTP in usable },
+                    PASSKEY_CHALLENGE.takeIf { MfaMethodType.PASSKEY in usable }
                 )
             }
             InteractiveFlowStep.TOTP_CHALLENGE -> setOf(TOTP_CHALLENGE)

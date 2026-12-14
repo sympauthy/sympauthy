@@ -1,6 +1,8 @@
 package com.sympauthy.business.flow.step.mfaenrollment
 
+import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.internalBusinessExceptionOf
+import com.sympauthy.business.flow.CONCURRENT_MODIFICATION_DETAILS_ID
 import com.sympauthy.business.flow.InteractiveFlowSession
 import com.sympauthy.business.flow.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.InteractiveFlowType
@@ -10,9 +12,12 @@ import com.sympauthy.business.flow.mfa.ENROLLMENT_STEPS
 import com.sympauthy.business.flow.mfa.InteractiveFlowSessionMfaManager
 import com.sympauthy.business.flow.mfa.MfaAutoRedirect
 import com.sympauthy.business.flow.mfa.MfaMethodSelection
+import com.sympauthy.business.flow.mfa.MfaPassOver
 import com.sympauthy.business.flow.mfa.MfaRoutingResult
+import com.sympauthy.business.flow.mfa.canUse
 import com.sympauthy.business.flow.mfa.enrollmentPage
 import com.sympauthy.business.flow.mfa.enrollmentStep
+import com.sympauthy.business.flow.mfa.mfaNoMethodForBrowserExceptionOf
 import com.sympauthy.business.flow.step.mfachallenge.MfaChallengeInteractiveFlowStepManager
 import com.sympauthy.business.mfa.MfaMethodType
 import com.sympauthy.config.mfa.MfaConfig
@@ -31,7 +36,10 @@ import java.time.LocalDateTime
  *
  * **The second choice** is the selection page shown again once the end-user enrolled one method, offering the other
  * enabled methods and a skip, which is accepted whatever `mfa.required` says since the account then holds a second
- * factor. Skipping it is the one thing this step records, on its own record.
+ * factor.
+ *
+ * **What this step records**, on its own record: when the end-user skipped the second choice, and when the first was
+ * passed over because the browser could use none of the methods it offered.
  *
  * The challenge selection step is owned by [MfaChallengeInteractiveFlowStepManager]; the two are kept isolated.
  */
@@ -44,22 +52,43 @@ class MfaEnrollmentInteractiveFlowStepManager(
 ) {
 
     /**
+     * Return the [MfaRoutingResult] for the enrollment method-selection step of [session], as
+     * [getEnrollmentRoutingResult] does, having passed the choice over where it is [MfaPassOver]: the second choice is
+     * recorded as skipped, and the first as passed over, the MFA enrollment step then passed.
+     *
+     * A concurrent request passing the same first choice over first is taken as the pass-over it is, rather than as a
+     * conflict failing the session: loading the selection page twice is no action of the end-user.
+     */
+    suspend fun routeEnrollment(session: OnGoingInteractiveFlowSession): MfaRoutingResult {
+        val result = getEnrollmentRoutingResult(session)
+        if (result == MfaPassOver) passOver(session)
+        return result
+    }
+
+    /**
      * Return the [MfaRoutingResult] for the enrollment method-selection step of [session].
      *
      * On the second choice, the methods left to enroll are offered with a skip. Otherwise every method [session] may
      * enroll is offered, with a skip where the enrollment is optional (see [isEnrollmentSkippable]); where there is
      * one method and no skip, the end-user is auto-redirected straight to its enrollment, there being no real choice
      * to make.
+     *
+     * Where no method offered can be used in the browser of [session], a choice the end-user may skip is
+     * [MfaPassOver], passed over as a skip of it would be, and one they may not skip throws the non-recoverable
+     * `flow.mfa.no_method_for_browser`: a skip in its place would get around `mfa.required`.
      */
     suspend fun getEnrollmentRoutingResult(session: OnGoingInteractiveFlowSession): MfaRoutingResult {
         if (isOnSecondChoice(session)) {
-            return MfaMethodSelection(
-                methods = getMethodsLeftToEnroll(session).map(::toAvailableMethod),
-                skippable = true
-            )
+            val methods = getMethodsLeftToEnroll(session).filter(session::canUse)
+            if (methods.isEmpty()) return MfaPassOver
+            return MfaMethodSelection(methods = methods.map(::toAvailableMethod), skippable = true)
         }
         val methods = getEnrollableMethodTypes(session)
         val skippable = isEnrollmentSkippable(session)
+        if (isNothingUsableOffered(session)) {
+            if (skippable) return MfaPassOver
+            throw mfaNoMethodForBrowserExceptionOf()
+        }
         val onlyMethod = methods.singleOrNull()
         return if (onlyMethod != null && !skippable) {
             MfaAutoRedirect(onlyMethod.enrollmentPage)
@@ -69,11 +98,28 @@ class MfaEnrollmentInteractiveFlowStepManager(
     }
 
     /**
-     * The methods [session] may enroll, in the order the selection page lists them: every method enabled, but a
-     * passkey where a client or an administrator started the enrollment. That enrollment proves nothing about who
-     * drives the browser, and a passkey would be a sign-in credential handed to it.
+     * The methods [session] may enroll, in the order the selection page lists them: those [session] offers (see
+     * [getOfferedMethodTypes]) that its browser can use.
      */
     fun getEnrollableMethodTypes(session: InteractiveFlowSession): List<MfaMethodType> {
+        return getOfferedMethodTypes(session).filter(session::canUse)
+    }
+
+    /**
+     * Whether the first choice of a method to enroll in [session] offers methods, none of which its browser can use:
+     * they are all passkeys, and the pages said their browser cannot use one. The choice is then passed over where the
+     * end-user may skip it, and fails the session where they may not.
+     */
+    fun isNothingUsableOffered(session: InteractiveFlowSession): Boolean {
+        return getEnrollableMethodTypes(session).isEmpty() && getOfferedMethodTypes(session).isNotEmpty()
+    }
+
+    /**
+     * The methods [session] offers to enroll, whatever its browser can use: every method enabled, but a passkey where
+     * a client or an administrator started the enrollment. That enrollment proves nothing about who drives the
+     * browser, and a passkey would be a sign-in credential handed to it.
+     */
+    private fun getOfferedMethodTypes(session: InteractiveFlowSession): List<MfaMethodType> {
         val enabled = mfaManager.getEnabledMethodTypes()
         return if (session.flowType == InteractiveFlowType.MFA_ENROLLMENT) {
             enabled - MfaMethodType.PASSKEY
@@ -99,7 +145,7 @@ class MfaEnrollmentInteractiveFlowStepManager(
         if (!session.mfaPassed) return false
         if (session.steps.count { it in ENROLLMENT_STEPS } != 1) return false
         // Answered from the configuration first, so a session with no other method to offer reads nothing.
-        if (getEnrollableMethodTypes(session).all { it.enrollmentStep in session.steps }) return false
+        if (getOfferedMethodTypes(session).all { it.enrollmentStep in session.steps }) return false
         if (fetchSecondChoiceSkippedDateOrNull(session) != null) return false
         return getMethodsLeftToEnroll(session).isNotEmpty()
     }
@@ -129,17 +175,7 @@ class MfaEnrollmentInteractiveFlowStepManager(
      */
     suspend fun skipMfa(session: OnGoingInteractiveFlowSession): OnGoingInteractiveFlowSession {
         if (isOnSecondChoice(session)) {
-            try {
-                enrollmentRepository.save(
-                    InteractiveFlowSessionStepMfaEnrollmentEntity(
-                        sessionId = session.id,
-                        secondChoiceSkippedDate = LocalDateTime.now()
-                    )
-                )
-            } catch (failure: Exception) {
-                // A concurrent skip of the same choice recorded it first.
-                if (!failure.isRowAlreadyThere()) throw failure
-            }
+            recordSecondChoiceSkipped(session)
             return session
         }
         if (uncheckedMfaConfig.orThrow().required) {
@@ -153,6 +189,8 @@ class MfaEnrollmentInteractiveFlowStepManager(
         if (mfaManager.findEnrolledMethodTypes(userId).isNotEmpty()) {
             throw internalBusinessExceptionOf("flow.mfa.skip.not_allowed_when_enrolled")
         }
+        // A pass-over recorded before a back past the sign-in is no longer what settled this choice.
+        enrollmentRepository.updateFirstChoicePassedOverDate(session.id, null)
         return sessionManager.setMfaPassed(session)
     }
 
@@ -163,11 +201,60 @@ class MfaEnrollmentInteractiveFlowStepManager(
         enrollmentRepository.findBySessionId(session.id)?.secondChoiceSkippedDate
 
     /**
-     * The methods [session] may enroll that it has not enrolled, and that its account does not hold.
+     * When the first choice of [session] was passed over, or null where it was not, or the end-user skipped it
+     * themselves since.
+     */
+    suspend fun fetchFirstChoicePassedOverDateOrNull(session: InteractiveFlowSession): LocalDateTime? =
+        enrollmentRepository.findBySessionId(session.id)?.firstChoicePassedOverDate
+
+    private suspend fun passOver(session: OnGoingInteractiveFlowSession) {
+        if (isOnSecondChoice(session)) {
+            recordSecondChoiceSkipped(session)
+            return
+        }
+        val passedOverDate = LocalDateTime.now()
+        record(InteractiveFlowSessionStepMfaEnrollmentEntity(session.id, firstChoicePassedOverDate = passedOverDate)) {
+            enrollmentRepository.updateFirstChoicePassedOverDate(session.id, passedOverDate)
+        }
+        try {
+            sessionManager.setMfaPassed(session)
+        } catch (failure: BusinessException) {
+            if (failure.detailsId != CONCURRENT_MODIFICATION_DETAILS_ID) throw failure
+            val current = sessionManager.fetchByIdOrNull(session.id)
+            if (current !is OnGoingInteractiveFlowSession || !current.mfaPassed) throw failure
+        }
+    }
+
+    private suspend fun recordSecondChoiceSkipped(session: OnGoingInteractiveFlowSession) {
+        val skippedDate = LocalDateTime.now()
+        record(InteractiveFlowSessionStepMfaEnrollmentEntity(session.id, secondChoiceSkippedDate = skippedDate)) {
+            enrollmentRepository.updateSecondChoiceSkippedDate(session.id, skippedDate)
+        }
+    }
+
+    /**
+     * Set a date on the record of the session of [entity] through [update], creating the record as [entity] where
+     * there is none yet.
+     */
+    private suspend fun record(entity: InteractiveFlowSessionStepMfaEnrollmentEntity, update: suspend () -> Int) {
+        if (update() > 0) return
+        try {
+            enrollmentRepository.save(entity)
+        } catch (failure: Exception) {
+            // A concurrent write created the record first: the date is set on it instead.
+            if (!failure.isRowAlreadyThere()) throw failure
+            update()
+        }
+    }
+
+    /**
+     * The methods [session] offers to enroll that it has not enrolled, and that its account does not hold, whatever its
+     * browser can use: one left that the browser cannot use is passed over by the selection page, as a skip of it
+     * would be, rather than settled by nothing, so that what the pages say later does not bring it back.
      */
     private suspend fun getMethodsLeftToEnroll(session: OnGoingInteractiveFlowSession): List<MfaMethodType> {
         val held = session.userId?.let { mfaManager.findEnrolledMethodTypes(it) }.orEmpty()
-        return getEnrollableMethodTypes(session).filter { it.enrollmentStep !in session.steps && it !in held }
+        return getOfferedMethodTypes(session).filter { it.enrollmentStep !in session.steps && it !in held }
     }
 
     private fun toAvailableMethod(type: MfaMethodType) = AvailableMfaMethod(type = type, page = type.enrollmentPage)
