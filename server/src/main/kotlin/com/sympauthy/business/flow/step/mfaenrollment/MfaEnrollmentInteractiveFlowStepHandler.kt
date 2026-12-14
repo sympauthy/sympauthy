@@ -24,7 +24,7 @@ import jakarta.inject.Singleton
  * ([InteractiveFlowStepPage.MfaSelectionForEnrollment]).
  *
  * Where the browser can use none of the methods offered, the selection page still presents itself, and passes the
- * enrollment over or fails the session as [MfaEnrollmentInteractiveFlowStepManager.getEnrollmentRoutingResult] says.
+ * enrollment over or fails the session as [MfaEnrollmentInteractiveFlowStepManager.routeEnrollment] says.
  *
  * The step is settled once a method's step follows it — the method's page records it when the end-user enrolls a
  * method there — or once the session's second factor is passed, which skipping the enrollment does. Where there is
@@ -67,11 +67,13 @@ class MfaEnrollmentInteractiveFlowStepHandler(
 
     /**
      * The enrollment the end-user skipped is offered again. [PreparedUndo.Pass] where none was skipped: a method's step
-     * settled it, and is the one to answer. So where the choice was passed over, offering nothing the browser can use:
-     * the end-user did nothing on it, and undone it would only be passed over again.
+     * settled it, and is the one to answer. So where the choice was passed over, whatever the pages said of their
+     * browser since: the end-user did nothing on it. And so where it now offers nothing the browser can use: undone, it
+     * would only be passed over again.
      */
     override suspend fun prepareUndo(session: OnGoingInteractiveFlowSession): PreparedUndo {
         if (!session.mfaPassed || session.steps.any { it in ENROLLMENT_STEPS }) return PreparedUndo.Pass
+        if (enrollmentManager.fetchFirstChoicePassedOverDateOrNull(session) != null) return PreparedUndo.Pass
         if (enrollmentManager.isNothingUsableOffered(session)) return PreparedUndo.Pass
         return PreparedUndo.Apply(sessionManager::unsetMfaPassed)
     }
@@ -86,7 +88,8 @@ class MfaEnrollmentInteractiveFlowStepHandler(
 
     /**
      * Which methods the account has ended up with, when this session resolved the enrollment — which is the pair that
-     * says whether it enrolled one here or arrived with it — and when the end-user skipped the second choice.
+     * says whether it enrolled one here or arrived with it — when the end-user skipped the second choice, and when the
+     * first was passed over, the browser able to use none of the methods it offered.
      *
      * Only the **types** of the account's methods are read, so the seed behind a TOTP enrollment, the key of a
      * passkey and the recovery codes beside them never reach here: one published here is a second factor defeated for
@@ -106,6 +109,10 @@ class MfaEnrollmentInteractiveFlowStepHandler(
             DebugInformation.Date(
                 "second_choice_skipped_at",
                 enrollmentManager.fetchSecondChoiceSkippedDateOrNull(session)
+            ),
+            DebugInformation.Date(
+                "first_choice_passed_over_at",
+                enrollmentManager.fetchFirstChoicePassedOverDateOrNull(session)
             )
         )
     }

@@ -486,13 +486,6 @@ val InteractiveFlowSession.mfaPassedDateOrNull: LocalDateTime?
     }
 
 /**
- * Whether this session may be offered a passkey: its pages did not say their browser cannot use one. Pages that said
- * nothing are taken to run in a browser that can, as every browser was before pages could say it.
- */
-val InteractiveFlowSession.passkeyOffered: Boolean
-    get() = passkeyUsable != false
-
-/**
  * Whether a sign-in, a sign-up or a password reset may still give this session an account: it has none yet, and no
  * re-authentication names the one it is for.
  *

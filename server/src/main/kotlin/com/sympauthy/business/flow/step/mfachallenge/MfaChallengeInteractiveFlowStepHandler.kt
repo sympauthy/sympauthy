@@ -46,8 +46,7 @@ class MfaChallengeInteractiveFlowStepHandler(
         walkContext: InteractiveFlowWalkContext
     ): InteractiveFlowStepPage? {
         if (session.mfaPassed || session.steps.any { it in CHALLENGE_STEPS }) return null
-        val userId = session.userId ?: return InteractiveFlowStepPage.MfaSelectionForChallenge
-        if (!challengeManager.isChoiceOffered(session, userId)) return null
+        if (!challengeManager.isChoiceOffered(session)) return null
         return InteractiveFlowStepPage.MfaSelectionForChallenge
     }
 
@@ -57,20 +56,22 @@ class MfaChallengeInteractiveFlowStepHandler(
      */
     override suspend fun followUpSteps(session: OnGoingInteractiveFlowSession): List<InteractiveFlowStep> {
         if (session.mfaPassed) return emptyList()
-        val userId = session.userId ?: return emptyList()
-        val methods = challengeManager.getChallengeableMethodTypes(session, userId)
-        return listOfNotNull(methods.singleOrNull()?.challengeStep)
+        return listOfNotNull(challengeManager.getChallengeableMethodTypes(session).singleOrNull()?.challengeStep)
     }
 
     /**
      * Back to the selection page, where the end-user picked a method there and has not passed it: the method's step
-     * the answer put after it is taken out. [PreparedUndo.Pass] where there was nothing to pick between, the
-     * selection page never shown, and where the method's step is passed, which that step undoes.
+     * the answer put after it is taken out. [PreparedUndo.Pass] where there is nothing to pick between, and where the
+     * method's step is passed, which that step undoes.
+     *
+     * Whether there is something to pick between is asked of the session as it stands, what its pages last said of
+     * their browser included, rather than of the page the end-user was shown: undone where it no longer offers a
+     * choice, the step would put the one method's step straight back, and back would never get past it.
      */
     override suspend fun prepareUndo(session: OnGoingInteractiveFlowSession): PreparedUndo {
-        val userId = session.userId ?: return PreparedUndo.Pass
+        if (session.userId == null) return PreparedUndo.Pass
         if (session.mfaPassed || session.steps.none { it in CHALLENGE_STEPS }) return PreparedUndo.Pass
-        if (!challengeManager.isChoiceOffered(session, userId)) return PreparedUndo.Pass
+        if (!challengeManager.isChoiceOffered(session)) return PreparedUndo.Pass
         return PreparedUndo.Apply { sessionManager.removeSteps(it, CHALLENGE_STEPS) }
     }
 
@@ -81,13 +82,13 @@ class MfaChallengeInteractiveFlowStepHandler(
      * Only the **types** of the account's methods are read, so no TOTP seed, no passkey's key and no recovery code
      * ever reaches here: one published here is a second factor defeated for good.
      *
-     * A session with no user has no methods to read, and answers with nothing. An account that has enrolled
-     * none answers an empty list instead — which is how this step stalls, and it must not read as a value
-     * nobody could look up.
+     * A session with no user has no methods to read, and answers with nothing. An account with no method its browser
+     * can use answers an empty list instead — one that has enrolled none, or holds only passkeys where the pages said
+     * their browser cannot use one. That is how this step stalls, and it must not read as a value nobody could look up.
      */
     override suspend fun debugInformation(session: InteractiveFlowSession): List<DebugInformation> {
-        val challengeable = session.userIdOrNull?.let { userId ->
-            challengeManager.getChallengeableMethodTypes(session, userId).map { it.wireName }
+        val challengeable = session.userIdOrNull?.let {
+            challengeManager.getChallengeableMethodTypes(session).map { it.wireName }
         }
         return listOf(
             DebugInformation.Date("mfa_passed_at", session.mfaPassedDateOrNull),

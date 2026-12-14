@@ -182,10 +182,16 @@ holds why.
 `VerifiedCredential`** applied as a password is, through [the credential
 dispatch](interactive-flow.md#a-credential-is-applied-beside-the-handler).
 
-**What the pages said of their browser is `InteractiveFlowSession.passkeyUsable`, and
-`InteractiveFlowSessionMfaManager.getUsableMethodTypes` is where it is read.** The choices of a
-method, the routes served beside them and the sign-in page all ask which methods a session's browser
-can use there, so no step decides it apart.
+**What the pages said of their browser is `InteractiveFlowSession.passkeyUsable`, and `canUse`, in
+`MfaMethodSteps.kt`, is where it is read.** The choices of a method, the routes served beside them
+and the sign-in page all ask it which methods a session's browser can use, so no step decides it
+apart.
+
+**A first choice of a method to enroll passed over is recorded on the enrollment's own row,
+`interactive_flow_session_step_mfa_enrollment`, beside the second choice skipped.** Going back reads
+it there rather than asking the browser again, since what the pages say may change afterwards. The
+pass-over is applied by `MfaEnrollmentInteractiveFlowStepManager.routeEnrollment`, which the
+selection page's `GET` calls, and two loads of that page passing it over at once are taken as one.
 
 ## What this document does not settle
 

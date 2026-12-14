@@ -1,6 +1,8 @@
 package com.sympauthy.business.flow.step.mfaenrollment
 
+import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.internalBusinessExceptionOf
+import com.sympauthy.business.flow.CONCURRENT_MODIFICATION_DETAILS_ID
 import com.sympauthy.business.flow.InteractiveFlowSession
 import com.sympauthy.business.flow.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.InteractiveFlowType
@@ -34,7 +36,10 @@ import java.time.LocalDateTime
  *
  * **The second choice** is the selection page shown again once the end-user enrolled one method, offering the other
  * enabled methods and a skip, which is accepted whatever `mfa.required` says since the account then holds a second
- * factor. Skipping it is the one thing this step records, on its own record.
+ * factor.
+ *
+ * **What this step records**, on its own record: when the end-user skipped the second choice, and when the first was
+ * passed over because the browser could use none of the methods it offered.
  *
  * The challenge selection step is owned by [MfaChallengeInteractiveFlowStepManager]; the two are kept isolated.
  */
@@ -45,6 +50,20 @@ class MfaEnrollmentInteractiveFlowStepManager(
     @Inject private val uncheckedMfaConfig: MfaConfig,
     @Inject private val enrollmentRepository: InteractiveFlowSessionStepMfaEnrollmentRepository,
 ) {
+
+    /**
+     * Return the [MfaRoutingResult] for the enrollment method-selection step of [session], as
+     * [getEnrollmentRoutingResult] does, having passed the choice over where it is [MfaPassOver]: the second choice is
+     * recorded as skipped, and the first as passed over, the MFA enrollment step then passed.
+     *
+     * A concurrent request passing the same first choice over first is taken as the pass-over it is, rather than as a
+     * conflict failing the session: loading the selection page twice is no action of the end-user.
+     */
+    suspend fun routeEnrollment(session: OnGoingInteractiveFlowSession): MfaRoutingResult {
+        val result = getEnrollmentRoutingResult(session)
+        if (result == MfaPassOver) passOver(session)
+        return result
+    }
 
     /**
      * Return the [MfaRoutingResult] for the enrollment method-selection step of [session].
@@ -156,17 +175,7 @@ class MfaEnrollmentInteractiveFlowStepManager(
      */
     suspend fun skipMfa(session: OnGoingInteractiveFlowSession): OnGoingInteractiveFlowSession {
         if (isOnSecondChoice(session)) {
-            try {
-                enrollmentRepository.save(
-                    InteractiveFlowSessionStepMfaEnrollmentEntity(
-                        sessionId = session.id,
-                        secondChoiceSkippedDate = LocalDateTime.now()
-                    )
-                )
-            } catch (failure: Exception) {
-                // A concurrent skip of the same choice recorded it first.
-                if (!failure.isRowAlreadyThere()) throw failure
-            }
+            recordSecondChoiceSkipped(session)
             return session
         }
         if (uncheckedMfaConfig.orThrow().required) {
@@ -180,6 +189,8 @@ class MfaEnrollmentInteractiveFlowStepManager(
         if (mfaManager.findEnrolledMethodTypes(userId).isNotEmpty()) {
             throw internalBusinessExceptionOf("flow.mfa.skip.not_allowed_when_enrolled")
         }
+        // A pass-over recorded before a back past the sign-in is no longer what settled this choice.
+        enrollmentRepository.updateFirstChoicePassedOverDate(session.id, null)
         return sessionManager.setMfaPassed(session)
     }
 
@@ -188,6 +199,53 @@ class MfaEnrollmentInteractiveFlowStepManager(
      */
     suspend fun fetchSecondChoiceSkippedDateOrNull(session: InteractiveFlowSession): LocalDateTime? =
         enrollmentRepository.findBySessionId(session.id)?.secondChoiceSkippedDate
+
+    /**
+     * When the first choice of [session] was passed over, or null where it was not, or the end-user skipped it
+     * themselves since.
+     */
+    suspend fun fetchFirstChoicePassedOverDateOrNull(session: InteractiveFlowSession): LocalDateTime? =
+        enrollmentRepository.findBySessionId(session.id)?.firstChoicePassedOverDate
+
+    private suspend fun passOver(session: OnGoingInteractiveFlowSession) {
+        if (isOnSecondChoice(session)) {
+            recordSecondChoiceSkipped(session)
+            return
+        }
+        val passedOverDate = LocalDateTime.now()
+        record(InteractiveFlowSessionStepMfaEnrollmentEntity(session.id, firstChoicePassedOverDate = passedOverDate)) {
+            enrollmentRepository.updateFirstChoicePassedOverDate(session.id, passedOverDate)
+        }
+        try {
+            sessionManager.setMfaPassed(session)
+        } catch (failure: BusinessException) {
+            if (failure.detailsId != CONCURRENT_MODIFICATION_DETAILS_ID) throw failure
+            val current = sessionManager.fetchByIdOrNull(session.id)
+            if (current !is OnGoingInteractiveFlowSession || !current.mfaPassed) throw failure
+        }
+    }
+
+    private suspend fun recordSecondChoiceSkipped(session: OnGoingInteractiveFlowSession) {
+        val skippedDate = LocalDateTime.now()
+        record(InteractiveFlowSessionStepMfaEnrollmentEntity(session.id, secondChoiceSkippedDate = skippedDate)) {
+            enrollmentRepository.updateSecondChoiceSkippedDate(session.id, skippedDate)
+        }
+    }
+
+    /**
+     * Set a date on the record of the session of [entity] through [update], creating the record as [entity] where
+     * there is none yet.
+     */
+    private suspend fun record(entity: InteractiveFlowSessionStepMfaEnrollmentEntity, update: suspend () -> Int) {
+        if (update() > 0) return
+        try {
+            enrollmentRepository.save(entity)
+        } catch (failure: Exception) {
+            // A concurrent write created the record first: the date is set on it instead.
+            if (!failure.isRowAlreadyThere()) throw failure
+            update()
+        }
+    }
 
     /**
      * The methods [session] offers to enroll that it has not enrolled, and that its account does not hold, whatever its

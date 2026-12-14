@@ -55,7 +55,7 @@ class MfaEnrollmentController(
             "`redirect_url`, leading to the enrollment of the one MFA method to enroll. MFA methods the UI said " +
             "its browser cannot use are left out. Where none is left, an optional enrollment is skipped and " +
             "`redirect_url` leads to the step after it, and a required one fails the interactive flow session " +
-            "with `flow.mfa.no_method_for_browser`, `redirect_url` then leading to the error page. " +
+            "with `flow.mfa.no_method_for_browser`. " +
             FLOW_OFF_STEP_GET_DESCRIPTION + " " + FLOW_FAILURE_DESCRIPTION,
         responses = [
             ApiResponse(
@@ -81,11 +81,8 @@ class MfaEnrollmentController(
             observedRequest = observedRequest,
             route = InteractiveFlowRoute.MFA_ENROLLMENT,
             run = { session, flow, _, current ->
-                when (val result = mfaEnrollmentManager.getEnrollmentRoutingResult(session)) {
-                    MfaPassOver -> {
-                        mfaEnrollmentManager.skipMfa(session)
-                        null
-                    }
+                when (val result = mfaEnrollmentManager.routeEnrollment(session)) {
+                    MfaPassOver -> null
                     is MfaAutoRedirect -> MfaFlowResource(
                         redirectUrl = pageUriMapper.toRedirectUri(session, flow, result.page).toString()
                     )

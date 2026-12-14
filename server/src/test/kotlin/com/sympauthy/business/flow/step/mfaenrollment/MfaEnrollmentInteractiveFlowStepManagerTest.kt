@@ -6,6 +6,7 @@ import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.InteractiveFlowStepPage
 import com.sympauthy.business.flow.InteractiveFlowType
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
+import com.sympauthy.business.flow.interactiveFlowSessionConcurrentModificationExceptionOf
 import com.sympauthy.business.flow.mfa.AvailableMfaMethod
 import com.sympauthy.business.flow.mfa.InteractiveFlowSessionMfaManager
 import com.sympauthy.business.flow.mfa.MfaAutoRedirect
@@ -20,6 +21,7 @@ import com.sympauthy.data.flow.step.mfaenrollment.InteractiveFlowSessionStepMfaE
 import io.micronaut.data.exceptions.EntityExistsException
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.impl.annotations.MockK
 import io.mockk.junit5.MockKExtension
@@ -28,6 +30,7 @@ import io.mockk.slot
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -231,13 +234,34 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
         val manager = managerWith(optionalMfa)
         val updatedSession = mockk<OnGoingInteractiveFlowSession>()
 
+        every { session.id } returns sessionId
         every { session.mfaPassed } returns false
         every { session.flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
         every { session.userId } returns userId
         coEvery { mfaManager.findEnrolledMethodTypes(userId) } returns emptyList()
+        coEvery { enrollmentRepository.updateFirstChoicePassedOverDate(sessionId, null) } returns 0
         coEvery { sessionManager.setMfaPassed(session) } returns updatedSession
 
         assertSame(updatedSession, manager.skipMfa(session))
+    }
+
+    @Test
+    fun `skipMfa - Unsets a pass-over recorded before, which no longer settles the choice`() = runTest {
+        val manager = managerWith(optionalMfa)
+        every { session.id } returns sessionId
+        every { session.mfaPassed } returns false
+        every { session.flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
+        every { session.userId } returns userId
+        coEvery { mfaManager.findEnrolledMethodTypes(userId) } returns emptyList()
+        coEvery { enrollmentRepository.updateFirstChoicePassedOverDate(sessionId, null) } returns 1
+        coEvery { sessionManager.setMfaPassed(session) } returns mockk()
+
+        manager.skipMfa(session)
+
+        coVerifyOrder {
+            enrollmentRepository.updateFirstChoicePassedOverDate(sessionId, null)
+            sessionManager.setMfaPassed(session)
+        }
     }
 
     @Test
@@ -246,24 +270,42 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
         enrolledInSession(InteractiveFlowStep.PASSKEY_ENROLLMENT)
         every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP, MfaMethodType.PASSKEY)
         coEvery { mfaManager.findEnrolledMethodTypes(userId) } returns listOf(MfaMethodType.PASSKEY)
+        coEvery { enrollmentRepository.updateSecondChoiceSkippedDate(sessionId, any()) } returns 0
         val saved = slot<InteractiveFlowSessionStepMfaEnrollmentEntity>()
         coEvery { enrollmentRepository.save(capture(saved)) } answers { saved.captured }
 
         assertSame(session, manager.skipMfa(session))
 
         assertEquals(sessionId, saved.captured.sessionId)
+        assertNotNull(saved.captured.secondChoiceSkippedDate)
         coVerify(exactly = 0) { sessionManager.setMfaPassed(any()) }
     }
 
     @Test
-    fun `skipMfa - Returns the session where a concurrent skip recorded the second choice first`() = runTest {
+    fun `skipMfa - Records the second choice skipped on the record the session already holds`() = runTest {
         val manager = managerWith(requiredBoth)
         enrolledInSession(InteractiveFlowStep.PASSKEY_ENROLLMENT)
         every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP, MfaMethodType.PASSKEY)
         coEvery { mfaManager.findEnrolledMethodTypes(userId) } returns listOf(MfaMethodType.PASSKEY)
+        coEvery { enrollmentRepository.updateSecondChoiceSkippedDate(sessionId, any()) } returns 1
+
+        assertSame(session, manager.skipMfa(session))
+
+        coVerify(exactly = 0) { enrollmentRepository.save(any()) }
+    }
+
+    @Test
+    fun `skipMfa - Records the second choice skipped on the record a concurrent write created first`() = runTest {
+        val manager = managerWith(requiredBoth)
+        enrolledInSession(InteractiveFlowStep.PASSKEY_ENROLLMENT)
+        every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP, MfaMethodType.PASSKEY)
+        coEvery { mfaManager.findEnrolledMethodTypes(userId) } returns listOf(MfaMethodType.PASSKEY)
+        coEvery { enrollmentRepository.updateSecondChoiceSkippedDate(sessionId, any()) } returnsMany listOf(0, 1)
         coEvery { enrollmentRepository.save(any()) } throws EntityExistsException("duplicate key")
 
         assertSame(session, manager.skipMfa(session))
+
+        coVerify(exactly = 2) { enrollmentRepository.updateSecondChoiceSkippedDate(sessionId, any()) }
     }
 
     @Test
@@ -386,5 +428,82 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
         every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP)
 
         assertFalse(manager.isNothingUsableOffered(session))
+    }
+
+    @Test
+    fun `routeEnrollment - Leaves a choice to make as it is`() = runTest {
+        val manager = managerWith(optionalMfa)
+        onFirstChoice()
+        every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP)
+
+        assertEquals(MfaMethodSelection(methods = listOf(totp), skippable = true), manager.routeEnrollment(session))
+
+        coVerify(exactly = 0) { sessionManager.setMfaPassed(any()) }
+    }
+
+    @Test
+    fun `routeEnrollment - Records the first choice passed over, then passes the MFA enrollment step`() = runTest {
+        val manager = managerWith(passkeyOnly.copy(required = false))
+        passingOverFirstChoice()
+        coEvery { enrollmentRepository.updateFirstChoicePassedOverDate(sessionId, any()) } returns 0
+        val saved = slot<InteractiveFlowSessionStepMfaEnrollmentEntity>()
+        coEvery { enrollmentRepository.save(capture(saved)) } answers { saved.captured }
+        coEvery { sessionManager.setMfaPassed(session) } returns mockk()
+
+        assertSame(MfaPassOver, manager.routeEnrollment(session))
+
+        assertNotNull(saved.captured.firstChoicePassedOverDate)
+        coVerifyOrder {
+            enrollmentRepository.save(any())
+            sessionManager.setMfaPassed(session)
+        }
+    }
+
+    @Test
+    fun `routeEnrollment - Takes a concurrent pass-over of the same choice as the pass-over it is`() = runTest {
+        val manager = managerWith(passkeyOnly.copy(required = false))
+        passingOverFirstChoice()
+        coEvery { enrollmentRepository.updateFirstChoicePassedOverDate(sessionId, any()) } returns 1
+        coEvery { sessionManager.setMfaPassed(session) } throws
+            interactiveFlowSessionConcurrentModificationExceptionOf(session)
+        coEvery { sessionManager.fetchByIdOrNull(sessionId) } returns
+            mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns true }
+
+        assertSame(MfaPassOver, manager.routeEnrollment(session))
+    }
+
+    @Test
+    fun `routeEnrollment - Fails on a concurrent write that did not pass the MFA enrollment step`() = runTest {
+        val manager = managerWith(passkeyOnly.copy(required = false))
+        passingOverFirstChoice()
+        coEvery { enrollmentRepository.updateFirstChoicePassedOverDate(sessionId, any()) } returns 1
+        val conflict = interactiveFlowSessionConcurrentModificationExceptionOf(session)
+        coEvery { sessionManager.setMfaPassed(session) } throws conflict
+        coEvery { sessionManager.fetchByIdOrNull(sessionId) } returns
+            mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns false }
+
+        assertSame(conflict, assertThrows<BusinessException> { manager.routeEnrollment(session) })
+    }
+
+    @Test
+    fun `routeEnrollment - Records the second choice skipped where it is passed over`() = runTest {
+        val manager = managerWith(requiredBoth)
+        enrolledInSession(InteractiveFlowStep.TOTP_ENROLLMENT)
+        every { session.passkeyUsable } returns false
+        every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP, MfaMethodType.PASSKEY)
+        coEvery { mfaManager.findEnrolledMethodTypes(userId) } returns listOf(MfaMethodType.TOTP)
+        coEvery { enrollmentRepository.updateSecondChoiceSkippedDate(sessionId, any()) } returns 1
+
+        assertSame(MfaPassOver, manager.routeEnrollment(session))
+
+        coVerify(exactly = 0) { sessionManager.setMfaPassed(any()) }
+    }
+
+    /** A session standing on an optional first choice offering only a passkey, which its browser cannot use. */
+    private fun passingOverFirstChoice() {
+        onFirstChoice()
+        every { session.id } returns sessionId
+        every { session.passkeyUsable } returns false
+        every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.PASSKEY)
     }
 }

@@ -45,7 +45,7 @@ class MfaChallengeController(
             "Unless the user has enrolled more than one, the response carries only `redirect_url`, leading to " +
             "the challenge of the one they hold. The challenge cannot be skipped. MFA methods the UI said its " +
             "browser cannot use are left out, and where they are all the user holds, the interactive flow session " +
-            "fails with `flow.mfa.no_method_for_browser` and `redirect_url` leads to the error page. " +
+            "fails with `flow.mfa.no_method_for_browser`. " +
             FLOW_OFF_STEP_GET_DESCRIPTION + " " + FLOW_FAILURE_DESCRIPTION,
         responses = [
             ApiResponse(
@@ -72,8 +72,8 @@ class MfaChallengeController(
             route = InteractiveFlowRoute.MFA_CHALLENGE,
             run = { session, flow, user, current ->
                 when (val result = mfaChallengeManager.getChallengeRoutingResult(session, user)) {
-                    // A challenge is never passed over; there is nothing to draw, and the session is where it stands.
-                    MfaPassOver -> null
+                    // Answered null, it would send the page to itself; a challenge with nothing usable fails instead.
+                    MfaPassOver -> error("A challenge is never passed over.")
                     is MfaAutoRedirect -> MfaFlowResource(
                         redirectUrl = pageUriMapper.toRedirectUri(session, flow, result.page).toString()
                     )

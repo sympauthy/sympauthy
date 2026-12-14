@@ -13,11 +13,12 @@ import com.sympauthy.business.flow.InteractiveFlowSignInRecorder
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.VerifiedCredential
+import com.sympauthy.business.flow.mfa.canUse
 import com.sympauthy.business.flow.passkey.InteractiveFlowSessionPasskeyManager
 import com.sympauthy.business.flow.passkey.PasskeyRequestOptions
-import com.sympauthy.business.flow.passkeyOffered
 import com.sympauthy.business.flow.recordAttemptOfDeclaredKind
 import com.sympauthy.business.flow.step.reauthentication.ReauthenticationInteractiveFlowStepManager
+import com.sympauthy.business.mfa.MfaMethodType
 import com.sympauthy.business.mfa.PasskeyAssertion
 import com.sympauthy.business.mfa.PasskeyManager
 import com.sympauthy.business.password.PasswordManager
@@ -160,7 +161,7 @@ class SignInInteractiveFlowStepManager(
         session: OnGoingInteractiveFlowSession,
         reauthenticatedUser: User?
     ): PasskeyRequestOptions? {
-        if (!sessionPasskeyManager.enabled || !session.passkeyOffered) return null
+        if (!sessionPasskeyManager.enabled || !session.canUse(MfaMethodType.PASSKEY)) return null
         if (reauthenticatedUser == null) return sessionPasskeyManager.getRequestOptions(session, null)
         val passkeys = passkeyManager.findByUserId(reauthenticatedUser.id).takeIf { it.isNotEmpty() } ?: return null
         return sessionPasskeyManager.getRequestOptions(session, passkeys)

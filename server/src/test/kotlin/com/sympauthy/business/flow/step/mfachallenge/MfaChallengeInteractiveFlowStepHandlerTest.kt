@@ -59,7 +59,7 @@ class MfaChallengeInteractiveFlowStepHandlerTest {
             )
         )
         val backToSelection = mockk<OnGoingInteractiveFlowSession>()
-        coEvery { challengeManager.isChoiceOffered(any(), userId) } returns true
+        coEvery { challengeManager.isChoiceOffered(any()) } returns true
         coEvery {
             sessionManager.removeSteps(answered, CHALLENGE_STEPS)
         } returns backToSelection
@@ -78,7 +78,7 @@ class MfaChallengeInteractiveFlowStepHandlerTest {
                 InteractiveFlowStep.TOTP_CHALLENGE
             )
         )
-        coEvery { challengeManager.isChoiceOffered(any(), userId) } returns false
+        coEvery { challengeManager.isChoiceOffered(any()) } returns false
 
         assertEquals(PreparedUndo.Pass, handler.prepareUndo(answered))
     }
@@ -86,30 +86,31 @@ class MfaChallengeInteractiveFlowStepHandlerTest {
     @Test
     fun `prepareUndo - Passes while no method was picked`() = runTest {
         assertEquals(PreparedUndo.Pass, handler.prepareUndo(session()))
-        coVerify(exactly = 0) { challengeManager.isChoiceOffered(any(), any()) }
+        coVerify(exactly = 0) { challengeManager.isChoiceOffered(any()) }
     }
 
     @Test
     fun `nextPageOrNull - Presents the selection page where the account enrolled several methods`() = runTest {
-        coEvery { challengeManager.isChoiceOffered(any(), userId) } returns true
+        coEvery { challengeManager.isChoiceOffered(any()) } returns true
 
         assertEquals(InteractiveFlowStepPage.MfaSelectionForChallenge, handler.nextPageOrNull(session(), mockk()))
     }
 
     @Test
     fun `nextPageOrNull - Presents no page where the account enrolled a single method`() = runTest {
-        coEvery { challengeManager.isChoiceOffered(any(), userId) } returns false
+        coEvery { challengeManager.isChoiceOffered(any()) } returns false
 
         assertNull(handler.nextPageOrNull(session(), mockk()))
     }
 
     @Test
     fun `nextPageOrNull - Presents the selection page to a session holding no account`() = runTest {
+        coEvery { challengeManager.isChoiceOffered(any()) } returns true
+
         assertEquals(
             InteractiveFlowStepPage.MfaSelectionForChallenge,
             handler.nextPageOrNull(session(userId = null), mockk())
         )
-        coVerify(exactly = 0) { challengeManager.isChoiceOffered(any(), any()) }
     }
 
     @Test
@@ -124,7 +125,7 @@ class MfaChallengeInteractiveFlowStepHandlerTest {
         }
 
         assertNull(handler.nextPageOrNull(session, mockk()))
-        coVerify(exactly = 0) { challengeManager.isChoiceOffered(any(), any()) }
+        coVerify(exactly = 0) { challengeManager.isChoiceOffered(any()) }
     }
 
     @Test
@@ -132,13 +133,13 @@ class MfaChallengeInteractiveFlowStepHandlerTest {
         val session = mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns true }
 
         assertNull(handler.nextPageOrNull(session, mockk()))
-        coVerify(exactly = 0) { challengeManager.isChoiceOffered(any(), any()) }
+        coVerify(exactly = 0) { challengeManager.isChoiceOffered(any()) }
     }
 
     @Test
     fun `followUpSteps - Follows up with the one method the account holds while MFA is not passed`() = runTest {
         val session = session()
-        coEvery { challengeManager.getChallengeableMethodTypes(any(), userId) } returns listOf(MfaMethodType.PASSKEY)
+        coEvery { challengeManager.getChallengeableMethodTypes(any()) } returns listOf(MfaMethodType.PASSKEY)
 
         assertEquals(listOf(InteractiveFlowStep.PASSKEY_CHALLENGE), handler.followUpSteps(session))
     }
@@ -146,7 +147,7 @@ class MfaChallengeInteractiveFlowStepHandlerTest {
     @Test
     fun `followUpSteps - Follows up with nothing where the account holds several methods`() = runTest {
         val session = session()
-        coEvery { challengeManager.getChallengeableMethodTypes(any(), userId) } returns
+        coEvery { challengeManager.getChallengeableMethodTypes(any()) } returns
             listOf(MfaMethodType.TOTP, MfaMethodType.PASSKEY)
 
         assertEquals(emptyList<InteractiveFlowStep>(), handler.followUpSteps(session))
@@ -166,7 +167,7 @@ class MfaChallengeInteractiveFlowStepHandlerTest {
             every { this@mockk.userId } returns this@MfaChallengeInteractiveFlowStepHandlerTest.userId
             every { this@mockk.mfaPassedDate } returns mfaPassedDate
         }
-        coEvery { challengeManager.getChallengeableMethodTypes(any(), userId) } returns listOf(MfaMethodType.TOTP)
+        coEvery { challengeManager.getChallengeableMethodTypes(any()) } returns listOf(MfaMethodType.TOTP)
 
         assertEquals(
             listOf(
@@ -184,7 +185,7 @@ class MfaChallengeInteractiveFlowStepHandlerTest {
                 every { this@mockk.userId } returns this@MfaChallengeInteractiveFlowStepHandlerTest.userId
                 every { mfaPassedDate } returns null
             }
-            coEvery { challengeManager.getChallengeableMethodTypes(any(), userId) } returns emptyList()
+            coEvery { challengeManager.getChallengeableMethodTypes(any()) } returns emptyList()
 
             val information = handler.debugInformation(session)
 

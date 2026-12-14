@@ -1,6 +1,7 @@
 package com.sympauthy.api.flow
 
 import com.sympauthy.api.BODY_BAD_REQUEST_DESCRIPTION
+import com.sympauthy.api.BODY_TOO_LARGE_RESPONSE_DESCRIPTION
 import com.sympauthy.api.FLOW_SURFACE
 import com.sympauthy.api.InteractiveAuthFlowSessionControllerUtil
 import com.sympauthy.api.TemporarilyUnavailableResponse
@@ -75,7 +76,8 @@ class ContextController(
                 description = FLOW_STATE_BAD_REQUEST_DESCRIPTION + FLOW_ONGOING_SESSION_BAD_REQUEST_DESCRIPTION +
                     "\n" + BODY_BAD_REQUEST_DESCRIPTION
             ),
-            ApiResponse(responseCode = "401", description = FLOW_HEADER_STATE_UNAUTHORIZED_DESCRIPTION)
+            ApiResponse(responseCode = "401", description = FLOW_HEADER_STATE_UNAUTHORIZED_DESCRIPTION),
+            ApiResponse(responseCode = "413", description = BODY_TOO_LARGE_RESPONSE_DESCRIPTION)
         ],
         tags = ["flow"]
     )

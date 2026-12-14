@@ -11,5 +11,11 @@ import java.util.*
 data class InteractiveFlowSessionStepMfaEnrollmentEntity(
     @get:Id
     val sessionId: UUID,
-    val secondChoiceSkippedDate: LocalDateTime
+    val secondChoiceSkippedDate: LocalDateTime? = null,
+    /**
+     * When the first choice was passed over because the browser could use none of the methods it offered, unset again
+     * where the end-user skips it themselves. Kept because what the pages say of their browser may change afterwards,
+     * and going back passes over a choice passed over whatever they say then.
+     */
+    val firstChoicePassedOverDate: LocalDateTime? = null
 )

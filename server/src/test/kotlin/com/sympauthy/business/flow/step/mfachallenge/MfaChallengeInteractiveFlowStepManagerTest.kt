@@ -37,6 +37,10 @@ class MfaChallengeInteractiveFlowStepManagerTest {
     private val user = mockk<User> { every { id } returns userId }
     private val session = mockk<OnGoingInteractiveFlowSession>()
 
+    private fun sessionOfUser() {
+        every { session.userId } returns userId
+    }
+
     private fun browserCanUsePasskey(usable: Boolean) {
         every { session.passkeyUsable } returns usable
     }
@@ -107,31 +111,49 @@ class MfaChallengeInteractiveFlowStepManagerTest {
     @Test
     fun `isChoiceOffered - Offered where the account holds several methods`() = runTest {
         coEvery { mfaManager.findEnrolledMethodTypes(userId) } returns listOf(MfaMethodType.TOTP, MfaMethodType.PASSKEY)
+        sessionOfUser()
         browserCanUsePasskey(true)
 
-        assertTrue(manager.isChoiceOffered(session, userId))
+        assertTrue(manager.isChoiceOffered(session))
     }
 
     @Test
     fun `isChoiceOffered - Not offered where the account holds a single method`() = runTest {
         coEvery { mfaManager.findEnrolledMethodTypes(userId) } returns listOf(MfaMethodType.TOTP)
+        sessionOfUser()
 
-        assertFalse(manager.isChoiceOffered(session, userId))
+        assertFalse(manager.isChoiceOffered(session))
     }
 
     @Test
     fun `isChoiceOffered - Not offered where the browser can use one of the methods the account holds`() = runTest {
         coEvery { mfaManager.findEnrolledMethodTypes(userId) } returns listOf(MfaMethodType.TOTP, MfaMethodType.PASSKEY)
+        sessionOfUser()
         browserCanUsePasskey(false)
 
-        assertFalse(manager.isChoiceOffered(session, userId))
+        assertFalse(manager.isChoiceOffered(session))
     }
 
     @Test
     fun `isChoiceOffered - Offered where the account holds none, so that nothing passes a challenge for nothing`() =
         runTest {
             coEvery { mfaManager.findEnrolledMethodTypes(userId) } returns emptyList()
+            sessionOfUser()
 
-            assertTrue(manager.isChoiceOffered(session, userId))
+            assertTrue(manager.isChoiceOffered(session))
         }
+
+    @Test
+    fun `isChoiceOffered - Offered where the session holds no account`() = runTest {
+        every { session.userId } returns null
+
+        assertTrue(manager.isChoiceOffered(session))
+    }
+
+    @Test
+    fun `getChallengeableMethodTypes - Reads none where the session holds no account`() = runTest {
+        every { session.userId } returns null
+
+        assertEquals(emptyList<MfaMethodType>(), manager.getChallengeableMethodTypes(session))
+    }
 }
