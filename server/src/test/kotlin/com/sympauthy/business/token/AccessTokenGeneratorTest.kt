@@ -143,6 +143,20 @@ class AccessTokenGeneratorTest {
     }
 
     @Test
+    fun `generateAccessToken - Claim no auth_time where the grant records none`() = runTest {
+        val builder = stubGeneration()
+
+        generator.generateAccessToken(
+            grant = grant(userId = null, grantType = GrantType.CLIENT_CREDENTIALS),
+            audience = audience(),
+            doors = doors,
+            grantType = GrantType.CLIENT_CREDENTIALS
+        )
+
+        assertFalse(builder.build().claims.containsKey("auth_time"))
+    }
+
+    @Test
     fun `generateAccessToken - States the acting client under a grant a token exchange opened`() = runTest {
         val builder = stubGeneration()
 

@@ -89,6 +89,19 @@ class ConditionHealthIndicatorsTest {
     }
 
     @Test
+    fun `getResult - List a degraded receiver by its id under receivers`() = runTest {
+        conditionMonitor.reportFailure(Condition.Receiver("backend"), null, since)
+
+        val result = ReceiversHealthIndicator(conditionMonitor, emptyList()).read()
+
+        assertEquals("receivers", result?.name)
+        assertEquals(
+            mapOf("impact" to "feature", "backend" to mapOf("degraded-since" to "2026-10-26T12:00:00Z")),
+            result?.details
+        )
+    }
+
+    @Test
     fun `getResult - Says an outage of the collector or the console cuts nothing`() = runTest {
         conditionMonitor.reportFailure(Condition.Collector, null, since)
 

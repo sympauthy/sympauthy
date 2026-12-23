@@ -10,24 +10,33 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 
 /**
- * Compliance scenario — **the refresh grant reissues the identity, not only the access token.**
+ * Compliance scenario — **every id token names the access token issued in the same response as its
+ * `at_hash`, at sign-in and at each refresh, and the refresh grant reissues the identity, not only the
+ * access token.**
  *
- * A confidential client signs a user up, exchanges the code, then presents the refresh token at the
- * token endpoint. The response must carry a new `id_token` beside the new `access_token`: the same
- * subject and audience as the one issued at sign-in, freshly signed, and binding the access token
- * returned with it rather than the one it replaced. That last part is what makes a refreshed id token
- * safe to accept — a stale `at_hash` would let the substitution mitigation of §3.1.3.6 pass on a token
- * pair it was never computed over.
+ * Risk: `at_hash` is what lets a client detect an access token substituted for the one the authorization
+ * server issued alongside the identity it just verified (OpenID Connect Core §3.1.3.6). This server already
+ * refuses a provider's `id_token` whose `at_hash` does not match, so a claim it omitted or computed over
+ * the wrong string would hold third parties to a rule it did not keep. A refreshed id token carrying a stale
+ * `at_hash` would let that mitigation pass on a token pair it was never computed over.
  *
- * Source: [OpenID Connect Core 1.0 §12.2 (Successful Refresh Response)](
+ * A confidential client signs a user up and exchanges the code: the signature-verified `id_token` carries the
+ * hash of the `access_token` the client actually received. It then presents the refresh token at the token
+ * endpoint. The response must carry a new `id_token` beside the new `access_token`: the same subject and
+ * audience as the one issued at sign-in, freshly signed, and binding the access token returned with it
+ * rather than the one it replaced.
+ *
+ * Source: [OpenID Connect Core 1.0 §3.1.3.6 (ID Token)](
+ * https://openid.net/specs/openid-connect-core-1_0.html#CodeIDToken) and
+ * [OpenID Connect Core 1.0 §12.2 (Successful Refresh Response)](
  * https://openid.net/specs/openid-connect-core-1_0.html#RefreshingAccessToken).
  */
 @Tag("compliance")
 class RefreshGrantIT : AbstractSympauthyIT() {
 
-    @ParameterizedTest(name = "the refresh grant issues an id_token bound to the new access token on {0}")
+    @ParameterizedTest(name = "the id_token binds the access token issued with it, at sign-in and at refresh, on {0}")
     @EnumSource(Database::class)
-    fun refreshIssuesIdTokenBoundToNewAccessToken(database: Database) {
+    fun idTokenBindsTheAccessTokenIssuedWithIt(database: Database) {
         val refreshEnabled = mapOf("auth" to mapOf("token" to mapOf("refresh-enabled" to true)))
         val confidentialClient = Client.confidentialClient(clientId, CLIENT_SECRET)
 
@@ -36,6 +45,13 @@ class RefreshGrantIT : AbstractSympauthyIT() {
             val idToken = requireIdToken(tokens.idToken)
             val refreshToken = checkNotNull(tokens.refreshToken) { "refresh-enabled should yield a refresh token" }
 
+            val claims = verifyIdTokenSignature(sympauthy, idToken)
+            assertEquals(
+                expectedAtHash(tokens.accessToken),
+                claims.getStringClaim("at_hash"),
+                "the at_hash must be the left half of the access token hash (OIDC token-substitution mitigation)",
+            )
+
             val refreshed = refresh(sympauthy, registry, refreshToken)
             val refreshedAccessToken = refreshed.accessToken
             val refreshedIdToken = checkNotNull(refreshed.idToken) {
@@ -43,7 +59,6 @@ class RefreshGrantIT : AbstractSympauthyIT() {
             }
             assertNotEquals(idToken, refreshedIdToken, "the refresh grant should issue a new id_token")
 
-            val claims = verifyIdTokenSignature(sympauthy, idToken)
             val refreshedClaims = verifyIdTokenSignature(sympauthy, refreshedIdToken)
             assertEquals(claims.subject, refreshedClaims.subject, "the refreshed id_token names the same subject")
             assertEquals(claims.audience, refreshedClaims.audience, "the refreshed id_token names the same audience")

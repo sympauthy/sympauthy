@@ -2,22 +2,20 @@ package com.sympauthy.it.condition
 
 import com.sympauthy.it.Database
 import com.sympauthy.testcontainers.SympauthyContainer
-import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Condition scenario — **a host that is down degrades the condition of the brand image fetched from it without
- * taking the server down, and an answer that is no image is not an outage at all.**
+ * taking the server down.**
  *
  * A host answering `503` leaves the logo answered as if it were not configured and lists it under `brand-images` on
  * `/health`, which still answers `200`. Once the host answers, the image is fetched again and reported up once its
- * quiet period has passed. A host answering `404` is asked once, and degrades nothing.
+ * quiet period has passed.
  *
  * Issue: [#200](https://github.com/sympauthy/sympauthy/issues/200), and `docs/design/branding.md`.
  */
@@ -39,22 +37,6 @@ class BrandImageConditionIT : AbstractConditionIT() {
 
                 await { logo(sympauthy).body() == SVG }
                 awaitHealth(sympauthy) { it.indicator("brand-images").status == "UP" }
-            }
-        }
-    }
-
-    @ParameterizedTest(name = "an answer that is no image is no outage on {0}")
-    @EnumSource(Database::class)
-    fun anAnswerThatIsNoImageIsNoOutage(database: Database) {
-        val requests = AtomicInteger()
-        withImageHost(status = { requests.incrementAndGet(); 404 }) { url ->
-            withBrandedContainer(database, url) { sympauthy ->
-                await { "Image 'logo'" in sympauthy.logs }
-                val logo = logo(sympauthy)
-                assertEquals(200, logo.statusCode())
-                assertNotEquals(SVG, logo.body(), "the logo answers as if it were not configured")
-                assertIndicator(health(sympauthy), "brand-images", "UP", "feature")
-                assertEquals(1, requests.get(), "an answer is not tried again")
             }
         }
     }

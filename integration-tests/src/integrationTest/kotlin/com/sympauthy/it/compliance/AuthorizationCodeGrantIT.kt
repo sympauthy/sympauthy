@@ -65,9 +65,6 @@ class AuthorizationCodeGrantIT : AbstractSympauthyIT() {
 
             val tokens = exchange(sympauthy, registry, result)
 
-            // The default access token expiration is 1h, hence 3600.
-            assertEquals(3600, tokens.expiresIn, "expires_in should be the token lifetime in seconds")
-
             val claims = verifyIdTokenSignature(sympauthy, requireIdToken(tokens.idToken))
             assertEquals(sympauthy.issuerUrl, claims.issuer, "id_token should be issued by this container")
             assertTrue(

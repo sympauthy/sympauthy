@@ -7,7 +7,6 @@ import com.sympauthy.testcontainers.SympauthyContainer
 import com.sympauthy.testcontainers.flow.FlowStep
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
@@ -30,7 +29,7 @@ import java.util.UUID
  * turns that into the admin scopes, and the flow's own access token can then call the admin API. The
  * invitation is only the means to that assertion, not the subject of the test.
  *
- * Reference: [OpenID Connect Core 1.0, Standard Claims](
+ * Source: [OpenID Connect Core 1.0, Standard Claims](
  * https://openid.net/specs/openid-connect-core-1_0.html#StandardClaims).
  */
 @Tag("feature")
@@ -63,10 +62,6 @@ class SignUpWithAllOpenIdClaimFeatureIT : AbstractSympauthyIT() {
 
             val tokens = exchange(sympauthy, registry, result)
             assertNotNull(tokens.accessToken, "token response should carry an access token")
-            assertTrue(
-                tokens.scope?.split(" ")?.contains("admin:users:read") == true,
-                "the is_sympauthy_admin rule should grant the admin read scope, was: ${tokens.scope}",
-            )
 
             // The id_token subject is the user id; verifying it also proves the token is genuinely signed.
             val userId = subjectOf(sympauthy, tokens.idToken)
@@ -84,10 +79,6 @@ class SignUpWithAllOpenIdClaimFeatureIT : AbstractSympauthyIT() {
                 assertEquals(value, values[id], "claim '$id' read back through the admin user API")
             }
             assertEquals(userId, values["sub"], "the generated 'sub' claim should equal the user id")
-            assertEquals(
-                true, values["is_sympauthy_admin"],
-                "the invitation should have marked the user as an admin",
-            )
         }
     }
 

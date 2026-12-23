@@ -79,7 +79,6 @@ class MockCollector : AutoCloseable {
             .map { record ->
                 AuditLogRecord(
                     eventName = record.eventName,
-                    severityNumber = record.severityNumberValue,
                     traceId = record.traceId.toByteArray().toHex(),
                     spanId = record.spanId.toByteArray().toHex(),
                     body = record.body.toPlain() as? Map<*, *> ?: emptyMap<String, Any?>(),
@@ -113,13 +112,12 @@ class MockCollector : AutoCloseable {
 }
 
 /**
- * One log record the server exported under [MockCollector.AUDIT_SCOPE]: its event name, its severity number, the
- * trace and span it carries in hexadecimal — empty where it carries none — and its body, the OCSF event, as a tree
- * of maps, lists and scalars. An integer in the body is a [Long].
+ * One log record the server exported under [MockCollector.AUDIT_SCOPE]: its event name, the trace and span it
+ * carries in hexadecimal — empty where it carries none — and its body, the OCSF event, as a tree of maps, lists
+ * and scalars. An integer in the body is a [Long].
  */
 data class AuditLogRecord(
     val eventName: String,
-    val severityNumber: Int,
     val traceId: String,
     val spanId: String,
     val body: Map<*, *>,
@@ -137,11 +135,5 @@ data class AuditLogRecord(
         const val ENABLE_MFA_FACTORS = "ocsf.user_management.enable_mfa_factors"
         const val ASSIGN_PRIVILEGES = "ocsf.user_management.assign_privileges"
         const val REMOVE_PRIVILEGES = "ocsf.user_management.remove_privileges"
-
-        /** The OTLP severity number of `INFO`, an Informational event's. */
-        const val INFO = 9
-
-        /** The OTLP severity number of `WARN`, a Low event's. */
-        const val WARN = 13
     }
 }

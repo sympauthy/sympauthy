@@ -1,14 +1,12 @@
 package com.sympauthy.it.compliance
 
 import com.nimbusds.jwt.SignedJWT
-import com.sympauthy.api.client.model.IntrospectionResource
 import com.sympauthy.it.AbstractSympauthyIT
 import com.sympauthy.it.Database
 import com.sympauthy.testcontainers.Client
 import com.sympauthy.testcontainers.SympauthyContainer
 import com.sympauthy.testcontainers.flow.InteractiveFlowRegistry
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.params.ParameterizedTest
@@ -23,10 +21,6 @@ import org.junit.jupiter.params.provider.EnumSource
  * second. The client then refreshes: the tokens it gets back are new, and the `auth_time` on them is
  * still the original one — which is the whole point of the claim, since `iat` moves on every refresh
  * and would let an authentication a month old read as a minute old.
- *
- * The same run mints a `client_credentials` token and asserts it states none: no person proved
- * anything behind it, and a resource server deciding recency off a date there would be reading the
- * moment a backend asked.
  *
  * Source: [OpenID Connect Core 1.0 §2 (`auth_time`)](https://openid.net/specs/openid-connect-core-1_0.html#IDToken),
  * [RFC 9068 §2.2.1 (`auth_time` in a JWT access token)](https://www.rfc-editor.org/rfc/rfc9068#section-2.2.1)
@@ -96,23 +90,6 @@ class AuthenticationTimeIT : AbstractSympauthyIT() {
         }
     }
 
-    @ParameterizedTest(name = "a client_credentials token states no authentication time on {0}")
-    @EnumSource(Database::class)
-    fun clientCredentialsTokenStatesNoAuthenticationTime(database: Database) {
-        withContainer(database, BACKEND_CLIENT, confidentialClient()) { sympauthy, _ ->
-            val token = clientCredentialsToken(sympauthy, BACKEND_CLIENT_ID, BACKEND_CLIENT_SECRET)
-
-            assertNull(
-                claimsOf(token).getClaim(AUTH_TIME),
-                "no person proved a credential behind a client_credentials token",
-            )
-            assertNull(
-                introspectedAuthTime(introspect(sympauthy, token, BACKEND_CLIENT_ID, BACKEND_CLIENT_SECRET)),
-                "introspecting one must not report an authentication that never happened",
-            )
-        }
-    }
-
     /**
      * The claims [token] carries, read without verifying its signature: what these scenarios assert is
      * which claims an access token states, not that it is genuinely signed.
@@ -123,9 +100,8 @@ class AuthenticationTimeIT : AbstractSympauthyIT() {
         sympauthy: SympauthyContainer,
         registry: InteractiveFlowRegistry,
         token: String,
-    ): Long? = introspectedAuthTime(introspect(sympauthy, token, registry))
-
-    private fun introspectedAuthTime(introspection: IntrospectionResource): Long? {
+    ): Long? {
+        val introspection = introspect(sympauthy, token, registry)
         assertTrue(introspection.active, "the token should introspect as active")
         return introspection.authTime
     }
@@ -135,19 +111,6 @@ class AuthenticationTimeIT : AbstractSympauthyIT() {
     private companion object {
         const val AUTH_TIME = "auth_time"
         const val CLIENT_SECRET = "authentication-time-secret-value"
-        const val BACKEND_CLIENT_ID = "authentication-time-backend"
-        const val BACKEND_CLIENT_SECRET = "authentication-time-backend-secret"
         val REFRESH_ENABLED = mapOf("auth" to mapOf("token" to mapOf("refresh-enabled" to true)))
-
-        /** A second client that holds a secret and nothing else: the one grant it may use has no person. */
-        val BACKEND_CLIENT = mapOf(
-            "clients" to mapOf(
-                BACKEND_CLIENT_ID to mapOf(
-                    "public" to false,
-                    "secret" to BACKEND_CLIENT_SECRET,
-                    "allowed-grant-types" to listOf("client_credentials"),
-                ),
-            ),
-        )
     }
 }
