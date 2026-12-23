@@ -18,6 +18,7 @@ expected to prove, and how little of that a comment has left to say. The compone
 | a manager | JUnit and MockK doubles | `server/src/test` |
 | a flow step or type handler | JUnit and MockK doubles | `server/src/test` |
 | a repository, a migration | a real database per dialect, started by the test | `server/src/test` |
+| a manager against a real transaction, lock or race | a context, started without the server | `server/src/test` |
 | a rule holding two files to each other | JUnit, reading both | `server/src/test` |
 | a controller, a filter | JUnit and MockK doubles | `server/src/test` |
 | a whole flow, a protocol rule, an outage | the server in a container | `integration-tests` |
@@ -26,12 +27,22 @@ expected to prove, and how little of that a comment has left to say. The compone
 
 **A test class is named for its subject and lives in the mirrored package.**
 
+**A test class proving one class against a real transaction, lock or race is named
+`<Class><Concern>Test`, beside that class's MockK test.** `QueueManagerTransactionTest` holds what a
+commit proves, and `QueueManagerTest` holds the rest.
+
 **A test is named `` `method - case` ``** — the method verbatim, then ` - `, then the case:
 
 ```kotlin
 @Test
 fun `findByIdOrNull - Return null when id is null`() { … }
 ```
+
+**The method is spelled as the subject spells it today.** A change renaming the method renames its
+tests.
+
+**A case is written in the imperative.** `Refuse a code past its lifetime`, never `Refuses…` or
+`Should refuse…`.
 
 **A test with no method to name is named for the invariant it holds** — `` `Every code named in the
 sources has a message in the bundle` ``. The subject of a rule holding two files to each other is
@@ -76,6 +87,17 @@ untouched, which is what makes this rule and the one above compatible.
 that a derived update method updates the row it was meant to. Prove its queries and its entity's
 mapping; an index and a constraint are the database keeping its own promise.
 
+**A derived query is the framework's, and is tested only where something about it is not.** That is
+an array, binary or json binding, an empty `IN` list, an update naming some of the columns, or a
+refusal a manager reads.
+
+**A constraint is tested only where a manager reads its refusal, and the test names that manager.**
+
+**A test spanning several tables calls the component that spans them.** Its statements rewritten in
+the test prove a copy, and the copy drifts from the component.
+
+**A helper a second repository test needs moves into `RepositoryFixture`.**
+
 **A repository test runs against every dialect**, as a parameterized test over `Database`. The
 spellings that differ are the ones a repository touches, so a query is proved against the dialects
 it ran on and no others.
@@ -102,6 +124,9 @@ background work behind that throws into whichever coroutine test the runner sche
 full run fails an unrelated `runTest`. A test whose subject is the bean graph keeps its context and
 sets `startApplication = false`.
 
+**A context is started only when the bean graph, a transaction or a lock is the subject.** A bean
+the test merely needs from it is a double.
+
 **A key a test queries by names the test class**, so no other class's rows fall inside the query
 under test.
 
@@ -120,6 +145,15 @@ decides, a filter resolved before anything is read, a status chosen from one man
 is the controller's own behaviour, and a scenario asserting it in a container proves the same thing
 more slowly and more flakily than the table above does.
 
+**The criterion is applied to the last assertion, not to the setup.** A scenario walking a flow to
+reach a refusal one class decides is that class's test, however many requests it took to get there.
+
+**Each assertion is judged on its own.** A state the sequence passes through may be asserted, so the
+scenario fails where it broke; a refusal, a filter or a mapping off the sequence's path is asserted
+on the class deciding it.
+
+**A scenario is written beside the unit test of the class it reaches, never in its place.**
+
 **A security rule earns one only when the whole instance is what makes it true.** A signature, a
 replay refused across two requests and a flow that must not resume after cancellation are properties
 of the assembled server and of nothing smaller. A rule one class enforces is tested on that class.
@@ -131,16 +165,34 @@ since a caller refused for holding the wrong scope is refused either way. That t
 surface is a property of the whole set of controllers, and it is checked by reading them — the row
 this table gives to a rule holding two files to each other.
 
-**A [configuration default](config-layer-code-standard.md#where-a-default-lives) is not tested by a
-scenario.** One would prove what the `default` environment holds rather than what the server does
-with a value, and fail on an edit to the file that broke nothing. What the server does with the key
-is its parser's and its validator's, and tested there.
+**A guard many controllers share is held by a test reading them all.** A scenario through one route
+proves the guard works, not that every route takes it — the argument above, for a guard that is not
+an annotation.
+
+**Nothing an `application-*.yml` ships is tested by a scenario** — a
+[configuration default](config-layer-code-standard.md#where-a-default-lives), a claim, a
+scope-granting rule, a client. One would prove what the file holds rather than what the server does
+with a value, and fail on an edit to the file that broke nothing; what the server does with it is
+its parser's and its validator's, and tested there.
+
+**A property only the native image holds earns one assertion, not a scenario of its own.** Assert
+what reflection or resource inclusion decides in the scenario nearest it, and leave the rest of the
+behaviour to the unit tests.
 
 **Every scenario runs against every database**, as a parameterized test over them.
 
 **A scenario stopping the database runs on each database outside the server's process.** H2 runs
 inside it, where nothing can stop it under a running server, so the scenario names the dialects it
 can stop.
+
+**A run starts one PostgreSQL container, and each scenario creates its own database on it.** A
+scenario stopping the database starts its own container.
+
+**An integration test class is named `<Claim><Category>IT`**, the category being `Compliance`,
+`Security`, `Feature` or `Condition`. The claim covers every claim its methods assert, not the
+first.
+
+**A scenario method is its display name in camelCase, without the database.**
 
 **A parameterized display name is written without an apostrophe.** Say *another client* rather than
 *the other client's*: the name is a `MessageFormat` pattern, so a `'` opens a quoted literal and
@@ -151,8 +203,11 @@ not say which dialect it failed on.
 Add a new class for a genuinely distinct requirement, feature or risk, and a new method for one more
 rejection of an endpoint already covered.
 
-**A class says what it is protecting, and cites it.** Name the RFC section or the issue in its own
-documentation.
+**A second way of triggering a behaviour is a method or a parameter on the class already covering
+it.** Search every category for that class before adding one.
+
+**A class says what it is protecting, and cites it under `Source:`.** Name the RFC section or the
+issue in its own documentation.
 
 **A scenario sits in one category**, sorted by what requires the behaviour it asserts, or for
 `condition` by what it does to the server.
@@ -171,8 +226,11 @@ what `/health` reports along the way, and the recovery. A reader asking how the 
 an outage reads for them in one package.
 
 **A behaviour a specification requires is `compliance`, whatever failing it would cost.** A code
-redeemed twice, a PKCE verifier left unchecked and a token introspected by another client are each a
-requirement before they are a risk, and a reader asking what this server conforms to reads for them.
+redeemed twice and the tokens of a revoked grant are each a requirement before they are a risk, and
+a reader asking what this server conforms to reads for them.
+
+**A requirement one class enforces is tested on that class, and no scenario is written for it.** Its
+test cites the section the way a scenario would.
 
 **The specification has to require the thing tested, not an analogous one.** A replayed flow state
 cites RFC 6749 §10.5 by analogy, and what it replays is this server's signed state, which no
@@ -191,10 +249,15 @@ why the scenario is in the category; a scenario of another category may cite an 
 **Drive the server through the generated client.** A call through it proves the published document
 describes the request as the endpoint reads it, which a request built by hand never does. Keep raw
 HTTP for what the typed client cannot express — a malformed or forged request, an assertion about a
-redirect or a header.
+redirect or a header. A well-formed request carrying an unusual value is not one of them.
 
 **A rejected call is inspected inside the client block.** The response buffer is released when the
 context closes.
+
+**A helper a second scenario needs moves into `AbstractSympauthyIT`, or into a top-level file when
+it holds no state.**
+
+**A wait that can be polled is polled.** A lifetime under test is configured to its shortest value.
 
 **A green run against a JVM image is necessary and not sufficient.** The native run in continuous
 integration is the source of truth for [the native-image rules](native-image-standard.md).
@@ -229,6 +292,10 @@ out on purpose, where reaching the assertion is itself proof the call was never 
 value the assertion turns on that never appears; a departure a reader would take for a mistake.
 
 ## What this standard does not cover
+
+**The name of a test class holding an invariant.** A class with no class to be named for — a rule
+holding two files to each other, a bundle checked against the sources — is named for what it reads,
+and no shape is set for it.
 
 **Coverage as a gate.** Kover measures it and nothing turns on the number: the integration suite
 drives the server out of process, so every protocol rule it proves reads as uncovered and the figure
