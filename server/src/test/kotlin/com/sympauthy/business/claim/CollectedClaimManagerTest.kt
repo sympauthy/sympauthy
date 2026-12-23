@@ -281,7 +281,7 @@ class CollectedClaimManagerTest {
     }
 
     @Test
-    fun `deleteExistingClaimUpdatedToNull - Delete existing claim`() = runTest {
+    fun `deleteExistingClaimsUpdatedToNull - Delete existing claim`() = runTest {
         val deletedClaim = "delete"
         val toDeleteClaimEntity = mockk<CollectedClaimEntity>()
         val update = mockUpdate(deletedClaim, null)
@@ -300,7 +300,7 @@ class CollectedClaimManagerTest {
     }
 
     @Test
-    fun `deleteExistingClaimUpdatedToNull - Do not delete if value for update is not null`() = runTest {
+    fun `deleteExistingClaimsUpdatedToNull - Do not delete if value for update is not null`() = runTest {
         val updatedClaim = "udpated"
         val updatedEntity = mockk<CollectedClaimEntity>()
         val update = mockUpdateOfValue(mockk())
@@ -318,7 +318,7 @@ class CollectedClaimManagerTest {
     }
 
     @Test
-    fun `deleteExistingClaimUpdatedToNull - Do not delete if no update for claim`() = runTest {
+    fun `deleteExistingClaimsUpdatedToNull - Do not delete if no update for claim`() = runTest {
         val keptClaim = "kept"
         val keptEntity = mockk<CollectedClaimEntity>()
         val update = mockUpdate("deleted", null)

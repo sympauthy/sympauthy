@@ -38,7 +38,7 @@ class AdminConfigFactoryTest {
     }
 
     @Test
-    fun `Valid config produces EnabledAdminConfig with correct audienceId`() {
+    fun `provideAdminConfig - Produce an EnabledAdminConfig with the audienceId of a valid config`() {
         val audience = Audience(id = "admin", tokenAudience = "admin")
         val factory = factory(audience)
         val props = properties(audience = "admin")
@@ -53,7 +53,7 @@ class AdminConfigFactoryTest {
     }
 
     @Test
-    fun `Missing audience produces DisabledAdminConfig`() {
+    fun `provideAdminConfig - Produce a DisabledAdminConfig for a missing audience`() {
         val audience = Audience(id = "default", tokenAudience = "default")
         val factory = factory(audience)
         val props = properties(audience = null)
@@ -68,7 +68,7 @@ class AdminConfigFactoryTest {
     }
 
     @Test
-    fun `Non-existent audience produces DisabledAdminConfig`() {
+    fun `provideAdminConfig - Produce a DisabledAdminConfig for a non-existent audience`() {
         val audience = Audience(id = "default", tokenAudience = "default")
         val factory = factory(audience)
         val props = properties(audience = "admin")

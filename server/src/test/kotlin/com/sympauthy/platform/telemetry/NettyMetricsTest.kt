@@ -32,14 +32,14 @@ class NettyMetricsTest {
     }
 
     @Test
-    fun `pending tasks - Record each loop under the name of its thread`() {
+    fun `The pending tasks of each loop are recorded under the name of its thread`() {
         val names = metrics.points(NETTY_EVENTEXECUTOR_TASKS_PENDING).map { it.get(AttributeKey.stringKey("name")) }
 
         assertEquals(2, names.toSet().size)
     }
 
     @Test
-    fun `memory - Record the allocator's heap and direct memory under Micrometer's attributes`() {
+    fun `The allocator's heap and direct memory are recorded under Micrometer's attributes`() {
         val points = metrics.points(NETTY_ALLOCATOR_MEMORY_USED)
 
         assertEquals(setOf("heap", "direct"), points.map { it.get(AttributeKey.stringKey("memory.type")) }.toSet())

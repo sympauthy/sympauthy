@@ -17,7 +17,7 @@ class ScopeGrantingRuleTest {
     lateinit var scope: EnabledScope
 
     @Test
-    fun generatedName() {
+    fun `generatedName - Name the order, the behavior and the scopes of the rule`() {
         every { scope.scope } returns "test"
 
         val rule = ScopeGrantingRule(

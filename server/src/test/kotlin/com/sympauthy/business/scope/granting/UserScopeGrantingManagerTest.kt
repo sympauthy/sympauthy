@@ -216,7 +216,7 @@ class UserScopeGrantingManagerTest {
     }
 
     @Test
-    fun getUnhandledRequestedScopes() {
+    fun `getUnhandledRequestedScopes - Return the requested scopes no result granted nor declined`() {
         val grantedScope = mockk<EnabledScope>()
         val declinedScope = mockk<EnabledScope>()
         val unhandledScope = mockk<EnabledScope>()
