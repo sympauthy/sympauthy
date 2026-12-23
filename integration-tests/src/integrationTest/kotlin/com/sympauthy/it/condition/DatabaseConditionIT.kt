@@ -33,11 +33,11 @@ class DatabaseConditionIT : AbstractConditionIT() {
     @ParameterizedTest(name = "a database that keeps failing cuts the requests needing it until it returns on {0}")
     @EnumSource(Database::class, names = ["POSTGRES"])
     fun databaseKeepsFailing(database: Database) {
-        var postgres: DatabaseFixture.Postgres? = null
+        val postgres = DatabaseFixture.OwnPostgres()
         withCustomContainer(
             database,
+            fixture = postgres,
             build = { fixture, registry ->
-                postgres = fixture as DatabaseFixture.Postgres
                 container(
                     fixture,
                     config(registry) and ADMIN_TURNED_OFF and circuitBreakerConfig("database"),
@@ -47,7 +47,7 @@ class DatabaseConditionIT : AbstractConditionIT() {
         ) { sympauthy, registry ->
             assertIndicator(health(sympauthy), "database", "UP", "requests")
 
-            checkNotNull(postgres).stop()
+            postgres.stop()
 
             var cut: HttpResponse<String>? = null
             await {
@@ -75,7 +75,7 @@ class DatabaseConditionIT : AbstractConditionIT() {
                 "readiness stays up while the database cuts requests",
             )
 
-            checkNotNull(postgres).restart()
+            postgres.restart()
 
             await { redeemUnknownCode(sympauthy, registry).statusCode() == 400 }
             assertIndicator(health(sympauthy), "database", "DEGRADED", "requests")

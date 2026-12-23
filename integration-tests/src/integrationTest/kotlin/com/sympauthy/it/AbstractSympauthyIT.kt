@@ -244,18 +244,20 @@ abstract class AbstractSympauthyIT {
      * dumping the container logs on failure like [withContainer]. Use this when a scenario must configure
      * the container itself (the admin environment, an admin client, bootstrap invitations, a non-default
      * claim set) rather than the shared [config]/public-client setup [withContainer] provides. [build]
-     * receives the created [DatabaseFixture] and the registry (whose client is [client] and whose authorize
-     * request asks for [scopes]) and must return the fully configured, not-yet-started container —
-     * typically [container]. A `withAdminClient` inside [build] sets the scopes itself, which then win.
+     * receives [fixture] — the one [database] creates, unless the scenario passes another — and the
+     * registry (whose client is [client] and whose authorize request asks for [scopes]) and must return
+     * the fully configured, not-yet-started container — typically [container]. A `withAdminClient` inside
+     * [build] sets the scopes itself, which then win. [fixture] is closed with the rest.
      */
     protected fun withCustomContainer(
         database: Database,
         client: Client = Client.publicClient(clientId),
         scopes: List<String> = listOf("openid"),
+        fixture: DatabaseFixture = database.createFixture(),
         build: (DatabaseFixture, InteractiveFlowRegistry) -> SympauthyContainer,
         block: (SympauthyContainer, InteractiveFlowRegistry) -> Unit,
     ) {
-        database.createFixture().use { fixture ->
+        fixture.use {
             InteractiveFlowRegistry.forClient(client)
                 .withScopes(*scopes.toTypedArray())
                 .use { registry ->
