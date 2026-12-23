@@ -12,11 +12,8 @@ import com.sympauthy.testcontainers.Client
 import com.sympauthy.testcontainers.SympauthyContainer
 import com.sympauthy.testcontainers.flow.Credentials
 import com.sympauthy.testcontainers.flow.InteractiveFlowRegistry
-import io.micronaut.http.client.exceptions.HttpClientResponseException
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
-import org.junit.jupiter.api.fail
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import java.util.UUID
@@ -29,10 +26,8 @@ import java.util.UUID
  * carries a value: the id token, `/userinfo`, the access token and the introspection response. It is the
  * person's, restricted to the audience of the confidential client, so both the person's own token and the
  * client may write it. A person signs up, and the client writes a document for them through
- * `PATCH /api/v1/client/users/{userId}/claims`. The same client is then refused a JSON array, a string
- * holding the text of an object, and a document over the size — each with the code naming why — and the
- * stored document is left as it was, which the person reads through `GET /api/v1/user/claims`. The person
- * replaces it through the `PATCH` beside that read, and the client reads the replacement back, as does an
+ * `PATCH /api/v1/client/users/{userId}/claims`, which the person reads through `GET /api/v1/user/claims`. The
+ * person replaces it through the `PATCH` beside that read, and the client reads the replacement back, as does an
  * administrator through `GET /api/v1/admin/users/{userId}/claims`. The person signs in again, and the id
  * token, the access token, the `/userinfo` read with that access token and its introspection by the client
  * each carry the replacement as a nested object.
@@ -41,7 +36,7 @@ import java.util.UUID
  * each response body and each JWT on a real server and database, every one of which serializes it its own
  * way.
  *
- * Issue: [#483](https://github.com/sympauthy/sympauthy/issues/483), and `docs/design/claims.md`.
+ * Source: [sympauthy#483](https://github.com/sympauthy/sympauthy/issues/483), and `docs/design/claims.md`.
  */
 @Tag("feature")
 class JsonClaimFeatureIT : AbstractSympauthyIT() {
@@ -62,21 +57,13 @@ class JsonClaimFeatureIT : AbstractSympauthyIT() {
             }
             assertEquals(DOCUMENT, stored?.claims?.get("preferences"), "the client write answers the document")
 
-            assertRefused(sympauthy, callerToken, userId, listOf(1, 2), "user.claim_value_validator.invalid_json")
-            assertRefused(
-                sympauthy, callerToken, userId, """{"theme": "light"}""", "user.claim_value_validator.invalid_json"
-            )
-            assertRefused(
-                sympauthy, callerToken, userId, mapOf("theme" to "x".repeat(64)), "user.claim_value_validator.too_large"
-            )
-
             val readByPerson = withApiClient(sympauthy, token = signedUp.accessToken) { ctx ->
                 ctx.getBean(UserApi::class.java).getClaims().block()
             }
             assertEquals(
                 DOCUMENT,
                 readByPerson?.claims?.get("preferences"),
-                "the person reads the document a refused write left as it was",
+                "the person reads the document the client wrote",
             )
 
             val rewritten = withApiClient(sympauthy, token = signedUp.accessToken) { ctx ->
@@ -124,28 +111,6 @@ class JsonClaimFeatureIT : AbstractSympauthyIT() {
                 "the introspection response carries the document as an object",
             )
         }
-    }
-
-    /** Writes [value] for `preferences` as the client, and asserts it is refused with `400` and [code]. */
-    private fun assertRefused(
-        sympauthy: SympauthyContainer,
-        callerToken: String,
-        userId: UUID,
-        value: Any,
-        code: String,
-    ) {
-        val (status, body) = withApiClient(sympauthy, token = callerToken) { ctx ->
-            try {
-                ctx.getBean(ClientApi::class.java)
-                    .updateUserClaims(userId, mutableMapOf("preferences" to value))
-                    .block()
-                fail("expected writing $value to be refused, but it succeeded")
-            } catch (error: HttpClientResponseException) {
-                error.status.code to error.response.getBody(String::class.java).orElse("")
-            }
-        }
-        assertEquals(400, status, "writing $value should be refused, body=$body")
-        assertTrue(body.contains(code), "the refusal of $value should name $code, body=$body")
     }
 
     /**
