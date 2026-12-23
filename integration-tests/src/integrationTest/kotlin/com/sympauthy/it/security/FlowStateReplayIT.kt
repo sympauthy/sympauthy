@@ -37,7 +37,8 @@ import org.junit.jupiter.params.provider.EnumSource
  *
  * Source: [sympauthy#289](https://github.com/sympauthy/sympauthy/pull/289), which made cancellation a
  * terminal state of a flow, [sympauthy#709](https://github.com/sympauthy/sympauthy/issues/709), which lets a
- * person leave any flow through its `cancel_url`, and [#536](https://github.com/sympauthy/sympauthy/issues/536).
+ * person leave any flow through its `cancel_url`, and
+ * [sympauthy#536](https://github.com/sympauthy/sympauthy/issues/536).
  */
 @Tag("security")
 class FlowStateReplayIT : AbstractSympauthyIT() {
