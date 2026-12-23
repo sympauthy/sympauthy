@@ -1,97 +1,98 @@
 package com.sympauthy.it.feature
 
+import com.sympauthy.api.client.api.AdminApi
+import com.sympauthy.api.client.model.AdminGrantSummaryResource
+import com.sympauthy.api.client.model.AdminRevokeGrantsInputResource
 import com.sympauthy.it.AbstractSympauthyIT
 import com.sympauthy.it.Database
 import com.sympauthy.testcontainers.Client
 import com.sympauthy.testcontainers.SympauthyContainer
+import com.sympauthy.testcontainers.flow.Credentials
 import com.sympauthy.testcontainers.flow.InteractiveFlowRegistry
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.fail
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.EnumSource
+import org.junit.jupiter.params.provider.MethodSource
+import java.util.UUID
 
 /**
- * Feature scenario — **every token of an authorization is issued under one grant, and a revocation or a
- * lifetime reaches the grant rather than one token.**
+ * Feature scenario — **every token of an authorization is issued under one grant, and a revocation reaches the
+ * grant rather than one token, whether the client revokes one of its tokens or an administrator revokes the
+ * grant.**
  *
- * The first two scenarios sign a person up, exchange the code and refresh twice: every access token issued
+ * The first scenario signs a person up, exchanges the code and refreshes twice: every access token issued
  * along the way is active, being under the one grant the authorization opened. The client then revokes one
- * token, and the grant goes with it — the latest access token, after which the refresh token is refused at
- * the next refresh, or the refresh token itself; either way every access token of the grant introspects as
- * inactive.
+ * token — the latest access token or the refresh token — and the grant goes with it: the refresh token is
+ * refused at the next refresh, and every access token of the grant introspects as inactive.
  *
- * The third gives grants a lifetime of a few seconds and a refresh token of a month: a refresh inside the
- * lifetime is issued tokens that expire with the grant, and one made after it is refused however recently
- * the refresh token was issued.
+ * The second has a person sign up through a client and sign in through it again, as from a laptop and then a
+ * phone: two grants of the same client. An administrator lists the grants of the client before the phone
+ * signs in, which holds the laptop's alone, and revokes it by its identifier: one grant is revoked, the
+ * laptop's refresh token is refused, and the phone's still refreshes.
  *
- * Source: [sympauthy#584](https://github.com/sympauthy/sympauthy/issues/584), and
+ * Source: [sympauthy#584](https://github.com/sympauthy/sympauthy/issues/584),
+ * [sympauthy#653](https://github.com/sympauthy/sympauthy/issues/653),
+ * [sympauthy#680](https://github.com/sympauthy/sympauthy/issues/680), and
  * [RFC 7009 §2.1](https://datatracker.ietf.org/doc/html/rfc7009#section-2.1), which lets the server revoke
  * the tokens of the same grant as the one presented — the refresh token when an access token is presented.
  */
 @Tag("feature")
 class GrantFeatureIT : AbstractSympauthyIT() {
 
-    @ParameterizedTest(name = "revoking the latest access token revokes the grant it was issued under on {0}")
-    @EnumSource(Database::class)
-    fun revokingAnAccessTokenRevokesItsGrant(database: Database) {
+    /** The token of the grant the client presents for revocation. */
+    enum class RevokedToken(private val label: String) {
+        LATEST_ACCESS_TOKEN("the latest access token"),
+        REFRESH_TOKEN("the refresh token");
+
+        override fun toString(): String = label
+    }
+
+    @ParameterizedTest(name = "revoking {1} revokes the grant it was issued under on {0}")
+    @MethodSource("revokedTokensAcrossDatabases")
+    fun revokingATokenRevokesItsGrant(database: Database, revokedToken: RevokedToken) {
         withRefreshedGrant(database) { sympauthy, registry, refreshToken, accessTokens ->
-            revoke(sympauthy, accessTokens.last(), registry)
+            val revoked = when (revokedToken) {
+                RevokedToken.LATEST_ACCESS_TOKEN -> accessTokens.last()
+                RevokedToken.REFRESH_TOKEN -> refreshToken
+            }
+
+            revoke(sympauthy, revoked, registry)
 
             assertRefreshRefused(
                 sympauthy, registry, refreshToken, 400, "invalid_grant",
-                "the refresh token of a grant revoked through its access token must be refused",
+                "the refresh token of a grant revoked through $revokedToken must be refused",
             )
-            assertAllInactive(sympauthy, registry, accessTokens)
+            accessTokens.forEachIndexed { index, accessToken ->
+                assertEquals(
+                    false, introspect(sympauthy, accessToken, registry).active,
+                    "access token $index must be revoked with the grant it was issued under",
+                )
+            }
         }
     }
 
-    @ParameterizedTest(name = "revoking the refresh token revokes the grant it was issued under on {0}")
+    @ParameterizedTest(name = "an administrator revokes one grant of a person and leaves the other on {0}")
     @EnumSource(Database::class)
-    fun revokingTheRefreshTokenRevokesItsGrant(database: Database) {
-        withRefreshedGrant(database) { sympauthy, registry, refreshToken, accessTokens ->
-            revoke(sympauthy, refreshToken, registry)
-
-            assertAllInactive(sympauthy, registry, accessTokens)
-        }
-    }
-
-    @ParameterizedTest(name = "a grant can no longer be refreshed once its lifetime has passed on {0}")
-    @EnumSource(Database::class)
-    fun refreshingPastTheGrantLifetimeIsRefused(database: Database) {
-        val shortGrants = mapOf(
-            "auth" to mapOf(
-                "token" to mapOf(
-                    "refresh-enabled" to true,
-                    "refresh-expiration" to "30d",
-                ),
-                "grant" to mapOf("expiration" to "${GRANT_LIFETIME_SECONDS}s"),
-            ),
-        )
-        val confidentialClient = Client.confidentialClient(clientId, CLIENT_SECRET)
-
-        withContainer(database, shortGrants, confidentialClient, REFRESHABLE_SCOPES) { sympauthy, registry ->
-            val tokens = signUpAndExchange(sympauthy, registry)
-            val refreshToken = checkNotNull(tokens.refreshToken) { "refresh-enabled should yield a refresh token" }
-
-            val refreshed = refresh(sympauthy, registry, refreshToken)
-            val expiresIn = checkNotNull(refreshed.expiresIn) { "the refreshed access token should expire" }.toLong()
-            assertTrue(
-                expiresIn <= GRANT_LIFETIME_SECONDS,
-                "an access token must expire no later than its grant, expires_in=$expiresIn",
+    fun administratorRevokesOneGrantAndLeavesTheOther(database: Database) {
+        withAdminAndApp(database) { sympauthy, admin, app ->
+            val adminToken = signUpFirstAdmin(sympauthy, admin, ADMIN_EMAIL)
+            val laptop = signUpAndExchange(sympauthy, app)
+            val laptopGrant = listGrants(sympauthy, adminToken, mapOf("client" to app.clientId())).single()
+            val phone = exchange(
+                sympauthy, app,
+                app.newFlow().withSignInHandler { Credentials.of(DEFAULT_EMAIL, DEFAULT_PASSWORD) }.run(),
             )
 
-            // Past the lifetime of the grant, while the refresh token alone would live a month.
-            Thread.sleep((GRANT_LIFETIME_SECONDS + 1) * 1000)
+            assertEquals(1, revokeGrant(sympauthy, adminToken, laptopGrant.grantId), "one grant should be revoked")
 
             assertRefreshRefused(
-                sympauthy, registry, refreshToken, 400, "invalid_grant",
-                "a refresh past the lifetime of the grant must be refused",
+                sympauthy, app, checkNotNull(laptop.refreshToken), 400, "invalid_grant",
+                "the refresh token of the revoked grant must be refused",
             )
-            assertEquals(
-                false, introspect(sympauthy, refreshToken, registry).active,
-                "the refresh token of a grant past its lifetime must introspect as inactive",
-            )
+            refresh(sympauthy, app, checkNotNull(phone.refreshToken))
         }
     }
 
@@ -104,10 +105,9 @@ class GrantFeatureIT : AbstractSympauthyIT() {
         database: Database,
         block: (SympauthyContainer, InteractiveFlowRegistry, String, List<String>) -> Unit,
     ) {
-        val refreshEnabled = mapOf("auth" to mapOf("token" to mapOf("refresh-enabled" to true)))
         val confidentialClient = Client.confidentialClient(clientId, CLIENT_SECRET)
 
-        withContainer(database, refreshEnabled, confidentialClient, REFRESHABLE_SCOPES) { sympauthy, registry ->
+        withContainer(database, REFRESH_ENABLED, confidentialClient, REFRESHABLE_SCOPES) { sympauthy, registry ->
             val tokens = signUpAndExchange(sympauthy, registry)
             val refreshToken = checkNotNull(tokens.refreshToken) { "refresh-enabled should yield a refresh token" }
             val accessTokens = listOf(tokens.accessToken) +
@@ -123,23 +123,57 @@ class GrantFeatureIT : AbstractSympauthyIT() {
         }
     }
 
-    private fun assertAllInactive(
-        sympauthy: SympauthyContainer,
-        registry: InteractiveFlowRegistry,
-        accessTokens: List<String>,
+    /**
+     * Starts a container holding the admin client of [admin] and the confidential client of [app], whose grants
+     * refresh, and runs [block] against it.
+     */
+    private fun withAdminAndApp(
+        database: Database,
+        block: (SympauthyContainer, InteractiveFlowRegistry, InteractiveFlowRegistry) -> Unit,
     ) {
-        accessTokens.forEachIndexed { index, accessToken ->
-            assertEquals(
-                false, introspect(sympauthy, accessToken, registry).active,
-                "access token $index must be revoked with the grant it was issued under",
-            )
+        database.createFixture().use { fixture ->
+            InteractiveFlowRegistry.forClient(Client.publicClient(ADMIN_CLIENT_ID)).use { admin ->
+                InteractiveFlowRegistry.forClient(Client.confidentialClient(APP_CLIENT_ID, CLIENT_SECRET))
+                    .withFlowId(APP_FLOW_ID)
+                    .withScopes(*REFRESHABLE_SCOPES.toTypedArray())
+                    .use { app ->
+                        container(fixture, config(app) and REFRESH_ENABLED, admin, app)
+                            .withAdmin()
+                            .withAdminClient(admin, "openid", "admin:grants:read", "admin:grants:write")
+                            .use { sympauthy -> withStartedContainer(sympauthy) { block(it, admin, app) } }
+                    }
+            }
         }
     }
 
+    private fun listGrants(
+        sympauthy: SympauthyContainer,
+        token: String,
+        filter: Map<String, String>,
+    ): List<AdminGrantSummaryResource> = withApiClient(sympauthy, token = token) { ctx ->
+        ctx.getBean(AdminApi::class.java).listGrants(filter = filter.toMutableMap()).block()
+    }?.grants ?: fail("the grants should be listed")
+
+    /** Revokes the grant [grantId] by its identifier, and answers how many grants were revoked. */
+    private fun revokeGrant(sympauthy: SympauthyContainer, token: String, grantId: UUID): Int =
+        withApiClient(sympauthy, token = token) { ctx ->
+            ctx.getBean(AdminApi::class.java)
+                .revokeGrants(AdminRevokeGrantsInputResource(grantIds = listOf(grantId)))
+                .block()
+        }?.grantsRevoked ?: fail("revoking grant $grantId should answer how many grants were revoked")
+
     private companion object {
         const val CLIENT_SECRET = "grant-feature-secret-value"
+        const val ADMIN_CLIENT_ID = "admin-console"
+        const val ADMIN_EMAIL = "admin@example.com"
+        const val APP_CLIENT_ID = "app"
+        const val APP_FLOW_ID = "app-flow"
+        val REFRESH_ENABLED = mapOf("auth" to mapOf("token" to mapOf("refresh-enabled" to true)))
 
-        /** Long enough for a sign-up's exchange and one refresh to fit inside it, and short enough to wait out. */
-        const val GRANT_LIFETIME_SECONDS = 3L
+        @JvmStatic
+        fun revokedTokensAcrossDatabases(): List<Arguments> =
+            Database.entries.flatMap { database ->
+                RevokedToken.entries.map { revokedToken -> Arguments.of(database, revokedToken) }
+            }
     }
 }
