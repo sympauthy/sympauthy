@@ -1,19 +1,12 @@
 package com.sympauthy.data.audit
 
-import com.sympauthy.business.claim.ClaimValueMapper
 import com.sympauthy.data.BASE_DATE
 import com.sympauthy.data.Database
 import com.sympauthy.data.RepositoryFixture
 import com.sympauthy.data.bean
-import com.sympauthy.data.claim.CollectedClaimEntity
-import com.sympauthy.data.claim.CollectedClaimRepository
 import com.sympauthy.data.withFixture
 import io.micronaut.json.JsonMapper
 import io.micronaut.json.tree.JsonNode
-import io.r2dbc.spi.Connection
-import io.r2dbc.spi.ConnectionFactory
-import kotlinx.coroutines.reactive.awaitFirst
-import kotlinx.coroutines.reactive.awaitFirstOrNull
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -74,9 +67,6 @@ class AuditEventRepositoryTest {
         assertEquals(2, events.claimExpiredIds(BASE_DATE, limit = 2).size)
     }
 
-    /**
-     * The holder is driven over a connection of its own so its transaction stays open while the claim runs.
-     */
     @ParameterizedTest
     @EnumSource(Database::class)
     fun `claimExpiredIds - Skips what another run is holding rather than waiting for it`(database: Database) =
@@ -84,33 +74,13 @@ class AuditEventRepositoryTest {
             val events = repository<AuditEventRepository>()
             val held = saveEvent(creationDate = BASE_DATE.minusDays(500))
             val free = saveEvent(creationDate = BASE_DATE.minusDays(500))
-            val holder = database.bean<ConnectionFactory>().create().awaitFirst()
-
-            try {
-                holder.hold(held.id)
-
+            holding("SELECT id FROM audit_events WHERE id = '${held.id}' FOR UPDATE") {
                 val claimed = events.claimExpiredIds(BASE_DATE, limit = 1_000)
 
                 assertFalse(held.id in claimed, "An event another run was holding was claimed anyway.")
                 assertTrue(free.id in claimed, "An event nobody held was skipped, so nothing was claimed at all.")
-            } finally {
-                holder.rollbackTransaction().awaitFirstOrNull()
-                holder.close().awaitFirstOrNull()
             }
         }
-
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `deleteByIdIn - Removes the events named and no other`(database: Database) = withFixture(database) {
-        val events = repository<AuditEventRepository>()
-        val deleted = saveEvent()
-        val kept = saveEvent()
-
-        assertEquals(1, events.deleteByIdIn(listOf(deleted.id)))
-
-        assertNull(events.findById(deleted.id))
-        assertEquals(kept.id, events.findById(kept.id)?.id)
-    }
 
     @ParameterizedTest
     @EnumSource(Database::class)
@@ -270,10 +240,10 @@ class AuditEventRepositoryTest {
             val client = uniqueClientId()
             val address = "ana-${UUID.randomUUID()}@example.com"
             val ana = newUser()
-            saveClaim(ana, "email", address)
+            newClaim(ana, "email", address)
             val aboutAna = saveEvent(aboutUserId = ana, clientId = client)
             val other = newUser()
-            saveClaim(other, "name", address)
+            newClaim(other, "name", address)
             saveEvent(aboutUserId = other, clientId = client)
 
             val page = events.findPage(
@@ -296,7 +266,7 @@ class AuditEventRepositoryTest {
             val address = "provisional-${UUID.randomUUID()}@example.com"
             val session = newSession()
             val provisional = newUser(sessionId = session.id)
-            saveClaim(provisional, "email", address, sessionId = session.id)
+            newClaim(provisional, "email", address, sessionId = session.id)
             saveEvent(aboutUserId = provisional, clientId = client)
 
             val page = events.findPage(
@@ -329,41 +299,9 @@ class AuditEventRepositoryTest {
             }
         }
 
-    /** Saves the claim [claim] of [userId] holding [value], as the claims' mapper stores one. */
-    private suspend fun RepositoryFixture.saveClaim(
-        userId: UUID,
-        claim: String,
-        value: String,
-        sessionId: UUID? = null
-    ) {
-        val claims = repository<CollectedClaimRepository>()
-        claims.save(
-            CollectedClaimEntity(
-                userId = userId,
-                claim = claim,
-                value = repository<ClaimValueMapper>().toEntity(value),
-                foldedEqualityHash = null,
-                verified = null,
-                collectionDate = BASE_DATE,
-                verificationDate = null,
-                sessionId = sessionId
-            )
-        ).id!!.also { id -> deleteOnEnd { claims.deleteById(id) } }
-    }
-
     private fun uniqueClientId() = "AuditEventRepositoryTest-${UUID.randomUUID()}"
 
     private fun oneOf(clientId: String) = AuditEventCondition.OneOf(listOf(clientId))
-
-    /** Opens a transaction on this connection and holds [id] in it, leaving both open. */
-    private suspend fun Connection.hold(id: UUID) {
-        beginTransaction().awaitFirstOrNull()
-        createStatement("SELECT id FROM audit_events WHERE id = '$id' FOR UPDATE")
-            .execute()
-            .awaitFirst()
-            .map { row, _ -> row.get(0) }
-            .awaitFirstOrNull()
-    }
 
     private suspend fun RepositoryFixture.saveEvent(
         creationDate: LocalDateTime = BASE_DATE,

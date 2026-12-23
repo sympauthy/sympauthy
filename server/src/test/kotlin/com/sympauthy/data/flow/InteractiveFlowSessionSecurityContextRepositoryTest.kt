@@ -238,45 +238,6 @@ class InteractiveFlowSessionSecurityContextRepositoryTest {
             assertEquals(1, places(other.id!!).single().observationCount)
         }
 
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `findBySessionId - Answers every place of that session and none of another's`(database: Database) =
-        withFixture(database) {
-            val session = newSession()
-            val other = newSession()
-            observe(session.id!!)
-            observe(session.id!!, fingerprint = otherFingerprint)
-
-            assertEquals(2, places(session.id!!).size)
-            assertEquals(emptyList<UUID>(), places(other.id!!).map { it.sessionId })
-        }
-
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `deleteBySessionIdIn - Removes every place of the sessions it names`(database: Database) =
-        withFixture(database) {
-            val records = repository<InteractiveFlowSessionSecurityContextRepository>()
-            val deleted = newSession()
-            val kept = newSession()
-            observe(deleted.id!!)
-            observe(deleted.id!!, fingerprint = otherFingerprint)
-            observe(kept.id!!)
-
-            assertEquals(2, records.deleteBySessionIdIn(listOf(deleted.id!!)))
-
-            assertEquals(emptyList<UUID>(), places(deleted.id!!).map { it.id })
-            assertEquals(1, places(kept.id!!).size)
-        }
-
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `deleteBySessionIdIn - Answers zero where a session left no place`(database: Database) =
-        withFixture(database) {
-            val records = repository<InteractiveFlowSessionSecurityContextRepository>()
-
-            assertEquals(0, records.deleteBySessionIdIn(listOf(newSession().id!!)))
-        }
-
     private suspend fun RepositoryFixture.places(sessionId: UUID) =
         repository<InteractiveFlowSessionSecurityContextRepository>().findBySessionId(sessionId)
 

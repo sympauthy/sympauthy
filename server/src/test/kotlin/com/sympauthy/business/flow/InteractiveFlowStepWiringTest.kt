@@ -2,9 +2,14 @@ package com.sympauthy.business.flow
 
 import com.sympauthy.business.exception.BusinessException
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest
+import io.mockk.every
+import io.mockk.junit5.MockKExtension
+import io.mockk.mockk
 import jakarta.inject.Inject
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import java.util.*
 
 /**
  * Every step and every type of flow reaching a handler the container published, and every step a credential is
@@ -16,10 +21,14 @@ import org.junit.jupiter.api.Test
  * with none, so this holds the registry the container built rather than one a test assembled.
  */
 @MicronautTest(environments = ["default", "test", "h2"], startApplication = false)
+@ExtendWith(MockKExtension::class)
 class InteractiveFlowStepWiringTest {
 
     @Inject
     lateinit var registry: InteractiveFlowHandlerRegistry
+
+    @Inject
+    lateinit var dispatcher: InteractiveFlowCredentialDispatcher
 
     @Test
     fun `Every flow step resolves to the handler declaring it`() {
@@ -57,13 +66,7 @@ class InteractiveFlowStepWiringTest {
 
     @Test
     fun `Every step the credential dispatch picks resolves to the component applying credentials under it`() {
-        val stepsPicked = listOf(
-            InteractiveFlowStep.REAUTHENTICATION,
-            InteractiveFlowStep.SIGN_IN,
-            InteractiveFlowStep.SIGN_UP,
-            InteractiveFlowStep.LINK_PROVIDER
-        )
-        val unresolvedSteps = stepsPicked.filter { step ->
+        val unresolvedSteps = stepsPickedByDispatch().filter { step ->
             try {
                 step !in registry.getCredentialApplierForStep(step).steps
             } catch (_: BusinessException) {
@@ -76,5 +79,25 @@ class InteractiveFlowStepWiringTest {
             "These steps resolve to no component applying a credential, so the first credential verified " +
                 "while one drives a session fails."
         )
+    }
+
+    /**
+     * Every step the dispatch picks while any step or none is current, for a session holding an account and for
+     * one holding none and carrying any one step. Which steps a session holding an account carries is never read.
+     */
+    private fun stepsPickedByDispatch(): Set<InteractiveFlowStep> {
+        val holdingNone = (InteractiveFlowStep.entries.map { listOf(it) } + listOf(emptyList())).map { carried ->
+            mockk<OnGoingInteractiveFlowSession> {
+                every { userId } returns null
+                every { steps } returns carried
+            }
+        }
+        val holdingOne = mockk<OnGoingInteractiveFlowSession> {
+            every { userId } returns UUID.randomUUID()
+        }
+        val currents = InteractiveFlowStep.entries.map { InteractiveFlowCurrentStep(it, mockk(), mockk()) } + null
+        return (holdingNone + holdingOne).flatMap { session ->
+            currents.mapNotNull { current -> dispatcher.pickStepOrNull(session, current) }
+        }.toSet()
     }
 }

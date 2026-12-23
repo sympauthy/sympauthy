@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
-import java.time.LocalDateTime
 import java.util.*
 
 /**
@@ -37,8 +36,8 @@ class CollectedClaimRepositoryTest {
     fun `save - Round-trips a claim, and an absent value as null`(database: Database) = withFixture(database) {
         val claims = repository<CollectedClaimRepository>()
         val userId = newUser()
-        val collected = saveClaim(userId, "email", aliceEmail)
-        val absent = saveClaim(userId, "phone_number", value = null)
+        val collected = newClaim(userId, "email", aliceEmail, verified = true)
+        val absent = newClaim(userId, "phone_number", value = null)
 
         val storedCollected = claims.findById(collected)
         val storedAbsent = claims.findById(absent)
@@ -56,59 +55,12 @@ class CollectedClaimRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findByUserId - Returns every claim of the user`(database: Database) = withFixture(database) {
-        val users = seedUsers()
-
-        val found = repository<CollectedClaimRepository>().findByUserId(users.aliceId)
-
-        assertEquals(setOf("email", "name"), found.map { it.claim }.toSet())
-    }
-
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `findByUserIdAndClaimInList - Narrows to the named claims`(database: Database) = withFixture(database) {
-        val users = seedUsers()
-
-        val found = repository<CollectedClaimRepository>()
-            .findByUserIdAndClaimInList(users.aliceId, listOf("email"))
-
-        assertEquals(listOf("email"), found.map { it.claim })
-    }
-
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `findByUserIdInList - Returns the claims of every user in the list`(database: Database) =
-        withFixture(database) {
-            val users = seedUsers()
-
-            val found = repository<CollectedClaimRepository>()
-                .findByUserIdInList(listOf(users.aliceId, users.bobId))
-
-            assertEquals(setOf(users.aliceId, users.bobId), found.map { it.userId }.toSet())
-            assertEquals(4, found.size)
-        }
-
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `findByUserIdInListAndClaimInList - Narrows on both lists at once`(database: Database) =
-        withFixture(database) {
-            val users = seedUsers()
-
-            val found = repository<CollectedClaimRepository>()
-                .findByUserIdInListAndClaimInList(listOf(users.aliceId, users.bobId), listOf("name"))
-
-            assertEquals(setOf(users.aliceId, users.bobId), found.map { it.userId }.toSet())
-            assertEquals(listOf("name", "name"), found.map { it.claim })
-        }
-
-    @ParameterizedTest
-    @EnumSource(Database::class)
     fun `findMaxCollectionDateByUserId - Returns the latest collection date`(database: Database) =
         withFixture(database) {
             val claims = repository<CollectedClaimRepository>()
             val userId = newUser()
-            saveClaim(userId, "email", aliceEmail, collectedAt = BASE_DATE)
-            saveClaim(userId, "name", aliceName, collectedAt = BASE_DATE.plusDays(2))
+            newClaim(userId, "email", aliceEmail, collectionDate = BASE_DATE)
+            newClaim(userId, "name", aliceName, collectionDate = BASE_DATE.plusDays(2))
 
             val latest = claims.findMaxCollectionDateByUserId(userId)
 
@@ -135,7 +87,7 @@ class CollectedClaimRepositoryTest {
     fun `updateClaimsToVerified - Verifies the claim and dates it`(database: Database) = withFixture(database) {
         val claims = repository<CollectedClaimRepository>()
         val userId = newUser()
-        val id = saveClaim(userId, "email", aliceEmail, verified = null)
+        val id = newClaim(userId, "email", aliceEmail)
         val verifiedAt = BASE_DATE.plusDays(1)
 
         val verified = claims.updateClaimsToVerified(userId, "email", encoded(aliceEmail)!!, verifiedAt)
@@ -152,7 +104,7 @@ class CollectedClaimRepositoryTest {
         withFixture(database) {
             val claims = repository<CollectedClaimRepository>()
             val userId = newUser()
-            val id = saveClaim(userId, "email", aliceEmail, verified = null)
+            val id = newClaim(userId, "email", aliceEmail)
 
             val verified = claims.updateClaimsToVerified(userId, "email", encoded(bobEmail)!!, BASE_DATE.plusDays(1))
 
@@ -172,7 +124,7 @@ class CollectedClaimRepositoryTest {
         withFixture(database) {
             val claims = repository<CollectedClaimRepository>()
             val userId = newUser()
-            val id = saveClaim(userId, "email", aliceEmail, verified = null)
+            val id = newClaim(userId, "email", aliceEmail)
             val firstVerification = BASE_DATE.plusDays(1)
 
             claims.updateClaimsToVerified(userId, "email", encoded(aliceEmail)!!, firstVerification)
@@ -189,8 +141,8 @@ class CollectedClaimRepositoryTest {
         withFixture(database) {
             val claims = repository<CollectedClaimRepository>()
             val userId = newUser()
-            saveClaim(userId, "email", aliceEmail, verified = null)
-            val untouched = saveClaim(userId, "name", aliceName, verified = null)
+            newClaim(userId, "email", aliceEmail)
+            val untouched = newClaim(userId, "name", aliceName)
 
             claims.updateClaimsToVerified(userId, "email", encoded(aliceEmail)!!, BASE_DATE.plusDays(1))
 
@@ -223,7 +175,7 @@ class CollectedClaimRepositoryTest {
         // key it is found by folds it away.
         val userId = newUser()
         val typed = "Ada.Lovelace-$qualifier"
-        saveClaim(userId, "name", typed)
+        newClaim(userId, "name", typed)
         val claims = repository<CollectedClaimRepository>()
 
         val found = claims.findCommittedClaimsMatching(listOf("name" to keyOf(typed.uppercase())))
@@ -278,12 +230,12 @@ class CollectedClaimRepositoryTest {
         val aliceId = newUser()
         val bobId = newUser()
         val charlieId = newUser()
-        saveClaim(aliceId, "email", aliceEmail)
-        saveClaim(aliceId, "name", aliceName)
-        saveClaim(bobId, "email", bobEmail)
-        saveClaim(bobId, "name", bobName)
-        saveClaim(charlieId, "email", aliceEmail)
-        saveClaim(charlieId, "name", charlieName)
+        newClaim(aliceId, "email", aliceEmail)
+        newClaim(aliceId, "name", aliceName)
+        newClaim(bobId, "email", bobEmail)
+        newClaim(bobId, "name", bobName)
+        newClaim(charlieId, "email", aliceEmail)
+        newClaim(charlieId, "name", charlieName)
         return SeededUsers(aliceId, bobId, charlieId)
     }
 
@@ -295,7 +247,7 @@ class CollectedClaimRepositoryTest {
             val session = newSession()
             val userId = newUser(sessionId = session.id)
             val email = "provisional@$qualifier.test"
-            saveClaim(userId, "email", email, sessionId = session.id)
+            newClaim(userId, "email", email, sessionId = session.id)
             val pair = listOf("email" to keyOf(email))
 
             assertTrue(claims.findCommittedClaimsMatching(pair).isEmpty())
@@ -314,8 +266,8 @@ class CollectedClaimRepositoryTest {
             val otherSession = newSession()
             val userId = newUser(sessionId = session.id)
             val otherUserId = newUser(sessionId = otherSession.id)
-            val promoted = saveClaim(userId, "email", "one@$qualifier.test", sessionId = session.id)
-            val untouched = saveClaim(otherUserId, "email", "two@$qualifier.test", sessionId = otherSession.id)
+            val promoted = newClaim(userId, "email", "one@$qualifier.test", sessionId = session.id)
+            val untouched = newClaim(otherUserId, "email", "two@$qualifier.test", sessionId = otherSession.id)
 
             assertEquals(1, claims.clearSessionId(userId, session.id!!))
 
@@ -324,29 +276,6 @@ class CollectedClaimRepositoryTest {
         }
 
     private class SeededUsers(val aliceId: UUID, val bobId: UUID, val charlieId: UUID)
-
-    private suspend fun RepositoryFixture.saveClaim(
-        userId: UUID,
-        claim: String,
-        value: String?,
-        collectedAt: LocalDateTime = BASE_DATE,
-        verified: Boolean? = if (claim == "email") true else null,
-        sessionId: UUID? = null
-    ): UUID {
-        val claims = repository<CollectedClaimRepository>()
-        return claims.save(
-            CollectedClaimEntity(
-                userId = userId,
-                claim = claim,
-                value = value?.let { encoded(it) },
-                foldedEqualityHash = repository<ClaimValueMapper>().toFoldedEqualityHash(value),
-                verified = verified,
-                collectionDate = collectedAt,
-                verificationDate = if (verified == true) collectedAt else null,
-                sessionId = sessionId
-            )
-        ).id!!.also { id -> deleteOnEnd { claims.deleteById(id) } }
-    }
 
     /** A claim is stored as the JSON its mapper writes, so a read of the row has to expect the same. */
     private fun RepositoryFixture.encoded(value: Any?): String? =

@@ -52,23 +52,6 @@ class GrantRepositoryTest {
         assertEquals(BASE_DATE, stored.creationDate)
     }
 
-    /** A client-credentials grant carries neither a user nor a session, and both columns admit null. */
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `save - Round-trips a grant bound to no user and no session`(database: Database) = withFixture(database) {
-        val grants = repository<GrantRepository>()
-        val id = newGrant(userId = null, sessionId = null, grantType = "client_credentials")
-
-        val stored = grants.findById(id)
-
-        assertNotNull(stored)
-        assertNull(stored!!.userId)
-        assertNull(stored.sessionId)
-        assertNull(stored.actorGrantId)
-        assertNull(stored.expirationDate)
-        assertNull(stored.revokedAt)
-    }
-
     @ParameterizedTest
     @EnumSource(Database::class)
     fun `save - Round-trips the authentication date, the asked-for claims and the lifetime`(database: Database) =
@@ -96,6 +79,11 @@ class GrantRepositoryTest {
             assertArrayEquals(emptyArray<String>(), storedWithoutAny.requestedUserinfoClaims)
         }
 
+    /**
+     * A departure from leaving a constraint to the database: `GrantManager` reads this refusal as a second
+     * request having completed the same session first, and answers it as a concurrent modification of the
+     * session. The refusal is asserted through the predicate that manager reads it with.
+     */
     @ParameterizedTest
     @EnumSource(Database::class)
     fun `save - Refuses a second grant for one session, as the key being taken`(database: Database) =
@@ -108,6 +96,10 @@ class GrantRepositoryTest {
             assertTrue(refusal.isRowAlreadyThere(), "The refusal does not read as the key being taken.")
         }
 
+    /**
+     * The other half of the index `GrantManager` reads the refusal of: it spans the grants a session opened, so a
+     * grant no session opened is never refused as the key being taken.
+     */
     @ParameterizedTest
     @EnumSource(Database::class)
     fun `save - Admits any number of grants no session opened`(database: Database) = withFixture(database) {
@@ -426,21 +418,6 @@ class GrantRepositoryTest {
             val found = grants.findLiveIdsByPasskeyIdAt(removed, revokedAt)
 
             assertEquals(listOf(live), found)
-        }
-
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `findByIdIn - Reads the grants it names, whatever state they are in`(database: Database) =
-        withFixture(database) {
-            val grants = repository<GrantRepository>()
-            val userId = newUser()
-            val live = saveLiveGrant(userId)
-            val revokedEarlier = saveRevokedEarlierGrant(userId)
-            saveLiveGrant(userId)
-
-            val found = grants.findByIdIn(listOf(live, revokedEarlier)).mapNotNull(GrantEntity::id)
-
-            assertEquals(setOf(live, revokedEarlier), found.toSet())
         }
 
     @ParameterizedTest

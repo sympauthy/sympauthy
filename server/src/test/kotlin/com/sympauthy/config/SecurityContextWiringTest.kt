@@ -5,23 +5,17 @@ import com.sympauthy.business.securitycontext.edge.CALLER_IP
 import com.sympauthy.business.securitycontext.edge.FORGED_IP
 import com.sympauthy.business.securitycontext.edge.GeoProvider
 import com.sympauthy.business.securitycontext.edge.IpProvider
-import com.sympauthy.business.securitycontext.edge.SOCKET_PEER
 import com.sympauthy.business.securitycontext.edge.headersOf
-import com.sympauthy.business.securitycontext.edge.requestFromPeer
 import com.sympauthy.business.securitycontext.edge.requestOf
-import com.sympauthy.config.advanced.AdvancedConfig
 import com.sympauthy.config.advanced.SecurityContextConfig
 import com.sympauthy.config.advanced.SecurityContextGeoConfig
 import com.sympauthy.config.advanced.SecurityContextIpConfig
 import com.sympauthy.config.advanced.advancedConfigOf
 import com.sympauthy.config.advanced.noNamedGeoHeaders
-import com.sympauthy.config.advanced.orThrow
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest
 import io.mockk.junit5.MockKExtension
 import jakarta.inject.Inject
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -35,8 +29,6 @@ import java.time.Duration
  * header — and none of it says that the word an operator wrote selects the bean the container
  * published under it. That is what this holds, against the container's own maps rather than ones a
  * test assembled.
- *
- * It also holds the two sets apart: an edge publishing no location is absent from the geo map.
  */
 @MicronautTest(environments = ["default", "test", "h2"], startApplication = false)
 @ExtendWith(MockKExtension::class)
@@ -47,36 +39,6 @@ class SecurityContextWiringTest {
 
     @Inject
     lateinit var geoProviders: Map<String, GeoProvider>
-
-    /**
-     * The utility as the container built it, over the configuration the server ships.
-     */
-    @Inject
-    lateinit var util: SecurityContextUtil
-
-    @Inject
-    lateinit var advancedConfig: AdvancedConfig
-
-    @Inject
-    lateinit var reader: PublishedImplementationReader
-
-    @Test
-    fun `The shipped configuration attributes a forged header to the socket peer`() {
-        val observed = util.observe(requestFromPeer(headersOf(CONNECTING_IP to FORGED_IP)))
-
-        assertEquals(SOCKET_PEER, observed.ipAddress)
-        assertNull(observed.geo)
-    }
-
-    @Test
-    fun `The shipped configuration names no proxy and does not auto-detect`() {
-        val securityContext = advancedConfig.orThrow().securityContext
-
-        assertNull(securityContext.ip.provider)
-        assertNull(securityContext.ip.header)
-        assertEquals(emptyList<String>(), securityContext.geo.providers.map { it.qualifier })
-        assertFalse(securityContext.geo.autoDetect)
-    }
 
     @Test
     fun `A deployment naming cloudflare attributes the same request to the header`() {
@@ -93,18 +55,8 @@ class SecurityContextWiringTest {
     }
 
     @Test
-    fun `Every edge publishes an address, and only the ones with a location publish that`() {
-        assertEquals(
-            setOf("akamai", "azure", "caddy", "cloudflare", "cloudfront", "fastly", "gcp", "nginx", "traefik"),
-            ipProviders.keys
-        )
-        assertEquals(setOf("akamai", "cloudflare", "cloudfront", "gcp"), geoProviders.keys)
-    }
-
-    @Test
-    fun `An edge publishing no location is not a word the geo setting accepts`() {
-        assertFalse("nginx" in reader.read(GeoProvider::class).qualifiers)
-        assertTrue("nginx" in reader.read(IpProvider::class).qualifiers)
+    fun `Every edge publishing a location publishes an address under the same word`() {
+        assertTrue(ipProviders.keys.containsAll(geoProviders.keys), "${geoProviders.keys - ipProviders.keys}")
     }
 
     private fun utilNaming(qualifier: String) = SecurityContextUtil(

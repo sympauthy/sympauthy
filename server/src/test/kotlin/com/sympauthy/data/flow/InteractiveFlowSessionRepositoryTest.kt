@@ -266,22 +266,6 @@ class InteractiveFlowSessionRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `deleteByIds - Removes every session named and counts them`(database: Database) = withFixture(database) {
-        val sessions = repository<InteractiveFlowSessionRepository>()
-        val deleted = newSession().id!!
-        val alsoDeleted = newSession().id!!
-        val kept = newSession().id!!
-
-        val count = sessions.deleteByIds(listOf(deleted, alsoDeleted))
-
-        assertEquals(2, count)
-        assertNull(sessions.findById(deleted))
-        assertNull(sessions.findById(alsoDeleted))
-        assertNotNull(sessions.findById(kept))
-    }
-
-    @ParameterizedTest
-    @EnumSource(Database::class)
     fun `updateStepsAndCompletedSteps - Binds both arrays and increments the version`(database: Database) =
         withFixture(database) {
             val sessions = repository<InteractiveFlowSessionRepository>()

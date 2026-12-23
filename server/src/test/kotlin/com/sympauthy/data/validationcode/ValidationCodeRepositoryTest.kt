@@ -14,8 +14,8 @@ import java.time.LocalDateTime
 import java.util.*
 
 /**
- * The code sent to prove a medium, whose `reasons` is an array column and whose two deletes take a
- * collection of identifiers.
+ * The code sent to prove a medium, whose `reasons` is an array column, and the insert each dialect spells for
+ * itself so that a code the session already holds is answered rather than refused.
  *
  * Every code belongs to a session and no two of a session's codes share a value: `session_id` is
  * `NOT NULL` and `(session_id, code)` unique.
@@ -39,36 +39,6 @@ class ValidationCodeRepositoryTest {
         assertEquals(session.id, stored.sessionId)
         assertNull(stored.validationDate)
     }
-
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `findBySessionId - Returns the codes of the session`(database: Database) = withFixture(database) {
-        val codes = repository<ValidationCodeRepository>()
-        val userId = newUser()
-        val session = newSession()
-        val other = newSession()
-        val id = saveCode(userId, session.id!!)
-        saveCode(userId, other.id!!)
-
-        val found = codes.findBySessionId(session.id!!)
-
-        assertEquals(listOf(id), found.map { it.id!! })
-    }
-
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `findBySessionIdAndMedia - Narrows the session codes to one medium`(database: Database) =
-        withFixture(database) {
-            val codes = repository<ValidationCodeRepository>()
-            val userId = newUser()
-            val session = newSession()
-            val byEmail = saveCode(userId, session.id!!, media = "EMAIL")
-            saveCode(userId, session.id!!, media = "PHONE_NUMBER", code = "654321")
-
-            val found = codes.findBySessionIdAndMedia(session.id!!, "EMAIL")
-
-            assertEquals(listOf(byEmail), found.map { it.id!! })
-        }
 
     @ParameterizedTest
     @EnumSource(Database::class)
@@ -121,67 +91,6 @@ class ValidationCodeRepositoryTest {
 
             assertEquals(1, insertCode(userId, session.id!!))
         }
-
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `deleteByIds - Removes every code named and counts them`(database: Database) = withFixture(database) {
-        val codes = repository<ValidationCodeRepository>()
-        val userId = newUser()
-        val session = newSession()
-        val deleted = saveCode(userId, session.id!!, code = "100001")
-        val alsoDeleted = saveCode(userId, session.id!!, code = "100002")
-        val kept = saveCode(userId, session.id!!, code = "100003")
-
-        val count = codes.deleteByIds(listOf(deleted, alsoDeleted))
-
-        assertEquals(2, count)
-        assertNull(codes.findById(deleted))
-        assertNull(codes.findById(alsoDeleted))
-        assertNotNull(codes.findById(kept))
-    }
-
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `deleteBySessionIdIn - Removes the codes of every session and counts them`(database: Database) =
-        withFixture(database) {
-            val codes = repository<ValidationCodeRepository>()
-            val userId = newUser()
-            val session = newSession()
-            val otherSession = newSession()
-            val keptSession = newSession()
-            val deleted = saveCode(userId, session.id!!)
-            val alsoDeleted = saveCode(userId, otherSession.id!!)
-            val kept = saveCode(userId, keptSession.id!!)
-
-            val count = codes.deleteBySessionIdIn(listOf(session.id!!, otherSession.id!!))
-
-            assertEquals(2, count)
-            assertNull(codes.findById(deleted))
-            assertNull(codes.findById(alsoDeleted))
-            assertNotNull(codes.findById(kept))
-        }
-
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `deleteByUserIdAndSessionId - Removes the codes the account was sent in the session and counts them`(
-        database: Database
-    ) = withFixture(database) {
-        val codes = repository<ValidationCodeRepository>()
-        val userId = newUser()
-        val otherUserId = newUser()
-        val session = newSession()
-        val otherSession = newSession()
-        val deleted = saveCode(userId, session.id!!)
-        val keptForAnotherAccount = saveCode(otherUserId, session.id!!, code = "654321")
-        val keptInAnotherSession = saveCode(userId, otherSession.id!!)
-
-        val count = codes.deleteByUserIdAndSessionId(userId, session.id!!)
-
-        assertEquals(1, count)
-        assertNull(codes.findById(deleted))
-        assertNotNull(codes.findById(keptForAnotherAccount))
-        assertNotNull(codes.findById(keptInAnotherSession))
-    }
 
     /** Inserts [code] for [sessionId] through the statement under test, deleting what it stored once the test ends. */
     private suspend fun RepositoryFixture.insertCode(

@@ -9,6 +9,8 @@ import com.sympauthy.data.flow.InteractiveFlowSessionEntity
 import com.sympauthy.data.flow.InteractiveFlowSessionRepository
 import com.sympauthy.data.grant.GrantEntity
 import com.sympauthy.data.grant.GrantRepository
+import com.sympauthy.data.mfa.PasskeyEntity
+import com.sympauthy.data.mfa.PasskeyRepository
 import com.sympauthy.data.mfa.TotpEnrollmentEntity
 import com.sympauthy.data.mfa.TotpEnrollmentRepository
 import com.sympauthy.data.password.PasswordEntity
@@ -20,7 +22,15 @@ import com.sympauthy.data.token.AuthenticationTokenEntity
 import com.sympauthy.data.token.AuthenticationTokenRepository
 import com.sympauthy.data.user.UserEntity
 import com.sympauthy.data.user.UserRepository
+import io.r2dbc.spi.Connection
+import io.r2dbc.spi.ConnectionFactory
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.reactive.awaitFirst
+import kotlinx.coroutines.reactive.awaitFirstOrNull
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import reactor.core.publisher.Mono
 import java.time.LocalDateTime
 import java.util.*
 
@@ -204,65 +214,116 @@ class RepositoryFixture(val database: Database) {
         ).id!!.also { id -> deleteOnEnd { tokens.deleteById(id) } }
     }
 
-    /** Saves a password for [userId], provisional when [sessionId] is given. */
-    suspend fun newPassword(userId: UUID, sessionId: UUID? = null) {
+    /** Saves a password for [userId], provisional when [sessionId] is given, and returns its identifier. */
+    suspend fun newPassword(
+        userId: UUID,
+        sessionId: UUID? = null,
+        salt: ByteArray = byteArrayOf(1),
+        hashedPassword: ByteArray = byteArrayOf(2)
+    ): UUID {
         val passwords = database.bean<PasswordRepository>()
-        val saved = passwords.save(
+        return passwords.save(
             PasswordEntity(
                 userId = userId,
-                salt = byteArrayOf(1),
-                hashedPassword = byteArrayOf(2),
+                salt = salt,
+                hashedPassword = hashedPassword,
                 creationDate = BASE_DATE,
                 expirationDate = null,
                 sessionId = sessionId
             )
-        )
-        deleteOnEnd { saved.id?.let { passwords.deleteById(it) } }
+        ).id!!.also { id -> deleteOnEnd { passwords.deleteById(id) } }
     }
 
     /**
-     * Collects [claim] for [userId] holding [value], provisionally when [sessionId] is given. [value] is
-     * the business value, written the way the mappers write one: encoded into the column, and hashed into
-     * the key the row is found by.
+     * Collects [claim] for [userId] holding [value], provisionally when [sessionId] is given, and returns its
+     * identifier. [value] is the business value, written the way the mappers write one: encoded into the
+     * column, and hashed into the key the row is found by. A [verified] claim is verified as it is collected.
      */
-    suspend fun newClaim(userId: UUID, claim: String, value: String, sessionId: UUID? = null) {
+    @Suppress("LongParameterList")
+    suspend fun newClaim(
+        userId: UUID,
+        claim: String,
+        value: String?,
+        sessionId: UUID? = null,
+        collectionDate: LocalDateTime = BASE_DATE,
+        verified: Boolean? = null
+    ): UUID {
         val claims = database.bean<CollectedClaimRepository>()
         val values = database.bean<ClaimValueMapper>()
-        val saved = claims.save(
+        return claims.save(
             CollectedClaimEntity(
                 userId = userId,
                 claim = claim,
-                value = values.toEntity(value),
+                value = value?.let { values.toEntity(it) },
                 foldedEqualityHash = values.toFoldedEqualityHash(value),
-                verified = null,
-                collectionDate = BASE_DATE,
-                verificationDate = null,
+                verified = verified,
+                collectionDate = collectionDate,
+                verificationDate = if (verified == true) collectionDate else null,
                 sessionId = sessionId
             )
-        )
-        deleteOnEnd { saved.id?.let { claims.deleteById(it) } }
+        ).id!!.also { id -> deleteOnEnd { claims.deleteById(id) } }
     }
 
-    /** Enrolls a second factor for [userId], provisionally when [sessionId] is given. */
-    suspend fun newTotpEnrollment(userId: UUID, sessionId: UUID? = null) {
+    /**
+     * Enrolls a second factor for [userId], provisionally when [sessionId] is given, and returns its
+     * identifier. It is pending in [enrollingSessionId] until a [confirmedDate] confirms it.
+     */
+    suspend fun newTotpEnrollment(
+        userId: UUID,
+        sessionId: UUID? = null,
+        confirmedDate: LocalDateTime? = null,
+        enrollingSessionId: UUID? = null,
+        secret: ByteArray = byteArrayOf(3)
+    ): UUID {
         val enrollments = database.bean<TotpEnrollmentRepository>()
-        val saved = enrollments.save(
+        return enrollments.save(
             TotpEnrollmentEntity(
                 userId = userId,
-                secret = byteArrayOf(3),
+                secret = secret,
                 creationDate = BASE_DATE,
-                confirmedDate = null,
-                enrollingSessionId = null,
+                confirmedDate = confirmedDate,
+                enrollingSessionId = enrollingSessionId,
                 sessionId = sessionId
             )
-        )
-        deleteOnEnd { saved.id?.let { enrollments.deleteById(it) } }
+        ).id!!.also { id -> deleteOnEnd { enrollments.deleteById(id) } }
     }
 
-    /** Links a user to a provider under [subject], provisionally when [sessionId] is given. */
-    suspend fun newProviderLink(providerId: String, userId: UUID, subject: String, sessionId: UUID? = null) {
+    /**
+     * Registers a passkey for [userId] under [credentialId], provisionally when [sessionId] is given, and
+     * returns its identifier.
+     */
+    suspend fun newPasskey(
+        userId: UUID,
+        sessionId: UUID? = null,
+        credentialId: ByteArray = UUID.randomUUID().toString().toByteArray(),
+        attachment: String? = null,
+        attestedCredentialData: ByteArray = byteArrayOf(4)
+    ): UUID {
+        val passkeys = database.bean<PasskeyRepository>()
+        return passkeys.save(
+            PasskeyEntity(
+                userId = userId,
+                credentialId = credentialId,
+                attestedCredentialData = attestedCredentialData,
+                authenticatorAttachment = attachment,
+                creationDate = BASE_DATE,
+                sessionId = sessionId
+            )
+        ).id!!.also { id -> deleteOnEnd { passkeys.deleteById(id) } }
+    }
+
+    /**
+     * Links a user to a provider under [subject], provisionally when [sessionId] is given, and returns the
+     * key of the link.
+     */
+    suspend fun newProviderLink(
+        providerId: String,
+        userId: UUID,
+        subject: String,
+        sessionId: UUID? = null
+    ): ProviderUserInfoEntityId {
         val links = database.bean<ProviderUserInfoRepository>()
-        links.save(
+        return links.save(
             ProviderUserInfoEntity(
                 id = ProviderUserInfoEntityId(providerId = providerId, userId = userId),
                 linkDate = BASE_DATE,
@@ -271,8 +332,23 @@ class RepositoryFixture(val database: Database) {
                 subject = subject,
                 sessionId = sessionId
             )
-        )
-        deleteOnEnd { links.deleteByProviderIdAndUserId(providerId, userId) }
+        ).id.also { deleteOnEnd { links.deleteByProviderIdAndUserId(providerId, userId) } }
+    }
+
+    /**
+     * Runs [block] while a transaction of its own holds what [statements] took, for a statement under test to
+     * run into. The transaction opens on a connection of its own and runs [statements] in turn; [block] may end
+     * it, and whatever it left open is rolled back once [block] ends.
+     */
+    suspend fun <T> holding(vararg statements: String, block: suspend HeldTransaction.() -> T): T {
+        val held = HeldTransaction(database.bean<ConnectionFactory>().create().awaitFirst())
+        try {
+            held.begin()
+            statements.forEach { held.run(it) }
+            return held.block()
+        } finally {
+            held.end()
+        }
     }
 
     /**
@@ -285,5 +361,54 @@ class RepositoryFixture(val database: Database) {
             runCatching { delete() }.onFailure { failure?.addSuppressed(it) ?: run { failure = it } }
         }
         failure?.let { throw it }
+    }
+}
+
+/**
+ * A transaction left open on a connection of its own, which [RepositoryFixture.holding] runs a test inside.
+ */
+class HeldTransaction(private val connection: Connection) {
+
+    private var open = false
+
+    internal suspend fun begin() {
+        connection.beginTransaction().awaitFirstOrNull()
+        open = true
+    }
+
+    /** Runs [sql] in this transaction, reading every row it answers so each one it locks is held. */
+    suspend fun run(sql: String) {
+        connection.createStatement(sql).execute().awaitFirst()
+            .flatMap { Mono.empty<Unit>() }
+            .awaitFirstOrNull()
+    }
+
+    /**
+     * Keeps the transaction open for as long as a statement running into it is given to show it waits: long
+     * enough that one returning inside it never waited, and well under the two seconds H2 waits for a row
+     * before giving up.
+     */
+    suspend fun holdOpen() = withContext(Dispatchers.IO) { delay(HOLD_MILLIS) }
+
+    suspend fun commit() {
+        open = false
+        connection.commitTransaction().awaitFirstOrNull()
+    }
+
+    suspend fun rollback() {
+        open = false
+        connection.rollbackTransaction().awaitFirstOrNull()
+    }
+
+    internal suspend fun end() {
+        try {
+            if (open) rollback()
+        } finally {
+            connection.close().awaitFirstOrNull()
+        }
+    }
+
+    private companion object {
+        const val HOLD_MILLIS = 400L
     }
 }

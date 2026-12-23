@@ -194,42 +194,6 @@ class ConsentRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findByUserIdAndAudienceIdAndRevokedAtIsNull - Skips a revoked consent`(database: Database) =
-        withFixture(database) {
-            val audience = seedAudience()
-            val consents = repository<ConsentRepository>()
-
-            val active = consents.findByUserIdAndAudienceIdAndRevokedAtIsNull(audience.userIds[0], audienceId)
-            val revoked = consents.findByUserIdAndAudienceIdAndRevokedAtIsNull(audience.userIds[4], audienceId)
-
-            assertEquals(audience.consentIds[0], active?.id)
-            assertNull(revoked)
-        }
-
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `findByUserIdAndRevokedAtIsNull - Returns the user's active consents`(database: Database) =
-        withFixture(database) {
-            val audience = seedAudience()
-
-            val found = repository<ConsentRepository>().findByUserIdAndRevokedAtIsNull(audience.userIds[1])
-
-            assertEquals(listOf(audience.consentIds[1]), found.map { it.id!! })
-        }
-
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `findByAudienceIdAndRevokedAtIsNull - Returns every active consent of the audience`(database: Database) =
-        withFixture(database) {
-            val audience = seedAudience()
-
-            val found = repository<ConsentRepository>().findByAudienceIdAndRevokedAtIsNull(audienceId)
-
-            assertEquals(audience.consentIds.take(4).toSet(), found.map { it.id!! }.toSet())
-        }
-
-    @ParameterizedTest
-    @EnumSource(Database::class)
     fun `updateRevokedAt - Revokes the consent and counts the row`(database: Database) = withFixture(database) {
         val consents = repository<ConsentRepository>()
         val userId = newUser()

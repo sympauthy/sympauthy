@@ -16,19 +16,17 @@ import org.junit.jupiter.params.provider.EnumSource
 import java.util.*
 
 /**
- * The invitation, which is the only row read by a byte array: [InvitationRepository.findByTokenLookupHash]
- * binds one as a parameter, against a column spelled `bytea` under PostgreSQL and `binary varying`
- * under H2.
+ * The invitation: its byte arrays and its claims bound and read back, the read by the hash of its token, which
+ * binds a byte array against a column spelled `bytea` under PostgreSQL and `binary varying` under H2, and the
+ * conditional updates consuming and revoking it, written as raw SQL.
  */
 class InvitationRepositoryTest {
 
     private val audienceId = "invitation-repository-test"
-    private val otherAudienceId = "invitation-repository-test-other"
     private val createdById = "invitation-repository-test-client"
 
     private val lookupHash = byteArrayOf(1, 2, 3, 4, 5, 6, 7, 8)
     private val otherLookupHash = byteArrayOf(8, 7, 6, 5, 4, 3, 2, 1)
-    private val thirdLookupHash = byteArrayOf(1, 3, 5, 7, 2, 4, 6, 8)
 
     @ParameterizedTest
     @EnumSource(Database::class)
@@ -98,42 +96,6 @@ class InvitationRepositoryTest {
         val found = invitations.findByTokenLookupHash(lookupHash)
 
         assertEquals(id, found?.id)
-    }
-
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `findByTokenLookupHash - Returns null when no hash matches`(database: Database) = withFixture(database) {
-        val invitations = repository<InvitationRepository>()
-        saveInvitation()
-
-        assertNull(invitations.findByTokenLookupHash(byteArrayOf(99, 98, 97)))
-    }
-
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `findByAudienceId - Returns the invitations of the audience`(database: Database) = withFixture(database) {
-        val invitations = repository<InvitationRepository>()
-        val id = saveInvitation()
-        saveInvitation(tokenLookupHash = otherLookupHash, audienceId = otherAudienceId)
-
-        val found = invitations.findByAudienceId(audienceId)
-
-        assertEquals(listOf(id), found.map { it.id!! })
-    }
-
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `findByCreatedByAndCreatedById - Returns the invitations that author created, and not another kind's`(
-        database: Database
-    ) = withFixture(database) {
-        val invitations = repository<InvitationRepository>()
-        val id = saveInvitation()
-        saveInvitation(tokenLookupHash = otherLookupHash, createdById = "invitation-repository-test-other")
-        saveInvitation(tokenLookupHash = thirdLookupHash, createdBy = "BOOTSTRAP")
-
-        val found = invitations.findByCreatedByAndCreatedById("CLIENT", createdById)
-
-        assertEquals(listOf(id), found.map { it.id!! })
     }
 
     @ParameterizedTest

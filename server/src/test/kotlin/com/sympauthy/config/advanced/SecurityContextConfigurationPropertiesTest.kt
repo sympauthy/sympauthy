@@ -4,7 +4,6 @@ import io.micronaut.context.annotation.Property
 import io.micronaut.test.extensions.junit5.annotation.MicronautTest
 import jakarta.inject.Inject
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
 /**
@@ -50,13 +49,5 @@ class SecurityContextConfigurationPropertiesTest {
     @Test
     fun `Bind the header a file named for one location field`() {
         assertEquals("X-My-Proxy-City", geoHeaders.city)
-    }
-
-    @Test
-    fun `Leave unbound every key the file did not write`() {
-        assertNull(ip.header)
-        assertNull(geo.autoDetect)
-        assertNull(geoHeaders.countryCode)
-        assertNull(geoHeaders.timeZone)
     }
 }

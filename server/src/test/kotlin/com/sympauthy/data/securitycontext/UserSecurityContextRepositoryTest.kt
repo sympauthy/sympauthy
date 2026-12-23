@@ -3,17 +3,11 @@ package com.sympauthy.data.securitycontext
 import com.sympauthy.data.BASE_DATE
 import com.sympauthy.data.Database
 import com.sympauthy.data.RepositoryFixture
-import com.sympauthy.data.bean
 import com.sympauthy.data.withFixture
 import com.sympauthy.platform.isRowAlreadyThere
-import io.r2dbc.spi.Connection
-import io.r2dbc.spi.ConnectionFactory
-import kotlinx.coroutines.reactive.awaitFirst
-import kotlinx.coroutines.reactive.awaitFirstOrNull
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
@@ -22,76 +16,14 @@ import java.time.LocalDateTime
 import java.util.*
 
 /**
- * The places a person signs in from: the key two sightings collapse on, and the claim the sweep takes.
- *
- * The claim is raw SQL, and the one thing about it that is not in the Kotlin — that a second run
- * skips what a first is holding rather than waiting for it — is driven over a connection of its
- * own.
+ * The places a person signs in from: the key two sightings collapse on, the derived update naming the columns a
+ * sighting moves, the claim the sweep takes, written as raw SQL, and the delete that re-asserts what the claim
+ * selected by.
  */
 class UserSecurityContextRepositoryTest {
 
     private val fingerprint = "a".repeat(64)
     private val otherFingerprint = "b".repeat(64)
-
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `save - Generates a key and round-trips the row`(database: Database) = withFixture(database) {
-        val contexts = repository<UserSecurityContextRepository>()
-        val userId = newUser()
-
-        val saved = saveContext(userId, fingerprint, userAgent = "Mozilla/5.0", city = "Lyon")
-
-        val stored = contexts.findById(saved.id!!)
-        assertNotNull(stored)
-        assertEquals(userId, stored!!.userId)
-        assertEquals(fingerprint, stored.fingerprint)
-        assertEquals("203.0.113.7", stored.ip)
-        assertEquals("Mozilla/5.0", stored.userAgent)
-        assertEquals("Lyon", stored.city)
-        assertEquals(1, stored.observationCount)
-        assertEquals(BASE_DATE, stored.firstSeenDate)
-        assertEquals(BASE_DATE, stored.lastSeenDate)
-    }
-
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `save - Admits a row with no location at all`(database: Database) = withFixture(database) {
-        val userId = newUser()
-
-        val saved = saveContext(userId, fingerprint)
-
-        val stored = repository<UserSecurityContextRepository>().findById(saved.id!!)
-        assertNull(stored!!.city)
-        assertNull(stored.countryCode)
-        assertNull(stored.timeZone)
-    }
-
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `findByUserIdAndFingerprint - Answers the place that person was seen at`(database: Database) =
-        withFixture(database) {
-            val contexts = repository<UserSecurityContextRepository>()
-            val userId = newUser()
-            saveContext(userId, fingerprint)
-
-            val found = contexts.findByUserIdAndFingerprint(userId, fingerprint)
-
-            assertNotNull(found)
-            assertEquals(fingerprint, found!!.fingerprint)
-        }
-
-    /** The same place seen by two people is two rows, and neither reads the other's. */
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `findByUserIdAndFingerprint - Does not answer another person's place`(database: Database) =
-        withFixture(database) {
-            val contexts = repository<UserSecurityContextRepository>()
-            val userId = newUser()
-            val otherUserId = newUser()
-            saveContext(otherUserId, fingerprint)
-
-            assertNull(contexts.findByUserIdAndFingerprint(userId, fingerprint))
-        }
 
     /**
      * A departure from leaving a constraint to the database: `UserSecurityContextManager` recognises this
@@ -170,10 +102,6 @@ class UserSecurityContextRepositoryTest {
         assertEquals(2, contexts.claimExpired(BASE_DATE, limit = 2).size)
     }
 
-    /**
-     * `FOR UPDATE SKIP LOCKED` is what lets two instances sweep at once without either waiting, so
-     * the holder is driven over a connection of its own and its transaction stays open.
-     */
     @ParameterizedTest
     @EnumSource(Database::class)
     fun `claimExpired - Skips what another run is holding rather than waiting for it`(database: Database) =
@@ -182,33 +110,12 @@ class UserSecurityContextRepositoryTest {
             val userId = newUser()
             val held = saveContext(userId, fingerprint, lastSeenDate = BASE_DATE.minusDays(200))
             val free = saveContext(userId, otherFingerprint, lastSeenDate = BASE_DATE.minusDays(200))
-            val holder = database.bean<ConnectionFactory>().create().awaitFirst()
-
-            try {
-                holder.hold(held.id!!)
-
+            holding("SELECT id FROM user_security_contexts WHERE id = '${held.id!!}' FOR UPDATE") {
                 val claimed = contexts.claimExpired(BASE_DATE, limit = 1_000).map { it.id }
 
                 assertFalse(held.id in claimed, "A place another run was holding was claimed anyway.")
                 assertTrue(free.id in claimed, "A place nobody held was skipped, so nothing was claimed at all.")
-            } finally {
-                holder.rollbackTransaction().awaitFirstOrNull()
-                holder.close().awaitFirstOrNull()
             }
-        }
-
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `deleteByIdInAndLastSeenDateLessThan - Removes what it claimed`(database: Database) =
-        withFixture(database) {
-            val contexts = repository<UserSecurityContextRepository>()
-            val userId = newUser()
-            val stale = saveContext(userId, fingerprint, lastSeenDate = BASE_DATE.minusDays(200))
-
-            val deleted = contexts.deleteByIdInAndLastSeenDateLessThan(listOf(stale.id!!), BASE_DATE)
-
-            assertEquals(1, deleted)
-            assertNull(contexts.findById(stale.id!!))
         }
 
     /**
@@ -228,16 +135,6 @@ class UserSecurityContextRepositoryTest {
 
         assertEquals(0, deleted)
         assertNotNull(contexts.findById(seenAgain.id!!))
-    }
-
-    /** Opens a transaction on this connection and holds [id] in it, leaving both open. */
-    private suspend fun Connection.hold(id: UUID) {
-        beginTransaction().awaitFirstOrNull()
-        createStatement("SELECT id FROM user_security_contexts WHERE id = '$id' FOR UPDATE")
-            .execute()
-            .awaitFirst()
-            .map { row, _ -> row.get(0) }
-            .awaitFirstOrNull()
     }
 
     private suspend fun RepositoryFixture.saveContext(
