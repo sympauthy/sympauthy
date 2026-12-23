@@ -416,10 +416,15 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     private fun setupValidClient(
         client: Client,
         scopes: List<EnabledScope> = emptyList(),
-        redirectUri: URI = URI("https://example.com/callback")
+        redirectUri: URI = URI("https://example.com/callback"),
+        scopeRefusal: BusinessException? = null
     ) {
         coEvery { clientManager.parseRequestedClient(any()) } returns client
-        coEvery { scopeManager.parseRequestedScopes(client, any()) } returns scopes
+        if (scopeRefusal == null) {
+            coEvery { scopeManager.parseRequestedScopes(client, any()) } returns scopes
+        } else {
+            coEvery { scopeManager.parseRequestedScopes(client, any()) } throws scopeRefusal
+        }
         every { clientRedirectUriManager.parseRequestedRedirectUri(client, any()) } returns redirectUri
     }
 
@@ -1360,6 +1365,24 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
+    fun `startAuthorizationWith - Store the refusal of the scope ahead of login_required`() = runTest {
+        val (errorSlot, requestErrorSlot) = startWithPrompt(
+            "none", scopeRefusal = businessExceptionOf(detailsId = "scope.parse_requested.unsupported")
+        )
+
+        assertEquals("scope.parse_requested.unsupported", errorSlot.captured?.detailsId)
+        assertEquals(OAuth2ErrorCode.INVALID_SCOPE, requestErrorSlot.captured)
+    }
+
+    @Test
+    fun `startAuthorizationWith - Store the refusal of max_age ahead of login_required`() = runTest {
+        val (errorSlot, requestErrorSlot) = startWithPrompt("none", maxAge = "-1")
+
+        assertEquals("authorize.max_age.invalid", errorSlot.captured?.detailsId)
+        assertEquals(OAuth2ErrorCode.INVALID_REQUEST, requestErrorSlot.captured)
+    }
+
+    @Test
     fun `startAuthorizationWith - Refuses none beside another value with invalid_request`() = runTest {
         val (errorSlot, requestErrorSlot) = startWithPrompt("none login")
 
@@ -1374,6 +1397,16 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
 
             assertEquals("authorize.max_age.invalid", errorSlot.captured?.detailsId)
         }
+
+    @Test
+    fun `startAuthorizationWith - Store the refusal of the scope ahead of none beside another value`() = runTest {
+        val (errorSlot, requestErrorSlot) = startWithPrompt(
+            "none login", scopeRefusal = businessExceptionOf(detailsId = "scope.parse_requested.unsupported")
+        )
+
+        assertEquals("scope.parse_requested.unsupported", errorSlot.captured?.detailsId)
+        assertEquals(OAuth2ErrorCode.INVALID_SCOPE, requestErrorSlot.captured)
+    }
 
     @Test
     fun `startAuthorizationWith - Serves login and select_account as a request without prompt`() = runTest {
@@ -1533,6 +1566,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
         prompt: String,
         codeChallenge: String? = "challenge",
         maxAge: String? = null,
+        scopeRefusal: BusinessException? = null,
         client: Client = mockk {
             every { authorizationFlow } returns null
             every { supportsGrantType(any()) } returns true
@@ -1543,7 +1577,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
         OAuth2AuthorizeInteractiveFlowTypeManager.StartedAuthorization
     > {
         setupDefaultFlow()
-        setupValidClient(client)
+        setupValidClient(client, scopeRefusal = scopeRefusal)
         val errorSlot = slot<BusinessException?>()
         val requestErrorSlot = slot<OAuth2ErrorCode?>()
         coEvery {

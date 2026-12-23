@@ -161,6 +161,8 @@ dependencies {
     testImplementation(libs.mock.webserver)
     // An authenticator and a browser emulated in memory, which register and sign with real keys.
     testImplementation(libs.webauthn4j.test)
+    // The bytecode of a controller, which a test reads for the calls each route makes.
+    testImplementation(libs.asm)
     testImplementation(kotlin("test"))
     // The PostgreSQL a repository test runs against is a container, so the default `test` task requires
     // Docker. See docs/standards/testing-standard.md.

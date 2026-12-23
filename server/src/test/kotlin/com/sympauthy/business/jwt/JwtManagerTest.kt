@@ -47,6 +47,16 @@ class JwtManagerTest {
     }
 
     @Test
+    fun `decodeAndVerify - Refuse a token that does not parse`() = runTest {
+        // The key is left unstubbed: reaching the assertion is proof the token was refused before it was looked up.
+        val exception = assertThrows<InvalidJwtException> {
+            manager.decodeAndVerify(JwtManager.PUBLIC_KEY, "not-a-jwt")
+        }
+
+        assertEquals("jwt.malformed", exception.detailsId)
+    }
+
+    @Test
     fun `decodeAndVerify - Refuse a token past its expiry`() = runTest {
         val token = createExpiredIdToken()
 

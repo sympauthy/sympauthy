@@ -138,7 +138,9 @@ place that is already there.
 and never decides for itself whether its route applies.** The helper reads the current step once
 before the work, runs the work only where [the route is
 served](../design/interactive-flow.md#which-step-a-route-answers), and hands the step down as a
-parameter to whatever branches on it.
+parameter to whatever branches on it. `StepGateTest` reads the controller of every step, and fails
+on a route resolving no session through the helper, or resolving it without naming its step's own
+route.
 
 **A flow controller and the managers it calls read the current step from the request's answer,
 and never ask the engine for it.** A route outside the gate whose work branches on the step goes

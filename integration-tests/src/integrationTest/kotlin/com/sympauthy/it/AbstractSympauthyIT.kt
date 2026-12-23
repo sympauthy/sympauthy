@@ -252,14 +252,12 @@ abstract class AbstractSympauthyIT {
         database: Database,
         client: Client = Client.publicClient(clientId),
         scopes: List<String> = listOf("openid"),
-        flowId: String? = null,
         build: (DatabaseFixture, InteractiveFlowRegistry) -> SympauthyContainer,
         block: (SympauthyContainer, InteractiveFlowRegistry) -> Unit,
     ) {
         database.createFixture().use { fixture ->
             InteractiveFlowRegistry.forClient(client)
                 .withScopes(*scopes.toTypedArray())
-                .apply { flowId?.let { withFlowId(it) } }
                 .use { registry ->
                 build(fixture, registry).use { sympauthy ->
                     runStarted(sympauthy, registry, block)
@@ -368,24 +366,18 @@ abstract class AbstractSympauthyIT {
 
     /**
      * Redeems the `first-admin` bootstrap invitation through [registry]'s flow, signing [email] up with the
-     * default password, and answers the access token its code is exchanged for: bound to [key] as
-     * [exchangeForBoundToken] binds it when one is given, a bearer token from [exchange] when none is.
+     * default password, and answers the access token its code is exchanged for.
      */
     protected fun signUpFirstAdmin(
         sympauthy: SympauthyContainer,
         registry: InteractiveFlowRegistry,
         email: String,
-        key: ECKey? = null,
     ): String {
         val signedUp = registry.newFlow()
             .withInvitationToken(sympauthy.getBootstrapInvitationToken("first-admin"))
             .withSignUpHandler { credentials(email) }
             .run()
-        return if (key == null) {
-            exchange(sympauthy, registry, signedUp).accessToken
-        } else {
-            exchangeForBoundToken(sympauthy, registry, signedUp, key)
-        }
+        return exchange(sympauthy, registry, signedUp).accessToken
     }
 
     /** The id token of a complete sign-in with [login], as the server signed it. */
@@ -633,21 +625,6 @@ abstract class AbstractSympauthyIT {
                 .header("Content-Type", contentType)
                 .header("Accept", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body))
-                .build(),
-            HttpResponse.BodyHandlers.ofString(),
-        )
-
-    protected fun httpPatch(
-        url: String,
-        body: String,
-        headers: Map<String, String> = emptyMap(),
-    ): HttpResponse<String> =
-        client().send(
-            HttpRequest.newBuilder(URI.create(url))
-                .header("Content-Type", "application/json")
-                .header("Accept", "application/json")
-                .apply { headers.forEach { (name, value) -> header(name, value) } }
-                .method("PATCH", HttpRequest.BodyPublishers.ofString(body))
                 .build(),
             HttpResponse.BodyHandlers.ofString(),
         )
@@ -923,7 +900,7 @@ abstract class AbstractSympauthyIT {
      * The `Authorization: Basic` header authenticating the confidential client [clientId] with [secret],
      * each form-encoded as RFC 6749 §2.3.1 requires.
      */
-    protected fun basicAuth(clientId: String, secret: String): Map<String, String> {
+    private fun basicAuth(clientId: String, secret: String): Map<String, String> {
         val credentials = URLEncoder.encode(clientId, StandardCharsets.UTF_8) + ":" +
             URLEncoder.encode(secret, StandardCharsets.UTF_8)
         return mapOf(

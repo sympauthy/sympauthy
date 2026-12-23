@@ -6,6 +6,7 @@ import com.sympauthy.api.exception.oauth2ExceptionOf
 import com.sympauthy.business.client.Client
 import com.sympauthy.business.client.GrantType
 import com.sympauthy.business.oauth2.OAuth2ErrorCode.INVALID_CLIENT
+import com.sympauthy.business.oauth2.OAuth2ErrorCode.INVALID_DPOP_PROOF
 import com.sympauthy.business.oauth2.OAuth2ErrorCode.INVALID_REQUEST
 import com.sympauthy.business.oauth2.OAuth2ErrorCode.INVALID_TARGET
 import com.sympauthy.business.oauth2.OAuth2ErrorCode.UNSUPPORTED_GRANT_TYPE
@@ -17,7 +18,6 @@ import com.sympauthy.business.token.TokenIssuance
 import com.sympauthy.business.token.TokenRequest
 import com.sympauthy.business.token.TokenRequest.TokenExchange.Companion.ACCESS_TOKEN_TYPE
 import com.sympauthy.business.token.TokenRequestManager
-import com.sympauthy.config.auth.AuthConfig
 import com.sympauthy.config.auth.AuthorizationCodeConfig
 import com.sympauthy.config.auth.ByPasswordConfig
 import com.sympauthy.config.auth.EnabledAuthConfig
@@ -54,7 +54,7 @@ class TokenControllerTest {
     @MockK
     lateinit var dpopManager: DpopManager
 
-    private val uncheckedAuthConfig: AuthConfig = EnabledAuthConfig(
+    private val uncheckedAuthConfig: EnabledAuthConfig = EnabledAuthConfig(
         issuer = "https://issuer.example.com",
         token = TokenConfig(
             accessExpiration = java.time.Duration.ofHours(1),
@@ -206,6 +206,36 @@ class TokenControllerTest {
                 DpopBoundRequest(method = "POST", uri = URI.create("$OAUTH2_SURFACE/token"), accessToken = null)
             )
         }
+    }
+
+    @Test
+    fun `getTokens - Refuse a request carrying no DPoP proof where DPoP is required`() = runTest {
+        val dpopRequiredController = TokenController(
+            clientAuthenticationUtil = clientAuthenticationUtil,
+            tokenRequestManager = tokenRequestManager,
+            tokenResourceMapper = tokenResourceMapper,
+            dpopManager = dpopManager,
+            uncheckedAuthConfig = uncheckedAuthConfig.copy(
+                token = uncheckedAuthConfig.token.copy(dpopRequired = true)
+            )
+        )
+
+        val exception = assertThrows<OAuth2Exception> {
+            dpopRequiredController.getTokens(
+                request = mockRequest(),
+                grantType = "authorization_code",
+                code = "the-code",
+                refreshToken = null,
+                scope = null,
+                clientId = "client",
+                clientSecret = null,
+                codeVerifier = "the-verifier"
+            )
+        }
+
+        assertEquals(INVALID_DPOP_PROOF, exception.errorCode)
+        assertEquals("dpop.missing_header", exception.detailsId)
+        coVerify(exactly = 0) { clientAuthenticationUtil.resolveClientAllowingPublic(any(), any(), any()) }
     }
 
     @Test
