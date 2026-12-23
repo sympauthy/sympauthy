@@ -1365,17 +1365,17 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `startAuthorizationWith - Stores the refusal of the scope ahead of login_required`() = runTest {
+    fun `startAuthorizationWith - Store the refusal of the scope ahead of login_required`() = runTest {
         val (errorSlot, requestErrorSlot) = startWithPrompt(
-            "none", scopeRefusal = businessExceptionOf(detailsId = "scope.unsupported")
+            "none", scopeRefusal = businessExceptionOf(detailsId = "scope.parse_requested.unsupported")
         )
 
-        assertEquals("scope.unsupported", errorSlot.captured?.detailsId)
+        assertEquals("scope.parse_requested.unsupported", errorSlot.captured?.detailsId)
         assertEquals(OAuth2ErrorCode.INVALID_SCOPE, requestErrorSlot.captured)
     }
 
     @Test
-    fun `startAuthorizationWith - Stores the refusal of max_age ahead of login_required`() = runTest {
+    fun `startAuthorizationWith - Store the refusal of max_age ahead of login_required`() = runTest {
         val (errorSlot, requestErrorSlot) = startWithPrompt("none", maxAge = "-1")
 
         assertEquals("authorize.max_age.invalid", errorSlot.captured?.detailsId)
@@ -1399,12 +1399,12 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
         }
 
     @Test
-    fun `startAuthorizationWith - Stores the refusal of the scope ahead of none beside another value`() = runTest {
+    fun `startAuthorizationWith - Store the refusal of the scope ahead of none beside another value`() = runTest {
         val (errorSlot, requestErrorSlot) = startWithPrompt(
-            "none login", scopeRefusal = businessExceptionOf(detailsId = "scope.unsupported")
+            "none login", scopeRefusal = businessExceptionOf(detailsId = "scope.parse_requested.unsupported")
         )
 
-        assertEquals("scope.unsupported", errorSlot.captured?.detailsId)
+        assertEquals("scope.parse_requested.unsupported", errorSlot.captured?.detailsId)
         assertEquals(OAuth2ErrorCode.INVALID_SCOPE, requestErrorSlot.captured)
     }
 
