@@ -65,15 +65,22 @@ class InteractiveFlowCredentialDispatcher(
     private fun pickOrNull(
         session: OnGoingInteractiveFlowSession,
         current: InteractiveFlowCurrentStep?
-    ): InteractiveFlowCredentialApplier? {
-        val step = when {
-            current?.step == InteractiveFlowStep.REAUTHENTICATION -> InteractiveFlowStep.REAUTHENTICATION
-            session.acceptsAnyUser -> session.establishingStepOrNull ?: return null
-            current?.step == InteractiveFlowStep.LINK_PROVIDER && session.userId != null ->
-                InteractiveFlowStep.LINK_PROVIDER
+    ): InteractiveFlowCredentialApplier? =
+        pickStepOrNull(session, current)?.let(handlerRegistry::getCredentialApplierForStep)
 
-            else -> return null
-        }
-        return handlerRegistry.getCredentialApplierForStep(step)
+    /**
+     * The step whose component applies a credential to [session], standing where [current] says, or null where no
+     * step applies anything — the order the class documents.
+     */
+    internal fun pickStepOrNull(
+        session: OnGoingInteractiveFlowSession,
+        current: InteractiveFlowCurrentStep?
+    ): InteractiveFlowStep? = when {
+        current?.step == InteractiveFlowStep.REAUTHENTICATION -> InteractiveFlowStep.REAUTHENTICATION
+        session.acceptsAnyUser -> session.establishingStepOrNull
+        current?.step == InteractiveFlowStep.LINK_PROVIDER && session.userId != null ->
+            InteractiveFlowStep.LINK_PROVIDER
+
+        else -> null
     }
 }

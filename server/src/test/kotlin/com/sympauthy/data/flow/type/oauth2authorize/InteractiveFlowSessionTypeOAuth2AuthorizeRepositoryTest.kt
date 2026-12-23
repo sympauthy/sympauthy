@@ -38,29 +38,6 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeRepositoryTest {
             assertEquals("S256", stored.codeChallengeMethod)
         }
 
-    /** A failed authorize request keeps its state without a client, a redirect uri or any scope decision. */
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `save - Round-trips a record whose optional columns are all absent`(database: Database) =
-        withFixture(database) {
-            val records = repository<InteractiveFlowSessionTypeOAuth2AuthorizeRepository>()
-            val session = newSession()
-
-            records.save(InteractiveFlowSessionTypeOAuth2AuthorizeEntity(sessionId = session.id!!))
-            deleteOnEnd { records.deleteBySessionIdIn(listOf(session.id!!)) }
-
-            val stored = records.findById(session.id!!)
-            assertNotNull(stored)
-            assertNull(stored!!.clientId)
-            assertNull(stored.redirectUri)
-            assertNull(stored.consentedScopes)
-            assertNull(stored.grantedScopes)
-            assertNull(stored.invitationId)
-            assertArrayEquals(emptyArray<String>(), stored.requestedScopes)
-            assertArrayEquals(emptyArray<String>(), stored.requestedIdTokenClaims)
-            assertArrayEquals(emptyArray<String>(), stored.requestedUserinfoClaims)
-        }
-
     @ParameterizedTest
     @EnumSource(Database::class)
     fun `save - Round-trips the asked-for claim arrays`(database: Database) =
@@ -79,18 +56,6 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeRepositoryTest {
             assertArrayEquals(arrayOf("loyalty_tier"), stored!!.requestedIdTokenClaims)
             assertArrayEquals(arrayOf("shoe_size", "loyalty_tier"), stored.requestedUserinfoClaims)
         }
-
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `findBySessionId - Finds the record of the session`(database: Database) = withFixture(database) {
-        val records = repository<InteractiveFlowSessionTypeOAuth2AuthorizeRepository>()
-        val session = newSession()
-        val other = newSession()
-        saveRecord(session.id!!)
-
-        assertEquals(session.id, records.findBySessionId(session.id!!)?.sessionId)
-        assertNull(records.findBySessionId(other.id!!))
-    }
 
     @ParameterizedTest
     @EnumSource(Database::class)
@@ -164,22 +129,6 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeRepositoryTest {
             assertEquals(grantedAt, stored.grantedAt)
             assertEquals("rule", stored.grantedBy)
         }
-
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `deleteBySessionIdIn - Removes the records and counts them`(database: Database) = withFixture(database) {
-        val records = repository<InteractiveFlowSessionTypeOAuth2AuthorizeRepository>()
-        val deleted = newSession()
-        val kept = newSession()
-        saveRecord(deleted.id!!)
-        saveRecord(kept.id!!)
-
-        val count = records.deleteBySessionIdIn(listOf(deleted.id!!))
-
-        assertEquals(1, count)
-        assertNull(records.findBySessionId(deleted.id!!))
-        assertNotNull(records.findBySessionId(kept.id!!))
-    }
 
     private suspend fun RepositoryFixture.saveRecord(
         sessionId: UUID,

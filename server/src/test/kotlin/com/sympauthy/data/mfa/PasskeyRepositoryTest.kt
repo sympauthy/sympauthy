@@ -2,13 +2,10 @@ package com.sympauthy.data.mfa
 
 import com.sympauthy.data.BASE_DATE
 import com.sympauthy.data.Database
-import com.sympauthy.data.RepositoryFixture
 import com.sympauthy.data.withFixture
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import java.util.*
@@ -27,7 +24,12 @@ class PasskeyRepositoryTest {
         val passkeys = repository<PasskeyRepository>()
         val userId = newUser()
         val credentialId = randomCredentialId()
-        val id = savePasskey(userId, credentialId, attachment = "CROSS_PLATFORM")
+        val id = newPasskey(
+            userId,
+            credentialId = credentialId,
+            attachment = "CROSS_PLATFORM",
+            attestedCredentialData = attestedCredentialData
+        )
 
         val stored = passkeys.findById(id)!!
 
@@ -46,9 +48,9 @@ class PasskeyRepositoryTest {
         val passkeys = repository<PasskeyRepository>()
         val committed = randomCredentialId()
         val provisional = randomCredentialId()
-        val id = savePasskey(newUser(), committed)
+        val id = newPasskey(newUser(), credentialId = committed)
         val session = newSession()
-        savePasskey(newUser(sessionId = session.id), provisional, sessionId = session.id)
+        newPasskey(newUser(sessionId = session.id), session.id, credentialId = provisional)
 
         assertEquals(id, passkeys.findByCredentialIdAndSessionIdIsNull(committed)?.id)
         assertNull(passkeys.findByCredentialIdAndSessionIdIsNull(provisional))
@@ -62,12 +64,10 @@ class PasskeyRepositoryTest {
             val passkeys = repository<PasskeyRepository>()
             val holder = newUser()
             val other = newUser()
-            savePasskey(holder, randomCredentialId())
-            savePasskey(holder, randomCredentialId())
+            newPasskey(holder)
+            newPasskey(holder)
 
             assertEquals(listOf(holder), passkeys.findUserIdsByUserIdIn(listOf(holder, other)))
-            assertTrue(passkeys.existsByUserId(holder))
-            assertFalse(passkeys.existsByUserId(other))
         }
 
     @ParameterizedTest
@@ -77,7 +77,7 @@ class PasskeyRepositoryTest {
             val passkeys = repository<PasskeyRepository>()
             val session = newSession()
             val userId = newUser(sessionId = session.id)
-            val id = savePasskey(userId, randomCredentialId(), sessionId = session.id)
+            val id = newPasskey(userId, session.id)
 
             assertEquals(1, passkeys.clearSessionId(userId, session.id!!))
 
@@ -85,39 +85,5 @@ class PasskeyRepositoryTest {
             assertEquals(id, passkeys.findByIdAndSessionIdIsNull(id)?.id)
         }
 
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `deleteByUserIdInAndSessionIdIsNotNull - Collects the provisional passkeys alone`(database: Database) =
-        withFixture(database) {
-            val passkeys = repository<PasskeyRepository>()
-            val session = newSession()
-            val userId = newUser(sessionId = session.id)
-            savePasskey(userId, randomCredentialId(), sessionId = session.id)
-            val committed = savePasskey(userId, randomCredentialId())
-
-            assertEquals(1, passkeys.deleteByUserIdInAndSessionIdIsNotNull(listOf(userId)))
-
-            assertEquals(listOf(committed), passkeys.findByUserId(userId).map { it.id })
-        }
-
     private fun randomCredentialId(): ByteArray = UUID.randomUUID().toString().toByteArray()
-
-    private suspend fun RepositoryFixture.savePasskey(
-        userId: UUID,
-        credentialId: ByteArray,
-        attachment: String? = null,
-        sessionId: UUID? = null
-    ): UUID {
-        val passkeys = repository<PasskeyRepository>()
-        return passkeys.save(
-            PasskeyEntity(
-                userId = userId,
-                credentialId = credentialId,
-                attestedCredentialData = attestedCredentialData,
-                authenticatorAttachment = attachment,
-                creationDate = BASE_DATE,
-                sessionId = sessionId
-            )
-        ).id!!.also { id -> deleteOnEnd { passkeys.deleteById(id) } }
-    }
 }

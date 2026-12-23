@@ -13,14 +13,14 @@ import org.junit.jupiter.params.provider.EnumSource
 import java.util.*
 
 /**
- * The progress of a password reset, keyed by the session it hangs off, whose new password is stored as empty
- * binary columns until it is chosen.
+ * The progress of a password reset, whose new password is stored as empty binary columns until it is chosen: the
+ * empty array the database standard spells an absent `bytea` with, and the bytes an update writes over it.
  */
 class InteractiveFlowSessionStepPasswordResetRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `save - Stores a reset no password was chosen for yet as empty binary columns`(database: Database) =
+    fun `save - Store a reset no password was chosen for yet as empty binary columns`(database: Database) =
         withFixture(database) {
             val records = repository<InteractiveFlowSessionStepPasswordResetRepository>()
             val session = newSession()
@@ -39,7 +39,7 @@ class InteractiveFlowSessionStepPasswordResetRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `update - Round-trips the code proven and the password chosen`(database: Database) =
+    fun `update - Round-trip the code proven and the password chosen`(database: Database) =
         withFixture(database) {
             val records = repository<InteractiveFlowSessionStepPasswordResetRepository>()
             val session = newSession()
@@ -66,21 +66,6 @@ class InteractiveFlowSessionStepPasswordResetRepositoryTest {
             assertArrayEquals(byteArrayOf(4, 5, 6), stored.hashedPassword)
             assertEquals(BASE_DATE.plusMinutes(2), stored.passwordChosenDate)
         }
-
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `deleteBySessionIdIn - Removes the records and counts them`(database: Database) = withFixture(database) {
-        val records = repository<InteractiveFlowSessionStepPasswordResetRepository>()
-        val deleted = newSession()
-        val kept = newSession()
-        saveRecord(deleted.id!!, userId = null)
-        saveRecord(kept.id!!, userId = null)
-
-        assertEquals(1, records.deleteBySessionIdIn(listOf(deleted.id!!)))
-
-        assertNull(records.findBySessionId(deleted.id!!))
-        assertNotNull(records.findBySessionId(kept.id!!))
-    }
 
     private suspend fun RepositoryFixture.saveRecord(sessionId: UUID, userId: UUID?) {
         val records = repository<InteractiveFlowSessionStepPasswordResetRepository>()

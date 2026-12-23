@@ -1,19 +1,18 @@
 package com.sympauthy.client.authorization.webhook
 
-import com.sympauthy.business.receiver.Receiver
 import com.sympauthy.business.receiver.ReceiverAuthorization
-import com.sympauthy.config.advanced.AdvancedConfig
 import com.sympauthy.config.advanced.AuthorizationWebhookAdvancedConfig
+import com.sympauthy.config.advanced.EnabledAdvancedConfig
 import io.micronaut.http.client.HttpClient
 import io.micronaut.serde.ObjectMapper
-import io.micronaut.test.extensions.junit5.annotation.MicronautTest
+import io.mockk.every
 import io.mockk.junit5.MockKExtension
-import jakarta.inject.Inject
-import kotlinx.coroutines.runBlocking
+import io.mockk.mockk
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
-import org.junit.jupiter.api.AfterEach
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import java.net.URI
@@ -23,35 +22,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-@MicronautTest(
-    environments = ["default", "test", "h2"],
-    startApplication = false
-)
 @ExtendWith(MockKExtension::class)
 class AuthorizationWebhookClientTest {
-
-    @Inject
-    lateinit var objectMapper: ObjectMapper
-
-    @Inject
-    lateinit var advancedConfig: AdvancedConfig
-
-    private lateinit var mockWebServer: MockWebServer
-    private lateinit var client: AuthorizationWebhookClient
-
-    @BeforeEach
-    fun setUp() {
-        mockWebServer = MockWebServer()
-        mockWebServer.start()
-
-        val httpClient = HttpClient.create(mockWebServer.url("/").toUrl())
-        client = AuthorizationWebhookClient(httpClient, objectMapper, advancedConfig)
-    }
-
-    @AfterEach
-    fun tearDown() {
-        mockWebServer.shutdown()
-    }
 
     private val request = AuthorizationWebhookRequest(
         userId = "user-1",
@@ -60,31 +32,21 @@ class AuthorizationWebhookClientTest {
         claims = emptyMap()
     )
 
-    private fun mockReceiver(): Receiver {
-        return Receiver(
-            id = "backend",
-            authorization = ReceiverAuthorization(
-                url = URI.create(mockWebServer.url("/webhook").toString()),
-                secret = "test-secret"
-            )
-        )
-    }
-
     @Test
-    fun `callWebhook - returns Success with granted scopes on valid response`() = runBlocking<Unit> {
-        mockWebServer.enqueue(
+    fun `callWebhook - Return the granted scopes of a valid answer`() = withWebhook { server, client, authorization ->
+        server.enqueue(
             MockResponse()
                 .setResponseCode(200)
                 .setHeader("Content-Type", "application/json")
                 .setBody("""{"scopes":{"scope1":"grant"}}""")
         )
 
-        val result = client.callWebhook(mockReceiver().authorization!!, request)
+        val result = client.callWebhook(authorization, request)
 
         assertIs<AuthorizationWebhookResult.Success>(result)
         assertEquals(mapOf("scope1" to "grant"), result.response.scopes)
 
-        val recordedRequest = mockWebServer.takeRequest()
+        val recordedRequest = server.takeRequest()
         assertEquals("POST", recordedRequest.method)
         assertTrue(
             recordedRequest.getHeader(AuthorizationWebhookClient.SIGNATURE_HEADER)!!
@@ -99,77 +61,79 @@ class AuthorizationWebhookClientTest {
     }
 
     @Test
-    fun `callWebhook - returns Failure on timeout`() = runBlocking<Unit> {
-        val shortTimeoutConfig = AuthorizationWebhookAdvancedConfig(timeout = Duration.ofMillis(100))
-        val timeoutAdvancedConfig = io.mockk.mockk<com.sympauthy.config.advanced.EnabledAdvancedConfig>()
-        io.mockk.every { timeoutAdvancedConfig.authorizationWebhook } returns shortTimeoutConfig
-        val httpClient = HttpClient.create(mockWebServer.url("/").toUrl())
-        val timeoutClient = AuthorizationWebhookClient(httpClient, objectMapper, timeoutAdvancedConfig)
+    fun `callWebhook - Return a failure when no answer comes within the timeout`() =
+        withWebhook(timeout = Duration.ofMillis(100)) { server, client, authorization ->
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(200)
+                    .setHeader("Content-Type", "application/json")
+                    .setBody("""{"scopes":{"scope1":"grant"}}""")
+                    .setBodyDelay(5, TimeUnit.SECONDS)
+            )
 
-        mockWebServer.enqueue(
-            MockResponse()
-                .setResponseCode(200)
-                .setHeader("Content-Type", "application/json")
-                .setBody("""{"scopes":{"scope1":"grant"}}""")
-                .setBodyDelay(5, TimeUnit.SECONDS)
-        )
-
-        val result = timeoutClient.callWebhook(mockReceiver().authorization!!, request)
-
-        assertIs<AuthorizationWebhookResult.Failure>(result)
-    }
+            assertIs<AuthorizationWebhookResult.Failure>(client.callWebhook(authorization, request))
+        }
 
     @Test
-    fun `callWebhook - returns Failure on client error response`() = runBlocking<Unit> {
-        mockWebServer.enqueue(
+    fun `callWebhook - Return a failure on a client error`() = withWebhook { server, client, authorization ->
+        server.enqueue(
             MockResponse()
                 .setResponseCode(400)
                 .setHeader("Content-Type", "application/json")
                 .setBody("""{"error":"bad request"}""")
         )
 
-        val result = client.callWebhook(mockReceiver().authorization!!, request)
-
-        assertIs<AuthorizationWebhookResult.Failure>(result)
+        assertIs<AuthorizationWebhookResult.Failure>(client.callWebhook(authorization, request))
     }
 
     @Test
-    fun `callWebhook - returns Failure on invalid response payload`() = runBlocking<Unit> {
-        mockWebServer.enqueue(
+    fun `callWebhook - Return a failure on an invalid payload`() = withWebhook { server, client, authorization ->
+        server.enqueue(
             MockResponse()
                 .setResponseCode(200)
                 .setHeader("Content-Type", "application/json")
                 .setBody("""not valid json""")
         )
 
-        val result = client.callWebhook(mockReceiver().authorization!!, request)
-
-        assertIs<AuthorizationWebhookResult.Failure>(result)
+        assertIs<AuthorizationWebhookResult.Failure>(client.callWebhook(authorization, request))
     }
 
     @Test
-    fun `computeHmacSha256 - produces correct signature for known input`() {
-        val signature = client.computeHmacSha256("secret", "message")
+    fun `computeHmacSha256 - Produce the signature of a known input`() {
+        val client = AuthorizationWebhookClient(mockk(), ObjectMapper.getDefault(), mockk())
 
         assertEquals(
             "8b5f48702995c1598c573db1e21866a9b825d4a794d169d7060a03605796360b",
-            signature
+            client.computeHmacSha256("secret", "message")
         )
     }
 
-    @Test
-    fun `computeHmacSha256 - different secrets produce different signatures`() {
-        val sig1 = client.computeHmacSha256("secret1", "body")
-        val sig2 = client.computeHmacSha256("secret2", "body")
-
-        assert(sig1 != sig2) { "Different secrets should produce different signatures" }
-    }
-
-    @Test
-    fun `computeHmacSha256 - different bodies produce different signatures`() {
-        val sig1 = client.computeHmacSha256("secret", "body1")
-        val sig2 = client.computeHmacSha256("secret", "body2")
-
-        assert(sig1 != sig2) { "Different bodies should produce different signatures" }
+    /**
+     * Runs [block] against a client posting to a webhook [MockWebServer] serves, waiting [timeout] for its answer,
+     * and closes both once [block] ends.
+     *
+     * [block] runs off the test's virtual clock: the timeout under test is the one the client waits on a real
+     * answer with, and on the virtual clock it would lapse the moment the test went idle waiting for one.
+     */
+    private fun withWebhook(
+        timeout: Duration = Duration.ofSeconds(5),
+        block: suspend (MockWebServer, AuthorizationWebhookClient, ReceiverAuthorization) -> Unit
+    ) = runTest {
+        val server = MockWebServer()
+        val httpClient = HttpClient.create(server.url("/").toUrl())
+        try {
+            val advancedConfig = mockk<EnabledAdvancedConfig> {
+                every { authorizationWebhook } returns AuthorizationWebhookAdvancedConfig(timeout = timeout)
+            }
+            val client = AuthorizationWebhookClient(httpClient, ObjectMapper.getDefault(), advancedConfig)
+            val authorization = ReceiverAuthorization(
+                url = URI.create(server.url("/webhook").toString()),
+                secret = "test-secret"
+            )
+            withContext(Dispatchers.IO) { block(server, client, authorization) }
+        } finally {
+            httpClient.close()
+            server.close()
+        }
     }
 }

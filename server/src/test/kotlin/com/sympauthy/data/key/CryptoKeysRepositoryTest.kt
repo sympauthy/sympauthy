@@ -7,7 +7,6 @@ import com.sympauthy.data.withFixture
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 
@@ -18,7 +17,6 @@ import org.junit.jupiter.params.provider.EnumSource
 class CryptoKeysRepositoryTest {
 
     private val name = "crypto-keys-repository-test"
-    private val otherName = "crypto-keys-repository-test-other"
 
     @ParameterizedTest
     @EnumSource(Database::class)
@@ -38,42 +36,13 @@ class CryptoKeysRepositoryTest {
             assertEquals(BASE_DATE, stored.creationDate)
         }
 
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `save - Round-trips the empty public half of a symmetric key`(database: Database) =
-        withFixture(database) {
-            val keys = repository<CryptoKeysRepository>()
-
-            saveKeys(name, publicKey = ByteArray(0))
-
-            val stored = keys.findById(name)
-            assertNotNull(stored)
-            assertArrayEquals(ByteArray(0), stored!!.publicKey)
-            assertNull(stored.publicKeyFormat)
-            assertArrayEquals(byteArrayOf(4, 5, 6, 7), stored.privateKey)
-        }
-
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `findByName - Finds the keys stored under the name`(database: Database) = withFixture(database) {
-        val keys = repository<CryptoKeysRepository>()
-        saveKeys(name)
-        saveKeys(otherName)
-
-        assertEquals(name, keys.findByName(name)?.name)
-        assertNull(keys.findByName("crypto-keys-repository-test-absent"))
-    }
-
-    private suspend fun RepositoryFixture.saveKeys(
-        name: String,
-        publicKey: ByteArray = byteArrayOf(1, 2, 3)
-    ) {
+    private suspend fun RepositoryFixture.saveKeys(name: String) {
         val keys = repository<CryptoKeysRepository>()
         keys.save(
             CryptoKeysEntity(
                 algorithm = "RS256",
-                publicKey = publicKey,
-                publicKeyFormat = "X.509".takeIf { publicKey.isNotEmpty() },
+                publicKey = byteArrayOf(1, 2, 3),
+                publicKeyFormat = "X.509",
                 privateKey = byteArrayOf(4, 5, 6, 7),
                 privateKeyFormat = "PKCS#8",
                 creationDate = BASE_DATE

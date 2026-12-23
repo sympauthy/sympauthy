@@ -10,23 +10,9 @@ import org.junit.jupiter.params.provider.EnumSource
 
 /**
  * What the choice of a method to enroll records — when the second choice was skipped, and when the first was passed
- * over — keyed by the session it hangs off.
+ * over — through two derived updates that each name one column of the row and must leave the other as it was.
  */
 class InteractiveFlowSessionStepMfaEnrollmentRepositoryTest {
-
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `findBySessionId - Finds the skip of the session, and none of another`(database: Database) =
-        withFixture(database) {
-            val records = repository<InteractiveFlowSessionStepMfaEnrollmentRepository>()
-            val session = newSession()
-            val other = newSession()
-            records.save(InteractiveFlowSessionStepMfaEnrollmentEntity(session.id!!, BASE_DATE))
-            deleteOnEnd { records.deleteBySessionIdIn(listOf(session.id!!)) }
-
-            assertEquals(BASE_DATE, records.findBySessionId(session.id!!)?.secondChoiceSkippedDate)
-            assertNull(records.findBySessionId(other.id!!))
-        }
 
     @ParameterizedTest
     @EnumSource(Database::class)

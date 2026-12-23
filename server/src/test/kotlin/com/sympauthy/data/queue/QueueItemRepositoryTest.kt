@@ -3,12 +3,7 @@ package com.sympauthy.data.queue
 import com.sympauthy.data.BASE_DATE
 import com.sympauthy.data.Database
 import com.sympauthy.data.RepositoryFixture
-import com.sympauthy.data.bean
 import com.sympauthy.data.withFixture
-import io.r2dbc.spi.Connection
-import io.r2dbc.spi.ConnectionFactory
-import kotlinx.coroutines.reactive.awaitFirst
-import kotlinx.coroutines.reactive.awaitFirstOrNull
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -151,10 +146,6 @@ class QueueItemRepositoryTest {
             assertFalse(elsewhere in claimed, "An item of another destination was claimed.")
         }
 
-    /**
-     * `FOR UPDATE SKIP LOCKED` is what lets two instances poll at once without either waiting, so the other poll
-     * is driven over a connection of its own and its transaction stays open.
-     */
     @ParameterizedTest
     @EnumSource(Database::class)
     fun `claimDue - Skips what another poll is claiming rather than waiting for it`(database: Database) =
@@ -162,18 +153,12 @@ class QueueItemRepositoryTest {
             val items = repository<QueueItemRepository>()
             val claimedElsewhere = saveItem(nextAttemptDate = longAgo)
             val free = saveItem(nextAttemptDate = longAgo)
-            val otherPoll = database.bean<ConnectionFactory>().create().awaitFirst()
 
-            try {
-                otherPoll.hold(claimedElsewhere)
-
+            holding("SELECT id FROM queue_items WHERE id = '$claimedElsewhere' FOR UPDATE") {
                 val claimed = claimedIds(items, now = longAgo.plusDays(1))
 
                 assertFalse(claimedElsewhere in claimed, "An item another poll was claiming was claimed anyway.")
                 assertTrue(free in claimed, "An item nobody claimed was skipped, so nothing was claimed at all.")
-            } finally {
-                otherPoll.rollbackTransaction().awaitFirstOrNull()
-                otherPoll.close().awaitFirstOrNull()
             }
         }
 
@@ -308,16 +293,6 @@ class QueueItemRepositoryTest {
 
     private suspend fun claimedIds(items: QueueItemRepository, now: LocalDateTime): List<UUID?> =
         items.claimDue(destination, now, limit = 1_000).map { it.id }
-
-    /** Opens a transaction on this connection and holds [id] in it, leaving both open. */
-    private suspend fun Connection.hold(id: UUID) {
-        beginTransaction().awaitFirstOrNull()
-        createStatement("SELECT id FROM queue_items WHERE id = '$id' FOR UPDATE")
-            .execute()
-            .awaitFirst()
-            .map { row, _ -> row.get(0) }
-            .awaitFirstOrNull()
-    }
 
     @Suppress("LongParameterList")
     private suspend fun RepositoryFixture.saveItem(

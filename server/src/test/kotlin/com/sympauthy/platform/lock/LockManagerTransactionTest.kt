@@ -70,7 +70,9 @@ class LockManagerTransactionTest {
     @Test
     fun `withLock - Takes a lock in each of two transactions of its own`() =
         withFixture(Database.H2) {
-            database.bean<SequentialLocks>().inATransactionEach(first, second)
+            val held = database.bean<SequentialLocks>().inATransactionEach(first, second)
+
+            assertEquals(listOf(listOf(first.stripe), listOf(second.stripe)), held)
         }
 
     @Test
@@ -84,7 +86,9 @@ class LockManagerTransactionTest {
     @Test
     fun `withLock - Takes a lock after one that named no key at all`() =
         withFixture(Database.H2) {
-            database.bean<SequentialLocks>().nothingThenASet(first)
+            val held = database.bean<SequentialLocks>().nothingThenASet(first)
+
+            assertEquals(listOf(first.stripe), held)
         }
 }
 
@@ -107,10 +111,11 @@ open class SequentialLocks(
         lockManager.withLock(listOf(second)) { }
     }
 
-    suspend fun inATransactionEach(first: LockKey, second: LockKey) {
-        lockManager.withLock(listOf(first)) { }
-        lockManager.withLock(listOf(second)) { }
-    }
+    /** Answers what each transaction holds once its call has taken its lock. */
+    suspend fun inATransactionEach(first: LockKey, second: LockKey): List<List<Int>> = listOf(
+        lockManager.withLock(listOf(first)) { heldStripes.held() },
+        lockManager.withLock(listOf(second)) { heldStripes.held() }
+    )
 
     /** Answers what the transaction holds once both calls have returned. */
     @Transactional
@@ -119,9 +124,10 @@ open class SequentialLocks(
         return lockManager.withLock(listOf(second)) { heldStripes.held() }
     }
 
+    /** Answers what the transaction holds once the second call has taken its lock. */
     @Transactional
-    open suspend fun nothingThenASet(key: LockKey) {
+    open suspend fun nothingThenASet(key: LockKey): List<Int> {
         lockManager.withLock(emptyList()) { }
-        lockManager.withLock(listOf(key)) { }
+        return lockManager.withLock(listOf(key)) { heldStripes.held() }
     }
 }

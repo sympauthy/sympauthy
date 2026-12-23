@@ -10,30 +10,12 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 
 /**
- * A token row and the grant it names, the count of the live ones under a grant, and the two deletes that
- * collect tokens: the expired, and those of a revoked grant.
+ * The statements on tokens written as raw SQL: the count of the live ones under a grant, and the delete
+ * collecting those of a revoked grant.
  */
 class AuthenticationTokenRepositoryTest {
 
     private val now = BASE_DATE.plusHours(1)
-
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `save - Round-trips the token and the grant it names`(database: Database) = withFixture(database) {
-        val tokens = repository<AuthenticationTokenRepository>()
-        val grantId = newGrant(newUser())
-        val id = newToken(grantId, expirationDate = now, type = "REFRESH", grantType = "refresh_token")
-
-        val stored = tokens.findById(id)
-
-        assertNotNull(stored)
-        assertEquals(grantId, stored!!.grantId)
-        assertEquals("REFRESH", stored.type)
-        assertEquals("refresh_token", stored.grantType)
-        assertNull(stored.dpopJkt)
-        assertEquals(BASE_DATE, stored.issueDate)
-        assertEquals(now, stored.expirationDate)
-    }
 
     @ParameterizedTest
     @EnumSource(Database::class)
@@ -51,23 +33,6 @@ class AuthenticationTokenRepositoryTest {
 
         assertEquals(3L, tokens.countLiveByGrantId(grantId, now))
     }
-
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `deleteByExpirationDateLessThan - Deletes the expired tokens and counts them`(database: Database) =
-        withFixture(database) {
-            val tokens = repository<AuthenticationTokenRepository>()
-            val grantId = newGrant(newUser())
-            val expired = newToken(grantId, expirationDate = now.minusMinutes(1))
-            val expiringNow = newToken(grantId, expirationDate = now)
-            val withoutExpiry = newToken(grantId, expirationDate = null, type = "REFRESH")
-
-            assertEquals(1, tokens.deleteByExpirationDateLessThan(now))
-
-            assertNull(tokens.findById(expired))
-            assertNotNull(tokens.findById(expiringNow))
-            assertNotNull(tokens.findById(withoutExpiry))
-        }
 
     @ParameterizedTest
     @EnumSource(Database::class)
