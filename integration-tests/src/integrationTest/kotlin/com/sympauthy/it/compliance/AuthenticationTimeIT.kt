@@ -115,8 +115,7 @@ class AuthenticationTimeIT : AbstractSympauthyIT() {
 
     /**
      * The claims [token] carries, read without verifying its signature: what these scenarios assert is
-     * which claims an access token states, and that it is genuinely signed is
-     * [another scenario's][UserInfoRejectsInvalidBearerIT] subject.
+     * which claims an access token states, not that it is genuinely signed.
      */
     private fun claimsOf(token: String) = SignedJWT.parse(token).jwtClaimsSet
 

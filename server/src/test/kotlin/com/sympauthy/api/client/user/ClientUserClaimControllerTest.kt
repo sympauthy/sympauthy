@@ -191,6 +191,27 @@ class ClientUserClaimControllerTest {
     }
 
     @Test
+    fun `updateUserClaims - Refuse a claim of another audience`() = runTest {
+        val otherAudienceClaim = mockk<EnabledClaim> {
+            every { belongsToAudience(AUDIENCE) } returns false
+        }
+        stubResolvedUser()
+        every { claimManager.listIdentifierClaims() } returns emptyList()
+        every { claimManager.findByIdOrNull(REGION_CLAIM) } returns otherAudienceClaim
+        every { consent.scopes } returns listOf(CONSENTED_SCOPE)
+        // The doors are left unstubbed: reaching the assertion is proof the claim was refused for its audience,
+        // whatever the ACL would have opened to the client.
+        every { claimAclManager.getTokenDoors(context, any()) } returns mockk()
+
+        val exception = assertThrows<BusinessException> {
+            controller.updateUserClaims(authentication(bearerToken()), userId, mapOf(REGION_CLAIM to REGION))
+        }
+
+        assertEquals("client.invalid_claim", exception.detailsId)
+        assertEquals(REGION_CLAIM, exception.values["claim"])
+    }
+
+    @Test
     fun `updateUserClaims - Write a claim that is not an identifier`() = runTest {
         val regionClaim = mockk<EnabledClaim> {
             every { belongsToAudience(AUDIENCE) } returns true

@@ -284,6 +284,7 @@ class AuthorizeControllerTest {
 
             val result = authorizeValidCodeRequest()
 
+            assertEquals(HttpStatus.SEE_OTHER, result.status)
             assertEquals(errorUri, result.header("Location")?.let { URI(it) })
         }
 
@@ -314,6 +315,7 @@ class AuthorizeControllerTest {
 
         val result = authorizeValidCodeRequest()
 
+        assertEquals(HttpStatus.SEE_OTHER, result.status)
         assertEquals(signUpUri, result.header("Location")?.let { URI(it) })
     }
 

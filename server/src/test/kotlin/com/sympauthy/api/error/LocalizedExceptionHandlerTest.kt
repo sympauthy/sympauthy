@@ -391,6 +391,43 @@ class LocalizedExceptionHandlerTest {
     }
 
     @Test
+    fun `handle - Answer a refused method on the introspection endpoint with the Allow header and the RFC 6749 body`() {
+        stubStatus(HttpStatus.METHOD_NOT_ALLOWED)
+        val oAuth2Exception = slot<OAuth2Exception>()
+        val oAuth2Resource = OAuth2ErrorResource(errorCode = "invalid_request")
+        every { oAuth2ErrorResourceMapper.toResource(capture(oAuth2Exception), any()) } returns oAuth2Resource
+
+        val response = handler.handle(
+            request(OAUTH2_INTROSPECTION_ENDPOINT),
+            UnsupportedMethodException("GET", listOf("POST"))
+        )
+
+        assertEquals(HttpStatus.METHOD_NOT_ALLOWED, response.status)
+        assertEquals("POST", response.header(HttpHeaders.ALLOW))
+        assertSame(oAuth2Resource, response.body())
+        assertEquals(INVALID_REQUEST, oAuth2Exception.captured.errorCode)
+    }
+
+    @Test
+    fun `handle - Answer a refused content type on the introspection endpoint in the RFC 6749 body`() {
+        stubStatus(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+        val oAuth2Exception = slot<OAuth2Exception>()
+        val oAuth2Resource = OAuth2ErrorResource(errorCode = "invalid_request")
+        every { oAuth2ErrorResourceMapper.toResource(capture(oAuth2Exception), any()) } returns oAuth2Resource
+
+        val response = handler.handle(
+            request(OAUTH2_INTROSPECTION_ENDPOINT),
+            recoverableHttpExceptionOf(
+                HttpStatus.UNSUPPORTED_MEDIA_TYPE, "content_type.unsupported", "description.content_type.unsupported"
+            )
+        )
+
+        assertEquals(HttpStatus.UNSUPPORTED_MEDIA_TYPE, response.status)
+        assertSame(oAuth2Resource, response.body())
+        assertEquals(INVALID_REQUEST, oAuth2Exception.captured.errorCode)
+    }
+
+    @Test
     fun `handle - Answer a server failure on the introspection endpoint with server_error in the RFC 6749 body`() {
         stubStatus(HttpStatus.INTERNAL_SERVER_ERROR)
         val oAuth2Exception = slot<OAuth2Exception>()
