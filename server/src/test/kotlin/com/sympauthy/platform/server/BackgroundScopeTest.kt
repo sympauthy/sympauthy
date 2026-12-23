@@ -2,6 +2,8 @@ package com.sympauthy.platform.server
 
 import io.micronaut.context.BeanContext
 import io.micronaut.context.event.ShutdownEvent
+import io.micronaut.core.async.propagation.KotlinCoroutinePropagation
+import io.micronaut.core.propagation.PropagatedContextElement
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
@@ -10,6 +12,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -17,6 +20,13 @@ import org.junit.jupiter.api.Test
 class BackgroundScopeTest {
 
     private val shutdown = ShutdownEvent(mockk<BeanContext>())
+
+    @Test
+    fun `Every coroutine launched carries an empty propagated context`() {
+        val carried = KotlinCoroutinePropagation.findPropagatedContext(BackgroundScope().coroutineContext)
+
+        assertEquals(emptyList<PropagatedContextElement>(), carried?.allElements)
+    }
 
     @Test
     fun `onApplicationEvent - Cancels what is running and waits for it to unwind`() {
