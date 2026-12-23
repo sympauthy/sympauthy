@@ -82,7 +82,7 @@ class BrandManagerTest {
     }
 
     @Test
-    fun `getImage - Answers SympAuthy's marks where nothing is configured`() {
+    fun `getImage - Answer SympAuthy's marks where nothing is configured`() {
         val manager = manager().apply { init() }
 
         BrandImageName.entries.forEach { name ->
@@ -94,35 +94,35 @@ class BrandManagerTest {
     }
 
     @Test
-    fun `getImage - Answers the file a deployment configured`() {
+    fun `getImage - Answer the file a deployment configured`() {
         val manager = manager(config(logo = svg)).apply { init() }
 
         assertArrayEquals(svg, manager.getImage(LOGO).content)
     }
 
     @Test
-    fun `getImage - Answers the logo on dark grounds where no dark logo is configured`() {
+    fun `getImage - Answer the logo on dark grounds where no dark logo is configured`() {
         val manager = manager(config(logo = svg)).apply { init() }
 
         assertArrayEquals(svg, manager.getImage(LOGO_DARK).content)
     }
 
     @Test
-    fun `getImage - Answers the dark logo a deployment configured over its logo`() {
+    fun `getImage - Answer the dark logo a deployment configured over its logo`() {
         val manager = manager(config(logo = svg, logoDark = otherSvg)).apply { init() }
 
         assertArrayEquals(otherSvg, manager.getImage(LOGO_DARK).content)
     }
 
     @Test
-    fun `getImage - Answers SympAuthy's logo on light grounds where only a dark logo is configured`() {
+    fun `getImage - Answer SympAuthy's logo on light grounds where only a dark logo is configured`() {
         val manager = manager(config(logoDark = otherSvg)).apply { init() }
 
         assertArrayEquals(default(LOGO), manager.getImage(LOGO).content)
     }
 
     @Test
-    fun `getImage - Answers SympAuthy's marks under a configuration that failed`() {
+    fun `getImage - Answer SympAuthy's marks under a configuration that failed`() {
         val manager = manager(DisabledUIConfig(emptyList())).apply { init() }
 
         assertArrayEquals(default(ICON), manager.getImage(ICON).content)
@@ -131,12 +131,12 @@ class BrandManagerTest {
     }
 
     @Test
-    fun `getImage - Gives two instances holding the same bytes the same tag`() {
+    fun `getImage - Give two instances holding the same bytes the same tag`() {
         assertEquals(manager().getImage(LOGO).etag, manager().getImage(LOGO).etag)
     }
 
     @Test
-    fun `stylesheet - Writes the configured colours`() {
+    fun `stylesheet - Write the configured colours`() {
         val theme = ThemeConfig(DarkMode.OFF, mapOf("primary" to "#0f766e"), emptyMap())
         val css = manager(config(theme = theme)).stylesheet.content.decodeToString()
 
@@ -144,7 +144,7 @@ class BrandManagerTest {
     }
 
     @Test
-    fun `getMailImage - Answers SympAuthy's PNG logos where nothing is configured`() {
+    fun `getMailImage - Answer SympAuthy's PNG logos where nothing is configured`() {
         val manager = manager().apply { init() }
 
         listOf(LOGO, LOGO_DARK).forEach { name ->
@@ -154,7 +154,7 @@ class BrandManagerTest {
     }
 
     @Test
-    fun `getMailImage - Answers the PNG a deployment configured, on dark grounds too without a dark logo`() {
+    fun `getMailImage - Answer the PNG a deployment configured, on dark grounds too without a dark logo`() {
         val png = pngOf(200, 100)
         val manager = manager(config(logo = png)).apply { init() }
 
@@ -163,7 +163,7 @@ class BrandManagerTest {
     }
 
     @Test
-    fun `getMailImage - Answers nothing for an SVG a deployment configured, rather than SympAuthy's logo`() {
+    fun `getMailImage - Answer nothing for an SVG a deployment configured, rather than SympAuthy's logo`() {
         val manager = manager(config(logo = svg)).apply { init() }
 
         assertNull(manager.getMailImage(LOGO))
@@ -171,7 +171,7 @@ class BrandManagerTest {
     }
 
     @Test
-    fun `getMailImage - Answers nothing for an image still being fetched`() {
+    fun `getMailImage - Answer nothing for an image still being fetched`() {
         val config = EnabledUIConfig(
             displayName = null,
             icon = null,
@@ -184,7 +184,7 @@ class BrandManagerTest {
     }
 
     @Test
-    fun `fetchUntilResolved - Answers what the host answered`() = runTest {
+    fun `fetchUntilResolved - Answer what the host answered`() = runTest {
         coEvery { client.fetchImage(uri) } returns svg
         val manager = manager()
 
@@ -195,7 +195,7 @@ class BrandManagerTest {
     }
 
     @Test
-    fun `fetchUntilResolved - Degrades on an outage and retries every quiet period until it answers`() = runTest {
+    fun `fetchUntilResolved - Degrade on an outage and retry every quiet period until it answers`() = runTest {
         coEvery { client.fetchImage(uri) } throws ConnectException("Refused") andThen svg
         val manager = manager()
         val fallback = manager.getImage(LOGO).content
@@ -215,7 +215,7 @@ class BrandManagerTest {
 
     @ParameterizedTest
     @EnumSource(names = ["REQUEST_TIMEOUT", "TOO_MANY_REQUESTS"])
-    fun `fetchUntilResolved - Holds a status asking to be asked later as an outage`(status: HttpStatus) = runTest {
+    fun `fetchUntilResolved - Hold a status asking to be asked later as an outage`(status: HttpStatus) = runTest {
         coEvery { client.fetchImage(uri) } throws
             HttpClientResponseException("Later", HttpResponse.status<Any>(status)) andThen svg
         val manager = manager()
@@ -236,7 +236,7 @@ class BrandManagerTest {
     }
 
     @Test
-    fun `fetchUntilResolved - Stops at a 4xx and answers as if it were not configured`() = runTest {
+    fun `fetchUntilResolved - Stop at a 4xx and answer as if it were not configured`() = runTest {
         coEvery { client.fetchImage(uri) } throws HttpClientResponseException("Not Found", HttpResponse.notFound<Any>())
         val manager = manager()
 
@@ -248,7 +248,7 @@ class BrandManagerTest {
     }
 
     @Test
-    fun `fetchUntilResolved - Stops at an answer that is no image`() = runTest {
+    fun `fetchUntilResolved - Stop at an answer that is no image`() = runTest {
         coEvery { client.fetchImage(uri) } returns "<html></html>".toByteArray()
         val manager = manager()
 
@@ -260,7 +260,7 @@ class BrandManagerTest {
     }
 
     @Test
-    fun `fetchUntilResolved - Stops at an answer the client would not hold`() = runTest {
+    fun `fetchUntilResolved - Stop at an answer the client would not hold`() = runTest {
         coEvery { client.fetchImage(uri) } returns null
         val manager = manager()
 

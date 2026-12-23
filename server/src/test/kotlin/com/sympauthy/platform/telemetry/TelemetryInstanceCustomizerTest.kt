@@ -15,7 +15,7 @@ class TelemetryInstanceCustomizerTest {
     private val instanceId = UUID.randomUUID()
 
     @Test
-    fun `identify - Names the process an instance of its own`() {
+    fun `identify - Name the process an instance of its own`() {
         val resource = Resource.create(Attributes.of(SERVICE_NAME, "sympauthy"))
 
         val identified = customizer.identify(resource, instanceId)
@@ -25,7 +25,7 @@ class TelemetryInstanceCustomizerTest {
     }
 
     @Test
-    fun `identify - Keeps the instance the deployment named`() {
+    fun `identify - Keep the instance the deployment named`() {
         val resource = Resource.create(Attributes.of(SERVICE_INSTANCE_ID, "pod-1"))
 
         val identified = customizer.identify(resource, instanceId)

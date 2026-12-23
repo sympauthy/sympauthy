@@ -25,19 +25,19 @@ class QueuedAuditEventMapperTest {
     )
 
     @Test
-    fun `toQueuedAuditEvent - Reads back the event its payload was written from`() {
+    fun `toQueuedAuditEvent - Read back the event its payload was written from`() {
         assertEquals(queued, mapper.toQueuedAuditEvent(mapper.toPayload(queued)))
     }
 
     @Test
-    fun `toQueuedAuditEvent - Reads back an event written outside a request with no trace`() {
+    fun `toQueuedAuditEvent - Read back an event written outside a request with no trace`() {
         val untraced = queued.copy(trace = null)
 
         assertEquals(untraced, mapper.toQueuedAuditEvent(mapper.toPayload(untraced)))
     }
 
     @Test
-    fun `toQueuedAuditEvent - Refuses a payload that does not read as a queued event`() {
+    fun `toQueuedAuditEvent - Refuse a payload that does not read as a queued event`() {
         val exception = assertThrows<BusinessException> { mapper.toQueuedAuditEvent("not json") }
 
         assertEquals("mapper.queued_audit_event.invalid_property", exception.detailsId)

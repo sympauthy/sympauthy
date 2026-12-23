@@ -93,7 +93,7 @@ class SecurityContextKeyTest {
     }
 
     @Test
-    fun `securityContextKey - Canonicalises every shape an IPv6 literal is written in`() {
+    fun `securityContextKey - Canonicalise every shape an IPv6 literal is written in`() {
         val shapes = mapOf(
             "::" to "0:0:0:0:0:0:0:0",
             "::1" to "0:0:0:0:0:0:0:1",
@@ -172,12 +172,12 @@ class SecurityContextKeyTest {
     }
 
     @Test
-    fun `securityContextKey - Keeps no user agent where the caller sent none`() {
+    fun `securityContextKey - Keep no user agent where the caller sent none`() {
         assertNull(observedRequestOf(userAgent = null).securityContextKey().userAgent)
     }
 
     @Test
-    fun `securityContextKey - Is a hex digest of a fixed width`() {
+    fun `securityContextKey - Be a hex digest of a fixed width`() {
         val fingerprint = observedRequestOf().securityContextKey().fingerprint
 
         assertEquals(64, fingerprint.length)

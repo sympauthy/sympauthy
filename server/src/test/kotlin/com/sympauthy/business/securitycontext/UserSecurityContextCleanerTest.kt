@@ -36,7 +36,7 @@ class UserSecurityContextCleanerTest {
     private val contextRepository = mockk<UserSecurityContextRepository>(relaxed = true)
 
     @Test
-    fun `clean - Deletes what was last seen before the retention`() = runTest {
+    fun `clean - Delete what was last seen before the retention`() = runTest {
         val cleaner = cleanerOf(Duration.ofDays(180))
         val batch = rows(1)
         coEvery { contextRepository.claimExpired(any(), any()) } returnsMany listOf(batch, emptyList())
@@ -46,7 +46,7 @@ class UserSecurityContextCleanerTest {
     }
 
     @Test
-    fun `clean - Takes the cutoff from the retention and the clock`() = runTest {
+    fun `clean - Take the cutoff from the retention and the clock`() = runTest {
         val cleaner = cleanerOf(Duration.ofDays(30))
         val cutoff = slot<LocalDateTime>()
         coEvery { contextRepository.claimExpired(capture(cutoff), any()) } returns emptyList()
@@ -65,7 +65,7 @@ class UserSecurityContextCleanerTest {
      * history on a number no operator chose.
      */
     @Test
-    fun `clean - Touches nothing where the configuration did not parse`() = runTest {
+    fun `clean - Touch nothing where the configuration did not parse`() = runTest {
         val cleaner = UserSecurityContextCleaner(contextRepository, DisabledAdvancedConfig(emptyList()), jobMetrics)
 
         assertEquals(0, cleaner.clean())
@@ -74,7 +74,7 @@ class UserSecurityContextCleanerTest {
     }
 
     @Test
-    fun `clean - Comes back for another batch while a run took everything it asked for`() = runTest {
+    fun `clean - Come back for another batch while a run took everything it asked for`() = runTest {
         val cleaner = cleanerOf(Duration.ofDays(180))
         val full = slot<Int>()
         coEvery { contextRepository.claimExpired(any(), capture(full)) } returnsMany
@@ -88,7 +88,7 @@ class UserSecurityContextCleanerTest {
     }
 
     @Test
-    fun `clean - Stops where a batch came back short of what it asked for`() = runTest {
+    fun `clean - Stop where a batch came back short of what it asked for`() = runTest {
         val cleaner = cleanerOf(Duration.ofDays(180))
         coEvery { contextRepository.claimExpired(any(), any()) } returns rows(3)
         coEvery { contextRepository.deleteByIdInAndLastSeenDateLessThan(any(), any()) } returns 3
@@ -103,7 +103,7 @@ class UserSecurityContextCleanerTest {
      * remove fewer rows than it took — which is not the end of the table and not a reason to stop.
      */
     @Test
-    fun `clean - Counts what it removed rather than what it claimed`() = runTest {
+    fun `clean - Count what it removed rather than what it claimed`() = runTest {
         val cleaner = cleanerOf(Duration.ofDays(180))
         coEvery { contextRepository.claimExpired(any(), any()) } returns rows(5)
         coEvery { contextRepository.deleteByIdInAndLastSeenDateLessThan(any(), any()) } returns 4

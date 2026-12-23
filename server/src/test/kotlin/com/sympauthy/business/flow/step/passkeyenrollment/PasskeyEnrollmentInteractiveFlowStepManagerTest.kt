@@ -45,7 +45,7 @@ class PasskeyEnrollmentInteractiveFlowStepManagerTest {
     private val registration = mockk<PasskeyRegistration>()
 
     @Test
-    fun `register - Passes the second factor on the passkey step, after the selection`() = runTest {
+    fun `register - Pass the second factor on the passkey step, after the selection`() = runTest {
         val passed = mockk<OnGoingInteractiveFlowSession>()
         every { passkeyManager.checkEnabled() } returns Unit
         coEvery { passkeyManager.register(session, user, registration) } returns mockk()
@@ -59,7 +59,7 @@ class PasskeyEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `register - Refuses a registration that does not verify, leaving the session as it was`() = runTest {
+    fun `register - Refuse a registration that does not verify, leaving the session as it was`() = runTest {
         every { passkeyManager.checkEnabled() } returns Unit
         coEvery { passkeyManager.register(session, user, registration) } returns null
 

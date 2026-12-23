@@ -81,7 +81,7 @@ class InteractiveFlowSessionCleanerTest {
     private val expiredSessionId = UUID.randomUUID()
 
     @Test
-    fun `clean - Removes everything referencing a session before the session`() = runTest {
+    fun `clean - Remove everything referencing a session before the session`() = runTest {
         expiredSessions(expiredSessionId)
 
         val result = cleaner.clean()
@@ -98,7 +98,7 @@ class InteractiveFlowSessionCleanerTest {
     }
 
     @Test
-    fun `clean - Removes nothing when nothing expired`() = runTest {
+    fun `clean - Remove nothing when nothing expired`() = runTest {
         expiredSessions()
 
         val result = cleaner.clean()
@@ -108,7 +108,7 @@ class InteractiveFlowSessionCleanerTest {
     }
 
     @Test
-    fun `clean - Counts a session that expired unfinished under its type and the step it stalled on`() = runTest {
+    fun `clean - Count a session that expired unfinished under its type and the step it stalled on`() = runTest {
         expiredSessions(expiredSessionId) {
             InteractiveFlowSessionEntity(
                 steps = arrayOf("CONFIRM", "REAUTHENTICATION", "MFA_ENROLLMENT"),
@@ -126,7 +126,7 @@ class InteractiveFlowSessionCleanerTest {
     }
 
     @Test
-    fun `clean - Does not count a session that ended before it expired`() = runTest {
+    fun `clean - Do not count a session that ended before it expired`() = runTest {
         expiredSessions(expiredSessionId) {
             InteractiveFlowSessionEntity(
                 steps = arrayOf("SIGN_IN"),

@@ -12,7 +12,7 @@ class CryptoKeysMapperTest {
     private val mapper = CryptoKeysMapper()
 
     @Test
-    fun `toCryptoKeys - maps all fields`() {
+    fun `toCryptoKeys - map all fields`() {
         val entity = entity(publicKey = byteArrayOf(1, 2, 3))
 
         val keys = mapper.toCryptoKeys(entity)
@@ -26,7 +26,7 @@ class CryptoKeysMapperTest {
     }
 
     @Test
-    fun `toCryptoKeys - reads the empty public half as absent`() {
+    fun `toCryptoKeys - read the empty public half as absent`() {
         val entity = entity(publicKey = ByteArray(0), publicKeyFormat = null)
 
         val keys = mapper.toCryptoKeys(entity)
@@ -37,7 +37,7 @@ class CryptoKeysMapperTest {
     }
 
     @Test
-    fun `toEntity - maps all fields`() {
+    fun `toEntity - map all fields`() {
         val keys = keys(publicKey = byteArrayOf(1, 2, 3))
 
         val entity = mapper.toEntity(keys, creationDate)
@@ -52,7 +52,7 @@ class CryptoKeysMapperTest {
     }
 
     @Test
-    fun `toEntity - stores an absent public half as the empty array`() {
+    fun `toEntity - store an absent public half as the empty array`() {
         val keys = keys(publicKey = null, publicKeyFormat = null)
 
         val entity = mapper.toEntity(keys, creationDate)

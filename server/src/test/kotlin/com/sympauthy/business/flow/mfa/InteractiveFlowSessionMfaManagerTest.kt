@@ -46,7 +46,7 @@ class InteractiveFlowSessionMfaManagerTest {
     lateinit var manager: InteractiveFlowSessionMfaManager
 
     @Test
-    fun `getFollowUpSteps - Returns the MFA step the account calls for when none is present`() = runTest {
+    fun `getFollowUpSteps - Return the MFA step the account calls for when none is present`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { mfaPassed } returns false
             every { steps } returns listOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.CLAIMS)
@@ -90,7 +90,7 @@ class InteractiveFlowSessionMfaManagerTest {
     }
 
     @Test
-    fun `getChallengeFollowUpSteps - Returns MFA_CHALLENGE when MFA is enabled and the account is enrolled`() =
+    fun `getChallengeFollowUpSteps - Return MFA_CHALLENGE when MFA is enabled and the account is enrolled`() =
         runTest {
             val session = mockk<OnGoingInteractiveFlowSession> {
                 every { mfaPassed } returns false
@@ -197,7 +197,7 @@ class InteractiveFlowSessionMfaManagerTest {
     }
 
     @Test
-    fun `getRequiredMfaStepOrNull - Returns null when MFA is disabled`() = runTest {
+    fun `getRequiredMfaStepOrNull - Return null when MFA is disabled`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
         every { uncheckedMfaConfig.enabled } returns false
 
@@ -205,7 +205,7 @@ class InteractiveFlowSessionMfaManagerTest {
     }
 
     @Test
-    fun `getRequiredMfaStepOrNull - Returns null for a session holding no account`() = runTest {
+    fun `getRequiredMfaStepOrNull - Return null for a session holding no account`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { userId } returns null
         }
@@ -215,7 +215,7 @@ class InteractiveFlowSessionMfaManagerTest {
     }
 
     @Test
-    fun `getRequiredMfaStepOrNull - Returns MFA_CHALLENGE when the user is enrolled`() = runTest {
+    fun `getRequiredMfaStepOrNull - Return MFA_CHALLENGE when the user is enrolled`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { userId } returns UUID.randomUUID()
         }
@@ -228,7 +228,7 @@ class InteractiveFlowSessionMfaManagerTest {
     }
 
     @Test
-    fun `getRequiredMfaStepOrNull - Returns MFA_ENROLLMENT on sign-up when not enrolled`() = runTest {
+    fun `getRequiredMfaStepOrNull - Return MFA_ENROLLMENT on sign-up when not enrolled`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { userId } returns UUID.randomUUID()
             every { signedUp } returns true
@@ -242,7 +242,7 @@ class InteractiveFlowSessionMfaManagerTest {
     }
 
     @Test
-    fun `getRequiredMfaStepOrNull - Returns MFA_ENROLLMENT on sign-in when required and not enrolled`() = runTest {
+    fun `getRequiredMfaStepOrNull - Return MFA_ENROLLMENT on sign-in when required and not enrolled`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { userId } returns UUID.randomUUID()
             every { signedUp } returns false
@@ -257,7 +257,7 @@ class InteractiveFlowSessionMfaManagerTest {
     }
 
     @Test
-    fun `getRequiredMfaStepOrNull - Returns null on sign-in when not enrolled and not required`() = runTest {
+    fun `getRequiredMfaStepOrNull - Return null on sign-in when not enrolled and not required`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { userId } returns UUID.randomUUID()
             every { signedUp } returns false
@@ -272,7 +272,7 @@ class InteractiveFlowSessionMfaManagerTest {
     }
 
     @Test
-    fun `withdrawSecondFactor - Takes the second factor's steps out, then the pass`() = runTest {
+    fun `withdrawSecondFactor - Take the second factor's steps out, then the pass`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
         val withoutSteps = mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns true }
         val withdrawn = mockk<OnGoingInteractiveFlowSession>()
@@ -295,7 +295,7 @@ class InteractiveFlowSessionMfaManagerTest {
     }
 
     @Test
-    fun `withdrawSecondFactor - Unsets no pass the session has not recorded`() = runTest {
+    fun `withdrawSecondFactor - Unset no pass the session has not recorded`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
         val withoutSteps = mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns false }
         coEvery { sessionManager.removeSteps(session, any()) } returns withoutSteps
@@ -321,7 +321,7 @@ class InteractiveFlowSessionMfaManagerTest {
     }
 
     @Test
-    fun `findEnrolledMethodTypes - Lists the enabled methods the account holds`() = runTest {
+    fun `findEnrolledMethodTypes - List the enabled methods the account holds`() = runTest {
         val userId = UUID.randomUUID()
         every { uncheckedMfaConfig.totp } returns true
         every { uncheckedMfaConfig.passkey } returns PasskeyConfig(rpId = "example.com")
@@ -332,7 +332,7 @@ class InteractiveFlowSessionMfaManagerTest {
     }
 
     @Test
-    fun `findEnrolledMethodTypes - Counts no passkey while passkeys are disabled`() = runTest {
+    fun `findEnrolledMethodTypes - Count no passkey while passkeys are disabled`() = runTest {
         // passkeyManager is left unstubbed: reaching the assertion proves the passkeys were never read.
         val userId = UUID.randomUUID()
         every { uncheckedMfaConfig.totp } returns true
@@ -343,7 +343,7 @@ class InteractiveFlowSessionMfaManagerTest {
     }
 
     @Test
-    fun `getUsableMethodTypes - Leaves the passkey out where the pages said their browser cannot use one`() {
+    fun `getUsableMethodTypes - Leave the passkey out where the pages said their browser cannot use one`() {
         val session = mockk<OnGoingInteractiveFlowSession> { every { passkeyUsable } returns false }
         every { uncheckedMfaConfig.totp } returns true
         every { uncheckedMfaConfig.passkey } returns PasskeyConfig(rpId = "example.com")
@@ -352,7 +352,7 @@ class InteractiveFlowSessionMfaManagerTest {
     }
 
     @Test
-    fun `getUsableMethodTypes - Keeps the passkey where the pages said nothing`() {
+    fun `getUsableMethodTypes - Keep the passkey where the pages said nothing`() {
         val session = mockk<OnGoingInteractiveFlowSession> { every { passkeyUsable } returns null }
         every { uncheckedMfaConfig.totp } returns true
         every { uncheckedMfaConfig.passkey } returns PasskeyConfig(rpId = "example.com")

@@ -26,18 +26,18 @@ class HeldStripesTest {
     private val otherKey = LockKey.IdentifierValue("held-stripes-test-other")
 
     @Test
-    fun `held - Answers the stripes the transaction took, from outside the block that took them`() =
+    fun `held - Answer the stripes the transaction took, from outside the block that took them`() =
         runTest {
             assertEquals(listOf(24, 26), Database.H2.bean<LockAndSettle>().committing(key, otherKey))
         }
 
     @Test
-    fun `held - Answers nothing outside a transaction`() = runTest {
+    fun `held - Answer nothing outside a transaction`() = runTest {
         assertEquals(emptyList<Int>(), HeldStripes().held())
     }
 
     @Test
-    fun `hold - Releases the record when the transaction commits`() = runTest {
+    fun `hold - Release the record when the transaction commits`() = runTest {
         val heldStripes = Database.H2.bean<HeldStripes>()
 
         Database.H2.bean<LockAndSettle>().committing(key, otherKey)
@@ -46,7 +46,7 @@ class HeldStripesTest {
     }
 
     @Test
-    fun `hold - Releases the record when the transaction rolls back`() = runTest {
+    fun `hold - Release the record when the transaction rolls back`() = runTest {
         val heldStripes = Database.H2.bean<HeldStripes>()
 
         assertThrows<IllegalStateException> { Database.H2.bean<LockAndSettle>().rollingBack(key) }

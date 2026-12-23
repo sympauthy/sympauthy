@@ -109,7 +109,7 @@ class DatabaseCallTracingTest {
         exported.filter { it.kind == SpanKind.CLIENT && it.attributes.get(DB_QUERY_TEXT) == null }
 
     @Test
-    fun `connectionFactory - Opens a client span for a query, under the span of the request that made it`() {
+    fun `connectionFactory - Open a client span for a query, under the span of the request that made it`() {
         val request = underRequest { execute("SELECT 1").block() }
 
         val query = querySpans().single()
@@ -122,7 +122,7 @@ class DatabaseCallTracingTest {
     }
 
     @Test
-    fun `connectionFactory - Replaces every value a statement holds, and keeps the identifiers it quotes`() {
+    fun `connectionFactory - Replace every value a statement holds, and keep the identifiers it quotes`() {
         execute("""CREATE TABLE IF NOT EXISTS "people" ("email" VARCHAR(255), "age" INT)""").block()
 
         underRequest {
@@ -139,14 +139,14 @@ class DatabaseCallTracingTest {
     }
 
     @Test
-    fun `connectionFactory - Opens no span for a query made outside any request`() {
+    fun `connectionFactory - Open no span for a query made outside any request`() {
         execute("SELECT 1").block()
 
         assertTrue(exported.isEmpty())
     }
 
     @Test
-    fun `connectionFactory - Finds the request's span in the reactive chain when the thread carries none`() {
+    fun `connectionFactory - Find the request's span in the reactive chain when the thread carries none`() {
         val request = tracer.spanBuilder("GET /request").setSpanKind(SpanKind.SERVER).startSpan()
         val requestContext = Context.root().with(request)
 
@@ -160,7 +160,7 @@ class DatabaseCallTracingTest {
     }
 
     @Test
-    fun `connectionFactory - Prefers the request's span the reactive chain carries over the thread's`() {
+    fun `connectionFactory - Prefer the request's span the reactive chain carries over the thread's`() {
         val request = tracer.spanBuilder("GET /request").setSpanKind(SpanKind.SERVER).startSpan()
         val requestContext = OpenTelemetryPropagationContext(Context.root().with(request))
         val unrelated = tracer.spanBuilder("unrelated").startSpan()
@@ -177,7 +177,7 @@ class DatabaseCallTracingTest {
     }
 
     @Test
-    fun `connectionFactory - Records how many rows a statement bound at once`() {
+    fun `connectionFactory - Record how many rows a statement bound at once`() {
         execute("""CREATE TABLE IF NOT EXISTS "batched" ("id" INT)""").block()
 
         underRequest {
@@ -198,7 +198,7 @@ class DatabaseCallTracingTest {
     }
 
     @Test
-    fun `afterQuery - Ends as a failure a query cancelled before any result`() {
+    fun `afterQuery - End as a failure a query cancelled before any result`() {
         val listener = DatabaseCallTracingListener(
             databaseCallInstrumenter(openTelemetry),
             QueriedDatabase("h2database", "sympauthy", null, null)
@@ -224,7 +224,7 @@ class DatabaseCallTracingTest {
     }
 
     @Test
-    fun `connectionFactory - Ends as a success a query cancelled once it produced a result`() {
+    fun `connectionFactory - End as a success a query cancelled once it produced a result`() {
         underRequest {
             Mono.usingWhen(
                 connectionFactory.create(),
@@ -243,7 +243,7 @@ class DatabaseCallTracingTest {
     }
 
     @Test
-    fun `connectionFactory - Records the SQL state of a query the database refused`() {
+    fun `connectionFactory - Record the SQL state of a query the database refused`() {
         val failure = assertThrows<R2dbcException> {
             underRequest { execute("""SELECT "nothing" FROM "no_such_table"""").block() }
         }
@@ -254,7 +254,7 @@ class DatabaseCallTracingTest {
     }
 
     @Test
-    fun `connectionFactory - Opens a span for the connection a request waits for, ended before its first query`() {
+    fun `connectionFactory - Open a span for the connection a request waits for, ended before its first query`() {
         val request = underRequest { execute("SELECT 1").block() }
 
         val connect = roundTripSpans().single()
@@ -266,7 +266,7 @@ class DatabaseCallTracingTest {
     }
 
     @Test
-    fun `connectionFactory - Opens a span for a transaction beginning and one for it committing`() {
+    fun `connectionFactory - Open a span for a transaction beginning and one for it committing`() {
         val request = underRequest { inTransaction { it.commitTransaction() }.block() }
 
         assertEquals(listOf("connect", "BEGIN", "COMMIT"), roundTripSpans().map(SpanData::getName))
@@ -274,14 +274,14 @@ class DatabaseCallTracingTest {
     }
 
     @Test
-    fun `connectionFactory - Opens a span for a transaction rolling back`() {
+    fun `connectionFactory - Open a span for a transaction rolling back`() {
         underRequest { inTransaction { it.rollbackTransaction() }.block() }
 
         assertEquals(listOf("connect", "BEGIN", "ROLLBACK"), roundTripSpans().map(SpanData::getName))
     }
 
     @Test
-    fun `afterMethod - Ends the span of a round trip once, however many times it is reported`() {
+    fun `afterMethod - End the span of a round trip once, however many times it is reported`() {
         val listener = DatabaseCallTracingListener(
             databaseCallInstrumenter(openTelemetry),
             QueriedDatabase("h2database", "sympauthy", null, null)
@@ -305,7 +305,7 @@ class DatabaseCallTracingTest {
     }
 
     @Test
-    fun `afterMethod - Ends as a failure a connection the caller stopped waiting for before it was opened`() {
+    fun `afterMethod - End as a failure a connection the caller stopped waiting for before it was opened`() {
         val listener = DatabaseCallTracingListener(
             databaseCallInstrumenter(openTelemetry),
             QueriedDatabase("h2database", "sympauthy", null, null)
@@ -329,7 +329,7 @@ class DatabaseCallTracingTest {
     }
 
     @Test
-    fun `connectionFactory - Opens no round trip span under a request that is not recorded`() {
+    fun `connectionFactory - Open no round trip span under a request that is not recorded`() {
         val unsampled = Span.wrap(
             SpanContext.create(
                 "0af7651916cd43dd8448eb211c80319c", "b7ad6b7169203331", TraceFlags.getDefault(), TraceState.getDefault()
@@ -356,7 +356,7 @@ class DatabaseCallTracingTest {
     )
 
     @Test
-    fun `of - Names a PostgreSQL database by its host, port and name, and never its user`() {
+    fun `of - Name a PostgreSQL database by its host, port and name, and never its user`() {
         val database = QueriedDatabase.of(
             ConnectionFactoryOptions.parse("r2dbc:postgresql://sympauthy:secret@db.internal:5433/accounts")
         )
@@ -368,7 +368,7 @@ class DatabaseCallTracingTest {
     }
 
     @Test
-    fun `of - Names an H2 database by the last segment of its path, and gives it no server`() {
+    fun `of - Name an H2 database by the last segment of its path, and give it no server`() {
         val file = QueriedDatabase.of(ConnectionFactoryOptions.parse("r2dbc:h2:file://localhost/./sympauthy"))
         val memory = QueriedDatabase.of(
             ConnectionFactoryOptions.parse("r2dbc:h2:mem:///sympauthy;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE")
@@ -381,7 +381,7 @@ class DatabaseCallTracingTest {
     }
 
     @Test
-    fun `of - Reads a port the datasource's options gave as a string`() {
+    fun `of - Read a port the datasource's options gave as a string`() {
         val database = QueriedDatabase.of(
             ConnectionFactoryOptions.builder()
                 .option(DRIVER, "postgresql")

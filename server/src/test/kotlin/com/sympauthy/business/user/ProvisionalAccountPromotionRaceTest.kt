@@ -39,7 +39,7 @@ class ProvisionalAccountPromotionRaceTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `promote - Waits for the promotion holding the identifier claim, then refuses`(database: Database) =
+    fun `promote - Wait for the promotion holding the identifier claim, then refuse`(database: Database) =
         withFixture(database) {
             val manager = database.bean<ProvisionalAccountManager>()
             val winnerSession = newSession().id!!
@@ -72,7 +72,7 @@ class ProvisionalAccountPromotionRaceTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `promote - Waits for the promotion holding the provider identity, then refuses`(database: Database) =
+    fun `promote - Wait for the promotion holding the provider identity, then refuse`(database: Database) =
         withFixture(database) {
             val manager = database.bean<ProvisionalAccountManager>()
             val winnerSession = newSession().id!!

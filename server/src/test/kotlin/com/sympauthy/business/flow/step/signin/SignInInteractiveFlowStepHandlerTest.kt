@@ -35,7 +35,7 @@ class SignInInteractiveFlowStepHandlerTest {
     lateinit var handler: SignInInteractiveFlowStepHandler
 
     @Test
-    fun `prepareUndo - Undoes the account the step established`() = runTest {
+    fun `prepareUndo - Undo the account the step established`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
         val undo = PreparedUndo.Apply { it }
         coEvery { undoer.prepareUndo(session) } returns undo
@@ -44,17 +44,17 @@ class SignInInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `nextPageOrNull - Returns the sign-in page while the session holds no account`() = runTest {
+    fun `nextPageOrNull - Return the sign-in page while the session holds no account`() = runTest {
         assertEquals(SIGN_IN_ANY_ACCOUNT, handler.nextPageOrNull(sessionOf(userId = null), mockk()))
     }
 
     @Test
-    fun `nextPageOrNull - Returns null once the session holds an account`() = runTest {
+    fun `nextPageOrNull - Return null once the session holds an account`() = runTest {
         assertNull(handler.nextPageOrNull(sessionOf(userId = UUID.randomUUID()), mockk()))
     }
 
     @Test
-    fun `followUpSteps - Returns the second factor the account calls for`() = runTest {
+    fun `followUpSteps - Return the second factor the account calls for`() = runTest {
         val session = sessionOf(userId = UUID.randomUUID())
         coEvery { mfaManager.getFollowUpSteps(session) } returns listOf(InteractiveFlowStep.MFA_CHALLENGE)
 
@@ -62,17 +62,17 @@ class SignInInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `debugInformation - Emits nothing for a session holding no account`() = runTest {
+    fun `debugInformation - Emit nothing for a session holding no account`() = runTest {
         assertTrue(handler.debugInformation(sessionOf(userId = null)).isEmpty())
     }
 
     @Test
-    fun `debugInformation - Emits nothing for a session holding an account`() = runTest {
+    fun `debugInformation - Emit nothing for a session holding an account`() = runTest {
         assertTrue(handler.debugInformation(sessionOf(userId = UUID.randomUUID())).isEmpty())
     }
 
     @Test
-    fun `debugInformation - Emits nothing for a session no longer running`() = runTest {
+    fun `debugInformation - Emit nothing for a session no longer running`() = runTest {
         // Nothing is stubbed on the session: reaching the assertion proves none of it was read.
         assertTrue(handler.debugInformation(mockk<FailedInteractiveFlowSession>()).isEmpty())
     }

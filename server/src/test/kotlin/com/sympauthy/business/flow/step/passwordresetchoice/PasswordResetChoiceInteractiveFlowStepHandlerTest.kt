@@ -88,7 +88,7 @@ class PasswordResetChoiceInteractiveFlowStepHandlerTest {
     )
 
     @Test
-    fun `prepareUndo - Drops the password chosen`() = runTest {
+    fun `prepareUndo - Drop the password chosen`() = runTest {
         every { session.userId } returns userId
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns
             reset(codeProvenDate = provenDate, newPassword = newPassword)
@@ -101,21 +101,21 @@ class PasswordResetChoiceInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `prepareUndo - Passes where no password was chosen`() = runTest {
+    fun `prepareUndo - Pass where no password was chosen`() = runTest {
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset(codeProvenDate = provenDate)
 
         assertEquals(PreparedUndo.Pass, handler.prepareUndo(session))
     }
 
     @Test
-    fun `nextPageOrNull - Is settled before a code proved the account`() = runTest {
+    fun `nextPageOrNull - Be settled before a code proved the account`() = runTest {
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset()
 
         assertNull(handler.nextPageOrNull(session, mockk()))
     }
 
     @Test
-    fun `nextPageOrNull - Asks for the new password once the code proved the account`() = runTest {
+    fun `nextPageOrNull - Ask for the new password once the code proved the account`() = runTest {
         every { session.userId } returns userId
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset(codeProvenDate = provenDate)
 
@@ -123,7 +123,7 @@ class PasswordResetChoiceInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `nextPageOrNull - Is settled once the new password is chosen`() = runTest {
+    fun `nextPageOrNull - Be settled once the new password is chosen`() = runTest {
         every { session.userId } returns userId
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns
             reset(codeProvenDate = provenDate, newPassword = newPassword)
@@ -132,7 +132,7 @@ class PasswordResetChoiceInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `nextPageOrNull - Is settled where the session holds another account than the code proved`() = runTest {
+    fun `nextPageOrNull - Be settled where the session holds another account than the code proved`() = runTest {
         every { session.userId } returns UUID.randomUUID()
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset(codeProvenDate = provenDate)
 
@@ -140,14 +140,14 @@ class PasswordResetChoiceInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `nextPageOrNull - Is settled where the session holds no reset`() = runTest {
+    fun `nextPageOrNull - Be settled where the session holds no reset`() = runTest {
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns null
 
         assertNull(handler.nextPageOrNull(session, mockk()))
     }
 
     @Test
-    fun `prepareTerminalEffect - Replaces the password, ties the grant to it, revokes the old ones, and tells`() =
+    fun `prepareTerminalEffect - Replace the password, tie the grant to it, revoke the old ones, and tell`() =
         runTest {
             val user = mockk<User> {
                 every { id } returns this@PasswordResetChoiceInteractiveFlowStepHandlerTest.userId
@@ -183,7 +183,7 @@ class PasswordResetChoiceInteractiveFlowStepHandlerTest {
         }
 
     @Test
-    fun `prepareTerminalEffect - Has no effect for a reset that chose no password`() = runTest {
+    fun `prepareTerminalEffect - Have no effect for a reset that chose no password`() = runTest {
         every { session.userId } returns userId
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset(codeProvenDate = provenDate)
 
@@ -191,7 +191,7 @@ class PasswordResetChoiceInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `prepareTerminalEffect - Has no effect where the end-user signed in otherwise`() = runTest {
+    fun `prepareTerminalEffect - Have no effect where the end-user signed in otherwise`() = runTest {
         every { session.userId } returns UUID.randomUUID()
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset()
 
@@ -199,14 +199,14 @@ class PasswordResetChoiceInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `prepareTerminalEffect - Has no effect where the session holds no reset`() = runTest {
+    fun `prepareTerminalEffect - Have no effect where the session holds no reset`() = runTest {
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns null
 
         assertEquals(PreparedTerminalEffect.None, handler.prepareTerminalEffect(session))
     }
 
     @Test
-    fun `debugInformation - Names when the new password was chosen, and nothing of the password`() = runTest {
+    fun `debugInformation - Name when the new password was chosen, and nothing of the password`() = runTest {
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns
             reset(codeProvenDate = provenDate, newPassword = newPassword)
 
@@ -217,14 +217,14 @@ class PasswordResetChoiceInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `debugInformation - Emits the code with no value when the session carries no reset`() = runTest {
+    fun `debugInformation - Emit the code with no value when the session carries no reset`() = runTest {
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns null
 
         assertEquals(listOf(DebugInformation.Date("password_chosen_at", null)), handler.debugInformation(session))
     }
 
     @Test
-    fun `debugInformation - Answers for a session that has no user and reached a terminal status`() = runTest {
+    fun `debugInformation - Answer for a session that has no user and reached a terminal status`() = runTest {
         val failed = mockk<FailedInteractiveFlowSession>()
         coEvery { passwordResetManager.fetchPasswordResetOrNull(failed) } returns null
 

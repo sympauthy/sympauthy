@@ -47,14 +47,14 @@ class PasswordResetInteractiveFlowStepHandlerTest {
     )
 
     @Test
-    fun `nextPageOrNull - Presents the reset page while the session holds no reset`() = runTest {
+    fun `nextPageOrNull - Present the reset page while the session holds no reset`() = runTest {
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns null
 
         assertEquals(InteractiveFlowStepPage.ResetPassword, handler.nextPageOrNull(session, mockk()))
     }
 
     @Test
-    fun `nextPageOrNull - Is settled once an identifier is submitted`() = runTest {
+    fun `nextPageOrNull - Be settled once an identifier is submitted`() = runTest {
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset()
         every { session.reopenedStep } returns null
 
@@ -62,7 +62,7 @@ class PasswordResetInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `nextPageOrNull - Is settled once an identifier no code went to is submitted`() = runTest {
+    fun `nextPageOrNull - Be settled once an identifier no code went to is submitted`() = runTest {
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset(userId = null)
         every { session.reopenedStep } returns null
 
@@ -70,7 +70,7 @@ class PasswordResetInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `nextPageOrNull - Presents the reset page again where the end-user went back to it`() =
+    fun `nextPageOrNull - Present the reset page again where the end-user went back to it`() =
         runTest {
             coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset()
             every { session.reopenedStep } returns InteractiveFlowStep.PASSWORD_RESET
@@ -81,7 +81,7 @@ class PasswordResetInteractiveFlowStepHandlerTest {
         }
 
     @Test
-    fun `nextPageOrNull - Is settled where the session gone back to the reset was given an account another way`() =
+    fun `nextPageOrNull - Be settled where the session gone back to the reset was given an account another way`() =
         runTest {
             coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset()
             every { session.reopenedStep } returns InteractiveFlowStep.PASSWORD_RESET
@@ -91,7 +91,7 @@ class PasswordResetInteractiveFlowStepHandlerTest {
         }
 
     @Test
-    fun `prepareUndo - Has the reset wait for an identifier again`() = runTest {
+    fun `prepareUndo - Have the reset wait for an identifier again`() = runTest {
         every { session.userId } returns null
         every { session.steps } returns PasswordResetInteractiveFlowStepManager.RESET_STEPS
         val reopened = mockk<OnGoingInteractiveFlowSession>()
@@ -103,14 +103,14 @@ class PasswordResetInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `prepareUndo - Passes where the session was given an account another way`() = runTest {
+    fun `prepareUndo - Pass where the session was given an account another way`() = runTest {
         every { session.userId } returns userId
 
         assertEquals(PreparedUndo.Pass, handler.prepareUndo(session))
     }
 
     @Test
-    fun `prepareUndo - Passes where a re-authentication names the account the session is for`() = runTest {
+    fun `prepareUndo - Pass where a re-authentication names the account the session is for`() = runTest {
         every { session.userId } returns null
         every { session.steps } returns listOf(
             InteractiveFlowStep.REAUTHENTICATION,
@@ -122,7 +122,7 @@ class PasswordResetInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `prepareWithdrawal - Withdraws the reset the session carries`() = runTest {
+    fun `prepareWithdrawal - Withdraw the reset the session carries`() = runTest {
         val withdrawn = mockk<OnGoingInteractiveFlowSession>()
         every { session.steps } returns PasswordResetInteractiveFlowStepManager.RESET_STEPS
         coEvery { passwordResetManager.withdrawReset(session) } returns withdrawn
@@ -131,14 +131,14 @@ class PasswordResetInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `prepareWithdrawal - Withdraws nothing while the session carries no reset`() = runTest {
+    fun `prepareWithdrawal - Withdraw nothing while the session carries no reset`() = runTest {
         every { session.steps } returns listOf(InteractiveFlowStep.SIGN_IN)
 
         assertNull(handler.prepareWithdrawal(session))
     }
 
     @Test
-    fun `debugInformation - Names the account a code went to and when it was asked for`() = runTest {
+    fun `debugInformation - Name the account a code went to and when it was asked for`() = runTest {
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset()
 
         val information = handler.debugInformation(session)
@@ -155,7 +155,7 @@ class PasswordResetInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `debugInformation - Emits every code with no value when the session carries no reset`() = runTest {
+    fun `debugInformation - Emit every code with no value when the session carries no reset`() = runTest {
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns null
 
         val information = handler.debugInformation(session)
@@ -165,7 +165,7 @@ class PasswordResetInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `debugInformation - Answers for a session that has no user and reached a terminal status`() = runTest {
+    fun `debugInformation - Answer for a session that has no user and reached a terminal status`() = runTest {
         val failed = mockk<FailedInteractiveFlowSession>()
         coEvery { passwordResetManager.fetchPasswordResetOrNull(failed) } returns null
 

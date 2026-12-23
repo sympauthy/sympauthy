@@ -70,7 +70,7 @@ class ReauthenticationCredentialApplierTest {
     )
 
     @Test
-    fun `checkProviderMayAuthorize - Holds the provider to the account the gate names`() = runTest {
+    fun `checkProviderMayAuthorize - Hold the provider to the account the gate names`() = runTest {
         coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns reauthentication
         coJustRun { providerClaimsManager.checkLinkedTo(accountId, "provider") }
 
@@ -80,7 +80,7 @@ class ReauthenticationCredentialApplierTest {
     }
 
     @Test
-    fun `checkProviderMayAuthorize - Holds a session with no re-authentication record to no account`() = runTest {
+    fun `checkProviderMayAuthorize - Hold a session with no re-authentication record to no account`() = runTest {
         coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns null
         coJustRun { providerClaimsManager.checkLinkedTo(null, "provider") }
 
@@ -90,7 +90,7 @@ class ReauthenticationCredentialApplierTest {
     }
 
     @Test
-    fun `apply - Records the proof of the named account with its password`() = runTest {
+    fun `apply - Record the proof of the named account with its password`() = runTest {
         val password = passwordOf(accountId)
         val proven = mockk<OnGoingInteractiveFlowSession>()
         coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns reauthentication
@@ -105,7 +105,7 @@ class ReauthenticationCredentialApplierTest {
     }
 
     @Test
-    fun `apply - Refuses the password of another account, proving nothing`() = runTest {
+    fun `apply - Refuse the password of another account, proving nothing`() = runTest {
         coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns reauthentication
 
         val exception = assertThrows<BusinessException> {
@@ -118,7 +118,7 @@ class ReauthenticationCredentialApplierTest {
     }
 
     @Test
-    fun `apply - Records the proof of the named account with a provider linked to it, refreshing its claims`() =
+    fun `apply - Record the proof of the named account with a provider linked to it, refreshing its claims`() =
         runTest {
             val identity = identityLinkedTo(accountId)
             val proven = mockk<OnGoingInteractiveFlowSession>()
@@ -135,7 +135,7 @@ class ReauthenticationCredentialApplierTest {
         }
 
     @Test
-    fun `apply - Refuses a provider identity linked to no account, proving and refreshing nothing`() = runTest {
+    fun `apply - Refuse a provider identity linked to no account, proving and refreshing nothing`() = runTest {
         coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns reauthentication
 
         val exception = assertThrows<BusinessException> {
@@ -150,7 +150,7 @@ class ReauthenticationCredentialApplierTest {
     }
 
     @Test
-    fun `apply - Refuses a provider identity linked to another account, proving and refreshing nothing`() = runTest {
+    fun `apply - Refuse a provider identity linked to another account, proving and refreshing nothing`() = runTest {
         coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns reauthentication
 
         val exception = assertThrows<BusinessException> {

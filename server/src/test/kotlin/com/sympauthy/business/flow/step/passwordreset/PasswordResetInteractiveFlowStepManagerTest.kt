@@ -232,7 +232,7 @@ class PasswordResetInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `requestCode - Sends a code to the proven address of an account holding a password`() = runTest {
+    fun `requestCode - Send a code to the proven address of an account holding a password`() = runTest {
         noProviderIsEnabled()
         loginResolvesTo(user)
         coEvery { collectedClaimManager.findVerifiedEmailOrNull(userId) } returns address
@@ -257,7 +257,7 @@ class PasswordResetInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `requestCode - Takes the session's lock before the gate and the reset it reads`() = runTest {
+    fun `requestCode - Take the session's lock before the gate and the reset it reads`() = runTest {
         noProviderIsEnabled()
         loginResolvesTo(user)
         coEvery { collectedClaimManager.findVerifiedEmailOrNull(userId) } returns address
@@ -277,7 +277,7 @@ class PasswordResetInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `requestCode - Puts the reset's steps in front of the sign-up an invitation brought the end-user to`() =
+    fun `requestCode - Put the reset's steps in front of the sign-up an invitation brought the end-user to`() =
         runTest {
             noProviderIsEnabled()
             every { session.steps } returns listOf(
@@ -298,7 +298,7 @@ class PasswordResetInteractiveFlowStepManagerTest {
         }
 
     @Test
-    fun `requestCode - Sends nothing where the reset could not be recorded`() = runTest {
+    fun `requestCode - Send nothing where the reset could not be recorded`() = runTest {
         noProviderIsEnabled()
         loginResolvesTo(user)
         coEvery { collectedClaimManager.findVerifiedEmailOrNull(userId) } returns address
@@ -316,7 +316,7 @@ class PasswordResetInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `requestCode - Tells an email address no account uses, as an account would hold it`() = runTest {
+    fun `requestCode - Tell an email address no account uses, as an account would hold it`() = runTest {
         noProviderIsEnabled()
         loginResolvesTo(null)
         every { collectedClaimManager.getIdentifierCleanedValueOrNull("email", login) } returns "cleaned@example.com"
@@ -329,7 +329,7 @@ class PasswordResetInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `requestCode - Sends nothing for a username no account holds`() = runTest {
+    fun `requestCode - Send nothing for a username no account holds`() = runTest {
         noProviderIsEnabled()
         loginResolvesTo(null, folded = mapOf("preferred_username" to login))
         every { collectedClaimManager.getIdentifierCleanedValueOrNull("email", login) } returns null
@@ -342,7 +342,7 @@ class PasswordResetInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `requestCode - Tells an account with no password which providers it signs in with`() = runTest {
+    fun `requestCode - Tell an account with no password which providers it signs in with`() = runTest {
         loginResolvesTo(user)
         coEvery { collectedClaimManager.findVerifiedEmailOrNull(userId) } returns address
         coEvery { passwordManager.hasPassword(user, includesExpired = true) } returns false
@@ -362,7 +362,7 @@ class PasswordResetInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `requestCode - Sends nothing to an account whose address is not proven`() = runTest {
+    fun `requestCode - Send nothing to an account whose address is not proven`() = runTest {
         noProviderIsEnabled()
         loginResolvesTo(user)
         coEvery { collectedClaimManager.findVerifiedEmailOrNull(userId) } returns null
@@ -375,7 +375,7 @@ class PasswordResetInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `requestCode - Sends nothing to a disabled account`() = runTest {
+    fun `requestCode - Send nothing to a disabled account`() = runTest {
         noProviderIsEnabled()
         loginResolvesTo(user.copy(status = UserStatus.DISABLED))
         expectGateAndRecord(sentTo = null)
@@ -387,7 +387,7 @@ class PasswordResetInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `requestCode - Puts the reset's steps in front of the sign-in only once`() = runTest {
+    fun `requestCode - Put the reset's steps in front of the sign-in only once`() = runTest {
         noProviderIsEnabled()
         every { session.steps } returns resetSteps + listOf(
             InteractiveFlowStep.SIGN_IN,
@@ -406,7 +406,7 @@ class PasswordResetInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `requestCode - Sends nothing, and keeps the reset, where the same identifier is asked again too soon`() =
+    fun `requestCode - Send nothing, and keep the reset, where the same identifier is asked again too soon`() =
         runTest {
             noProviderIsEnabled()
             expectGate()
@@ -421,7 +421,7 @@ class PasswordResetInteractiveFlowStepManagerTest {
         }
 
     @Test
-    fun `requestCode - Sends nothing to another identifier asked too soon, and records it for the resend`() =
+    fun `requestCode - Send nothing to another identifier asked too soon, and record it for the resend`() =
         runTest {
             noProviderIsEnabled()
             val requestedDate = LocalDateTime.now().minusSeconds(10)
@@ -439,7 +439,7 @@ class PasswordResetInteractiveFlowStepManagerTest {
         }
 
     @Test
-    fun `requestCode - Refuses a blank login`() = runTest {
+    fun `requestCode - Refuse a blank login`() = runTest {
         noProviderIsEnabled()
         val exception = assertThrows<BusinessException> { manager.requestCode(session, flow, " ") }
 
@@ -448,7 +448,7 @@ class PasswordResetInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `requestCode - Fails a flow that offers no reset`() = runTest {
+    fun `requestCode - Fail a flow that offers no reset`() = runTest {
         every { messageSender.enabled } returns false
 
         val exception = assertThrows<BusinessException> { manager.requestCode(session, flow, login) }
@@ -458,7 +458,7 @@ class PasswordResetInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `requestCode - Leaves a session whose user is established unchanged`() = runTest {
+    fun `requestCode - Leave a session whose user is established unchanged`() = runTest {
         noProviderIsEnabled()
         every { session.userId } returns userId
 
@@ -468,7 +468,7 @@ class PasswordResetInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `requestCode - Leaves a session carrying neither a sign-in nor a sign-up unchanged`() = runTest {
+    fun `requestCode - Leave a session carrying neither a sign-in nor a sign-up unchanged`() = runTest {
         noProviderIsEnabled()
         every { session.steps } returns listOf(InteractiveFlowStep.CONFIRM, InteractiveFlowStep.MFA_ENROLLMENT)
 
@@ -479,7 +479,7 @@ class PasswordResetInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `requestCode - Starts no reset while a re-authentication names the account`() = runTest {
+    fun `requestCode - Start no reset while a re-authentication names the account`() = runTest {
         noProviderIsEnabled()
         every { session.steps } returns listOf(
             InteractiveFlowStep.REAUTHENTICATION,
@@ -494,7 +494,7 @@ class PasswordResetInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `resendCode - Asks for nothing before the resend delay has passed`() = runTest {
+    fun `resendCode - Ask for nothing before the resend delay has passed`() = runTest {
         noProviderIsEnabled()
         coEvery { manager.fetchCarriedPasswordResetOrNull(session) } returns reset()
 
@@ -505,7 +505,7 @@ class PasswordResetInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `resendCode - Reads the reset it asks again for under the session's lock`() = runTest {
+    fun `resendCode - Read the reset it asks again for under the session's lock`() = runTest {
         noProviderIsEnabled()
         coEvery { manager.fetchCarriedPasswordResetOrNull(session) } returns
             reset(userId = null, requestedDate = LocalDateTime.now().minusMinutes(2))
@@ -524,7 +524,7 @@ class PasswordResetInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `resendCode - Asks for nothing once the session signed in otherwise`() = runTest {
+    fun `resendCode - Ask for nothing once the session signed in otherwise`() = runTest {
         noProviderIsEnabled()
         every { session.userId } returns userId
         coEvery { manager.fetchCarriedPasswordResetOrNull(session) } returns
@@ -537,7 +537,7 @@ class PasswordResetInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `resendCode - Asks again once the resend delay has passed, whoever holds the login`() = runTest {
+    fun `resendCode - Ask again once the resend delay has passed, whoever holds the login`() = runTest {
         noProviderIsEnabled()
         coEvery { manager.fetchCarriedPasswordResetOrNull(session) } returns
             reset(userId = null, requestedDate = LocalDateTime.now().minusMinutes(2))
@@ -555,7 +555,7 @@ class PasswordResetInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `withdrawReset - Signs the account the code proved out, takes the steps out, and keeps the wait`() = runTest {
+    fun `withdrawReset - Sign the account the code proved out, take the steps out, and keep the wait`() = runTest {
         val signedIn = mockk<OnGoingInteractiveFlowSession> {
             every { this@mockk.userId } returns this@PasswordResetInteractiveFlowStepManagerTest.userId
         }
@@ -586,7 +586,7 @@ class PasswordResetInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `withdrawReset - Leaves the session's account where no code proved it`() = runTest {
+    fun `withdrawReset - Leave the session's account where no code proved it`() = runTest {
         val withdrawn = mockk<OnGoingInteractiveFlowSession> { every { id } returns sessionId }
         coEvery { manager.fetchPasswordResetOrNull(session) } returns reset()
         coEvery { sessionManager.removeSteps(session, resetSteps) } returns withdrawn
@@ -598,7 +598,7 @@ class PasswordResetInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `isAccountProvenByCode - Answers true where a code proved the account the session holds`() = runTest {
+    fun `isAccountProvenByCode - Answer true where a code proved the account the session holds`() = runTest {
         every { session.userId } returns userId
         coEvery { manager.fetchPasswordResetOrNull(session) } returns
             reset().copy(codeProvenDate = LocalDateTime.now())
@@ -607,7 +607,7 @@ class PasswordResetInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `isAccountProvenByCode - Answers false where a code proved another account than the session holds`() =
+    fun `isAccountProvenByCode - Answer false where a code proved another account than the session holds`() =
         runTest {
             every { session.userId } returns UUID.randomUUID()
             coEvery { manager.fetchPasswordResetOrNull(session) } returns
@@ -617,21 +617,21 @@ class PasswordResetInteractiveFlowStepManagerTest {
         }
 
     @Test
-    fun `isAccountProvenByCode - Answers false where no code proved the account`() = runTest {
+    fun `isAccountProvenByCode - Answer false where no code proved the account`() = runTest {
         coEvery { manager.fetchPasswordResetOrNull(session) } returns reset()
 
         assertFalse(manager.isAccountProvenByCode(session))
     }
 
     @Test
-    fun `isAccountProvenByCode - Answers false where the session carries no reset`() = runTest {
+    fun `isAccountProvenByCode - Answer false where the session carries no reset`() = runTest {
         coEvery { manager.fetchPasswordResetOrNull(session) } returns null
 
         assertFalse(manager.isAccountProvenByCode(session))
     }
 
     @Test
-    fun `dropChosenPassword - Drops the password and keeps what the code proved`() = runTest {
+    fun `dropChosenPassword - Drop the password and keep what the code proved`() = runTest {
         val provenDate = LocalDateTime.now()
         every { session.id } returns sessionId
         coEvery { manager.fetchPasswordResetOrNull(session) } returns reset().copy(
@@ -653,7 +653,7 @@ class PasswordResetInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `fetchCarriedPasswordResetOrNull - Answers no reset the session has withdrawn`() = runTest {
+    fun `fetchCarriedPasswordResetOrNull - Answer no reset the session has withdrawn`() = runTest {
         assertNull(manager.fetchCarriedPasswordResetOrNull(session))
         coVerify(exactly = 0) { passwordResetRepository.findBySessionId(any()) }
     }

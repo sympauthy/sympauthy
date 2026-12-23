@@ -61,7 +61,7 @@ class ProviderClaimsManagerTest {
     )
 
     @Test
-    fun `saveUserInfo - Records the link date as the moment the link is created`() = runTest {
+    fun `saveUserInfo - Record the link date as the moment the link is created`() = runTest {
         val entity = mockk<ProviderUserInfoEntity>()
         val linkDateSlot = slot<LocalDateTime>()
         val fetchDateSlot = slot<LocalDateTime>()
@@ -79,7 +79,7 @@ class ProviderClaimsManagerTest {
     }
 
     @Test
-    fun `refreshUserInfo - Keeps the link date of the link being refreshed`() = runTest {
+    fun `refreshUserInfo - Keep the link date of the link being refreshed`() = runTest {
         val existingUserInfo = mockExistingUserInfo()
         val entity = mockk<ProviderUserInfoEntity>()
         val linkDateSlot = slot<LocalDateTime>()
@@ -96,7 +96,7 @@ class ProviderClaimsManagerTest {
     }
 
     @Test
-    fun `refreshUserInfo - Moves the change date only when the claims differ`() = runTest {
+    fun `refreshUserInfo - Move the change date only when the claims differ`() = runTest {
         val existingUserInfo = mockExistingUserInfo()
         val entity = mockk<ProviderUserInfoEntity>()
         val changeDateSlot = slot<LocalDateTime>()
@@ -113,7 +113,7 @@ class ProviderClaimsManagerTest {
     }
 
     @Test
-    fun `checkLinkedTo - Lets a provider linked to the account through`() = runTest {
+    fun `checkLinkedTo - Let a provider linked to the account through`() = runTest {
         val entity = mockk<ProviderUserInfoEntity>()
         coEvery { userInfoRepository.findByProviderIdAndUserId("discord", userId) } returns entity
         every { userInfoMapper.toProviderUserInfo(entity) } returns mockExistingUserInfo()
@@ -122,7 +122,7 @@ class ProviderClaimsManagerTest {
     }
 
     @Test
-    fun `checkLinkedTo - Refuses a provider not linked to the account`() = runTest {
+    fun `checkLinkedTo - Refuse a provider not linked to the account`() = runTest {
         coEvery { userInfoRepository.findByProviderIdAndUserId("discord", userId) } returns null
 
         val exception = assertThrows<BusinessException> { manager.checkLinkedTo(userId, "discord") }
@@ -133,7 +133,7 @@ class ProviderClaimsManagerTest {
     }
 
     @Test
-    fun `checkLinkedTo - Refuses every provider where there is no account, reading nothing`() = runTest {
+    fun `checkLinkedTo - Refuse every provider where there is no account, reading nothing`() = runTest {
         val exception = assertThrows<BusinessException> { manager.checkLinkedTo(null, "discord") }
 
         assertEquals("provider.not_linked", exception.detailsId)

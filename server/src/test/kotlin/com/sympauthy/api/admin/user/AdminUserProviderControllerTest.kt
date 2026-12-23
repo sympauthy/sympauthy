@@ -150,7 +150,7 @@ class AdminUserProviderControllerTest {
     }
 
     @Test
-    fun `listProviders - Returns 404 when user not found`() = runTest {
+    fun `listProviders - Return 404 when user not found`() = runTest {
         coEvery { userProviderCollectionManager.capabilities() } returns noCapabilities()
         coEvery { userManager.findByIdOrNull(userId) } returns null
 
@@ -162,7 +162,7 @@ class AdminUserProviderControllerTest {
     }
 
     @Test
-    fun `listProviders - Returns empty list when user has no providers`() = runTest {
+    fun `listProviders - Return empty list when user has no providers`() = runTest {
         coEvery { userProviderCollectionManager.capabilities() } returns noCapabilities()
         coEvery { userManager.findByIdOrNull(userId) } returns user
         coEvery {
@@ -176,7 +176,7 @@ class AdminUserProviderControllerTest {
     }
 
     @Test
-    fun `unlinkProvider - Deletes the provider link`() = runTest {
+    fun `unlinkProvider - Delete the provider link`() = runTest {
         val providerInfo = mockProviderUserInfo()
         coEvery { userManager.findByIdOrNull(userId) } returns user
         coEvery { providerClaimsManager.findByUserIdAndProviderIdOrNull(userId, "discord") } returns providerInfo
@@ -190,7 +190,7 @@ class AdminUserProviderControllerTest {
     }
 
     @Test
-    fun `unlinkProvider - Returns 404 when user not found`() = runTest {
+    fun `unlinkProvider - Return 404 when user not found`() = runTest {
         coEvery { userManager.findByIdOrNull(userId) } returns null
 
         val exception = assertThrows<LocalizedHttpException> {
@@ -201,7 +201,7 @@ class AdminUserProviderControllerTest {
     }
 
     @Test
-    fun `unlinkProvider - Returns 404 when provider link not found`() = runTest {
+    fun `unlinkProvider - Return 404 when provider link not found`() = runTest {
         coEvery { userManager.findByIdOrNull(userId) } returns user
         coEvery { providerClaimsManager.findByUserIdAndProviderIdOrNull(userId, "discord") } returns null
 
@@ -213,7 +213,7 @@ class AdminUserProviderControllerTest {
     }
 
     @Test
-    fun `startLink - Validates user, client, provider and URI, starts an admin-initiated link session`() = runTest {
+    fun `startLink - Validate user, client, provider and URI, start an admin-initiated link session`() = runTest {
         val client = mockk<Client>()
         val returnUri = URI.create("https://client.example.com/linked")
         val flow = mockk<InteractiveFlow>()
@@ -256,7 +256,7 @@ class AdminUserProviderControllerTest {
     }
 
     @Test
-    fun `startLink - Returns 404 when the user is not found`() = runTest {
+    fun `startLink - Return 404 when the user is not found`() = runTest {
         coEvery { userManager.findByIdOrNull(userId) } returns null
 
         val exception = assertThrows<LocalizedHttpException> {
@@ -278,7 +278,7 @@ class AdminUserProviderControllerTest {
     }
 
     @Test
-    fun `startLink - Returns 404 when the named client is not found`() = runTest {
+    fun `startLink - Return 404 when the named client is not found`() = runTest {
         coEvery { userManager.findByIdOrNull(userId) } returns user
         coEvery { clientManager.findClientByIdOrNull("missing-client") } returns null
 
@@ -301,7 +301,7 @@ class AdminUserProviderControllerTest {
     }
 
     @Test
-    fun `startLink - Returns 404 and starts no session for an unknown provider`() = runTest {
+    fun `startLink - Return 404 and start no session for an unknown provider`() = runTest {
         val client = mockk<Client>()
         coEvery { userManager.findByIdOrNull(userId) } returns user
         coEvery { clientManager.findClientByIdOrNull("client-id") } returns client

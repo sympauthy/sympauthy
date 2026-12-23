@@ -55,7 +55,7 @@ class TokenRequestManagerTest {
     }
 
     @Test
-    fun `issueTokens - Refuses a client not supporting the grant type before reading the request`() = runTest {
+    fun `issueTokens - Refuse a client not supporting the grant type before reading the request`() = runTest {
         val client = mockClient(supportsGrantType = false)
         var read = false
 
@@ -79,7 +79,7 @@ class TokenRequestManagerTest {
     }
 
     @Test
-    fun `issueTokens - Records a request its reading refuses under its grant type and client`() = runTest {
+    fun `issueTokens - Record a request its reading refuses under its grant type and client`() = runTest {
         val exception = assertThrows<OAuth2Exception> {
             manager.issueTokens(mockClient(), GrantType.AUTHORIZATION_CODE, null) {
                 throw oauth2ExceptionOf(INVALID_REQUEST, "token.missing_param", "param" to "code")
@@ -96,7 +96,7 @@ class TokenRequestManagerTest {
     }
 
     @Test
-    fun `issueTokens - Records a refusal of the use case under its grant type and client`() = runTest {
+    fun `issueTokens - Record a refusal of the use case under its grant type and client`() = runTest {
         val client = mockClient()
         val request = TokenRequest.AuthorizationCode("the-code", "wrong-verifier")
         coEvery {
@@ -115,7 +115,7 @@ class TokenRequestManagerTest {
     }
 
     @Test
-    fun `issueTokens - Issues the tokens of the code exchange, bound to the key`() = runTest {
+    fun `issueTokens - Issue the tokens of the code exchange, bound to the key`() = runTest {
         val client = mockClient()
         val request = TokenRequest.AuthorizationCode("the-code", "the-verifier")
         val tokens = IssuedTokens(mockk())
@@ -129,7 +129,7 @@ class TokenRequestManagerTest {
     }
 
     @Test
-    fun `issueTokens - Issues the tokens of the refresh`() = runTest {
+    fun `issueTokens - Issue the tokens of the refresh`() = runTest {
         val client = mockClient()
         val request = TokenRequest.RefreshToken("a-refresh-token")
         val tokens = IssuedTokens(mockk())
@@ -141,7 +141,7 @@ class TokenRequestManagerTest {
     }
 
     @Test
-    fun `issueTokens - Issues the token of the client_credentials grant`() = runTest {
+    fun `issueTokens - Issue the token of the client_credentials grant`() = runTest {
         val client = mockClient()
         val request = TokenRequest.ClientCredentials("read")
         val tokens = IssuedTokens(mockk())
@@ -154,7 +154,7 @@ class TokenRequestManagerTest {
     }
 
     @Test
-    fun `issueTokens - Issues the access token of the token exchange alone`() = runTest {
+    fun `issueTokens - Issue the access token of the token exchange alone`() = runTest {
         val client = mockClient()
         val request = TokenRequest.TokenExchange("a-token", "a-subject", audience = null)
         val accessToken = mockk<EncodedAuthenticationToken>()
@@ -167,7 +167,7 @@ class TokenRequestManagerTest {
 
 
     @Test
-    fun `issueTokens - Refuses a request read for another grant than the one checked, and serves none`() =
+    fun `issueTokens - Refuse a request read for another grant than the one checked, and serve none`() =
         runTest {
             val client = mockClient()
 

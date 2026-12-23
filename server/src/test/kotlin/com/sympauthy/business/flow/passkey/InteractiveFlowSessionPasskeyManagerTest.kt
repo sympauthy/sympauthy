@@ -93,7 +93,7 @@ class InteractiveFlowSessionPasskeyManagerTest {
     }
 
     @Test
-    fun `getRequestOptions - Answers the challenge the session already issued, on every call`() = runTest {
+    fun `getRequestOptions - Answer the challenge the session already issued, on every call`() = runTest {
         every { passkeyManager.passkeyConfigOrNull } returns PasskeyConfig(rpId = "example.com")
         coEvery { challengeRepository.findBySessionId(sessionId) } returns challengeOf(issued)
 
@@ -109,7 +109,7 @@ class InteractiveFlowSessionPasskeyManagerTest {
     }
 
     @Test
-    fun `getRequestOptions - Issues a challenge where the session has none`() = runTest {
+    fun `getRequestOptions - Issue a challenge where the session has none`() = runTest {
         every { passkeyManager.passkeyConfigOrNull } returns PasskeyConfig(rpId = "example.com")
         coEvery { challengeRepository.findBySessionId(sessionId) } returns null
         every { randomGenerator.generate(32) } returns issued
@@ -123,7 +123,7 @@ class InteractiveFlowSessionPasskeyManagerTest {
     }
 
     @Test
-    fun `getRequestOptions - Answers the challenge another request of the session issued first`() = runTest {
+    fun `getRequestOptions - Answer the challenge another request of the session issued first`() = runTest {
         every { passkeyManager.passkeyConfigOrNull } returns PasskeyConfig(rpId = "example.com")
         val first = ByteArray(32) { 2 }
         coEvery { challengeRepository.findBySessionId(sessionId) } returnsMany listOf(null, challengeOf(first))
@@ -134,7 +134,7 @@ class InteractiveFlowSessionPasskeyManagerTest {
     }
 
     @Test
-    fun `register - Consumes the challenge once the passkey is registered`() = runTest {
+    fun `register - Consume the challenge once the passkey is registered`() = runTest {
         val user = mockk<User>()
         val registration = mockk<PasskeyRegistration>()
         issuedFromTwoOrigins()
@@ -145,7 +145,7 @@ class InteractiveFlowSessionPasskeyManagerTest {
     }
 
     @Test
-    fun `register - Refuses a registration whose challenge another ceremony consumed first`() = runTest {
+    fun `register - Refuse a registration whose challenge another ceremony consumed first`() = runTest {
         val user = mockk<User>()
         val registration = mockk<PasskeyRegistration>()
         issuedFromTwoOrigins()
@@ -159,7 +159,7 @@ class InteractiveFlowSessionPasskeyManagerTest {
     }
 
     @Test
-    fun `register - Keeps the challenge where the registration does not verify`() = runTest {
+    fun `register - Keep the challenge where the registration does not verify`() = runTest {
         val user = mockk<User>()
         val registration = mockk<PasskeyRegistration>()
         issuedFromTwoOrigins()
@@ -171,7 +171,7 @@ class InteractiveFlowSessionPasskeyManagerTest {
     }
 
     @Test
-    fun `verifyAssertion - Verifies against the challenge issued, from the origins of the pages of the flow`() =
+    fun `verifyAssertion - Verify against the challenge issued, from the origins of the pages of the flow`() =
         runTest {
             issuedFromTwoOrigins()
             val ceremony = slot<PasskeyCeremony>()
@@ -185,7 +185,7 @@ class InteractiveFlowSessionPasskeyManagerTest {
         }
 
     @Test
-    fun `verifyAssertion - Refuses an assertion whose challenge another ceremony consumed first`() = runTest {
+    fun `verifyAssertion - Refuse an assertion whose challenge another ceremony consumed first`() = runTest {
         issuedFromTwoOrigins()
         every { passkeyManager.verifyAssertion(passkey, any(), assertion) } returns true
         coEvery { challengeRepository.deleteBySessionIdAndChallenge(sessionId, issued) } returns 0
@@ -194,7 +194,7 @@ class InteractiveFlowSessionPasskeyManagerTest {
     }
 
     @Test
-    fun `verifyAssertion - Keeps the challenge where the assertion does not verify`() = runTest {
+    fun `verifyAssertion - Keep the challenge where the assertion does not verify`() = runTest {
         issuedFromTwoOrigins()
         every { passkeyManager.verifyAssertion(passkey, any(), assertion) } returns false
 
@@ -204,7 +204,7 @@ class InteractiveFlowSessionPasskeyManagerTest {
     }
 
     @Test
-    fun `verifyAssertion - Refuses an assertion where the session issued no challenge`() = runTest {
+    fun `verifyAssertion - Refuse an assertion where the session issued no challenge`() = runTest {
         coEvery { challengeRepository.findBySessionId(sessionId) } returns null
 
         assertFalse(manager.verifyAssertion(session, passkey, assertion))
@@ -213,7 +213,7 @@ class InteractiveFlowSessionPasskeyManagerTest {
     }
 
     @Test
-    fun `checkEnabled - Refuses with flow passkey disabled while passkeys are not enabled`() {
+    fun `checkEnabled - Refuse with flow passkey disabled while passkeys are not enabled`() {
         every { passkeyManager.enabled } returns false
 
         val exception = assertThrows<BusinessException> { manager.checkEnabled() }

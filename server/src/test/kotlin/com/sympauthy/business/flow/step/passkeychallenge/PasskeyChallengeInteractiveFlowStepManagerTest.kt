@@ -75,7 +75,7 @@ class PasskeyChallengeInteractiveFlowStepManagerTest {
     )
 
     @Test
-    fun `validatePasskeyChallenge - Passes the second factor and puts the passkey step after the selection`() =
+    fun `validatePasskeyChallenge - Pass the second factor and put the passkey step after the selection`() =
         runTest {
             val passkey = passkeyOf(userId)
             val passed = mockk<OnGoingInteractiveFlowSession>()
@@ -92,7 +92,7 @@ class PasskeyChallengeInteractiveFlowStepManagerTest {
         }
 
     @Test
-    fun `validatePasskeyChallenge - Refuses a passkey of another account and records it against this one`() =
+    fun `validatePasskeyChallenge - Refuse a passkey of another account and record it against this one`() =
         runTest {
             every { sessionPasskeyManager.checkEnabled() } returns Unit
             coEvery { passkeyManager.findByCredentialIdOrNull(assertion.credentialId) } returns
@@ -112,7 +112,7 @@ class PasskeyChallengeInteractiveFlowStepManagerTest {
         }
 
     @Test
-    fun `validatePasskeyChallenge - Refuses a signature that does not verify and records it`() = runTest {
+    fun `validatePasskeyChallenge - Refuse a signature that does not verify and record it`() = runTest {
         val passkey = passkeyOf(userId)
         every { sessionPasskeyManager.checkEnabled() } returns Unit
         coEvery { passkeyManager.findByCredentialIdOrNull(assertion.credentialId) } returns passkey
@@ -130,7 +130,7 @@ class PasskeyChallengeInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `validatePasskeyChallenge - Refuses a passkey the server does not hold and records nothing`() = runTest {
+    fun `validatePasskeyChallenge - Refuse a passkey the server does not hold and record nothing`() = runTest {
         every { sessionPasskeyManager.checkEnabled() } returns Unit
         coEvery { passkeyManager.findByCredentialIdOrNull(assertion.credentialId) } returns null
 
@@ -141,7 +141,7 @@ class PasskeyChallengeInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `validatePasskeyChallenge - Refuses while passkeys are disabled and records nothing`() = runTest {
+    fun `validatePasskeyChallenge - Refuse while passkeys are disabled and record nothing`() = runTest {
         every { sessionPasskeyManager.checkEnabled() } throws
             recoverableBusinessExceptionOf("flow.passkey.disabled", "description.flow.passkey.disabled")
 
@@ -153,7 +153,7 @@ class PasskeyChallengeInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `getRequestOptions - Asks for the passkeys of the account alone`() = runTest {
+    fun `getRequestOptions - Ask for the passkeys of the account alone`() = runTest {
         val passkeys = listOf(passkeyOf(userId))
         every { sessionPasskeyManager.checkEnabled() } returns Unit
         coEvery { passkeyManager.findByUserId(userId) } returns passkeys

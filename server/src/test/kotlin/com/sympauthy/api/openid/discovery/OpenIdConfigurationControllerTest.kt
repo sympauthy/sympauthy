@@ -93,7 +93,7 @@ class OpenIdConfigurationControllerTest {
     lateinit var controller: OpenIdConfigurationController
 
     @Test
-    fun `getConfiguration - Advertises the response types the authorization endpoint implements`() = runTest {
+    fun `getConfiguration - Advertise the response types the authorization endpoint implements`() = runTest {
         val configuration = configuration()
 
         assertEquals(listOf("code"), configuration.responseTypesSupported)
@@ -101,7 +101,7 @@ class OpenIdConfigurationControllerTest {
     }
 
     @Test
-    fun `getConfiguration - Advertises the grant types the token endpoint dispatches on`() = runTest {
+    fun `getConfiguration - Advertise the grant types the token endpoint dispatches on`() = runTest {
         val configuration = configuration()
 
         assertEquals(
@@ -117,7 +117,7 @@ class OpenIdConfigurationControllerTest {
     }
 
     @Test
-    fun `getConfiguration - Advertises the code challenge methods PKCE verifies`() = runTest {
+    fun `getConfiguration - Advertise the code challenge methods PKCE verifies`() = runTest {
         val configuration = configuration()
 
         assertEquals(listOf("S256"), configuration.codeChallengeMethodsSupported)
@@ -125,19 +125,19 @@ class OpenIdConfigurationControllerTest {
     }
 
     @Test
-    fun `getConfiguration - Advertises the prompt values the authorization endpoint serves`() = runTest {
+    fun `getConfiguration - Advertise the prompt values the authorization endpoint serves`() = runTest {
         val configuration = configuration()
 
         assertEquals(listOf("none", "login", "select_account", "create"), configuration.promptValuesSupported)
     }
 
     @Test
-    fun `getConfiguration - Advertises the one response mode the authorization endpoint answers with`() = runTest {
+    fun `getConfiguration - Advertise the one response mode the authorization endpoint answers with`() = runTest {
         assertEquals(listOf("query"), configuration().responseModesSupported)
     }
 
     @Test
-    fun `getConfiguration - Advertises that a client may send no request object`() = runTest {
+    fun `getConfiguration - Advertise that a client may send no request object`() = runTest {
         val configuration = configuration()
 
         assertEquals(false, configuration.requestParameterSupported)
@@ -146,7 +146,7 @@ class OpenIdConfigurationControllerTest {
     }
 
     @Test
-    fun `getConfiguration - Advertises the logout endpoint and back-channel logout naming sid, not front-channel`() =
+    fun `getConfiguration - Advertise the logout endpoint and back-channel logout naming sid, not front-channel`() =
         runTest {
             val configuration = configuration()
 
@@ -157,12 +157,12 @@ class OpenIdConfigurationControllerTest {
         }
 
     @Test
-    fun `getConfiguration - Advertises the one claim type this server returns`() = runTest {
+    fun `getConfiguration - Advertise the one claim type this server returns`() = runTest {
         assertEquals(listOf("normal"), configuration().claimTypesSupported)
     }
 
     @Test
-    fun `getConfiguration - Advertises the client authentication methods the token endpoint accepts`() = runTest {
+    fun `getConfiguration - Advertise the client authentication methods the token endpoint accepts`() = runTest {
         assertEquals(
             listOf("client_secret_basic", "client_secret_post", "none"),
             configuration().tokenEndpointAuthMethodsSupported
@@ -170,7 +170,7 @@ class OpenIdConfigurationControllerTest {
     }
 
     @Test
-    fun `getConfiguration - Advertises the client authentication methods the revocation endpoint accepts`() =
+    fun `getConfiguration - Advertise the client authentication methods the revocation endpoint accepts`() =
         runTest {
             assertEquals(
                 listOf("client_secret_basic", "client_secret_post", "none"),
@@ -179,7 +179,7 @@ class OpenIdConfigurationControllerTest {
         }
 
     @Test
-    fun `getConfiguration - Advertises the client authentication methods the introspection endpoint accepts`() =
+    fun `getConfiguration - Advertise the client authentication methods the introspection endpoint accepts`() =
         runTest {
             assertEquals(
                 listOf("client_secret_basic", "client_secret_post"),
@@ -188,17 +188,17 @@ class OpenIdConfigurationControllerTest {
         }
 
     @Test
-    fun `getConfiguration - Advertises the one subject type this server issues`() = runTest {
+    fun `getConfiguration - Advertise the one subject type this server issues`() = runTest {
         assertEquals(listOf("public"), configuration().subjectTypesSupported)
     }
 
     @Test
-    fun `getConfiguration - Advertises that a client may send the claims parameter`() = runTest {
+    fun `getConfiguration - Advertise that a client may send the claims parameter`() = runTest {
         assertEquals(true, configuration().claimsParameterSupported)
     }
 
     @Test
-    fun `getConfiguration - Advertises a claim whose file names the discovery document`() = runTest {
+    fun `getConfiguration - Advertise a claim whose file names the discovery document`() = runTest {
         val configuration = configurationWithClaims(
             claim(OpenIdConnectClaimId.EMAIL, verifiedId = OpenIdConnectClaimId.EMAIL_VERIFIED)
         )
@@ -210,14 +210,14 @@ class OpenIdConfigurationControllerTest {
     }
 
     @Test
-    fun `getConfiguration - Advertises a claim of the deployment's own that names the document`() = runTest {
+    fun `getConfiguration - Advertise a claim of the deployment's own that names the document`() = runTest {
         val configuration = configurationWithClaims(claim("loyalty_tier"))
 
         assertEquals(listOf("loyalty_tier"), configuration.claimsSupported)
     }
 
     @Test
-    fun `getConfiguration - Advertises no claim the deployment carries and does not advertise`() = runTest {
+    fun `getConfiguration - Advertise no claim the deployment carries and does not advertise`() = runTest {
         val configuration = configurationWithClaims(
             claim(OpenIdConnectClaimId.NAME),
             claim(OpenIdConnectClaimId.EMAIL, publishedIn = setOf(ClaimPublicationPlace.ID_TOKEN))

@@ -38,7 +38,7 @@ class UserAuthenticationTest {
     }
 
     @Test
-    fun `getName - Returns the id of the authenticated user`() {
+    fun `getName - Return the id of the authenticated user`() {
         val id = UUID.randomUUID()
         val token = mockk<AuthenticationToken> {
             every { grant } returns mockk { every { userId } returns id }
@@ -55,7 +55,7 @@ class UserAuthenticationTest {
     }
 
     @Test
-    fun `getName - Throws 403 when the token is bound to no user`() {
+    fun `getName - Throw 403 when the token is bound to no user`() {
         val token = mockk<AuthenticationToken> {
             every { grant } returns mockk { every { userId } returns null }
         }
@@ -73,7 +73,7 @@ class UserAuthenticationTest {
     }
 
     @Test
-    fun `getRoles - Returns IS_USER when no admin scopes`() {
+    fun `getRoles - Return IS_USER when no admin scopes`() {
         val auth = createAuthentication(
             grantedScopes = listOf(GrantableUserScope(scope = "openid", publishedIn = setOf(DISCOVERY)))
         )
@@ -82,7 +82,7 @@ class UserAuthenticationTest {
     }
 
     @Test
-    fun `getRoles - Returns IS_ADMIN and per-scope roles when admin scopes present`() {
+    fun `getRoles - Return IS_ADMIN and per-scope roles when admin scopes present`() {
         val auth = createAuthentication(
             consentedScopes = listOf(ConsentableUserScope(scope = "profile")),
             grantedScopes = listOf(
@@ -100,7 +100,7 @@ class UserAuthenticationTest {
     }
 
     @Test
-    fun `getRoles - Does not add IS_ADMIN when only non-admin scopes`() {
+    fun `getRoles - Do not add IS_ADMIN when only non-admin scopes`() {
         val auth = createAuthentication(
             consentedScopes = listOf(ConsentableUserScope(scope = "profile")),
             grantedScopes = listOf(GrantableUserScope(scope = "openid", publishedIn = setOf(DISCOVERY)))

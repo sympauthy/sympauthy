@@ -118,7 +118,7 @@ class AuthorizationWebhookUserScopeGrantingManagerTest {
     )
 
     @Test
-    fun `applyAuthorizationWebhookScopeGranting - returns empty result when no webhook configured`() = runTest {
+    fun `applyAuthorizationWebhookScopeGranting - return empty result when no webhook configured`() = runTest {
         val session = mockSessionWithoutUser()
         val client = mockClient()
         coEvery { clientManager.findClientById("test-client") } returns client
@@ -132,7 +132,7 @@ class AuthorizationWebhookUserScopeGrantingManagerTest {
     }
 
     @Test
-    fun `applyAuthorizationWebhookScopeGranting - grants and denies scopes based on webhook response`() = runTest {
+    fun `applyAuthorizationWebhookScopeGranting - grant and denies scopes based on webhook response`() = runTest {
         val session = mockSession()
         val client = mockClient(receivers = listOf(receiver))
         coEvery { clientManager.findClientById("test-client") } returns client
@@ -174,7 +174,7 @@ class AuthorizationWebhookUserScopeGrantingManagerTest {
     }
 
     @Test
-    fun `applyAuthorizationWebhookScopeGranting - declines all scopes on failure when onFailure is DENY_ALL`() =
+    fun `applyAuthorizationWebhookScopeGranting - decline all scopes on failure when onFailure is DENY_ALL`() =
         runTest {
             val session = mockSession()
             val client = mockClient(
@@ -195,7 +195,7 @@ class AuthorizationWebhookUserScopeGrantingManagerTest {
         }
 
     @Test
-    fun `applyAuthorizationWebhookScopeGranting - Degrades the receiver's condition on a 4xx`() = runTest {
+    fun `applyAuthorizationWebhookScopeGranting - Degrade the receiver's condition on a 4xx`() = runTest {
         val session = mockSession()
         coEvery { clientManager.findClientById("test-client") } returns mockClient(
             receivers = listOf(receiver), onFailure = AuthorizationWebhookOnFailure.DENY_ALL
@@ -213,7 +213,7 @@ class AuthorizationWebhookUserScopeGrantingManagerTest {
     }
 
     @Test
-    fun `applyAuthorizationWebhookScopeGranting - Follows onFailure without calling a webhook whose breaker is open`() =
+    fun `applyAuthorizationWebhookScopeGranting - Follow onFailure without calling a webhook whose breaker is open`() =
         runTest {
             val session = mockSession()
             coEvery { clientManager.findClientById("test-client") } returns mockClient(
@@ -236,7 +236,7 @@ class AuthorizationWebhookUserScopeGrantingManagerTest {
 
     @Test
     @Suppress("MaxLineLength")
-    fun `applyAuthorizationWebhookScopeGranting - returns empty result on failure when onFailure is FALLBACK_TO_RULES`() =
+    fun `applyAuthorizationWebhookScopeGranting - return empty result on failure when onFailure is FALLBACK_TO_RULES`() =
         runTest {
             val session = mockSession()
             val client = mockClient(
@@ -257,7 +257,7 @@ class AuthorizationWebhookUserScopeGrantingManagerTest {
         }
 
     @Test
-    fun `applyAuthorizationWebhookScopeGranting - grants additional scopes within allowed-scopes`() = runTest {
+    fun `applyAuthorizationWebhookScopeGranting - grant additional scopes within allowed-scopes`() = runTest {
         val extraScope = GrantableUserScope("extra-scope", publishedIn = emptySet())
         val session = mockSession()
         val client = mockClient(
@@ -282,7 +282,7 @@ class AuthorizationWebhookUserScopeGrantingManagerTest {
     }
 
     @Test
-    fun `applyAuthorizationWebhookScopeGranting - does not grant a scope the client may not hold`() = runTest {
+    fun `applyAuthorizationWebhookScopeGranting - do not grant a scope the client may not hold`() = runTest {
         val session = mockSession()
         val client = mockClient(receivers = listOf(receiver))
         coEvery { clientManager.findClientById("test-client") } returns client
@@ -303,7 +303,7 @@ class AuthorizationWebhookUserScopeGrantingManagerTest {
     }
 
     @Test
-    fun `applyAuthorizationWebhookScopeGranting - Opens one breaker for the clients sharing a receiver`() =
+    fun `applyAuthorizationWebhookScopeGranting - Open one breaker for the clients sharing a receiver`() =
         runTest {
             val sessionA = mockSession(clientId = "app-a")
             val sessionB = mockSession(clientId = "app-b")

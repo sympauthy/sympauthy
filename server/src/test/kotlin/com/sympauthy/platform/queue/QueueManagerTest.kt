@@ -100,7 +100,7 @@ class QueueManagerTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `enqueue - Nudges once the transaction writing the item has committed`(database: Database) =
+    fun `enqueue - Nudge once the transaction writing the item has committed`(database: Database) =
         withFixture(database) {
             val nudges = Nudges()
             val writer = database.bean<TransactionalQueueWriter>()
@@ -114,7 +114,7 @@ class QueueManagerTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `enqueue - Takes the item back with a transaction that rolls back`(database: Database) =
+    fun `enqueue - Take the item back with a transaction that rolls back`(database: Database) =
         withFixture(database) {
             val nudges = Nudges()
             val writer = database.bean<TransactionalQueueWriter>()

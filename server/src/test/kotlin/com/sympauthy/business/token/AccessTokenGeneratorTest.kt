@@ -124,7 +124,7 @@ class AccessTokenGeneratorTest {
     }
 
     @Test
-    fun `generateAccessToken - Claims nothing about a person under a client credentials grant`() = runTest {
+    fun `generateAccessToken - Claim nothing about a person under a client credentials grant`() = runTest {
         val builder = stubGeneration()
 
         generator.generateAccessToken(
@@ -157,7 +157,7 @@ class AccessTokenGeneratorTest {
     }
 
     @Test
-    fun `generateAccessToken - States the acting client under a grant a token exchange opened`() = runTest {
+    fun `generateAccessToken - State the acting client under a grant a token exchange opened`() = runTest {
         val builder = stubGeneration()
 
         generator.generateAccessToken(
@@ -171,7 +171,7 @@ class AccessTokenGeneratorTest {
     }
 
     @Test
-    fun `generateAccessToken - Expires no later than the grant it is issued under`() = runTest {
+    fun `generateAccessToken - Expire no later than the grant it is issued under`() = runTest {
         val grantExpirationDate = LocalDateTime.now().plusMinutes(1).withNano(0)
         val saved = slot<AuthenticationTokenEntity>()
         val builder = stubGeneration(saved = saved)

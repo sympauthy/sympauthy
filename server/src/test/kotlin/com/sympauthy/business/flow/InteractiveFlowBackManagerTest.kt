@@ -86,7 +86,7 @@ class InteractiveFlowBackManagerTest {
         InteractiveFlowCurrentStep(step, InteractiveFlowStepPage.MfaTotpChallenge, mockk())
 
     @Test
-    fun `prepareBack - Undoes the last step the end-user acted on, passing over those they did not`() =
+    fun `prepareBack - Undo the last step the end-user acted on, passing over those they did not`() =
         runTest {
             val signOut = PreparedUndo.Apply { it }
             handlerOf(SIGN_IN, undo = signOut)
@@ -103,7 +103,7 @@ class InteractiveFlowBackManagerTest {
         }
 
     @Test
-    fun `prepareBack - Offers none across a step whose action changed the account`() = runTest {
+    fun `prepareBack - Offer none across a step whose action changed the account`() = runTest {
         handlerOf(SIGN_IN, undo = PreparedUndo.Apply { it })
         handlerOf(TOTP_CHALLENGE, undo = PreparedUndo.Stop)
         handlerOf(CLAIMS)
@@ -115,7 +115,7 @@ class InteractiveFlowBackManagerTest {
     }
 
     @Test
-    fun `prepareBack - Offers none from the first step of the session`() = runTest {
+    fun `prepareBack - Offer none from the first step of the session`() = runTest {
         handlerOf(SIGN_IN)
         handlerOf(CLAIMS)
 
@@ -123,7 +123,7 @@ class InteractiveFlowBackManagerTest {
     }
 
     @Test
-    fun `prepareBack - Offers none where every step before the current one passes`() = runTest {
+    fun `prepareBack - Offer none where every step before the current one passes`() = runTest {
         handlerOf(SIGN_IN)
         handlerOf(CLAIMS)
 
@@ -131,7 +131,7 @@ class InteractiveFlowBackManagerTest {
     }
 
     @Test
-    fun `prepareBack - Withdraws a gate the end-user's own action added rather than walking back`() =
+    fun `prepareBack - Withdraw a gate the end-user's own action added rather than walking back`() =
         runTest {
             val withdrawal = PreparedUndo.Apply { it }
             handlerOf(PASSWORD_RESET, withdrawal = withdrawal)
@@ -147,7 +147,7 @@ class InteractiveFlowBackManagerTest {
         }
 
     @Test
-    fun `prepareBack - Offers none from a page the session no longer stands on`() = runTest {
+    fun `prepareBack - Offer none from a page the session no longer stands on`() = runTest {
         handlerOf(SIGN_IN, undo = PreparedUndo.Apply { it })
         handlerOf(TOTP_CHALLENGE, undo = PreparedUndo.Apply { it })
         handlerOf(CLAIMS)
@@ -159,7 +159,7 @@ class InteractiveFlowBackManagerTest {
     }
 
     @Test
-    fun `prepareBack - Offers none on a session where every step has resolved`() = runTest {
+    fun `prepareBack - Offer none on a session where every step has resolved`() = runTest {
         handlerOf(SIGN_IN, undo = PreparedUndo.Apply { it })
         handlerOf(CLAIMS)
 
@@ -167,7 +167,7 @@ class InteractiveFlowBackManagerTest {
     }
 
     @Test
-    fun `prepareBack - Walks back from a settled step whose page is served beside the current one`() =
+    fun `prepareBack - Walk back from a settled step whose page is served beside the current one`() =
         runTest {
             val reopen = PreparedUndo.Apply { it }
             handlerOf(SIGN_IN)
@@ -185,7 +185,7 @@ class InteractiveFlowBackManagerTest {
         }
 
     @Test
-    fun `prepareBack - Offers a gate's withdrawal from its page served beside the current one`() =
+    fun `prepareBack - Offer a gate's withdrawal from its page served beside the current one`() =
         runTest {
             val withdrawal = PreparedUndo.Apply { it }
             handlerOf(PASSWORD_RESET, withdrawal = withdrawal, servedBeside = setOf(PASSWORD_RESET_VALIDATION))
@@ -202,7 +202,7 @@ class InteractiveFlowBackManagerTest {
         }
 
     @Test
-    fun `goBack - Leads back to the current step, writing nothing, from a page of a step not reached yet`() =
+    fun `goBack - Lead back to the current step, writing nothing, from a page of a step not reached yet`() =
         runTest {
             handlerOf(SIGN_IN, undo = PreparedUndo.Apply { error("Nothing is undone.") })
             handlerOf(MFA_CHALLENGE)
@@ -215,7 +215,7 @@ class InteractiveFlowBackManagerTest {
         }
 
     @Test
-    fun `goBack - Unsets the step gone back to before, then applies the undo`() = runTest {
+    fun `goBack - Unset the step gone back to before, then apply the undo`() = runTest {
         val session = session(SIGN_IN, CLAIMS)
         val unset = mockk<OnGoingInteractiveFlowSession>()
         val undone = mockk<OnGoingInteractiveFlowSession>()
@@ -227,7 +227,7 @@ class InteractiveFlowBackManagerTest {
     }
 
     @Test
-    fun `goBack - Answers the session as it is, writing nothing, where no back is offered`() = runTest {
+    fun `goBack - Answer the session as it is, writing nothing, where no back is offered`() = runTest {
         handlerOf(SIGN_IN)
         handlerOf(CLAIMS)
         val session = session(SIGN_IN, CLAIMS)

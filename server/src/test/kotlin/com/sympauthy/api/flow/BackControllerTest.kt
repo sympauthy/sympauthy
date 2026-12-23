@@ -59,7 +59,7 @@ class BackControllerTest {
     }
 
     @Test
-    fun `goBack - Goes back from the step the page names, and answers where the session then stands`() = runTest {
+    fun `goBack - Go back from the step the page names, and answer where the session then stands`() = runTest {
         givenTheHelperRunsTheUpdate()
         val wentBack = mockk<OnGoingInteractiveFlowSession>()
         coEvery { backManager.goBack(session, current, InteractiveFlowStep.CLAIMS) } returns wentBack
@@ -71,7 +71,7 @@ class BackControllerTest {
     }
 
     @Test
-    fun `goBack - Undoes nothing where the page names no step`() = runTest {
+    fun `goBack - Undo nothing where the page names no step`() = runTest {
         givenTheHelperRunsTheUpdate()
 
         controller.goBack(StateAuthentication("encoded-state"), observedRequestOf(), "unknown")

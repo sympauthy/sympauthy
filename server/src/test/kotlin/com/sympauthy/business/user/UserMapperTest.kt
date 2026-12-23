@@ -14,7 +14,7 @@ class UserMapperTest {
     private val mapper = UserMapper()
 
     @Test
-    fun `toUser - maps all fields`() {
+    fun `toUser - map all fields`() {
         val id = UUID.randomUUID()
         val creationDate = LocalDateTime.now().minusDays(1)
         val entity = entity(id = id, status = UserStatus.DISABLED.name, creationDate = creationDate)
@@ -27,7 +27,7 @@ class UserMapperTest {
     }
 
     @Test
-    fun `toUser - Carries both last dates`() {
+    fun `toUser - Carry both last dates`() {
         val lastAuthenticationDate = LocalDateTime.now().minusHours(2)
         val lastRefreshDate = LocalDateTime.now().minusHours(1)
         val entity = UserEntity(
@@ -45,7 +45,7 @@ class UserMapperTest {
     }
 
     @Test
-    fun `toUser - throws when status is unknown`() {
+    fun `toUser - throw when status is unknown`() {
         val entity = entity(status = "UNKNOWN")
 
         val exception = assertThrows<BusinessException> {

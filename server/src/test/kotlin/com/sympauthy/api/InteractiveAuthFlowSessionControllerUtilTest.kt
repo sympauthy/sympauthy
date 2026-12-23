@@ -120,7 +120,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
     )
 
     @Test
-    fun `fetchSessionAndObserveRequest - Records where the request that resolved the session came from`() = runTest {
+    fun `fetchSessionAndObserveRequest - Record where the request that resolved the session came from`() = runTest {
         val sessionId = UUID.randomUUID()
         val session = ongoing(sessionId)
         coEvery { sessionManager.verifyEncodedInternalState("encoded-state") } returns
@@ -136,7 +136,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
      * and the state outlives the flow — a replay must not re-open one.
      */
     @Test
-    fun `fetchSessionAndObserveRequest - Records nothing against a session that has reached its end`() =
+    fun `fetchSessionAndObserveRequest - Record nothing against a session that has reached its end`() =
         runTest {
             val session = mockk<CompletedInteractiveFlowSession>()
             coEvery { sessionManager.verifyEncodedInternalState("encoded-state") } returns
@@ -150,7 +150,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
     /** The cleaner deletes an expired session and its places in one transaction; a row landing between
      * the two fails the delete's foreign key and rolls the whole collection back. */
     @Test
-    fun `fetchSessionAndObserveRequest - Records nothing against a session the cleaner is entitled to`() =
+    fun `fetchSessionAndObserveRequest - Record nothing against a session the cleaner is entitled to`() =
         runTest {
             val session = expiredOngoing()
             coEvery { sessionManager.verifyEncodedInternalState("encoded-state") } returns
@@ -162,7 +162,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
         }
 
     @Test
-    fun `fetchSessionAndObserveRequest - Records nothing where the state named no session`() = runTest {
+    fun `fetchSessionAndObserveRequest - Record nothing where the state named no session`() = runTest {
         coEvery { sessionManager.verifyEncodedInternalState("forged-state") } returns
             FailedVerifyEncodedStateResult("flow.state.invalid")
 
@@ -172,7 +172,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
     }
 
     @Test
-    fun `observeStartedSession - Records where the session a controller just created was started from`() =
+    fun `observeStartedSession - Record where the session a controller just created was started from`() =
         runTest {
             val sessionId = UUID.randomUUID()
             val session = mockk<OnGoingInteractiveFlowSession> { every { id } returns sessionId }
@@ -184,7 +184,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
 
     /** A promotion finding an identifier taken refuses the completion, which the step's work left to here. */
     @Test
-    fun `fetchOnGoingSessionThenUpdateAndRedirect - Fails the session where completing it is refused`() =
+    fun `fetchOnGoingSessionThenUpdateAndRedirect - Fail the session where completing it is refused`() =
         runTest {
             val errorUri = URI.create("https://flow.example.com/error?state=encoded-state")
             val session = ongoingInFlow(UUID.randomUUID())
@@ -211,7 +211,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
         }
 
     @Test
-    fun `fetchOnGoingSessionThenUpdateAndRedirect - Fails the session where a mechanism it rests on fails`() =
+    fun `fetchOnGoingSessionThenUpdateAndRedirect - Fail the session where a mechanism it rests on fails`() =
         runTest {
             val errorUri = URI.create("https://flow.example.com/error?state=encoded-state")
             val session = ongoingInFlow(UUID.randomUUID())
@@ -236,7 +236,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
         }
 
     @Test
-    fun `fetchOnGoingSessionWithCurrentStepThenUpdateAndRedirect - Hands the update where the session stands`() =
+    fun `fetchOnGoingSessionWithCurrentStepThenUpdateAndRedirect - Hand the update where the session stands`() =
         runTest {
             val stepUri = URI.create("https://flow.example.com/mfa?state=encoded-state")
             val session = ongoingInFlow(UUID.randomUUID())
@@ -265,7 +265,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
         }
 
     @Test
-    fun `fetchOnGoingSessionThenRunAndRedirect - Fails the session where its step cannot be read`() =
+    fun `fetchOnGoingSessionThenRunAndRedirect - Fail the session where its step cannot be read`() =
         runTest {
             val errorUri = URI.create("https://flow.example.com/error?state=encoded-state")
             val session = ongoingInFlow(UUID.randomUUID())
@@ -290,7 +290,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
         }
 
     @Test
-    fun `fetchOnGoingSessionWithUserThenUpdateAndRedirect - Fails the session where its user cannot be read`() =
+    fun `fetchOnGoingSessionWithUserThenUpdateAndRedirect - Fail the session where its user cannot be read`() =
         runTest {
             val errorUri = URI.create("https://flow.example.com/error?state=encoded-state")
             val session = ongoingInFlow(UUID.randomUUID())
@@ -321,7 +321,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
         }
 
     @Test
-    fun `fetchOnGoingSessionWithUserThenUpdateAndRedirect - Redirects off its step, updating nothing`() =
+    fun `fetchOnGoingSessionWithUserThenUpdateAndRedirect - Redirect off its step, updating nothing`() =
         runTest {
             val stepUri = URI.create("https://flow.example.com/sign-in?state=encoded-state")
             val session = ongoingInFlow(UUID.randomUUID())
@@ -346,7 +346,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
         }
 
     @Test
-    fun `fetchOnGoingSessionWithUserThenRunAndRedirect - Fails the session where its user cannot be read`() =
+    fun `fetchOnGoingSessionWithUserThenRunAndRedirect - Fail the session where its user cannot be read`() =
         runTest {
             val errorUri = URI.create("https://flow.example.com/error?state=encoded-state")
             val session = ongoingInFlow(UUID.randomUUID())
@@ -377,7 +377,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
         }
 
     @Test
-    fun `fetchOnGoingSessionWithUserThenRunAndRedirect - Redirects off its step, running nothing`() =
+    fun `fetchOnGoingSessionWithUserThenRunAndRedirect - Redirect off its step, running nothing`() =
         runTest {
             val stepUri = URI.create("https://flow.example.com/sign-in?state=encoded-state")
             val session = ongoingInFlow(UUID.randomUUID())
@@ -402,7 +402,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
         }
 
     @Test
-    fun `fetchOnGoingSessionThenUpdateAndRedirect - Moves on a session standing on no step, updating nothing`() =
+    fun `fetchOnGoingSessionThenUpdateAndRedirect - Move on a session standing on no step, updating nothing`() =
         runTest {
             val handBackUri = URI.create("https://client.example.com/callback?code=code")
             val session = ongoingInFlow(UUID.randomUUID())
@@ -427,7 +427,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
         }
 
     @Test
-    fun `fetchOnGoingSessionThenRunAndRedirect - Runs a route served beside the step the session stands on`() =
+    fun `fetchOnGoingSessionThenRunAndRedirect - Run a route served beside the step the session stands on`() =
         runTest {
             val session = ongoingInFlow(UUID.randomUUID())
             val flow = mockk<InteractiveFlow>()
@@ -454,7 +454,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
 
     /** The enrollment's follow-up is walked before any request persisted it, so only the walked session holds it. */
     @Test
-    fun `fetchOnGoingSessionThenRunAndRedirect - Runs the route on the session the step was read from`() =
+    fun `fetchOnGoingSessionThenRunAndRedirect - Run the route on the session the step was read from`() =
         runTest {
             val session = ongoingInFlow(UUID.randomUUID())
             val walked = mockk<OnGoingInteractiveFlowSession> {
@@ -483,7 +483,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
         }
 
     @Test
-    fun `fetchOnGoingSessionThenUpdateAndRedirect - Applies the update to the session the step was read from`() =
+    fun `fetchOnGoingSessionThenUpdateAndRedirect - Apply the update to the session the step was read from`() =
         runTest {
             val stepUri = URI.create("https://flow.example.com/claims?state=encoded-state")
             val session = ongoingInFlow(UUID.randomUUID())
@@ -509,7 +509,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
         }
 
     @Test
-    fun `fetchOnGoingSessionWithUserThenRunOrRedirect - Runs a route served beside the step, handing the step read`() =
+    fun `fetchOnGoingSessionWithUserThenRunOrRedirect - Run a route served beside the step, handing the step read`() =
         runTest {
             val session = ongoingInFlow(UUID.randomUUID())
             val flow = mockk<InteractiveFlow>()
@@ -542,7 +542,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
         }
 
     @Test
-    fun `fetchOnGoingSessionWithUserThenRunOrRedirect - Redirects off its step without reading the user`() =
+    fun `fetchOnGoingSessionWithUserThenRunOrRedirect - Redirect off its step without reading the user`() =
         runTest {
             val stepUri = URI.create("https://flow.example.com/claims?state=encoded-state")
             val session = ongoingInFlow(UUID.randomUUID())
@@ -567,7 +567,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
         }
 
     @Test
-    fun `fetchOnGoingSessionWithUserThenRunOrRedirect - Refuses a session that has ended`() = runTest {
+    fun `fetchOnGoingSessionWithUserThenRunOrRedirect - Refuse a session that has ended`() = runTest {
         val session = mockk<CompletedInteractiveFlowSession> { every { flowId } returns "flow-id" }
         coEvery { sessionManager.verifyEncodedInternalState("encoded-state") } returns
             SuccessVerifyEncodedStateResult(session)
@@ -587,7 +587,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
     }
 
     @Test
-    fun `fetchOnGoingSessionWithUserThenRunOrMoveOn - Fails the session the run refuses, answering its error page`() =
+    fun `fetchOnGoingSessionWithUserThenRunOrMoveOn - Fail the session the run refuses, answering its error page`() =
         runTest {
             val errorUri = URI.create("https://flow.example.com/error?state=encoded-state")
             val session = ongoingInFlow(UUID.randomUUID())
@@ -614,7 +614,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
         }
 
     @Test
-    fun `fetchOnGoingSessionWithUserThenRunOrMoveOn - Redirects from the session the run moved on, read afresh`() =
+    fun `fetchOnGoingSessionWithUserThenRunOrMoveOn - Redirect from the session the run moved on, read afresh`() =
         runTest {
             val stepUri = URI.create("https://flow.example.com/claims?state=encoded-state")
             val sessionId = UUID.randomUUID()
@@ -643,7 +643,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
         }
 
     @Test
-    fun `fetchOnGoingSessionThenRun - Answers off its step without running`() = runTest {
+    fun `fetchOnGoingSessionThenRun - Answer off its step without running`() = runTest {
         val session = ongoingInFlow(UUID.randomUUID())
         stubFlowOf(session, mockk())
         coEvery { engine.currentStepOrNull(session) } returns signInStep(session)
@@ -660,7 +660,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
     }
 
     @Test
-    fun `fetchOnGoingSessionThenRun - Fails the session where its step cannot be read, answering off its step`() =
+    fun `fetchOnGoingSessionThenRun - Fail the session where its step cannot be read, answering off its step`() =
         runTest {
             val session = ongoingInFlow(UUID.randomUUID())
             val failed = mockk<FailedInteractiveFlowSession>()
@@ -685,7 +685,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
         }
 
     @Test
-    fun `fetchOnGoingSessionThenUpdateAndRedirect - Routes a lost completion by where the winner left it`() =
+    fun `fetchOnGoingSessionThenUpdateAndRedirect - Route a lost completion by where the winner left it`() =
         runTest {
             val errorUri = URI.create("https://flow.example.com/error?state=encoded-state")
             val session = ongoingInFlow(UUID.randomUUID())
@@ -715,7 +715,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
         }
 
     @Test
-    fun `fetchSessionThenAnswerFailureOrRedirect - Answers a failed session with the values of its failure`() =
+    fun `fetchSessionThenAnswerFailureOrRedirect - Answer a failed session with the values of its failure`() =
         runTest {
             val session = failedSession(errorValues = mapOf("expirationDate" to "2026-08-31T10:00"))
             coEvery { sessionManager.verifyEncodedInternalState("encoded-state") } returns
@@ -732,7 +732,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
         }
 
     @Test
-    fun `fetchSessionThenAnswerFailureOrRedirect - Answers a state that verifies to no session with its refusal`() =
+    fun `fetchSessionThenAnswerFailureOrRedirect - Answer a state that verifies to no session with its refusal`() =
         runTest {
             val sessionId = UUID.randomUUID().toString()
             coEvery { sessionManager.verifyEncodedInternalState("encoded-state") } returns
@@ -752,7 +752,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
 
     /** The step leads to the error page, so a redirect would send the browser back to the page asking. */
     @Test
-    fun `fetchSessionThenAnswerFailureOrRedirect - Answers a session already handed off with that failure`() =
+    fun `fetchSessionThenAnswerFailureOrRedirect - Answer a session already handed off with that failure`() =
         runTest {
             val session = mockk<CompletedInteractiveFlowSession>()
             coEvery { sessionManager.verifyEncodedInternalState("encoded-state") } returns
@@ -770,7 +770,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
         }
 
     @Test
-    fun `fetchSessionThenAnswerFailureOrRedirect - Records and redirects an ongoing session`() =
+    fun `fetchSessionThenAnswerFailureOrRedirect - Record and redirect an ongoing session`() =
         runTest {
             val redirectUri = URI.create("https://flow.example.com/sign-in?state=encoded-state")
             val sessionId = UUID.randomUUID()
@@ -798,7 +798,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
 
     /** The other entry points send such a session to the default flow's error page, which is this one. */
     @Test
-    fun `fetchSessionThenAnswerFailureOrRedirect - Fails a session whose flow is no longer configured`() = runTest {
+    fun `fetchSessionThenAnswerFailureOrRedirect - Fail a session whose flow is no longer configured`() = runTest {
         val session = ongoingInFlow(UUID.randomUUID())
         val invalidFlow = businessExceptionOf("flow.web.invalid_flow")
         val failed = failedSession(errorDetailsId = "flow.web.invalid_flow", errorDescriptionId = null)
@@ -815,7 +815,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
     }
 
     @Test
-    fun `fetchSessionThenAnswerFailureOrRedirect - Fails the session where completing it is refused`() = runTest {
+    fun `fetchSessionThenAnswerFailureOrRedirect - Fail the session where completing it is refused`() = runTest {
         val session = ongoingInFlow(UUID.randomUUID())
         val refusal = businessExceptionOf("user.promote.identifier_taken")
         val failed = failedSession(errorDetailsId = "user.promote.identifier_taken", errorDescriptionId = null)
@@ -834,7 +834,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
     private suspend fun answerErrorPage(): BusinessException = answerErrorPageWithSession().first
 
     @Test
-    fun `getBackUrlOrNull - Links back from the page where the session stands, offering it`() = runTest {
+    fun `getBackUrlOrNull - Link back from the page where the session stands, offering it`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
         val current =
             InteractiveFlowCurrentStep(InteractiveFlowStep.CLAIMS, InteractiveFlowStepPage.CollectClaims, session)
@@ -850,7 +850,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
     }
 
     @Test
-    fun `getBackUrlOrNull - Links back from a page served beside the step the session stands on`() = runTest {
+    fun `getBackUrlOrNull - Link back from a page served beside the step the session stands on`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
         val current = InteractiveFlowCurrentStep(
             InteractiveFlowStep.MFA_CHALLENGE, InteractiveFlowStepPage.MfaSelectionForChallenge, session
@@ -867,7 +867,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
     }
 
     @Test
-    fun `getBackUrlOrNull - Links nowhere where the page offers no back`() = runTest {
+    fun `getBackUrlOrNull - Link nowhere where the page offers no back`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
         coEvery { backManager.prepareBack(session, null, InteractiveFlowStep.CLAIMS) } returns PreparedBack.None
 
@@ -876,7 +876,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
     }
 
     @Test
-    fun `fetchSessionThenLeave - Cancels a running session and sends the end-user where leaving it leads`() =
+    fun `fetchSessionThenLeave - Cancel a running session and send the end-user where leaving it leads`() =
         runTest {
             val session = ongoing(UUID.randomUUID())
             val cancelled = mockk<CancelledInteractiveFlowSession>()
@@ -891,7 +891,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
         }
 
     @Test
-    fun `fetchSessionThenLeave - Leaves a session that has ended as it is`() = runTest {
+    fun `fetchSessionThenLeave - Leave a session that has ended as it is`() = runTest {
         val session = failedSession()
         val leaveUri = URI.create("https://client.example.com/callback?error=access_denied")
         coEvery { sessionManager.verifyEncodedInternalState("encoded-state") } returns
@@ -904,7 +904,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
     }
 
     @Test
-    fun `fetchSessionThenLeave - Sends the end-user where a session with no way out stands`() = runTest {
+    fun `fetchSessionThenLeave - Send the end-user where a session with no way out stands`() = runTest {
         val session = mockk<CompletedInteractiveFlowSession> { every { flowId } returns "flow-id" }
         val flow = mockk<InteractiveFlow>()
         val errorUri = URI.create("https://flow.example.com/error?state=encoded-state")
@@ -922,7 +922,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
     }
 
     @Test
-    fun `fetchSessionThenLeave - Shows the step a running session with nowhere to go stands on, advancing nothing`() =
+    fun `fetchSessionThenLeave - Show the step a running session with nowhere to go stands on, advancing nothing`() =
         runTest {
             val session = ongoing(UUID.randomUUID())
             val flow = mockk<InteractiveFlow>()
@@ -948,7 +948,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
         }
 
     @Test
-    fun `fetchSessionThenLeave - Carries a state resolving to no session to the error page`() = runTest {
+    fun `fetchSessionThenLeave - Carry a state resolving to no session to the error page`() = runTest {
         val flow = mockk<InteractiveFlow>()
         val errorUri = URI.create("https://flow.example.com/error?state=encoded-state")
         coEvery { sessionManager.verifyEncodedInternalState("encoded-state") } returns
@@ -969,7 +969,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
         )
 
     @Test
-    fun `fetchSessionOrNull - Answers a running session after recording the request, without advancing it`() =
+    fun `fetchSessionOrNull - Answer a running session after recording the request, without advancing it`() =
         runTest {
             val sessionId = UUID.randomUUID()
             val session = ongoingInFlow(sessionId)
@@ -982,7 +982,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
         }
 
     @Test
-    fun `fetchSessionOrNull - Answers a session that has failed as it is`() = runTest {
+    fun `fetchSessionOrNull - Answer a session that has failed as it is`() = runTest {
         val session = failedSession()
         coEvery { sessionManager.verifyEncodedInternalState("encoded-state") } returns
             SuccessVerifyEncodedStateResult(session)
@@ -993,7 +993,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
     }
 
     @Test
-    fun `fetchSessionOrNull - Answers null where the state verifies to no session`() = runTest {
+    fun `fetchSessionOrNull - Answer null where the state verifies to no session`() = runTest {
         coEvery { sessionManager.verifyEncodedInternalState("encoded-state") } returns
             FailedVerifyEncodedStateResult(
                 detailsId = "auth.interactive_flow_session.validate.missing_session",
@@ -1056,14 +1056,14 @@ class InteractiveAuthFlowSessionControllerUtilTest {
     }
 
     @Test
-    fun `handleException - Returns the session unchanged when there is no exception`() = runTest {
+    fun `handleException - Return the session unchanged when there is no exception`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
 
         assertSame(session, util.handleException(session, null))
     }
 
     @Test
-    fun `handleException - Rethrows a recoverable exception`() = runTest {
+    fun `handleException - Rethrow a recoverable exception`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
         val error = recoverableBusinessExceptionOf("some.detail", "some.description")
 
@@ -1073,7 +1073,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
 
     @Test
     @Suppress("MaxLineLength")
-    fun `handleException - Routes a concurrent conflict by the current terminal session instead of failing it`() = runTest {
+    fun `handleException - Route a concurrent conflict by the current terminal session instead of failing it`() = runTest {
         val sessionId = UUID.randomUUID()
         val session = mockk<OnGoingInteractiveFlowSession> { every { id } returns sessionId }
         val completed = mockk<CompletedInteractiveFlowSession>()
@@ -1088,7 +1088,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
     }
 
     @Test
-    fun `handleException - Rethrows a failure the database's breaker caused, leaving the session where it stands`() =
+    fun `handleException - Rethrow a failure the database's breaker caused, leaving the session where it stands`() =
         runTest {
             val session = mockk<OnGoingInteractiveFlowSession>()
             val refusal = RefusedCallException(Condition.Database, Duration.ofSeconds(10))
@@ -1101,7 +1101,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
         }
 
     @Test
-    fun `handleException - Fails the session when the concurrent conflict is still ongoing`() = runTest {
+    fun `handleException - Fail the session when the concurrent conflict is still ongoing`() = runTest {
         val sessionId = UUID.randomUUID()
         val session = mockk<OnGoingInteractiveFlowSession> { every { id } returns sessionId }
         val stillOngoing = mockk<OnGoingInteractiveFlowSession>()
@@ -1116,7 +1116,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
     }
 
     @Test
-    fun `handleException - Fails the session for a genuine non-recoverable error without re-fetching`() = runTest {
+    fun `handleException - Fail the session for a genuine non-recoverable error without re-fetching`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
         val failed = mockk<FailedInteractiveFlowSession>()
         val error = businessExceptionOf("flow.some.fatal")
@@ -1129,7 +1129,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
     }
 
     @Test
-    fun `handleException - Writes the failure to the log before failing the session`() = runTest {
+    fun `handleException - Write the failure to the log before failing the session`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
         val failed = mockk<FailedInteractiveFlowSession>()
         val error = internalBusinessExceptionOf("manager.failed", IllegalStateException("Broken"))
@@ -1144,7 +1144,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
     }
 
     @Test
-    fun `handleException - Writes nothing for a recoverable exception`() = runTest {
+    fun `handleException - Write nothing for a recoverable exception`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
 
         assertThrows<BusinessException> {
@@ -1155,7 +1155,7 @@ class InteractiveAuthFlowSessionControllerUtilTest {
     }
 
     @Test
-    fun `handleException - Writes nothing for a failure the session is not failed with`() = runTest {
+    fun `handleException - Write nothing for a failure the session is not failed with`() = runTest {
         val session = mockk<CompletedInteractiveFlowSession>()
 
         val result = util.handleException(session, internalBusinessExceptionOf("manager.failed"))

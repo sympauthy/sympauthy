@@ -54,7 +54,7 @@ class TotpEnrollmentInteractiveFlowStepManagerTest {
     private val session = mockk<OnGoingInteractiveFlowSession>()
 
     @Test
-    fun `getEnrollmentData - Names the server and the account, builds the otpauth uri and returns the base32 secret`() =
+    fun `getEnrollmentData - Name the server and the account, build the otpauth uri and return the base32 secret`() =
         runTest {
             val enrollment = enrollment()
             coEvery { totpManager.getOrInitiatePendingEnrollment(user, session) } returns enrollment
@@ -73,7 +73,7 @@ class TotpEnrollmentInteractiveFlowStepManagerTest {
         }
 
     @Test
-    fun `confirmEnrollment - Puts the TOTP enrollment right after the selection it was confirmed from`() = runTest {
+    fun `confirmEnrollment - Put the TOTP enrollment right after the selection it was confirmed from`() = runTest {
         val withStep = mockk<OnGoingInteractiveFlowSession>()
         val updatedSession = mockk<OnGoingInteractiveFlowSession>()
         every { session.steps } returns listOf(
@@ -96,7 +96,7 @@ class TotpEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `confirmEnrollment - Puts no step where the session carries no selection`() = runTest {
+    fun `confirmEnrollment - Put no step where the session carries no selection`() = runTest {
         val updatedSession = mockk<OnGoingInteractiveFlowSession>()
         every { session.steps } returns listOf(InteractiveFlowStep.CONFIRM)
         every { session.mfaPassed } returns false
@@ -109,7 +109,7 @@ class TotpEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `confirmEnrollment - Puts the TOTP enrollment no second time where it already follows the selection`() =
+    fun `confirmEnrollment - Put the TOTP enrollment no second time where it already follows the selection`() =
         runTest {
             val updatedSession = mockk<OnGoingInteractiveFlowSession>()
             every { session.steps } returns listOf(
@@ -127,7 +127,7 @@ class TotpEnrollmentInteractiveFlowStepManagerTest {
         }
 
     @Test
-    fun `confirmEnrollment - throws when there is no pending enrollment`() = runTest {
+    fun `confirmEnrollment - throw when there is no pending enrollment`() = runTest {
         coEvery { totpManager.findPendingEnrollmentOrNull(user, session) } returns null
 
         val exception = assertThrows<BusinessException> {
@@ -139,7 +139,7 @@ class TotpEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `confirmEnrollment - throws when the submitted code is invalid`() = runTest {
+    fun `confirmEnrollment - throw when the submitted code is invalid`() = runTest {
         val pending = enrollment()
         coEvery { totpManager.findPendingEnrollmentOrNull(user, session) } returns pending
         coEvery { totpManager.confirmEnrollment(pending, "000000") } returns null
@@ -153,7 +153,7 @@ class TotpEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `confirmEnrollment - throws when no code is submitted`() = runTest {
+    fun `confirmEnrollment - throw when no code is submitted`() = runTest {
         coEvery { totpManager.findPendingEnrollmentOrNull(user, session) } returns enrollment()
 
         val exception = assertThrows<BusinessException> {
@@ -165,7 +165,7 @@ class TotpEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `confirmEnrollment - throws when the submitted code is blank`() = runTest {
+    fun `confirmEnrollment - throw when the submitted code is blank`() = runTest {
         coEvery { totpManager.findPendingEnrollmentOrNull(user, session) } returns enrollment()
 
         val exception = assertThrows<BusinessException> {
@@ -192,7 +192,7 @@ class TotpEnrollmentInteractiveFlowStepManagerTest {
     )
 
     @Test
-    fun `confirmEnrollment - Keeps the moment the second factor passed when a second method is enrolled`() = runTest {
+    fun `confirmEnrollment - Keep the moment the second factor passed when a second method is enrolled`() = runTest {
         val withStep = mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns true }
         every { session.steps } returns listOf(
             InteractiveFlowStep.SIGN_UP,

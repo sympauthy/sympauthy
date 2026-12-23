@@ -85,7 +85,7 @@ class LinkProviderInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `startLinkProviderSession - Builds a CONFIRM REAUTHENTICATION LINK_PROVIDER session and stores the intent`() =
+    fun `startLinkProviderSession - Build a CONFIRM REAUTHENTICATION LINK_PROVIDER session and store the intent`() =
         runTest {
             val withUser = stubStart(returnState = "xyz", initiatingClientId = "client-id")
 
@@ -106,7 +106,7 @@ class LinkProviderInteractiveFlowTypeManagerTest {
         }
 
     @Test
-    fun `startLinkProviderSession - Stores a null client id for an admin-initiated link`() = runTest {
+    fun `startLinkProviderSession - Store a null client id for an admin-initiated link`() = runTest {
         // Admin-initiated: the confirm record must carry a null client id (rendered as "an administrator").
         val withUser = stubStart(returnState = null, initiatingClientId = null)
 
@@ -123,7 +123,7 @@ class LinkProviderInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `startLinkProviderSession - Refuses an account a sign-up has not finished`() = runTest {
+    fun `startLinkProviderSession - Refuse an account a sign-up has not finished`() = runTest {
         val refusal = mockk<BusinessException>()
         coEvery { userManager.checkPromoted(userId) } throws refusal
 

@@ -24,7 +24,7 @@ class AuditEventRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `save - Round-trips the event as the document it was written as`(database: Database) =
+    fun `save - Round-trip the event as the document it was written as`(database: Database) =
         withFixture(database) {
             val events = repository<AuditEventRepository>()
             val document = """{"class_uid":3002,"metadata":{"uid":"a"},"privileges":["openid"],"is_mfa":true}"""
@@ -44,7 +44,7 @@ class AuditEventRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `claimExpiredIds - Takes only what was recorded before the cutoff`(database: Database) =
+    fun `claimExpiredIds - Take only what was recorded before the cutoff`(database: Database) =
         withFixture(database) {
             val events = repository<AuditEventRepository>()
             val expired = saveEvent(creationDate = BASE_DATE.minusDays(500))
@@ -58,7 +58,7 @@ class AuditEventRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `claimExpiredIds - Takes no more than it asked for`(database: Database) = withFixture(database) {
+    fun `claimExpiredIds - Take no more than it asked for`(database: Database) = withFixture(database) {
         val events = repository<AuditEventRepository>()
         saveEvent(creationDate = BASE_DATE.minusDays(500))
         saveEvent(creationDate = BASE_DATE.minusDays(500))
@@ -69,7 +69,7 @@ class AuditEventRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `claimExpiredIds - Skips what another run is holding rather than waiting for it`(database: Database) =
+    fun `claimExpiredIds - Skip what another run is holding rather than waiting for it`(database: Database) =
         withFixture(database) {
             val events = repository<AuditEventRepository>()
             val held = saveEvent(creationDate = BASE_DATE.minusDays(500))
@@ -84,7 +84,7 @@ class AuditEventRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findPage - Keeps the activities asked for, and the outcome`(database: Database) = withFixture(database) {
+    fun `findPage - Keep the activities asked for, and the outcome`(database: Database) = withFixture(database) {
         val events = repository<AuditEventRepository>()
         val client = uniqueClientId()
         val logon = saveEvent(activity = "LOGON", clientId = client)
@@ -111,7 +111,7 @@ class AuditEventRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findPage - Keeps an event about no account where an account is excluded`(database: Database) =
+    fun `findPage - Keep an event about no account where an account is excluded`(database: Database) =
         withFixture(database) {
             val events = repository<AuditEventRepository>()
             val client = uniqueClientId()
@@ -133,7 +133,7 @@ class AuditEventRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findPage - Reads a client off every column naming one`(database: Database) = withFixture(database) {
+    fun `findPage - Read a client off every column naming one`(database: Database) = withFixture(database) {
         val events = repository<AuditEventRepository>()
         val client = uniqueClientId()
         val user = UUID.randomUUID()
@@ -160,7 +160,7 @@ class AuditEventRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findPage - Bounds the moment written, orders by it either way, and counts what it kept`(
+    fun `findPage - Bound the moment written, order by it either way, and count what it kept`(
         database: Database
     ) = withFixture(database) {
         val events = repository<AuditEventRepository>()
@@ -189,7 +189,7 @@ class AuditEventRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findPage - Searches the clients, the address and the id, ignoring case`(database: Database) =
+    fun `findPage - Search the clients, the address and the id, ignoring case`(database: Database) =
         withFixture(database) {
             val events = repository<AuditEventRepository>()
             val client = uniqueClientId()
@@ -217,7 +217,7 @@ class AuditEventRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findPage - Reads a wildcard and a quote in the search as themselves`(database: Database) =
+    fun `findPage - Read a wildcard and a quote in the search as themselves`(database: Database) =
         withFixture(database) {
             val events = repository<AuditEventRepository>()
             val client = uniqueClientId()
@@ -234,7 +234,7 @@ class AuditEventRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findPage - Matches an event about an account holding one of the claims searched`(database: Database) =
+    fun `findPage - Match an event about an account holding one of the claims searched`(database: Database) =
         withFixture(database) {
             val events = repository<AuditEventRepository>()
             val client = uniqueClientId()
@@ -259,7 +259,7 @@ class AuditEventRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findPage - Matches no account a session is still signing up`(database: Database) =
+    fun `findPage - Match no account a session is still signing up`(database: Database) =
         withFixture(database) {
             val events = repository<AuditEventRepository>()
             val client = uniqueClientId()
@@ -282,7 +282,7 @@ class AuditEventRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findDistinctClientIds - Names each client once, from every column naming one`(database: Database) =
+    fun `findDistinctClientIds - Name each client once, from every column naming one`(database: Database) =
         withFixture(database) {
             val events = repository<AuditEventRepository>()
             val about = uniqueClientId()

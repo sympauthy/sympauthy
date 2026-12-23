@@ -43,7 +43,7 @@ class GrantCleanerTest {
     lateinit var grantCleaner: GrantCleaner
 
     @Test
-    fun `clean - Deletes the tokens and the codes before the grants they leave finished`() = runTest {
+    fun `clean - Delete the tokens and the codes before the grants they leave finished`() = runTest {
         val cutoff = slot<LocalDateTime>()
         val codeCutoff = slot<LocalDateTime>()
         val latestCutoff = LocalDateTime.now().minus(GrantCleaner.EXPIRATION_GRACE)

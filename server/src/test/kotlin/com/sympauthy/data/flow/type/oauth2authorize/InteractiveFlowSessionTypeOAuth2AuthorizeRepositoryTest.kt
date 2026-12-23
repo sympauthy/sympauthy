@@ -23,7 +23,7 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `save - Carries the assigned key and round-trips the scope arrays`(database: Database) =
+    fun `save - Carry the assigned key and round-trips the scope arrays`(database: Database) =
         withFixture(database) {
             val records = repository<InteractiveFlowSessionTypeOAuth2AuthorizeRepository>()
             val session = newSession()
@@ -40,7 +40,7 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `save - Round-trips the asked-for claim arrays`(database: Database) =
+    fun `save - Round-trip the asked-for claim arrays`(database: Database) =
         withFixture(database) {
             val records = repository<InteractiveFlowSessionTypeOAuth2AuthorizeRepository>()
             val session = newSession()
@@ -59,7 +59,7 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updateConsentedScopes - Writes the list into the array column`(database: Database) =
+    fun `updateConsentedScopes - Write the list into the array column`(database: Database) =
         withFixture(database) {
             val records = repository<InteractiveFlowSessionTypeOAuth2AuthorizeRepository>()
             val session = newSession()
@@ -77,7 +77,7 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updateAuthenticationDate - Writes the moment and the password proven`(database: Database) =
+    fun `updateAuthenticationDate - Write the moment and the password proven`(database: Database) =
         withFixture(database) {
             val records = repository<InteractiveFlowSessionTypeOAuth2AuthorizeRepository>()
             val session = newSession()
@@ -99,7 +99,7 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updatePasswordId - Writes the password over the one proven before`(database: Database) =
+    fun `updatePasswordId - Write the password over the one proven before`(database: Database) =
         withFixture(database) {
             val records = repository<InteractiveFlowSessionTypeOAuth2AuthorizeRepository>()
             val session = newSession()
@@ -115,7 +115,7 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updateGrantedScopes - Writes the list into the array column`(database: Database) =
+    fun `updateGrantedScopes - Write the list into the array column`(database: Database) =
         withFixture(database) {
             val records = repository<InteractiveFlowSessionTypeOAuth2AuthorizeRepository>()
             val session = newSession()

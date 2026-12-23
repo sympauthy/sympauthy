@@ -31,7 +31,7 @@ class InteractiveFlowSessionStepPasswordResetMapperTest {
     )
 
     @Test
-    fun `toInteractiveFlowSessionStepPasswordReset - Reads no new password before one is chosen`() {
+    fun `toInteractiveFlowSessionStepPasswordReset - Read no new password before one is chosen`() {
         val reset = mapper.toInteractiveFlowSessionStepPasswordReset(entity())
 
         assertNull(reset.newPassword)
@@ -39,7 +39,7 @@ class InteractiveFlowSessionStepPasswordResetMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSessionStepPasswordReset - Reads the new password once one is chosen`() {
+    fun `toInteractiveFlowSessionStepPasswordReset - Read the new password once one is chosen`() {
         val chosenDate = requestedDate.plusMinutes(2)
         val reset = mapper.toInteractiveFlowSessionStepPasswordReset(
             entity(salt = byteArrayOf(1), hashedPassword = byteArrayOf(2), passwordChosenDate = chosenDate)
@@ -51,7 +51,7 @@ class InteractiveFlowSessionStepPasswordResetMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSessionStepPasswordReset - Refuses a chosen password with no hash`() {
+    fun `toInteractiveFlowSessionStepPasswordReset - Refuse a chosen password with no hash`() {
         val exception = assertThrows<BusinessException> {
             mapper.toInteractiveFlowSessionStepPasswordReset(
                 entity(salt = byteArrayOf(1), passwordChosenDate = requestedDate.plusMinutes(2))
@@ -63,7 +63,7 @@ class InteractiveFlowSessionStepPasswordResetMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSessionStepPasswordReset - Refuses a hash with no date it was chosen at`() {
+    fun `toInteractiveFlowSessionStepPasswordReset - Refuse a hash with no date it was chosen at`() {
         val exception = assertThrows<BusinessException> {
             mapper.toInteractiveFlowSessionStepPasswordReset(
                 entity(salt = byteArrayOf(1), hashedPassword = byteArrayOf(2))

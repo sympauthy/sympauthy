@@ -22,7 +22,7 @@ class ClientAuthenticationTest {
         ClientAuthentication(authenticationToken = mockk(), client = mockk(), scopes = scopes)
 
     @Test
-    fun `getName - Returns clientId`() {
+    fun `getName - Return clientId`() {
         val token = mockk<AuthenticationToken> {
             every { grant } returns mockk { every { clientId } returns "test-client" }
         }
@@ -33,14 +33,14 @@ class ClientAuthenticationTest {
     }
 
     @Test
-    fun `getRoles - Returns IS_CLIENT with no scopes`() {
+    fun `getRoles - Return IS_CLIENT with no scopes`() {
         val auth = createAuthentication(emptyList())
         val roles = auth.roles.toList()
         assertEquals(listOf(IS_CLIENT), roles)
     }
 
     @Test
-    fun `getRoles - Returns IS_CLIENT and per-scope roles for client scopes`() {
+    fun `getRoles - Return IS_CLIENT and per-scope roles for client scopes`() {
         val auth = createAuthentication(
             listOf(
                 ClientScope(scope = BuiltInClientScopeId.USERS_READ),

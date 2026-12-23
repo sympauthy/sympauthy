@@ -75,7 +75,7 @@ class ConsentManagerTest {
     private val adminId = UUID.randomUUID()
 
     @Test
-    fun `saveConsent - Creates new consent when none exists`() = runTest {
+    fun `saveConsent - Create new consent when none exists`() = runTest {
         val consent = mockk<Consent>()
 
         coJustRun { userManager.checkPromoted(user.id) }
@@ -93,7 +93,7 @@ class ConsentManagerTest {
     }
 
     @Test
-    fun `saveConsent - Revokes existing consent and merges scopes`() = runTest {
+    fun `saveConsent - Revoke existing consent and merge scopes`() = runTest {
         coJustRun { userManager.checkPromoted(user.id) }
         val existingId = UUID.randomUUID()
         val existingEntity = mockk<ConsentEntity> {
@@ -144,7 +144,7 @@ class ConsentManagerTest {
     }
 
     @Test
-    fun `saveConsent - Takes no scope from a consent revoked since it was read`() = runTest {
+    fun `saveConsent - Take no scope from a consent revoked since it was read`() = runTest {
         coJustRun { userManager.checkPromoted(user.id) }
         val existingId = UUID.randomUUID()
         val existingEntity = mockk<ConsentEntity> { every { id } returns existingId }
@@ -163,7 +163,7 @@ class ConsentManagerTest {
     }
 
     @Test
-    fun `saveConsent - Reads the active consent under the lock revokeConsent takes`() = runTest {
+    fun `saveConsent - Read the active consent under the lock revokeConsent takes`() = runTest {
         coJustRun { userManager.checkPromoted(user.id) }
         coEvery { consentRepository.findByUserIdAndAudienceIdAndRevokedAtIsNull(userId, audienceId) } returns null
         coEvery { consentRepository.save(any<ConsentEntity>()) } answers { firstArg() }
@@ -179,7 +179,7 @@ class ConsentManagerTest {
     }
 
     @Test
-    fun `findActiveConsentsByUser - Returns mapped consents`() = runTest {
+    fun `findActiveConsentsByUser - Return mapped consents`() = runTest {
         val entity1 = mockk<ConsentEntity>()
         val entity2 = mockk<ConsentEntity>()
         val consent1 = mockk<Consent>()
@@ -197,7 +197,7 @@ class ConsentManagerTest {
     }
 
     @Test
-    fun `revokeConsent - Revokes the grants of the audience at the moment it revokes the consent`() = runTest {
+    fun `revokeConsent - Revoke the grants of the audience at the moment it revokes the consent`() = runTest {
         val consentRevokedAt = slot<LocalDateTime>()
         val grantsRevokedAt = slot<LocalDateTime>()
         coEvery {
@@ -255,7 +255,7 @@ class ConsentManagerTest {
     }
 
     @Test
-    fun `revokeConsent - Revokes no grant where updating the consent reaches no row`() = runTest {
+    fun `revokeConsent - Revoke no grant where updating the consent reaches no row`() = runTest {
         coEvery { consentRepository.updateRevokedAt(consentId, any(), "ADMIN", adminId) } returns 0
 
         consentManager.revokeConsent(consent(), ConsentRevokedBy.ADMIN, adminId)

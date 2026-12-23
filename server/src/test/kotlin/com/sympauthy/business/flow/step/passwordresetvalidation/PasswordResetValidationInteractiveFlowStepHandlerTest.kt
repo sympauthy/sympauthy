@@ -48,7 +48,7 @@ class PasswordResetValidationInteractiveFlowStepHandlerTest {
     )
 
     @Test
-    fun `prepareUndo - Withdraws the reset whose code proved the account`() = runTest {
+    fun `prepareUndo - Withdraw the reset whose code proved the account`() = runTest {
         val withdrawn = mockk<OnGoingInteractiveFlowSession>()
         coEvery { passwordResetManager.isAccountProvenByCode(session) } returns true
         coEvery { passwordResetManager.withdrawReset(session) } returns withdrawn
@@ -59,14 +59,14 @@ class PasswordResetValidationInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `prepareUndo - Passes where no code proved the account`() = runTest {
+    fun `prepareUndo - Pass where no code proved the account`() = runTest {
         coEvery { passwordResetManager.isAccountProvenByCode(session) } returns false
 
         assertEquals(PreparedUndo.Pass, handler.prepareUndo(session))
     }
 
     @Test
-    fun `nextPageOrNull - Asks for the code until one proves the account`() = runTest {
+    fun `nextPageOrNull - Ask for the code until one proves the account`() = runTest {
         every { session.userId } returns null
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset()
 
@@ -74,7 +74,7 @@ class PasswordResetValidationInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `nextPageOrNull - Asks for the code for an identifier no code went to`() = runTest {
+    fun `nextPageOrNull - Ask for the code for an identifier no code went to`() = runTest {
         every { session.userId } returns null
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset(userId = null)
 
@@ -82,7 +82,7 @@ class PasswordResetValidationInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `nextPageOrNull - Is settled once a code proved the account`() = runTest {
+    fun `nextPageOrNull - Be settled once a code proved the account`() = runTest {
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns
             reset(codeProvenDate = requestedDate.plusMinutes(1))
 
@@ -90,7 +90,7 @@ class PasswordResetValidationInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `nextPageOrNull - Is settled where the end-user signed in before proving a code`() = runTest {
+    fun `nextPageOrNull - Be settled where the end-user signed in before proving a code`() = runTest {
         every { session.userId } returns UUID.randomUUID()
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset()
 
@@ -98,14 +98,14 @@ class PasswordResetValidationInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `nextPageOrNull - Is settled where the session holds no reset`() = runTest {
+    fun `nextPageOrNull - Be settled where the session holds no reset`() = runTest {
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns null
 
         assertNull(handler.nextPageOrNull(session, mockk()))
     }
 
     @Test
-    fun `debugInformation - Names when a code proved the account`() = runTest {
+    fun `debugInformation - Name when a code proved the account`() = runTest {
         val provenDate = requestedDate.plusMinutes(1)
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset(codeProvenDate = provenDate)
 
@@ -116,14 +116,14 @@ class PasswordResetValidationInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `debugInformation - Emits the code with no value when the session carries no reset`() = runTest {
+    fun `debugInformation - Emit the code with no value when the session carries no reset`() = runTest {
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns null
 
         assertEquals(listOf(DebugInformation.Date("code_proven_at", null)), handler.debugInformation(session))
     }
 
     @Test
-    fun `debugInformation - Answers for a session that has no user and reached a terminal status`() = runTest {
+    fun `debugInformation - Answer for a session that has no user and reached a terminal status`() = runTest {
         val failed = mockk<FailedInteractiveFlowSession>()
         coEvery { passwordResetManager.fetchPasswordResetOrNull(failed) } returns null
 

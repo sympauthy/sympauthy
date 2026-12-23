@@ -89,7 +89,7 @@ class InteractiveFlowStepPageUriMapperTest {
     )
 
     @Test
-    fun `toRedirectUri - CollectClaims maps to collectClaimsUri with state appended`() = runTest {
+    fun `toRedirectUri - Map CollectClaims to collectClaimsUri with state appended`() = runTest {
         val uri = URI.create("https://www.example.com/collect-claims")
         val session = mockk<OnGoingInteractiveFlowSession>()
         val flow = mockk<InteractiveFlow> { every { collectClaimsUri } returns uri }
@@ -140,7 +140,7 @@ class InteractiveFlowStepPageUriMapperTest {
     }
 
     @Test
-    fun `toRedirectUri - ValidateClaims appends the media query parameter`() = runTest {
+    fun `toRedirectUri - Append the media query parameter to ValidateClaims`() = runTest {
         val validateUri = URI.create("https://www.example.com/validate")
         val session = mockk<OnGoingInteractiveFlowSession>()
         val flow = mockk<InteractiveFlow> { every { validateClaimsUri } returns validateUri }
@@ -270,7 +270,7 @@ class InteractiveFlowStepPageUriMapperTest {
     }
 
     @Test
-    fun `getLeaveUriOrNull - Returns a failed PLAIN session to the return URI with the code it failed with`() =
+    fun `getLeaveUriOrNull - Return a failed PLAIN session to the return URI with the code it failed with`() =
         runTest {
             val session = mockk<FailedInteractiveFlowSession> {
                 every { handBack } returns plainHandBack
@@ -289,7 +289,7 @@ class InteractiveFlowStepPageUriMapperTest {
         }
 
     @Test
-    fun `getLeaveUriOrNull - Returns a completed PLAIN session to the return URI without an error`() = runTest {
+    fun `getLeaveUriOrNull - Return a completed PLAIN session to the return URI without an error`() = runTest {
         val session = mockk<CompletedInteractiveFlowSession> {
             every { handBack } returns plainHandBack.copy(returnState = null)
             every { flowType } returns InteractiveFlowType.MFA_ENROLLMENT
@@ -301,7 +301,7 @@ class InteractiveFlowStepPageUriMapperTest {
     }
 
     @Test
-    fun `getLeaveUriOrNull - Answers a refused authorization request with the error recorded for it`() = runTest {
+    fun `getLeaveUriOrNull - Answer a refused authorization request with the error recorded for it`() = runTest {
         val session = mockk<FailedInteractiveFlowSession> {
             every { handBack } returns authorizationCodeHandBack
             every { statusAtExpiry } returns null
@@ -314,7 +314,7 @@ class InteractiveFlowStepPageUriMapperTest {
     }
 
     @Test
-    fun `getLeaveUriOrNull - Answers access_denied for an authorization failing once the flow ran`() = runTest {
+    fun `getLeaveUriOrNull - Answer access_denied for an authorization failing once the flow ran`() = runTest {
         val session = mockk<FailedInteractiveFlowSession> {
             every { handBack } returns authorizationCodeHandBack
             every { statusAtExpiry } returns null
@@ -327,7 +327,7 @@ class InteractiveFlowStepPageUriMapperTest {
     }
 
     @Test
-    fun `getLeaveUriOrNull - Answers an expired authorization that was still running with access_denied`() =
+    fun `getLeaveUriOrNull - Answer an expired authorization that was still running with access_denied`() =
         runTest {
             val session = mockk<FailedInteractiveFlowSession> {
                 every { handBack } returns authorizationCodeHandBack
@@ -341,7 +341,7 @@ class InteractiveFlowStepPageUriMapperTest {
         }
 
     @Test
-    fun `getLeaveUriOrNull - Answers a session that ended before it expired by how it ended`() = runTest {
+    fun `getLeaveUriOrNull - Answer a session that ended before it expired by how it ended`() = runTest {
         val completedAuthorization = mockk<FailedInteractiveFlowSession> {
             every { handBack } returns authorizationCodeHandBack
             every { statusAtExpiry } returns InteractiveFlowSessionStatus.COMPLETED
@@ -370,7 +370,7 @@ class InteractiveFlowStepPageUriMapperTest {
     }
 
     @Test
-    fun `getLeaveUriOrNull - Sends nowhere a running session, a completed authorization or a refused one`() =
+    fun `getLeaveUriOrNull - Send nowhere a running session, a completed authorization or a refused one`() =
         runTest {
             val onGoing = mockk<OnGoingInteractiveFlowSession> { every { handBack } returns plainHandBack }
             val completedAuthorization = mockk<CompletedInteractiveFlowSession> {
@@ -384,7 +384,7 @@ class InteractiveFlowStepPageUriMapperTest {
         }
 
     @Test
-    fun `getBackUri - Links to the back endpoint naming the step, with the state the request carried`() = runTest {
+    fun `getBackUri - Link to the back endpoint naming the step, with the state the request carried`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
 
         val result = urlsMapper().getBackUri(session, "incomingState", InteractiveFlowStep.TOTP_CHALLENGE)
@@ -397,7 +397,7 @@ class InteractiveFlowStepPageUriMapperTest {
     }
 
     @Test
-    fun `getBackUri - Signs a state where the request carried none`() = runTest {
+    fun `getBackUri - Sign a state where the request carried none`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
         coEvery { sessionManager.encodeState(session) } returns "encodedState"
 
@@ -407,7 +407,7 @@ class InteractiveFlowStepPageUriMapperTest {
     }
 
     @Test
-    fun `getCancelUriOrNull - Links to the cancel endpoint with the state the request carried`() = runTest {
+    fun `getCancelUriOrNull - Link to the cancel endpoint with the state the request carried`() = runTest {
         val session = mockk<FailedInteractiveFlowSession> {
             every { handBack } returns authorizationCodeHandBack
             every { statusAtExpiry } returns null
@@ -420,7 +420,7 @@ class InteractiveFlowStepPageUriMapperTest {
     }
 
     @Test
-    fun `getCancelUriOrNull - Signs a state where the request carried none`() = runTest {
+    fun `getCancelUriOrNull - Sign a state where the request carried none`() = runTest {
         val session = mockk<CompletedInteractiveFlowSession> { every { handBack } returns plainHandBack }
         coEvery { sessionManager.encodeState(session) } returns "encodedState"
 
@@ -430,7 +430,7 @@ class InteractiveFlowStepPageUriMapperTest {
     }
 
     @Test
-    fun `getCancelUriOrNull - Offers no way out of a completed authorization or a session without hand-back`() =
+    fun `getCancelUriOrNull - Offer no way out of a completed authorization or a session without hand-back`() =
         runTest {
             val completedAuthorization = mockk<CompletedInteractiveFlowSession> {
                 every { handBack } returns authorizationCodeHandBack
@@ -457,7 +457,7 @@ class InteractiveFlowStepPageUriMapperTest {
     }
 
     @Test
-    fun `appendState - Encodes the state and adds it as a query param`() = runTest {
+    fun `appendState - Encode the state and add it as a query param`() = runTest {
         val uri = URI.create("https://www.example.com")
         val session = mockk<InteractiveFlowSession>()
         coEvery { sessionManager.encodeState(session) } returns "encodedState"

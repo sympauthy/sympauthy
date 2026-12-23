@@ -25,7 +25,7 @@ class CancelControllerTest {
     }
 
     @Test
-    fun `cancel - Redirects the browser where leaving the session sends it`() = runTest {
+    fun `cancel - Redirect the browser where leaving the session sends it`() = runTest {
         val observed = observedRequestOf()
         val leaveUri = URI.create("https://client.example.com/callback?error=access_denied")
         // Matching only the observed request the controller bound is what proves it was threaded through.

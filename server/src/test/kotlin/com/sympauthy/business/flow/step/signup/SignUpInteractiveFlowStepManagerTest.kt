@@ -121,7 +121,7 @@ class SignUpInteractiveFlowStepManagerTest {
     )
 
     @Test
-    fun `signUpWithClaimsAndPassword - Counts no attempt for a session already signed up`() = runTest {
+    fun `signUpWithClaimsAndPassword - Count no attempt for a session already signed up`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> { every { userId } returns UUID.randomUUID() }
 
         val result = manager.signUpWithClaimsAndPassword(session, emptyList(), password, observedRequestOf())
@@ -131,7 +131,7 @@ class SignUpInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `signUpWithClaimsAndPassword - Creates nothing while a re-authentication names the account`() = runTest {
+    fun `signUpWithClaimsAndPassword - Create nothing while a re-authentication names the account`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { userId } returns null
             every { steps } returns listOf(
@@ -150,7 +150,7 @@ class SignUpInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `signUpWithClaimsAndPassword - Refuses while password sign-up is disabled, before creating the account`() =
+    fun `signUpWithClaimsAndPassword - Refuse while password sign-up is disabled, before creating the account`() =
         runTest {
             val session = mockk<OnGoingInteractiveFlowSession> {
                 every { userId } returns null
@@ -179,7 +179,7 @@ class SignUpInteractiveFlowStepManagerTest {
         }
 
     @Test
-    fun `checkForConflictingUsers - Refuses recoverably when a committed account holds one value`() = runTest {
+    fun `checkForConflictingUsers - Refuse recoverably when a committed account holds one value`() = runTest {
         val updates = listOf(claimUpdate("email", "a@example.com"), claimUpdate("phone_number", "+33612345678"))
         val offered = mapOf("email" to "\"a@example.com\"", "phone_number" to "\"+33612345678\"")
         every { collectedClaimManager.getIdentifierFoldedValuesIn(updates) } returns offered
@@ -199,7 +199,7 @@ class SignUpInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `checkForConflictingUsers - Names no account, since the one being signed up does not exist yet`() =
+    fun `checkForConflictingUsers - Name no account, since the one being signed up does not exist yet`() =
         runTest {
             val updates = listOf(claimUpdate("email", "a@example.com"))
             val offered = mapOf("email" to "\"a@example.com\"")
@@ -212,7 +212,7 @@ class SignUpInteractiveFlowStepManagerTest {
         }
 
     @Test
-    fun `checkForConflictingUsers - Searches a claim the offered values are silent about`() = runTest {
+    fun `checkForConflictingUsers - Search a claim the offered values are silent about`() = runTest {
         val updates = listOf(claimUpdate("email", "a@example.com"), CollectedClaimUpdate(claimOf("name"), null))
         // An update clearing a claim carries no value — which claims carry one is
         // CollectedClaimManagerTest's — and the claim is searched all the same, because a value has to be
@@ -227,7 +227,7 @@ class SignUpInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `checkForConflictingUsers - Fails the session when another account holds a locked value`() = runTest {
+    fun `checkForConflictingUsers - Fail the session when another account holds a locked value`() = runTest {
         val email = claimOf("email")
         val updates = listOf(
             CollectedClaimUpdate(email, Optional.of<Any>("jane@enterprise.com")),
@@ -252,7 +252,7 @@ class SignUpInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `checkForConflictingUsers - Keeps the person on the step when only a typed value is taken`() = runTest {
+    fun `checkForConflictingUsers - Keep the person on the step when only a typed value is taken`() = runTest {
         val email = claimOf("email")
         val updates = listOf(
             CollectedClaimUpdate(email, Optional.of<Any>("jane@enterprise.com")),
@@ -279,7 +279,7 @@ class SignUpInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `checkForMissingClaims - Refuses recoverably a claim no update was submitted for`() {
+    fun `checkForMissingClaims - Refuse recoverably a claim no update was submitted for`() {
         val email = claimOf("email")
 
         val exception = assertThrows<BusinessException> { manager.checkForMissingClaims(mapOf(email to null)) }
@@ -290,7 +290,7 @@ class SignUpInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `checkForMissingClaims - Refuses recoverably a claim whose update carries no value`() {
+    fun `checkForMissingClaims - Refuse recoverably a claim whose update carries no value`() {
         val email = claimOf("email")
         val cleared = CollectedClaimUpdate(claim = email, value = Optional.empty())
 
@@ -302,7 +302,7 @@ class SignUpInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `checkForMissingClaims - Names the claim missing a value rather than one carrying it`() {
+    fun `checkForMissingClaims - Name the claim missing a value rather than one carrying it`() {
         val email = mockk<EnabledClaim>()
         val username = claimOf("preferred_username")
 
@@ -319,7 +319,7 @@ class SignUpInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `checkForMissingClaims - Accepts every claim carrying a value`() {
+    fun `checkForMissingClaims - Accept every claim carrying a value`() {
         val email = mockk<EnabledClaim>()
         val username = mockk<EnabledClaim>()
 
@@ -334,7 +334,7 @@ class SignUpInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `createAccountWithClaimsAndPassword - Refuses a claim with no value before creating the account`() =
+    fun `createAccountWithClaimsAndPassword - Refuse a claim with no value before creating the account`() =
         runTest {
             val session = mockk<OnGoingInteractiveFlowSession>()
             val email = claimOf("email")
@@ -357,7 +357,7 @@ class SignUpInteractiveFlowStepManagerTest {
         }
 
     @Test
-    fun `createAccountWithClaimsAndPassword - Refuses a blank password under the sign-up code first`() =
+    fun `createAccountWithClaimsAndPassword - Refuse a blank password under the sign-up code first`() =
         runTest {
             val session = mockk<OnGoingInteractiveFlowSession>()
             val email = claimOf("email")
@@ -391,7 +391,7 @@ class SignUpInteractiveFlowStepManagerTest {
         }
 
     @Test
-    fun `createAccountWithClaimsAndPassword - Saves the hash it computed before the identifier lookup`() = runTest {
+    fun `createAccountWithClaimsAndPassword - Save the hash it computed before the identifier lookup`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
         val signedUp = mockk<OnGoingInteractiveFlowSession>()
         val email = claimOf("email")
@@ -425,7 +425,7 @@ class SignUpInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `createAccountWithClaimsAndPassword - Writes the locked value rather than the one submitted`() = runTest {
+    fun `createAccountWithClaimsAndPassword - Write the locked value rather than the one submitted`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
         val signedUp = mockk<OnGoingInteractiveFlowSession>()
         val email = claimOf("email")

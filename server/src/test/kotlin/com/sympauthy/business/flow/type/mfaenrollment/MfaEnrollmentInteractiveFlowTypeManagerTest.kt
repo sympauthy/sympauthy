@@ -52,7 +52,7 @@ class MfaEnrollmentInteractiveFlowTypeManagerTest {
 
     @Test
     @Suppress("MaxLineLength")
-    fun `startMfaEnrollmentSession - Creates a PLAIN session with the return URI and state, and sets the user`() = runTest {
+    fun `startMfaEnrollmentSession - Create a PLAIN session with the return URI and state, and set the user`() = runTest {
         coJustRun { userManager.checkPromoted(user.id) }
         val flow = mockk<AuthorizationFlow>()
         val newSession = mockk<OnGoingInteractiveFlowSession>()
@@ -78,7 +78,7 @@ class MfaEnrollmentInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `startMfaEnrollmentSession - Passes a null return state through when none is provided`() = runTest {
+    fun `startMfaEnrollmentSession - Pass a null return state through when none is provided`() = runTest {
         coJustRun { userManager.checkPromoted(user.id) }
         val flow = mockk<AuthorizationFlow>()
         val newSession = mockk<OnGoingInteractiveFlowSession>()
@@ -103,7 +103,7 @@ class MfaEnrollmentInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `startMfaEnrollmentSession - Refuses an account a sign-up has not finished`() = runTest {
+    fun `startMfaEnrollmentSession - Refuse an account a sign-up has not finished`() = runTest {
         val refusal = mockk<BusinessException>()
         coEvery { userManager.checkPromoted(user.id) } throws refusal
 
@@ -119,7 +119,7 @@ class MfaEnrollmentInteractiveFlowTypeManagerTest {
 
     @Test
     @Suppress("MaxLineLength")
-    fun `startMfaEnrollmentSession - Stores a null client id on the confirm record for an admin-initiated enrollment`() =
+    fun `startMfaEnrollmentSession - Store a null client id on the confirm record for an admin-initiated enrollment`() =
         runTest {
             coJustRun { userManager.checkPromoted(user.id) }
             val flow = mockk<AuthorizationFlow>()

@@ -45,7 +45,7 @@ class ValidationCodeGeneratorTest {
     lateinit var generator: ValidationCodeGenerator
 
     @Test
-    fun `generateValidationCode - Draws another code where the session already holds the one drawn`() = runTest {
+    fun `generateValidationCode - Draw another code where the session already holds the one drawn`() = runTest {
         val sessionId = UUID.randomUUID()
         val session = mockk<InteractiveFlowSession> { every { id } returns sessionId }
         val stored = mockk<ValidationCodeEntity>()
@@ -78,7 +78,7 @@ class ValidationCodeGeneratorTest {
     }
 
     @Test
-    fun `generateValidationCode - Throws once the session held every code drawn`() = runTest {
+    fun `generateValidationCode - Throw once the session held every code drawn`() = runTest {
         val session = mockk<InteractiveFlowSession> { every { id } returns UUID.randomUUID() }
         every { generator.generateCode() } returns "000345"
         every { generator.getExpirationDate(session, any()) } returns LocalDateTime.MAX
@@ -104,7 +104,7 @@ class ValidationCodeGeneratorTest {
     }
 
     @Test
-    fun `generateCode - Draws each of the X digits from 0 to 9`() {
+    fun `generateCode - Draw each of the X digits from 0 to 9`() {
         every { generator.validationCodeLength } returns 6
         every { randomGenerator.generateInt(0, 10) } returnsMany DRAWN_DIGITS
         val code = generator.generateCode()

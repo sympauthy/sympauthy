@@ -72,7 +72,7 @@ class ClientCredentialsManagerTest {
     }
 
     @Test
-    fun `generateAccessToken - Issues the access token under the grant it opens`() = runTest {
+    fun `generateAccessToken - Issue the access token under the grant it opens`() = runTest {
         val audience = mockk<Audience> { every { id } returns "audience" }
         val client = mockk<Client> {
             every { id } returns "client"
@@ -92,7 +92,7 @@ class ClientCredentialsManagerTest {
     }
 
     @Test
-    fun `issue - Issues an access token for the client scopes granted`() = runTest {
+    fun `issue - Issue an access token for the client scopes granted`() = runTest {
         val client = mockk<Client>()
         val scope = mockk<ClientScope> { every { this@mockk.scope } returns "read" }
         val accessToken = mockk<EncodedAuthenticationToken>()
@@ -111,7 +111,7 @@ class ClientCredentialsManagerTest {
     }
 
     @Test
-    fun `issue - Throws invalid_scope when a requested scope is refused`() = runTest {
+    fun `issue - Throw invalid_scope when a requested scope is refused`() = runTest {
         val client = mockk<Client>()
         coEvery {
             scopeManager.parseRequestedClientScopes(client, "doesnotexist")
@@ -128,7 +128,7 @@ class ClientCredentialsManagerTest {
     }
 
     @Test
-    fun `issue - Lets a failure of this server through rather than blaming the scope`() = runTest {
+    fun `issue - Let a failure of this server through rather than blaming the scope`() = runTest {
         val client = mockk<Client>()
         val failure = BusinessException(
             recoverable = false,

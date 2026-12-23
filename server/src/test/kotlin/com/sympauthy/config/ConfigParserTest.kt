@@ -12,7 +12,7 @@ class ConfigParserTest {
     private val parser = ConfigParser()
 
     @Test
-    fun `getAbsoluteUriOrThrow - Answers an absolute URL`() {
+    fun `getAbsoluteUriOrThrow - Answer an absolute URL`() {
         val uri = parser.getAbsoluteUriOrThrow("https://auth.example/path", "urls.root") { it }
 
         assertEquals("https://auth.example/path", uri.toString())
@@ -20,7 +20,7 @@ class ConfigParserTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["https://auth.example/a b", "https://auth.example/a%zz", "/relative", "ftp://auth.example"])
-    fun `getAbsoluteUriOrThrow - Refuses what is no absolute URL, naming the key`(value: String) {
+    fun `getAbsoluteUriOrThrow - Refuse what is no absolute URL, naming the key`(value: String) {
         val exception = assertThrows<ConfigurationException> {
             parser.getAbsoluteUriOrThrow(value, "urls.root") { it }
         }

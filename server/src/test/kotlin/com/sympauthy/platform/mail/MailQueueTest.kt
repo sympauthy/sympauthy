@@ -25,7 +25,7 @@ class MailQueueTest {
     private val queuedMailMapper = QueuedMailMapper(ObjectMapper.getDefault())
 
     @Test
-    fun `send - Queues nothing when no mail server is configured`() = runTest {
+    fun `send - Queue nothing when no mail server is configured`() = runTest {
         every { mailDeliverer.enabled } returns false
 
         MailQueue(mailDeliverer = mailDeliverer, queueManager = queueManager, queuedMailMapper = queuedMailMapper)
@@ -35,7 +35,7 @@ class MailQueueTest {
     }
 
     @Test
-    fun `send - Queues the mail as an item of its kind for the mail server`() = runTest {
+    fun `send - Queue the mail as an item of its kind for the mail server`() = runTest {
         val payload = queuedMailMapper.toPayload(
             QueuedMail(Mail.PASSWORD_RESET_CODE, "person@example.com", Locale.US, mapOf("code" to "123456"))
         )

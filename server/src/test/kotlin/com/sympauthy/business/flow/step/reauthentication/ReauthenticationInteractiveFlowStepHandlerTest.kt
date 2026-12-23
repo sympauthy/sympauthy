@@ -58,7 +58,7 @@ class ReauthenticationInteractiveFlowStepHandlerTest {
     private val session = mockk<OnGoingInteractiveFlowSession>()
 
     @Test
-    fun `prepareUndo - Takes the proof back after the second factor that followed it`() = runTest {
+    fun `prepareUndo - Take the proof back after the second factor that followed it`() = runTest {
         val withoutSecondFactor = mockk<OnGoingInteractiveFlowSession>()
         val unproven = mockk<OnGoingInteractiveFlowSession>()
         coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns
@@ -72,7 +72,7 @@ class ReauthenticationInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `prepareUndo - Passes over a gate not proven`() = runTest {
+    fun `prepareUndo - Pass over a gate not proven`() = runTest {
         coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns
             mockk { every { primaryCredentialProven } returns false }
 
@@ -80,7 +80,7 @@ class ReauthenticationInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `prepareWithdrawal - Takes out the gates a provider sign-in put in front of a sign-in`() = runTest {
+    fun `prepareWithdrawal - Take out the gates a provider sign-in put in front of a sign-in`() = runTest {
         val withdrawn = mockk<OnGoingInteractiveFlowSession>()
         every { session.steps } returns listOf(
             InteractiveFlowStep.REAUTHENTICATION,
@@ -93,7 +93,7 @@ class ReauthenticationInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `prepareWithdrawal - Withdraws nothing on a session started for the account the gate names`() = runTest {
+    fun `prepareWithdrawal - Withdraw nothing on a session started for the account the gate names`() = runTest {
         every { session.steps } returns listOf(
             InteractiveFlowStep.CONFIRM,
             InteractiveFlowStep.REAUTHENTICATION,
@@ -104,7 +104,7 @@ class ReauthenticationInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `prepareTerminalEffect - Moves the last authentication to the proof, and only once applied`() = runTest {
+    fun `prepareTerminalEffect - Move the last authentication to the proof, and only once applied`() = runTest {
         val userId = UUID.randomUUID()
         val provenDate = LocalDateTime.of(2026, 11, 5, 10, 0)
         every { session.userId } returns userId
@@ -172,7 +172,7 @@ class ReauthenticationInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `prepareTerminalEffect - Has no effect where no credential was proven`() = runTest {
+    fun `prepareTerminalEffect - Have no effect where no credential was proven`() = runTest {
         every { session.userId } returns UUID.randomUUID()
         coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns null
 
@@ -180,7 +180,7 @@ class ReauthenticationInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `nextPageOrNull - Returns SignIn when the session carries no re-authentication record`() = runTest {
+    fun `nextPageOrNull - Return SignIn when the session carries no re-authentication record`() = runTest {
         coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns null
 
         assertEquals(
@@ -190,7 +190,7 @@ class ReauthenticationInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `nextPageOrNull - Returns SignIn naming the account, with no sign-up or reset, until it is proven`() =
+    fun `nextPageOrNull - Return SignIn naming the account, with no sign-up or reset, until it is proven`() =
         runTest {
             val accountId = UUID.randomUUID()
             val record = mockk<InteractiveFlowSessionStepReauthentication> {
@@ -206,7 +206,7 @@ class ReauthenticationInteractiveFlowStepHandlerTest {
         }
 
     @Test
-    fun `nextPageOrNull - Returns null once the primary credential is proven`() = runTest {
+    fun `nextPageOrNull - Return null once the primary credential is proven`() = runTest {
         val record = mockk<InteractiveFlowSessionStepReauthentication> {
             every { primaryCredentialProven } returns true
         }
@@ -216,7 +216,7 @@ class ReauthenticationInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `debugInformation - Names the account to prove and when its primary credential was proven`() = runTest {
+    fun `debugInformation - Name the account to prove and when its primary credential was proven`() = runTest {
         val userId = UUID.randomUUID()
         val provenDate = LocalDateTime.now()
         coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns
@@ -236,7 +236,7 @@ class ReauthenticationInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `debugInformation - Emits the code with no value when the session carries no record`() = runTest {
+    fun `debugInformation - Emit the code with no value when the session carries no record`() = runTest {
         coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns null
 
         assertEquals(
@@ -249,7 +249,7 @@ class ReauthenticationInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `debugInformation - Answers for a session that has no user and reached a terminal status`() = runTest {
+    fun `debugInformation - Answer for a session that has no user and reached a terminal status`() = runTest {
         val failed = mockk<FailedInteractiveFlowSession>()
         coEvery { reauthenticationManager.fetchReauthenticationOrNull(failed) } returns null
 
@@ -260,7 +260,7 @@ class ReauthenticationInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `followUpSteps - Asks for a challenge of the second factor the account has`() = runTest {
+    fun `followUpSteps - Ask for a challenge of the second factor the account has`() = runTest {
         every { session.steps } returns listOf(InteractiveFlowStep.REAUTHENTICATION)
         coEvery { mfaManager.getChallengeFollowUpSteps(session) } returns listOf(InteractiveFlowStep.MFA_CHALLENGE)
 

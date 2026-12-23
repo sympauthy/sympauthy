@@ -36,7 +36,7 @@ class UserSecurityContextRepositoryTest {
      */
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `save - Refuses a second row for one place and one person, on either dialect`(database: Database) =
+    fun `save - Refuse a second row for one place and one person, on either dialect`(database: Database) =
         withFixture(database) {
             val userId = newUser()
             saveContext(userId, fingerprint)
@@ -48,7 +48,7 @@ class UserSecurityContextRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updateLastSeenDate - Moves the sighting, the count and the location`(database: Database) =
+    fun `updateLastSeenDate - Move the sighting, the count and the location`(database: Database) =
         withFixture(database) {
             val contexts = repository<UserSecurityContextRepository>()
             val userId = newUser()
@@ -77,7 +77,7 @@ class UserSecurityContextRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `claimExpired - Takes only what was last seen before the cutoff`(database: Database) =
+    fun `claimExpired - Take only what was last seen before the cutoff`(database: Database) =
         withFixture(database) {
             val contexts = repository<UserSecurityContextRepository>()
             val userId = newUser()
@@ -92,7 +92,7 @@ class UserSecurityContextRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `claimExpired - Takes no more than it asked for`(database: Database) = withFixture(database) {
+    fun `claimExpired - Take no more than it asked for`(database: Database) = withFixture(database) {
         val contexts = repository<UserSecurityContextRepository>()
         val userId = newUser()
         saveContext(userId, fingerprint, lastSeenDate = BASE_DATE.minusDays(200))
@@ -104,7 +104,7 @@ class UserSecurityContextRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `claimExpired - Skips what another run is holding rather than waiting for it`(database: Database) =
+    fun `claimExpired - Skip what another run is holding rather than waiting for it`(database: Database) =
         withFixture(database) {
             val contexts = repository<UserSecurityContextRepository>()
             val userId = newUser()
@@ -124,7 +124,7 @@ class UserSecurityContextRepositoryTest {
      */
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `deleteByIdInAndLastSeenDateLessThan - Leaves a row seen again since it was claimed`(
+    fun `deleteByIdInAndLastSeenDateLessThan - Leave a row seen again since it was claimed`(
         database: Database
     ) = withFixture(database) {
         val contexts = repository<UserSecurityContextRepository>()

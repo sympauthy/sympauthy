@@ -21,7 +21,7 @@ class TotpEnrollmentRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `save - Round-trips the secret and leaves it unconfirmed`(database: Database) = withFixture(database) {
+    fun `save - Round-trip the secret and leave it unconfirmed`(database: Database) = withFixture(database) {
         val enrollments = repository<TotpEnrollmentRepository>()
         val userId = newUser()
         val id = newTotpEnrollment(userId, secret = secret)
@@ -37,7 +37,7 @@ class TotpEnrollmentRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findConfirmedUserIdsByUserIdIn - Answers each account among them holding a confirmed enrollment once`(
+    fun `findConfirmedUserIdsByUserIdIn - Answer each account among them holding a confirmed enrollment once`(
         database: Database
     ) = withFixture(database) {
         val enrollments = repository<TotpEnrollmentRepository>()
@@ -57,7 +57,7 @@ class TotpEnrollmentRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `confirm - Confirms the enrollment and releases it from its session`(database: Database) =
+    fun `confirm - Confirm the enrollment and release it from its session`(database: Database) =
         withFixture(database) {
             val enrollments = repository<TotpEnrollmentRepository>()
             val userId = newUser()
@@ -73,7 +73,7 @@ class TotpEnrollmentRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `clearSessionId - Promotes the enrollments of that session, confirmed or not`(database: Database) =
+    fun `clearSessionId - Promote the enrollments of that session, confirmed or not`(database: Database) =
         withFixture(database) {
             val enrollments = repository<TotpEnrollmentRepository>()
             val session = newSession()

@@ -87,7 +87,7 @@ class PasswordResetValidationControllerTest {
     )
 
     @Test
-    fun `getValidationConfiguration - Publishes the configured code length beside the login`() = runTest {
+    fun `getValidationConfiguration - Publish the configured code length beside the login`() = runTest {
         givenTheStepAnswered<ResetPasswordValidationFlowResource>()
         val passwordReset = reset(codeProvenDate = null)
         coEvery { passwordResetManager.fetchCarriedPasswordResetOrNull(session) } returns passwordReset
@@ -108,7 +108,7 @@ class PasswordResetValidationControllerTest {
     }
 
     @Test
-    fun `getValidationConfiguration - Publishes no code length beside the redirect when no reset was asked for`() =
+    fun `getValidationConfiguration - Publish no code length beside the redirect when no reset was asked for`() =
         runTest {
             givenTheStepAnswered<ResetPasswordValidationFlowResource>()
             coEvery { passwordResetManager.fetchCarriedPasswordResetOrNull(session) } returns null

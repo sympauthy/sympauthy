@@ -92,7 +92,7 @@ class PasskeyManagerTest {
     }
 
     @Test
-    fun `register - Registers a passkey created for the domain from an accepted origin, and records it`() = runTest {
+    fun `register - Register a passkey created for the domain from an accepted origin, and record it`() = runTest {
         val passkey = registered(PasskeyEmulator(origin))
 
         assertEquals(user.id, passkey.userId)
@@ -103,7 +103,7 @@ class PasskeyManagerTest {
     }
 
     @Test
-    fun `register - Records nothing for a passkey of an account a sign-up is still creating`() = runTest {
+    fun `register - Record nothing for a passkey of an account a sign-up is still creating`() = runTest {
         savingAnything()
         val signingUp = user.copy(sessionId = UUID.randomUUID())
         val registration = PasskeyEmulator(origin).register(rpId, manager.userHandleOf(user.id), challenge)
@@ -114,7 +114,7 @@ class PasskeyManagerTest {
     }
 
     @Test
-    fun `register - Refuses a passkey created for another domain`() = runTest {
+    fun `register - Refuse a passkey created for another domain`() = runTest {
         val registration = PasskeyEmulator("https://auth.other.com")
             .register("other.com", manager.userHandleOf(user.id), challenge)
 
@@ -123,7 +123,7 @@ class PasskeyManagerTest {
     }
 
     @Test
-    fun `register - Refuses a passkey created from an origin outside the flow`() = runTest {
+    fun `register - Refuse a passkey created from an origin outside the flow`() = runTest {
         val registration = PasskeyEmulator("https://evil.example.com")
             .register(rpId, manager.userHandleOf(user.id), challenge)
 
@@ -131,7 +131,7 @@ class PasskeyManagerTest {
     }
 
     @Test
-    fun `register - Refuses a passkey created without user verification`() = runTest {
+    fun `register - Refuse a passkey created without user verification`() = runTest {
         val registration = PasskeyEmulator(origin)
             .register(rpId, manager.userHandleOf(user.id), challenge, userVerified = false)
 
@@ -139,14 +139,14 @@ class PasskeyManagerTest {
     }
 
     @Test
-    fun `register - Refuses a passkey created for another challenge`() = runTest {
+    fun `register - Refuse a passkey created for another challenge`() = runTest {
         val registration = PasskeyEmulator(origin).register(rpId, manager.userHandleOf(user.id), ByteArray(32))
 
         assertNull(manager.register(user, ceremony, registration))
     }
 
     @Test
-    fun `register - Throws while passkeys are disabled`() = runTest {
+    fun `register - Throw while passkeys are disabled`() = runTest {
         val registration = PasskeyEmulator(origin).register(rpId, manager.userHandleOf(user.id), challenge)
 
         val exception = assertThrows<BusinessException> {
@@ -157,7 +157,7 @@ class PasskeyManagerTest {
     }
 
     @Test
-    fun `verifyAssertion - Accepts a signature the passkey made, its counter unchecked`() = runTest {
+    fun `verifyAssertion - Accept a signature the passkey made, its counter unchecked`() = runTest {
         val emulator = PasskeyEmulator(origin)
         val passkey = registered(emulator)
         val next = PasskeyCeremony(challenge = ByteArray(32) { 7 }, origins = setOf(origin))
@@ -167,7 +167,7 @@ class PasskeyManagerTest {
     }
 
     @Test
-    fun `verifyAssertion - Refuses a signature over another challenge`() = runTest {
+    fun `verifyAssertion - Refuse a signature over another challenge`() = runTest {
         val emulator = PasskeyEmulator(origin)
         val passkey = registered(emulator)
 
@@ -177,7 +177,7 @@ class PasskeyManagerTest {
     }
 
     @Test
-    fun `verifyAssertion - Refuses an assertion made without user verification`() = runTest {
+    fun `verifyAssertion - Refuse an assertion made without user verification`() = runTest {
         val emulator = PasskeyEmulator(origin)
         val passkey = registered(emulator)
 
@@ -187,7 +187,7 @@ class PasskeyManagerTest {
     }
 
     @Test
-    fun `verifyAssertion - Accepts a signature made again over the same flags, so the refusal above is the flag`() =
+    fun `verifyAssertion - Accept a signature made again over the same flags, so the refusal above is the flag`() =
         runTest {
             val emulator = PasskeyEmulator(origin)
             val passkey = registered(emulator)
@@ -197,7 +197,7 @@ class PasskeyManagerTest {
         }
 
     @Test
-    fun `verifyAssertion - Refuses a passkey used from an origin outside the flow`() = runTest {
+    fun `verifyAssertion - Refuse a passkey used from an origin outside the flow`() = runTest {
         val emulator = PasskeyEmulator(origin)
         val passkey = registered(emulator)
         val other = PasskeyCeremony(challenge = challenge, origins = setOf("https://elsewhere.example.com"))
@@ -206,7 +206,7 @@ class PasskeyManagerTest {
     }
 
     @Test
-    fun `verifyAssertion - Refuses an assertion naming another user`() = runTest {
+    fun `verifyAssertion - Refuse an assertion naming another user`() = runTest {
         val emulator = PasskeyEmulator(origin)
         val passkey = registered(emulator)
         val assertion = emulator.sign(rpId, passkey.credentialId, challenge)
@@ -222,7 +222,7 @@ class PasskeyManagerTest {
     }
 
     @Test
-    fun `verifyAssertion - Refuses a signature of another passkey`() = runTest {
+    fun `verifyAssertion - Refuse a signature of another passkey`() = runTest {
         val passkey = registered(PasskeyEmulator(origin))
         val other = PasskeyEmulator(origin)
         val otherPasskey = registered(other)
@@ -240,7 +240,7 @@ class PasskeyManagerTest {
     }
 
     @Test
-    fun `deletePasskey - Removes it, revokes the grants it opened, then records it`() = runTest {
+    fun `deletePasskey - Remove it, revoke the grants it opened, then record it`() = runTest {
         val passkey = Passkey(
             id = UUID.randomUUID(),
             userId = user.id,

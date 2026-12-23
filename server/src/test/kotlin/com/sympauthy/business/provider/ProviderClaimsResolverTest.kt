@@ -76,7 +76,7 @@ class ProviderClaimsResolverTest {
     }
 
     @Test
-    fun `resolveClaims - Fails the session and degrades the provider where it refuses the access token`() = runTest {
+    fun `resolveClaims - Fail the session and degrade the provider where it refuses the access token`() = runTest {
         stubUserInfoEndpointFailing(
             HttpClientResponseException("Unauthorized", HttpResponse.status<Any>(HttpStatus.UNAUTHORIZED))
         )
@@ -91,7 +91,7 @@ class ProviderClaimsResolverTest {
     }
 
     @Test
-    fun `resolveClaims - Reports an answer it cannot use to the provider's condition as an answer`() = runTest {
+    fun `resolveClaims - Report an answer it cannot use to the provider's condition as an answer`() = runTest {
         stubUserInfoEndpointFailing(HttpClientResponseException("Empty body", HttpResponse.ok<Any>()))
 
         assertThrows<BusinessException> { resolver.resolveClaims(provider, tokens) }
@@ -100,7 +100,7 @@ class ProviderClaimsResolverTest {
     }
 
     @Test
-    fun `resolveClaims - Has the provider's failure judged as it was thrown, not as the flow reports it`() = runTest {
+    fun `resolveClaims - Have the provider's failure judged as it was thrown, not as the flow reports it`() = runTest {
         val thrown = ReadTimeoutException.TIMEOUT_EXCEPTION
         stubUserInfoEndpointFailing(thrown)
 

@@ -64,13 +64,13 @@ class LogoutTokenManagerTest {
     }
 
     @Test
-    fun `isSentFor - Answers whether a receiver of the client declares backchannel-logout`() = runTest {
+    fun `isSentFor - Answer whether a receiver of the client declares backchannel-logout`() = runTest {
         assertTrue(manager.isSentFor(client(webhookOnly, logoutReceiver("backend"))))
         assertFalse(manager.isSentFor(client(webhookOnly)))
     }
 
     @Test
-    fun `queueLogoutTokens - Queues one token per receiver of the client declaring backchannel-logout`() = runTest {
+    fun `queueLogoutTokens - Queue one token per receiver of the client declaring backchannel-logout`() = runTest {
         every { generatedClaimsManager.computeSubject(userId) } returns userId.toString()
         val payload = mapper.toPayload(
             QueuedLogoutToken(clientId = "my-app", subject = userId.toString(), sessionId = grant.id.toString())
@@ -91,7 +91,7 @@ class LogoutTokenManagerTest {
     }
 
     @Test
-    fun `queueLogoutTokens - Queues a token worth delivering for as long as given`() = runTest {
+    fun `queueLogoutTokens - Queue a token worth delivering for as long as given`() = runTest {
         every { generatedClaimsManager.computeSubject(userId) } returns userId.toString()
         coEvery {
             queueManager.enqueueAll(match { items -> items.single().maxAge == Duration.ofDays(30) })
@@ -101,7 +101,7 @@ class LogoutTokenManagerTest {
     }
 
     @Test
-    fun `queueLogoutTokens - Queues nothing for a client no receiver tells`() = runTest {
+    fun `queueLogoutTokens - Queue nothing for a client no receiver tells`() = runTest {
         manager.queueLogoutTokens(client(webhookOnly), mapOf(grant to null))
 
         coVerify(exactly = 0) { queueManager.enqueueAll(any()) }

@@ -14,7 +14,7 @@ class QueuedSecurityEventMapperTest {
     private val issueDate = Instant.ofEpochSecond(1_765_000_000)
 
     @Test
-    fun `toQueuedSecurityEvent - Reads back every event it wrote`() {
+    fun `toQueuedSecurityEvent - Read back every event it wrote`() {
         val events = listOf(
             QueuedSessionRevoked(
                 clientId = "my-app", id = "jti-1", issueDate = issueDate, transactionId = "txn",
@@ -36,7 +36,7 @@ class QueuedSecurityEventMapperTest {
     }
 
     @Test
-    fun `toQueuedSecurityEvent - Refuses an event missing what its type carries`() {
+    fun `toQueuedSecurityEvent - Refuse an event missing what its type carries`() {
         val verification = QueuedVerification(clientId = "my-app", id = "jti", issueDate = issueDate, state = null)
 
         val exception = assertThrows<BusinessException> {

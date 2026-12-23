@@ -20,7 +20,7 @@ class PasskeyRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `save - Round-trips the credential and where it lives`(database: Database) = withFixture(database) {
+    fun `save - Round-trip the credential and where it lives`(database: Database) = withFixture(database) {
         val passkeys = repository<PasskeyRepository>()
         val userId = newUser()
         val credentialId = randomCredentialId()
@@ -42,7 +42,7 @@ class PasskeyRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findByCredentialIdAndSessionIdIsNull - Finds a passkey by its credential, once its account exists`(
+    fun `findByCredentialIdAndSessionIdIsNull - Find a passkey by its credential, once its account exists`(
         database: Database
     ) = withFixture(database) {
         val passkeys = repository<PasskeyRepository>()
@@ -59,7 +59,7 @@ class PasskeyRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findUserIdsByUserIdIn - Answers each account among them holding a passkey once`(database: Database) =
+    fun `findUserIdsByUserIdIn - Answer each account among them holding a passkey once`(database: Database) =
         withFixture(database) {
             val passkeys = repository<PasskeyRepository>()
             val holder = newUser()
@@ -72,7 +72,7 @@ class PasskeyRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `clearSessionId - Promotes the passkeys the session created for the account`(database: Database) =
+    fun `clearSessionId - Promote the passkeys the session created for the account`(database: Database) =
         withFixture(database) {
             val passkeys = repository<PasskeyRepository>()
             val session = newSession()

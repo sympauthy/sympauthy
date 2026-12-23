@@ -14,7 +14,7 @@ class ValidationCodeMapperTest {
     private val mapper = ValidationCodeMapper()
 
     @Test
-    fun `toValidationCode - maps all fields`() {
+    fun `toValidationCode - map all fields`() {
         val id = UUID.randomUUID()
         val userId = UUID.randomUUID()
         val sessionId = UUID.randomUUID()
@@ -38,7 +38,7 @@ class ValidationCodeMapperTest {
     }
 
     @Test
-    fun `toValidationCode - throws when media is unknown`() {
+    fun `toValidationCode - throw when media is unknown`() {
         val entity = entity(media = "UNKNOWN")
 
         val exception = assertThrows<BusinessException> {
@@ -49,7 +49,7 @@ class ValidationCodeMapperTest {
     }
 
     @Test
-    fun `toValidationCode - throws when one reason is unknown`() {
+    fun `toValidationCode - throw when one reason is unknown`() {
         val entity = entity(reasons = arrayOf(ValidationCodeReason.EMAIL_CLAIM.name, "UNKNOWN"))
 
         val exception = assertThrows<BusinessException> {

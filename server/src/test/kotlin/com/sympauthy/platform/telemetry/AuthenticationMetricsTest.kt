@@ -13,7 +13,7 @@ class AuthenticationMetricsTest {
     private val authenticationMetrics = AuthenticationMetrics(metrics.openTelemetry)
 
     @Test
-    fun `recordAttempt - Counts a refusal under the code the judge gives, and rethrows it`() = runTest {
+    fun `recordAttempt - Count a refusal under the code the judge gives, and rethrow it`() = runTest {
         val failure = IllegalStateException("flow.password.sign_in.invalid")
 
         val thrown = assertThrows<IllegalStateException> {
@@ -38,7 +38,7 @@ class AuthenticationMetricsTest {
     }
 
     @Test
-    fun `recordAttempt - Counts a success under the kind its result says it was`() = runTest {
+    fun `recordAttempt - Count a success under the kind its result says it was`() = runTest {
         authenticationMetrics.recordAttempt(
             method = "provider",
             providerId = "google",
@@ -62,7 +62,7 @@ class AuthenticationMetricsTest {
     }
 
     @Test
-    fun `measureHash - Counts a hash while it computes and times it`() = runTest {
+    fun `measureHash - Count a hash while it computes and time it`() = runTest {
         val active = authenticationMetrics.measureHash("verify") {
             metrics.value(AuthenticationMetrics.PASSWORD_HASH_ACTIVE, attributes())
         }

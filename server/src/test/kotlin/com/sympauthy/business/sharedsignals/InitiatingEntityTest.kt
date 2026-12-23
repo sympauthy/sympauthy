@@ -12,12 +12,12 @@ class InitiatingEntityTest {
     private val person = AuditUser(uid = "person", name = null, type = AuditUserType.USER, hasMfa = false)
 
     @Test
-    fun `of - Reads an administrator as admin`() {
+    fun `of - Read an administrator as admin`() {
         assertEquals(InitiatingEntity.ADMIN, InitiatingEntity.of(administratorActor()))
     }
 
     @Test
-    fun `of - Reads a person, alone or through a client, as user`() {
+    fun `of - Read a person, alone or through a client, as user`() {
         assertEquals(InitiatingEntity.USER, InitiatingEntity.of(AuditActor(user = person, application = null)))
         assertEquals(
             InitiatingEntity.USER,
@@ -26,7 +26,7 @@ class InitiatingEntityTest {
     }
 
     @Test
-    fun `of - Reads the server as policy, and a client alone as system`() {
+    fun `of - Read the server as policy, and a client alone as system`() {
         assertEquals(InitiatingEntity.POLICY, InitiatingEntity.of(serverActor()))
         assertEquals(
             InitiatingEntity.SYSTEM,

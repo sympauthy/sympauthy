@@ -29,7 +29,7 @@ class BrandImageTest {
             "ï»¿<svg>",
         ]
     )
-    fun `ofOrNull - Recognises an SVG past what a document may open with`(content: String) {
+    fun `ofOrNull - Recognise an SVG past what a document may open with`(content: String) {
         val image = BrandImage.ofOrNull(content.toByteArray(Charsets.ISO_8859_1))
 
         assertEquals(BrandImageType.SVG, image?.type)
@@ -52,27 +52,27 @@ class BrandImageTest {
             "not an image",
         ]
     )
-    fun `ofOrNull - Refuses what is not an SVG`(content: String) {
+    fun `ofOrNull - Refuse what is not an SVG`(content: String) {
         assertNull(BrandImage.ofOrNull(content.toByteArray()))
     }
 
     @Test
-    fun `ofOrNull - Refuses an SVG in UTF-16`() {
+    fun `ofOrNull - Refuse an SVG in UTF-16`() {
         assertNull(BrandImage.ofOrNull("<svg/>".toByteArray(Charsets.UTF_16)))
     }
 
     @Test
-    fun `ofOrNull - Recognises a PNG by its signature`() {
+    fun `ofOrNull - Recognise a PNG by its signature`() {
         assertEquals(BrandImageType.PNG, BrandImage.ofOrNull(png)?.type)
     }
 
     @Test
-    fun `ofOrNull - Refuses a JPEG`() {
+    fun `ofOrNull - Refuse a JPEG`() {
         assertNull(BrandImage.ofOrNull(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte())))
     }
 
     @Test
-    fun `ofOrNull - Takes an image at the limit and refuses one over it`() {
+    fun `ofOrNull - Take an image at the limit and refuse one over it`() {
         val atLimit = png + ByteArray(BrandImage.MAX_SIZE - png.size)
 
         assertEquals(BrandImageType.PNG, BrandImage.ofOrNull(atLimit)?.type)
@@ -80,25 +80,25 @@ class BrandImageTest {
     }
 
     @Test
-    fun `pngSizeOrNull - Reads the size the header gives`() {
+    fun `pngSizeOrNull - Read the size the header gives`() {
         assertEquals(BrandImageSize(200, 100), BrandImageType.pngSizeOrNull(pngOf(200, 100)))
     }
 
     @Test
-    fun `pngSizeOrNull - Answers null for a PNG not opening with its header`() {
+    fun `pngSizeOrNull - Answer null for a PNG not opening with its header`() {
         val content = pngOf(200, 100).also { "IDAT".toByteArray().copyInto(it, destinationOffset = 12) }
 
         assertNull(BrandImageType.pngSizeOrNull(content))
     }
 
     @Test
-    fun `pngSizeOrNull - Answers null for a size that is not positive`() {
+    fun `pngSizeOrNull - Answer null for a size that is not positive`() {
         assertNull(BrandImageType.pngSizeOrNull(pngOf(-1, 100)))
         assertNull(BrandImageType.pngSizeOrNull(pngOf(200, 0)))
     }
 
     @Test
-    fun `pngSizeOrNull - Answers null for what is no PNG or is cut before its size`() {
+    fun `pngSizeOrNull - Answer null for what is no PNG or is cut before its size`() {
         assertNull(BrandImageType.pngSizeOrNull("<svg/>".toByteArray()))
         assertNull(BrandImageType.pngSizeOrNull(png))
     }

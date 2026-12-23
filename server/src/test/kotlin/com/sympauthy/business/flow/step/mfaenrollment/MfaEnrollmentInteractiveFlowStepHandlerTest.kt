@@ -56,7 +56,7 @@ class MfaEnrollmentInteractiveFlowStepHandlerTest {
     )
 
     @Test
-    fun `prepareUndo - Offers the enrollment skipped again`() = runTest {
+    fun `prepareUndo - Offer the enrollment skipped again`() = runTest {
         val skipped = session(mfaPassed = true)
         val offeredAgain = mockk<OnGoingInteractiveFlowSession>()
         coEvery { enrollmentManager.fetchFirstChoicePassedOverDateOrNull(skipped) } returns null
@@ -69,7 +69,7 @@ class MfaEnrollmentInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `prepareUndo - Passes over a choice passed over, whatever the pages said of their browser since`() = runTest {
+    fun `prepareUndo - Pass over a choice passed over, whatever the pages said of their browser since`() = runTest {
         val passedOver = session(mfaPassed = true)
         coEvery { enrollmentManager.fetchFirstChoicePassedOverDateOrNull(passedOver) } returns LocalDateTime.now()
 
@@ -78,7 +78,7 @@ class MfaEnrollmentInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `prepareUndo - Passes over a choice skipped that now offers nothing the browser can use`() = runTest {
+    fun `prepareUndo - Pass over a choice skipped that now offers nothing the browser can use`() = runTest {
         val skipped = session(mfaPassed = true)
         coEvery { enrollmentManager.fetchFirstChoicePassedOverDateOrNull(skipped) } returns null
         every { enrollmentManager.isNothingUsableOffered(skipped) } returns true
@@ -88,19 +88,19 @@ class MfaEnrollmentInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `prepareUndo - Passes over an enrollment the method's step settled`() = runTest {
+    fun `prepareUndo - Pass over an enrollment the method's step settled`() = runTest {
         assertEquals(PreparedUndo.Pass, handler.prepareUndo(session(mfaPassed = true, steps = enrolledSteps)))
     }
 
     @Test
-    fun `prepareUndo - Passes over an enrollment neither skipped nor passed`() = runTest {
+    fun `prepareUndo - Pass over an enrollment neither skipped nor passed`() = runTest {
         val pending = mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns false }
 
         assertEquals(PreparedUndo.Pass, handler.prepareUndo(pending))
     }
 
     @Test
-    fun `prepareWithdrawal - Offers no back from the second choice, which a method enrolled stands behind`() = runTest {
+    fun `prepareWithdrawal - Offer no back from the second choice, which a method enrolled stands behind`() = runTest {
         val session = session(mfaPassed = true, steps = enrolledSteps)
         coEvery { enrollmentManager.isOnSecondChoice(session) } returns true
 
@@ -108,7 +108,7 @@ class MfaEnrollmentInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `prepareWithdrawal - Withdraws nothing from the first choice`() = runTest {
+    fun `prepareWithdrawal - Withdraw nothing from the first choice`() = runTest {
         val session = session()
         coEvery { enrollmentManager.isOnSecondChoice(session) } returns false
 
@@ -116,7 +116,7 @@ class MfaEnrollmentInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `nextPageOrNull - Presents the selection page where the end-user picks a method`() = runTest {
+    fun `nextPageOrNull - Present the selection page where the end-user picks a method`() = runTest {
         val session = session()
         coEvery { enrollmentManager.isSelectionPresented(session) } returns true
 
@@ -124,7 +124,7 @@ class MfaEnrollmentInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `nextPageOrNull - Presents no page where there is nothing to pick between`() = runTest {
+    fun `nextPageOrNull - Present no page where there is nothing to pick between`() = runTest {
         val session = session()
         coEvery { enrollmentManager.isSelectionPresented(session) } returns false
 
@@ -132,7 +132,7 @@ class MfaEnrollmentInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `nextPageOrNull - Presents the selection page again for the second choice`() = runTest {
+    fun `nextPageOrNull - Present the selection page again for the second choice`() = runTest {
         val session = session(mfaPassed = true, steps = enrolledSteps)
         coEvery { enrollmentManager.isOnSecondChoice(session) } returns true
 
@@ -140,7 +140,7 @@ class MfaEnrollmentInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `nextPageOrNull - Is settled once the method's step follows it and no second choice is left`() = runTest {
+    fun `nextPageOrNull - Be settled once the method's step follows it and no second choice is left`() = runTest {
         val session = session(mfaPassed = true, steps = enrolledSteps)
         coEvery { enrollmentManager.isOnSecondChoice(session) } returns false
 
@@ -149,7 +149,7 @@ class MfaEnrollmentInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `nextPageOrNull - Is settled once MFA is passed by a skip`() = runTest {
+    fun `nextPageOrNull - Be settled once MFA is passed by a skip`() = runTest {
         val session = session(mfaPassed = true)
 
         assertNull(handler.nextPageOrNull(session, mockk()))
@@ -157,7 +157,7 @@ class MfaEnrollmentInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `followUpSteps - Follows up with the one method to enroll while MFA is not passed`() = runTest {
+    fun `followUpSteps - Follow up with the one method to enroll while MFA is not passed`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns false }
         every { enrollmentManager.getEnrollableMethodTypes(session) } returns listOf(MfaMethodType.PASSKEY)
 
@@ -165,7 +165,7 @@ class MfaEnrollmentInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `followUpSteps - Follows up with nothing where several methods are offered`() = runTest {
+    fun `followUpSteps - Follow up with nothing where several methods are offered`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns false }
         every { enrollmentManager.getEnrollableMethodTypes(session) } returns
             listOf(MfaMethodType.TOTP, MfaMethodType.PASSKEY)
@@ -174,14 +174,14 @@ class MfaEnrollmentInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `followUpSteps - Follows up with nothing once MFA is passed`() = runTest {
+    fun `followUpSteps - Follow up with nothing once MFA is passed`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns true }
 
         assertEquals(emptyList<InteractiveFlowStep>(), handler.followUpSteps(session))
     }
 
     @Test
-    fun `debugInformation - Names the enrolled methods, when this session passed MFA and skipped the second choice`() =
+    fun `debugInformation - Name the enrolled methods, when this session passed MFA and skipped the second choice`() =
         runTest {
             val userId = UUID.randomUUID()
             val mfaPassedDate = LocalDateTime.now()
@@ -206,7 +206,7 @@ class MfaEnrollmentInteractiveFlowStepHandlerTest {
         }
 
     @Test
-    fun `debugInformation - Says no method where the account has enrolled nothing, which the stall looks like`() =
+    fun `debugInformation - Say no method where the account has enrolled nothing, which the stall looks like`() =
         runTest {
             val userId = UUID.randomUUID()
             val session = mockk<OnGoingInteractiveFlowSession> {
@@ -223,7 +223,7 @@ class MfaEnrollmentInteractiveFlowStepHandlerTest {
         }
 
     @Test
-    fun `debugInformation - Answers for a session with no user`() = runTest {
+    fun `debugInformation - Answer for a session with no user`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { userId } returns null
             every { mfaPassedDate } returns null
@@ -238,7 +238,7 @@ class MfaEnrollmentInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `debugInformation - Answers for a session that reached a terminal status`() = runTest {
+    fun `debugInformation - Answer for a session that reached a terminal status`() = runTest {
         val session = mockk<FailedInteractiveFlowSession>()
         coEvery { enrollmentManager.fetchSecondChoiceSkippedDateOrNull(session) } returns null
         coEvery { enrollmentManager.fetchFirstChoicePassedOverDateOrNull(session) } returns null

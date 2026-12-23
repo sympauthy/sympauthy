@@ -10,7 +10,7 @@ import java.util.*
 class TokenRequestTest {
 
     @Test
-    fun `toString - Leaves out the credentials a request carries`() {
+    fun `toString - Leave out the credentials a request carries`() {
         val requests = listOf(
             TokenRequest.AuthorizationCode(code = "secret-code", codeVerifier = "secret-verifier"),
             TokenRequest.RefreshToken(refreshToken = "secret-refresh"),
@@ -23,7 +23,7 @@ class TokenRequestTest {
     }
 
     @Test
-    fun `toString - Leaves out the token an issued token carries`() {
+    fun `toString - Leave out the token an issued token carries`() {
         val token = EncodedAuthenticationToken(
             id = UUID.randomUUID(),
             type = AuthenticationTokenType.ACCESS,
@@ -37,7 +37,7 @@ class TokenRequestTest {
     }
 
     @Test
-    fun `grantType - Names the grant each request is read for`() {
+    fun `grantType - Name the grant each request is read for`() {
         assertEquals(GrantType.AUTHORIZATION_CODE, TokenRequest.AuthorizationCode("code", null).grantType)
         assertEquals(GrantType.REFRESH_TOKEN, TokenRequest.RefreshToken("token").grantType)
         assertEquals(GrantType.CLIENT_CREDENTIALS, TokenRequest.ClientCredentials(null).grantType)

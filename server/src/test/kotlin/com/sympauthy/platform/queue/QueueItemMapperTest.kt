@@ -15,7 +15,7 @@ class QueueItemMapperTest {
     private val now = LocalDateTime.of(2026, 1, 1, 12, 0, 0)
 
     @Test
-    fun `toQueueItem - Carries every column the delivery reads`() {
+    fun `toQueueItem - Carry every column the delivery reads`() {
         val id = UUID.randomUUID()
         val entity = entity(attemptCount = 2).apply { this.id = id }
 
@@ -34,7 +34,7 @@ class QueueItemMapperTest {
     }
 
     @Test
-    fun `toQueueItem - Refuses a row carrying no id`() {
+    fun `toQueueItem - Refuse a row carrying no id`() {
         val exception = assertThrows<PlatformException> { mapper.toQueueItem(entity()) }
 
         assertEquals("mapper.queue_item.invalid_property", exception.detailsId)

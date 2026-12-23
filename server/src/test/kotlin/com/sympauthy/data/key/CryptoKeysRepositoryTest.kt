@@ -20,7 +20,7 @@ class CryptoKeysRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `save - Carries the assigned name and round-trips the key bytes`(database: Database) =
+    fun `save - Carry the assigned name and round-trips the key bytes`(database: Database) =
         withFixture(database) {
             val keys = repository<CryptoKeysRepository>()
 

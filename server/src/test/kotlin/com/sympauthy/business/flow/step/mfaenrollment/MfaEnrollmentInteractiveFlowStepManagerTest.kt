@@ -104,7 +104,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `getEnrollmentRoutingResult - optional and not standalone - offers TOTP enrollment with skip`() = runTest {
+    fun `getEnrollmentRoutingResult - optional and not standalone - offer TOTP enrollment with skip`() = runTest {
         val manager = managerWith(optionalMfa)
         onFirstChoice()
         every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP)
@@ -115,7 +115,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `getEnrollmentRoutingResult - required - auto-redirects to TOTP enrollment`() = runTest {
+    fun `getEnrollmentRoutingResult - required - auto-redirect to TOTP enrollment`() = runTest {
         val manager = managerWith(requiredMfa)
         onFirstChoice()
         every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP)
@@ -126,7 +126,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `getEnrollmentRoutingResult - required with both methods - offers both and no skip`() = runTest {
+    fun `getEnrollmentRoutingResult - required with both methods - offer both and no skip`() = runTest {
         val manager = managerWith(requiredBoth)
         onFirstChoice()
         every { session.passkeyUsable } returns null
@@ -138,7 +138,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `getEnrollmentRoutingResult - standalone - offers TOTP alone, even where passkeys are enabled`() = runTest {
+    fun `getEnrollmentRoutingResult - standalone - offer TOTP alone, even where passkeys are enabled`() = runTest {
         val manager = managerWith(optionalMfa)
         onFirstChoice(InteractiveFlowType.MFA_ENROLLMENT)
         every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP, MfaMethodType.PASSKEY)
@@ -149,7 +149,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `getEnrollmentRoutingResult - second choice - offers the other method and a skip, even when required`() =
+    fun `getEnrollmentRoutingResult - second choice - offer the other method and a skip, even when required`() =
         runTest {
             val manager = managerWith(requiredBoth)
             enrolledInSession(InteractiveFlowStep.PASSKEY_ENROLLMENT)
@@ -230,7 +230,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `skipMfa - Sets mfaPassed and returns updated session when optional and not enrolled`() = runTest {
+    fun `skipMfa - Set mfaPassed and return updated session when optional and not enrolled`() = runTest {
         val manager = managerWith(optionalMfa)
         val updatedSession = mockk<OnGoingInteractiveFlowSession>()
 
@@ -246,7 +246,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `skipMfa - Unsets a pass-over recorded before, which no longer settles the choice`() = runTest {
+    fun `skipMfa - Unset a pass-over recorded before, which no longer settles the choice`() = runTest {
         val manager = managerWith(optionalMfa)
         every { session.id } returns sessionId
         every { session.mfaPassed } returns false
@@ -265,7 +265,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `skipMfa - Records the second choice skipped, whatever mfa required says`() = runTest {
+    fun `skipMfa - Record the second choice skipped, whatever mfa required says`() = runTest {
         val manager = managerWith(requiredBoth)
         enrolledInSession(InteractiveFlowStep.PASSKEY_ENROLLMENT)
         every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP, MfaMethodType.PASSKEY)
@@ -282,7 +282,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `skipMfa - Records the second choice skipped on the record the session already holds`() = runTest {
+    fun `skipMfa - Record the second choice skipped on the record the session already holds`() = runTest {
         val manager = managerWith(requiredBoth)
         enrolledInSession(InteractiveFlowStep.PASSKEY_ENROLLMENT)
         every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP, MfaMethodType.PASSKEY)
@@ -295,7 +295,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `skipMfa - Records the second choice skipped on the record a concurrent write created first`() = runTest {
+    fun `skipMfa - Record the second choice skipped on the record a concurrent write created first`() = runTest {
         val manager = managerWith(requiredBoth)
         enrolledInSession(InteractiveFlowStep.PASSKEY_ENROLLMENT)
         every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP, MfaMethodType.PASSKEY)
@@ -309,7 +309,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `skipMfa - Throws when MFA is required`() = runTest {
+    fun `skipMfa - Throw when MFA is required`() = runTest {
         val manager = managerWith(requiredMfa)
         every { session.mfaPassed } returns false
 
@@ -321,7 +321,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `skipMfa - Throws for a standalone enrollment`() = runTest {
+    fun `skipMfa - Throw for a standalone enrollment`() = runTest {
         val manager = managerWith(optionalMfa)
         every { session.mfaPassed } returns false
         every { session.flowType } returns InteractiveFlowType.MFA_ENROLLMENT
@@ -334,7 +334,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `skipMfa - Throws when optional but user is enrolled`() = runTest {
+    fun `skipMfa - Throw when optional but user is enrolled`() = runTest {
         val manager = managerWith(optionalMfa)
 
         every { session.mfaPassed } returns false
@@ -350,7 +350,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `getEnrollmentRoutingResult - Offers what is left with the skip where the browser cannot use a passkey`() =
+    fun `getEnrollmentRoutingResult - Offer what is left with the skip where the browser cannot use a passkey`() =
         runTest {
             val manager = managerWith(requiredBoth.copy(required = false))
             onFirstChoice()
@@ -363,7 +363,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
         }
 
     @Test
-    fun `getEnrollmentRoutingResult - Sends straight to the one method left where the browser cannot use a passkey`() =
+    fun `getEnrollmentRoutingResult - Send straight to the one method left where the browser cannot use a passkey`() =
         runTest {
             val manager = managerWith(requiredBoth)
             onFirstChoice()
@@ -376,7 +376,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
         }
 
     @Test
-    fun `getEnrollmentRoutingResult - Passes over an optional choice the browser can use nothing of`() = runTest {
+    fun `getEnrollmentRoutingResult - Pass over an optional choice the browser can use nothing of`() = runTest {
         val manager = managerWith(passkeyOnly.copy(required = false))
         onFirstChoice()
         every { session.passkeyUsable } returns false
@@ -386,7 +386,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `getEnrollmentRoutingResult - Fails a required choice the browser can use nothing of`() = runTest {
+    fun `getEnrollmentRoutingResult - Fail a required choice the browser can use nothing of`() = runTest {
         val manager = managerWith(passkeyOnly)
         onFirstChoice()
         every { session.passkeyUsable } returns false
@@ -399,7 +399,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `getEnrollmentRoutingResult - Passes over a second choice left with a passkey the browser cannot use`() =
+    fun `getEnrollmentRoutingResult - Pass over a second choice left with a passkey the browser cannot use`() =
         runTest {
             val manager = managerWith(requiredBoth)
             enrolledInSession(InteractiveFlowStep.TOTP_ENROLLMENT)
@@ -431,7 +431,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `routeEnrollment - Leaves a choice to make as it is`() = runTest {
+    fun `routeEnrollment - Leave a choice to make as it is`() = runTest {
         val manager = managerWith(optionalMfa)
         onFirstChoice()
         every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP)
@@ -442,7 +442,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `routeEnrollment - Records the first choice passed over, then passes the MFA enrollment step`() = runTest {
+    fun `routeEnrollment - Record the first choice passed over, then pass the MFA enrollment step`() = runTest {
         val manager = managerWith(passkeyOnly.copy(required = false))
         passingOverFirstChoice()
         coEvery { enrollmentRepository.updateFirstChoicePassedOverDate(sessionId, any()) } returns 0
@@ -460,7 +460,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `routeEnrollment - Takes a concurrent pass-over of the same choice as the pass-over it is`() = runTest {
+    fun `routeEnrollment - Take a concurrent pass-over of the same choice as the pass-over it is`() = runTest {
         val manager = managerWith(passkeyOnly.copy(required = false))
         passingOverFirstChoice()
         coEvery { enrollmentRepository.updateFirstChoicePassedOverDate(sessionId, any()) } returns 1
@@ -473,7 +473,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `routeEnrollment - Fails on a concurrent write that did not pass the MFA enrollment step`() = runTest {
+    fun `routeEnrollment - Fail on a concurrent write that did not pass the MFA enrollment step`() = runTest {
         val manager = managerWith(passkeyOnly.copy(required = false))
         passingOverFirstChoice()
         coEvery { enrollmentRepository.updateFirstChoicePassedOverDate(sessionId, any()) } returns 1
@@ -486,7 +486,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `routeEnrollment - Records the second choice skipped where it is passed over`() = runTest {
+    fun `routeEnrollment - Record the second choice skipped where it is passed over`() = runTest {
         val manager = managerWith(requiredBoth)
         enrolledInSession(InteractiveFlowStep.TOTP_ENROLLMENT)
         every { session.passkeyUsable } returns false

@@ -33,7 +33,7 @@ class LogoutTokenGeneratorTest {
     }
 
     @Test
-    fun `generateLogoutToken - Names the client, the person and the grant, for two minutes`() = runTest {
+    fun `generateLogoutToken - Name the client, the person and the grant, for two minutes`() = runTest {
         val claims = claimsOfOneToken()
 
         assertEquals(listOf("my-app"), claims.audience)
@@ -46,7 +46,7 @@ class LogoutTokenGeneratorTest {
     }
 
     @Test
-    fun `generateLogoutToken - Signs each attempt under a jti of its own`() = runTest {
+    fun `generateLogoutToken - Sign each attempt under a jti of its own`() = runTest {
         assertNotEquals(claimsOfOneToken().jwtid, claimsOfOneToken().jwtid)
     }
 }

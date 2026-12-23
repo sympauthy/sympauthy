@@ -56,7 +56,7 @@ class TotpChallengeInteractiveFlowStepManagerTest {
     private val session = mockk<OnGoingInteractiveFlowSession>()
 
     @Test
-    fun `validateTotpChallenge - Puts the TOTP challenge right after the selection it was answered from`() = runTest {
+    fun `validateTotpChallenge - Put the TOTP challenge right after the selection it was answered from`() = runTest {
         val withStep = mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns false }
         val updatedSession = mockk<OnGoingInteractiveFlowSession>()
         every { session.steps } returns listOf(
@@ -78,7 +78,7 @@ class TotpChallengeInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `validateTotpChallenge - Puts no step where the session carries no selection`() = runTest {
+    fun `validateTotpChallenge - Put no step where the session carries no selection`() = runTest {
         val updatedSession = mockk<OnGoingInteractiveFlowSession>()
         every { session.steps } returns listOf(InteractiveFlowStep.REAUTHENTICATION, InteractiveFlowStep.LINK_PROVIDER)
         every { session.mfaPassed } returns false
@@ -91,7 +91,7 @@ class TotpChallengeInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `validateTotpChallenge - Puts the TOTP challenge no second time where it already follows the selection`() =
+    fun `validateTotpChallenge - Put the TOTP challenge no second time where it already follows the selection`() =
         runTest {
             val updatedSession = mockk<OnGoingInteractiveFlowSession>()
             every { session.steps } returns listOf(
@@ -109,7 +109,7 @@ class TotpChallengeInteractiveFlowStepManagerTest {
         }
 
     @Test
-    fun `validateTotpChallenge - Records a refused code as a refused second factor`() = runTest {
+    fun `validateTotpChallenge - Record a refused code as a refused second factor`() = runTest {
         every { user.id } returns UUID.randomUUID()
         coEvery { totpManager.isCodeValidForUser(user, "000000") } returns false
 
@@ -148,7 +148,7 @@ class TotpChallengeInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `validateTotpChallenge - Throws recoverable exception when code is null`() = runTest {
+    fun `validateTotpChallenge - Throw recoverable exception when code is null`() = runTest {
         val exception = assertThrows<BusinessException> {
             manager.validateTotpChallenge(session, user, null)
         }
@@ -161,7 +161,7 @@ class TotpChallengeInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `validateTotpChallenge - Throws recoverable exception when code is blank`() = runTest {
+    fun `validateTotpChallenge - Throw recoverable exception when code is blank`() = runTest {
         val exception = assertThrows<BusinessException> {
             manager.validateTotpChallenge(session, user, "")
         }
@@ -174,7 +174,7 @@ class TotpChallengeInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `validateTotpChallenge - Throws recoverable exception when code does not match any enrollment`() = runTest {
+    fun `validateTotpChallenge - Throw recoverable exception when code does not match any enrollment`() = runTest {
         every { user.id } returns UUID.randomUUID()
         coEvery { totpManager.isCodeValidForUser(user, "000000") } returns false
 

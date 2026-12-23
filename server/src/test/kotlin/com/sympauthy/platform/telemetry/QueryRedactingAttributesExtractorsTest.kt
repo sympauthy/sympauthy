@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test
 class QueryRedactingAttributesExtractorsTest {
 
     @Test
-    fun `onStart - Redacts the query of a request served and keeps its route and path`() {
+    fun `onStart - Redact the query of a request served and keep its route and path`() {
         val attributes = Attributes.builder()
             .put(HTTP_ROUTE, "$FLOW_SURFACE/providers/{providerId}/callback")
             .put(URL_PATH, "$FLOW_SURFACE/providers/discord/callback")
@@ -33,7 +33,7 @@ class QueryRedactingAttributesExtractorsTest {
     }
 
     @Test
-    fun `onStart - Redacts the query from the full URL of a request sent`() {
+    fun `onStart - Redact the query from the full URL of a request sent`() {
         val attributes = Attributes.builder().put(URL_FULL, "https://idp.example.com/userinfo?access_token=secret")
 
         QueryRedactingHttpClientAttributesExtractor()
@@ -43,7 +43,7 @@ class QueryRedactingAttributesExtractorsTest {
     }
 
     @Test
-    fun `onStart - Adds no query to a request that had none`() {
+    fun `onStart - Add no query to a request that had none`() {
         val attributes = Attributes.builder().put(URL_FULL, "https://idp.example.com/token")
 
         QueryRedactingHttpClientAttributesExtractor()
@@ -55,7 +55,7 @@ class QueryRedactingAttributesExtractorsTest {
     }
 
     @Test
-    fun `onStart - Drops a fragment, and adds no query for a question mark inside it`() {
+    fun `onStart - Drop a fragment, and add no query for a question mark inside it`() {
         val attributes = Attributes.builder().put(URL_FULL, "https://idp.example.com/cb#access_token=secret?x")
 
         QueryRedactingHttpClientAttributesExtractor()
@@ -65,7 +65,7 @@ class QueryRedactingAttributesExtractorsTest {
     }
 
     @Test
-    fun `onStart - Redacts the query and drops the fragment after it`() {
+    fun `onStart - Redact the query and drop the fragment after it`() {
         val attributes = Attributes.builder().put(URL_FULL, "https://idp.example.com/cb?code=secret#state")
 
         QueryRedactingHttpClientAttributesExtractor()

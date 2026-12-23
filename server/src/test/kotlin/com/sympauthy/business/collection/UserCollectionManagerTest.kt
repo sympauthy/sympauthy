@@ -523,7 +523,7 @@ class UserCollectionManagerTest {
     }
 
     @Test
-    fun `validateAndResolveClaimIds - returns claims for valid IDs`() {
+    fun `validateAndResolveClaimIds - return claims for valid IDs`() {
         every { claimManager.listEnabledClaims() } returns listOf(emailClaim, claim("name"))
 
         val result = manager.validateAndResolveClaimIds(listOf("email", "name"))
@@ -532,7 +532,7 @@ class UserCollectionManagerTest {
     }
 
     @Test
-    fun `validateAndResolveClaimIds - throws for invalid ID`() {
+    fun `validateAndResolveClaimIds - throw for invalid ID`() {
         every { claimManager.listEnabledClaims() } returns listOf(emailClaim)
 
         val exception = assertThrows<BusinessException> {

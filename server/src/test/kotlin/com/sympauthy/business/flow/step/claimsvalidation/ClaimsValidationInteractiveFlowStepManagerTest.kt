@@ -181,7 +181,7 @@ class ClaimsValidationInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `listMediaToValidate - Names the media of each claim left to validate, once each`() = runTest {
+    fun `listMediaToValidate - Name the media of each claim left to validate, once each`() = runTest {
         val collectedClaims = listOf(mockk<CollectedClaim>())
         every {
             manager.getReasonsToSendValidationCode(audience, collectedClaims)
@@ -191,7 +191,7 @@ class ClaimsValidationInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `listMediaToValidate - Names none once nothing is left to validate`() = runTest {
+    fun `listMediaToValidate - Name none once nothing is left to validate`() = runTest {
         val collectedClaims = listOf(mockk<CollectedClaim>())
         every { manager.getReasonsToSendValidationCode(audience, collectedClaims) } returns emptyList()
 
@@ -331,7 +331,7 @@ class ClaimsValidationInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `getOrSendValidationCode - Sends nothing while the second factor is still to be passed`() = runTest {
+    fun `getOrSendValidationCode - Send nothing while the second factor is still to be passed`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
         coEvery { mfaManager.isMfaPending(session) } returns true
 
@@ -447,7 +447,7 @@ class ClaimsValidationInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `resendValidationCode - Resends nothing while the second factor is still to be passed`() =
+    fun `resendValidationCode - Resend nothing while the second factor is still to be passed`() =
         runTest {
             val session = mockk<OnGoingInteractiveFlowSession>()
             coEvery { mfaManager.isMfaPending(session) } returns true
@@ -589,7 +589,7 @@ class ClaimsValidationInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `validateClaimsByCode - Checks nothing while the second factor is still to be passed`() =
+    fun `validateClaimsByCode - Check nothing while the second factor is still to be passed`() =
         runTest {
             val session = mockk<OnGoingInteractiveFlowSession>()
             coEvery { mfaManager.isMfaPending(session) } returns true

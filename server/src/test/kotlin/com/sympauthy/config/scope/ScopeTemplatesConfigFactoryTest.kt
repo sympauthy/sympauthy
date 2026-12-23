@@ -49,7 +49,7 @@ class ScopeTemplatesConfigFactoryTest {
     }
 
     @Test
-    fun `provideScopeTemplates - Returns enabled config with valid templates`() {
+    fun `provideScopeTemplates - Return enabled config with valid templates`() {
         val templates = listOf(
             scopeTemplateProperties(id = "my_template", enabled = "false"),
             scopeTemplateProperties(id = "default_custom", type = "consentable")
@@ -71,7 +71,7 @@ class ScopeTemplatesConfigFactoryTest {
     }
 
     @Test
-    fun `provideScopeTemplates - Returns enabled config when no templates defined`() {
+    fun `provideScopeTemplates - Return enabled config when no templates defined`() {
         val result = factory.provideScopeTemplates(emptyList())
 
         assertInstanceOf(EnabledScopeTemplatesConfig::class.java, result)
@@ -80,7 +80,7 @@ class ScopeTemplatesConfigFactoryTest {
     }
 
     @Test
-    fun `provideScopeTemplates - Returns disabled config when template has invalid type`() {
+    fun `provideScopeTemplates - Return disabled config when template has invalid type`() {
         val templates = listOf(
             scopeTemplateProperties(id = "bad_template", type = "invalid")
         )
@@ -91,7 +91,7 @@ class ScopeTemplatesConfigFactoryTest {
     }
 
     @Test
-    fun `provideScopeTemplates - Allows client type in scope template`() {
+    fun `provideScopeTemplates - Allow client type in scope template`() {
         val templates = listOf(
             scopeTemplateProperties(id = "default_client", type = "client")
         )

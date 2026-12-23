@@ -200,7 +200,7 @@ class IdTokenGeneratorTest {
     }
 
     @Test
-    fun `generateIdToken - Expires no later than the grant it is issued under`() = runTest {
+    fun `generateIdToken - Expire no later than the grant it is issued under`() = runTest {
         val grantExpirationDate = LocalDateTime.now().plusMinutes(1).withNano(0)
 
         val claimsSet = issue(grant(expirationDate = grantExpirationDate))

@@ -50,7 +50,7 @@ class MfaChallengeInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `prepareUndo - Takes the method picked out where there was a choice and it is not passed`() = runTest {
+    fun `prepareUndo - Take the method picked out where there was a choice and it is not passed`() = runTest {
         val answered = session(
             steps = listOf(
                 InteractiveFlowStep.SIGN_IN,
@@ -70,7 +70,7 @@ class MfaChallengeInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `prepareUndo - Passes over a selection page never shown`() = runTest {
+    fun `prepareUndo - Pass over a selection page never shown`() = runTest {
         val answered = session(
             steps = listOf(
                 InteractiveFlowStep.SIGN_IN,
@@ -84,27 +84,27 @@ class MfaChallengeInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `prepareUndo - Passes while no method was picked`() = runTest {
+    fun `prepareUndo - Pass while no method was picked`() = runTest {
         assertEquals(PreparedUndo.Pass, handler.prepareUndo(session()))
         coVerify(exactly = 0) { challengeManager.isChoiceOffered(any()) }
     }
 
     @Test
-    fun `nextPageOrNull - Presents the selection page where the account enrolled several methods`() = runTest {
+    fun `nextPageOrNull - Present the selection page where the account enrolled several methods`() = runTest {
         coEvery { challengeManager.isChoiceOffered(any()) } returns true
 
         assertEquals(InteractiveFlowStepPage.MfaSelectionForChallenge, handler.nextPageOrNull(session(), mockk()))
     }
 
     @Test
-    fun `nextPageOrNull - Presents no page where the account enrolled a single method`() = runTest {
+    fun `nextPageOrNull - Present no page where the account enrolled a single method`() = runTest {
         coEvery { challengeManager.isChoiceOffered(any()) } returns false
 
         assertNull(handler.nextPageOrNull(session(), mockk()))
     }
 
     @Test
-    fun `nextPageOrNull - Presents the selection page to a session holding no account`() = runTest {
+    fun `nextPageOrNull - Present the selection page to a session holding no account`() = runTest {
         coEvery { challengeManager.isChoiceOffered(any()) } returns true
 
         assertEquals(
@@ -114,7 +114,7 @@ class MfaChallengeInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `nextPageOrNull - Is settled once the method's step follows it`() = runTest {
+    fun `nextPageOrNull - Be settled once the method's step follows it`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { mfaPassed } returns false
             every { steps } returns listOf(
@@ -129,7 +129,7 @@ class MfaChallengeInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `nextPageOrNull - Is settled once MFA is passed`() = runTest {
+    fun `nextPageOrNull - Be settled once MFA is passed`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns true }
 
         assertNull(handler.nextPageOrNull(session, mockk()))
@@ -137,7 +137,7 @@ class MfaChallengeInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `followUpSteps - Follows up with the one method the account holds while MFA is not passed`() = runTest {
+    fun `followUpSteps - Follow up with the one method the account holds while MFA is not passed`() = runTest {
         val session = session()
         coEvery { challengeManager.getChallengeableMethodTypes(any()) } returns listOf(MfaMethodType.PASSKEY)
 
@@ -145,7 +145,7 @@ class MfaChallengeInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `followUpSteps - Follows up with nothing where the account holds several methods`() = runTest {
+    fun `followUpSteps - Follow up with nothing where the account holds several methods`() = runTest {
         val session = session()
         coEvery { challengeManager.getChallengeableMethodTypes(any()) } returns
             listOf(MfaMethodType.TOTP, MfaMethodType.PASSKEY)
@@ -154,14 +154,14 @@ class MfaChallengeInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `followUpSteps - Follows up with nothing once MFA is passed`() = runTest {
+    fun `followUpSteps - Follow up with nothing once MFA is passed`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns true }
 
         assertEquals(emptyList<InteractiveFlowStep>(), handler.followUpSteps(session))
     }
 
     @Test
-    fun `debugInformation - Names when MFA was passed and what there is to challenge with`() = runTest {
+    fun `debugInformation - Name when MFA was passed and what there is to challenge with`() = runTest {
         val mfaPassedDate = LocalDateTime.now()
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { this@mockk.userId } returns this@MfaChallengeInteractiveFlowStepHandlerTest.userId
@@ -179,7 +179,7 @@ class MfaChallengeInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `debugInformation - Says no method where the account has enrolled nothing, which the stall looks like`() =
+    fun `debugInformation - Say no method where the account has enrolled nothing, which the stall looks like`() =
         runTest {
             val session = mockk<OnGoingInteractiveFlowSession> {
                 every { this@mockk.userId } returns this@MfaChallengeInteractiveFlowStepHandlerTest.userId
@@ -193,7 +193,7 @@ class MfaChallengeInteractiveFlowStepHandlerTest {
         }
 
     @Test
-    fun `debugInformation - Answers for a session with no user`() = runTest {
+    fun `debugInformation - Answer for a session with no user`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { userId } returns null
             every { mfaPassedDate } returns null
@@ -206,7 +206,7 @@ class MfaChallengeInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `debugInformation - Answers for a session that reached a terminal status`() = runTest {
+    fun `debugInformation - Answer for a session that reached a terminal status`() = runTest {
         val cancelled = mockk<CancelledInteractiveFlowSession> { every { userId } returns null }
 
         val information = handler.debugInformation(cancelled)

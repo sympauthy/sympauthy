@@ -14,7 +14,7 @@ class ConsentMapperTest {
     private val mapper = ConsentMapper()
 
     @Test
-    fun `toConsent - maps all fields`() {
+    fun `toConsent - map all fields`() {
         val id = UUID.randomUUID()
         val userId = UUID.randomUUID()
         val revokedById = UUID.randomUUID()
@@ -44,7 +44,7 @@ class ConsentMapperTest {
     }
 
     @Test
-    fun `toConsent - maps an active consent with no revocation`() {
+    fun `toConsent - map an active consent with no revocation`() {
         val consent = mapper.toConsent(entity())
 
         assertNull(consent.revokedAt)
@@ -53,7 +53,7 @@ class ConsentMapperTest {
     }
 
     @Test
-    fun `toConsent - throws when revokedBy is unknown`() {
+    fun `toConsent - throw when revokedBy is unknown`() {
         val entity = entity(
             revokedAt = LocalDateTime.now().minusMinutes(1),
             revokedBy = "UNKNOWN",

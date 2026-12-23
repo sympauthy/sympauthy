@@ -20,7 +20,7 @@ class ClientRedirectUriManagerTest {
     private val manager = ClientRedirectUriManager()
 
     @Test
-    fun `parseRequestedRedirectUri - Throws when redirect_uri is null`() {
+    fun `parseRequestedRedirectUri - Throw when redirect_uri is null`() {
         val client = mockk<Client>()
         val exception = assertThrows<BusinessException> {
             manager.parseRequestedRedirectUri(client, null)
@@ -29,7 +29,7 @@ class ClientRedirectUriManagerTest {
     }
 
     @Test
-    fun `parseRequestedRedirectUri - Throws when redirect_uri is blank`() {
+    fun `parseRequestedRedirectUri - Throw when redirect_uri is blank`() {
         val client = mockk<Client>()
         val exception = assertThrows<BusinessException> {
             manager.parseRequestedRedirectUri(client, "   ")
@@ -38,7 +38,7 @@ class ClientRedirectUriManagerTest {
     }
 
     @Test
-    fun `parseRequestedRedirectUri - Throws when redirect_uri is not a valid URI`() {
+    fun `parseRequestedRedirectUri - Throw when redirect_uri is not a valid URI`() {
         val client = mockk<Client> { every { allowedRedirectUris } returns emptyList() }
         val exception = assertThrows<BusinessException> {
             manager.parseRequestedRedirectUri(client, "://not-valid")
@@ -47,7 +47,7 @@ class ClientRedirectUriManagerTest {
     }
 
     @Test
-    fun `parseRequestedRedirectUri - Throws when redirect_uri is not in allowedRedirectUris`() {
+    fun `parseRequestedRedirectUri - Throw when redirect_uri is not in allowedRedirectUris`() {
         val client = mockk<Client> {
             every { allowedRedirectUris } returns listOf("https://allowed.com/callback")
         }
@@ -58,7 +58,7 @@ class ClientRedirectUriManagerTest {
     }
 
     @Test
-    fun `parseRequestedRedirectUri - Accepts redirect_uri matching an allowed URI exactly`() {
+    fun `parseRequestedRedirectUri - Accept redirect_uri matching an allowed URI exactly`() {
         val client = mockk<Client> {
             every { allowedRedirectUris } returns listOf("https://example.com/callback")
         }
@@ -67,7 +67,7 @@ class ClientRedirectUriManagerTest {
     }
 
     @Test
-    fun `parseRequestedRedirectUri - Rejects redirect_uri with different path`() {
+    fun `parseRequestedRedirectUri - Reject redirect_uri with different path`() {
         val client = mockk<Client> {
             every { allowedRedirectUris } returns listOf("https://example.com/callback")
         }
@@ -78,7 +78,7 @@ class ClientRedirectUriManagerTest {
     }
 
     @Test
-    fun `parseRequestedRedirectUri - Rejects redirect_uri with extra query params`() {
+    fun `parseRequestedRedirectUri - Reject redirect_uri with extra query params`() {
         val client = mockk<Client> {
             every { allowedRedirectUris } returns listOf("https://example.com/callback")
         }
@@ -89,7 +89,7 @@ class ClientRedirectUriManagerTest {
     }
 
     @Test
-    fun `parseRequestedRedirectUri - Rejects redirect_uri with different case in scheme`() {
+    fun `parseRequestedRedirectUri - Reject redirect_uri with different case in scheme`() {
         val client = mockk<Client> {
             every { allowedRedirectUris } returns listOf("https://example.com/callback")
         }
@@ -100,7 +100,7 @@ class ClientRedirectUriManagerTest {
     }
 
     @Test
-    fun `parseRequestedRedirectUri - Rejects redirect_uri with different case in host`() {
+    fun `parseRequestedRedirectUri - Reject redirect_uri with different case in host`() {
         val client = mockk<Client> {
             every { allowedRedirectUris } returns listOf("https://example.com/callback")
         }
@@ -111,7 +111,7 @@ class ClientRedirectUriManagerTest {
     }
 
     @Test
-    fun `parseRequestedRedirectUri - Surfaces a non-recoverable error`() {
+    fun `parseRequestedRedirectUri - Surface a non-recoverable error`() {
         val client = mockk<Client> {
             every { allowedRedirectUris } returns listOf("https://allowed.com/callback")
         }
@@ -126,7 +126,7 @@ class ClientRedirectUriManagerTest {
     }
 
     @Test
-    fun `parseRequestedRedirectUri - Refuses a URI declared only as a return URI`() {
+    fun `parseRequestedRedirectUri - Refuse a URI declared only as a return URI`() {
         val client = returnClient(allowedRedirectUris = listOf("https://example.com/callback"))
         val exception = assertThrows<BusinessException> {
             manager.parseRequestedRedirectUri(client, "https://example.com/account")
@@ -135,7 +135,7 @@ class ClientRedirectUriManagerTest {
     }
 
     @Test
-    fun `parseRequestedReturnState - Answers null for a blank value and the value otherwise`() {
+    fun `parseRequestedReturnState - Answer null for a blank value and the value otherwise`() {
         assertNull(manager.parseRequestedReturnState(null))
         assertNull(manager.parseRequestedReturnState(" "))
         assertEquals("xyz", manager.parseRequestedReturnState("xyz"))
@@ -143,7 +143,7 @@ class ClientRedirectUriManagerTest {
     }
 
     @Test
-    fun `parseRequestedReturnState - Refuses a value longer than the limit`() {
+    fun `parseRequestedReturnState - Refuse a value longer than the limit`() {
         val exception = assertThrows<BusinessException> {
             manager.parseRequestedReturnState("a".repeat(513))
         }
@@ -152,7 +152,7 @@ class ClientRedirectUriManagerTest {
     }
 
     @Test
-    fun `parseRequestedReturnUri - Answers the client return URI when the request names none`() {
+    fun `parseRequestedReturnUri - Answer the client return URI when the request names none`() {
         val client = returnClient()
 
         assertEquals(URI("https://example.com/account"), manager.parseRequestedReturnUri(client, null))
@@ -160,7 +160,7 @@ class ClientRedirectUriManagerTest {
     }
 
     @Test
-    fun `parseRequestedReturnUri - Accepts the client return URI and its allowed return URIs`() {
+    fun `parseRequestedReturnUri - Accept the client return URI and its allowed return URIs`() {
         val client = returnClient(allowedReturnUris = listOf("myapp://account"))
 
         assertEquals(
@@ -171,14 +171,14 @@ class ClientRedirectUriManagerTest {
     }
 
     @Test
-    fun `parseRequestedReturnUri - Accepts an allowed return URI when the client declares no return URI`() {
+    fun `parseRequestedReturnUri - Accept an allowed return URI when the client declares no return URI`() {
         val client = returnClient(returnUri = null, allowedReturnUris = listOf("myapp://account"))
 
         assertEquals(URI("myapp://account"), manager.parseRequestedReturnUri(client, "myapp://account"))
     }
 
     @Test
-    fun `parseRequestedReturnUri - Refuses with missing when neither the request nor the client names one`() {
+    fun `parseRequestedReturnUri - Refuse with missing when neither the request nor the client names one`() {
         val client = returnClient(returnUri = null)
         val exception = assertThrows<BusinessException> {
             manager.parseRequestedReturnUri(client, null)
@@ -188,7 +188,7 @@ class ClientRedirectUriManagerTest {
     }
 
     @Test
-    fun `parseRequestedReturnUri - Refuses with invalid a URI that cannot be read`() {
+    fun `parseRequestedReturnUri - Refuse with invalid a URI that cannot be read`() {
         val client = returnClient()
         val exception = assertThrows<BusinessException> {
             manager.parseRequestedReturnUri(client, "://not-valid")
@@ -198,7 +198,7 @@ class ClientRedirectUriManagerTest {
     }
 
     @Test
-    fun `parseRequestedReturnUri - Refuses a URI declared only as a redirect URI`() {
+    fun `parseRequestedReturnUri - Refuse a URI declared only as a redirect URI`() {
         val client = returnClient(allowedRedirectUris = listOf("https://example.com/callback"))
         val exception = assertThrows<BusinessException> {
             manager.parseRequestedReturnUri(client, "https://example.com/callback")
@@ -208,7 +208,7 @@ class ClientRedirectUriManagerTest {
     }
 
     @Test
-    fun `parseRequestedPostLogoutRedirectUri - Accepts an allowed post-logout redirect URI`() {
+    fun `parseRequestedPostLogoutRedirectUri - Accept an allowed post-logout redirect URI`() {
         val client = postLogoutClient()
 
         assertEquals(
@@ -218,7 +218,7 @@ class ClientRedirectUriManagerTest {
     }
 
     @Test
-    fun `parseRequestedPostLogoutRedirectUri - Refuses with missing when the request names none`() {
+    fun `parseRequestedPostLogoutRedirectUri - Refuse with missing when the request names none`() {
         val client = postLogoutClient()
         val exception = assertThrows<BusinessException> {
             manager.parseRequestedPostLogoutRedirectUri(client, " ")
@@ -227,7 +227,7 @@ class ClientRedirectUriManagerTest {
     }
 
     @Test
-    fun `parseRequestedPostLogoutRedirectUri - Refuses with invalid a URI that cannot be read`() {
+    fun `parseRequestedPostLogoutRedirectUri - Refuse with invalid a URI that cannot be read`() {
         val client = postLogoutClient()
         val exception = assertThrows<BusinessException> {
             manager.parseRequestedPostLogoutRedirectUri(client, "://not-valid")
@@ -236,7 +236,7 @@ class ClientRedirectUriManagerTest {
     }
 
     @Test
-    fun `parseRequestedPostLogoutRedirectUri - Refuses a URI declared only as a redirect URI`() {
+    fun `parseRequestedPostLogoutRedirectUri - Refuse a URI declared only as a redirect URI`() {
         val client = postLogoutClient(allowedRedirectUris = listOf("https://example.com/callback"))
         val exception = assertThrows<BusinessException> {
             manager.parseRequestedPostLogoutRedirectUri(client, "https://example.com/callback")
@@ -245,7 +245,7 @@ class ClientRedirectUriManagerTest {
     }
 
     @Test
-    fun `parseRequestedRedirectUri - Refuses an unparsable URI with its value, its message and its cause`() {
+    fun `parseRequestedRedirectUri - Refuse an unparsable URI with its value, its message and its cause`() {
         val client = mockk<Client> { every { allowedRedirectUris } returns emptyList() }
         val exception = assertThrows<BusinessException> {
             manager.parseRequestedRedirectUri(client, "://not-valid")
@@ -258,7 +258,7 @@ class ClientRedirectUriManagerTest {
     }
 
     @Test
-    fun `parseRequestedReturnUri - Refuses an undeclared URI as a recoverable 400 naming it`() {
+    fun `parseRequestedReturnUri - Refuse an undeclared URI as a recoverable 400 naming it`() {
         val exception = assertThrows<BusinessException> {
             manager.parseRequestedReturnUri(returnClient(), "https://elsewhere.example.com")
         }
@@ -268,7 +268,7 @@ class ClientRedirectUriManagerTest {
     }
 
     @Test
-    fun `parseRequestedPostLogoutRedirectUri - Refuses an undeclared URI as a non-recoverable 400 naming it`() {
+    fun `parseRequestedPostLogoutRedirectUri - Refuse an undeclared URI as a non-recoverable 400 naming it`() {
         val exception = assertThrows<BusinessException> {
             manager.parseRequestedPostLogoutRedirectUri(postLogoutClient(), "https://elsewhere.example.com")
         }
@@ -301,7 +301,7 @@ class ClientRedirectUriManagerTest {
     }
 
     @Test
-    fun `matchesAllowedRedirectUri - Allows different port on 127_0_0_1 loopback`() {
+    fun `matchesAllowedRedirectUri - Allow different port on 127_0_0_1 loopback`() {
         val result = manager.matchesAllowedRedirectUri(
             "http://127.0.0.1:12345/callback",
             listOf("http://127.0.0.1:8080/callback")
@@ -310,7 +310,7 @@ class ClientRedirectUriManagerTest {
     }
 
     @Test
-    fun `matchesAllowedRedirectUri - Allows different port on IPv6 loopback`() {
+    fun `matchesAllowedRedirectUri - Allow different port on IPv6 loopback`() {
         val result = manager.matchesAllowedRedirectUri(
             "http://[::1]:12345/callback",
             listOf("http://[::1]:8080/callback")
@@ -319,7 +319,7 @@ class ClientRedirectUriManagerTest {
     }
 
     @Test
-    fun `matchesAllowedRedirectUri - Rejects different port on localhost`() {
+    fun `matchesAllowedRedirectUri - Reject different port on localhost`() {
         val result = manager.matchesAllowedRedirectUri(
             "http://localhost:12345/callback",
             listOf("http://localhost:8080/callback")
@@ -328,7 +328,7 @@ class ClientRedirectUriManagerTest {
     }
 
     @Test
-    fun `matchesAllowedRedirectUri - Rejects loopback with different path`() {
+    fun `matchesAllowedRedirectUri - Reject loopback with different path`() {
         val result = manager.matchesAllowedRedirectUri(
             "http://127.0.0.1:12345/other",
             listOf("http://127.0.0.1:8080/callback")
@@ -337,7 +337,7 @@ class ClientRedirectUriManagerTest {
     }
 
     @Test
-    fun `matchesAllowedRedirectUri - Rejects cross-family loopback mismatch`() {
+    fun `matchesAllowedRedirectUri - Reject cross-family loopback mismatch`() {
         val result = manager.matchesAllowedRedirectUri(
             "http://127.0.0.1:12345/callback",
             listOf("http://[::1]:8080/callback")
@@ -346,7 +346,7 @@ class ClientRedirectUriManagerTest {
     }
 
     @Test
-    fun `matchesAllowedRedirectUri - Rejects loopback flexibility for custom scheme`() {
+    fun `matchesAllowedRedirectUri - Reject loopback flexibility for custom scheme`() {
         val result = manager.matchesAllowedRedirectUri(
             "myapp://127.0.0.1:12345/callback",
             listOf("myapp://127.0.0.1:8080/callback")

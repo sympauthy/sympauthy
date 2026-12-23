@@ -64,7 +64,7 @@ class InteractiveFlowEngineTest {
 
     /** No step handler is stubbed: reaching the assertion is proof only the type was asked. */
     @Test
-    fun `advance - Hands a completed session back again where its type allows it`() = runTest {
+    fun `advance - Hand a completed session back again where its type allows it`() = runTest {
         val session = completedSession(InteractiveFlowType.MFA_ENROLLMENT)
         val typeHandler = mockk<InteractiveFlowTypeHandler> { every { handsOffOnce } returns false }
         every { handlerRegistry.getForFlowType(InteractiveFlowType.MFA_ENROLLMENT) } returns typeHandler
@@ -77,7 +77,7 @@ class InteractiveFlowEngineTest {
 
     /** A reload, a second tab or the loser of a double submit, once the hand-off went to the completing call. */
     @Test
-    fun `advance - Tells a completed session it is over where its type hands off once`() = runTest {
+    fun `advance - Tell a completed session it is over where its type hands off once`() = runTest {
         val session = completedSession(InteractiveFlowType.OAUTH2_AUTHORIZE)
         val typeHandler = mockk<InteractiveFlowTypeHandler> { every { handsOffOnce } returns true }
         every { handlerRegistry.getForFlowType(InteractiveFlowType.OAUTH2_AUTHORIZE) } returns typeHandler
@@ -112,7 +112,7 @@ class InteractiveFlowEngineTest {
     }
 
     @Test
-    fun `advance - Takes a step recorded completed that needs its page again out of the record`() = runTest {
+    fun `advance - Take a step recorded completed that needs its page again out of the record`() = runTest {
         val session = onGoingSession(
             listOf(InteractiveFlowStep.CLAIMS),
             completedSteps = listOf(InteractiveFlowStep.CLAIMS)
@@ -174,7 +174,7 @@ class InteractiveFlowEngineTest {
     }
 
     @Test
-    fun `advance - Marks a resolved step complete even when a later step still needs its page`() = runTest {
+    fun `advance - Mark a resolved step complete even when a later step still needs its page`() = runTest {
         // Regression: the CONFIRM gate resolves and must be recorded as completed even though the following
         // MFA step still yields a page (so the whole session is not yet complete and complete() is never
         // reached). `markStepAsCompleted` returning `afterConfirm` is what surfaces as the result session,
@@ -199,7 +199,7 @@ class InteractiveFlowEngineTest {
     }
 
     @Test
-    fun `advance - Reads the record and the claims once for the claims step and the claim validation step`() =
+    fun `advance - Read the record and the claims once for the claims step and the claim validation step`() =
         runTest {
             val userId = UUID.randomUUID()
             val session = onGoingSession(
@@ -248,7 +248,7 @@ class InteractiveFlowEngineTest {
         }
 
     @Test
-    fun `advance - Inserts a follow-up step right after the resolving one then visits it`() = runTest {
+    fun `advance - Insert a follow-up step right after the resolving one then visit it`() = runTest {
         val session = onGoingSession(listOf(InteractiveFlowStep.SIGN_IN))
         val marked = onGoingSession(listOf(InteractiveFlowStep.SIGN_IN))
         val grown = onGoingSession(listOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.MFA_CHALLENGE))
@@ -271,7 +271,7 @@ class InteractiveFlowEngineTest {
     }
 
     @Test
-    fun `advance - Inserts a follow-up right after a mid-list gate, ahead of the step it guards`() = runTest {
+    fun `advance - Insert a follow-up right after a mid-list gate, ahead of the step it guards`() = runTest {
         // REAUTHENTICATION is a *middle* gate: when it resolves and declares an MFA challenge, the engine must
         // insert the challenge right after it (before the trailing sensitive step), not at the list end, so
         // the guarded step (e.g. a provider link) can never run before the second factor. MFA_ENROLLMENT
@@ -325,7 +325,7 @@ class InteractiveFlowEngineTest {
     }
 
     @Test
-    fun `advance - Inserts a new follow-up after an already-present sibling, keeping declared order`() = runTest {
+    fun `advance - Insert a new follow-up after an already-present sibling, keeping declared order`() = runTest {
         // A handler declaring several follow-ups [alreadyPresent, new] must keep their declared order: the new
         // one lands right after the already-present sibling, not back at the resolving step. Here SIGN_IN
         // resolves and declares [MFA_ENROLLMENT (already present), MFA_CHALLENGE (new)], so MFA_CHALLENGE must
@@ -373,7 +373,7 @@ class InteractiveFlowEngineTest {
     }
 
     @Test
-    fun `advance - Does not re-insert a follow-up step already present`() = runTest {
+    fun `advance - Do not re-insert a follow-up step already present`() = runTest {
         val session = onGoingSession(listOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.MFA_CHALLENGE))
         val marked = onGoingSession(listOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.MFA_CHALLENGE))
         val signInHandler = mockk<InteractiveFlowStepHandler>()
@@ -392,7 +392,7 @@ class InteractiveFlowEngineTest {
     }
 
     @Test
-    fun `advance - Completes the session once then applies every terminal effect in order`() = runTest {
+    fun `advance - Complete the session once then apply every terminal effect in order`() = runTest {
         // Both steps are resolved: each is marked complete as the engine hands off, then every terminal
         // effect runs in order on the fully-marked session before the single completion transition.
         val steps = listOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.MFA_CHALLENGE)
@@ -425,7 +425,7 @@ class InteractiveFlowEngineTest {
     }
 
     @Test
-    fun `advance - Prepares the terminal effect of the type after every step's and applies it last`() = runTest {
+    fun `advance - Prepare the terminal effect of the type after every step's and apply it last`() = runTest {
         val steps = listOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.MFA_CHALLENGE)
         val session = onGoingSession(steps)
         val afterFirst = onGoingSession(steps)
@@ -502,7 +502,7 @@ class InteractiveFlowEngineTest {
     }
 
     @Test
-    fun `currentStepOrNull - Returns the first step that still needs its page`() = runTest {
+    fun `currentStepOrNull - Return the first step that still needs its page`() = runTest {
         // CONFIRM has resolved (no page) but REAUTHENTICATION still needs the sign-in page.
         val session = onGoingSession(listOf(InteractiveFlowStep.CONFIRM, InteractiveFlowStep.REAUTHENTICATION))
         val confirmHandler = mockk<InteractiveFlowStepHandler>()
@@ -517,7 +517,7 @@ class InteractiveFlowEngineTest {
     }
 
     @Test
-    fun `currentStepOrNull - Stops at the earliest unresolved step`() = runTest {
+    fun `currentStepOrNull - Stop at the earliest unresolved step`() = runTest {
         // The first step already yields a page, so later handlers are never consulted.
         val session = onGoingSession(listOf(InteractiveFlowStep.CONFIRM, InteractiveFlowStep.REAUTHENTICATION))
         val confirmHandler = mockk<InteractiveFlowStepHandler>()
@@ -528,7 +528,7 @@ class InteractiveFlowEngineTest {
     }
 
     @Test
-    fun `currentStepOrNull - Returns the first unresolved step and its page, completing and inserting nothing`() =
+    fun `currentStepOrNull - Return the first unresolved step and its page, completing and inserting nothing`() =
         runTest {
             val session = onGoingSession(listOf(InteractiveFlowStep.CONFIRM, InteractiveFlowStep.REAUTHENTICATION))
             val confirmHandler = mockk<InteractiveFlowStepHandler>()
@@ -549,7 +549,7 @@ class InteractiveFlowEngineTest {
         }
 
     @Test
-    fun `currentStepOrNull - Walks the follow-up a settled step declares before any request inserted it`() =
+    fun `currentStepOrNull - Walk the follow-up a settled step declares before any request inserted it`() =
         runTest {
             // The sign-in is settled, its account written, but the advance inserting the second factor after it
             // has not run: the claims after it are still not where the session stands.
@@ -583,7 +583,7 @@ class InteractiveFlowEngineTest {
 
     @ParameterizedTest
     @EnumSource(Standing::class)
-    fun `currentStepOrNull - Answers the step advance stops on`(standing: Standing) = runTest {
+    fun `currentStepOrNull - Answer the step advance stops on`(standing: Standing) = runTest {
         val session = standing.session()
         givenStepHandlersReadingFacts()
         givenStepWritesRecordedOnTheSession(standing.advanceWrites)
@@ -689,7 +689,7 @@ class InteractiveFlowEngineTest {
     }
 
     @Test
-    fun `currentStepOrNull - Returns null when every step has resolved`() = runTest {
+    fun `currentStepOrNull - Return null when every step has resolved`() = runTest {
         val session = onGoingSession(listOf(InteractiveFlowStep.SIGN_IN))
         val handler = mockk<InteractiveFlowStepHandler>()
         every { handlerRegistry.getForStep(InteractiveFlowStep.SIGN_IN) } returns handler
@@ -700,7 +700,7 @@ class InteractiveFlowEngineTest {
     }
 
     @Test
-    fun `currentStepOrNull - Reads the claims again on the next walk`() = runTest {
+    fun `currentStepOrNull - Read the claims again on the next walk`() = runTest {
         val userId = UUID.randomUUID()
         val session = onGoingSession(listOf(InteractiveFlowStep.CLAIMS), userId = userId)
         val oauth2 = mockk<InteractiveFlowSessionTypeOAuth2Authorize> {
@@ -728,7 +728,7 @@ class InteractiveFlowEngineTest {
     }
 
     @Test
-    fun `advance - Promotes what the session signed up between preparing the terminal effects and applying them`() =
+    fun `advance - Promote what the session signed up between preparing the terminal effects and applying them`() =
         runTest {
             val userId = UUID.randomUUID()
             val session = onGoingSession(listOf(InteractiveFlowStep.SIGN_IN), userId = userId)
@@ -779,7 +779,7 @@ class InteractiveFlowEngineTest {
     }
 
     @Test
-    fun `advance - Completes a session whose steps and type have no terminal effect`() = runTest {
+    fun `advance - Complete a session whose steps and type have no terminal effect`() = runTest {
         val session = onGoingSession(listOf(InteractiveFlowStep.SIGN_IN))
         val marked = onGoingSession(listOf(InteractiveFlowStep.SIGN_IN))
         val completed = completedSession()

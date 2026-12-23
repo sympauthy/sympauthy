@@ -33,7 +33,7 @@ class GrantRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `save - Round-trips the three scope arrays`(database: Database) = withFixture(database) {
+    fun `save - Round-trip the three scope arrays`(database: Database) = withFixture(database) {
         val grants = repository<GrantRepository>()
         val id = newGrant(
             newUser(),
@@ -54,7 +54,7 @@ class GrantRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `save - Round-trips the authentication date, the asked-for claims and the lifetime`(database: Database) =
+    fun `save - Round-trip the authentication date, the asked-for claims and the lifetime`(database: Database) =
         withFixture(database) {
             val grants = repository<GrantRepository>()
             val authenticationDate = BASE_DATE.minusMinutes(2)
@@ -86,7 +86,7 @@ class GrantRepositoryTest {
      */
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `save - Refuses a second grant for one session, as the key being taken`(database: Database) =
+    fun `save - Refuse a second grant for one session, as the key being taken`(database: Database) =
         withFixture(database) {
             val sessionId = UUID.randomUUID()
             newGrant(newUser(), sessionId = sessionId)
@@ -102,7 +102,7 @@ class GrantRepositoryTest {
      */
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `save - Admits any number of grants no session opened`(database: Database) = withFixture(database) {
+    fun `save - Admit any number of grants no session opened`(database: Database) = withFixture(database) {
         val grants = repository<GrantRepository>()
         val first = newGrant(userId = null, sessionId = null, grantType = "client_credentials")
         val second = newGrant(userId = null, sessionId = null, grantType = "client_credentials")
@@ -113,7 +113,7 @@ class GrantRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findLiveIdsAt - Reads the grants a revocation at that moment would reach, and no other`(database: Database) =
+    fun `findLiveIdsAt - Read the grants a revocation at that moment would reach, and no other`(database: Database) =
         withFixture(database) {
             val grants = repository<GrantRepository>()
             val userId = newUser()
@@ -139,7 +139,7 @@ class GrantRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findLiveByIdAt - Reads the grant only where a revocation at that moment would reach it`(database: Database) =
+    fun `findLiveByIdAt - Read the grant only where a revocation at that moment would reach it`(database: Database) =
         withFixture(database) {
             val grants = repository<GrantRepository>()
             val userId = newUser()
@@ -153,7 +153,7 @@ class GrantRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findLiveIdsByIdInAt - Selects the live grants among those it names`(database: Database) =
+    fun `findLiveIdsByIdInAt - Select the live grants among those it names`(database: Database) =
         withFixture(database) {
             val grants = repository<GrantRepository>()
             val userId = newUser()
@@ -171,7 +171,7 @@ class GrantRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findLiveIdsByIdInAt - Takes a grant holding a token without an expiry as live`(database: Database) =
+    fun `findLiveIdsByIdInAt - Take a grant holding a token without an expiry as live`(database: Database) =
         withFixture(database) {
             val grants = repository<GrantRepository>()
             val id = newGrant(newUser(), clientId = clientId, audienceId = audienceId)
@@ -182,7 +182,7 @@ class GrantRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findLiveIdsByIdInAt - Takes a grant whose code is still to be exchanged as live`(database: Database) =
+    fun `findLiveIdsByIdInAt - Take a grant whose code is still to be exchanged as live`(database: Database) =
         withFixture(database) {
             val grants = repository<GrantRepository>()
             val id = newGrant(newUser(), clientId = clientId, audienceId = audienceId)
@@ -193,7 +193,7 @@ class GrantRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findLiveIdsByIdInAt - Leaves out a grant whose code is exchanged or expired, with no token`(
+    fun `findLiveIdsByIdInAt - Leave out a grant whose code is exchanged or expired, with no token`(
         database: Database
     ) = withFixture(database) {
         val grants = repository<GrantRepository>()
@@ -210,7 +210,7 @@ class GrantRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findLiveIdsByIdInAt - Leaves out a grant past its own lifetime`(database: Database) =
+    fun `findLiveIdsByIdInAt - Leave out a grant past its own lifetime`(database: Database) =
         withFixture(database) {
             val grants = repository<GrantRepository>()
             val id = newGrant(
@@ -226,7 +226,7 @@ class GrantRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findLiveIdsByActorGrantIdInAt - Selects the live grants exchanged from any of them`(database: Database) =
+    fun `findLiveIdsByActorGrantIdInAt - Select the live grants exchanged from any of them`(database: Database) =
         withFixture(database) {
             val grants = repository<GrantRepository>()
             val userId = newUser()
@@ -245,7 +245,7 @@ class GrantRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updateRevokedAtByIdIn - Revokes the live grants among those it names and counts them`(database: Database) =
+    fun `updateRevokedAtByIdIn - Revoke the live grants among those it names and count them`(database: Database) =
         withFixture(database) {
             val grants = repository<GrantRepository>()
             val userId = newUser()
@@ -271,7 +271,7 @@ class GrantRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findMatching - Finds the grants every set given holds, live or not`(database: Database) =
+    fun `findMatching - Find the grants every set given holds, live or not`(database: Database) =
         withFixture(database) {
             val grants = repository<GrantRepository>()
             val userId = newUser()
@@ -294,7 +294,7 @@ class GrantRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findMatching - Finds no grant through an empty set`(database: Database) = withFixture(database) {
+    fun `findMatching - Find no grant through an empty set`(database: Database) = withFixture(database) {
         val grants = repository<GrantRepository>()
         val userId = newUser()
         saveLiveGrant(userId)
@@ -304,7 +304,7 @@ class GrantRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findDistinctClientIds - Reads each client the stored grants were opened for once`(database: Database) =
+    fun `findDistinctClientIds - Read each client the stored grants were opened for once`(database: Database) =
         withFixture(database) {
             val grants = repository<GrantRepository>()
             val userId = newUser()
@@ -323,7 +323,7 @@ class GrantRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findLiveIdsByUserIdAndAudienceIdAndActorGrantIdIsNullAt - Selects the live grants of the audience`(
+    fun `findLiveIdsByUserIdAndAudienceIdAndActorGrantIdIsNullAt - Select the live grants of the audience`(
         database: Database
     ) = withFixture(database) {
         val grants = repository<GrantRepository>()
@@ -343,7 +343,7 @@ class GrantRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findLiveIdsByUserIdAndAudienceIdAndActorGrantIdIsNullAt - Leaves out an act-as grant`(
+    fun `findLiveIdsByUserIdAndAudienceIdAndActorGrantIdIsNullAt - Leave out an act-as grant`(
         database: Database
     ) = withFixture(database) {
         val grants = repository<GrantRepository>()
@@ -357,7 +357,7 @@ class GrantRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `deleteFinished - Deletes the grants no token is left under, unless a code names them`(database: Database) =
+    fun `deleteFinished - Delete the grants no token is left under, unless a code names them`(database: Database) =
         withFixture(database) {
             val grants = repository<GrantRepository>()
             val userId = newUser()
@@ -382,7 +382,7 @@ class GrantRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findLiveIdsByPasswordIdInAt - Selects the live grants the passwords opened`(database: Database) =
+    fun `findLiveIdsByPasswordIdInAt - Select the live grants the passwords opened`(database: Database) =
         withFixture(database) {
             val grants = repository<GrantRepository>()
             val userId = newUser()
@@ -404,7 +404,7 @@ class GrantRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findLiveIdsByPasskeyIdAt - Selects the live grants the passkey opened`(database: Database) =
+    fun `findLiveIdsByPasskeyIdAt - Select the live grants the passkey opened`(database: Database) =
         withFixture(database) {
             val grants = repository<GrantRepository>()
             val userId = newUser()
@@ -422,7 +422,7 @@ class GrantRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findLifetimesByIdIn - Reads the latest expiry among the tokens and the codes of each grant`(
+    fun `findLifetimesByIdIn - Read the latest expiry among the tokens and the codes of each grant`(
         database: Database
     ) = withFixture(database) {
         val grants = repository<GrantRepository>()

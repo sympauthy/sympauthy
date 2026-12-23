@@ -164,7 +164,7 @@ class ReceiverDelivererTest {
     )
 
     @Test
-    fun `destinations - Lists the receivers declaring backchannel-logout or shared-signals`() {
+    fun `destinations - List the receivers declaring backchannel-logout or shared-signals`() {
         assertEquals(setOf("receiver:backend", "receiver:risk"), deliverer.destinations)
     }
 
@@ -187,7 +187,7 @@ class ReceiverDelivererTest {
     )
 
     @Test
-    fun `attempt - Pushes a Security Event Token with the receiver's header, recorded as a push`() = runTest {
+    fun `attempt - Push a Security Event Token with the receiver's header, recorded as a push`() = runTest {
         coEvery { clientManager.findClientByIdOrNull("my-app") } returns client(risk)
         coEvery { securityEventTokenGenerator.generateSecurityEventToken(credentialChange) } returns "set"
         coEvery {
@@ -209,7 +209,7 @@ class ReceiverDelivererTest {
     }
 
     @Test
-    fun `attempt - Pushes a verification event, which no receiver lists`() = runTest {
+    fun `attempt - Push a verification event, which no receiver lists`() = runTest {
         val verification = QueuedVerification(
             clientId = "my-app", id = "jti", issueDate = Instant.ofEpochSecond(1_765_000_000), state = null
         )
@@ -221,7 +221,7 @@ class ReceiverDelivererTest {
     }
 
     @Test
-    fun `attempt - Gives up a Security Event Token whose type the receiver no longer lists`() = runTest {
+    fun `attempt - Give up a Security Event Token whose type the receiver no longer lists`() = runTest {
         val revoked = QueuedSessionRevoked(
             clientId = "my-app", id = "jti", issueDate = Instant.ofEpochSecond(1_765_000_000), transactionId = "txn",
             subject = "sub", eventDate = Instant.ofEpochSecond(1_765_000_000),
@@ -237,13 +237,13 @@ class ReceiverDelivererTest {
     }
 
     @Test
-    fun `owns - Owns every receiver's destination, the configuration declaring it or not`() {
+    fun `owns - Own every receiver's destination, the configuration declaring it or not`() {
         assertTrue(deliverer.owns("receiver:gone"))
         assertFalse(deliverer.owns("mail"))
     }
 
     @Test
-    fun `attempt - Delivers a logout token the endpoint answered with a 2xx`() = runTest {
+    fun `attempt - Deliver a logout token the endpoint answered with a 2xx`() = runTest {
         referenced()
         answers(200)
 
@@ -253,7 +253,7 @@ class ReceiverDelivererTest {
     }
 
     @Test
-    fun `attempt - Retries a logout token the endpoint answered with a 5xx, degrading the receiver`() = runTest {
+    fun `attempt - Retry a logout token the endpoint answered with a 5xx, degrading the receiver`() = runTest {
         referenced()
         fails(answeredWith(HttpStatus.SERVICE_UNAVAILABLE))
 
@@ -263,7 +263,7 @@ class ReceiverDelivererTest {
     }
 
     @Test
-    fun `attempt - Retries a logout token the endpoint asked to try later with a 408 or a 429`() = runTest {
+    fun `attempt - Retry a logout token the endpoint asked to try later with a 408 or a 429`() = runTest {
         referenced()
         fails(answeredWith(HttpStatus.TOO_MANY_REQUESTS))
         assertEquals(DeliveryAttempt.Retry, deliverer.attempt(item()))
@@ -276,7 +276,7 @@ class ReceiverDelivererTest {
     }
 
     @Test
-    fun `attempt - Retries a logout token the endpoint did not answer in time, or could not be reached on`() =
+    fun `attempt - Retry a logout token the endpoint did not answer in time, or could not be reached on`() =
         runTest {
             referenced()
             fails(TimeoutException("No answer within PT5S"))
@@ -290,7 +290,7 @@ class ReceiverDelivererTest {
         }
 
     @Test
-    fun `attempt - Gives up a logout token the endpoint answered with another 4xx, degrading the receiver`() =
+    fun `attempt - Give up a logout token the endpoint answered with another 4xx, degrading the receiver`() =
         runTest {
             referenced()
             fails(answeredWith(HttpStatus.BAD_REQUEST))
@@ -301,7 +301,7 @@ class ReceiverDelivererTest {
         }
 
     @Test
-    fun `attempt - Gives up a logout token the endpoint redirected, without following it`() = runTest {
+    fun `attempt - Give up a logout token the endpoint redirected, without following it`() = runTest {
         referenced()
         answers(302)
 
@@ -311,7 +311,7 @@ class ReceiverDelivererTest {
     }
 
     @Test
-    fun `attempt - Hands back, unattempted, a logout token whose receiver's breaker refuses the call`() = runTest {
+    fun `attempt - Hand back, unattempted, a logout token whose receiver's breaker refuses the call`() = runTest {
         referenced()
         fails(answeredWith(HttpStatus.SERVICE_UNAVAILABLE))
         deliverer.attempt(item())
@@ -322,7 +322,7 @@ class ReceiverDelivererTest {
     }
 
     @Test
-    fun `attempt - Gives up a logout token whose client no longer references its receiver`() = runTest {
+    fun `attempt - Give up a logout token whose client no longer references its receiver`() = runTest {
         coEvery { clientManager.findClientByIdOrNull("my-app") } returns client(webhookOnly)
 
         assertEquals(DeliveryAttempt.Failed(Outcome.Error(UNCONFIGURED)), deliverer.attempt(item()))
@@ -330,14 +330,14 @@ class ReceiverDelivererTest {
     }
 
     @Test
-    fun `attempt - Gives up a logout token whose client is gone`() = runTest {
+    fun `attempt - Give up a logout token whose client is gone`() = runTest {
         coEvery { clientManager.findClientByIdOrNull("my-app") } returns null
 
         assertEquals(DeliveryAttempt.Failed(Outcome.Error(UNCONFIGURED)), deliverer.attempt(item()))
     }
 
     @Test
-    fun `attempt - Gives up a logout token whose receiver no longer declares backchannel-logout`() = runTest {
+    fun `attempt - Give up a logout token whose receiver no longer declares backchannel-logout`() = runTest {
         coEvery { clientManager.findClientByIdOrNull("my-app") } returns client(webhookOnly)
 
         assertEquals(
@@ -347,7 +347,7 @@ class ReceiverDelivererTest {
     }
 
     @Test
-    fun `attempt - Gives up as its own failure a logout token that cannot be signed`() = runTest {
+    fun `attempt - Give up as its own failure a logout token that cannot be signed`() = runTest {
         coEvery { clientManager.findClientByIdOrNull("my-app") } returns client(backend)
         coEvery { logoutTokenGenerator.generateLogoutToken(token) } throws IllegalStateException("No key")
 
@@ -359,7 +359,7 @@ class ReceiverDelivererTest {
     }
 
     @Test
-    fun `attempt - Gives up at once a logout token whose request could not be built`() = runTest {
+    fun `attempt - Give up at once a logout token whose request could not be built`() = runTest {
         referenced()
         fails(IllegalArgumentException("Illegal character in path"))
 

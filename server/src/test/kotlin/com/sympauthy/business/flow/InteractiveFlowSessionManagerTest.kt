@@ -186,7 +186,7 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
-    fun `setAuthenticatedUserId - Persists the user and bumps the version`() = runTest {
+    fun `setAuthenticatedUserId - Persist the user and bump the version`() = runTest {
         val session = ongoingSession(userId = null)
         val userId = UUID.randomUUID()
         coEvery {
@@ -201,7 +201,7 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
-    fun `setAuthenticatedUserId - Fails with a concurrent modification when the version is stale`() = runTest {
+    fun `setAuthenticatedUserId - Fail with a concurrent modification when the version is stale`() = runTest {
         val session = ongoingSession(userId = null)
         val userId = UUID.randomUUID()
         coEvery {
@@ -216,7 +216,7 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
-    fun `setMfaPassed - Persists the date and bumps the version`() = runTest {
+    fun `setMfaPassed - Persist the date and bump the version`() = runTest {
         val session = ongoingSession()
         coEvery {
             sessionRepository.updateMfaPassedDate(session.id, any(), STARTING_VERSION)
@@ -229,7 +229,7 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
-    fun `setMfaPassed - Fails with a concurrent modification when the version is stale`() = runTest {
+    fun `setMfaPassed - Fail with a concurrent modification when the version is stale`() = runTest {
         val session = ongoingSession()
         coEvery {
             sessionRepository.updateMfaPassedDate(session.id, any(), STARTING_VERSION)
@@ -242,7 +242,7 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
-    fun `setPasskeyUsable - Persists what the pages said and leaves the version`() = runTest {
+    fun `setPasskeyUsable - Persist what the pages said and leave the version`() = runTest {
         val session = ongoingSession()
         coEvery { sessionRepository.updatePasskeyUsable(session.id, false) } returns 1
 
@@ -253,7 +253,7 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
-    fun `setPasskeyUsable - Answers the session another request ended first, unchanged`() = runTest {
+    fun `setPasskeyUsable - Answer the session another request ended first, unchanged`() = runTest {
         val session = ongoingSession()
         val entity = mockk<InteractiveFlowSessionEntity>()
         val ended = mockk<CompletedInteractiveFlowSession>()
@@ -265,7 +265,7 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
-    fun `unsetAuthenticatedUserId - Unsets the user, the sign-up and the second factor, and bumps the version`() =
+    fun `unsetAuthenticatedUserId - Unset the user, the sign-up and the second factor, and bump the version`() =
         runTest {
             val session = ongoingSession(mfaPassedDate = LocalDateTime.now())
             coEvery { sessionRepository.unsetUserId(session.id, STARTING_VERSION) } returns 1
@@ -279,7 +279,7 @@ class InteractiveFlowSessionManagerTest {
         }
 
     @Test
-    fun `unsetAuthenticatedUserId - Fails with a concurrent modification when the version is stale`() = runTest {
+    fun `unsetAuthenticatedUserId - Fail with a concurrent modification when the version is stale`() = runTest {
         val session = ongoingSession()
         coEvery { sessionRepository.unsetUserId(session.id, STARTING_VERSION) } returns 0
 
@@ -290,7 +290,7 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
-    fun `unsetMfaPassed - Unsets the date and bumps the version`() = runTest {
+    fun `unsetMfaPassed - Unset the date and bump the version`() = runTest {
         val session = ongoingSession(mfaPassedDate = LocalDateTime.now())
         coEvery { sessionRepository.unsetMfaPassedDate(session.id, STARTING_VERSION) } returns 1
 
@@ -301,7 +301,7 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
-    fun `unsetMfaPassed - Fails with a concurrent modification when the version is stale`() = runTest {
+    fun `unsetMfaPassed - Fail with a concurrent modification when the version is stale`() = runTest {
         val session = ongoingSession(mfaPassedDate = LocalDateTime.now())
         coEvery { sessionRepository.unsetMfaPassedDate(session.id, STARTING_VERSION) } returns 0
 
@@ -312,7 +312,7 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
-    fun `setReopenedStep - Records the step by its name and bumps the version`() = runTest {
+    fun `setReopenedStep - Record the step by its name and bump the version`() = runTest {
         val session = ongoingSession()
         coEvery {
             sessionRepository.updateReopenedStep(session.id, InteractiveFlowStep.CLAIMS.name, STARTING_VERSION)
@@ -325,7 +325,7 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
-    fun `setReopenedStep - Fails with a concurrent modification when the version is stale`() = runTest {
+    fun `setReopenedStep - Fail with a concurrent modification when the version is stale`() = runTest {
         val session = ongoingSession()
         coEvery { sessionRepository.updateReopenedStep(session.id, null, STARTING_VERSION) } returns 0
 
@@ -336,7 +336,7 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
-    fun `clearReopenedStep - Unsets the step where it is the one the session records`() = runTest {
+    fun `clearReopenedStep - Unset the step where it is the one the session records`() = runTest {
         val session = ongoingSession(reopenedStep = InteractiveFlowStep.CLAIMS)
         coEvery { sessionRepository.updateReopenedStep(session.id, null, STARTING_VERSION) } returns 1
 
@@ -346,7 +346,7 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
-    fun `clearReopenedStep - Writes nothing where the session records another step or none`() = runTest {
+    fun `clearReopenedStep - Write nothing where the session records another step or none`() = runTest {
         val session = ongoingSession(reopenedStep = InteractiveFlowStep.PASSWORD_RESET)
 
         assertSame(session, interactiveFlowSessionManager.clearReopenedStep(session, InteractiveFlowStep.CLAIMS))
@@ -354,7 +354,7 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
-    fun `removeSteps - Takes the steps out of both lists in one write and bumps the version`() = runTest {
+    fun `removeSteps - Take the steps out of both lists in one write and bump the version`() = runTest {
         val session = ongoingSession(
             steps = listOf(
                 InteractiveFlowStep.SIGN_IN,
@@ -386,7 +386,7 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
-    fun `removeSteps - Writes nothing where the session carries none of the steps`() = runTest {
+    fun `removeSteps - Write nothing where the session carries none of the steps`() = runTest {
         val session = ongoingSession(steps = listOf(InteractiveFlowStep.SIGN_IN))
 
         assertSame(session, interactiveFlowSessionManager.removeSteps(session, listOf(InteractiveFlowStep.CLAIMS)))
@@ -394,7 +394,7 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
-    fun `removeSteps - Fails with a concurrent modification when the version is stale`() = runTest {
+    fun `removeSteps - Fail with a concurrent modification when the version is stale`() = runTest {
         val session = ongoingSession(steps = listOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.CLAIMS))
         coEvery {
             sessionRepository.updateStepsAndCompletedSteps(session.id, any(), any(), STARTING_VERSION)
@@ -408,7 +408,7 @@ class InteractiveFlowSessionManagerTest {
 
     @Test
     @Suppress("MaxLineLength")
-    fun `insertStepAfter - Inserts right after the given step, persists the list and bumps the version`() = runTest {
+    fun `insertStepAfter - Insert right after the given step, persist the list and bump the version`() = runTest {
         val session = ongoingSession(
             steps = listOf(
                 InteractiveFlowStep.CONFIRM,
@@ -455,7 +455,7 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
-    fun `insertStepAfter - Fails with a concurrent modification when the version is stale`() = runTest {
+    fun `insertStepAfter - Fail with a concurrent modification when the version is stale`() = runTest {
         val session = ongoingSession(steps = listOf(InteractiveFlowStep.SIGN_IN))
         coEvery {
             sessionRepository.updateSteps(session.id, any(), STARTING_VERSION)
@@ -472,7 +472,7 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
-    fun `prependSteps - Puts the steps first in the given order, in one write, and bumps the version`() =
+    fun `prependSteps - Put the steps first in the given order, in one write, and bump the version`() =
         runTest {
             val session = ongoingSession(
                 steps = listOf(InteractiveFlowStep.PASSWORD_RESET, InteractiveFlowStep.SIGN_IN)
@@ -502,7 +502,7 @@ class InteractiveFlowSessionManagerTest {
         }
 
     @Test
-    fun `prependSteps - Fails with a concurrent modification when the version is stale`() = runTest {
+    fun `prependSteps - Fail with a concurrent modification when the version is stale`() = runTest {
         val session = ongoingSession(steps = listOf(InteractiveFlowStep.SIGN_IN))
         coEvery {
             sessionRepository.updateSteps(session.id, any(), STARTING_VERSION)
@@ -515,7 +515,7 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
-    fun `insertStepsBefore - Inserts the steps right before the given one in the given order, in one write`() =
+    fun `insertStepsBefore - Insert the steps right before the given one in the given order, in one write`() =
         runTest {
             val session = ongoingSession(
                 steps = listOf(InteractiveFlowStep.CONFIRM, InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.CLAIMS)
@@ -547,7 +547,7 @@ class InteractiveFlowSessionManagerTest {
         }
 
     @Test
-    fun `insertStepsBefore - Prepends the steps where the given one is absent`() = runTest {
+    fun `insertStepsBefore - Prepend the steps where the given one is absent`() = runTest {
         val session = ongoingSession(steps = listOf(InteractiveFlowStep.CLAIMS))
         val expected = listOf(InteractiveFlowStep.PASSWORD_RESET, InteractiveFlowStep.CLAIMS)
         coEvery {
@@ -568,7 +568,7 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
-    fun `insertStepsBefore - Fails with a concurrent modification when the version is stale`() = runTest {
+    fun `insertStepsBefore - Fail with a concurrent modification when the version is stale`() = runTest {
         val session = ongoingSession(steps = listOf(InteractiveFlowStep.SIGN_IN))
         coEvery {
             sessionRepository.updateSteps(session.id, any(), STARTING_VERSION)
@@ -585,7 +585,7 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
-    fun `insertStepIfMissingAfter - Inserts the step right after the given one where it is missing`() = runTest {
+    fun `insertStepIfMissingAfter - Insert the step right after the given one where it is missing`() = runTest {
         val session = ongoingSession(
             steps = listOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.MFA_CHALLENGE, InteractiveFlowStep.CLAIMS)
         )
@@ -614,7 +614,7 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
-    fun `passMethodStep - Puts the method step after its selection, then passes the second factor`() = runTest {
+    fun `passMethodStep - Put the method step after its selection, then pass the second factor`() = runTest {
         val session = ongoingSession(steps = listOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.MFA_CHALLENGE))
         coEvery { sessionRepository.updateSteps(session.id, any(), STARTING_VERSION) } returns 1
         coEvery { sessionRepository.updateMfaPassedDate(session.id, any(), STARTING_VERSION + 1) } returns 1
@@ -634,7 +634,7 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
-    fun `passMethodStep - Keeps the moment a session already passed the second factor`() = runTest {
+    fun `passMethodStep - Keep the moment a session already passed the second factor`() = runTest {
         val firstPassed = LocalDateTime.now().minusMinutes(5)
         val session = ongoingSession(
             steps = listOf(
@@ -656,7 +656,7 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
-    fun `insertStepIfMissingAfter - Writes nothing where the step is already on the session`() = runTest {
+    fun `insertStepIfMissingAfter - Write nothing where the step is already on the session`() = runTest {
         val session = ongoingSession(
             steps = listOf(InteractiveFlowStep.MFA_CHALLENGE, InteractiveFlowStep.TOTP_CHALLENGE)
         )
@@ -672,7 +672,7 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
-    fun `insertStepIfMissingAfter - Writes nothing where the step it follows is not on the session`() = runTest {
+    fun `insertStepIfMissingAfter - Write nothing where the step it follows is not on the session`() = runTest {
         val session = ongoingSession(steps = listOf(InteractiveFlowStep.SIGN_IN))
 
         val result = interactiveFlowSessionManager.insertStepIfMissingAfter(
@@ -686,7 +686,7 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
-    fun `markStepAsCompleted - Records the step, bumps the version and stays ongoing`() = runTest {
+    fun `markStepAsCompleted - Record the step, bump the version and stay ongoing`() = runTest {
         val session = ongoingSession(
             steps = listOf(InteractiveFlowStep.CONFIRM, InteractiveFlowStep.MFA_ENROLLMENT),
         )
@@ -709,7 +709,7 @@ class InteractiveFlowSessionManagerTest {
 
     /** The engine marks every resolved step on every advance; a write here is a race between two requests. */
     @Test
-    fun `markStepAsCompleted - Writes nothing for a step already recorded`() = runTest {
+    fun `markStepAsCompleted - Write nothing for a step already recorded`() = runTest {
         val session = ongoingSession(
             steps = listOf(InteractiveFlowStep.CONFIRM, InteractiveFlowStep.MFA_ENROLLMENT),
             completedSteps = listOf(InteractiveFlowStep.CONFIRM),
@@ -722,7 +722,7 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
-    fun `markStepAsCompleted - Fails with a concurrent modification when the version is stale`() = runTest {
+    fun `markStepAsCompleted - Fail with a concurrent modification when the version is stale`() = runTest {
         val session = ongoingSession(
             steps = listOf(InteractiveFlowStep.CONFIRM, InteractiveFlowStep.MFA_ENROLLMENT),
         )
@@ -737,7 +737,7 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
-    fun `markStepAsIncomplete - Takes the step out of the record and bumps the version`() = runTest {
+    fun `markStepAsIncomplete - Take the step out of the record and bump the version`() = runTest {
         val session = ongoingSession(
             steps = listOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.CLAIMS),
             completedSteps = listOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.CLAIMS),
@@ -757,7 +757,7 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
-    fun `markStepAsIncomplete - Fails with a concurrent modification when the version is stale`() = runTest {
+    fun `markStepAsIncomplete - Fail with a concurrent modification when the version is stale`() = runTest {
         val session = ongoingSession(
             steps = listOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.CLAIMS),
             completedSteps = listOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.CLAIMS),
@@ -771,7 +771,7 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
-    fun `markAsCompleted - Persists the complete date and returns a completed session`() = runTest {
+    fun `markAsCompleted - Persist the complete date and return a completed session`() = runTest {
         val userId = UUID.randomUUID()
         val session = ongoingSession(
             steps = listOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.MFA_CHALLENGE),
@@ -791,7 +791,7 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
-    fun `markAsCompleted - Fails with a concurrent modification when the version is stale`() = runTest {
+    fun `markAsCompleted - Fail with a concurrent modification when the version is stale`() = runTest {
         val session = ongoingSession(userId = UUID.randomUUID())
         coEvery { sessionRepository.updateCompleteDate(session.id, any(), STARTING_VERSION) } returns 0
 
@@ -802,7 +802,7 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
-    fun `markAsCancelled - Persists the cancel date and returns a cancelled session`() = runTest {
+    fun `markAsCancelled - Persist the cancel date and return a cancelled session`() = runTest {
         val userId = UUID.randomUUID()
         val session = ongoingSession(userId = userId)
         coEvery { sessionRepository.updateCancelDate(session.id, any(), STARTING_VERSION) } returns 1
@@ -815,7 +815,7 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
-    fun `markAsCancelled - Fails with a concurrent modification when the version is stale`() = runTest {
+    fun `markAsCancelled - Fail with a concurrent modification when the version is stale`() = runTest {
         val session = ongoingSession(userId = UUID.randomUUID())
         coEvery { sessionRepository.updateCancelDate(session.id, any(), STARTING_VERSION) } returns 0
 
@@ -826,7 +826,7 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
-    fun `markAsCompleted - Refuses a session with nowhere to hand the end-user back to before writing`() = runTest {
+    fun `markAsCompleted - Refuse a session with nowhere to hand the end-user back to before writing`() = runTest {
         val session = ongoingSession(userId = UUID.randomUUID(), handBack = null)
 
         val exception = assertThrows<BusinessException> {
@@ -837,7 +837,7 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
-    fun `markAsCancelled - Refuses a session with nowhere to hand the end-user back to before writing`() = runTest {
+    fun `markAsCancelled - Refuse a session with nowhere to hand the end-user back to before writing`() = runTest {
         val session = ongoingSession(userId = UUID.randomUUID(), handBack = null)
 
         val exception = assertThrows<BusinessException> {
@@ -848,7 +848,7 @@ class InteractiveFlowSessionManagerTest {
     }
 
     @Test
-    fun `markAsFailedIfNotRecoverable - Leaves a recoverable error ongoing without persisting`() = runTest {
+    fun `markAsFailedIfNotRecoverable - Leave a recoverable error ongoing without persisting`() = runTest {
         val session = ongoingSession()
         val recoverable = recoverableBusinessExceptionOf("some.detail", "some.description")
 
@@ -861,7 +861,7 @@ class InteractiveFlowSessionManagerTest {
 
     @Test
     @Suppress("MaxLineLength")
-    fun `markAsFailedIfNotRecoverable - Fails an ongoing session even when it advanced its own version first`() = runTest {
+    fun `markAsFailedIfNotRecoverable - Fail an ongoing session even when it advanced its own version first`() = runTest {
         // The failing request has usually already bumped the version before hitting the error, so the guard
         // is on "still ongoing" (failIfOngoing), not the remembered version: an ongoing session is failed.
         val session = ongoingSession()
@@ -878,7 +878,7 @@ class InteractiveFlowSessionManagerTest {
 
     @Test
     @Suppress("MaxLineLength")
-    fun `markAsFailedIfNotRecoverable - Skips the write when the session is already terminal and still returns failed`() = runTest {
+    fun `markAsFailedIfNotRecoverable - Skip the write when the session is already terminal and still return failed`() = runTest {
         val session = ongoingSession()
         val error = businessExceptionOf("some.detail")
         // A concurrent request already drove the session to a terminal state: the guard affects 0 rows, so

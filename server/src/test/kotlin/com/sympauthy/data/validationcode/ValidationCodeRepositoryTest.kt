@@ -24,7 +24,7 @@ class ValidationCodeRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `save - Round-trips the reason array`(database: Database) = withFixture(database) {
+    fun `save - Round-trip the reason array`(database: Database) = withFixture(database) {
         val codes = repository<ValidationCodeRepository>()
         val userId = newUser()
         val session = newSession()
@@ -42,7 +42,7 @@ class ValidationCodeRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `insertUnlessCodeHeld - Stores a code the session does not hold and round-trips the row`(
+    fun `insertUnlessCodeHeld - Store a code the session does not hold and round-trips the row`(
         database: Database
     ) = withFixture(database) {
         val codes = repository<ValidationCodeRepository>()
@@ -66,7 +66,7 @@ class ValidationCodeRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `insertUnlessCodeHeld - Answers zero for a code the session already holds, rather than raising`(
+    fun `insertUnlessCodeHeld - Answer zero for a code the session already holds, rather than raising`(
         database: Database
     ) = withFixture(database) {
         val codes = repository<ValidationCodeRepository>()
@@ -83,7 +83,7 @@ class ValidationCodeRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `insertUnlessCodeHeld - Stores a code another session already holds`(database: Database) =
+    fun `insertUnlessCodeHeld - Store a code another session already holds`(database: Database) =
         withFixture(database) {
             val userId = newUser()
             val session = newSession()

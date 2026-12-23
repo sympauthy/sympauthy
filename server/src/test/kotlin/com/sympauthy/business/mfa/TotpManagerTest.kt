@@ -62,22 +62,22 @@ class TotpManagerTest {
     }
 
     @Test
-    fun `generateCode - Returns correct code for RFC 4226 counter 0`() {
+    fun `generateCode - Return correct code for RFC 4226 counter 0`() {
         assertEquals("755224", manager.generateCode(RFC_SECRET, 0))
     }
 
     @Test
-    fun `generateCode - Returns correct code for RFC 4226 counter 1`() {
+    fun `generateCode - Return correct code for RFC 4226 counter 1`() {
         assertEquals("287082", manager.generateCode(RFC_SECRET, 1))
     }
 
     @Test
-    fun `generateCode - Returns correct code for RFC 4226 counter 2`() {
+    fun `generateCode - Return correct code for RFC 4226 counter 2`() {
         assertEquals("359152", manager.generateCode(RFC_SECRET, 2))
     }
 
     @Test
-    fun `generateCode - Always returns a 6-digit string`() {
+    fun `generateCode - Always return a 6-digit string`() {
         for (counter in 0L..9L) {
             val code = manager.generateCode(RFC_SECRET, counter)
             assertEquals(6, code.length, "Code for counter $counter should be 6 digits")
@@ -86,44 +86,44 @@ class TotpManagerTest {
     }
 
     @Test
-    fun `isCodeValid - Returns true for code at current step`() {
+    fun `isCodeValid - Return true for code at current step`() {
         val currentStep = System.currentTimeMillis() / 1000 / TotpManager.TIME_STEP_SECONDS
         assertTrue(manager.isCodeValid(RFC_SECRET, manager.generateCode(RFC_SECRET, currentStep)))
     }
 
     @Test
-    fun `isCodeValid - Returns true for code at previous step within clock skew`() {
+    fun `isCodeValid - Return true for code at previous step within clock skew`() {
         val currentStep = System.currentTimeMillis() / 1000 / TotpManager.TIME_STEP_SECONDS
         assertTrue(manager.isCodeValid(RFC_SECRET, manager.generateCode(RFC_SECRET, currentStep - 1)))
     }
 
     @Test
-    fun `isCodeValid - Returns true for code at next step within clock skew`() {
+    fun `isCodeValid - Return true for code at next step within clock skew`() {
         val currentStep = System.currentTimeMillis() / 1000 / TotpManager.TIME_STEP_SECONDS
         assertTrue(manager.isCodeValid(RFC_SECRET, manager.generateCode(RFC_SECRET, currentStep + 1)))
     }
 
     @Test
-    fun `isCodeValid - Returns false for code beyond clock skew`() {
+    fun `isCodeValid - Return false for code beyond clock skew`() {
         val currentStep = System.currentTimeMillis() / 1000 / TotpManager.TIME_STEP_SECONDS
         val tooOldStep = currentStep - (TotpManager.CLOCK_SKEW_STEPS + 1)
         assertFalse(manager.isCodeValid(RFC_SECRET, manager.generateCode(RFC_SECRET, tooOldStep)))
     }
 
     @Test
-    fun `encodeSecretToBase32 - Encodes RFC 4226 test secret correctly`() {
+    fun `encodeSecretToBase32 - Encode RFC 4226 test secret correctly`() {
         assertEquals("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", manager.encodeSecretToBase32(RFC_SECRET))
     }
 
     @Test
-    fun `encodeSecretToBase32 - Pads output to a multiple of 8 characters`() {
+    fun `encodeSecretToBase32 - Pad output to a multiple of 8 characters`() {
         val encoded = manager.encodeSecretToBase32(byteArrayOf(0x00))
         assertEquals(0, encoded.length % 8)
         assertEquals("AA======", encoded)
     }
 
     @Test
-    fun `buildOtpauthUri - Builds correctly formatted URI`() {
+    fun `buildOtpauthUri - Build correctly formatted URI`() {
         val uri = manager.buildOtpauthUri("SympAuthy", "user@example.com", RFC_SECRET)
         assertTrue(uri.startsWith("otpauth://totp/"))
         assertTrue(uri.contains("secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"))
@@ -131,13 +131,13 @@ class TotpManagerTest {
     }
 
     @Test
-    fun `buildOtpauthUri - URL-encodes special characters in account`() {
+    fun `buildOtpauthUri - URL-encode special characters in account`() {
         val uri = manager.buildOtpauthUri("SympAuthy", "user@example.com", RFC_SECRET)
         assertTrue(uri.contains("user%40example.com"))
     }
 
     @Test
-    fun `getOrInitiatePendingEnrollment - Returns the pending enrollment of the session rather than replacing it`() =
+    fun `getOrInitiatePendingEnrollment - Return the pending enrollment of the session rather than replacing it`() =
         runTest {
             val pendingEntity = mockk<TotpEnrollmentEntity>()
             val enrollment = mockk<TotpEnrollment>()
@@ -158,7 +158,7 @@ class TotpManagerTest {
         }
 
     @Test
-    fun `getOrInitiatePendingEnrollment - Initiates an enrollment for the session when it has none pending`() =
+    fun `getOrInitiatePendingEnrollment - Initiate an enrollment for the session when it has none pending`() =
         runTest {
             val newSecret = ByteArray(TotpManager.SECRET_LENGTH_IN_BYTES)
             val savedEntity = mockk<TotpEnrollmentEntity>()
@@ -187,7 +187,7 @@ class TotpManagerTest {
         }
 
     @Test
-    fun `confirmEnrollment - Returns null and does not update for invalid code`() = runTest {
+    fun `confirmEnrollment - Return null and does not update for invalid code`() = runTest {
         val currentStep = System.currentTimeMillis() / 1000 / TotpManager.TIME_STEP_SECONDS
         val invalidCode = manager.generateCode(RFC_SECRET, currentStep - 100)
         val enrollment = mockk<TotpEnrollment> { every { secret } returns RFC_SECRET }
@@ -200,7 +200,7 @@ class TotpManagerTest {
     }
 
     @Test
-    fun `confirmEnrollment - Confirms the enrollment, then deletes the other pending ones, for valid code`() = runTest {
+    fun `confirmEnrollment - Confirm the enrollment, then delete the other pending ones, for valid code`() = runTest {
         val enrollmentId = UUID.randomUUID()
         val currentStep = System.currentTimeMillis() / 1000 / TotpManager.TIME_STEP_SECONDS
         val validCode = manager.generateCode(RFC_SECRET, currentStep)
@@ -257,7 +257,7 @@ class TotpManagerTest {
     }
 
     @Test
-    fun `isCodeValidForUser - Returns false when there are no confirmed enrollments`() = runTest {
+    fun `isCodeValidForUser - Return false when there are no confirmed enrollments`() = runTest {
         val userId = UUID.randomUUID()
         coEvery { totpEnrollmentRepository.findByUserIdAndConfirmedDateIsNotNull(userId) } returns emptyList()
 
@@ -265,7 +265,7 @@ class TotpManagerTest {
     }
 
     @Test
-    fun `isCodeValidForUser - Returns true when code matches a confirmed enrollment`() = runTest {
+    fun `isCodeValidForUser - Return true when code matches a confirmed enrollment`() = runTest {
         val userId = UUID.randomUUID()
         val currentStep = System.currentTimeMillis() / 1000 / TotpManager.TIME_STEP_SECONDS
         val validCode = manager.generateCode(RFC_SECRET, currentStep)
@@ -277,7 +277,7 @@ class TotpManagerTest {
     }
 
     @Test
-    fun `isCodeValidForUser - Returns false when code does not match any enrollment`() = runTest {
+    fun `isCodeValidForUser - Return false when code does not match any enrollment`() = runTest {
         val userId = UUID.randomUUID()
         val currentStep = System.currentTimeMillis() / 1000 / TotpManager.TIME_STEP_SECONDS
         val invalidCode = manager.generateCode(RFC_SECRET, currentStep - 100)
@@ -289,7 +289,7 @@ class TotpManagerTest {
     }
 
     @Test
-    fun `findConfirmedEnrollmentOrNull - Returns enrollment when found and confirmed`() = runTest {
+    fun `findConfirmedEnrollmentOrNull - Return enrollment when found and confirmed`() = runTest {
         val enrollmentId = UUID.randomUUID()
         val entity = mockk<TotpEnrollmentEntity> {
             every { confirmedDate } returns java.time.LocalDateTime.now()
@@ -305,7 +305,7 @@ class TotpManagerTest {
     }
 
     @Test
-    fun `findConfirmedEnrollmentOrNull - Returns null when not found`() = runTest {
+    fun `findConfirmedEnrollmentOrNull - Return null when not found`() = runTest {
         val enrollmentId = UUID.randomUUID()
 
         coEvery { totpEnrollmentRepository.findByIdAndSessionIdIsNull(enrollmentId) } returns null
@@ -314,7 +314,7 @@ class TotpManagerTest {
     }
 
     @Test
-    fun `findConfirmedEnrollmentOrNull - Returns null when found but not confirmed`() = runTest {
+    fun `findConfirmedEnrollmentOrNull - Return null when found but not confirmed`() = runTest {
         val enrollmentId = UUID.randomUUID()
         val entity = mockk<TotpEnrollmentEntity> {
             every { confirmedDate } returns null
@@ -326,7 +326,7 @@ class TotpManagerTest {
     }
 
     @Test
-    fun `deleteEnrollment - Deletes enrollment by id and records it removed by the cause`() = runTest {
+    fun `deleteEnrollment - Delete enrollment by id and record it removed by the cause`() = runTest {
         val enrollmentId = UUID.randomUUID()
         val enrollment = mockk<TotpEnrollment> {
             every { id } returns enrollmentId
@@ -343,7 +343,7 @@ class TotpManagerTest {
     }
 
     @Test
-    fun `findConfirmedEnrollments - Returns mapped list of confirmed enrollments`() = runTest {
+    fun `findConfirmedEnrollments - Return mapped list of confirmed enrollments`() = runTest {
         val userId = UUID.randomUUID()
         val entity1 = mockk<TotpEnrollmentEntity>()
         val entity2 = mockk<TotpEnrollmentEntity>()
@@ -365,7 +365,7 @@ class TotpManagerTest {
     }
 
     @Test
-    fun `findEnrolledUserIds - Answers the accounts holding a confirmed enrollment`() = runTest {
+    fun `findEnrolledUserIds - Answer the accounts holding a confirmed enrollment`() = runTest {
         val enrolled = UUID.randomUUID()
         val other = UUID.randomUUID()
         coEvery { totpEnrollmentRepository.findConfirmedUserIdsByUserIdIn(listOf(enrolled, other)) } returns
@@ -375,7 +375,7 @@ class TotpManagerTest {
     }
 
     @Test
-    fun `findEnrolledUserIds - Reads nothing for no account`() = runTest {
+    fun `findEnrolledUserIds - Read nothing for no account`() = runTest {
         assertEquals(emptySet<UUID>(), manager.findEnrolledUserIds(emptyList()))
 
         coVerify(exactly = 0) { totpEnrollmentRepository.findConfirmedUserIdsByUserIdIn(any()) }

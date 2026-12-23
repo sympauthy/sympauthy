@@ -106,12 +106,12 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     }
 
     @Test
-    fun `handsOffOnce - Hands the authorization code to the request that completed the session only`() {
+    fun `handsOffOnce - Hand the authorization code to the request that completed the session only`() {
         assertTrue(handler.handsOffOnce)
     }
 
     @Test
-    fun `prepareTerminalEffect - Decides without writing, then records the authorization when applied`() = runTest {
+    fun `prepareTerminalEffect - Decide without writing, then record the authorization when applied`() = runTest {
         val userId = UUID.randomUUID()
         val grantedScopeObjects = listOf(mockk<EnabledScope>())
         val session = createOnGoingSession(userId = userId)
@@ -152,7 +152,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     }
 
     @Test
-    fun `prepareTerminalEffect - Refuses the authorization where the password it proved was replaced since`() =
+    fun `prepareTerminalEffect - Refuse the authorization where the password it proved was replaced since`() =
         runTest {
             val userId = UUID.randomUUID()
             val passwordId = UUID.randomUUID()
@@ -186,7 +186,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
         }
 
     @Test
-    fun `prepareTerminalEffect - Refuses the authorization where the passkey it proved was removed since`() =
+    fun `prepareTerminalEffect - Refuse the authorization where the passkey it proved was removed since`() =
         runTest {
             val userId = UUID.randomUUID()
             val passkeyId = UUID.randomUUID()
@@ -218,7 +218,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
         }
 
     @Test
-    fun `prepareTerminalEffect - Records the passkey that signed in on the Logon opening the grant`() = runTest {
+    fun `prepareTerminalEffect - Record the passkey that signed in on the Logon opening the grant`() = runTest {
         val userId = UUID.randomUUID()
         val passkeyId = UUID.randomUUID()
         val grantedScopeObjects = listOf(mockk<EnabledScope>())
@@ -252,7 +252,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     }
 
     @Test
-    fun `prepareTerminalEffect - Opens the grant where the password it proved is still stored`() = runTest {
+    fun `prepareTerminalEffect - Open the grant where the password it proved is still stored`() = runTest {
         val userId = UUID.randomUUID()
         val passwordId = UUID.randomUUID()
         val grantedScopeObjects = listOf(mockk<EnabledScope>())
@@ -288,7 +288,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     }
 
     @Test
-    fun `prepareTerminalEffect - Moves the last authentication to the date the grant states, after the lock`() =
+    fun `prepareTerminalEffect - Move the last authentication to the date the grant states, after the lock`() =
         runTest {
             val userId = UUID.randomUUID()
             val authenticationDate = LocalDateTime.of(2026, 11, 5, 10, 0)
@@ -330,7 +330,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
         }
 
     @Test
-    fun `prepareTerminalEffect - Consumes the invitation that brought the end-user here`() = runTest {
+    fun `prepareTerminalEffect - Consume the invitation that brought the end-user here`() = runTest {
         val userId = UUID.randomUUID()
         val invitationId = UUID.randomUUID()
         val grantedScopeObjects = listOf(mockk<EnabledScope>())
@@ -365,7 +365,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     }
 
     @Test
-    fun `prepareTerminalEffect - Fails when no scope granted and access without scope is disallowed`() = runTest {
+    fun `prepareTerminalEffect - Fail when no scope granted and access without scope is disallowed`() = runTest {
         val userId = UUID.randomUUID()
         val session = createOnGoingSession(userId = userId)
 
@@ -384,7 +384,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     }
 
     @Test
-    fun `prepareTerminalEffect - Proceeds when no scope granted but access without scope is allowed`() = runTest {
+    fun `prepareTerminalEffect - Proceed when no scope granted but access without scope is allowed`() = runTest {
         val userId = UUID.randomUUID()
         val session = createOnGoingSession(userId = userId)
         val oauth2AfterGranted = oauth2Of(
@@ -410,7 +410,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     }
 
     @Test
-    fun `prepareTerminalEffect - Proceeds on a consented scope when the granting pipeline granted none`() = runTest {
+    fun `prepareTerminalEffect - Proceed on a consented scope when the granting pipeline granted none`() = runTest {
         val userId = UUID.randomUUID()
         val session = createOnGoingSession(userId = userId)
 
@@ -436,7 +436,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     }
 
     @Test
-    fun `debugInformation - Names the client, the request and the decisions taken on it`() = runTest {
+    fun `debugInformation - Name the client, the request and the decisions taken on it`() = runTest {
         val session = oauth2SessionMock()
         coEvery { authorizationManager.fetchReadableOAuth2OrNull(session) } returns oauth2Of(
             clientId = "web-app",
@@ -458,7 +458,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     }
 
     @Test
-    fun `debugInformation - Describes a session holding no account from its record`() = runTest {
+    fun `debugInformation - Describe a session holding no account from its record`() = runTest {
         val session = createOnGoingSession(userId = null)
         coEvery { authorizationManager.fetchReadableOAuth2OrNull(session) } returns oauth2Of(clientId = "web-app")
 
@@ -469,7 +469,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     }
 
     @Test
-    fun `debugInformation - Describes a completed authorization from its record`() = runTest {
+    fun `debugInformation - Describe a completed authorization from its record`() = runTest {
         val session = mockk<CompletedInteractiveFlowSession>()
         coEvery { authorizationManager.fetchReadableOAuth2OrNull(session) } returns oauth2Of(
             clientId = "web-app",
@@ -483,7 +483,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     }
 
     @Test
-    fun `debugInformation - Reports the state and the nonce as present rather than publishing them`() = runTest {
+    fun `debugInformation - Report the state and the nonce as present rather than publishing them`() = runTest {
         val session = oauth2SessionMock()
         coEvery { authorizationManager.fetchReadableOAuth2OrNull(session) } returns oauth2Of(
             state = "a-state-only-the-client-holds",
@@ -500,7 +500,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     }
 
     @Test
-    fun `debugInformation - Reports an absent state and nonce as absent`() = runTest {
+    fun `debugInformation - Report an absent state and nonce as absent`() = runTest {
         val session = oauth2SessionMock()
         coEvery { authorizationManager.fetchReadableOAuth2OrNull(session) } returns oauth2Of(state = null, nonce = null)
 
@@ -511,7 +511,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     }
 
     @Test
-    fun `debugInformation - Reports the code challenge as present, beside its method`() = runTest {
+    fun `debugInformation - Report the code challenge as present, beside its method`() = runTest {
         val session = oauth2SessionMock()
         coEvery { authorizationManager.fetchReadableOAuth2OrNull(session) } returns oauth2Of(
             codeChallenge = "a-challenge-nobody-needs-to-read",
@@ -528,7 +528,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     }
 
     @Test
-    fun `debugInformation - Reports no method where the request carried no code challenge`() = runTest {
+    fun `debugInformation - Report no method where the request carried no code challenge`() = runTest {
         val session = oauth2SessionMock()
         coEvery { authorizationManager.fetchReadableOAuth2OrNull(session) } returns oauth2Of(codeChallenge = null)
 
@@ -539,7 +539,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     }
 
     @Test
-    fun `debugInformation - Emits every code with no value when the session carries no OAuth2 record`() =
+    fun `debugInformation - Emit every code with no value when the session carries no OAuth2 record`() =
         runTest {
             val session = oauth2SessionMock()
             coEvery { authorizationManager.fetchReadableOAuth2OrNull(session) } returns null

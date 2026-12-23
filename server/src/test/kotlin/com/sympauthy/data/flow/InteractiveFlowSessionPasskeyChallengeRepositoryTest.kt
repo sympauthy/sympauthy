@@ -17,7 +17,7 @@ class InteractiveFlowSessionPasskeyChallengeRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `deleteBySessionIdAndChallenge - Consumes the challenge only while it is still the one verified`(
+    fun `deleteBySessionIdAndChallenge - Consume the challenge only while it is still the one verified`(
         database: Database
     ) = withFixture(database) {
         val challenges = repository<InteractiveFlowSessionPasskeyChallengeRepository>()

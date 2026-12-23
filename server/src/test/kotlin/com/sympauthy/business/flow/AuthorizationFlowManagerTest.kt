@@ -19,7 +19,7 @@ class AuthorizationFlowManagerTest {
     private val bundledFlow = interactiveFlow("bundled")
 
     @Test
-    fun `findInteractiveFlowByIdOrNull - Returns InteractiveFlow when found`() {
+    fun `findInteractiveFlowByIdOrNull - Return InteractiveFlow when found`() {
         val flow = interactiveFlow("test-flow-id")
 
         val result = manager(flow).findInteractiveFlowByIdOrNull("test-flow-id")
@@ -28,24 +28,24 @@ class AuthorizationFlowManagerTest {
     }
 
     @Test
-    fun `findInteractiveFlowByIdOrNull - Returns null when id is null`() {
+    fun `findInteractiveFlowByIdOrNull - Return null when id is null`() {
         assertNull(manager().findInteractiveFlowByIdOrNull(null))
     }
 
     @Test
-    fun `findInteractiveFlowByIdOrNull - Returns null when flow is not found`() {
+    fun `findInteractiveFlowByIdOrNull - Return null when flow is not found`() {
         assertNull(manager().findInteractiveFlowByIdOrNull("non-existent-flow-id"))
     }
 
     @Test
-    fun `findInteractiveFlowByIdOrNull - Returns null when flow is not a InteractiveFlow`() {
+    fun `findInteractiveFlowByIdOrNull - Return null when flow is not a InteractiveFlow`() {
         val nonInteractiveFlow = NonInteractiveAuthorizationFlow("non-web-flow-id")
 
         assertNull(manager(nonInteractiveFlow).findInteractiveFlowByIdOrNull("non-web-flow-id"))
     }
 
     @Test
-    fun `findInteractiveFlowById - Returns InteractiveFlow when found`() {
+    fun `findInteractiveFlowById - Return InteractiveFlow when found`() {
         val flow = interactiveFlow("test-flow-id")
 
         val result = manager(flow).findInteractiveFlowById("test-flow-id")
@@ -54,7 +54,7 @@ class AuthorizationFlowManagerTest {
     }
 
     @Test
-    fun `findInteractiveFlowById - Throws BusinessException when flow is not found or not a InteractiveFlow`() {
+    fun `findInteractiveFlowById - Throw BusinessException when flow is not found or not a InteractiveFlow`() {
         val manager = manager(NonInteractiveAuthorizationFlow("non-web-flow-id"))
 
         listOf("non-existent-flow-id", "non-web-flow-id").forEach { flowId ->
@@ -69,7 +69,7 @@ class AuthorizationFlowManagerTest {
     }
 
     @Test
-    fun `getDefaultInteractiveFlow - Returns template flow when default template has a InteractiveFlow`() = runTest {
+    fun `getDefaultInteractiveFlow - Return template flow when default template has a InteractiveFlow`() = runTest {
         val templateFlow = interactiveFlow("template")
 
         val result = manager(defaultTemplateFlow = templateFlow).getDefaultInteractiveFlow()
@@ -78,7 +78,7 @@ class AuthorizationFlowManagerTest {
     }
 
     @Test
-    fun `getDefaultInteractiveFlow - Falls back to bundled flow when no default template`() = runTest {
+    fun `getDefaultInteractiveFlow - Fall back to bundled flow when no default template`() = runTest {
         val manager = AuthorizationFlowManager(
             authorizationFlowsConfig = EnabledAuthorizationFlowsConfig(bundledFlow, emptyList()),
             uncheckedClientTemplatesConfig = flowOf(EnabledClientTemplatesConfig(emptyMap()))
@@ -88,7 +88,7 @@ class AuthorizationFlowManagerTest {
     }
 
     @Test
-    fun `getDefaultInteractiveFlow - Falls back to bundled flow when template flow is not InteractiveFlow`() =
+    fun `getDefaultInteractiveFlow - Fall back to bundled flow when template flow is not InteractiveFlow`() =
         runTest {
             val templateFlow = NonInteractiveAuthorizationFlow("template")
 
@@ -98,7 +98,7 @@ class AuthorizationFlowManagerTest {
         }
 
     @Test
-    fun `getDefaultInteractiveFlow - Falls back to bundled flow when template has no authorizationFlow`() = runTest {
+    fun `getDefaultInteractiveFlow - Fall back to bundled flow when template has no authorizationFlow`() = runTest {
         val result = manager(defaultTemplateFlow = null).getDefaultInteractiveFlow()
 
         assertSame(bundledFlow, result)

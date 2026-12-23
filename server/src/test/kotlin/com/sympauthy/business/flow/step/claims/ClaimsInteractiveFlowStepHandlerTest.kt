@@ -58,7 +58,7 @@ class ClaimsInteractiveFlowStepHandlerTest {
     private val collectedClaims = listOf(mockk<CollectedClaim>())
 
     @Test
-    fun `nextPageOrNull - Returns CollectClaims while a claim is missing`() = runTest {
+    fun `nextPageOrNull - Return CollectClaims while a claim is missing`() = runTest {
         val session = sessionHoldingAnAccount()
         givenClaimsCollected(session)
         coEvery {
@@ -69,7 +69,7 @@ class ClaimsInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `nextPageOrNull - Returns null once no claim is missing`() = runTest {
+    fun `nextPageOrNull - Return null once no claim is missing`() = runTest {
         val session = sessionHoldingAnAccount()
         every { session.reopenedStep } returns null
         givenClaimsCollected(session)
@@ -79,7 +79,7 @@ class ClaimsInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `nextPageOrNull - Returns CollectClaims where the end-user went back to it, though no claim is missing`() =
+    fun `nextPageOrNull - Return CollectClaims where the end-user went back to it, though no claim is missing`() =
         runTest {
             val session = sessionHoldingAnAccount()
             every { session.reopenedStep } returns InteractiveFlowStep.CLAIMS
@@ -93,7 +93,7 @@ class ClaimsInteractiveFlowStepHandlerTest {
         }
 
     @Test
-    fun `prepareUndo - Shows the claims page again where it collects a claim`() = runTest {
+    fun `prepareUndo - Show the claims page again where it collects a claim`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
         val reopened = mockk<OnGoingInteractiveFlowSession>()
         coEvery { claimsManager.listCollectableClaims(session) } returns listOf(mockk<EnabledClaim>())
@@ -105,7 +105,7 @@ class ClaimsInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `prepareUndo - Passes over a claims page that collects nothing to show`() = runTest {
+    fun `prepareUndo - Pass over a claims page that collects nothing to show`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
         coEvery { claimsManager.listCollectableClaims(session) } returns emptyList()
 
@@ -113,7 +113,7 @@ class ClaimsInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `nextPageOrNull - Refuses a session holding no account`() = runTest {
+    fun `nextPageOrNull - Refuse a session holding no account`() = runTest {
         // Neither manager is stubbed: reaching the assertion proves the refusal came before either was asked.
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { userId } returns null
@@ -125,7 +125,7 @@ class ClaimsInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `debugInformation - Names the claims still missing`() = runTest {
+    fun `debugInformation - Name the claims still missing`() = runTest {
         val session = sessionHoldingAnAccount()
         givenClaimsCollected(session)
         coEvery { claimsManager.listMissingClaims(session, oauth2, client, collectedClaims) } returns listOf(
@@ -140,7 +140,7 @@ class ClaimsInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `debugInformation - Names no claim once none is missing`() = runTest {
+    fun `debugInformation - Name no claim once none is missing`() = runTest {
         val session = sessionHoldingAnAccount()
         givenClaimsCollected(session)
         coEvery { claimsManager.listMissingClaims(session, oauth2, client, collectedClaims) } returns emptyList()
@@ -152,7 +152,7 @@ class ClaimsInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `debugInformation - Emits the code with no value for a session holding no account`() = runTest {
+    fun `debugInformation - Emit the code with no value for a session holding no account`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { userId } returns null
         }
@@ -161,7 +161,7 @@ class ClaimsInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `debugInformation - Emits the code with no value for a session no longer running`() = runTest {
+    fun `debugInformation - Emit the code with no value for a session no longer running`() = runTest {
         // Nothing is stubbed on the session: reaching the assertion proves none of it was read.
         val session = mockk<FailedInteractiveFlowSession>()
 
@@ -169,7 +169,7 @@ class ClaimsInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `debugInformation - Emits the code with no value for a session carrying no OAuth2 record`() = runTest {
+    fun `debugInformation - Emit the code with no value for a session carrying no OAuth2 record`() = runTest {
         val session = sessionHoldingAnAccount()
         coEvery { authorizationManager.fetchOAuth2(session) } throws businessExceptionOf(
             "auth.interactive_flow_session.oauth2.missing"
@@ -179,7 +179,7 @@ class ClaimsInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `debugInformation - Emits the code with no value where the client is no longer configured`() = runTest {
+    fun `debugInformation - Emit the code with no value where the client is no longer configured`() = runTest {
         val session = sessionHoldingAnAccount()
         coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
         coEvery { authorizationManager.getClient(oauth2) } throws businessExceptionOf("client.invalid_client_id")

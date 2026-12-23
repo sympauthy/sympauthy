@@ -149,7 +149,7 @@ class TokenRefreshManagerTest {
     }
 
     @Test
-    fun `refresh - Throws invalid_grant if the token does not verify`() = runTest {
+    fun `refresh - Throw invalid_grant if the token does not verify`() = runTest {
         coEvery { jwtManager.decodeAndVerify(any(), any()) } throws InvalidJwtException("jwt.expired")
 
         val exception = assertThrows<OAuth2Exception> {
@@ -161,7 +161,7 @@ class TokenRefreshManagerTest {
     }
 
     @Test
-    fun `refresh - Lets a signing key failure through rather than blaming the grant`() = runTest {
+    fun `refresh - Let a signing key failure through rather than blaming the grant`() = runTest {
         val keyFailure = BusinessException(
             recoverable = false,
             detailsId = "jwt.invalid_key",
@@ -179,7 +179,7 @@ class TokenRefreshManagerTest {
     }
 
     @Test
-    fun `refresh - Throws throws if client id does not match`() = runTest {
+    fun `refresh - Throw throws if client id does not match`() = runTest {
         val client = mockk<Client>()
         val decodedToken = DecodedJwt(id = UUID.randomUUID().toString(), subject = "sub", keyId = null)
         val grant = mockk<Grant> {
@@ -200,7 +200,7 @@ class TokenRefreshManagerTest {
     }
 
     @Test
-    fun `refresh - Refuses a grant opened for another audience than its client now belongs to`() = runTest {
+    fun `refresh - Refuse a grant opened for another audience than its client now belongs to`() = runTest {
         val client = mockClient("test-client")
         val decodedToken = DecodedJwt(id = UUID.randomUUID().toString(), subject = "sub", keyId = null)
         val grant = mockk<Grant> {
@@ -232,7 +232,7 @@ class TokenRefreshManagerTest {
     }
 
     @Test
-    fun `refresh - Reads the token again under the lock over its account`() = runTest {
+    fun `refresh - Read the token again under the lock over its account`() = runTest {
         val userId = UUID.randomUUID()
         val decodedToken = DecodedJwt(id = UUID.randomUUID().toString(), subject = "$userId", keyId = null)
         val grant = mockk<Grant> { every { this@mockk.userId } returns userId }
@@ -255,7 +255,7 @@ class TokenRefreshManagerTest {
     }
 
     @Test
-    fun `refresh - Generates both tokens under the grant if refresh should be refreshed`() = runTest {
+    fun `refresh - Generate both tokens under the grant if refresh should be refreshed`() = runTest {
         val userId = UUID.randomUUID()
         val client = mockClient("test-client")
         val audience = client.audience
@@ -294,7 +294,7 @@ class TokenRefreshManagerTest {
     }
 
     @Test
-    fun `refresh - Generates only access token`() = runTest {
+    fun `refresh - Generate only access token`() = runTest {
         val userId = UUID.randomUUID()
         val client = mockClient("test-client")
         val audience = client.audience
@@ -330,7 +330,7 @@ class TokenRefreshManagerTest {
     }
 
     @Test
-    fun `refresh - Binds the new tokens to the key of the proof where the grant had none`() = runTest {
+    fun `refresh - Bind the new tokens to the key of the proof where the grant had none`() = runTest {
         val client = mockClient("test-client")
         val audience = client.audience
         val decodedToken = DecodedJwt(id = UUID.randomUUID().toString(), subject = "sub", keyId = null)
@@ -358,7 +358,7 @@ class TokenRefreshManagerTest {
     }
 
     @Test
-    fun `refresh - Throws INVALID_GRANT when consent is revoked`() = runTest {
+    fun `refresh - Throw INVALID_GRANT when consent is revoked`() = runTest {
         val userId = UUID.randomUUID()
         val client = mockClient("test-client")
         val audience = client.audience
@@ -396,7 +396,7 @@ class TokenRefreshManagerTest {
     }
 
     @Test
-    fun `refresh - Skips consent check for client_credentials grants`() = runTest {
+    fun `refresh - Skip consent check for client_credentials grants`() = runTest {
         val client = mockClient("test-client")
         val audience = client.audience
         val decodedToken = DecodedJwt(id = UUID.randomUUID().toString(), subject = "sub", keyId = null)
@@ -426,7 +426,7 @@ class TokenRefreshManagerTest {
     }
 
     @Test
-    fun `refresh - Moves the person's last refresh to the moment the new access token was issued`() = runTest {
+    fun `refresh - Move the person's last refresh to the moment the new access token was issued`() = runTest {
         val userId = UUID.randomUUID()
         val client = mockClient("test-client")
         val audience = client.audience
@@ -461,7 +461,7 @@ class TokenRefreshManagerTest {
     }
 
     @Test
-    fun `refresh - Reissues the identity beside the access token`() = runTest {
+    fun `refresh - Reissue the identity beside the access token`() = runTest {
         val userId = UUID.randomUUID()
         val client = mockClient("test-client")
         val audience = client.audience
@@ -496,7 +496,7 @@ class TokenRefreshManagerTest {
     }
 
     @Test
-    fun `refresh - Starts the identity before the access token is issued`() = runTest {
+    fun `refresh - Start the identity before the access token is issued`() = runTest {
         val userId = UUID.randomUUID()
         val client = mockClient("test-client")
         val audience = client.audience
@@ -567,7 +567,7 @@ class TokenRefreshManagerTest {
     }
 
     @Test
-    fun `refresh - Refuses an account no sign-up finished, and issues nothing`() = runTest {
+    fun `refresh - Refuse an account no sign-up finished, and issue nothing`() = runTest {
         val userId = UUID.randomUUID()
         val client = mockClient("test-client")
         val decodedToken = DecodedJwt(id = UUID.randomUUID().toString(), subject = "sub", keyId = null)

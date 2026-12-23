@@ -33,7 +33,7 @@ class CollectedClaimRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `save - Round-trips a claim, and an absent value as null`(database: Database) = withFixture(database) {
+    fun `save - Round-trip a claim, and an absent value as null`(database: Database) = withFixture(database) {
         val claims = repository<CollectedClaimRepository>()
         val userId = newUser()
         val collected = newClaim(userId, "email", aliceEmail, verified = true)
@@ -55,7 +55,7 @@ class CollectedClaimRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findMaxCollectionDateByUserId - Returns the latest collection date`(database: Database) =
+    fun `findMaxCollectionDateByUserId - Return the latest collection date`(database: Database) =
         withFixture(database) {
             val claims = repository<CollectedClaimRepository>()
             val userId = newUser()
@@ -73,7 +73,7 @@ class CollectedClaimRepositoryTest {
      */
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findMaxCollectionDateByUserId - Returns null when the user has no claim`(database: Database) =
+    fun `findMaxCollectionDateByUserId - Return null when the user has no claim`(database: Database) =
         withFixture(database) {
             val userId = newUser()
 
@@ -84,7 +84,7 @@ class CollectedClaimRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updateClaimsToVerified - Verifies the claim and dates it`(database: Database) = withFixture(database) {
+    fun `updateClaimsToVerified - Verify the claim and date it`(database: Database) = withFixture(database) {
         val claims = repository<CollectedClaimRepository>()
         val userId = newUser()
         val id = newClaim(userId, "email", aliceEmail)
@@ -100,7 +100,7 @@ class CollectedClaimRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updateClaimsToVerified - Leaves a claim holding another value alone`(database: Database) =
+    fun `updateClaimsToVerified - Leave a claim holding another value alone`(database: Database) =
         withFixture(database) {
             val claims = repository<CollectedClaimRepository>()
             val userId = newUser()
@@ -120,7 +120,7 @@ class CollectedClaimRepositoryTest {
      */
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updateClaimsToVerified - Keeps the date of an already verified claim`(database: Database) =
+    fun `updateClaimsToVerified - Keep the date of an already verified claim`(database: Database) =
         withFixture(database) {
             val claims = repository<CollectedClaimRepository>()
             val userId = newUser()
@@ -137,7 +137,7 @@ class CollectedClaimRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updateClaimsToVerified - Leaves another claim of the user alone`(database: Database) =
+    fun `updateClaimsToVerified - Leave another claim of the user alone`(database: Database) =
         withFixture(database) {
             val claims = repository<CollectedClaimRepository>()
             val userId = newUser()
@@ -153,7 +153,7 @@ class CollectedClaimRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findCommittedClaimsMatching - Finds the claim of a pair holding that pair's key`(database: Database) =
+    fun `findCommittedClaimsMatching - Find the claim of a pair holding that pair's key`(database: Database) =
         withFixture(database) {
             val users = seedUsers()
             val claims = repository<CollectedClaimRepository>()
@@ -168,7 +168,7 @@ class CollectedClaimRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findCommittedClaimsMatching - Finds a row written in one spelling by the key of another`(
+    fun `findCommittedClaimsMatching - Find a row written in one spelling by the key of another`(
         database: Database
     ) = withFixture(database) {
         // The whole point of the column: the row publishes the capitalisation its owner chose, and the
@@ -186,7 +186,7 @@ class CollectedClaimRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findCommittedClaimsMatching - Matches a key only under the claim it was offered for`(
+    fun `findCommittedClaimsMatching - Match a key only under the claim it was offered for`(
         database: Database
     ) = withFixture(database) {
         val users = seedUsers()
@@ -201,7 +201,7 @@ class CollectedClaimRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findCommittedClaimsMatching - Returns every row any of the pairs names`(database: Database) =
+    fun `findCommittedClaimsMatching - Return every row any of the pairs names`(database: Database) =
         withFixture(database) {
             val users = seedUsers()
             val claims = repository<CollectedClaimRepository>()
@@ -215,7 +215,7 @@ class CollectedClaimRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findCommittedClaimsMatching - Returns nothing when no pair is offered`(database: Database) =
+    fun `findCommittedClaimsMatching - Return nothing when no pair is offered`(database: Database) =
         withFixture(database) {
             seedUsers()
 
@@ -241,7 +241,7 @@ class CollectedClaimRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findCommittedClaimsMatching - Hides a claim a session is still signing up`(database: Database) =
+    fun `findCommittedClaimsMatching - Hide a claim a session is still signing up`(database: Database) =
         withFixture(database) {
             val claims = repository<CollectedClaimRepository>()
             val session = newSession()
@@ -259,7 +259,7 @@ class CollectedClaimRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `clearSessionId - Promotes the claims of that session and no other`(database: Database) =
+    fun `clearSessionId - Promote the claims of that session and no other`(database: Database) =
         withFixture(database) {
             val claims = repository<CollectedClaimRepository>()
             val session = newSession()

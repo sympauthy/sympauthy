@@ -11,7 +11,7 @@ import java.net.URI
 class ReceiverConditionDeclarerTest {
 
     @Test
-    fun `listDeclared - Lists every receiver the configuration declares`() = runTest {
+    fun `listDeclared - List every receiver the configuration declares`() = runTest {
         val receiver = Receiver(
             id = "backend",
             authorization = ReceiverAuthorization(
@@ -25,7 +25,7 @@ class ReceiverConditionDeclarerTest {
     }
 
     @Test
-    fun `listDeclared - Lists none where the receivers configuration is invalid`() = runTest {
+    fun `listDeclared - List none where the receivers configuration is invalid`() = runTest {
         val declarer = ReceiverConditionDeclarer(DisabledReceiversConfig(emptyList()))
 
         assertEquals(emptyList<Condition>(), declarer.listDeclared())

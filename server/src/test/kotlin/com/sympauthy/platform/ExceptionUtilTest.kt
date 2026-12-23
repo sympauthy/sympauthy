@@ -23,7 +23,7 @@ class ExceptionUtilTest {
     )
 
     @Test
-    fun `getKeyAndLocalizedMessage - Interpolates the values of a ConfigurationException`() {
+    fun `getKeyAndLocalizedMessage - Interpolate the values of a ConfigurationException`() {
         val exception = configExceptionOf(
             "claims.email.audience", "config.claim.audience.not_found",
             "audience" to "nonexistent-audience",
@@ -42,7 +42,7 @@ class ExceptionUtilTest {
     }
 
     @Test
-    fun `getKeyAndLocalizedMessage - Interpolates the values of a LocalizedException`() {
+    fun `getKeyAndLocalizedMessage - Interpolate the values of a LocalizedException`() {
         val exception = platformExceptionOf(
             "config.claim.audience.not_found",
             "key" to "claims.email.audience",
@@ -62,14 +62,14 @@ class ExceptionUtilTest {
     }
 
     @Test
-    fun `isRowAlreadyThere - Reads the refusal of a key that is already taken`() {
+    fun `isRowAlreadyThere - Read the refusal of a key that is already taken`() {
         val refused = EntityExistsException("duplicate key", R2dbcDataIntegrityViolationException("23505"))
 
         assertTrue(refused.isRowAlreadyThere())
     }
 
     @Test
-    fun `isRowAlreadyThere - Reads a refusal something above the repository wrapped`() {
+    fun `isRowAlreadyThere - Read a refusal something above the repository wrapped`() {
         val wrapped = IllegalStateException(
             "transaction failed", RuntimeException("query failed", EntityExistsException("duplicate key"))
         )
@@ -82,7 +82,7 @@ class ExceptionUtilTest {
      * integrity failures, and only the key already taken is the one a manager translates.
      */
     @Test
-    fun `isRowAlreadyThere - Reads no taken key in an integrity failure of another kind`() {
+    fun `isRowAlreadyThere - Read no taken key in an integrity failure of another kind`() {
         val violated = DataIntegrityViolationException(
             "foreign key", R2dbcDataIntegrityViolationException("23503")
         )
@@ -91,13 +91,13 @@ class ExceptionUtilTest {
     }
 
     @Test
-    fun `isRowAlreadyThere - Reads no taken key in a failure no constraint refused`() {
+    fun `isRowAlreadyThere - Read no taken key in a failure no constraint refused`() {
         assertFalse(IllegalStateException("connection closed").isRowAlreadyThere())
     }
 
     /** A chain deeper than the walk answers false rather than holding it open. */
     @Test
-    fun `isRowAlreadyThere - Stops walking a chain that has no end`() {
+    fun `isRowAlreadyThere - Stop walking a chain that has no end`() {
         val cycling = IllegalStateException("first")
         cycling.initCause(IllegalStateException("second", cycling))
 

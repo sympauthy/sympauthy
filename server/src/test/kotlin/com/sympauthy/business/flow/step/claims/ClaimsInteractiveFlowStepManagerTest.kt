@@ -57,7 +57,7 @@ class ClaimsInteractiveFlowStepManagerTest {
     private val session = mockk<OnGoingInteractiveFlowSession>()
 
     @Test
-    fun `listMissingClaims - Names the identifier and required claims missing from the claims handed`() = runTest {
+    fun `listMissingClaims - Name the identifier and required claims missing from the claims handed`() = runTest {
         val oauth2 = oauth2Of()
         val collectedInFlow = listOf(mockk<CollectedClaim>())
         val email = mockk<EnabledClaim>()
@@ -71,7 +71,7 @@ class ClaimsInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `listMissingClaims - Names none once every claim is collected on an authorization with no invitation`() =
+    fun `listMissingClaims - Name none once every claim is collected on an authorization with no invitation`() =
         runTest {
             val oauth2 = oauth2Of()
             stubMissingIdentifierAndRequiredClaims(emptyList())
@@ -81,7 +81,7 @@ class ClaimsInteractiveFlowStepManagerTest {
         }
 
     @Test
-    fun `listMissingClaims - Names a proposed claim not answered yet, after the identifier and required ones`() =
+    fun `listMissingClaims - Name a proposed claim not answered yet, after the identifier and required ones`() =
         runTest {
             val oauth2 = oauth2Of(invitationId = UUID.randomUUID())
             val email = mockk<EnabledClaim>()
@@ -93,7 +93,7 @@ class ClaimsInteractiveFlowStepManagerTest {
         }
 
     @Test
-    fun `listMissingClaims - Names once a claim both required and proposed`() = runTest {
+    fun `listMissingClaims - Name once a claim both required and proposed`() = runTest {
         val oauth2 = oauth2Of(invitationId = UUID.randomUUID())
         val givenName = mockk<EnabledClaim>()
         stubMissingIdentifierAndRequiredClaims(listOf(givenName))
@@ -103,7 +103,7 @@ class ClaimsInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `listMissingClaims - Names none once every proposed claim is answered`() = runTest {
+    fun `listMissingClaims - Name none once every proposed claim is answered`() = runTest {
         val oauth2 = oauth2Of(invitationId = UUID.randomUUID())
         val givenName = mockk<EnabledClaim>()
         stubMissingIdentifierAndRequiredClaims(emptyList())
@@ -113,7 +113,7 @@ class ClaimsInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `listCollectableClaims - Lists the claims the claims page collects`() = runTest {
+    fun `listCollectableClaims - List the claims the claims page collects`() = runTest {
         val claims = listOf(mockk<EnabledClaim>())
         coEvery { mfaManager.isMfaPending(session) } returns false
         coEvery { consentAwareClaimManager.listClaimsCollectedInFlowBySession(session) } returns claims
@@ -122,7 +122,7 @@ class ClaimsInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `listCollectableClaims - Lists none while the second factor is still to be passed`() = runTest {
+    fun `listCollectableClaims - List none while the second factor is still to be passed`() = runTest {
         coEvery { mfaManager.isMfaPending(session) } returns true
 
         assertTrue(manager.listCollectableClaims(session).isEmpty())
@@ -130,7 +130,7 @@ class ClaimsInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `listInvitationClaims - Answers what the invitation does to the claims the page collects`() = runTest {
+    fun `listInvitationClaims - Answer what the invitation does to the claims the page collects`() = runTest {
         val oauth2 = oauth2Of(invitationId = UUID.randomUUID())
         val claims = listOf(mockk<EnabledClaim>())
         val invitationClaims = SessionInvitationClaims(lockedClaims = emptyList(), proposedClaims = emptyList())
@@ -143,7 +143,7 @@ class ClaimsInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `collectClaims - Writes the updates built against the invitation through the flow's door of each claim`() =
+    fun `collectClaims - Write the updates built against the invitation through the flow's door of each claim`() =
         runTest {
             val user = mockk<User>()
             val updates = listOf(mockk<CollectedClaimUpdate>())
@@ -179,7 +179,7 @@ class ClaimsInteractiveFlowStepManagerTest {
         }
 
     @Test
-    fun `collectClaims - Reads and writes nothing while the second factor is still to be passed`() = runTest {
+    fun `collectClaims - Read and write nothing while the second factor is still to be passed`() = runTest {
         coEvery { mfaManager.isMfaPending(session) } returns true
         var built = false
 

@@ -52,7 +52,7 @@ class UserSecurityContextManagerTest {
     }
 
     @Test
-    fun `observe - Records where the request came from`() = runTest {
+    fun `observe - Record where the request came from`() = runTest {
         val observed = observedRequestOf(
             ipAddress = "203.0.113.7",
             userAgent = "Mozilla/5.0",
@@ -73,7 +73,7 @@ class UserSecurityContextManagerTest {
 
     /** One request is one row: the helper recorded the place, and this only stamps it. */
     @Test
-    fun `markProven - Stamps the place the request came from without recording it again`() = runTest {
+    fun `markProven - Stamp the place the request came from without recording it again`() = runTest {
         val fingerprint = slot<String>()
         coEvery { sessionRepository.markProven(eq(sessionId), capture(fingerprint), any()) } returns 1
 
@@ -90,7 +90,7 @@ class UserSecurityContextManagerTest {
 
     /** The place was rolled out before the proof landed: the sighting is lost, the flow is not. */
     @Test
-    fun `markProven - Does not fail the flow where the session no longer holds that place`() = runTest {
+    fun `markProven - Do not fail the flow where the session no longer holds that place`() = runTest {
         coEvery { sessionRepository.markProven(any(), any(), any()) } returns 0
 
         manager.markProven(sessionId, observedRequestOf())
@@ -102,7 +102,7 @@ class UserSecurityContextManagerTest {
      * row with no location at all.
      */
     @Test
-    fun `observe - Keeps no location where the only field an edge sent was a postal code`() = runTest {
+    fun `observe - Keep no location where the only field an edge sent was a postal code`() = runTest {
         val recorded = observation()
 
         manager.observe(sessionId, observedRequestOf(geo = SecurityContextGeo(null, null, null, null, "69001", null)))
@@ -118,7 +118,7 @@ class UserSecurityContextManagerTest {
 
     /** What a session is read for is where it is being driven from now, so the new place wins the room. */
     @Test
-    fun `observe - Rolls a place out and records the new one where the session holds as many as it may`() =
+    fun `observe - Roll a place out and record the new one where the session holds as many as it may`() =
         runTest {
             val recorded = observation(0, 1)
             coEvery { sessionRepository.deleteLeastRecentPlace(sessionId) } returns 1
@@ -139,7 +139,7 @@ class UserSecurityContextManagerTest {
 
     /** A concurrent request took the room this one made: the place is lost, the flow is not. */
     @Test
-    fun `observe - Does not fail the flow nor try again when the room it made was taken`() = runTest {
+    fun `observe - Do not fail the flow nor try again when the room it made was taken`() = runTest {
         observation(0, 0)
         coEvery { sessionRepository.deleteLeastRecentPlace(sessionId) } returns 1
 
@@ -149,7 +149,7 @@ class UserSecurityContextManagerTest {
     }
 
     @Test
-    fun `observe - Does not fail the flow when the row cannot be written`() = runTest {
+    fun `observe - Do not fail the flow when the row cannot be written`() = runTest {
         coEvery {
             sessionRepository.observe(
                 any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()
@@ -160,14 +160,14 @@ class UserSecurityContextManagerTest {
     }
 
     @Test
-    fun `markProven - Does not fail the flow when the stamp cannot be written`() = runTest {
+    fun `markProven - Do not fail the flow when the stamp cannot be written`() = runTest {
         coEvery { sessionRepository.markProven(any(), any(), any()) } throws IllegalStateException("down")
 
         manager.markProven(sessionId, observedRequestOf())
     }
 
     @Test
-    fun `fold - Writes nothing where the session recorded nothing`() = runTest {
+    fun `fold - Write nothing where the session recorded nothing`() = runTest {
         coEvery { sessionRepository.findBySessionId(sessionId) } returns emptyList()
 
         manager.fold(completedSession)
@@ -181,7 +181,7 @@ class UserSecurityContextManagerTest {
 
     /** The places are consumed all the same: the session they described is over. */
     @Test
-    fun `fold - Writes nothing against the person where no place was proven`() = runTest {
+    fun `fold - Write nothing against the person where no place was proven`() = runTest {
         coEvery { sessionRepository.findBySessionId(sessionId) } returns listOf(row(provenDate = null))
 
         manager.fold(completedSession)
@@ -191,7 +191,7 @@ class UserSecurityContextManagerTest {
     }
 
     @Test
-    fun `fold - Opens a place the person has not been seen at`() = runTest {
+    fun `fold - Open a place the person has not been seen at`() = runTest {
         coEvery { sessionRepository.findBySessionId(sessionId) } returns listOf(row())
         coEvery { contextRepository.findByUserIdAndFingerprint(userId, FINGERPRINT) } returns null
         val written = slot<UserSecurityContextEntity>()
@@ -209,7 +209,7 @@ class UserSecurityContextManagerTest {
 
     /** A flow proving a credential twice folds the place the person last proved who they were. */
     @Test
-    fun `fold - Takes the place of the latest proof`() = runTest {
+    fun `fold - Take the place of the latest proof`() = runTest {
         coEvery { sessionRepository.findBySessionId(sessionId) } returns listOf(
             row(fingerprint = "e".repeat(64), provenDate = PROVEN_AT.plusMinutes(5), city = "Paris"),
             row(city = "Lyon"),
@@ -227,7 +227,7 @@ class UserSecurityContextManagerTest {
     }
 
     @Test
-    fun `fold - Bumps the count and the location of a place already known`() = runTest {
+    fun `fold - Bump the count and the location of a place already known`() = runTest {
         val existingId = UUID.randomUUID()
         coEvery { sessionRepository.findBySessionId(sessionId) } returns listOf(row(city = "Paris"))
         coEvery { contextRepository.findByUserIdAndFingerprint(userId, FINGERPRINT) } returns
@@ -255,7 +255,7 @@ class UserSecurityContextManagerTest {
 
     /** Consuming them is what makes a second fold do nothing rather than count one sighting twice. */
     @Test
-    fun `fold - Consumes every place the session held`() = runTest {
+    fun `fold - Consume every place the session held`() = runTest {
         coEvery { sessionRepository.findBySessionId(sessionId) } returns listOf(
             row(), row(fingerprint = "e".repeat(64), provenDate = null)
         )
@@ -267,7 +267,7 @@ class UserSecurityContextManagerTest {
     }
 
     @Test
-    fun `fold - Refuses to write against an account still being signed up`() = runTest {
+    fun `fold - Refuse to write against an account still being signed up`() = runTest {
         coEvery { sessionRepository.findBySessionId(sessionId) } returns listOf(row())
         coEvery { userManager.checkPromoted(userId) } throws IllegalStateException("provisional")
 
@@ -282,7 +282,7 @@ class UserSecurityContextManagerTest {
      * translating it into one of its own leaves it in.
      */
     @Test
-    fun `fold - Folds again as an update when it lost the race to insert`() = runTest {
+    fun `fold - Fold again as an update when it lost the race to insert`() = runTest {
         val existingId = UUID.randomUUID()
         coEvery { sessionRepository.findBySessionId(sessionId) } returns listOf(row())
         coEvery { contextRepository.findByUserIdAndFingerprint(userId, FINGERPRINT) } returnsMany
@@ -308,7 +308,7 @@ class UserSecurityContextManagerTest {
     }
 
     @Test
-    fun `fold - Does not fail the flow when the place cannot be written`() = runTest {
+    fun `fold - Do not fail the flow when the place cannot be written`() = runTest {
         coEvery { sessionRepository.findBySessionId(sessionId) } throws IllegalStateException("down")
 
         manager.fold(completedSession)

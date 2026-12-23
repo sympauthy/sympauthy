@@ -82,7 +82,7 @@ class QueueDeliveryTest {
     )
 
     @Test
-    fun `attempt - Deletes the item its destination took`() = runTest {
+    fun `attempt - Delete the item its destination took`() = runTest {
         clockReads()
         val item = item()
         deliverer.answer = DeliveryAttempt.Delivered
@@ -95,7 +95,7 @@ class QueueDeliveryTest {
     }
 
     @Test
-    fun `attempt - Retries an item after the delay its attempts so far call for`() = runTest {
+    fun `attempt - Retry an item after the delay its attempts so far call for`() = runTest {
         val item = item(attemptCount = 2)
         deliverer.answer = DeliveryAttempt.Retry
         clockReads()
@@ -107,7 +107,7 @@ class QueueDeliveryTest {
     }
 
     @Test
-    fun `attempt - Gives up an item refused for good, counting nothing the deliverer did not`() = runTest {
+    fun `attempt - Give up an item refused for good, counting nothing the deliverer did not`() = runTest {
         clockReads()
         val item = item()
         deliverer.answer = DeliveryAttempt.Refused
@@ -120,7 +120,7 @@ class QueueDeliveryTest {
     }
 
     @Test
-    fun `attempt - Gives up an item that cannot be delivered, and counts it given up`() = runTest {
+    fun `attempt - Give up an item that cannot be delivered, and count it given up`() = runTest {
         clockReads()
         val item = item()
         deliverer.answer = DeliveryAttempt.Failed(Outcome.Error("broken"))
@@ -132,7 +132,7 @@ class QueueDeliveryTest {
     }
 
     @Test
-    fun `attempt - Counts no give-up of a kind its deliverer does not deliver`() = runTest {
+    fun `attempt - Count no give-up of a kind its deliverer does not deliver`() = runTest {
         clockReads()
         val item = item(kind = "retired_kind")
         deliverer.answer = DeliveryAttempt.Failed(Outcome.Error("broken"))
@@ -144,7 +144,7 @@ class QueueDeliveryTest {
     }
 
     @Test
-    fun `attempt - Gives up, unattempted, an item that expired while it waited`() = runTest {
+    fun `attempt - Give up, unattempted, an item that expired while it waited`() = runTest {
         val item = item(expirationDate = now.minusSeconds(1))
         clockReads()
         coEvery { queueItemRepository.deleteHeld(item.id, holder) } returns 1
@@ -156,7 +156,7 @@ class QueueDeliveryTest {
     }
 
     @Test
-    fun `attempt - Gives up an item whose next attempt would fall after its expiry`() = runTest {
+    fun `attempt - Give up an item whose next attempt would fall after its expiry`() = runTest {
         val item = item(expirationDate = now.plusSeconds(5))
         deliverer.answer = DeliveryAttempt.Retry
         clockReads()
@@ -169,7 +169,7 @@ class QueueDeliveryTest {
     }
 
     @Test
-    fun `attempt - Retries every maximum delay an item that never expires`() = runTest {
+    fun `attempt - Retry every maximum delay an item that never expires`() = runTest {
         val item = item(attemptCount = 20, expirationDate = null)
         deliverer.answer = DeliveryAttempt.Retry
         clockReads()
@@ -181,7 +181,7 @@ class QueueDeliveryTest {
     }
 
     @Test
-    fun `attempt - Hands back, as it stood, an item whose attempt was deferred`() = runTest {
+    fun `attempt - Hand back, as it stood, an item whose attempt was deferred`() = runTest {
         clockReads()
         val item = item(attemptCount = 2)
         deliverer.answer = DeliveryAttempt.Deferred
@@ -194,14 +194,14 @@ class QueueDeliveryTest {
     }
 
     @Test
-    fun `retryDelay - Doubles from the first delay up to the maximum`() {
+    fun `retryDelay - Double from the first delay up to the maximum`() {
         val delays = (1..8).map { QueueDelivery.retryDelay(it, shippedQueue()).seconds }
 
         assertEquals(listOf(10L, 20L, 40L, 80L, 120L, 120L, 120L, 120L), delays)
     }
 
     @Test
-    fun `pollOnce - Claims its own destination's items, and publishes the backlog of every kind it delivers`() =
+    fun `pollOnce - Claim its own destination's items, and publish the backlog of every kind it delivers`() =
         runTest {
             coEvery { queueItemRepository.summarize() } returns listOf(
                 QueueItemSummaryEntity(DESTINATION, KIND, 3, now.minusSeconds(90)),
@@ -228,7 +228,7 @@ class QueueDeliveryTest {
         }
 
     @Test
-    fun `pollOnce - Hands each item it claims to its destination's deliverer`() = runTest {
+    fun `pollOnce - Hand each item it claims to its destination's deliverer`() = runTest {
         val entity = entity()
         coEvery { queueItemRepository.summarize() } returns emptyList()
         clockReads()
@@ -245,7 +245,7 @@ class QueueDeliveryTest {
     }
 
     @Test
-    fun `pollOnce - Hands back an item whose attempt failed on this server's side`() = runTest {
+    fun `pollOnce - Hand back an item whose attempt failed on this server's side`() = runTest {
         val entity = entity()
         coEvery { queueItemRepository.summarize() } returns emptyList()
         clockReads()
@@ -263,7 +263,7 @@ class QueueDeliveryTest {
     }
 
     @Test
-    fun `pollOnce - Gives up the expired items of a destination whose deliverer is disabled, handing it none`() =
+    fun `pollOnce - Give up the expired items of a destination whose deliverer is disabled, handing it none`() =
         runTest {
             val disabled = AnsweringDeliverer(attempting = false)
             val entity = entity(expirationDate = now.minusSeconds(1))
@@ -285,7 +285,7 @@ class QueueDeliveryTest {
         }
 
     @Test
-    fun `pollOnce - Claims the waiting items of a destination its deliverer owns and no longer offers`() = runTest {
+    fun `pollOnce - Claim the waiting items of a destination its deliverer owns and no longer offers`() = runTest {
         val gone = "$DESTINATION:gone"
         val owning = AnsweringDeliverer(ownedPrefix = "$DESTINATION:")
         val entity = entity(destination = gone)
@@ -315,7 +315,7 @@ class QueueDeliveryTest {
     }
 
     @Test
-    fun `nudge - Leaves the item to the poll while the batch size is taken`() = runTest {
+    fun `nudge - Leave the item to the poll while the batch size is taken`() = runTest {
         val blocking = BlockingDeliverer()
         val first = item()
         val second = item()
@@ -335,7 +335,7 @@ class QueueDeliveryTest {
     }
 
     @Test
-    fun `nudge - Leaves to the poll an item whose deliverer attempts none on a nudge`() = runTest {
+    fun `nudge - Leave to the poll an item whose deliverer attempts none on a nudge`() = runTest {
         val polledOnly = AnsweringDeliverer(attemptsOnNudge = false)
         val delivery = delivery(polledOnly)
 
@@ -345,14 +345,14 @@ class QueueDeliveryTest {
     }
 
     @Test
-    fun `nudges - Answers whether a deliverer owning the destination attempts on a nudge`() {
+    fun `nudges - Answer whether a deliverer owning the destination attempts on a nudge`() {
         assertTrue(delivery(deliverer).nudges(DESTINATION))
         assertFalse(delivery(AnsweringDeliverer(attemptsOnNudge = false)).nudges(DESTINATION))
         assertFalse(delivery(deliverer).nudges("nobody's"))
     }
 
     @Test
-    fun `pollUntilStopped - Does not poll while the server reports itself unready`() = runTest {
+    fun `pollUntilStopped - Do not poll while the server reports itself unready`() = runTest {
         coEvery { configReadiness.getConfigurationErrors() } returns listOf(Exception("Invalid provider"))
 
         delivery().pollUntilStopped()
@@ -361,7 +361,7 @@ class QueueDeliveryTest {
     }
 
     @Test
-    fun `onApplicationEvent - Hands back every item this instance holds when it stops`() {
+    fun `onApplicationEvent - Hand back every item this instance holds when it stops`() {
         coEvery { queueItemRepository.release(holder) } returns 2
 
         delivery().onApplicationEvent(shutdown())
@@ -370,14 +370,14 @@ class QueueDeliveryTest {
     }
 
     @Test
-    fun `onApplicationEvent - Touches nothing when no destination is delivered to`() {
+    fun `onApplicationEvent - Touch nothing when no destination is delivered to`() {
         delivery(*emptyArray()).onApplicationEvent(shutdown())
 
         coVerify(exactly = 0) { queueItemRepository.release(any()) }
     }
 
     @Test
-    fun `renewLeases - Pushes back the lease of each item being attempted, and of no other`() = runTest {
+    fun `renewLeases - Push back the lease of each item being attempted, and of no other`() = runTest {
         val blocking = BlockingDeliverer()
         val item = item()
         clockReads()
@@ -397,7 +397,7 @@ class QueueDeliveryTest {
     }
 
     @Test
-    fun `renewLeases - Renews nothing while nothing is attempted`() = runTest {
+    fun `renewLeases - Renew nothing while nothing is attempted`() = runTest {
         delivery().renewLeases()
 
         coVerify(exactly = 0) { queueItemRepository.renew(any(), any(), any(), any()) }

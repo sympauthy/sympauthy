@@ -55,7 +55,7 @@ class AuthorizeControllerTest {
     private val observed = observedRequestOf()
 
     @Test
-    fun `authorize - Throws UNSUPPORTED_RESPONSE_TYPE when response_type is null`() = runTest {
+    fun `authorize - Throw UNSUPPORTED_RESPONSE_TYPE when response_type is null`() = runTest {
         val exception = assertThrows<OAuth2Exception> {
             controller.authorize(
                 observedRequest = observed,
@@ -77,7 +77,7 @@ class AuthorizeControllerTest {
     }
 
     @Test
-    fun `authorize - Throws UNSUPPORTED_RESPONSE_TYPE when response_type is blank`() = runTest {
+    fun `authorize - Throw UNSUPPORTED_RESPONSE_TYPE when response_type is blank`() = runTest {
         val exception = assertThrows<OAuth2Exception> {
             controller.authorize(
                 observedRequest = observed,
@@ -99,7 +99,7 @@ class AuthorizeControllerTest {
     }
 
     @Test
-    fun `authorize - Throws UNSUPPORTED_RESPONSE_TYPE when response_type is token`() = runTest {
+    fun `authorize - Throw UNSUPPORTED_RESPONSE_TYPE when response_type is token`() = runTest {
         val exception = assertThrows<OAuth2Exception> {
             controller.authorize(
                 observedRequest = observed,
@@ -121,7 +121,7 @@ class AuthorizeControllerTest {
     }
 
     @Test
-    fun `authorize - Throws UNSUPPORTED_RESPONSE_TYPE when response_type is unknown value`() = runTest {
+    fun `authorize - Throw UNSUPPORTED_RESPONSE_TYPE when response_type is unknown value`() = runTest {
         val exception = assertThrows<OAuth2Exception> {
             controller.authorize(
                 observedRequest = observed,
@@ -143,7 +143,7 @@ class AuthorizeControllerTest {
     }
 
     @Test
-    fun `authorize - Throws UNSUPPORTED_RESPONSE_TYPE when response_type has wrong casing`() = runTest {
+    fun `authorize - Throw UNSUPPORTED_RESPONSE_TYPE when response_type has wrong casing`() = runTest {
         val exception = assertThrows<OAuth2Exception> {
             controller.authorize(
                 observedRequest = observed,
@@ -165,7 +165,7 @@ class AuthorizeControllerTest {
     }
 
     @Test
-    fun `authorize - Returns 303 redirect to sign-in URI on valid code request`() = runTest {
+    fun `authorize - Return 303 redirect to sign-in URI on valid code request`() = runTest {
         val session = mockk<InteractiveFlowSession>()
         val flow = mockk<InteractiveFlow>()
         val signInUri = URI("https://auth.example.com/sign-in?state=abc")
@@ -214,7 +214,7 @@ class AuthorizeControllerTest {
     }
 
     @Test
-    fun `authorize - Sends the browser back to the client when the database's breaker cut the request`() = runTest {
+    fun `authorize - Send the browser back to the client when the database's breaker cut the request`() = runTest {
         val refusal = RefusedCallException(Condition.Database, Duration.ofSeconds(10))
         val clientUri = URI("https://example.com/callback?error=temporarily_unavailable&state=my-state")
         coEvery { authorizationManager.startAuthorizationWith(any()) } throws IllegalStateException(refusal)
@@ -230,7 +230,7 @@ class AuthorizeControllerTest {
     }
 
     @Test
-    fun `authorize - Rethrows a cut that came once the session was written, to be answered 503`() = runTest {
+    fun `authorize - Rethrow a cut that came once the session was written, to be answered 503`() = runTest {
         val session = mockk<InteractiveFlowSession>()
         val failure = IllegalStateException(RefusedCallException(Condition.Database, Duration.ofSeconds(10)))
         coEvery { authorizationManager.startAuthorizationWith(any()) } returns
@@ -244,7 +244,7 @@ class AuthorizeControllerTest {
     }
 
     @Test
-    fun `authorize - Rethrows the cut to be answered 503 where it cannot be sent back to the client`() = runTest {
+    fun `authorize - Rethrow the cut to be answered 503 where it cannot be sent back to the client`() = runTest {
         val failure = IllegalStateException(RefusedCallException(Condition.Database, Duration.ofSeconds(10)))
         coEvery { authorizationManager.startAuthorizationWith(any()) } throws failure
         coEvery { authorizationManager.recordTemporarilyUnavailable(any()) } just Runs
@@ -256,7 +256,7 @@ class AuthorizeControllerTest {
     }
 
     @Test
-    fun `authorize - Sends a refused request forbidding any page to its redirect_uri`() = runTest {
+    fun `authorize - Send a refused request forbidding any page to its redirect_uri`() = runTest {
         val session = mockk<InteractiveFlowSession>()
         val clientUri = URI("https://example.com/callback?error=login_required&state=my-state")
         coEvery { authorizationManager.startAuthorizationWith(any()) } returns
@@ -272,7 +272,7 @@ class AuthorizeControllerTest {
     }
 
     @Test
-    fun `authorize - Sends a refused request forbidding any page to the error page where it cannot reach the client`() =
+    fun `authorize - Send a refused request forbidding any page to the error page where it cannot reach the client`() =
         runTest {
             val session = mockk<InteractiveFlowSession>()
             val flow = mockk<InteractiveFlow>()
@@ -289,7 +289,7 @@ class AuthorizeControllerTest {
         }
 
     @Test
-    fun `authorize - Sends a refused request allowing pages to the error page`() = runTest {
+    fun `authorize - Send a refused request allowing pages to the error page`() = runTest {
         val session = mockk<InteractiveFlowSession>()
         val flow = mockk<InteractiveFlow>()
         val errorUri = URI("https://auth.example.com/error?state=abc")
@@ -304,7 +304,7 @@ class AuthorizeControllerTest {
     }
 
     @Test
-    fun `authorize - Sends a request opening on the sign-up page there rather than to the sign-in page`() = runTest {
+    fun `authorize - Send a request opening on the sign-up page there rather than to the sign-in page`() = runTest {
         val session = mockk<InteractiveFlowSession>()
         val flow = mockk<InteractiveFlow>()
         val signUpUri = URI("https://auth.example.com/sign-up?state=abc")
@@ -335,7 +335,7 @@ class AuthorizeControllerTest {
     )
 
     @Test
-    fun `authorize - Passes all query parameters to startAuthorizationWith`() = runTest {
+    fun `authorize - Pass all query parameters to startAuthorizationWith`() = runTest {
         val session = mockk<InteractiveFlowSession>()
         val flow = mockk<InteractiveFlow>()
         val signInUri = URI("https://auth.example.com/sign-in?state=abc")
@@ -402,7 +402,7 @@ class AuthorizeControllerTest {
     }
 
     @Test
-    fun `authorize - Passes the request object parameters to startAuthorizationWith`() = runTest {
+    fun `authorize - Pass the request object parameters to startAuthorizationWith`() = runTest {
         val session = mockk<InteractiveFlowSession>()
         val flow = mockk<InteractiveFlow>()
         val signInUri = URI("https://auth.example.com/sign-in?state=abc")
@@ -470,7 +470,7 @@ class AuthorizeControllerTest {
     }
 
     @Test
-    fun `authorize - Passes null for absent optional parameters`() = runTest {
+    fun `authorize - Pass null for absent optional parameters`() = runTest {
         val session = mockk<InteractiveFlowSession>()
         val flow = mockk<InteractiveFlow>()
         val signInUri = URI("https://auth.example.com/sign-in?state=abc")

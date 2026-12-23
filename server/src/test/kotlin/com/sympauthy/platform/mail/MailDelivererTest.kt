@@ -73,7 +73,7 @@ class MailDelivererTest {
     )
 
     @Test
-    fun `attempt - Answers a mail the mail server took as delivered, and counts the send`() = runTest {
+    fun `attempt - Answer a mail the mail server took as delivered, and count the send`() = runTest {
         coEvery { mailSender.send(any()) } returns Unit
 
         assertEquals(DeliveryAttempt.Delivered, deliverer().attempt(item()))
@@ -83,7 +83,7 @@ class MailDelivererTest {
     }
 
     @Test
-    fun `attempt - Retries a mail the mail server could not be reached for, and degrades its condition`() = runTest {
+    fun `attempt - Retry a mail the mail server could not be reached for, and degrade its condition`() = runTest {
         sendingFails(EmailException(MessagingException("Couldn't connect", ConnectException("Refused"))))
 
         assertEquals(DeliveryAttempt.Retry, deliverer().attempt(item()))
@@ -94,7 +94,7 @@ class MailDelivererTest {
     }
 
     @Test
-    fun `attempt - Types a mail server refusing this server's credentials as authentication`() = runTest {
+    fun `attempt - Type a mail server refusing this server's credentials as authentication`() = runTest {
         sendingFails(EmailException(AuthenticationFailedException("535 Authentication failed")))
 
         assertEquals(DeliveryAttempt.Retry, deliverer().attempt(item()))
@@ -104,7 +104,7 @@ class MailDelivererTest {
     }
 
     @Test
-    fun `attempt - Retries greylisting without degrading the mail server's condition`() = runTest {
+    fun `attempt - Retry greylisting without degrading the mail server's condition`() = runTest {
         sendingFails(EmailException(refusedWith(recipientRefused(451, "451 4.7.1 Greylisted, try again later"))))
 
         assertEquals(DeliveryAttempt.Retry, deliverer().attempt(item()))
@@ -115,7 +115,7 @@ class MailDelivererTest {
     }
 
     @Test
-    fun `attempt - Answers a recipient refused for good as refused, counting it on the send`() = runTest {
+    fun `attempt - Answer a recipient refused for good as refused, counting it on the send`() = runTest {
         sendingFails(EmailException(refusedWith(recipientRefused(550, "550 5.1.1 User unknown"))))
 
         assertEquals(DeliveryAttempt.Refused, deliverer().attempt(item()))
@@ -124,7 +124,7 @@ class MailDelivererTest {
     }
 
     @Test
-    fun `attempt - Retries a mail the mail server closed the connection on, and degrades its condition`() = runTest {
+    fun `attempt - Retry a mail the mail server closed the connection on, and degrade its condition`() = runTest {
         sendingFails(EmailException(SMTPSendFailedException(".", -1, "[EOF]", null, null, null, null)))
 
         assertEquals(DeliveryAttempt.Retry, deliverer().attempt(item()))
@@ -134,7 +134,7 @@ class MailDelivererTest {
     }
 
     @Test
-    fun `attempt - Answers a full mailbox as refused whatever its reply code`() = runTest {
+    fun `attempt - Answer a full mailbox as refused whatever its reply code`() = runTest {
         sendingFails(EmailException(refusedWith(recipientRefused(452, "452 4.2.2 Mailbox full"))))
 
         assertEquals(DeliveryAttempt.Refused, deliverer().attempt(item()))
@@ -143,7 +143,7 @@ class MailDelivererTest {
     }
 
     @Test
-    fun `attempt - Answers a mail that failed in no listed way as failed, counting no send`() = runTest {
+    fun `attempt - Answer a mail that failed in no listed way as failed, counting no send`() = runTest {
         sendingFails(EmailException(FileNotFoundException("validation_code.ftlh")))
 
         assertEquals(
@@ -157,7 +157,7 @@ class MailDelivererTest {
     }
 
     @Test
-    fun `attempt - Answers an item of a kind this build sends no mail of as failed, without sending it`() = runTest {
+    fun `attempt - Answer an item of a kind this build sends no mail of as failed, without sending it`() = runTest {
         val attempt = deliverer().attempt(item(kind = "retired_mail"))
 
         assertTrue(attempt is DeliveryAttempt.Failed, "An item no mail can be drawn from was answered $attempt.")

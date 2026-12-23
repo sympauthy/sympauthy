@@ -46,7 +46,7 @@ class ActorGrantValidatorTest {
     }
 
     @Test
-    fun `validateActorGrant - Answers an actor grant the cleaner collected as expired`() = runTest {
+    fun `validateActorGrant - Answer an actor grant the cleaner collected as expired`() = runTest {
         val actorGrantId = UUID.randomUUID()
         coEvery { grantManager.findByIdOrNull(actorGrantId) } returns null
 
@@ -57,7 +57,7 @@ class ActorGrantValidatorTest {
     }
 
     @Test
-    fun `validateActorGrant - Throws when the actor grant is past its lifetime`() = runTest {
+    fun `validateActorGrant - Throw when the actor grant is past its lifetime`() = runTest {
         val actorGrantId = UUID.randomUUID()
         coEvery { grantManager.findByIdOrNull(actorGrantId) } returns mockk {
             every { revoked } returns false
@@ -72,7 +72,7 @@ class ActorGrantValidatorTest {
     }
 
     @Test
-    fun `validateActorGrant - Throws when the actor grant is revoked`() = runTest {
+    fun `validateActorGrant - Throw when the actor grant is revoked`() = runTest {
         val actorGrantId = UUID.randomUUID()
         coEvery { grantManager.findByIdOrNull(actorGrantId) } returns mockk {
             every { revoked } returns true
@@ -86,7 +86,7 @@ class ActorGrantValidatorTest {
     }
 
     @Test
-    fun `validateActorGrant - Throws when every token of the actor grant has expired`() = runTest {
+    fun `validateActorGrant - Throw when every token of the actor grant has expired`() = runTest {
         val actorGrantId = UUID.randomUUID()
         coEvery { grantManager.findByIdOrNull(actorGrantId) } returns mockk {
             every { revoked } returns false
@@ -101,7 +101,7 @@ class ActorGrantValidatorTest {
     }
 
     @Test
-    fun `validateActorGrant - Passes when the actor grant is live`() = runTest {
+    fun `validateActorGrant - Pass when the actor grant is live`() = runTest {
         val actorGrantId = UUID.randomUUID()
         coEvery { grantManager.findByIdOrNull(actorGrantId) } returns mockk {
             every { revoked } returns false

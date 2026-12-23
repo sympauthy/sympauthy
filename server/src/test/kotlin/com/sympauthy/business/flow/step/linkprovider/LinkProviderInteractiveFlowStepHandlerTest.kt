@@ -54,12 +54,12 @@ class LinkProviderInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `prepareUndo - Stops at a provider linked`() = runTest {
+    fun `prepareUndo - Stop at a provider linked`() = runTest {
         assertEquals(PreparedUndo.Stop, handler.prepareUndo(mockk()))
     }
 
     @Test
-    fun `nextPageOrNull - Drives to the target provider authorization when not yet linked`() = runTest {
+    fun `nextPageOrNull - Drive to the target provider authorization when not yet linked`() = runTest {
         val userId = UUID.randomUUID()
         val session = session(userId)
         coEvery { linkProviderManager.fetchLinkProviderOrNull(session) } returns
@@ -72,7 +72,7 @@ class LinkProviderInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `nextPageOrNull - Resolves once the target provider is linked to the session user`() = runTest {
+    fun `nextPageOrNull - Resolve once the target provider is linked to the session user`() = runTest {
         val userId = UUID.randomUUID()
         val session = session(userId)
         coEvery { linkProviderManager.fetchLinkProviderOrNull(session) } returns
@@ -84,7 +84,7 @@ class LinkProviderInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `nextPageOrNull - Asks for nothing while the session has no user`() = runTest {
+    fun `nextPageOrNull - Ask for nothing while the session has no user`() = runTest {
         val session = sessionWithoutUser()
         every { session.userId } returns null
         coEvery { linkProviderManager.fetchLinkProviderOrNull(session) } returns
@@ -95,7 +95,7 @@ class LinkProviderInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `debugInformation - Names the target, the identity bound to it and the provider in flight`() = runTest {
+    fun `debugInformation - Name the target, the identity bound to it and the provider in flight`() = runTest {
         val session = sessionWithoutUser()
         coEvery { linkProviderManager.fetchLinkProviderOrNull(session) } returns
             InteractiveFlowSessionStepLinkProvider(
@@ -117,7 +117,7 @@ class LinkProviderInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `debugInformation - Emits no provider in flight while none is`() = runTest {
+    fun `debugInformation - Emit no provider in flight while none is`() = runTest {
         val session = sessionWithoutUser()
         coEvery { linkProviderManager.fetchLinkProviderOrNull(session) } returns
             InteractiveFlowSessionStepLinkProvider(sessionId = session.id, providerId = "target-provider")
@@ -129,7 +129,7 @@ class LinkProviderInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `debugInformation - Answers for a session with no record that reached a terminal status`() = runTest {
+    fun `debugInformation - Answer for a session with no record that reached a terminal status`() = runTest {
         val failed = mockk<FailedInteractiveFlowSession>()
         coEvery { linkProviderManager.fetchLinkProviderOrNull(failed) } returns null
         coEvery { providerManager.fetchProviderOrNull(failed) } returns null

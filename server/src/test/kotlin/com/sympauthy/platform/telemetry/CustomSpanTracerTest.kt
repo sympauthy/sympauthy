@@ -77,7 +77,7 @@ class CustomSpanTracerTest {
     private fun span(name: String): SpanData = exported.single { it.name == name }
 
     @Test
-    fun `inSpan - Opens a span under the span of the request, and the next one under it`() {
+    fun `inSpan - Open a span under the span of the request, and the next one under it`() {
         val request = underRequest {
             customSpanTracer.advanceFlow {
                 customSpanTracer.resolveStep("sign_in") {}
@@ -92,7 +92,7 @@ class CustomSpanTracerTest {
     }
 
     @Test
-    fun `inSpan - Runs the block and opens no span outside any request`() = runTest {
+    fun `inSpan - Run the block and open no span outside any request`() = runTest {
         val result = customSpanTracer.hashPassword("verify") { "hashed" }
 
         assertEquals("hashed", result)
@@ -100,7 +100,7 @@ class CustomSpanTracerTest {
     }
 
     @Test
-    fun `inSpan - Opens no span under a request that is not recorded`() {
+    fun `inSpan - Open no span under a request that is not recorded`() {
         val unsampled = SdkTracerProvider.builder()
             .addSpanProcessor(SimpleSpanProcessor.create(exporter))
             .setSampler(Sampler.alwaysOff())
@@ -128,7 +128,7 @@ class CustomSpanTracerTest {
     }
 
     @Test
-    fun `inSpan - Ends as an error a stage that threw, and rethrows`() {
+    fun `inSpan - End as an error a stage that threw, and rethrow`() {
         underRequest {
             assertThrows<IllegalStateException> {
                 customSpanTracer.issueToken(CustomSpanTracer.ID_TOKEN) { error("No key.") }
@@ -139,7 +139,7 @@ class CustomSpanTracerTest {
     }
 
     @Test
-    fun `inSpan - Leaves a refusal the stage said it ended with to its outcome, rather than ending it as an error`() {
+    fun `inSpan - Leave a refusal the stage said it ended with to its outcome, rather than ending it as an error`() {
         underRequest {
             assertThrows<IllegalArgumentException> {
                 customSpanTracer.validateAccessToken("bearer") { span ->
@@ -155,7 +155,7 @@ class CustomSpanTracerTest {
     }
 
     @Test
-    fun `validateAccessToken - Carries the scheme, how the check ended, and the client once found`() {
+    fun `validateAccessToken - Carry the scheme, how the check ended, and the client once found`() {
         underRequest {
             customSpanTracer.validateAccessToken("dpop") { span ->
                 span.setOutcome(Outcome.Refused("invalid_token"))
@@ -171,7 +171,7 @@ class CustomSpanTracerTest {
     }
 
     @Test
-    fun `markFlowSession - Marks the request's own span, and links it to the span that started the session`() {
+    fun `markFlowSession - Mark the request's own span, and link it to the span that started the session`() {
         val sessionId = UUID.randomUUID()
         val startedBy = SpanReference("0af7651916cd43dd8448eb211c80319c", "b7ad6b7169203331")
 
@@ -189,7 +189,7 @@ class CustomSpanTracerTest {
     }
 
     @Test
-    fun `markFlowSession - Links no request to itself`() {
+    fun `markFlowSession - Link no request to itself`() {
         val sessionId = UUID.randomUUID()
 
         val request = underRequest {
@@ -202,7 +202,7 @@ class CustomSpanTracerTest {
     }
 
     @Test
-    fun `requestSpanReferenceOrNull - References the request's own span from inside a stage`() {
+    fun `requestSpanReferenceOrNull - Reference the request's own span from inside a stage`() {
         var reference: SpanReference? = null
 
         val request = underRequest {
@@ -215,7 +215,7 @@ class CustomSpanTracerTest {
     }
 
     @Test
-    fun `requestSpanReferenceOrNull - References nothing outside any request`() = runTest {
+    fun `requestSpanReferenceOrNull - Reference nothing outside any request`() = runTest {
         assertNull(customSpanTracer.requestSpanReferenceOrNull())
     }
 }

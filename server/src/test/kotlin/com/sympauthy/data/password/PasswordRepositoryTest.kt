@@ -19,7 +19,7 @@ class PasswordRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `save - Round-trips the salt and the hash`(database: Database) = withFixture(database) {
+    fun `save - Round-trip the salt and the hash`(database: Database) = withFixture(database) {
         val passwords = repository<PasswordRepository>()
         val userId = newUser()
         val id = newPassword(userId, salt = salt, hashedPassword = hashedPassword)
@@ -36,7 +36,7 @@ class PasswordRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `clearSessionId - Promotes the passwords of that session and no other`(database: Database) =
+    fun `clearSessionId - Promote the passwords of that session and no other`(database: Database) =
         withFixture(database) {
             val passwords = repository<PasswordRepository>()
             val session = newSession()

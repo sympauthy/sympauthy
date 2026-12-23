@@ -10,14 +10,14 @@ class ConfigTemplateResolverTest {
     private val resolver = ConfigTemplateResolver()
 
     @Test
-    fun `resolve - Replaces single template variable`() {
+    fun `resolve - Replace single template variable`() {
         val context = mapOf("urls.root" to "https://example.com")
         val result = resolver.resolve("\${urls.root}/callback", context, "test.key")
         assertEquals("https://example.com/callback", result)
     }
 
     @Test
-    fun `resolve - Replaces multiple template variables`() {
+    fun `resolve - Replace multiple template variables`() {
         val context = mapOf(
             "urls.root" to "https://example.com",
             "client.uris.app" to "https://app.example.com"
@@ -27,14 +27,14 @@ class ConfigTemplateResolverTest {
     }
 
     @Test
-    fun `resolve - Returns string unchanged when no templates present`() {
+    fun `resolve - Return string unchanged when no templates present`() {
         val context = mapOf("urls.root" to "https://example.com")
         val result = resolver.resolve("https://example.com/callback", context, "test.key")
         assertEquals("https://example.com/callback", result)
     }
 
     @Test
-    fun `resolve - Throws ConfigurationException for unknown template variable`() {
+    fun `resolve - Throw ConfigurationException for unknown template variable`() {
         val context = mapOf("urls.root" to "https://example.com")
         val exception = assertThrows<ConfigurationException> {
             resolver.resolve("\${unknown.var}/callback", context, "test.key")
@@ -44,13 +44,13 @@ class ConfigTemplateResolverTest {
     }
 
     @Test
-    fun `resolve - Works with empty context and no templates`() {
+    fun `resolve - Work with empty context and no templates`() {
         val result = resolver.resolve("https://example.com/callback", emptyMap(), "test.key")
         assertEquals("https://example.com/callback", result)
     }
 
     @Test
-    fun `resolve - Replaces same variable used multiple times`() {
+    fun `resolve - Replace same variable used multiple times`() {
         val context = mapOf("urls.root" to "https://example.com")
         val result = resolver.resolve("\${urls.root}/a \${urls.root}/b", context, "test.key")
         assertEquals("https://example.com/a https://example.com/b", result)

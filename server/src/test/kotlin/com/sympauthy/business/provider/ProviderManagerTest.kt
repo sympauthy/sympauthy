@@ -65,7 +65,7 @@ class ProviderManagerTest {
     }
 
     @Test
-    fun `init - Starts a provider that cannot be reached disabled and its condition degraded`() = runTest {
+    fun `init - Start a provider that cannot be reached disabled and its condition degraded`() = runTest {
         coEvery { discoveryClient.fetchDiscovery(issuer) } throws ConnectException("Refused")
 
         manager.init()
@@ -75,7 +75,7 @@ class ProviderManagerTest {
     }
 
     @Test
-    fun `init - Disables a provider answering with something unusable without degrading its condition`() =
+    fun `init - Disable a provider answering with something unusable without degrading its condition`() =
         runTest {
             coEvery { discoveryClient.fetchDiscovery(issuer) } throws HttpClientResponseException(
                 "Not Found",
@@ -89,7 +89,7 @@ class ProviderManagerTest {
         }
 
     @Test
-    fun `init - Disables a provider with an internal failure naming the issuer its discovery was fetched from`() =
+    fun `init - Disable a provider with an internal failure naming the issuer its discovery was fetched from`() =
         runTest {
             val refused = ConnectException("Refused")
             coEvery { discoveryClient.fetchDiscovery(issuer) } throws refused

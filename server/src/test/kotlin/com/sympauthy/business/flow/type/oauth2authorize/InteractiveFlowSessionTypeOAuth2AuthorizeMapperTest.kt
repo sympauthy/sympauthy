@@ -18,7 +18,7 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeMapperTest {
     private val mapper = InteractiveFlowSessionTypeOAuth2AuthorizeMapper()
 
     @Test
-    fun `toInteractiveFlowSessionTypeOAuth2Authorize - maps all fields`() {
+    fun `toInteractiveFlowSessionTypeOAuth2Authorize - map all fields`() {
         val sessionId = UUID.randomUUID()
         val invitationId = UUID.randomUUID()
         val consentedAt = LocalDateTime.now().minusMinutes(2)
@@ -65,7 +65,7 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSessionTypeOAuth2Authorize - maps when both PKCE fields are null`() {
+    fun `toInteractiveFlowSessionTypeOAuth2Authorize - map when both PKCE fields are null`() {
         val entity = entity(
             codeChallenge = null,
             codeChallengeMethod = null,
@@ -78,7 +78,7 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSessionTypeOAuth2Authorize - throws when code challenge has no method`() {
+    fun `toInteractiveFlowSessionTypeOAuth2Authorize - throw when code challenge has no method`() {
         val entity = entity(
             codeChallenge = "challenge",
             codeChallengeMethod = null,
@@ -92,7 +92,7 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSessionTypeOAuth2Authorize - throws when method has no code challenge`() {
+    fun `toInteractiveFlowSessionTypeOAuth2Authorize - throw when method has no code challenge`() {
         val entity = entity(
             codeChallenge = null,
             codeChallengeMethod = CodeChallengeMethod.S256.value,
@@ -106,7 +106,7 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSessionTypeOAuth2Authorize - throws when method is unknown`() {
+    fun `toInteractiveFlowSessionTypeOAuth2Authorize - throw when method is unknown`() {
         val entity = entity(
             codeChallenge = "challenge",
             codeChallengeMethod = "plain",
@@ -120,7 +120,7 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSessionTypeOAuth2Authorize - throws when clientId is null`() {
+    fun `toInteractiveFlowSessionTypeOAuth2Authorize - throw when clientId is null`() {
         val entity = entity(clientId = null)
 
         val exception = assertThrows<BusinessException> {
@@ -131,7 +131,7 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSessionTypeOAuth2Authorize - throws when redirectUri is null`() {
+    fun `toInteractiveFlowSessionTypeOAuth2Authorize - throw when redirectUri is null`() {
         val entity = entity(redirectUri = null)
 
         val exception = assertThrows<BusinessException> {
@@ -142,7 +142,7 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSessionTypeOAuth2Authorize - throws when consentedBy is unknown`() {
+    fun `toInteractiveFlowSessionTypeOAuth2Authorize - throw when consentedBy is unknown`() {
         val entity = entity(consentedBy = "UNKNOWN")
 
         val exception = assertThrows<BusinessException> {
@@ -153,7 +153,7 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSessionTypeOAuth2Authorize - throws when grantedBy is unknown`() {
+    fun `toInteractiveFlowSessionTypeOAuth2Authorize - throw when grantedBy is unknown`() {
         val entity = entity(grantedBy = "UNKNOWN")
 
         val exception = assertThrows<BusinessException> {
@@ -164,14 +164,14 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSessionTypeOAuth2Authorize - maps the error recorded for a refused request`() {
+    fun `toInteractiveFlowSessionTypeOAuth2Authorize - map the error recorded for a refused request`() {
         val result = mapper.toInteractiveFlowSessionTypeOAuth2Authorize(entity(requestError = "invalid_scope"))
 
         assertEquals(OAuth2ErrorCode.INVALID_SCOPE, result.requestError)
     }
 
     @Test
-    fun `toInteractiveFlowSessionTypeOAuth2Authorize - throws when the recorded request error is unknown`() {
+    fun `toInteractiveFlowSessionTypeOAuth2Authorize - throw when the recorded request error is unknown`() {
         val entity = entity(requestError = "not_an_error")
 
         val exception = assertThrows<BusinessException> {

@@ -30,7 +30,7 @@ class InvitationRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `save - Round-trips the byte arrays and the claim map`(database: Database) = withFixture(database) {
+    fun `save - Round-trip the byte arrays and the claim map`(database: Database) = withFixture(database) {
         val invitations = repository<InvitationRepository>()
         val id = saveInvitation(claims = mapOf("email" to "ada@example.org"))
 
@@ -47,7 +47,7 @@ class InvitationRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `save - Round-trips an invitation carrying no claim`(database: Database) = withFixture(database) {
+    fun `save - Round-trip an invitation carrying no claim`(database: Database) = withFixture(database) {
         val invitations = repository<InvitationRepository>()
         val id = saveInvitation(claims = null)
 
@@ -63,7 +63,7 @@ class InvitationRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `save - Round-trips the locked claims`(database: Database) = withFixture(database) {
+    fun `save - Round-trip the locked claims`(database: Database) = withFixture(database) {
         val invitations = repository<InvitationRepository>()
         val id = saveInvitation(
             claims = mapOf("email" to "ada@example.org", "given_name" to "Ada"),
@@ -77,7 +77,7 @@ class InvitationRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `save - Round-trips an invitation locking no claim`(database: Database) = withFixture(database) {
+    fun `save - Round-trip an invitation locking no claim`(database: Database) = withFixture(database) {
         val invitations = repository<InvitationRepository>()
         val id = saveInvitation(claims = mapOf("email" to "ada@example.org"))
 
@@ -88,7 +88,7 @@ class InvitationRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findByTokenLookupHash - Finds the invitation by its hash`(database: Database) = withFixture(database) {
+    fun `findByTokenLookupHash - Find the invitation by its hash`(database: Database) = withFixture(database) {
         val invitations = repository<InvitationRepository>()
         val id = saveInvitation()
         saveInvitation(tokenLookupHash = otherLookupHash)
@@ -100,7 +100,7 @@ class InvitationRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `consumeIfPending - Consumes the invitation`(database: Database) = withFixture(database) {
+    fun `consumeIfPending - Consume the invitation`(database: Database) = withFixture(database) {
         val invitations = repository<InvitationRepository>()
         val userId = newUser()
         val id = saveInvitation()
@@ -116,7 +116,7 @@ class InvitationRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `consumeIfPending - Leaves an invitation someone else already took`(database: Database) =
+    fun `consumeIfPending - Leave an invitation someone else already took`(database: Database) =
         withFixture(database) {
             val invitations = repository<InvitationRepository>()
             val first = newUser()
@@ -132,7 +132,7 @@ class InvitationRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `revokeIfPending - Revokes the invitation, recording who revoked it`(database: Database) =
+    fun `revokeIfPending - Revoke the invitation, recording who revoked it`(database: Database) =
         withFixture(database) {
             val invitations = repository<InvitationRepository>()
             val id = saveInvitation()
@@ -149,7 +149,7 @@ class InvitationRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `revokeIfPending - Leaves an invitation a sign-up already consumed`(database: Database) =
+    fun `revokeIfPending - Leave an invitation a sign-up already consumed`(database: Database) =
         withFixture(database) {
             val invitations = repository<InvitationRepository>()
             val userId = newUser()
@@ -166,7 +166,7 @@ class InvitationRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `revokeIfPending - Leaves an invitation past its expiry`(database: Database) = withFixture(database) {
+    fun `revokeIfPending - Leave an invitation past its expiry`(database: Database) = withFixture(database) {
         val invitations = repository<InvitationRepository>()
         val id = saveInvitation()
 

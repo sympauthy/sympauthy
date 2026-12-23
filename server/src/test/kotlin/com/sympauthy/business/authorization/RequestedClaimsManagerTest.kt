@@ -106,33 +106,33 @@ class RequestedClaimsManagerTest {
     }
 
     @Test
-    fun `parseRequestedClaims - Refuses a value that is not JSON`() {
+    fun `parseRequestedClaims - Refuse a value that is not JSON`() {
         assertInvalid { manager.parseRequestedClaims("not-json") }
     }
 
     @Test
-    fun `parseRequestedClaims - Refuses JSON that is not an object`() {
+    fun `parseRequestedClaims - Refuse JSON that is not an object`() {
         assertInvalid { manager.parseRequestedClaims("""["loyalty_tier"]""") }
     }
 
     @Test
-    fun `parseRequestedClaims - Refuses a member that is neither null nor an object`() {
+    fun `parseRequestedClaims - Refuse a member that is neither null nor an object`() {
         assertInvalid { manager.parseRequestedClaims("""{"id_token":"loyalty_tier"}""") }
     }
 
     @Test
-    fun `parseRequestedClaims - Refuses a deeply nested value rather than failing its own way`() {
+    fun `parseRequestedClaims - Refuse a deeply nested value rather than failing its own way`() {
         val nested = "[".repeat(10_000) + "]".repeat(10_000)
         assertInvalid { manager.parseRequestedClaims(nested) }
     }
 
     @Test
-    fun `parseRequestedClaims - Refuses a truncated value`() {
+    fun `parseRequestedClaims - Refuse a truncated value`() {
         assertInvalid { manager.parseRequestedClaims("""{"id_token":{"loyalty_tier":""") }
     }
 
     @Test
-    fun `parseRequestedClaims - Refuses a value that is JSON of a scalar type`() {
+    fun `parseRequestedClaims - Refuse a value that is JSON of a scalar type`() {
         assertInvalid { manager.parseRequestedClaims("42") }
         assertInvalid { manager.parseRequestedClaims("true") }
         assertInvalid { manager.parseRequestedClaims("null") }

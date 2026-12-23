@@ -44,7 +44,7 @@ class InteractiveFlowSessionTest {
     )
 
     @Test
-    fun `copy - Preserves the stored flowType`() {
+    fun `copy - Preserve the stored flowType`() {
         val session = ongoing(
             steps = listOf(InteractiveFlowStep.CONFIRM, InteractiveFlowStep.MFA_ENROLLMENT),
             flowType = InteractiveFlowType.MFA_ENROLLMENT,
@@ -56,7 +56,7 @@ class InteractiveFlowSessionTest {
     }
 
     @Test
-    fun `copy - Preserves the current version when not overridden`() {
+    fun `copy - Preserve the current version when not overridden`() {
         val session = ongoing(listOf(InteractiveFlowStep.SIGN_IN), version = 4)
 
         val copy = session.copy(userId = UUID.randomUUID())
@@ -65,7 +65,7 @@ class InteractiveFlowSessionTest {
     }
 
     @Test
-    fun `copy - Overrides the version when provided`() {
+    fun `copy - Override the version when provided`() {
         val session = ongoing(listOf(InteractiveFlowStep.SIGN_IN), version = 4)
 
         val copy = session.copy(version = 5)
@@ -74,7 +74,7 @@ class InteractiveFlowSessionTest {
     }
 
     @Test
-    fun `establishingStepOrNull - Answers the sign-in a session carries, wherever it stands in the steps`() {
+    fun `establishingStepOrNull - Answer the sign-in a session carries, wherever it stands in the steps`() {
         val session = ongoing(
             listOf(
                 InteractiveFlowStep.PASSWORD_RESET,
@@ -89,21 +89,21 @@ class InteractiveFlowSessionTest {
     }
 
     @Test
-    fun `establishingStepOrNull - Answers the sign-up a session carries`() {
+    fun `establishingStepOrNull - Answer the sign-up a session carries`() {
         val session = ongoing(listOf(InteractiveFlowStep.SIGN_UP, InteractiveFlowStep.CLAIMS))
 
         assertEquals(InteractiveFlowStep.SIGN_UP, session.establishingStepOrNull)
     }
 
     @Test
-    fun `establishingStepOrNull - Answers for a session that is no longer ongoing`() {
+    fun `establishingStepOrNull - Answer for a session that is no longer ongoing`() {
         val session = failed(listOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.CLAIMS))
 
         assertEquals(InteractiveFlowStep.SIGN_IN, session.establishingStepOrNull)
     }
 
     @Test
-    fun `establishingStepOrNull - Answers null for a session carrying neither the sign-in nor the sign-up`() {
+    fun `establishingStepOrNull - Answer null for a session carrying neither the sign-in nor the sign-up`() {
         val session = ongoing(
             listOf(
                 InteractiveFlowStep.CONFIRM,

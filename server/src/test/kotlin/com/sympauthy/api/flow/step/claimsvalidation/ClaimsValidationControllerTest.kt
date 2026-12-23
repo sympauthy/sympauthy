@@ -74,7 +74,7 @@ class ClaimsValidationControllerTest {
     private val user = mockk<User>()
 
     @Test
-    fun `getValidationCodeToCollectForMedia - Refuses the Kotlin name of a media before reading the session`() =
+    fun `getValidationCodeToCollectForMedia - Refuse the Kotlin name of a media before reading the session`() =
         runTest {
             val exception = assertThrows<LocalizedHttpException> {
                 controller.getValidationCodeToCollectForMedia(
@@ -94,7 +94,7 @@ class ClaimsValidationControllerTest {
         }
 
     @Test
-    fun `getValidationCodeToCollectForMedia - Publishes the configured code length beside the code`() = runTest {
+    fun `getValidationCodeToCollectForMedia - Publish the configured code length beside the code`() = runTest {
         val validationCode = mockk<ValidationCode>()
         val resource = ClaimsValidationFlowResource(media = "email")
         coEvery {
@@ -132,7 +132,7 @@ class ClaimsValidationControllerTest {
     }
 
     @Test
-    fun `validate - Validates the code through the media named`() = runTest {
+    fun `validate - Validate the code through the media named`() = runTest {
         stubUpdate()
         coEvery {
             claimValidationManager.validateClaimsByCode(session, user, ValidationCodeMedia.EMAIL, "123456")
@@ -148,7 +148,7 @@ class ClaimsValidationControllerTest {
     }
 
     @Test
-    fun `validate - Refuses a media naming none before reading the session`() = runTest {
+    fun `validate - Refuse a media naming none before reading the session`() = runTest {
         val exception = assertThrows<LocalizedHttpException> {
             controller.validate(
                 StateAuthentication("encoded-state"),
@@ -165,7 +165,7 @@ class ClaimsValidationControllerTest {
     }
 
     @Test
-    fun `resendValidationCodes - Refuses a media naming none before reading the session`() = runTest {
+    fun `resendValidationCodes - Refuse a media naming none before reading the session`() = runTest {
         val exception = assertThrows<LocalizedHttpException> {
             controller.resendValidationCodes(
                 StateAuthentication("encoded-state"),
@@ -184,7 +184,7 @@ class ClaimsValidationControllerTest {
     }
 
     @Test
-    fun `resendValidationCodes - Answers off its step that nothing was resent through the media`() = runTest {
+    fun `resendValidationCodes - Answer off its step that nothing was resent through the media`() = runTest {
         val resource = ResendClaimsValidationCodeResultResource(media = "email", resent = false)
         every { resourceMapper.toResendResultResource(ValidationCodeMedia.EMAIL, false, null) } returns resource
         coEvery {

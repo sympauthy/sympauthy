@@ -337,7 +337,7 @@ class PasswordManagerTest {
     }
 
     @Test
-    fun `isPasswordStored - Reads the passwords under the account lock`() = runTest {
+    fun `isPasswordStored - Read the passwords under the account lock`() = runTest {
         val kept = stored(UUID.randomUUID(), hash = 1)
         coEvery { passwordRepository.findByUserId(user.id) } returns listOf(kept)
 
@@ -350,7 +350,7 @@ class PasswordManagerTest {
     }
 
     @Test
-    fun `hasPassword - Counts an expired password only where asked to`() = runTest {
+    fun `hasPassword - Count an expired password only where asked to`() = runTest {
         coEvery { passwordRepository.findByUserId(user.id) } returns
             listOf(stored(UUID.randomUUID(), hash = 1, expirationDate = now().minusDays(1)))
 

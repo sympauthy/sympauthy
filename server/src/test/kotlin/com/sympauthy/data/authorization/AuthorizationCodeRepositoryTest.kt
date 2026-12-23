@@ -25,7 +25,7 @@ class AuthorizationCodeRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findBySessionId - Answers the code of the grant the session opened`(database: Database) =
+    fun `findBySessionId - Answer the code of the grant the session opened`(database: Database) =
         withFixture(database) {
             val codes = repository<AuthorizationCodeRepository>()
             val sessionId = UUID.randomUUID()
@@ -38,7 +38,7 @@ class AuthorizationCodeRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findBySessionId - Answers null for a session whose grant holds no code`(database: Database) =
+    fun `findBySessionId - Answer null for a session whose grant holds no code`(database: Database) =
         withFixture(database) {
             val codes = repository<AuthorizationCodeRepository>()
             val sessionId = UUID.randomUUID()
@@ -49,7 +49,7 @@ class AuthorizationCodeRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updateExchangeDate - Writes the date once, and on the code of that grant alone`(database: Database) =
+    fun `updateExchangeDate - Write the date once, and on the code of that grant alone`(database: Database) =
         withFixture(database) {
             val codes = repository<AuthorizationCodeRepository>()
             val grantId = newGrant(newUser())
@@ -66,7 +66,7 @@ class AuthorizationCodeRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updateExchangeDate - Waits for the exchange holding the code, and reads the date it committed`(
+    fun `updateExchangeDate - Wait for the exchange holding the code, and read the date it committed`(
         database: Database
     ) = withFixture(database) {
         val codes = repository<AuthorizationCodeRepository>()

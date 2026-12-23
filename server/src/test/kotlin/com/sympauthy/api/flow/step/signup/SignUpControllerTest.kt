@@ -134,7 +134,7 @@ class SignUpControllerTest {
     }
 
     @Test
-    fun `getSignUpConfiguration - Publishes the password rules beside the identifier claims`() = runTest {
+    fun `getSignUpConfiguration - Publish the password rules beside the identifier claims`() = runTest {
         givenTheSignUpStep(passwordEnabled = true)
         val oauth2 = mockk<InteractiveFlowSessionTypeOAuth2Authorize>()
         every { claimManager.listIdentifierClaims() } returns emptyList()
@@ -161,7 +161,7 @@ class SignUpControllerTest {
     }
 
     @Test
-    fun `getSignUpConfiguration - Publishes no password configuration while signing up with one is disabled`() =
+    fun `getSignUpConfiguration - Publish no password configuration while signing up with one is disabled`() =
         runTest {
             givenTheSignUpStep(passwordEnabled = false)
 
@@ -173,7 +173,7 @@ class SignUpControllerTest {
         }
 
     @Test
-    fun `getSignUpConfiguration - Offers the enabled providers while signing up with a password is disabled`() =
+    fun `getSignUpConfiguration - Offer the enabled providers while signing up with a password is disabled`() =
         runTest {
             val provider = mockk<EnabledProvider>()
             val resource = ProviderResource(id = "example", name = "Example", authorizeUrl = "https://example.com")
@@ -188,7 +188,7 @@ class SignUpControllerTest {
         }
 
     @Test
-    fun `getSignUpConfiguration - Offers no provider where none is enabled`() = runTest {
+    fun `getSignUpConfiguration - Offer no provider where none is enabled`() = runTest {
         givenTheSignUpStep(passwordEnabled = false)
 
         val result = controller.getSignUpConfiguration(
@@ -200,7 +200,7 @@ class SignUpControllerTest {
     }
 
     @Test
-    fun `getSignUpConfiguration - Links to the password reset where the flow offers one`() = runTest {
+    fun `getSignUpConfiguration - Link to the password reset where the flow offers one`() = runTest {
         val resetUri = URI.create("https://flow.example.com/reset?state=encoded-state")
         givenTheSignUpStep(passwordEnabled = false, resetOffered = true)
         coEvery { pageUriMapper.getResetPasswordRedirectUriOrNull(session, flow) } returns resetUri
@@ -213,7 +213,7 @@ class SignUpControllerTest {
     }
 
     @Test
-    fun `getSignUpConfiguration - Links to no password reset where the flow offers none`() = runTest {
+    fun `getSignUpConfiguration - Link to no password reset where the flow offers none`() = runTest {
         givenTheSignUpStep(passwordEnabled = false)
 
         val result = controller.getSignUpConfiguration(
@@ -225,7 +225,7 @@ class SignUpControllerTest {
     }
 
     @Test
-    fun `getSignUpConfiguration - Links back to the sign-in where the session establishes its account by signing in`() =
+    fun `getSignUpConfiguration - Link back to the sign-in where the session establishes its account by signing in`() =
         runTest {
             givenTheSignUpStep(passwordEnabled = false, establishingStep = InteractiveFlowStep.SIGN_IN)
 
@@ -237,7 +237,7 @@ class SignUpControllerTest {
         }
 
     @Test
-    fun `getSignUpConfiguration - Links to no sign-in where the session establishes its account by signing up`() =
+    fun `getSignUpConfiguration - Link to no sign-in where the session establishes its account by signing up`() =
         runTest {
             givenTheSignUpStep(passwordEnabled = false, establishingStep = InteractiveFlowStep.SIGN_UP)
 
@@ -250,7 +250,7 @@ class SignUpControllerTest {
         }
 
     @Test
-    fun `signUp - Holds the identifier claims to the values the invitation locks`() = runTest {
+    fun `signUp - Hold the identifier claims to the values the invitation locks`() = runTest {
         val observedRequest = observedRequestOf()
         val input = SignUpInputResource(password = "s3cret").apply {
             claims = mapOf("email" to "other@example.com")

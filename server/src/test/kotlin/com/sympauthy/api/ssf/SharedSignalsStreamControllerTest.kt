@@ -65,7 +65,7 @@ class SharedSignalsStreamControllerTest {
     }
 
     @Test
-    fun `getStreamConfiguration - Answers 404 while no client has a stream`() = runTest {
+    fun `getStreamConfiguration - Answer 404 while no client has a stream`() = runTest {
         transmitting(false)
 
         val exception = assertThrows<LocalizedHttpException> {
@@ -76,7 +76,7 @@ class SharedSignalsStreamControllerTest {
     }
 
     @Test
-    fun `getStreamConfiguration - Lists the client's stream, without its header`() = runTest {
+    fun `getStreamConfiguration - List the client's stream, without its header`() = runTest {
         transmitting()
         streams(client)
 
@@ -92,7 +92,7 @@ class SharedSignalsStreamControllerTest {
     }
 
     @Test
-    fun `getStreamConfiguration - Lists nothing for a client with no stream, and hides another client's`() =
+    fun `getStreamConfiguration - List nothing for a client with no stream, and hide another client's`() =
         runTest {
             transmitting()
             streams(other)
@@ -105,7 +105,7 @@ class SharedSignalsStreamControllerTest {
         }
 
     @Test
-    fun `getStreamStatus - Answers enabled, 400 without a stream_id, 404 for another client's`() = runTest {
+    fun `getStreamStatus - Answer enabled, 400 without a stream_id, 404 for another client's`() = runTest {
         transmitting()
         streams(client)
 
@@ -123,7 +123,7 @@ class SharedSignalsStreamControllerTest {
     }
 
     @Test
-    fun `createStream - Refuses every change to a stream with 403`() = runTest {
+    fun `createStream - Refuse every change to a stream with 403`() = runTest {
         transmitting()
 
         listOf<suspend () -> Unit>(
@@ -140,7 +140,7 @@ class SharedSignalsStreamControllerTest {
     }
 
     @Test
-    fun `requestVerification - Queues the event, or answers 429 with the seconds left`() = runTest {
+    fun `requestVerification - Queue the event, or answer 429 with the seconds left`() = runTest {
         transmitting()
         streams(client)
         coEvery { streamManager.requestVerification(stream, "state") } returns VerificationRequestResult.Accepted

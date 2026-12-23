@@ -99,19 +99,19 @@ class BrandStylesheetRendererTest {
     }
 
     @Test
-    fun `render - Writes an alias as the variable it names`() {
+    fun `render - Write an alias as the variable it names`() {
         val css = render()
 
         assertTrue("--focus-ring: var(--primary);" in css.block(lightBlock))
     }
 
     @Test
-    fun `render - Escapes a dot in a token's name`() {
+    fun `render - Escape a dot in a token's name`() {
         assertTrue("--space-1\\.5: 6px;" in render())
     }
 
     @Test
-    fun `render - Writes the fonts and the type styles`() {
+    fun `render - Write the fonts and the type styles`() {
         val css = render()
 
         assertTrue("--font-sans: 'Plus Jakarta Sans Variable', \"Sans\", sans-serif;" in css)
@@ -124,7 +124,7 @@ class BrandStylesheetRendererTest {
     }
 
     @Test
-    fun `render - Writes a configured colour over its default and leaves every other token`() {
+    fun `render - Write a configured colour over its default and leave every other token`() {
         val configured = render(ThemeConfig(DarkMode.AUTO, mapOf("primary" to "#0f766e"), emptyMap()))
         val default = render()
 
@@ -132,14 +132,14 @@ class BrandStylesheetRendererTest {
     }
 
     @Test
-    fun `render - Writes the accent as the stylesheet's gold`() {
+    fun `render - Write the accent as the stylesheet's gold`() {
         val css = render(ThemeConfig(DarkMode.AUTO, mapOf("accent" to "#abcdef"), emptyMap()))
 
         assertTrue("--gold: #abcdef;" in css.block(lightBlock))
     }
 
     @Test
-    fun `render - Writes a configured nav-strong over its default, in the light block alone`() {
+    fun `render - Write a configured nav-strong over its default, in the light block alone`() {
         val css = render(ThemeConfig(DarkMode.AUTO, mapOf("nav-strong" to "#abcdef"), emptyMap()))
 
         assertTrue("--nav-strong: #abcdef;" in css.block(lightBlock))
@@ -149,7 +149,7 @@ class BrandStylesheetRendererTest {
     }
 
     @Test
-    fun `render - Writes a dark colour under the device's preference and under a page pinning dark`() {
+    fun `render - Write a dark colour under the device's preference and under a page pinning dark`() {
         val css = render(ThemeConfig(DarkMode.AUTO, emptyMap(), mapOf("primary" to "#84c2ba")))
 
         assertTrue("--primary: #84c2ba;" in css.block(systemDarkBlock))
@@ -159,7 +159,7 @@ class BrandStylesheetRendererTest {
     }
 
     @Test
-    fun `render - Keeps the sidebar's roles and the single-valued tokens out of the dark blocks`() {
+    fun `render - Keep the sidebar's roles and the single-valued tokens out of the dark blocks`() {
         val css = render()
 
         listOf(systemDarkBlock, pinnedDarkBlock).forEach { block ->
@@ -169,7 +169,7 @@ class BrandStylesheetRendererTest {
     }
 
     @Test
-    fun `render - Leaves the dark roles out under dark-mode off`() {
+    fun `render - Leave the dark roles out under dark-mode off`() {
         val css = render(ThemeConfig(DarkMode.OFF, emptyMap(), emptyMap()))
 
         assertFalse("prefers-color-scheme" in css)
