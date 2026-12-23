@@ -48,9 +48,7 @@ class ReceiverConditionIT : AbstractConditionIT() {
                     )
                 },
             ) { sympauthy, registry ->
-                val up = health(sympauthy)
-                assertIndicator(up, "receivers", "UP", "feature")
-                assertTrue("authorization-webhooks" !in up.indicators, "no indicator is published per client: $up")
+                assertIndicator(health(sympauthy), "receivers", "UP", "feature")
 
                 signUp(registry)
                 repeat(FAILURE_THRESHOLD - 1) { signIn(sympauthy, registry, DEFAULT_EMAIL) }

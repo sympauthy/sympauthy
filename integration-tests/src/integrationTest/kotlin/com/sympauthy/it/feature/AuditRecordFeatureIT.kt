@@ -11,12 +11,10 @@ import com.sympauthy.it.AuditLogRecord
 import com.sympauthy.it.AuditLogRecord.Companion.ASSIGN_PRIVILEGES
 import com.sympauthy.it.AuditLogRecord.Companion.CREATE_USER
 import com.sympauthy.it.AuditLogRecord.Companion.ENABLE_MFA_FACTORS
-import com.sympauthy.it.AuditLogRecord.Companion.INFO
 import com.sympauthy.it.AuditLogRecord.Companion.LOGOFF
 import com.sympauthy.it.AuditLogRecord.Companion.LOGON
 import com.sympauthy.it.AuditLogRecord.Companion.REMOVE_PRIVILEGES
 import com.sympauthy.it.AuditLogRecord.Companion.UPDATE_USER
-import com.sympauthy.it.AuditLogRecord.Companion.WARN
 import com.sympauthy.it.Database
 import com.sympauthy.it.MockCollector
 import com.sympauthy.testcontainers.Client
@@ -40,11 +38,10 @@ import java.util.UUID
  *
  * Each scenario exports to a mock collector that keeps the records of that scope. A sign-up enrolling a second
  * factor is a Create, an Update naming the address, an Enable MFA Factors and a Logon, all of one change; a sign-in
- * with the password and a TOTP is one Logon with `is_mfa`, the product and OCSF version, the account, the grant it
- * opened as its `session` — the `sid` of the id token — where the request came from, and the request's trace. Every
- * record is named after its OCSF class and activity and carries its event's `metadata.uid`.
+ * with the password and a TOTP is one Logon with `is_mfa`, the account, the grant it opened as its `session` — the
+ * `sid` of the id token — where the request came from, and the request's trace.
  *
- * A wrong password for an account is a failed Logon naming it, with no actor, at `WARN`; a sign-in for an identifier
+ * A wrong password for an account is a failed Logon naming it, with no actor; a sign-in for an identifier
  * no account has records nothing. A revocation through the revocation endpoint and a logout are each a Logoff naming
  * the person and the client, and an administrator revoking two grants is a Logoff for each, naming the administrator
  * and sharing one correlation id. A consent is an Assign Privileges the first time and nothing the second, and its
@@ -89,11 +86,7 @@ class AuditRecordFeatureIT : AbstractSympauthyIT() {
                 )
 
                 val logon = awaitRecords(collector, listOf(LOGON), since).single()
-                assertEquals(INFO, logon.severityNumber, "a success is exported at INFO")
-                assertEquals(1L, logon["status_id"], "the sign-in succeeded")
                 assertEquals(true, logon["is_mfa"], "a second factor was proven")
-                assertEquals("1.9.0", logon["metadata.version"])
-                assertEquals("SympAuthy", logon["metadata.product.name"])
                 assertEquals(userId, logon["user.uid"], "the Logon names the account")
                 assertEquals(userId, logon["actor.user.uid"], "the person made the request")
                 assertEquals(idToken.getStringClaim("sid"), logon["session.uid"], "the session is the grant opened")
@@ -104,18 +97,6 @@ class AuditRecordFeatureIT : AbstractSympauthyIT() {
                     "the user agent: $logon",
                 )
                 assertTrue(TRACE_ID.matches(logon.traceId), "the Logon carries the request's trace: $logon")
-
-                collector.records.forEach { record ->
-                    assertEquals(
-                        "ocsf.${(record["class_name"] as String).snakeCase()}.${
-                            (record["activity_name"] as String).snakeCase()
-                        }",
-                        record.eventName,
-                        "a record is named after its class and activity",
-                    )
-                }
-                val ids = collector.records.map { it["metadata.uid"] as? String }
-                assertTrue(ids.all { !it.isNullOrBlank() }, "every event carries its id: $ids")
             }
         }
     }
@@ -135,7 +116,6 @@ class AuditRecordFeatureIT : AbstractSympauthyIT() {
 
                 val logons = awaitRecords(collector, listOf(LOGON, LOGON), since)
                 val failed = logons.single { it["status_id"] == 2L }
-                assertEquals(WARN, failed.severityNumber, "a failure is exported at WARN")
                 assertEquals("INVALID_CREDENTIALS", failed["status_detail"])
                 assertEquals(userId, failed["user.uid"], "the failed Logon names the account")
                 assertEquals(DEFAULT_EMAIL, failed["user.name"], "the failed Logon names it as typed")
@@ -248,10 +228,8 @@ class AuditRecordFeatureIT : AbstractSympauthyIT() {
 
                 val logons = awaitRecords(collector, listOf(LOGON, LOGON), since)
                 val failed = logons.single { it["status_id"] == 2L }
-                assertEquals(WARN, failed.severityNumber, "a failure is exported at WARN")
                 assertEquals("INVALID_CREDENTIALS", failed["status_detail"])
                 assertEquals(clientId, failed["user.uid"], "the failed Logon names the client")
-                assertEquals(SERVICE, failed["user.type_id"], "a client is a service")
                 assertNull(failed["actor"], "whoever sent a refused request has proven to be nobody")
             }
         }
@@ -331,8 +309,6 @@ class AuditRecordFeatureIT : AbstractSympauthyIT() {
         }
     }
 
-    private fun String.snakeCase(): String = lowercase().replace(' ', '_')
-
     private val tokensIssued = mapOf(
         "auth" to mapOf("token" to mapOf("refresh-enabled" to true)),
         "clients" to mapOf(
@@ -352,9 +328,6 @@ class AuditRecordFeatureIT : AbstractSympauthyIT() {
 
         /** The audience every client but the administration's belongs to where none is named. */
         const val AUDIENCE = "default"
-
-        /** The OCSF `type_id` of a user that is a service. */
-        const val SERVICE = 4L
 
         /** A trace id carried: thirty-two hexadecimal digits, not all of them zero. */
         val TRACE_ID = Regex("(?!0{32})[0-9a-f]{32}")

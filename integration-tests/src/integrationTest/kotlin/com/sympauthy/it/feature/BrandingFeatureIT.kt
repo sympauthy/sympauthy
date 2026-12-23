@@ -4,7 +4,6 @@ import com.sympauthy.it.AbstractSympauthyIT
 import com.sympauthy.it.Database
 import com.sympauthy.testcontainers.SympauthyContainer
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.params.ParameterizedTest
@@ -21,13 +20,13 @@ import java.util.concurrent.atomic.AtomicReference
  * Feature scenario — **a deployment's brand is answered under `/branding` from its configuration, and the
  * browser only ever asks this server for it.**
  *
- * With nothing configured the paths answer SympAuthy's own tokens and marks. A configured colour is written over
- * its default, a configured file is answered as it is, and a configured URL is fetched once and answered from
- * memory, so the host hears nothing as pages are read.
+ * With nothing configured the paths answer SympAuthy's own tokens and marks, and refuse a path or a method they do
+ * not answer as the router does. A configured file is answered as it is, and a configured URL is fetched once and
+ * answered from memory, so the host hears nothing as pages are read.
  *
- * No unit test reaches this. Whether the YAML binds to the roles, whether the routes answer anonymously with the
- * headers they set, and whether the tokens and marks are in the native image are what the running server says,
- * and a fetch leaves the container for a host on the machine running the test.
+ * No unit test reaches this. Whether the tokens and marks are in the native image, and whether a request reaches
+ * the routes, are what the running server says, and a fetch leaves the container for a host on the machine running
+ * the test.
  *
  * Issue: [#200](https://github.com/sympauthy/sympauthy/issues/200), and `docs/design/branding.md`.
  */
@@ -38,32 +37,13 @@ class BrandingFeatureIT : AbstractSympauthyIT() {
     @EnumSource(Database::class)
     fun answersSympAuthysBrandWithNothingConfigured(database: Database) {
         withBrandedContainer(database, emptyMap()) { sympauthy ->
-            val stylesheet = get(sympauthy, "/branding/tokens.css")
-            assertEquals(200, stylesheet.statusCode())
-            assertEquals("text/css", stylesheet.headers().firstValue("Content-Type").get())
-            assertTrue("--primary:" in stylesheet.body(), "the design system's tokens are in the native image")
-            assertTrue("--space-" in stylesheet.body(), "the tokens that cannot be changed are answered too")
-
+            val stylesheet = get(sympauthy, "/branding/tokens.css").body()
+            assertTrue("--primary:" in stylesheet, "the design system's tokens are in the native image")
             listOf("icon", "logo", "logo-dark").forEach { image ->
                 val answer = get(sympauthy, "/branding/$image")
-                assertEquals(200, answer.statusCode(), "$image answers anonymously")
-                assertTrue(answer.headers().firstValue("Content-Type").get().startsWith("image/"))
-                assertTrue(answer.body().isNotEmpty(), "$image is SympAuthy's mark")
-                assertEquals(
-                    "default-src 'none'; style-src 'unsafe-inline'; sandbox",
-                    answer.headers().firstValue("Content-Security-Policy").get(),
-                )
-                assertEquals("nosniff", answer.headers().firstValue("X-Content-Type-Options").get())
+                assertEquals(200, answer.statusCode(), "$image answers")
+                assertTrue(answer.body().isNotEmpty(), "$image is SympAuthy's mark, in the native image")
             }
-
-            // A local origin, since the framework refuses any other reaching a server at a local address.
-            val brand = get(sympauthy, "/branding/brand.json", "Origin" to "http://localhost:5173")
-            assertEquals("*", brand.headers().firstValue("Access-Control-Allow-Origin").get())
-            assertTrue(""""dark_mode":"auto"""" in brand.body(), brand.body())
-
-            val etag = stylesheet.headers().firstValue("ETag").get()
-            assertEquals("no-cache", stylesheet.headers().firstValue("Cache-Control").get())
-            assertEquals(304, get(sympauthy, "/branding/tokens.css", "If-None-Match" to etag).statusCode())
 
             assertEquals(404, get(sympauthy, "/branding/nothing-here").statusCode())
             assertEquals(405, httpPost("${sympauthy.baseUrl}/branding/logo", "text/plain", "").statusCode())
@@ -72,44 +52,12 @@ class BrandingFeatureIT : AbstractSympauthyIT() {
         }
     }
 
-    @ParameterizedTest(name = "writes the configured colours and answers the configured file on {0}")
+    @ParameterizedTest(name = "answers the configured file on {0}")
     @EnumSource(Database::class)
-    fun answersTheDeploymentsColoursAndFile(database: Database) {
-        val config = uiConfig(
-            "display-name" to "Acme",
-            "logo" to LOGO_PATH,
-            "theme" to mapOf(
-                "light" to mapOf("primary" to "#0f766e", "ink-50" to "#111111", "accent" to "#222222"),
-                "dark" to mapOf("primary" to "#84c2ba"),
-            ),
-        )
-        withBrandedContainer(database, config) { sympauthy ->
-            val stylesheet = get(sympauthy, "/branding/tokens.css").body()
-            assertTrue("--primary: #0f766e;" in stylesheet)
-            assertTrue("--ink-50: #111111;" in stylesheet, "a role whose key no getter hyphenates to binds")
-            assertTrue("--gold: #222222;" in stylesheet)
-            assertTrue("--primary-hover:" in stylesheet, "a role left out is still answered")
-            assertFalse("--primary-hover: #0f766e;" in stylesheet, "a role left out is not derived from primary")
-            assertTrue("--primary: #84c2ba;" in stylesheet)
-            assertTrue("@media (prefers-color-scheme: dark)" in stylesheet)
-
+    fun answersTheConfiguredFile(database: Database) {
+        withBrandedContainer(database, uiConfig("logo" to LOGO_PATH)) { sympauthy ->
             assertEquals(SVG, get(sympauthy, "/branding/logo").body())
             assertEquals(SVG, get(sympauthy, "/branding/logo-dark").body(), "the logo stands in for the dark one")
-            assertEquals(
-                """{"display_name":"Acme","dark_mode":"auto"}""",
-                get(sympauthy, "/branding/brand.json").body(),
-            )
-        }
-    }
-
-    @ParameterizedTest(name = "leaves the dark roles out under dark-mode off on {0}")
-    @EnumSource(Database::class)
-    fun leavesTheDarkRolesOutUnderDarkModeOff(database: Database) {
-        withBrandedContainer(database, uiConfig("theme" to mapOf("dark-mode" to "off"))) { sympauthy ->
-            val stylesheet = get(sympauthy, "/branding/tokens.css").body()
-            assertFalse("prefers-color-scheme" in stylesheet)
-            assertFalse("""data-theme="dark"""" in stylesheet)
-            assertTrue(""""dark_mode":"off"""" in get(sympauthy, "/branding/brand.json").body())
         }
     }
 

@@ -562,6 +562,55 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
+    fun `startAuthorizationWith - Keep the client and the ui_locales on a session it fails for its scope`() =
+        runTest {
+            val client = mockk<Client> {
+                every { authorizationFlow } returns null
+                every { supportsGrantType(any()) } returns true
+            }
+            setupDefaultFlow()
+            setupValidClient(client, scopeRefusal = businessExceptionOf(detailsId = "scope.unsupported"))
+            val uiLocalesSlot = slot<List<String>>()
+            coEvery {
+                manager.startOAuth2Session(
+                    client = client,
+                    clientState = any(),
+                    clientNonce = any(),
+                    flow = any(),
+                    scopes = any(),
+                    redirectUri = any(),
+                    codeChallenge = any(),
+                    codeChallengeMethod = any(),
+                    invitationId = any(),
+                    uiLocales = capture(uiLocalesSlot),
+                    error = isNull(inverse = true),
+                    requestError = OAuth2ErrorCode.INVALID_SCOPE
+                )
+            } returns mockk()
+
+            manager.startAuthorizationWith(
+                UncheckedAuthorizationRequest(
+                    clientId = "client",
+                    redirectUri = "https://example.com/callback",
+                    scopes = "openid unknown-scope",
+                    state = null,
+                    nonce = null,
+                    codeChallenge = null,
+                    codeChallengeMethod = null,
+                    invitationToken = null,
+                    maxAge = null,
+                    claims = null,
+                    uiLocales = "fr",
+                    prompt = null,
+                    requestObject = null,
+                    requestObjectUri = null
+                )
+            )
+
+            assertEquals(listOf("fr"), uiLocalesSlot.captured)
+        }
+
+    @Test
     fun `startAuthorizationWith - Uses default flow when client has no authorizationFlow`() = runTest {
         val client = mockk<Client> {
             every { authorizationFlow } returns null

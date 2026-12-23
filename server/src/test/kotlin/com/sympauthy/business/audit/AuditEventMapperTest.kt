@@ -115,6 +115,21 @@ class AuditEventMapperTest {
     }
 
     @Test
+    fun `toWrittenAuditEvent - Write a client as a user of the type Service`() {
+        val document = json(
+            event(
+                AuditActivity.LOGON,
+                failure = AuditFailure.INVALID_CREDENTIALS,
+                user = AuditUser(uid = "backend", name = null, type = AuditUserType.SERVICE, hasMfa = null),
+                actor = null
+            )
+        )
+
+        assertEquals(4, document.get("user")?.get("type_id")?.value)
+        assertEquals("Service", document.get("user")?.get("type")?.value)
+    }
+
+    @Test
     fun `toOcsfEvent - Write a success as informational, with no detail`() {
         val ocsf = mapper.toOcsfEvent(event(AuditActivity.LOGON))
 

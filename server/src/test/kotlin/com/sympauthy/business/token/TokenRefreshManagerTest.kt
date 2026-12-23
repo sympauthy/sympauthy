@@ -378,6 +378,24 @@ class TokenRefreshManagerTest {
     }
 
     @Test
+    fun `refresh - Move no last refresh where the refresh is refused`() = runTest {
+        val userId = UUID.randomUUID()
+        val client = mockClient("test-client")
+        val decodedToken = DecodedJwt(id = UUID.randomUUID().toString(), subject = "sub", keyId = null)
+        val refreshToken = mockRefreshableToken("test-client", userId)
+
+        coEvery { jwtManager.decodeAndVerify(REFRESH_KEY, "token") } returns decodedToken
+        coEvery { tokenManager.getAuthenticationToken(decodedToken) } returns refreshToken
+        coEvery { userManager.findByIdOrNull(userId) } returns mockk()
+        coEvery { consentManager.findActiveConsentByAudienceOrNull(userId, "test-audience") } returns null
+
+        assertThrows<OAuth2Exception> {
+            manager.refresh(client, TokenRequest.RefreshToken("token"))
+        }
+        coVerify(exactly = 0) { userManager.markRefreshed(any(), any()) }
+    }
+
+    @Test
     fun `refresh - Skips consent check for client_credentials grants`() = runTest {
         val client = mockClient("test-client")
         val audience = client.audience

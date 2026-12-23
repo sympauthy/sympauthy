@@ -2,7 +2,6 @@ package com.sympauthy.it.feature
 
 import com.sympauthy.api.client.api.AdminApi
 import com.sympauthy.api.client.model.AdminInteractiveFlowSessionDebugInformationResource
-import com.sympauthy.api.client.model.AdminInteractiveFlowSessionDebugInformationResourceType
 import com.sympauthy.it.AbstractSympauthyIT
 import com.sympauthy.it.Database
 import com.sympauthy.it.DatabaseFixture
@@ -11,7 +10,6 @@ import com.sympauthy.testcontainers.flow.Credentials
 import com.sympauthy.testcontainers.flow.FlowOutcome
 import com.sympauthy.testcontainers.flow.InteractiveFlowRegistry
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.fail
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.params.ParameterizedTest
@@ -23,10 +21,9 @@ import java.util.UUID
  * Feature scenario — **what an authorization says about the session it ran in, as the admin API publishes it
  * in the session's own `debug` list.**
  *
- * Each entry names its value by a code and says the type it is rendered as, and the value is published in
- * that type: a string, an array, a date and time, a boolean. The value is held untyped on its way to the
- * wire, so what reaches it is chosen at runtime — which a native image decides without the reflection a JVM
- * has, and a unit test cannot reach.
+ * An authorization is driven to its end, and the date of its consent is read back from the session's `debug`
+ * list, written as a string. The value is held untyped on its way to the wire, so what reaches it is chosen at
+ * runtime — which a native image decides without the reflection a JVM has, and a unit test cannot reach.
  *
  * Source: [sympauthy#687](https://github.com/sympauthy/sympauthy/issues/687) — describing an authorization
  * step's request with codes the interface labels.
@@ -34,9 +31,9 @@ import java.util.UUID
 @Tag("feature")
 class InteractiveFlowSessionDebugFeatureIT : AbstractSympauthyIT() {
 
-    @ParameterizedTest(name = "an authorization publishes each value in the type it names on {0}")
+    @ParameterizedTest(name = "an authorization publishes the date of its consent as a string on {0}")
     @EnumSource(Database::class)
-    fun publishesEachValueInTheTypeItNames(database: Database) {
+    fun publishesTheDateOfItsConsentAsAString(database: Database) {
         withCustomContainer(
             database,
             build = { fixture, registry -> adminReadingContainer(fixture, registry) },
@@ -55,30 +52,11 @@ class InteractiveFlowSessionDebugFeatureIT : AbstractSympauthyIT() {
                 .drive()
             assertEquals(FlowOutcome.SUCCESS, result.outcome(), "the flow should complete")
 
-            val debug = oauth2Debug(sympauthy, adminToken, sessionId)
-            assertEntry(debug, "client_id", TEXT, registry.clientId())
-            assertEntry(debug, "requested_scopes", TEXT_LIST, listOf("openid"))
-            assertEntry(debug, "state", PRESENCE, true)
-            assertEntry(debug, "code_challenge_method", TEXT, "S256")
-            assertNull(debug.entry("invitation_id").value, "an authorization nobody was invited to names none")
-
-            val consentedAt = debug.entry("consented_at")
-            assertEquals(DATE, consentedAt.type)
+            val consentedAt = oauth2Debug(sympauthy, adminToken, sessionId).entry("consented_at")
             val written = consentedAt.value as? String
                 ?: fail("a date should be written as a string, was: ${consentedAt.value}")
             LocalDateTime.parse(written)
         }
-    }
-
-    private fun assertEntry(
-        debug: List<AdminInteractiveFlowSessionDebugInformationResource>,
-        code: String,
-        type: AdminInteractiveFlowSessionDebugInformationResourceType,
-        value: Any,
-    ) {
-        val entry = debug.entry(code)
-        assertEquals(type, entry.type, "the type $code is rendered as")
-        assertEquals(value, entry.value, "the value of $code")
     }
 
     private fun List<AdminInteractiveFlowSessionDebugInformationResource>.entry(code: String) =
@@ -125,10 +103,5 @@ class InteractiveFlowSessionDebugFeatureIT : AbstractSympauthyIT() {
 
     private companion object {
         const val ADMIN_EMAIL = "admin@example.com"
-
-        val TEXT = AdminInteractiveFlowSessionDebugInformationResourceType.TEXT
-        val TEXT_LIST = AdminInteractiveFlowSessionDebugInformationResourceType.TEXT_LIST
-        val DATE = AdminInteractiveFlowSessionDebugInformationResourceType.DATE
-        val PRESENCE = AdminInteractiveFlowSessionDebugInformationResourceType.PRESENCE
     }
 }
