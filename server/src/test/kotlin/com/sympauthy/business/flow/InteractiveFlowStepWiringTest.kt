@@ -7,6 +7,7 @@ import io.mockk.junit5.MockKExtension
 import io.mockk.mockk
 import jakarta.inject.Inject
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import java.util.*
@@ -66,7 +67,10 @@ class InteractiveFlowStepWiringTest {
 
     @Test
     fun `Every step the credential dispatch picks resolves to the component applying credentials under it`() {
-        val unresolvedSteps = stepsPickedByDispatch().filter { step ->
+        val stepsPicked = stepsPickedByDispatch()
+        assertTrue(stepsPicked.isNotEmpty(), "The dispatch picked no step at all, so nothing here was checked.")
+
+        val unresolvedSteps = stepsPicked.filter { step ->
             try {
                 step !in registry.getCredentialApplierForStep(step).steps
             } catch (_: BusinessException) {

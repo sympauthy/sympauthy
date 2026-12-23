@@ -9,6 +9,7 @@ import com.sympauthy.data.withFixture
 import io.micronaut.transaction.annotation.Transactional
 import io.mockk.CapturingSlot
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.impl.annotations.MockK
 import io.mockk.junit5.MockKExtension
@@ -92,6 +93,7 @@ class QueueManagerTest {
             assertEquals(listOf(now, now), saved.captured.map { it.creationDate })
             assertNull(nudged.expirationDate)
             assertEquals(now.plusMinutes(10), unnudged.expirationDate)
+            coVerify(exactly = 1) { queueItemRepository.now() }
             verify(exactly = 1) { queueDelivery.nudge(any()) }
             verify { queueDelivery.nudge(match { it.id == nudged.id }) }
         }

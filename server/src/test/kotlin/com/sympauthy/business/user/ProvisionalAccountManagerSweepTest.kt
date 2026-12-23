@@ -1,12 +1,14 @@
 package com.sympauthy.business.user
 
 import com.sympauthy.data.Database
+import com.sympauthy.data.RepositoryFixture
 import com.sympauthy.data.bean
 import com.sympauthy.data.claim.CollectedClaimRepository
 import com.sympauthy.data.flow.InteractiveFlowSessionRepository
 import com.sympauthy.data.mfa.PasskeyRepository
 import com.sympauthy.data.mfa.TotpEnrollmentRepository
 import com.sympauthy.data.password.PasswordRepository
+import com.sympauthy.data.provider.ProviderUserInfoEntityId
 import com.sympauthy.data.provider.ProviderUserInfoRepository
 import com.sympauthy.data.user.UserRepository
 import com.sympauthy.data.withFixture
@@ -35,23 +37,16 @@ class ProvisionalAccountManagerSweepTest {
     fun `deleteAbandoned - Delete every row an abandoned account owns before the account`(database: Database) =
         withFixture(database) {
             val manager = database.bean<ProvisionalAccountManager>()
-            val sessionId = newSession().id!!
-            val userId = newUser(sessionId = sessionId)
-            val passwordId = newPassword(userId, sessionId = sessionId)
-            val claimId = newClaim(userId, "email", "abandoned@sweep.test", sessionId = sessionId)
-            val linkId = newProviderLink("provider-sweep", userId, "subject-sweep", sessionId = sessionId)
-            val enrollmentId = newTotpEnrollment(userId, sessionId = sessionId)
-            val passkeyId = newPasskey(userId, sessionId = sessionId)
-            repository<InteractiveFlowSessionRepository>().deleteById(sessionId)
+            val account = newAbandonedAccount("abandoned")
 
             manager.deleteAbandoned()
 
-            assertNull(repository<UserRepository>().findById(userId))
-            assertNull(repository<PasswordRepository>().findById(passwordId))
-            assertNull(repository<CollectedClaimRepository>().findById(claimId))
-            assertNull(repository<ProviderUserInfoRepository>().findById(linkId))
-            assertNull(repository<TotpEnrollmentRepository>().findById(enrollmentId))
-            assertNull(repository<PasskeyRepository>().findById(passkeyId))
+            assertNull(repository<UserRepository>().findById(account.userId))
+            assertNull(repository<PasswordRepository>().findById(account.passwordId))
+            assertNull(repository<CollectedClaimRepository>().findById(account.claimId))
+            assertNull(repository<ProviderUserInfoRepository>().findById(account.linkId))
+            assertNull(repository<TotpEnrollmentRepository>().findById(account.enrollmentId))
+            assertNull(repository<PasskeyRepository>().findById(account.passkeyId))
         }
 
     @ParameterizedTest
@@ -59,16 +54,9 @@ class ProvisionalAccountManagerSweepTest {
     fun `deleteAbandoned - Delete no row of an account promoted since the select`(database: Database) =
         withFixture(database) {
             val manager = database.bean<ProvisionalAccountManager>()
-            val sessionId = newSession().id!!
-            val userId = newUser(sessionId = sessionId)
-            val passwordId = newPassword(userId, sessionId = sessionId)
-            val claimId = newClaim(userId, "email", "promoted@sweep.test", sessionId = sessionId)
-            val linkId = newProviderLink("provider-sweep-promoted", userId, "subject-sweep", sessionId = sessionId)
-            val enrollmentId = newTotpEnrollment(userId, sessionId = sessionId)
-            val passkeyId = newPasskey(userId, sessionId = sessionId)
-            repository<InteractiveFlowSessionRepository>().deleteById(sessionId)
+            val account = newAbandonedAccount("promoted")
 
-            holding(*promotionOf(userId)) {
+            holding(*promotionOf(account.userId)) {
                 coroutineScope {
                     val sweep = async(Dispatchers.IO) { manager.deleteAbandoned() }
                     holdOpen()
@@ -80,13 +68,36 @@ class ProvisionalAccountManagerSweepTest {
                 }
             }
 
-            assertEquals(userId, repository<UserRepository>().findById(userId)?.id)
-            assertEquals(passwordId, repository<PasswordRepository>().findById(passwordId)?.id)
-            assertEquals(claimId, repository<CollectedClaimRepository>().findById(claimId)?.id)
-            assertEquals(linkId, repository<ProviderUserInfoRepository>().findById(linkId)?.id)
-            assertEquals(enrollmentId, repository<TotpEnrollmentRepository>().findById(enrollmentId)?.id)
-            assertEquals(passkeyId, repository<PasskeyRepository>().findById(passkeyId)?.id)
+            assertEquals(account.userId, repository<UserRepository>().findById(account.userId)?.id)
+            assertEquals(account.passwordId, repository<PasswordRepository>().findById(account.passwordId)?.id)
+            assertEquals(account.claimId, repository<CollectedClaimRepository>().findById(account.claimId)?.id)
+            assertEquals(account.linkId, repository<ProviderUserInfoRepository>().findById(account.linkId)?.id)
+            assertEquals(
+                account.enrollmentId,
+                repository<TotpEnrollmentRepository>().findById(account.enrollmentId)?.id
+            )
+            assertEquals(account.passkeyId, repository<PasskeyRepository>().findById(account.passkeyId)?.id)
         }
+
+    /**
+     * Saves a provisional account owning a row in every table the sweep deletes from, then deletes the session
+     * signing it up, so the sweep reads the account as abandoned. [tag] keeps its claim and its link apart from
+     * another case's.
+     */
+    private suspend fun RepositoryFixture.newAbandonedAccount(tag: String): AbandonedAccount {
+        val sessionId = newSession().id!!
+        val userId = newUser(sessionId = sessionId)
+        val account = AbandonedAccount(
+            userId = userId,
+            passwordId = newPassword(userId, sessionId = sessionId),
+            claimId = newClaim(userId, "email", "$tag@sweep.test", sessionId = sessionId),
+            linkId = newProviderLink("provider-sweep-$tag", userId, "subject-sweep", sessionId = sessionId),
+            enrollmentId = newTotpEnrollment(userId, sessionId = sessionId),
+            passkeyId = newPasskey(userId, sessionId = sessionId)
+        )
+        repository<InteractiveFlowSessionRepository>().deleteById(sessionId)
+        return account
+    }
 
     /** What a promotion commits of the account [userId]: every row it owns made permanent, the account last. */
     private fun promotionOf(userId: UUID) = arrayOf(
@@ -96,5 +107,14 @@ class ProvisionalAccountManagerSweepTest {
         "UPDATE totp_enrollments SET session_id = NULL WHERE user_id = '$userId'",
         "UPDATE passkeys SET session_id = NULL WHERE user_id = '$userId'",
         "UPDATE users SET session_id = NULL WHERE id = '$userId'"
+    )
+
+    private class AbandonedAccount(
+        val userId: UUID,
+        val passwordId: UUID,
+        val claimId: UUID,
+        val linkId: ProviderUserInfoEntityId,
+        val enrollmentId: UUID,
+        val passkeyId: UUID
     )
 }

@@ -391,13 +391,13 @@ class HeldTransaction(private val connection: Connection) {
     suspend fun holdOpen() = withContext(Dispatchers.IO) { delay(HOLD_MILLIS) }
 
     suspend fun commit() {
-        open = false
         connection.commitTransaction().awaitFirstOrNull()
+        open = false
     }
 
     suspend fun rollback() {
-        open = false
         connection.rollbackTransaction().awaitFirstOrNull()
+        open = false
     }
 
     internal suspend fun end() {
