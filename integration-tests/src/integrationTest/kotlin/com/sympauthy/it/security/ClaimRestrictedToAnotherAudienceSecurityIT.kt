@@ -3,6 +3,8 @@ package com.sympauthy.it.security
 import com.sympauthy.api.client.api.OpenidApi
 import com.sympauthy.it.AbstractSympauthyIT
 import com.sympauthy.it.Database
+import com.sympauthy.it.credentials
+import com.sympauthy.it.requireIdToken
 import com.sympauthy.testcontainers.Client
 import com.sympauthy.testcontainers.SympauthyContainer
 import com.sympauthy.testcontainers.flow.Credentials
@@ -37,25 +39,16 @@ class ClaimRestrictedToAnotherAudienceSecurityIT : AbstractSympauthyIT() {
     @ParameterizedTest(name = "a claim collected for another audience reaches no client on {0}")
     @EnumSource(Database::class)
     fun claimCollectedForAnotherAudienceReachesNoClient(database: Database) {
-        database.createFixture().use { fixture ->
-            InteractiveFlowRegistry.forClient(Client.publicClient(BILLING_CLIENT_ID))
-                .withFlowId(BILLING_FLOW_ID)
-                .withScopes(*SCOPES)
-                .use { billing ->
-                    InteractiveFlowRegistry.forClient(Client.publicClient(OWN_CLIENT_ID))
-                        .withFlowId(OWN_FLOW_ID)
-                        .withScopes(*SCOPES)
-                        .use { storefront ->
-                            container(
-                                fixture, twoAudienceConfig(billing, storefront), billing, storefront,
-                            ).use { sympauthy ->
-                                withStartedContainer(sympauthy) {
-                                    publishesOnlyItsOwnAudiencesClaims(it, billing, storefront)
-                                }
-                            }
-                        }
-                }
-        }
+        withCustomContainer(
+            database,
+            listOf(
+                registry(Client.publicClient(BILLING_CLIENT_ID), PROFILE_SCOPES, BILLING_FLOW_ID),
+                registry(Client.publicClient(OWN_CLIENT_ID), PROFILE_SCOPES, OWN_FLOW_ID),
+            ),
+            build = { fixture, (billing, storefront) ->
+                container(fixture, twoAudienceConfig(billing, storefront), billing, storefront)
+            },
+        ) { sympauthy, (billing, storefront) -> publishesOnlyItsOwnAudiencesClaims(sympauthy, billing, storefront) }
     }
 
     private fun publishesOnlyItsOwnAudiencesClaims(
@@ -113,23 +106,16 @@ class ClaimRestrictedToAnotherAudienceSecurityIT : AbstractSympauthyIT() {
     private fun twoAudienceConfig(
         billing: InteractiveFlowRegistry,
         storefront: InteractiveFlowRegistry,
-    ): Map<String, Any> = passwordAuthConfig() and mapOf(
+    ): Map<String, Any> = config(billing, PROFILE_SCOPES) and config(storefront, PROFILE_SCOPES) and mapOf(
         "claims" to mapOf(
             "name" to mapOf("enabled" to true, "required" to true),
             "nickname" to mapOf("enabled" to true, "required" to true, "audience" to "billing"),
         ),
-    ) and mapOf(
         "audiences" to mapOf(
             "billing" to mapOf("token-audience" to "https://billing.example.com"),
         ),
-        "clients" to mapOf(
-            billing.clientId() to clientConfig(billing) + mapOf("audience" to "billing"),
-            storefront.clientId() to clientConfig(storefront),
-        ),
+        "clients" to mapOf(billing.clientId() to mapOf("audience" to "billing")),
     )
-
-    private fun clientConfig(registry: InteractiveFlowRegistry): Map<String, Any> =
-        publicClientConfig(registry, scopes = SCOPES.toList())
 
     private companion object {
 
@@ -141,8 +127,6 @@ class ClaimRestrictedToAnotherAudienceSecurityIT : AbstractSympauthyIT() {
         const val EMAIL = "claim-restricted@example.com"
         const val NAME = "Ada Lovelace"
         const val NICKNAME = "Ada"
-
-        val SCOPES = arrayOf("openid", "profile")
 
         /** The value the billing sign-up collects for each claim its flow asks for, by claim id. */
         val COLLECTED: Map<String, String> = mapOf(

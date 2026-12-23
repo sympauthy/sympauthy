@@ -44,10 +44,7 @@ class UiLocalesFeatureIT : AbstractSympauthyIT() {
         registry: InteractiveFlowRegistry,
         uiLocales: String,
     ): Pair<String, SessionContextResource> {
-        val authorize = withFlowClient(sympauthy) { flow ->
-            flow.get(authorizeUrl(sympauthy, registry, mapOf("ui_locales" to uiLocales)))
-        }
-        val state = internalState(authorize)
+        val state = authorizationState(sympauthy, registry, mapOf("ui_locales" to uiLocales))
         return state to readContext(sympauthy, state)
     }
 

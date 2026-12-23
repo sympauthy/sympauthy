@@ -3,6 +3,9 @@ package com.sympauthy.it.feature
 import com.sympauthy.api.client.api.FlowApi
 import com.sympauthy.it.AbstractSympauthyIT
 import com.sympauthy.it.Database
+import com.sympauthy.it.httpGet
+import com.sympauthy.it.internalState
+import com.sympauthy.it.location
 import com.sympauthy.testcontainers.flow.Credentials
 import com.sympauthy.testcontainers.flow.FlowOutcome
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -32,9 +35,7 @@ class PromptCreateSignInFeatureIT : AbstractSympauthyIT() {
         withContainer(database) { sympauthy, registry ->
             signUp(registry)
 
-            val authorize = withFlowClient(sympauthy) {
-                it.get(authorizeUrl(sympauthy, registry, mapOf("prompt" to "create")))
-            }
+            val authorize = httpGet(authorizeUrl(sympauthy, registry, mapOf("prompt" to "create")))
             assertTrue(
                 authorize.location.orEmpty().startsWith(pageUrl(registry, "sign-up")),
                 "prompt=create should send the browser to the sign-up page, was: ${authorize.location}",

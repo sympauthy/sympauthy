@@ -1,12 +1,12 @@
 package com.sympauthy.it.feature
 
-import com.nimbusds.jose.util.JSONObjectUtils
 import com.nimbusds.jwt.SignedJWT
 import com.sympauthy.api.client.api.OpenidApi
 import com.sympauthy.api.client.model.TokenResource
 import com.sympauthy.it.AbstractSympauthyIT
 import com.sympauthy.it.Database
-import com.sympauthy.testcontainers.Client
+import com.sympauthy.it.credentials
+import com.sympauthy.it.requireIdToken
 import com.sympauthy.testcontainers.SympauthyContainer
 import com.sympauthy.testcontainers.flow.InteractiveFlowRegistry
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -139,7 +139,7 @@ class ClaimPublicationFeatureIT : AbstractSympauthyIT() {
     @ParameterizedTest(name = "each channel carries the claims that name it on {0}")
     @EnumSource(Database::class)
     fun eachChannelCarriesTheClaimsThatNameIt(database: Database) {
-        withContainer(database, extraConfig = claimsPublishedPerChannel(), scopes = SCOPES) { sympauthy, registry ->
+        withContainer(database, claimsPublishedPerChannel(), scopes = PROFILE_SCOPES) { sympauthy, registry ->
             val tokens = signUpCollectingClaims(sympauthy, registry)
 
             val idTokenClaims = verifyIdTokenSignature(sympauthy, requireIdToken(tokens.idToken))
@@ -166,7 +166,7 @@ class ClaimPublicationFeatureIT : AbstractSympauthyIT() {
         withContainer(
             database,
             extraConfig = claimsPublishedPerTokenPlace(),
-            client = Client.confidentialClient(clientId, CLIENT_SECRET),
+            client = confidentialClient(),
             scopes = TOKEN_PLACE_SCOPES,
         ) { sympauthy, registry ->
             val tokens = signUpCollectingClaims(sympauthy, registry)
@@ -202,7 +202,7 @@ class ClaimPublicationFeatureIT : AbstractSympauthyIT() {
         withContainer(
             database,
             extraConfig = claimsOpenedToARequest(),
-            client = Client.confidentialClient(clientId, CLIENT_SECRET),
+            client = confidentialClient(),
             scopes = REQUEST_SCOPES,
         ) { sympauthy, registry ->
             val tokens = signUpCollectingClaims(sympauthy, registry, request.parameter)
@@ -240,27 +240,6 @@ class ClaimPublicationFeatureIT : AbstractSympauthyIT() {
         ) { "userinfo returned an empty body" }
 
     /**
-     * The members introspecting [token] as [registry]'s client answers, read off the raw body: the generated model
-     * holds the members RFC 7662 defines and drops the claims published beside them, which are what this scenario
-     * asserts.
-     */
-    private fun introspectedMembers(
-        sympauthy: SympauthyContainer,
-        registry: InteractiveFlowRegistry,
-        token: String,
-    ): Map<String, Any> {
-        val response = httpPostForm(
-            checkNotNull(discovery(sympauthy).introspectionEndpoint) {
-                "the deployment publishes no introspection endpoint"
-            },
-            mapOf("token" to token),
-            basicAuth(registry),
-        )
-        assertEquals(200, response.statusCode(), "introspection should answer, body=${response.body()}")
-        return JSONObjectUtils.parse(response.body())
-    }
-
-    /**
      * Signs a person up supplying [COLLECTED] for every claim the flow asks for, through an authorization carrying
      * [claimsParameter] as its `claims` parameter, and exchanges the code it yields. A null [claimsParameter] sends
      * no such parameter at all.
@@ -279,9 +258,7 @@ class ClaimPublicationFeatureIT : AbstractSympauthyIT() {
     }
 
     /**
-     * The four custom claims the first scenario turns on, under the `profile` scope the person consents to, and the
-     * client allowed and defaulted to that scope — the base configuration allows `openid` alone, and a flow asking
-     * for more than its client allows is refused before any step runs.
+     * The four custom claims the first scenario turns on, under the `profile` scope the person consents to.
      *
      * `name` is turned on and otherwise left alone: it keeps the `personal` template, the `profile` consent scope
      * and the channels the shipped file gives it, which is the point of asserting it.
@@ -296,9 +273,6 @@ class ClaimPublicationFeatureIT : AbstractSympauthyIT() {
             "preferences" to customClaim(publishedIn = listOf("userinfo")),
             "internal_ref" to customClaim(publishedIn = listOf("id-token")),
             "internal_note" to customClaim(),
-        ),
-        "clients" to mapOf(
-            clientId to mapOf("allowed-scopes" to SCOPES, "default-scopes" to SCOPES),
         ),
     )
 
@@ -321,20 +295,13 @@ class ClaimPublicationFeatureIT : AbstractSympauthyIT() {
                 readableByClient = false,
             ),
         ),
-        "clients" to mapOf(
-            clientId to mapOf(
-                "allowed-scopes" to TOKEN_PLACE_SCOPES,
-                "default-scopes" to TOKEN_PLACE_SCOPES,
-            ),
-        ),
     )
 
     /**
-     * The six custom claims the third scenario turns on, under the `profile` scope the person consents to, the
-     * client allowed and defaulted to that scope and `offline_access`, and the refresh grant it is refreshed through.
+     * The six custom claims the third scenario turns on, under the `profile` scope the person consents to, and the
+     * refresh grant the client is refreshed through.
      */
-    private fun claimsOpenedToARequest(): Map<String, Any> = mapOf(
-        "auth" to mapOf("token" to mapOf("refresh-enabled" to true)),
+    private fun claimsOpenedToARequest(): Map<String, Any> = REFRESH_ENABLED and mapOf(
         "claims" to mapOf(
             "loyalty_tier" to customClaim(
                 publishedIn = listOf("userinfo"),
@@ -353,9 +320,6 @@ class ClaimPublicationFeatureIT : AbstractSympauthyIT() {
             // apart: a request read as one set would put each of them in both channels.
             "cross_tier" to customClaim(publishedInWhenRequested = listOf("id-token", "userinfo")),
             "cross_ref" to customClaim(publishedInWhenRequested = listOf("id-token", "userinfo")),
-        ),
-        "clients" to mapOf(
-            clientId to mapOf("allowed-scopes" to REQUEST_SCOPES, "default-scopes" to REQUEST_SCOPES),
         ),
     )
 
@@ -392,9 +356,7 @@ class ClaimPublicationFeatureIT : AbstractSympauthyIT() {
 
     private companion object {
 
-        const val CONSENTED_TO_PROFILE = """SCOPE_IS_CONSENTED("profile")"""
         const val EMAIL = "published-in@example.com"
-        const val CLIENT_SECRET = "claim-publication-client-secret-value"
         const val FULL_NAME = "Ada Lovelace"
         const val GOLD = "gold"
         const val DARK = "dark"
@@ -407,10 +369,8 @@ class ClaimPublicationFeatureIT : AbstractSympauthyIT() {
         const val CROSS_TIER = "platinum"
         const val CROSS_REF = "CRM-7781"
 
-        val SCOPES = listOf("openid", "profile")
-
         /** The second scenario consents to `address` as well, for the claims of that group. */
-        val TOKEN_PLACE_SCOPES = SCOPES + "address"
+        val TOKEN_PLACE_SCOPES = PROFILE_SCOPES + "address"
 
         /** The third scenario asks for `offline_access` as well, for the refresh token it is refreshed with. */
         val REQUEST_SCOPES = listOf("openid", "offline_access", "profile")

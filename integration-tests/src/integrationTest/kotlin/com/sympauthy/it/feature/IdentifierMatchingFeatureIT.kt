@@ -4,6 +4,7 @@ import com.sympauthy.api.client.api.OpenidApi
 import com.sympauthy.api.client.model.TokenResource
 import com.sympauthy.it.AbstractSympauthyIT
 import com.sympauthy.it.Database
+import com.sympauthy.it.credentials
 import com.sympauthy.testcontainers.SympauthyContainer
 import com.sympauthy.testcontainers.flow.FlowException
 import com.sympauthy.testcontainers.flow.InteractiveFlowRegistry
@@ -118,17 +119,10 @@ class IdentifierMatchingFeatureIT : AbstractSympauthyIT() {
         return exchange(sympauthy, registry, signedUp)
     }
 
-    /**
-     * The base configuration's one identifier claim, plus a second of another type, and the scopes they are
-     * published under. The base configuration allows the client `openid` alone and defaults it to the same, so both
-     * lists are overridden with the three.
-     */
+    /** The base configuration's one identifier claim, plus a second of another type. */
     private fun twoIdentifierClaims(): Map<String, Any> = mapOf(
         "auth" to mapOf("identifier-claims" to listOf("email", "preferred_username")),
         "claims" to mapOf("preferred_username" to mapOf("enabled" to true)),
-        "clients" to mapOf(
-            clientId to mapOf("allowed-scopes" to SCOPES, "default-scopes" to SCOPES),
-        ),
     )
 
     private companion object {

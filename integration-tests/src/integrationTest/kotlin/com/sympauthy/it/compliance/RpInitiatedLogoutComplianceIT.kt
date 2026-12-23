@@ -2,6 +2,11 @@ package com.sympauthy.it.compliance
 
 import com.sympauthy.it.AbstractSympauthyIT
 import com.sympauthy.it.Database
+import com.sympauthy.it.encode
+import com.sympauthy.it.httpGet
+import com.sympauthy.it.httpPostForm
+import com.sympauthy.it.location
+import com.sympauthy.it.requireIdToken
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Tag
@@ -42,7 +47,7 @@ class RpInitiatedLogoutComplianceIT : AbstractSympauthyIT() {
             val refused = httpGet(logoutUrl(endpoint, idToken, "https://elsewhere.example.com/signed-out"))
             assertEquals(400, refused.statusCode(), "an unregistered post_logout_redirect_uri must be refused")
             assertEquals(
-                null, refused.headers().firstValue("Location").orElse(null),
+                null, refused.location,
                 "a refused logout must not redirect",
             )
             assertNotNull(refresh(sympauthy, registry, refreshToken).accessToken)
@@ -50,7 +55,7 @@ class RpInitiatedLogoutComplianceIT : AbstractSympauthyIT() {
             val loggedOut = httpGet(logoutUrl(endpoint, idToken, SIGNED_OUT_URI, state = "abc"))
             assertEquals(303, loggedOut.statusCode(), "a logout must redirect to post_logout_redirect_uri")
             assertEquals(
-                "$SIGNED_OUT_URI?state=abc", loggedOut.headers().firstValue("Location").orElse(null),
+                "$SIGNED_OUT_URI?state=abc", loggedOut.location,
                 "a logout must carry the state it was sent",
             )
             assertRefreshRefused(
@@ -77,7 +82,7 @@ class RpInitiatedLogoutComplianceIT : AbstractSympauthyIT() {
             )
 
             assertEquals(303, loggedOut.statusCode(), "a logout must redirect to post_logout_redirect_uri")
-            assertEquals(SIGNED_OUT_URI, loggedOut.headers().firstValue("Location").orElse(null))
+            assertEquals(SIGNED_OUT_URI, loggedOut.location)
             assertRefreshRefused(
                 sympauthy, registry, refreshToken, 400, "invalid_grant",
                 "the refresh token of a grant logged out must not be refreshed",
@@ -85,23 +90,12 @@ class RpInitiatedLogoutComplianceIT : AbstractSympauthyIT() {
         }
     }
 
-    private val logoutAllowed = mapOf(
-        "auth" to mapOf("token" to mapOf("refresh-enabled" to true)),
-        "clients" to mapOf(
-            clientId to mapOf(
-                "allowed-grant-types" to listOf("authorization_code", "refresh_token"),
-                "allowed-scopes" to REFRESHABLE_SCOPES,
-                "allowed-post-logout-redirect-uris" to listOf(SIGNED_OUT_URI),
-            ),
-        ),
+    private val logoutAllowed = REFRESH_ENABLED and mapOf(
+        "clients" to mapOf(clientId to mapOf("allowed-post-logout-redirect-uris" to listOf(SIGNED_OUT_URI))),
     )
 
     private fun logoutUrl(endpoint: String, idToken: String, postLogoutRedirectUri: String, state: String? = null) =
         endpoint + "?id_token_hint=" + encode(idToken) +
             "&post_logout_redirect_uri=" + encode(postLogoutRedirectUri) +
             (state?.let { "&state=" + encode(it) } ?: "")
-
-    private companion object {
-        const val SIGNED_OUT_URI = "https://app.example.com/signed-out"
-    }
 }

@@ -4,10 +4,7 @@ import com.sympauthy.api.client.api.AdminApi
 import com.sympauthy.api.client.model.AdminUserDetailResource
 import com.sympauthy.it.AbstractSympauthyIT
 import com.sympauthy.it.Database
-import com.sympauthy.testcontainers.Client
 import com.sympauthy.testcontainers.SympauthyContainer
-import com.sympauthy.testcontainers.flow.Credentials
-import com.sympauthy.testcontainers.flow.InteractiveFlowRegistry
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
@@ -35,8 +32,12 @@ class UserLastActivityFeatureIT : AbstractSympauthyIT() {
     @ParameterizedTest(name = "the last dates of a person follow what they do on {0}")
     @EnumSource(Database::class)
     fun lastDatesOfAPersonFollowWhatTheyDo(database: Database) {
-        withAdminAndApp(database) { sympauthy, admin, app ->
-            val adminToken = signUpFirstAdmin(sympauthy, admin, ADMIN_EMAIL)
+        withAdminAndApp(
+            database, "openid", "admin:users:read",
+            appConfig = REFRESH_ENABLED,
+            appScopes = REFRESHABLE_SCOPES,
+        ) { sympauthy, admin, app ->
+            val adminToken = signUpFirstAdmin(sympauthy, admin)
             val tokens = signUpAndExchange(sympauthy, app)
             val userId = userIdOf(sympauthy, adminToken, DEFAULT_EMAIL)
 
@@ -53,10 +54,7 @@ class UserLastActivityFeatureIT : AbstractSympauthyIT() {
                 "a refresh is a client acting alone, so the last authentication should stay",
             )
 
-            exchange(
-                sympauthy, app,
-                app.newFlow().withSignInHandler { Credentials.of(DEFAULT_EMAIL, DEFAULT_PASSWORD) }.run(),
-            )
+            signInAndExchange(sympauthy, app)
             val signedInAgain = getUser(sympauthy, adminToken, userId)
             assertTrue(
                 checkNotNull(signedInAgain.lastAuthenticatedAt).isAfter(signedUp.lastAuthenticatedAt),
@@ -70,31 +68,6 @@ class UserLastActivityFeatureIT : AbstractSympauthyIT() {
         }
     }
 
-    /**
-     * Starts a container holding the admin client of [admin] and the confidential client of [app], whose grants
-     * refresh, and runs [block] against it.
-     */
-    private fun withAdminAndApp(
-        database: Database,
-        block: (SympauthyContainer, InteractiveFlowRegistry, InteractiveFlowRegistry) -> Unit,
-    ) {
-        database.createFixture().use { fixture ->
-            InteractiveFlowRegistry.forClient(Client.publicClient(ADMIN_CLIENT_ID)).use { admin ->
-                InteractiveFlowRegistry.forClient(Client.confidentialClient(APP_CLIENT_ID, APP_CLIENT_SECRET))
-                    .withFlowId(APP_FLOW_ID)
-                    .withScopes(*REFRESHABLE_SCOPES.toTypedArray())
-                    .use { app ->
-                        val refreshEnabled = mapOf("auth" to mapOf("token" to mapOf("refresh-enabled" to true)))
-                        container(fixture, config(app) and refreshEnabled, admin, app)
-                            .withAdmin()
-                            .withAdminClient(admin, "openid", "admin:users:read")
-                            .use { sympauthy -> withStartedContainer(sympauthy) { block(it, admin, app) } }
-                    }
-            }
-        }
-    }
-
-
     private fun userIdOf(sympauthy: SympauthyContainer, token: String, email: String): UUID =
         withApiClient(sympauthy, token = token) { ctx ->
             ctx.getBean(AdminApi::class.java).listUsers(filter = mutableMapOf(), q = email).block()
@@ -104,12 +77,4 @@ class UserLastActivityFeatureIT : AbstractSympauthyIT() {
         withApiClient(sympauthy, token = token) { ctx ->
             ctx.getBean(AdminApi::class.java).getUser(userId).block()
         } ?: fail("user $userId should be read")
-
-    private companion object {
-        const val ADMIN_CLIENT_ID = "admin-console"
-        const val ADMIN_EMAIL = "admin@example.com"
-        const val APP_CLIENT_ID = "app"
-        const val APP_CLIENT_SECRET = "user-last-activity-secret-value"
-        const val APP_FLOW_ID = "app-flow"
-    }
 }

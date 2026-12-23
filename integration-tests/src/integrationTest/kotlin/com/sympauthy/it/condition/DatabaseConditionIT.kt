@@ -3,6 +3,12 @@ package com.sympauthy.it.condition
 import com.nimbusds.jose.util.JSONObjectUtils
 import com.sympauthy.it.Database
 import com.sympauthy.it.DatabaseFixture
+import com.sympauthy.it.await
+import com.sympauthy.it.generatePkce
+import com.sympauthy.it.httpGet
+import com.sympauthy.it.httpPostForm
+import com.sympauthy.it.location
+import com.sympauthy.it.queryParam
 import com.sympauthy.testcontainers.SympauthyContainer
 import com.sympauthy.testcontainers.flow.InteractiveFlowRegistry
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -37,14 +43,14 @@ class DatabaseConditionIT : AbstractConditionIT() {
         withCustomContainer(
             database,
             fixture = postgres,
-            build = { fixture, registry ->
+            build = { fixture, (registry) ->
                 container(
                     fixture,
                     config(registry) and ADMIN_TURNED_OFF and circuitBreakerConfig("database"),
                     registry,
                 )
             },
-        ) { sympauthy, registry ->
+        ) { sympauthy, (registry) ->
             assertIndicator(health(sympauthy), "database", "UP", "requests")
 
             postgres.stop()
@@ -62,7 +68,7 @@ class DatabaseConditionIT : AbstractConditionIT() {
 
             val authorize = httpGet(authorizeUrl(sympauthy, registry))
             assertEquals(303, authorize.statusCode(), "an authorization request is answered by a redirect")
-            val location = authorize.headers().firstValue("Location").orElseThrow()
+            val location = checkNotNull(authorize.location) { "authorize 303 had no Location" }
             assertTrue(location.startsWith(registry.redirectUri()), "the redirect goes to the client: $location")
             assertEquals("temporarily_unavailable", queryParam(location, "error"))
             assertEquals(CLIENT_STATE, queryParam(location, "state"))

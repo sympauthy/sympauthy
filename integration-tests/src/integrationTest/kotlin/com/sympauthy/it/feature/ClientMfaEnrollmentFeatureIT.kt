@@ -6,7 +6,9 @@ import com.sympauthy.api.client.model.ClientMfaEnrollmentInputResource
 import com.sympauthy.api.client.model.ClientMfaEnrollmentResource
 import com.sympauthy.it.AbstractSympauthyIT
 import com.sympauthy.it.Database
-import com.sympauthy.testcontainers.Client
+import com.sympauthy.it.httpGet
+import com.sympauthy.it.location
+import com.sympauthy.it.queryParam
 import com.sympauthy.testcontainers.SympauthyContainer
 import com.sympauthy.testcontainers.flow.ConfirmDecision
 import com.sympauthy.testcontainers.flow.FlowOutcome
@@ -95,9 +97,9 @@ class ClientMfaEnrollmentFeatureIT : AbstractSympauthyIT() {
             val cancelUrl = withApiClient(sympauthy, state = enrollment.state) { ctx ->
                 ctx.getBean(FlowApi::class.java).getConfirmation().block()?.cancelUrl
             } ?: fail("the confirmation step should offer a cancel_url")
-            val leave = withFlowClient(sympauthy) { it.get(cancelUrl) }
+            val leave = httpGet(cancelUrl)
 
-            assertEquals(303, leave.status, "leaving should redirect the browser")
+            assertEquals(303, leave.statusCode(), "leaving should redirect the browser")
             val location = leave.location ?: fail("leaving should name where the browser goes")
             assertTrue(
                 location.startsWith(mfaEnrollmentReturnUri(registry)),
@@ -114,9 +116,33 @@ class ClientMfaEnrollmentFeatureIT : AbstractSympauthyIT() {
         block: (SympauthyContainer, InteractiveFlowRegistry) -> Unit,
     ) = withCustomContainer(
         database,
-        client = Client.confidentialClient(clientId, CLIENT_SECRET),
-        build = { fixture, registry -> container(fixture, mfaEnrollmentConfig(registry), registry) },
-        block = block,
+        listOf(registry(confidentialClient())),
+        build = { fixture, (registry) -> container(fixture, mfaEnrollmentConfig(registry), registry) },
+    ) { sympauthy, (registry) -> block(sympauthy, registry) }
+
+    /** The `return-uri` a standalone MFA-enrollment flow returns the end-user to, however it ends. */
+    private fun mfaEnrollmentReturnUri(registry: InteractiveFlowRegistry): String = "${registry.frontendUrl()}/account"
+
+    /**
+     * The confidential client owning [registry]'s flow, allowed the `users:mfa:write` scope its `client_credentials`
+     * token calls the enrollment endpoint with, and returning the end-user to [mfaEnrollmentReturnUri].
+     *
+     * `features.grant-unhandled-scopes` lets the `client_credentials` grant actually hand out `users:mfa:write`
+     * (there is no dedicated scope-granting rule), and `templates.clients.default` points the standalone flow's
+     * pages at the mock frontend rather than the built-in flow pages under `<root>/flow`.
+     */
+    private fun mfaEnrollmentConfig(registry: InteractiveFlowRegistry): Map<String, Any> = config(registry) and mapOf(
+        "features" to mapOf("grant-unhandled-scopes" to true),
+        "templates" to mapOf(
+            "clients" to mapOf("default" to mapOf("authorization-flow" to registry.flowId())),
+        ),
+        "clients" to mapOf(
+            registry.clientId() to mapOf(
+                "allowed-scopes" to listOf("openid", "users:mfa:write"),
+                "return-uri" to mfaEnrollmentReturnUri(registry),
+            ),
+        ),
+        "mfa" to mapOf("required" to false, "totp" to mapOf("enabled" to true)),
     )
 
     private fun startEnrollment(
@@ -133,7 +159,6 @@ class ClientMfaEnrollmentFeatureIT : AbstractSympauthyIT() {
     }
 
     private companion object {
-        const val CLIENT_SECRET = "s3cr3t-mfa"
         const val RETURN_STATE = "xyz"
     }
 }

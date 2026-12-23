@@ -3,6 +3,7 @@ package com.sympauthy.it.feature
 import com.sympauthy.api.client.api.AdminApi
 import com.sympauthy.it.AbstractSympauthyIT
 import com.sympauthy.it.Database
+import com.sympauthy.it.credentials
 import com.sympauthy.testcontainers.SympauthyContainer
 import com.sympauthy.testcontainers.flow.FlowStep
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -40,12 +41,12 @@ class SignUpCollectingEveryStandardClaimFeatureIT : AbstractSympauthyIT() {
     fun signUpCollectsAndVerifiesAllOpenIdClaims(database: Database) {
         withCustomContainer(
             database,
-            build = { fixture, registry ->
+            build = { fixture, (registry) ->
                 container(fixture, passwordAndAllClaimsConfig(), registry)
                     .withAdmin()
                     .withAdminClient(registry, "profile", "email", "phone", "address", "admin:users:read")
             },
-        ) { sympauthy, registry ->
+        ) { sympauthy, (registry) ->
             val invitationToken = sympauthy.getBootstrapInvitationToken("first-admin")
             val flow = registry.newFlow()
                 .withInvitationToken(invitationToken)

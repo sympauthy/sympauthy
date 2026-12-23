@@ -28,8 +28,7 @@ class LocaleClaimFeatureIT : AbstractSympauthyIT() {
     @EnumSource(Database::class)
     fun languageIsNamedInItsOwnLanguage(database: Database) {
         withContainer(database, extraConfig = localeClaimConfig()) { sympauthy, registry ->
-            val state = withFlowClient(sympauthy) { flow -> internalState(flow.get(authorizeUrl(sympauthy, registry))) }
-            val locales = withApiClient(sympauthy, state = state) { ctx ->
+            val locales = withApiClient(sympauthy, state = authorizationState(sympauthy, registry)) { ctx ->
                 checkNotNull(ctx.getBean(FlowApi::class.java).listLocales("locale").block()) {
                     "the languages should answer"
                 }

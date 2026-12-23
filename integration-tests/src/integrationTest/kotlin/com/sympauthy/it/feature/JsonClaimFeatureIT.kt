@@ -1,6 +1,5 @@
 package com.sympauthy.it.feature
 
-import com.nimbusds.jose.util.JSONObjectUtils
 import com.nimbusds.jwt.SignedJWT
 import com.sympauthy.api.client.api.AdminApi
 import com.sympauthy.api.client.api.ClientApi
@@ -8,10 +7,7 @@ import com.sympauthy.api.client.api.OpenidApi
 import com.sympauthy.api.client.api.UserApi
 import com.sympauthy.it.AbstractSympauthyIT
 import com.sympauthy.it.Database
-import com.sympauthy.testcontainers.Client
-import com.sympauthy.testcontainers.SympauthyContainer
-import com.sympauthy.testcontainers.flow.Credentials
-import com.sympauthy.testcontainers.flow.InteractiveFlowRegistry
+import com.sympauthy.it.requireIdToken
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.params.ParameterizedTest
@@ -44,8 +40,11 @@ class JsonClaimFeatureIT : AbstractSympauthyIT() {
     @ParameterizedTest(name = "a document is answered as an object by every place publishing it on {0}")
     @EnumSource(Database::class)
     fun documentIsAnsweredAsAnObjectByEveryPlacePublishingIt(database: Database) {
-        withAdminAndApp(database) { sympauthy, admin, app ->
-            val adminToken = signUpFirstAdmin(sympauthy, admin, ADMIN_EMAIL)
+        withAdminAndApp(
+            database, "openid", "admin:users:read",
+            appConfig = jsonClaimConfig(),
+        ) { sympauthy, admin, app ->
+            val adminToken = signUpFirstAdmin(sympauthy, admin)
             val signedUp = signUpAndExchange(sympauthy, app, EMAIL)
             val userId = UUID.fromString(subjectOf(sympauthy, signedUp.idToken))
             val callerToken = clientCredentialsToken(sympauthy, app, "users:claims:write", "users:claims:read")
@@ -85,10 +84,7 @@ class JsonClaimFeatureIT : AbstractSympauthyIT() {
                 "an administrator reads the document",
             )
 
-            val signedIn = exchange(
-                sympauthy, app,
-                app.newFlow().withSignInHandler { Credentials.of(EMAIL, DEFAULT_PASSWORD) }.run(),
-            )
+            val signedIn = signInAndExchange(sympauthy, app, EMAIL)
             assertEquals(
                 REWRITTEN,
                 verifyIdTokenSignature(sympauthy, requireIdToken(signedIn.idToken)).getJSONObjectClaim("preferences"),
@@ -114,51 +110,7 @@ class JsonClaimFeatureIT : AbstractSympauthyIT() {
     }
 
     /**
-     * The members introspecting [token] as [registry]'s client answers, read off the raw body: the
-     * generated model holds the members RFC 7662 defines and drops the claims published beside them.
-     */
-    private fun introspectedMembers(
-        sympauthy: SympauthyContainer,
-        registry: InteractiveFlowRegistry,
-        token: String,
-    ): Map<String, Any> {
-        val response = httpPostForm(
-            checkNotNull(discovery(sympauthy).introspectionEndpoint) {
-                "the deployment publishes no introspection endpoint"
-            },
-            mapOf("token" to token),
-            basicAuth(registry),
-        )
-        assertEquals(200, response.statusCode(), "introspection should answer, body=${response.body()}")
-        return JSONObjectUtils.parse(response.body())
-    }
-
-
-    /**
-     * Starts a container holding the admin client of [admin], allowed to read every claim of every user,
-     * and the confidential client of [app] that the person signs in through, and runs [block] against it.
-     */
-    private fun withAdminAndApp(
-        database: Database,
-        block: (SympauthyContainer, InteractiveFlowRegistry, InteractiveFlowRegistry) -> Unit,
-    ) {
-        database.createFixture().use { fixture ->
-            InteractiveFlowRegistry.forClient(Client.publicClient(ADMIN_CLIENT_ID)).use { admin ->
-                InteractiveFlowRegistry.forClient(Client.confidentialClient(APP_CLIENT_ID, APP_CLIENT_SECRET))
-                    .withFlowId(APP_FLOW_ID)
-                    .use { app ->
-                        container(fixture, config(app) and jsonClaimConfig(app), admin, app)
-                            .withAdmin()
-                            .withAdminClient(admin, "openid", "admin:users:read")
-                            .use { sympauthy -> withStartedContainer(sympauthy) { block(it, admin, app) } }
-                    }
-            }
-        }
-    }
-
-    /**
-     * The `json` claim, and the confidential client of [app] holding `client_credentials` beside the
-     * `authorization_code` grant [config] gives it, to call the client API.
+     * The `json` claim, and the scopes of the client API the confidential client is allowed beside `openid`.
      *
      * The claim is the person's, so its person doors may open, and restricted to `default` — the audience
      * the client takes from `templates.clients.default` — so its client write door may open too. Every
@@ -166,7 +118,7 @@ class JsonClaimFeatureIT : AbstractSympauthyIT() {
      * the claim in each place without a scope for it, while the client write takes `users:claims:write`.
      * `features.grant-unhandled-scopes` is what hands that scope out, there being no granting rule for it.
      */
-    private fun jsonClaimConfig(app: InteractiveFlowRegistry): Map<String, Any> = mapOf(
+    private fun jsonClaimConfig(): Map<String, Any> = mapOf(
         "claims" to mapOf(
             "preferences" to mapOf(
                 "enabled" to true,
@@ -185,20 +137,11 @@ class JsonClaimFeatureIT : AbstractSympauthyIT() {
         ),
         "features" to mapOf("grant-unhandled-scopes" to true),
         "clients" to mapOf(
-            app.clientId() to mapOf(
-                "allowed-grant-types" to listOf("authorization_code", "client_credentials"),
-                "allowed-scopes" to listOf("openid", "users:claims:read", "users:claims:write"),
-            ),
+            APP_CLIENT_ID to mapOf("allowed-scopes" to listOf("openid", "users:claims:read", "users:claims:write")),
         ),
     )
 
     private companion object {
-
-        const val ADMIN_CLIENT_ID = "admin-console"
-        const val ADMIN_EMAIL = "admin@example.com"
-        const val APP_CLIENT_ID = "json-claim-app"
-        const val APP_CLIENT_SECRET = "s3cr3t-json-claim"
-        const val APP_FLOW_ID = "json-claim-flow"
         const val EMAIL = "json-claim@example.com"
 
         /** 39 bytes once serialized, under the 64 the claim is held to. */
