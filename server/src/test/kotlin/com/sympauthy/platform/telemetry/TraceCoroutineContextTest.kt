@@ -6,9 +6,7 @@ import io.micronaut.core.propagation.PropagatedContextElement
 import io.micronaut.tracing.opentelemetry.OpenTelemetryPropagationContext
 import io.opentelemetry.context.Context
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
-import kotlin.coroutines.EmptyCoroutineContext
 
 class TraceCoroutineContextTest {
 
@@ -24,12 +22,13 @@ class TraceCoroutineContextTest {
     }
 
     @Test
-    fun `traceCoroutineContext - Carry nothing where the caller has no trace`() {
+    fun `traceCoroutineContext - Carry an empty propagated context where the caller has no trace`() {
         val callerContext = PropagatedContext.empty().plus(TransactionElement)
 
         val carried = callerContext.propagate().use { traceCoroutineContext() }
+            .let(KotlinCoroutinePropagation::findPropagatedContext)
 
-        assertSame(EmptyCoroutineContext, carried)
+        assertEquals(emptyList<PropagatedContextElement>(), carried?.allElements)
     }
 
     /**

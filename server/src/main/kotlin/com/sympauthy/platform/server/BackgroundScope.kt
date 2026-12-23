@@ -2,6 +2,8 @@ package com.sympauthy.platform.server
 
 import io.micronaut.context.event.ApplicationEventListener
 import io.micronaut.context.event.ShutdownEvent
+import io.micronaut.core.async.propagation.KotlinCoroutinePropagation
+import io.micronaut.core.propagation.PropagatedContext
 import jakarta.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -12,6 +14,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Duration
 import java.time.Duration.ofSeconds
 import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 
 /**
  * The scope the server's background work is launched in: what a request does not wait for, and what has to
@@ -24,13 +27,18 @@ import kotlin.coroutines.CoroutineContext
  *
  * A child that fails does not cancel its siblings, and no handler is installed: what is launched here
  * reports its own failure, as a job does through `JobLeaseManager`.
+ *
+ * What is launched here carries a propagated context with nothing in it. A coroutine carrying none reads the one its
+ * thread was left with, and a thread of the default dispatcher can be left with the connection of a transaction
+ * another coroutine has since closed.
  */
 @Singleton
 class BackgroundScope : CoroutineScope, ApplicationEventListener<ShutdownEvent> {
 
     private val job = SupervisorJob()
 
-    override val coroutineContext: CoroutineContext = Dispatchers.Default + job
+    override val coroutineContext: CoroutineContext = Dispatchers.Default + job +
+        KotlinCoroutinePropagation.addPropagatedContext(EmptyCoroutineContext, PropagatedContext.empty())
 
     override fun onApplicationEvent(event: ShutdownEvent) {
         runBlocking {
