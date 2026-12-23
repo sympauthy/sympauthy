@@ -104,11 +104,8 @@ class BrandingFeatureIT : AbstractSympauthyIT() {
             exchange.responseBody.use { it.write(body) }
         }, block)
 
-    private fun get(
-        sympauthy: SympauthyContainer,
-        path: String,
-        vararg headers: Pair<String, String>,
-    ): HttpResponse<String> = httpGet("${sympauthy.baseUrl}$path", mapOf(*headers))
+    private fun get(sympauthy: SympauthyContainer, path: String): HttpResponse<String> =
+        httpGet("${sympauthy.baseUrl}$path")
 
     /**
      * [path] asked for with [accept] as the only type accepted, which [get] cannot do: `httpGet` always adds its own.

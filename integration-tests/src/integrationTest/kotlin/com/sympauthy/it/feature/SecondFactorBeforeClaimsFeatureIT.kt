@@ -3,6 +3,7 @@ package com.sympauthy.it.feature
 import com.sympauthy.it.AbstractSympauthyIT
 import com.sympauthy.it.Database
 import com.sympauthy.testcontainers.flow.FlowStep
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.params.ParameterizedTest
@@ -32,6 +33,10 @@ class SecondFactorBeforeClaimsFeatureIT : AbstractSympauthyIT() {
             flow.run()
 
             val pages = flow.stepTypes()
+            assertEquals(
+                FlowStep.Type.SIGN_UP, pages.getOrNull(pages.indexOf(FlowStep.Type.MFA) - 1),
+                "the enrollment should be asked for right after the sign-up, was: $pages",
+            )
             assertTrue(
                 pages.indexOf(FlowStep.Type.MFA) in 0 until pages.indexOf(FlowStep.Type.CLAIMS),
                 "the enrollment should be asked for before the claims, was: $pages",

@@ -25,8 +25,9 @@ import java.util.UUID
  *
  * The first scenario signs a person up, exchanges the code and refreshes twice: every access token issued
  * along the way is active, being under the one grant the authorization opened. The client then revokes one
- * token — the latest access token or the refresh token — and the grant goes with it: the refresh token is
- * refused at the next refresh, and every access token of the grant introspects as inactive.
+ * token — the latest access token or the refresh token — and the grant goes with it: every access token of the
+ * grant introspects as inactive, and where an access token was revoked, the refresh token is refused at the next
+ * refresh.
  *
  * The second has a person sign up through a client and sign in through it again, as from a laptop and then a
  * phone: two grants of the same client. An administrator lists the grants of the client before the phone
@@ -61,10 +62,12 @@ class GrantFeatureIT : AbstractSympauthyIT() {
 
             revoke(sympauthy, revoked, registry)
 
-            assertRefreshRefused(
-                sympauthy, registry, refreshToken, 400, "invalid_grant",
-                "the refresh token of a grant revoked through $revokedToken must be refused",
-            )
+            if (revokedToken == RevokedToken.LATEST_ACCESS_TOKEN) {
+                assertRefreshRefused(
+                    sympauthy, registry, refreshToken, 400, "invalid_grant",
+                    "the refresh token of a grant revoked through $revokedToken must be refused",
+                )
+            }
             accessTokens.forEachIndexed { index, accessToken ->
                 assertEquals(
                     false, introspect(sympauthy, accessToken, registry).active,

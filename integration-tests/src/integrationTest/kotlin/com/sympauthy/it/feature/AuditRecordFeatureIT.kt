@@ -46,8 +46,8 @@ import java.util.UUID
  * the person and the client, and an administrator revoking two grants is a Logoff for each, naming the administrator
  * and sharing one correlation id. A consent is an Assign Privileges the first time and nothing the second, and its
  * revocation by an administrator a Remove Privileges naming them. A client sending a wrong secret is a failed Logon
- * naming the client as a service, and one naming no configured client records nothing; nor do a code exchange, a
- * refresh, an introspection, a `/userinfo` call or a `client_credentials` token.
+ * naming the client, and one naming no configured client records nothing; nor do a code exchange, a refresh, an
+ * introspection, a `/userinfo` call or a `client_credentials` token.
  *
  * Issues: [#310](https://github.com/sympauthy/sympauthy/issues/310), and `docs/design/audit.md`.
  */
