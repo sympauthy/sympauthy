@@ -30,7 +30,7 @@ import org.junit.jupiter.params.provider.MethodSource
  * [OpenID Connect Core 1.0, ID Token](https://openid.net/specs/openid-connect-core-1_0.html#IDToken).
  */
 @Tag("compliance")
-class AuthorizationCodeGrantIT : AbstractSympauthyIT() {
+class AuthorizationCodeGrantComplianceIT : AbstractSympauthyIT() {
 
     /**
      * The two client types SympAuthy issues authorization-code tokens to. Both drive the flow with PKCE;
@@ -56,7 +56,7 @@ class AuthorizationCodeGrantIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "authorization code + PKCE yields a signed id_token for a {1} client on {0}")
     @MethodSource("clientProfilesAcrossDatabases")
-    fun signsUpAndExchangesCodeForSignedTokens(database: Database, clientProfile: ClientProfile) {
+    fun authorizationCodeWithPkceYieldsASignedIdTokenForAClient(database: Database, clientProfile: ClientProfile) {
         withContainer(database, client = clientProfile.client(clientId)) { sympauthy, registry ->
             val flow = registry.newFlow().withSignUpHandler { credentials() }
             val result = flow.run()

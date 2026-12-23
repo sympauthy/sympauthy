@@ -33,7 +33,7 @@ class InteractiveFlowSessionDebugFeatureIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "an authorization publishes the date of its consent as a string on {0}")
     @EnumSource(Database::class)
-    fun publishesTheDateOfItsConsentAsAString(database: Database) {
+    fun authorizationPublishesTheDateOfItsConsentAsAString(database: Database) {
         withCustomContainer(
             database,
             build = { fixture, registry -> adminReadingContainer(fixture, registry) },

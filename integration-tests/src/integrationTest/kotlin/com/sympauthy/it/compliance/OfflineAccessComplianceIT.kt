@@ -20,7 +20,7 @@ import org.junit.jupiter.params.provider.EnumSource
  * https://openid.net/specs/openid-connect-core-1_0.html#OfflineAccess).
  */
 @Tag("compliance")
-class OfflineAccessIT : AbstractSympauthyIT() {
+class OfflineAccessComplianceIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "a client asking for offline_access is issued a refresh token on {0}")
     @EnumSource(Database::class)

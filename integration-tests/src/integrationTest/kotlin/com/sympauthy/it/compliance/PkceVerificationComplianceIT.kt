@@ -25,7 +25,7 @@ import org.junit.jupiter.params.provider.MethodSource
  * Source: [RFC 7636 §4.6 (Server verifies code_verifier)](https://datatracker.ietf.org/doc/html/rfc7636#section-4.6).
  */
 @Tag("compliance")
-class PkceVerificationIT : AbstractSympauthyIT() {
+class PkceVerificationComplianceIT : AbstractSympauthyIT() {
 
     /** The `code_verifier` an exchange presents in place of the one the code's challenge was computed from. */
     enum class PresentedVerifier(private val label: String) {
@@ -37,7 +37,7 @@ class PkceVerificationIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "token endpoint rejects {1} code_verifier with invalid_grant on {0}")
     @MethodSource("presentedVerifiersAcrossDatabases")
-    fun tokenEndpointRejectsAnUnverifiedExchange(database: Database, presented: PresentedVerifier) {
+    fun tokenEndpointRejectsAnUnverifiedCodeVerifierWithInvalidGrant(database: Database, presented: PresentedVerifier) {
         withContainer(database) { sympauthy, registry ->
             val signedUp = signUp(registry)
             val verifier = when (presented) {

@@ -23,11 +23,11 @@ import org.junit.jupiter.params.provider.EnumSource
  * and [§15.5.2 (Nonce Implementation Notes)](https://openid.net/specs/openid-connect-core-1_0.html#NonceNotes).
  */
 @Tag("compliance")
-class IdTokenCarriesNonceIT : AbstractSympauthyIT() {
+class IdTokenCarriesNonceComplianceIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "id_token echoes the request nonce on {0}")
     @EnumSource(Database::class)
-    fun idTokenEchoesRequestNonce(database: Database) {
+    fun idTokenEchoesTheRequestNonce(database: Database) {
         withContainer(database) { sympauthy, registry ->
             val nonce = "integration-test-nonce-Xy7Zq"
 

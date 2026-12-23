@@ -29,10 +29,10 @@ import org.junit.jupiter.params.provider.EnumSource
  * dropped. They then sign in through the storefront client, and the `id_token` it is issued and the
  * `/userinfo` it reads must carry `name` and not `nickname`.
  *
- * Issue: [#454](https://github.com/sympauthy/sympauthy/issues/454).
+ * Source: [#454](https://github.com/sympauthy/sympauthy/issues/454).
  */
 @Tag("security")
-class ClaimRestrictedToAnotherAudienceIT : AbstractSympauthyIT() {
+class ClaimRestrictedToAnotherAudienceSecurityIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "a claim collected for another audience reaches no client on {0}")
     @EnumSource(Database::class)

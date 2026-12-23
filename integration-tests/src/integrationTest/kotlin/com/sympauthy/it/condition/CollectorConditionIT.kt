@@ -18,14 +18,14 @@ import org.junit.jupiter.params.provider.EnumSource
  * reports the collector degraded, and nothing has been taken. Once the collector answers, the Create, Update and two
  * Logons written meanwhile arrive, and the collector is reported up once its quiet period has passed.
  *
- * Issues: [#310](https://github.com/sympauthy/sympauthy/issues/310), and `docs/design/audit.md`.
+ * Source: [#310](https://github.com/sympauthy/sympauthy/issues/310), and `docs/design/audit.md`.
  */
 @Tag("condition")
 class CollectorConditionIT : AbstractConditionIT() {
 
     @ParameterizedTest(name = "every event written while the collector is down arrives once it is back on {0}")
     @EnumSource(Database::class)
-    fun eventsWrittenWhileTheCollectorIsDownArriveOnceItIsBack(database: Database) {
+    fun everyEventWrittenWhileTheCollectorIsDownArrivesOnceItIsBack(database: Database) {
         MockCollector().use { collector ->
             collector.isDown = true
             withCustomContainer(

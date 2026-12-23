@@ -21,14 +21,14 @@ import org.junit.jupiter.params.provider.EnumSource
  * beside the client that sent them. The sequence is what takes the whole instance: the authorize endpoint
  * keeps the languages, and the flow API hands them back.
  *
- * Reference: issue [#787](https://github.com/sympauthy/sympauthy/issues/787).
+ * Source: [#787](https://github.com/sympauthy/sympauthy/issues/787).
  */
 @Tag("feature")
 class UiLocalesFeatureIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "the context answers the ui_locales and the client of an authorization on {0}")
     @EnumSource(Database::class)
-    fun contextAnswersTheUiLocalesAndTheClient(database: Database) {
+    fun contextAnswersTheUiLocalesAndTheClientOfAnAuthorization(database: Database) {
         withContainer(database) { sympauthy, registry ->
             val (state, context) = authorizeThenReadContext(sympauthy, registry, "fr-CA fr en")
 

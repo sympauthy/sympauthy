@@ -30,11 +30,11 @@ import org.junit.jupiter.params.provider.EnumSource
  * and [OAuth 2.1 §4.1.3](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1#section-4.1.3).
  */
 @Tag("compliance")
-class AuthorizationCodeReplayIT : AbstractSympauthyIT() {
+class AuthorizationCodeReplayComplianceIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "a used authorization code cannot be replayed on {0}")
     @EnumSource(Database::class)
-    fun authorizationCodeCannotBeReplayed(database: Database) {
+    fun usedAuthorizationCodeCannotBeReplayed(database: Database) {
         val refreshEnabled = mapOf("auth" to mapOf("token" to mapOf("refresh-enabled" to true)))
         val confidentialClient = Client.confidentialClient(clientId, CLIENT_SECRET)
 

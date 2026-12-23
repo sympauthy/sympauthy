@@ -25,14 +25,14 @@ import java.net.http.HttpResponse
  *
  * It runs on PostgreSQL alone: H2 runs inside the server's own process, where nothing can stop it under the server.
  *
- * Issue: [#827](https://github.com/sympauthy/sympauthy/issues/827), and `docs/design/logging.md`.
+ * Source: [#827](https://github.com/sympauthy/sympauthy/issues/827), and `docs/design/logging.md`.
  */
 @Tag("condition")
 class DatabaseConditionIT : AbstractConditionIT() {
 
     @ParameterizedTest(name = "a database that keeps failing cuts the requests needing it until it returns on {0}")
     @EnumSource(Database::class, names = ["POSTGRES"])
-    fun databaseKeepsFailing(database: Database) {
+    fun databaseThatKeepsFailingCutsTheRequestsNeedingItUntilItReturns(database: Database) {
         val postgres = DatabaseFixture.OwnPostgres()
         withCustomContainer(
             database,

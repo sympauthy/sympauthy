@@ -34,7 +34,7 @@ class UserLastActivityFeatureIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "the last dates of a person follow what they do on {0}")
     @EnumSource(Database::class)
-    fun lastDatesFollowWhatThePersonDoes(database: Database) {
+    fun lastDatesOfAPersonFollowWhatTheyDo(database: Database) {
         withAdminAndApp(database) { sympauthy, admin, app ->
             val adminToken = signUpFirstAdmin(sympauthy, admin, ADMIN_EMAIL)
             val tokens = signUpAndExchange(sympauthy, app)

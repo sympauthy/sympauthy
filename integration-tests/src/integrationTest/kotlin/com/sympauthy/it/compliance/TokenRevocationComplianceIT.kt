@@ -29,7 +29,7 @@ import org.junit.jupiter.params.provider.EnumSource
  * [RFC 7662 §2.2 (Introspection Response)](https://datatracker.ietf.org/doc/html/rfc7662#section-2.2).
  */
 @Tag("compliance")
-class TokenRevocationIT : AbstractSympauthyIT() {
+class TokenRevocationComplianceIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "a revoked access token introspects as inactive on {0}")
     @EnumSource(Database::class)

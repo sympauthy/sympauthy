@@ -57,7 +57,7 @@ class IdentifierMatchingFeatureIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "any identifier claim reaches its account in any spelling on {0}")
     @EnumSource(Database::class)
-    fun signsInWithAnyIdentifierClaimInAnySpelling(database: Database) {
+    fun anyIdentifierClaimReachesItsAccountInAnySpelling(database: Database) {
         withContainer(database, extraConfig = twoIdentifierClaims(), scopes = SCOPES) { sympauthy, registry ->
             val tokens = signUpFirstAccount(sympauthy, registry)
             val account = subjectOf(sympauthy, tokens.idToken)
@@ -92,7 +92,7 @@ class IdentifierMatchingFeatureIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "a second account cannot take {1} on {0}")
     @MethodSource("crossingsAcrossDatabases")
-    fun refusesASecondAccountAValueTheSetHolds(database: Database, crossing: Crossing) {
+    fun secondAccountCannotTakeAValueTheSetHolds(database: Database, crossing: Crossing) {
         withContainer(database, extraConfig = twoIdentifierClaims(), scopes = SCOPES) { sympauthy, registry ->
             val account = subjectOf(sympauthy, signUpFirstAccount(sympauthy, registry).idToken)
 

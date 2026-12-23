@@ -37,7 +37,7 @@ class InteractiveFlowSessionPlacesFeatureIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "a session counts the place it is driven from and gives it up on {0}")
     @EnumSource(Database::class)
-    fun countsOnePlaceAndConsumesItWhenTheFlowCompletes(database: Database) {
+    fun sessionCountsThePlaceItIsDrivenFromAndGivesItUp(database: Database) {
         withCustomContainer(
             database,
             build = { fixture, registry -> adminReadingContainer(fixture, registry) },

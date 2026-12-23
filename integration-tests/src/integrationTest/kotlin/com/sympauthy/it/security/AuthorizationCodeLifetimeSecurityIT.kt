@@ -30,11 +30,11 @@ import org.junit.jupiter.params.provider.EnumSource
  * Source: [sympauthy#590](https://github.com/sympauthy/sympauthy/issues/590).
  */
 @Tag("security")
-class AuthorizationCodeLifetimeIT : AbstractSympauthyIT() {
+class AuthorizationCodeLifetimeSecurityIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "a code is exchanged once the session that issued it has expired on {0}")
     @EnumSource(Database::class)
-    fun codeOutlivesTheSessionThatIssuedIt(database: Database) {
+    fun codeIsExchangedOnceTheSessionThatIssuedItHasExpired(database: Database) {
         val shortFlows = mapOf("auth" to mapOf("interactive-flow" to mapOf("expiration" to "${FLOW_SECONDS}s")))
 
         withContainer(database, shortFlows) { sympauthy, registry ->
@@ -51,7 +51,7 @@ class AuthorizationCodeLifetimeIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "a spent code presented past its lifetime revokes nothing on {0}")
     @EnumSource(Database::class)
-    fun spentCodePastItsLifetimeRevokesNothing(database: Database) {
+    fun spentCodePresentedPastItsLifetimeRevokesNothing(database: Database) {
         val confidentialClient = Client.confidentialClient(clientId, CLIENT_SECRET)
 
         withContainer(database, SHORT_CODES, confidentialClient) { sympauthy, registry ->

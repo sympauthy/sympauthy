@@ -138,7 +138,7 @@ class ClaimPublicationFeatureIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "each channel carries the claims that name it on {0}")
     @EnumSource(Database::class)
-    fun publishesEachClaimInTheChannelsItNames(database: Database) {
+    fun eachChannelCarriesTheClaimsThatNameIt(database: Database) {
         withContainer(database, extraConfig = claimsPublishedPerChannel(), scopes = SCOPES) { sympauthy, registry ->
             val tokens = signUpCollectingClaims(sympauthy, registry)
 
@@ -162,7 +162,7 @@ class ClaimPublicationFeatureIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "a token and its introspection each carry the claims that name them on {0}")
     @EnumSource(Database::class)
-    fun publishesEachClaimInTheTokenPlaceItNames(database: Database) {
+    fun tokenAndItsIntrospectionEachCarryTheClaimsThatNameThem(database: Database) {
         withContainer(
             database,
             extraConfig = claimsPublishedPerTokenPlace(),
@@ -198,7 +198,7 @@ class ClaimPublicationFeatureIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "each channel carries what is published there and what {1} asks for on {0}")
     @MethodSource("claimsRequestsAcrossDatabases")
-    fun carriesWhatARequestAsksForInTheChannelsOpenedToIt(database: Database, request: ClaimsRequest) {
+    fun eachChannelCarriesWhatIsPublishedThereAndWhatARequestAsksFor(database: Database, request: ClaimsRequest) {
         withContainer(
             database,
             extraConfig = claimsOpenedToARequest(),

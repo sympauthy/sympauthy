@@ -53,7 +53,7 @@ class GrantFeatureIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "revoking {1} revokes the grant it was issued under on {0}")
     @MethodSource("revokedTokensAcrossDatabases")
-    fun revokingATokenRevokesItsGrant(database: Database, revokedToken: RevokedToken) {
+    fun revokingATokenRevokesTheGrantItWasIssuedUnder(database: Database, revokedToken: RevokedToken) {
         withRefreshedGrant(database) { sympauthy, registry, refreshToken, accessTokens ->
             val revoked = when (revokedToken) {
                 RevokedToken.LATEST_ACCESS_TOKEN -> accessTokens.last()
@@ -79,7 +79,7 @@ class GrantFeatureIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "an administrator revokes one grant of a person and leaves the other on {0}")
     @EnumSource(Database::class)
-    fun administratorRevokesOneGrantAndLeavesTheOther(database: Database) {
+    fun administratorRevokesOneGrantOfAPersonAndLeavesTheOther(database: Database) {
         withAdminAndApp(database) { sympauthy, admin, app ->
             val adminToken = signUpFirstAdmin(sympauthy, admin, ADMIN_EMAIL)
             val laptop = signUpAndExchange(sympauthy, app)

@@ -26,7 +26,7 @@ class LocaleClaimFeatureIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "a language is named in its own language on {0}")
     @EnumSource(Database::class)
-    fun namesALanguageInItsOwnLanguage(database: Database) {
+    fun languageIsNamedInItsOwnLanguage(database: Database) {
         withContainer(database, extraConfig = localeClaimConfig()) { sympauthy, registry ->
             val state = withFlowClient(sympauthy) { flow -> internalState(flow.get(authorizeUrl(sympauthy, registry))) }
             val locales = withApiClient(sympauthy, state = state) { ctx ->

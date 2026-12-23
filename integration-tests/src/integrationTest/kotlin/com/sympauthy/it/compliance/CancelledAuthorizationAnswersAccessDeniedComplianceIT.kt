@@ -29,11 +29,11 @@ import org.junit.jupiter.params.provider.EnumSource
  * https://datatracker.ietf.org/doc/html/rfc6749#section-4.1.2.1).
  */
 @Tag("compliance")
-class OAuth2AuthorizeCancelIT : AbstractSympauthyIT() {
+class CancelledAuthorizationAnswersAccessDeniedComplianceIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "cancelling an authorization returns access_denied with no code on {0}")
     @EnumSource(Database::class)
-    fun cancellingAuthorizationReturnsAccessDenied(database: Database) {
+    fun cancellingAnAuthorizationReturnsAccessDeniedWithNoCode(database: Database) {
         withContainer(database) { sympauthy, registry ->
             val internalState = withFlowClient(sympauthy) { flow ->
                 val authorize = flow.get(authorizeUrl(sympauthy, registry))

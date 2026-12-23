@@ -28,14 +28,14 @@ import java.util.concurrent.atomic.AtomicReference
  * the routes, are what the running server says, and a fetch leaves the container for a host on the machine running
  * the test.
  *
- * Issue: [#200](https://github.com/sympauthy/sympauthy/issues/200), and `docs/design/branding.md`.
+ * Source: [#200](https://github.com/sympauthy/sympauthy/issues/200), and `docs/design/branding.md`.
  */
 @Tag("feature")
 class BrandingFeatureIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "answers the default brand with nothing configured on {0}")
     @EnumSource(Database::class)
-    fun answersSympAuthysBrandWithNothingConfigured(database: Database) {
+    fun answersTheDefaultBrandWithNothingConfigured(database: Database) {
         withBrandedContainer(database, emptyMap()) { sympauthy ->
             val stylesheet = get(sympauthy, "/branding/tokens.css").body()
             assertTrue("--primary:" in stylesheet, "the design system's tokens are in the native image")

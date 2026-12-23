@@ -37,7 +37,7 @@ import org.junit.jupiter.params.provider.EnumSource
  * `profile` claim, both clients must be allowed that scope and both flows must request it — a required claim
  * outside the consented scopes is not collected, and no step would appear.
  *
- * Issue: [#281](https://github.com/sympauthy/sympauthy/issues/281).
+ * Source: [#281](https://github.com/sympauthy/sympauthy/issues/281).
  */
 @Tag("feature")
 class ProvisionalSignUpFeatureIT : AbstractSympauthyIT() {

@@ -43,7 +43,7 @@ class JsonClaimFeatureIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "a document is answered as an object by every place publishing it on {0}")
     @EnumSource(Database::class)
-    fun keepsADocumentAboutAPerson(database: Database) {
+    fun documentIsAnsweredAsAnObjectByEveryPlacePublishingIt(database: Database) {
         withAdminAndApp(database) { sympauthy, admin, app ->
             val adminToken = signUpFirstAdmin(sympauthy, admin, ADMIN_EMAIL)
             val signedUp = signUpAndExchange(sympauthy, app, EMAIL)

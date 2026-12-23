@@ -41,11 +41,11 @@ import org.junit.jupiter.params.provider.EnumSource
  * [sympauthy#536](https://github.com/sympauthy/sympauthy/issues/536).
  */
 @Tag("security")
-class FlowStateReplayIT : AbstractSympauthyIT() {
+class FlowStateReplaySecurityIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "the state of a cancelled flow cannot be replayed on {0}")
     @EnumSource(Database::class)
-    fun cancelledStateCannotBeReplayed(database: Database) {
+    fun stateOfACancelledFlowCannotBeReplayed(database: Database) {
         withContainer(database) { sympauthy, registry ->
             val internalState = withFlowClient(sympauthy) { flow ->
                 internalState(flow.get(authorizeUrl(sympauthy, registry)))
@@ -69,7 +69,7 @@ class FlowStateReplayIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "the state of a completed flow does not hand its code out again on {0}")
     @EnumSource(Database::class)
-    fun completedStateDoesNotHandOutTheCodeAgain(database: Database) {
+    fun stateOfACompletedFlowDoesNotHandItsCodeOutAgain(database: Database) {
         withContainer(database) { sympauthy, registry ->
             val internalState = withFlowClient(sympauthy) { flow ->
                 internalState(flow.get(authorizeUrl(sympauthy, registry)))

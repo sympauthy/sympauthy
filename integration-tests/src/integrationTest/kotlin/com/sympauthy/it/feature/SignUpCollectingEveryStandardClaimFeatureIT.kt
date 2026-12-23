@@ -33,11 +33,11 @@ import java.util.UUID
  * https://openid.net/specs/openid-connect-core-1_0.html#StandardClaims).
  */
 @Tag("feature")
-class SignUpWithAllOpenIdClaimFeatureIT : AbstractSympauthyIT() {
+class SignUpCollectingEveryStandardClaimFeatureIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "sign-up collects and verifies all OpenID claims on {0}")
     @EnumSource(Database::class)
-    fun signsUpCollectingAllOpenIdClaims(database: Database) {
+    fun signUpCollectsAndVerifiesAllOpenIdClaims(database: Database) {
         withCustomContainer(
             database,
             build = { fixture, registry ->

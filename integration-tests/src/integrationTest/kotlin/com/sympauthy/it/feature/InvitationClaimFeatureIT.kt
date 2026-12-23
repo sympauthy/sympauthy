@@ -77,7 +77,7 @@ class InvitationClaimFeatureIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "an address locked by an invitation {1} created is held to, and kept as spelled on {0}")
     @MethodSource("creatorsAcrossDatabases")
-    fun signsUpUnderTheLockedAddress(database: Database, creator: Creator) {
+    fun addressLockedByAnInvitationIsHeldToAndKeptAsSpelled(database: Database, creator: Creator) {
         withContainer(database, extraConfig = addressConfig(), scopes = ADDRESS_SCOPES) { sympauthy, registry ->
             val token = invitationToken(sympauthy, creator, locked = true)
 
@@ -113,7 +113,7 @@ class InvitationClaimFeatureIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "an address locked by an invitation and held by another account fails the sign-up on {0}")
     @EnumSource(Database::class)
-    fun failsWhereTheLockedAddressIsTaken(database: Database) {
+    fun addressLockedByAnInvitationAndHeldByAnotherAccountFailsTheSignUp(database: Database) {
         withContainer(database, extraConfig = addressConfig(), scopes = ADDRESS_SCOPES) { sympauthy, registry ->
             signUp(registry, INVITED)
             val token = invitationToken(sympauthy, Creator.CONFIGURATION, locked = true)
@@ -133,7 +133,7 @@ class InvitationClaimFeatureIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "an address left unlocked by an invitation {1} created is suggested, another kept on {0}")
     @MethodSource("creatorsAcrossDatabases")
-    fun keepsTheAddressSubmittedOverTheProposedOne(database: Database, creator: Creator) {
+    fun addressLeftUnlockedByAnInvitationIsSuggestedAnotherKept(database: Database, creator: Creator) {
         withContainer(database, extraConfig = addressConfig(), scopes = ADDRESS_SCOPES) { sympauthy, registry ->
             val token = invitationToken(sympauthy, creator, locked = false)
 
@@ -161,7 +161,7 @@ class InvitationClaimFeatureIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "a name an invitation proposes is suggested, and {1} is kept on {0}")
     @MethodSource("nameAnswersAcrossDatabases")
-    fun keepsTheNameAnsweredOverTheProposedOne(database: Database, answer: NameAnswer) {
+    fun nameAnInvitationProposesIsSuggestedAndTheAnswerIsKept(database: Database, answer: NameAnswer) {
         withContainer(database, extraConfig = nameConfig(), scopes = NAME_SCOPES) { sympauthy, registry ->
             val token = sympauthy.getBootstrapInvitationToken(NAME_INVITATION_ID)
             val state = authorizeWithInvitation(sympauthy, registry, token, "scope" to NAME_SCOPES.joinToString(" "))

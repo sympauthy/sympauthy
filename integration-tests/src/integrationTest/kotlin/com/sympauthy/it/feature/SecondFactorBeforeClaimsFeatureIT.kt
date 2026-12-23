@@ -25,7 +25,7 @@ class SecondFactorBeforeClaimsFeatureIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "a sign-up is asked for the second factor before the claims on {0}")
     @EnumSource(Database::class)
-    fun asksForTheSecondFactorBeforeTheClaims(database: Database) {
+    fun signUpIsAskedForTheSecondFactorBeforeTheClaims(database: Database) {
         withContainer(database, extraConfig = secondFactorAndClaimConfig(), scopes = SCOPES) { _, registry ->
             val flow = registry.newFlow()
                 .withSignUpHandler { credentials() }
