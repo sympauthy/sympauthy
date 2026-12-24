@@ -35,7 +35,7 @@ fun httpPostForm(
     form: Map<String, String>,
     headers: Map<String, String> = emptyMap(),
 ): HttpResponse<String> = send(
-    HttpRequest.newBuilder(URI.create(url)).POST(HttpRequest.BodyPublishers.ofString(formEncode(form))),
+    HttpRequest.newBuilder(URI.create(url)).POST(HttpRequest.BodyPublishers.ofString(query(form))),
     mapOf("Content-Type" to "application/x-www-form-urlencoded") + headers,
 )
 
@@ -75,8 +75,9 @@ private fun queryParams(url: String): Map<String, String> {
     }
 }
 
-private fun formEncode(form: Map<String, String>): String =
-    form.entries.joinToString("&") { (key, value) -> "${encode(key)}=${encode(value)}" }
+/** [params] form-encoded, in order: a query string without its `?`, or the body of a form. */
+fun query(params: Map<String, String>): String =
+    params.entries.joinToString("&") { (key, value) -> "${encode(key)}=${encode(value)}" }
 
 private fun send(request: HttpRequest.Builder, headers: Map<String, String>): HttpResponse<String> =
     client.send(

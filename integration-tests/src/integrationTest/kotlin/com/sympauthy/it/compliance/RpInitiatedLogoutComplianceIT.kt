@@ -2,10 +2,10 @@ package com.sympauthy.it.compliance
 
 import com.sympauthy.it.AbstractSympauthyIT
 import com.sympauthy.it.Database
-import com.sympauthy.it.encode
 import com.sympauthy.it.httpGet
 import com.sympauthy.it.httpPostForm
 import com.sympauthy.it.location
+import com.sympauthy.it.query
 import com.sympauthy.it.requireIdToken
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -95,7 +95,8 @@ class RpInitiatedLogoutComplianceIT : AbstractSympauthyIT() {
     )
 
     private fun logoutUrl(endpoint: String, idToken: String, postLogoutRedirectUri: String, state: String? = null) =
-        endpoint + "?id_token_hint=" + encode(idToken) +
-            "&post_logout_redirect_uri=" + encode(postLogoutRedirectUri) +
-            (state?.let { "&state=" + encode(it) } ?: "")
+        endpoint + "?" + query(
+            mapOf("id_token_hint" to idToken, "post_logout_redirect_uri" to postLogoutRedirectUri) +
+                (state?.let { mapOf("state" to it) } ?: emptyMap()),
+        )
 }

@@ -49,8 +49,8 @@ class ProvisionalSignUpFeatureIT : AbstractSympauthyIT() {
         withCustomContainer(
             database,
             listOf(
-                registry(scopes = PROFILE_SCOPES),
-                registry(Client.publicClient(RACING_CLIENT_ID), PROFILE_SCOPES, "racing"),
+                { registry(scopes = PROFILE_SCOPES) },
+                { registry(Client.publicClient(RACING_CLIENT_ID), PROFILE_SCOPES, "racing") },
             ),
             build = { fixture, (first, racing) ->
                 container(fixture, twoClientSignUpConfig(first, racing), first, racing)

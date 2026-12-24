@@ -50,17 +50,13 @@ class MockCollector : AutoCloseable {
         since: Int = 0,
         about: (AuditLogRecord) -> Boolean = { true },
     ): List<AuditLogRecord> {
-        val deadline = System.nanoTime() + AWAIT_LIMIT.toNanos()
         var taken = emptyList<AuditLogRecord>()
-        while (taken.size < expected.size && System.nanoTime() < deadline) {
-            Thread.sleep(AWAIT_INTERVAL.toMillis())
+        val message = { "the records taken within $AWAIT_LIMIT: $taken" }
+        await(message) {
             taken = records.drop(since).filter(about).distinctBy { it["metadata.uid"] }
+            taken.size >= expected.size
         }
-        assertEquals(
-            expected.sorted(),
-            taken.map { it.eventName }.sorted(),
-            "the records taken within $AWAIT_LIMIT: $taken",
-        )
+        assertEquals(expected.sorted(), taken.map { it.eventName }.sorted(), message())
         return taken
     }
 

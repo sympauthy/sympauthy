@@ -116,7 +116,7 @@ class ClientMfaEnrollmentFeatureIT : AbstractSympauthyIT() {
         block: (SympauthyContainer, InteractiveFlowRegistry) -> Unit,
     ) = withCustomContainer(
         database,
-        listOf(registry(confidentialClient())),
+        listOf({ registry(confidentialClient()) }),
         build = { fixture, (registry) -> container(fixture, mfaEnrollmentConfig(registry), registry) },
     ) { sympauthy, (registry) -> block(sympauthy, registry) }
 

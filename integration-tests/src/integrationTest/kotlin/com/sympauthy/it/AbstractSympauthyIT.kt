@@ -171,30 +171,33 @@ abstract class AbstractSympauthyIT {
         block: (SympauthyContainer, InteractiveFlowRegistry) -> Unit,
     ) = withCustomContainer(
         database,
-        listOf(registry(client, scopes)),
+        listOf({ registry(client, scopes) }),
         build = { fixture, (registry) -> container(fixture, config(registry, scopes) and extraConfig, registry) },
     ) { sympauthy, (registry) -> block(sympauthy, registry) }
 
     /**
      * Starts a caller-configured container against [database], runs [block], and always tears down — dumping the
      * container logs to stderr on failure, to make CI diagnostics actionable. [build] receives [fixture] — the one
-     * [database] creates, unless the scenario passes another — and [registries], and must return the fully
-     * configured, not-yet-started container, typically [container]. A `withAdminClient` inside [build] sets the
-     * scopes of its registry itself, which then win. [fixture] and [registries] are closed with the rest.
+     * [database] creates, unless the scenario passes another — and the registry each of [registries] builds, and
+     * must return the fully configured, not-yet-started container, typically [container]. A `withAdminClient`
+     * inside [build] sets the scopes of its registry itself, which then win.
+     *
+     * Each registry is built once [fixture] and the registries before it are open, and everything is closed with
+     * the rest, so a failure while setting up closes whatever was already started.
      */
     protected fun withCustomContainer(
         database: Database,
-        registries: List<InteractiveFlowRegistry> = listOf(registry()),
+        registries: List<() -> InteractiveFlowRegistry> = listOf({ registry() }),
         fixture: DatabaseFixture = database.createFixture(),
         build: (DatabaseFixture, List<InteractiveFlowRegistry>) -> SympauthyContainer,
         block: (SympauthyContainer, List<InteractiveFlowRegistry>) -> Unit,
     ) {
         fixture.use {
-            registries.useAll {
-                build(fixture, registries).use { sympauthy ->
+            registries.openAll { opened ->
+                build(fixture, opened).use { sympauthy ->
                     sympauthy.start()
                     try {
-                        block(sympauthy, registries)
+                        block(sympauthy, opened)
                     } catch (failure: Throwable) {
                         System.err.println("=== SYMPAUTHY CONTAINER LOGS ===")
                         System.err.println(runCatching { sympauthy.logs }.getOrElse { "(logs unavailable: $it)" })
@@ -234,8 +237,8 @@ abstract class AbstractSympauthyIT {
     ) = withCustomContainer(
         database,
         listOf(
-            registry(Client.publicClient(ADMIN_CLIENT_ID)),
-            registry(Client.confidentialClient(APP_CLIENT_ID, CLIENT_SECRET), appScopes, APP_FLOW_ID),
+            { registry(Client.publicClient(ADMIN_CLIENT_ID)) },
+            { registry(Client.confidentialClient(APP_CLIENT_ID, CLIENT_SECRET), appScopes, APP_FLOW_ID) },
         ),
         build = { fixture, (admin, app) ->
             container(fixture, config(app, appScopes) and appConfig, admin, app)
@@ -371,8 +374,7 @@ abstract class AbstractSympauthyIT {
             "code_challenge" to generatePkce().challenge,
             "code_challenge_method" to "S256",
         ) + params
-        val query = params.entries.joinToString("&") { (key, value) -> "${encode(key)}=${encode(value)}" }
-        return "${discovery(sympauthy).authorizationEndpoint}?$query"
+        return "${discovery(sympauthy).authorizationEndpoint}?${query(params)}"
     }
 
     /**
@@ -729,6 +731,9 @@ abstract class AbstractSympauthyIT {
     }
 }
 
-/** Runs [block], then closes each of these in reverse order, as nested `use` blocks would. */
-private fun <T> List<AutoCloseable>.useAll(block: () -> T): T =
-    if (isEmpty()) block() else first().use { drop(1).useAll(block) }
+/**
+ * Opens what each of these builds, in order and each inside the `use` of the ones before it, runs [block] with them
+ * all, and closes them in reverse order: one that fails to open closes those already open.
+ */
+private fun <T : AutoCloseable, R> List<() -> T>.openAll(opened: List<T> = emptyList(), block: (List<T>) -> R): R =
+    if (opened.size == size) block(opened) else this[opened.size]().use { openAll(opened + it, block) }

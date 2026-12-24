@@ -19,9 +19,9 @@ import com.sympauthy.it.Database
 import com.sympauthy.it.MockCollector
 import com.sympauthy.it.assertOAuthError
 import com.sympauthy.it.credentials
-import com.sympauthy.it.encode
 import com.sympauthy.it.httpGet
 import com.sympauthy.it.httpPostForm
+import com.sympauthy.it.query
 import com.sympauthy.it.requireIdToken
 import com.sympauthy.testcontainers.SympauthyContainer
 import com.sympauthy.testcontainers.flow.Credentials
@@ -142,9 +142,12 @@ class AuditRecordFeatureIT : AbstractSympauthyIT() {
 
                 revoke(sympauthy, checkNotNull(revoked.refreshToken), app)
                 val logout = httpGet(
-                    checkNotNull(discovery(sympauthy).endSessionEndpoint) +
-                        "?id_token_hint=" + encode(requireIdToken(loggedOut.idToken)) +
-                        "&post_logout_redirect_uri=" + encode(SIGNED_OUT_URI),
+                    checkNotNull(discovery(sympauthy).endSessionEndpoint) + "?" + query(
+                        mapOf(
+                            "id_token_hint" to requireIdToken(loggedOut.idToken),
+                            "post_logout_redirect_uri" to SIGNED_OUT_URI,
+                        ),
+                    ),
                 )
                 assertEquals(303, logout.statusCode(), "the logout should succeed, body=${logout.body()}")
                 val byAdmin = listOf(first, last).map { sidOf(sympauthy, it.idToken) }

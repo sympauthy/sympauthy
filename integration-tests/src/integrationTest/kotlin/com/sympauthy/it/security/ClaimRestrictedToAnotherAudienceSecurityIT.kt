@@ -42,8 +42,8 @@ class ClaimRestrictedToAnotherAudienceSecurityIT : AbstractSympauthyIT() {
         withCustomContainer(
             database,
             listOf(
-                registry(Client.publicClient(BILLING_CLIENT_ID), PROFILE_SCOPES, BILLING_FLOW_ID),
-                registry(Client.publicClient(OWN_CLIENT_ID), PROFILE_SCOPES, OWN_FLOW_ID),
+                { registry(Client.publicClient(BILLING_CLIENT_ID), PROFILE_SCOPES, BILLING_FLOW_ID) },
+                { registry(Client.publicClient(OWN_CLIENT_ID), PROFILE_SCOPES, OWN_FLOW_ID) },
             ),
             build = { fixture, (billing, storefront) ->
                 container(fixture, twoAudienceConfig(billing, storefront), billing, storefront)
