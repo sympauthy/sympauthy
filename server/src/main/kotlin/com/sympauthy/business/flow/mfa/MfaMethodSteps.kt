@@ -65,9 +65,23 @@ fun InteractiveFlowSession.canUse(type: MfaMethodType): Boolean = when (type) {
 }
 
 /**
+ * Whether [this] session carries the step of a method to enroll, which follows the choice of one: the method the
+ * end-user picked there, or the one method there was to pick.
+ */
+val InteractiveFlowSession.hasEnrollmentStep: Boolean
+    get() = steps.any { it in ENROLLMENT_STEPS }
+
+/**
+ * Whether [this] session carries the step of a method's challenge, which follows the choice of one.
+ */
+val InteractiveFlowSession.hasChallengeStep: Boolean
+    get() = steps.any { it in CHALLENGE_STEPS }
+
+/**
  * Whether [this] session proved a second factor: it passed its MFA step, and not by skipping the choice of a method to
  * enroll or by passing it over, neither of which enrolls anything. A method enrolled from that choice is the method's
- * step following it, so a session carrying the choice and none of those steps passed it without one.
+ * step following it, and a challenge answered is its own step, so a session carrying the choice and neither of those
+ * steps passed it without one.
  */
 val OnGoingInteractiveFlowSession.secondFactorProven: Boolean
-    get() = mfaPassed && (InteractiveFlowStep.MFA_ENROLLMENT !in steps || steps.any { it in ENROLLMENT_STEPS })
+    get() = mfaPassed && (InteractiveFlowStep.MFA_ENROLLMENT !in steps || hasEnrollmentStep || hasChallengeStep)

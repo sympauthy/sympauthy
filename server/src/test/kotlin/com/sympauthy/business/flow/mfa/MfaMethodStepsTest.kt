@@ -51,6 +51,18 @@ class MfaMethodStepsTest {
     }
 
     @Test
+    fun `secondFactorProven - Prove one where a challenge was answered beside a choice to enroll`() {
+        val session = sessionOf(
+            InteractiveFlowStep.REAUTHENTICATION,
+            InteractiveFlowStep.MFA_CHALLENGE,
+            InteractiveFlowStep.TOTP_CHALLENGE,
+            InteractiveFlowStep.MFA_ENROLLMENT
+        )
+
+        assertTrue(session.secondFactorProven)
+    }
+
+    @Test
     fun `secondFactorProven - Prove one where a method was enrolled from the choice`() {
         val session = sessionOf(
             InteractiveFlowStep.SIGN_UP,

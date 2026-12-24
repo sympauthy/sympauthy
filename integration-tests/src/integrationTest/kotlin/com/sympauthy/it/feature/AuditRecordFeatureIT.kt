@@ -80,6 +80,11 @@ class AuditRecordFeatureIT : AbstractSympauthyIT() {
                     signUp.single { it.eventName == UPDATE_USER }["unmapped.claims_changed"],
                     "the Update names the claim the person gave, and not its value",
                 )
+                assertEquals(
+                    true,
+                    signUp.single { it.eventName == LOGON }["is_mfa"],
+                    "the TOTP enrolled proved a second factor",
+                )
 
                 val since = collector.records.size
                 val signedIn = registry.newFlow()

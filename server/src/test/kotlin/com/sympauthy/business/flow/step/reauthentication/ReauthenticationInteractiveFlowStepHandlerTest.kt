@@ -157,6 +157,11 @@ class ReauthenticationInteractiveFlowStepHandlerTest {
         every { session.flowType } returns InteractiveFlowType.LINK_PROVIDER
         every { session.initiatingClientId } returns "web"
         every { session.mfaPassed } returns true
+        every { session.steps } returns listOf(
+            InteractiveFlowStep.CONFIRM,
+            InteractiveFlowStep.REAUTHENTICATION,
+            InteractiveFlowStep.LINK_PROVIDER
+        )
         coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns
             InteractiveFlowSessionStepReauthentication(UUID.randomUUID(), userId, provenDate, UUID.randomUUID())
         coEvery { userManager.markAuthenticated(userId, provenDate) } just runs

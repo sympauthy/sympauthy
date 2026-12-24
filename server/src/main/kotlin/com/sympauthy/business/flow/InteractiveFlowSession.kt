@@ -166,7 +166,8 @@ class OnGoingInteractiveFlowSession(
     /**
      * True if the end-user has successfully completed the MFA step for this session.
      *
-     * Skipping an optional enrollment completes it too, without proving a second factor: whether one was proven is
+     * Skipping an optional enrollment completes it too, and so does passing it over where the browser can use none of
+     * the methods it offers, neither proving a second factor: whether one was proven is
      * [com.sympauthy.business.flow.mfa.secondFactorProven].
      */
     val mfaPassed: Boolean get() = mfaPassedDate != null
