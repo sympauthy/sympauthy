@@ -155,7 +155,12 @@ class SignInController(
             pageUriMapper.getSignUpRedirectUri(session, flow)?.toString()
         } else null
 
-        val resetPasswordRedirectUrl = if (signIn.passwordResetAllowed && passwordResetManager.isOffered(flow)) {
+        // The sign-up it serves is an invitation's, which reaches no existing account, and a reset would sign one in.
+        val resetPasswordRedirectUrl = if (
+            signIn.passwordResetAllowed &&
+            current.step != InteractiveFlowStep.SIGN_UP &&
+            passwordResetManager.isOffered(flow)
+        ) {
             pageUriMapper.getResetPasswordRedirectUriOrNull(session, flow)?.toString()
         } else null
 

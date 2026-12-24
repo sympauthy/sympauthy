@@ -81,23 +81,18 @@ class InteractiveFlowRouteTest {
     }
 
     @Test
-    fun `servedOn - Serve the sign-up on the sign-in route only where the flow declares no sign-up page`() {
+    fun `servedOn - Serve no reset beside the sign-up, and the sign-in only where the flow declares no sign-up page`() {
         val session = mockk<OnGoingInteractiveFlowSession>()
         val signUp = InteractiveFlowCurrentStep(InteractiveFlowStep.SIGN_UP, InteractiveFlowStepPage.SignUp, session)
 
         assertEquals(
-            setOf(
-                InteractiveFlowRoute.SIGN_UP,
-                InteractiveFlowRoute.PASSWORD_RESET,
-                InteractiveFlowRoute.PROVIDER_AUTHORIZE
-            ),
+            setOf(InteractiveFlowRoute.SIGN_UP, InteractiveFlowRoute.PROVIDER_AUTHORIZE),
             served(signUp, session, flow(signUpPage))
         )
         assertEquals(
             setOf(
                 InteractiveFlowRoute.SIGN_UP,
                 InteractiveFlowRoute.SIGN_IN,
-                InteractiveFlowRoute.PASSWORD_RESET,
                 InteractiveFlowRoute.PROVIDER_AUTHORIZE
             ),
             served(signUp, session, flow(null))

@@ -156,12 +156,23 @@ class SignInControllerTest {
         every { signInManager.signInEnabled } returns false
         coEvery { providerManager.listEnabledProviders() } returns emptyList()
         coEvery { authorizationManager.isSignUpOffered(session, flow) } returns false
-        every { passwordResetManager.isOffered(flow) } returns false
 
         val result = getSignInConfiguration(signingUp)
 
         assertNull(result.redirectUrl)
         assertNull(result.signUpRedirectUrl, "no sign-up page is declared to link to")
+    }
+
+    @Test
+    fun `getSignInConfiguration - Link to no password reset on the sign-up the flow declares no page for`() = runTest {
+        every { signInManager.signInEnabled } returns false
+        coEvery { providerManager.listEnabledProviders() } returns emptyList()
+        coEvery { authorizationManager.isSignUpOffered(session, flow) } returns false
+
+        val result = getSignInConfiguration(signingUp)
+
+        assertNull(result.resetPasswordRedirectUrl)
+        coVerify(exactly = 0) { pageUriMapper.getResetPasswordRedirectUriOrNull(any(), any()) }
     }
 
     @Test

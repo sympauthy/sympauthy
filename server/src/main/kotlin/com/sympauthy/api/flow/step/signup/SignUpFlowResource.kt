@@ -35,8 +35,9 @@ data class SignUpFlowResource(
     @get:Schema(
         name = "reset_password_redirect_url",
         description = "URL of the step where an end-user who already has a user and forgot their password asks " +
-            "to reset it. Absent when the flow configures no reset steps, when this server sends no mail, when " +
-            "signing in with a password is disabled, or when `redirect_url` is present."
+            "to reset it. Absent when an invitation started the flow, when the flow configures no reset steps, " +
+            "when this server sends no mail, when signing in with a password is disabled, or when `redirect_url` " +
+            "is present."
     )
     @get:JsonProperty("reset_password_redirect_url")
     val resetPasswordRedirectUrl: String? = null,

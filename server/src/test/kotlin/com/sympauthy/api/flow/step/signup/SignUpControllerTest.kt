@@ -115,9 +115,9 @@ class SignUpControllerTest {
         coEvery { authorizationManager.isSignUpAllowed(session) } returns true
         every { signUpManager.passwordSignUpEnabled } returns passwordEnabled
         coEvery { providerManager.listEnabledProviders() } returns providers
-        every { passwordResetManager.isOffered(flow) } returns resetOffered
         if (establishingStep == InteractiveFlowStep.SIGN_IN) {
             coEvery { pageUriMapper.getSignInRedirectUri(session, flow) } returns signInUri
+            every { passwordResetManager.isOffered(flow) } returns resetOffered
         }
         coEvery { pageUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
         coEvery {
@@ -223,6 +223,23 @@ class SignUpControllerTest {
         assertNull(result.resetPasswordRedirectUrl)
         coVerify(exactly = 0) { pageUriMapper.getResetPasswordRedirectUriOrNull(any(), any()) }
     }
+
+    @Test
+    fun `getSignUpConfiguration - Link to no password reset where the session establishes its account by signing up`() =
+        runTest {
+            givenTheSignUpStep(
+                passwordEnabled = false,
+                establishingStep = InteractiveFlowStep.SIGN_UP,
+                resetOffered = true
+            )
+
+            val result = controller.getSignUpConfiguration(
+                StateAuthentication("encoded-state"), observedRequestOf(), httpRequest
+            )
+
+            assertNull(result.resetPasswordRedirectUrl)
+            coVerify(exactly = 0) { pageUriMapper.getResetPasswordRedirectUriOrNull(any(), any()) }
+        }
 
     @Test
     fun `getSignUpConfiguration - Link back to the sign-in where the session establishes its account by signing in`() =

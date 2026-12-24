@@ -94,10 +94,11 @@ enum class InteractiveFlowRoute {
                 )
             }
 
+            // The sign-up a session stands on is an invitation's, and a reset would give the session the existing
+            // account it proves, on which the invitation would then be consumed.
             InteractiveFlowStep.SIGN_UP -> setOfNotNull(
                 SIGN_UP,
                 SIGN_IN.takeIf { flow.signUpStepUri == flow.signInUri },
-                PASSWORD_RESET,
                 PROVIDER_AUTHORIZE
             )
 
