@@ -2,8 +2,13 @@ package com.sympauthy.business.provider
 
 import com.sympauthy.business.claim.EnabledClaim
 import com.sympauthy.business.claim.OpenIdConnectClaimId
+import java.time.DateTimeException
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
 
 /**
  * Information about the user either:
@@ -80,5 +85,46 @@ data class RawProviderClaims(
         OpenIdConnectClaimId.COUNTRY -> country
         OpenIdConnectClaimId.UPDATED_AT -> updatedAt?.toString()
         else -> null
+    }
+}
+
+/**
+ * Read a claim [value] a provider answered with as a string: a string as it is, a number or a boolean as its text,
+ * and `null` for anything else. A list or an object has no text a claim could hold, and the text the JVM gives it
+ * would name every person whose answer has the same shape alike.
+ */
+fun providerClaimStringOrNull(value: Any?): String? = when (value) {
+    is String -> value
+    is Number, is Boolean -> value.toString()
+    else -> null
+}
+
+/**
+ * Read a claim [value] a provider answered with as a boolean, `null` for anything but a JSON boolean.
+ */
+fun providerClaimBooleanOrNull(value: Any?): Boolean? = value as? Boolean
+
+/**
+ * Read a claim [value] a provider answered with as an ISO 8601 date, `null` for anything else.
+ */
+fun providerClaimDateOrNull(value: Any?): LocalDate? {
+    val text = providerClaimStringOrNull(value) ?: return null
+    return try {
+        LocalDate.parse(text, DateTimeFormatter.ISO_DATE)
+    } catch (_: DateTimeParseException) {
+        null
+    }
+}
+
+/**
+ * Read a claim [value] a provider answered with as OpenID Connect Core §5.1 defines `updated_at`, a JSON number of
+ * seconds since the epoch, `null` for anything else and for a number outside the range of a date.
+ */
+fun providerClaimEpochSecondsOrNull(value: Any?): LocalDateTime? {
+    val epochSeconds = (value as? Number)?.toLong() ?: return null
+    return try {
+        LocalDateTime.ofInstant(Instant.ofEpochSecond(epochSeconds), ZoneId.of("UTC"))
+    } catch (_: DateTimeException) {
+        null
     }
 }

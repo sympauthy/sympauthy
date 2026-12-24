@@ -19,6 +19,9 @@ class ProvidersConfigValidator {
      * existing account is found by them, and empty otherwise — an OAuth2 provider by a path in its user info,
      * and an OpenID Connect one by requesting the scope OpenID Connect Core §5.4 returns the claim under.
      *
+     * A path in an OAuth2 provider's user info must name one member: a claim holds one value, and a path that may
+     * match several, through a wildcard, a filter, a deep scan or a slice, answers a list instead.
+     *
      * A claim no scope of OpenID Connect Core §5.4 returns is not checked on an OpenID Connect provider: which
      * scope of that provider yields it, if any, is the provider's own to say.
      */
@@ -86,6 +89,16 @@ class ProvidersConfigValidator {
                         configExceptionOf("$keyPrefix.user-info.paths", "config.provider.user_info.missing_subject_key")
                     )
                 }
+                parsed.userInfoPaths
+                    .filterValues { path -> !path.isDefinite }
+                    .forEach { (pathKey, _) ->
+                        subCtx.addError(
+                            configExceptionOf(
+                                "$keyPrefix.user-info.paths.${pathKey.name.lowercase()}",
+                                "config.provider.user_info.indefinite_path"
+                            )
+                        )
+                    }
                 requiredIdentifierClaims
                     .filter { claimId -> getUserInfoPathKeyOrNull(claimId)?.let(parsed.userInfoPaths::get) == null }
                     .forEach { claimId ->

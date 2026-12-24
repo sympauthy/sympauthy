@@ -45,6 +45,25 @@ class ProvidersConfigValidatorTest {
     }
 
     @Test
+    fun `validate - Refuse an OAuth2 provider mapping a path that may match several members`() {
+        val ctx = ConfigParsingContext()
+        val provider = oauth2Provider(ProviderUserInfoPathKey.EMAIL)
+        val parsed = provider.copy(
+            userInfoPaths = provider.userInfoPaths!! + (ProviderUserInfoPathKey.EMAIL to JsonPath.compile(
+                "$.emails[?(@.primary)].value"
+            ))
+        )
+
+        val providers = validator.validate(ctx, listOf(parsed), requiredIdentifierClaims = emptyList())
+
+        assertTrue(providers.isEmpty())
+        assertEquals(
+            listOf("providers.discord.user-info.paths.email" to "config.provider.user_info.indefinite_path"),
+            ctx.errors.map { it.key to it.messageId }
+        )
+    }
+
+    @Test
     fun `validate - Refuse an OAuth2 provider for an identifier claim no path can carry`() {
         val ctx = ConfigParsingContext()
 
