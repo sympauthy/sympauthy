@@ -140,9 +140,10 @@ jobs:
           - platform: macos-x64
             runner: macos-15-intel
             small_runner: false
-          # The same free arm64 macOS runner the nightly builds on, and the same concession. Without
-          # it a release asks that machine for a fully optimised image, which it cannot hold: the
-          # quick build already exhausts its memory half the nights.
+          # The free arm64 macOS runner has 3 cores and ~7.5GB, which native-image spends over half of
+          # every stage garbage collecting before it exhausts the heap outright. The reusable workflow
+          # says what it trades away to fit a machine that size; the binary it produces is less
+          # optimised than its siblings.
           - platform: macos-arm64
             runner: macos-latest
             small_runner: true
