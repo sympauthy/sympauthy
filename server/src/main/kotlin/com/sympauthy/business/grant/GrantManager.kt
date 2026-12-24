@@ -189,7 +189,8 @@ open class GrantManager(
      * refresh descended from them, stands under it.
      *
      * [audienceId] identifies the audience the grant is opened for, which is the audience of the client the
-     * authorization was requested by.
+     * authorization was requested by, and [consentId] the consent it is opened under, which the authorization
+     * recorded for its client: revoking that consent revokes the grant, whatever its client is later declared to be.
      *
      * A session opens one grant: the unique index over the session a grant came from refuses a second, and
      * with the grant written as the session completes, the request refused is one whose completion lost to a
@@ -201,7 +202,8 @@ open class GrantManager(
         session: InteractiveFlowSession,
         oauth2: InteractiveFlowSessionTypeOAuth2Authorize,
         userId: UUID,
-        audienceId: String
+        audienceId: String,
+        consentId: UUID
     ): Grant = try {
         createGrant(
             userId = userId,
@@ -214,6 +216,7 @@ open class GrantManager(
             consentedScopes = oauth2.consentedScopes ?: emptyList(),
             consentedAt = oauth2.consentedAt,
             consentedBy = oauth2.consentedBy?.name,
+            consentId = consentId,
             clientScopes = emptyList(),
             authenticationDate = oauth2.authenticationDate,
             passwordId = oauth2.passwordId,
@@ -313,6 +316,7 @@ open class GrantManager(
         consentedScopes: List<String>,
         consentedAt: LocalDateTime?,
         consentedBy: String?,
+        consentId: UUID? = null,
         clientScopes: List<String>,
         authenticationDate: LocalDateTime?,
         passwordId: UUID?,
@@ -337,6 +341,7 @@ open class GrantManager(
             consentedScopes = consentedScopes.toTypedArray(),
             consentedAt = consentedAt,
             consentedBy = consentedBy,
+            consentId = consentId,
             clientScopes = clientScopes.toTypedArray(),
             authenticationDate = authenticationDate,
             passwordId = passwordId,
@@ -578,10 +583,12 @@ open class GrantManager(
     }
 
     /**
-     * Revoke every grant of [userId] opened for the audience identified by [audienceId] that is still live,
-     * except the act-as ones, recording it as revoked at [revokedAt], and return how many there were. Why a
-     * consent spares the act-as grants is `docs/design/grants.md`. [revoker] names who revoked them, as
+     * Revoke every grant of [userId] opened under the consent identified by [consentId] that is still live, recording
+     * it as revoked at [revokedAt], and return how many there were. [revoker] names who revoked them, as
      * [AuditManager.recordLogoffs] takes it.
+     *
+     * A grant rests on the consent it was opened under whatever its client is later declared to be, and an act-as
+     * grant rests on none, so it is never among them; see `docs/design/grants.md`.
      *
      * The grants are selected and written holding the lock over the account of [userId], which is released only
      * when they commit: a refresh or a code exchange under one of those grants either has its tokens committed
@@ -590,20 +597,16 @@ open class GrantManager(
      * committed.
      */
     @Transactional
-    open suspend fun revokeGrantsByUserAndAudience(
+    open suspend fun revokeGrantsByConsent(
         userId: UUID,
-        audienceId: String,
+        consentId: UUID,
         revokedAt: LocalDateTime,
         revokedBy: GrantRevokedBy,
         revokedById: UUID?,
         revoker: AuditCause? = null
     ): Int {
         return lockManager.withLock(listOf(LockKey.User(userId))) {
-            val ids = grantRepository.findLiveIdsByUserIdAndAudienceIdAndActorGrantIdIsNullAt(
-                userId = userId,
-                audienceId = audienceId,
-                revokedAt = revokedAt
-            )
+            val ids = grantRepository.findLiveIdsByConsentIdAt(consentId = consentId, revokedAt = revokedAt)
             revokeByIds(ids, revokedAt, revokedBy, revokedById, revoker)
         }.also { tokenMetrics.recordRevocations(revokedBy.metricName, null, it) }
     }

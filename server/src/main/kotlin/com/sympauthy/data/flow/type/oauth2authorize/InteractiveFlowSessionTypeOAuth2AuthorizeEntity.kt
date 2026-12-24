@@ -44,6 +44,12 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeEntity(
     val requestError: String? = null,
 
     /**
+     * Whether the authorize request carried `prompt=consent`, which shows the consent page with every consentable
+     * scope it asks for, those already consented included.
+     */
+    val consentPrompted: Boolean = false,
+
+    /**
      * When the person proved a credential of the account this authorization is for, null until one has.
      * It is what every token this authorization produces states as `auth_time`; which credentials set it,
      * and why a second factor does not move it, is `docs/design/security.md`.

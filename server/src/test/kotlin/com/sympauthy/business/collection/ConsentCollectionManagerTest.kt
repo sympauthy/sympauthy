@@ -3,6 +3,7 @@ package com.sympauthy.business.collection
 import com.sympauthy.api.criteriaOf
 import com.sympauthy.business.audience.Audience
 import com.sympauthy.business.audience.AudienceManager
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.client.ClientManager
 import com.sympauthy.business.client.ClientReference
 import com.sympauthy.business.consent.Consent
@@ -48,9 +49,12 @@ class ConsentCollectionManagerTest {
         id = id,
         userId = userId,
         audienceId = "default",
+        clientId = null,
         promptedByClientId = "client",
         scopes = listOf("openid"),
+        userConsentedScopes = emptyList(),
         consentedAt = consentedAt,
+        updatedAt = consentedAt,
         revokedAt = null,
         revokedBy = null,
         revokedById = null
@@ -115,6 +119,19 @@ class ConsentCollectionManagerTest {
     }
 
     @Test
+    fun `listUserConsents - Name the third-party client a consent was given to, and none for an audience's`() =
+        runTest {
+            val audienceConsent = consent(id(1), consentedAt)
+            val clientConsent = consent(id(2), consentedAt.plusDays(1)).copy(clientId = "partner")
+            knownClientReferences()
+            coEvery { consentManager.findActiveConsentsByUser(userId) } returns listOf(audienceConsent, clientConsent)
+
+            val result = consentCollectionManager.listUserConsents(user, criteriaOf(), firstPage)
+
+            assertEquals(listOf(null, ClientReference("partner", "Web app")), result.items.map { it.client })
+        }
+
+    @Test
     fun `listUserConsents - Keep the consents a client the configuration no longer declares prompted`() = runTest {
         val legacy = consent(id(1), consentedAt).copy(promptedByClientId = "legacy")
         knownClientReferences()
@@ -146,7 +163,11 @@ class ConsentCollectionManagerTest {
         sort: String? = null,
         query: String? = null
     ): com.sympauthy.business.collection.CollectionCriteria {
-        every { audienceManager.listAudiences() } returns listOf(Audience(id = "default", tokenAudience = "default"))
+        every { audienceManager.listAudiences() } returns listOf(Audience(
+            id = "default",
+            tokenAudience = "default",
+            firstPartyConsent = FirstPartyConsent.AUTOMATIC
+        ))
         coEvery { consentManager.listPromptedByClientIds() } returns listOf("client", "legacy")
         coEvery { clientManager.getClientFieldValues(listOf("client", "legacy")) } returns listOf(
             CollectionFieldValue("client", "fields.client_id.client", "Web app"),

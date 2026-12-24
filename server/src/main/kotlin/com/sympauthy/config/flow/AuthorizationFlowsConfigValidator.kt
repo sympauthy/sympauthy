@@ -84,6 +84,7 @@ class AuthorizationFlowsConfigValidator {
             validateClaimsUri = UriBuilder.of(flowUri).path("claims/validate").build(),
             errorUri = UriBuilder.of(flowUri).path("error").build(),
             confirmUri = UriBuilder.of(flowUri).path("confirm").build(),
+            consentUri = UriBuilder.of(flowUri).path("consent").build(),
             resetPassword = ResetPasswordPages(
                 resetPasswordUri = UriBuilder.of(flowUri).path("reset-password").build(),
                 validateUri = UriBuilder.of(flowUri).path("reset-password/validate").build(),
@@ -108,6 +109,7 @@ class AuthorizationFlowsConfigValidator {
         val signInUri = resolveUri(flowRootUri, parsed.signInUri)
         val signUpUri = parsed.signUpUri?.let { resolveUri(flowRootUri, it) }
         val confirmUri = parsed.confirmUri?.let { resolveUri(flowRootUri, it) }
+        val consentUri = parsed.consentUri?.let { resolveUri(flowRootUri, it) }
         val collectClaimsUri = resolveUri(flowRootUri, parsed.collectClaimsUri)
         val validateClaimsUri = resolveUri(flowRootUri, parsed.validateClaimsUri)
         val errorUri = resolveUri(flowRootUri, parsed.errorUri)
@@ -176,6 +178,7 @@ class AuthorizationFlowsConfigValidator {
             signInUri = signInUri,
             signUpUri = signUpUri,
             confirmUri = confirmUri,
+            consentUri = consentUri,
             collectClaimsUri = collectClaimsUri,
             validateClaimsUri = validateClaimsUri,
             errorUri = errorUri,

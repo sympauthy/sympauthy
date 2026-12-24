@@ -43,10 +43,10 @@ class ClientUserController(
 ) {
 
     @Operation(
-        description = "Retrieve the users with an active consent for this client's audience. Users are ordered " +
-            "by the date of their current consent, oldest first, and no other order can be asked for. An " +
-            "end-user consenting again moves to the end, so a walk through the pages can skip a user or see " +
-            "one twice.",
+        description = "Retrieve the users holding an active consent this client acts under: the one its " +
+            "audience's first-party clients share where this client is first-party, its own where it is " +
+            "third-party. Users are ordered by the date they first gave that consent, oldest first, and no other " +
+            "order can be asked for. A consent revoked and given again moves its user to the end.",
         tags = ["client"],
         parameters = [
             Parameter(
@@ -89,8 +89,8 @@ class ClientUserController(
         val client = clientAuth.client
         val pageParams = paginationUtil.resolvePageParams(page, size)
         val criteria = collectionCriteriaOf(request, clientUserManager.capabilities())
-        val users = clientUserManager.listUsersForAudience(
-            audience = client.audience,
+        val users = clientUserManager.listUsersForClient(
+            client = client,
             criteria = criteria,
             pageParams = pageParams
         )
@@ -104,7 +104,7 @@ class ClientUserController(
     }
 
     @Operation(
-        description = "Retrieve a user with an active consent for this client's audience.",
+        description = "Retrieve a user holding an active consent this client acts under.",
         tags = ["client"],
         responses = [
             ApiResponse(responseCode = "200", description = "The user."),
@@ -124,7 +124,7 @@ class ClientUserController(
     ): ClientUserResource {
         val clientAuth = authentication.clientAuthentication
         val client = clientAuth.client
-        val clientUser = clientUserManager.findUserForAudienceOrNull(client.audience.id, userId).orNotFound()
+        val clientUser = clientUserManager.findUserForClientOrNull(client, userId).orNotFound()
         return userMapper.toResource(clientUser)
     }
 }

@@ -28,6 +28,7 @@ class GrantMapper {
             consentedScopes = entity.consentedScopes.toList(),
             consentedAt = entity.consentedAt,
             consentedBy = mapConsentedBy(entity.consentedBy),
+            consentId = entity.consentId,
             clientScopes = entity.clientScopes.toList(),
             authenticationDate = entity.authenticationDate,
             requestedClaims = mapRequestedClaims(entity),

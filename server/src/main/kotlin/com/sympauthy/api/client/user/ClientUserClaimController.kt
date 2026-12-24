@@ -15,7 +15,6 @@ import com.sympauthy.business.claim.ClaimAclManager
 import com.sympauthy.business.claim.ClaimManager
 import com.sympauthy.business.claim.ConsentAwareCollectedClaimManager
 import com.sympauthy.business.claim.GeneratedClaimsManager
-import com.sympauthy.business.consent.ConsentManager
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.user.ClientUserManager
 import com.sympauthy.security.SecurityRule.IS_CLIENT
@@ -42,7 +41,6 @@ class ClientUserClaimController(
     @Inject private val clientUserManager: ClientUserManager,
     @Inject private val claimManager: ClaimManager,
     @Inject private val generatedClaimsManager: GeneratedClaimsManager,
-    @Inject private val consentManager: ConsentManager,
     @Inject private val claimAclManager: ClaimAclManager,
     @Inject private val consentAwareCollectedClaimManager: ConsentAwareCollectedClaimManager,
     @Inject private val collectedClaimUpdateMapper: CollectedClaimUpdateMapper,
@@ -70,9 +68,8 @@ class ClientUserClaimController(
         val clientAuth = authentication.clientAuthentication
         val client = clientAuth.client
         val audienceId = client.audience.id
-        val clientUser = clientUserManager.findUserForAudienceOrNull(audienceId, userId).orNotFound()
-        val consent = consentManager.findActiveConsentByAudienceOrNull(userId, audienceId).orNotFound()
-        val doors = claimAclManager.getTokenDoors(clientAuth.claimAclContext(consent.scopes))
+        val clientUser = clientUserManager.findUserForClientOrNull(client, userId).orNotFound()
+        val doors = claimAclManager.getTokenDoors(clientAuth.claimAclContext(clientUser.consent.scopes))
         val claims = consentAwareCollectedClaimManager.findByUserIdAndReadableByClient(userId, audienceId, doors)
         val generatedClaimValues = generatedClaimsManager.computeValuesReadableByClient(clientUser.user, doors)
         return claimMapper.toResource(userId, claims, generatedClaimValues)
@@ -116,8 +113,7 @@ class ClientUserClaimController(
         val client = clientAuth.client
         val audienceId = client.audience.id
 
-        val clientUser = clientUserManager.findUserForAudienceOrNull(audienceId, userId).orNotFound()
-        val consent = consentManager.findActiveConsentByAudienceOrNull(userId, audienceId).orNotFound()
+        val clientUser = clientUserManager.findUserForClientOrNull(client, userId).orNotFound()
 
         // Asked before the ACL below, which could not change the answer (`docs/design/claims.md`): a deployment
         // whose ACL opens the client write over an identifier is told that, rather than told the client may not
@@ -135,7 +131,7 @@ class ClientUserClaimController(
         // Validate all keys are claims of this audience and writable by the client. A claim of another
         // audience is refused rather than ignored, the same as one the client may not write: the caller named
         // it, and a silent success would read as the value having been stored.
-        val doors = claimAclManager.getTokenDoors(clientAuth.claimAclContext(consent.scopes))
+        val doors = claimAclManager.getTokenDoors(clientAuth.claimAclContext(clientUser.consent.scopes))
         val invalidClaim = body.keys.firstOrNull { claimId ->
             val claim = claimManager.findByIdOrNull(claimId)
             claim == null ||

@@ -4,6 +4,7 @@ import com.sympauthy.api.criteriaOf
 import com.sympauthy.api.exception.LocalizedHttpException
 import com.sympauthy.business.audience.Audience
 import com.sympauthy.business.audience.AudienceManager
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.authorization.RequestedClaims
 import com.sympauthy.business.claim.ClaimManager
 import com.sympauthy.business.claim.CollectedClaim
@@ -84,7 +85,7 @@ class GrantCollectionManagerTest {
     private fun knownConfiguration() {
         coEvery { clientManager.getClientFieldValues(listOf("web", "legacy")) } returns clientFieldValues
         every { audienceManager.listAudiences() } returns listOf(
-            Audience(id = "default", tokenAudience = "default")
+            Audience(id = "default", tokenAudience = "default", firstPartyConsent = FirstPartyConsent.AUTOMATIC)
         )
         coEvery { scopeManager.listEnabledScopes() } returns listOf("openid", "profile", "read").map { scopeId ->
             mockk<EnabledScope> { every { scope } returns scopeId }

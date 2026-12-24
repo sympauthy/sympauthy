@@ -32,7 +32,8 @@ class ConsentCollectionManager(
 
     /**
      * Read the page [pageParams] names of the consents the [user] has granted and not
-     * revoked that [criteria] keep, each with the client whose authorization request last updated it.
+     * revoked that [criteria] keep, of both kinds, each with the client whose authorization request last updated it
+     * and, for a consent given to a third-party client, that client.
      */
     suspend fun listUserConsents(
         user: User,
@@ -44,8 +45,16 @@ class ConsentCollectionManager(
             criteria = criteria,
             pageParams = pageParams
         )
-        val clients = clientManager.getClientReferences(page.items.map(Consent::promptedByClientId))
-        return page.map { ConsentWithClient(it, clients.getValue(it.promptedByClientId)) }
+        val clients = clientManager.getClientReferences(
+            page.items.flatMap { listOfNotNull(it.promptedByClientId, it.clientId) }.distinct()
+        )
+        return page.map { consent ->
+            ConsentWithClient(
+                consent = consent,
+                client = consent.clientId?.let(clients::getValue),
+                promptedByClient = clients.getValue(consent.promptedByClientId)
+            )
+        }
     }
 
     /**
@@ -78,10 +87,12 @@ class ConsentCollectionManager(
     }
 
     /**
-     * One consent of the collection, with the client whose authorization request last updated it.
+     * One consent of the collection, with the third-party client it was given to, null for an audience's, and the
+     * client whose authorization request last updated it.
      */
     data class ConsentWithClient(
         val consent: Consent,
+        val client: ClientReference?,
         val promptedByClient: ClientReference
     )
 }

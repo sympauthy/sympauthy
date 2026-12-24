@@ -14,8 +14,8 @@ import com.sympauthy.business.claim.ConsentAwareCollectedClaimManager
 import com.sympauthy.business.claim.EnabledClaim
 import com.sympauthy.business.claim.GeneratedClaimsManager
 import com.sympauthy.business.client.Client
+import com.sympauthy.business.client.ClientKind
 import com.sympauthy.business.consent.Consent
-import com.sympauthy.business.consent.ConsentManager
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.token.AuthenticationToken
 import com.sympauthy.business.user.ClientUser
@@ -50,8 +50,6 @@ class ClientUserClaimControllerTest {
     @MockK
     lateinit var generatedClaimsManager: GeneratedClaimsManager
 
-    @MockK
-    lateinit var consentManager: ConsentManager
 
     @MockK
     lateinit var claimAclManager: ClaimAclManager
@@ -83,7 +81,8 @@ class ClientUserClaimControllerTest {
         secret = null,
         audience = audience,
         allowedGrantTypes = emptySet(),
-        authorizationFlow = null
+        authorizationFlow = null,
+        kind = ClientKind.FIRST_PARTY
     )
 
     /** What the client [authentication] carries presents, acting on a person who consented to [CONSENTED_SCOPE]. */
@@ -119,22 +118,9 @@ class ClientUserClaimControllerTest {
     }
 
     @Test
-    fun `getUserClaims - Throw 404 when the user is not of the client audience`() = runTest {
-        coEvery { clientUserManager.findUserForAudienceOrNull(AUDIENCE, userId) } returns null
+    fun `getUserClaims - Throw 404 when the user holds no consent the client acts under`() = runTest {
+        coEvery { clientUserManager.findUserForClientOrNull(client, userId) } returns null
 
-        val exception = assertThrows<LocalizedHttpException> {
-            controller.getUserClaims(authentication(), userId)
-        }
-
-        assertEquals(HttpStatus.NOT_FOUND, exception.status)
-    }
-
-    @Test
-    fun `getUserClaims - Throw 404 when the user has not consented to the client audience`() = runTest {
-        coEvery { clientUserManager.findUserForAudienceOrNull(AUDIENCE, userId) } returns clientUser
-        coEvery { consentManager.findActiveConsentByAudienceOrNull(userId, AUDIENCE) } returns null
-
-        // The claim reads are left unstubbed: reaching the assertion is proof nothing was read without a consent.
         val exception = assertThrows<LocalizedHttpException> {
             controller.getUserClaims(authentication(), userId)
         }
@@ -261,13 +247,13 @@ class ClientUserClaimControllerTest {
     }
 
     /**
-     * The reads every call makes before it looks at the body: the account and the consent, both under the
-     * audience of the client [authentication] carries. What each of those records carries is stubbed by the
+     * The reads every call makes before it looks at the body: the account, with the consent the client
+     * [authentication] carries acts under. What each of those records carries is stubbed by the
      * tests that get far enough to read it.
      */
     private suspend fun stubResolvedUser() {
-        coEvery { clientUserManager.findUserForAudienceOrNull(AUDIENCE, userId) } returns clientUser
-        coEvery { consentManager.findActiveConsentByAudienceOrNull(userId, AUDIENCE) } returns consent
+        coEvery { clientUserManager.findUserForClientOrNull(client, userId) } returns clientUser
+        every { clientUser.consent } returns consent
     }
 
     private companion object {

@@ -28,6 +28,14 @@ data class AdminAudienceResource(
     )
     @get:JsonProperty("invitation_enabled")
     val invitationEnabled: Boolean,
+    @get:Schema(
+        description = "How the consent the audience's first-party clients share is obtained: `automatic` without " +
+                "a page, `prompted` on the consent page for the scopes the end-user has not consented to yet. A " +
+                "third-party client's consent is always asked.",
+        allowableValues = ["automatic", "prompted"]
+    )
+    @get:JsonProperty("first_party_consent")
+    val firstPartyConsent: String,
     @get:Schema(description = "Number of clients the audience groups.")
     @get:JsonProperty("clients_count")
     val clientsCount: Int

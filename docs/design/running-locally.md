@@ -43,6 +43,7 @@ templates:
 
 clients:
   dev:
+    kind: first-party
     public: false
     secret: dev
     allowed-grant-types: [ authorization_code, refresh_token, client_credentials ]
@@ -55,6 +56,7 @@ flows:
     type: web
     sign-in: http://localhost:5173/sign-in
     sign-up: http://localhost:5173/sign-up
+    consent: http://localhost:5173/consent
     collect-claims: http://localhost:5173/claims/edit
     validate-claims: http://localhost:5173/claims/validate
     error: http://localhost:5173/error

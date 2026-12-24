@@ -1,6 +1,7 @@
 package com.sympauthy.config.invitation
 
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.claim.ClaimAcl
 import com.sympauthy.business.claim.ClaimAclExpression
 import com.sympauthy.business.claim.ClaimDataType
@@ -20,9 +21,24 @@ class BootstrapInvitationsConfigValidatorTest {
     private val validator = BootstrapInvitationsConfigValidator()
 
     private val audiencesById = mapOf(
-        "default" to Audience(id = "default", tokenAudience = "default", invitationEnabled = true),
-        "billing" to Audience(id = "billing", tokenAudience = "billing", invitationEnabled = true),
-        "closed" to Audience(id = "closed", tokenAudience = "closed", invitationEnabled = false)
+        "default" to Audience(
+            id = "default",
+            tokenAudience = "default",
+            invitationEnabled = true,
+            firstPartyConsent = FirstPartyConsent.AUTOMATIC
+        ),
+        "billing" to Audience(
+            id = "billing",
+            tokenAudience = "billing",
+            invitationEnabled = true,
+            firstPartyConsent = FirstPartyConsent.AUTOMATIC
+        ),
+        "closed" to Audience(
+            id = "closed",
+            tokenAudience = "closed",
+            invitationEnabled = false,
+            firstPartyConsent = FirstPartyConsent.AUTOMATIC
+        )
     )
 
     private fun claim(id: String, audienceId: String? = null) = PersonalClaim(

@@ -1,6 +1,7 @@
 package com.sympauthy.config.claim
 
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.claim.Claim
 import com.sympauthy.business.claim.ClaimDataType
 import com.sympauthy.business.claim.ClaimGroup
@@ -20,7 +21,11 @@ class ClaimsConfigValidatorTest {
     private val validator = ClaimsConfigValidator(ClaimAclValidator())
 
     private val audiencesById = mapOf(
-        "billing" to Audience(id = "billing", tokenAudience = "billing")
+        "billing" to Audience(
+            id = "billing",
+            tokenAudience = "billing",
+            firstPartyConsent = FirstPartyConsent.AUTOMATIC
+        )
     )
 
     private fun parsedClaim(

@@ -1,5 +1,6 @@
 package com.sympauthy.config.audience
 
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.config.ConfigParser
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.audience.AudienceConfigurationProperties.Companion.AUDIENCES_KEY
@@ -10,7 +11,8 @@ data class ParsedAudience(
     val id: String?,
     val tokenAudience: String?,
     val signUpEnabled: Boolean?,
-    val invitationEnabled: Boolean?
+    val invitationEnabled: Boolean?,
+    val firstPartyConsent: FirstPartyConsent?
 )
 
 @Singleton
@@ -63,12 +65,22 @@ class AudiencesConfigParser(
                 AudienceConfigurationProperties::invitationEnabled
             )
         }
+        // Required although it is read once per audience: whether a person is asked before the audience's
+        // applications read their data is the operator's to state for each audience, so no value is supplied here.
+        val firstPartyConsent = subCtx.parse {
+            parser.getEnumOrThrow<AudienceConfigurationProperties, FirstPartyConsent>(
+                properties,
+                "$AUDIENCES_KEY.${properties.id}.first-party-consent",
+                AudienceConfigurationProperties::firstPartyConsent
+            )
+        }
         ctx.merge(subCtx)
         return ParsedAudience(
             id = id,
             tokenAudience = tokenAudience,
             signUpEnabled = signUpEnabled,
-            invitationEnabled = invitationEnabled
+            invitationEnabled = invitationEnabled,
+            firstPartyConsent = firstPartyConsent
         )
     }
 }

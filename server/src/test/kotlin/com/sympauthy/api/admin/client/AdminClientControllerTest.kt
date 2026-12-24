@@ -58,6 +58,7 @@ class AdminClientControllerTest {
         clientId = clientId,
         displayName = null,
         type = "confidential",
+        kind = "first_party",
         audienceId = "default",
         allowedGrantTypes = listOf("authorization_code"),
         authorizationFlowId = null,

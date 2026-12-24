@@ -3,12 +3,14 @@ package com.sympauthy.business.token
 import com.sympauthy.api.exception.OAuth2Exception
 import com.sympauthy.business.actas.ActAsRuleManager
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.claim.ClaimAclContext
 import com.sympauthy.business.claim.ClaimAclManager
 import com.sympauthy.business.claim.ClaimAclTokenDoors
 import com.sympauthy.business.claim.CollectedClaimManager
 import com.sympauthy.business.client.Client
+import com.sympauthy.business.client.ClientKind
 import com.sympauthy.business.client.GrantType
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.grant.Grant
@@ -61,15 +63,24 @@ class TokenExchangeManagerTest {
     private val actAsRuleManager = mockk<ActAsRuleManager>()
     private val auditManager = mockk<AuditManager>(relaxed = true)
 
-    private val defaultAudience = Audience(id = "default", tokenAudience = "default-aud")
-    private val backendAudience = Audience(id = "backend", tokenAudience = "backend-aud")
+    private val defaultAudience = Audience(
+        id = "default",
+        tokenAudience = "default-aud",
+        firstPartyConsent = FirstPartyConsent.AUTOMATIC
+    )
+    private val backendAudience = Audience(
+        id = "backend",
+        tokenAudience = "backend-aud",
+        firstPartyConsent = FirstPartyConsent.AUTOMATIC
+    )
 
     private val actingClient = Client(
         id = CLIENT_ID,
         secret = null,
         audience = defaultAudience,
         allowedGrantTypes = emptySet(),
-        authorizationFlow = null
+        authorizationFlow = null,
+        kind = ClientKind.FIRST_PARTY
     )
 
     private val userId = UUID.randomUUID()

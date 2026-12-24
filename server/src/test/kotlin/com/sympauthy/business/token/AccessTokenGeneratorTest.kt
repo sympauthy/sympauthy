@@ -2,6 +2,7 @@ package com.sympauthy.business.token
 
 import com.nimbusds.jwt.JWTClaimsSet
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.authorization.RequestedClaims
 import com.sympauthy.business.claim.ClaimAcl
 import com.sympauthy.business.claim.ClaimAclExpression
@@ -191,7 +192,11 @@ class AccessTokenGeneratorTest {
         )
     }
 
-    private fun audience() = Audience(id = AUDIENCE_ID, tokenAudience = TOKEN_AUDIENCE)
+    private fun audience() = Audience(
+        id = AUDIENCE_ID,
+        tokenAudience = TOKEN_AUDIENCE,
+        firstPartyConsent = FirstPartyConsent.AUTOMATIC
+    )
 
     private fun claim(
         id: String,

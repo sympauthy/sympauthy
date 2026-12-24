@@ -41,6 +41,11 @@ class GrantEntity(
     val consentedAt: LocalDateTime? = null,
     val consentedBy: String? = null,
     /**
+     * The consent this grant was opened under, which revoking revokes it and a refresh checks. Null where no person
+     * consented to anything for it: a `client_credentials` grant and an act-as grant.
+     */
+    val consentId: UUID? = null,
+    /**
      * Scopes for client_credentials flows (client scopes only).
      */
     val clientScopes: Array<String>,

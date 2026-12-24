@@ -6,6 +6,7 @@ import com.sympauthy.data.flow.InteractiveFlowSessionRepository
 import com.sympauthy.data.flow.InteractiveFlowSessionSecurityContextRepository
 import com.sympauthy.data.flow.provider.InteractiveFlowSessionProviderRepository
 import com.sympauthy.data.flow.step.confirm.InteractiveFlowSessionStepConfirmRepository
+import com.sympauthy.data.flow.step.consent.InteractiveFlowSessionStepConsentRepository
 import com.sympauthy.data.flow.step.linkprovider.InteractiveFlowSessionStepLinkProviderRepository
 import com.sympauthy.data.flow.step.mfaenrollment.InteractiveFlowSessionStepMfaEnrollmentRepository
 import com.sympauthy.data.flow.step.passwordreset.InteractiveFlowSessionStepPasswordResetRepository
@@ -39,6 +40,7 @@ open class InteractiveFlowSessionCleaner(
     @Inject private val oauth2Repository: InteractiveFlowSessionTypeOAuth2AuthorizeRepository,
     @Inject private val providerRepository: InteractiveFlowSessionProviderRepository,
     @Inject private val confirmRepository: InteractiveFlowSessionStepConfirmRepository,
+    @Inject private val consentRepository: InteractiveFlowSessionStepConsentRepository,
     @Inject private val reauthenticationRepository: InteractiveFlowSessionStepReauthenticationRepository,
     @Inject private val passwordResetRepository: InteractiveFlowSessionStepPasswordResetRepository,
     @Inject private val linkProviderRepository: InteractiveFlowSessionStepLinkProviderRepository,
@@ -77,6 +79,9 @@ open class InteractiveFlowSessionCleaner(
         val deferredConfirmCount = async {
             confirmRepository.deleteBySessionIdIn(expiredSessionIds)
         }
+        val deferredConsentCount = async {
+            consentRepository.deleteBySessionIdIn(expiredSessionIds)
+        }
         val deferredReauthenticationCount = async {
             reauthenticationRepository.deleteBySessionIdIn(expiredSessionIds)
         }
@@ -107,6 +112,7 @@ open class InteractiveFlowSessionCleaner(
         deferredOAuth2Count.await()
         deferredProviderCount.await()
         deferredConfirmCount.await()
+        deferredConsentCount.await()
         deferredReauthenticationCount.await()
         deferredPasswordResetCount.await()
         deferredLinkProviderCount.await()

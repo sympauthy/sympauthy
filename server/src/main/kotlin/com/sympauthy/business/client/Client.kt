@@ -1,6 +1,7 @@
 package com.sympauthy.business.client
 
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.flow.AuthorizationFlow
 import com.sympauthy.business.receiver.Callback
 import com.sympauthy.business.receiver.Receiver
@@ -19,9 +20,15 @@ data class Client(
 
     /**
      * The [Audience] this client belongs to.
-     * Clients in the same audience share user consent, and scopes/claims can be restricted per audience.
+     * Its first-party clients share the person's consent, and scopes/claims can be restricted per audience.
      */
     val audience: Audience,
+
+    /**
+     * Whether this client is one of its audience's own applications or an outside party, which decides whose consent
+     * it acts under. The configuration states it for every client, and no template can state it for one.
+     */
+    val kind: ClientKind,
 
     /**
      * Whether this client is a public client (e.g. SPA, mobile app, CLI tool).
@@ -116,4 +123,19 @@ data class Client(
         get() = receivers.firstOrNull { it.receives(Callback.SHARED_SIGNALS) }
 
     fun supportsGrantType(grantType: GrantType): Boolean = grantType in allowedGrantTypes
+
+    /**
+     * Whether an authorization of this client asks the person, on the consent page, for the consentable scopes they
+     * have not consented to yet: always for a third-party client, and for a first-party client where its audience's
+     * consent is [FirstPartyConsent.PROMPTED].
+     */
+    val asksConsent: Boolean
+        get() = kind == ClientKind.THIRD_PARTY || audience.firstPartyConsent == FirstPartyConsent.PROMPTED
+
+    /**
+     * Identifier of the client the consent this client acts under is given to: its own where it is third-party, and
+     * null where it is first-party and acts under the consent its audience's first-party clients share.
+     */
+    val consentClientId: String?
+        get() = id.takeIf { kind == ClientKind.THIRD_PARTY }
 }

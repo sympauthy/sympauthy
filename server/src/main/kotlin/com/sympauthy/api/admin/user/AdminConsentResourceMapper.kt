@@ -13,14 +13,17 @@ class AdminConsentResourceMapper(
 ) {
 
     fun toResource(consentWithClient: ConsentWithClient): AdminConsentResource {
-        val (consent, promptedByClient) = consentWithClient
+        val (consent, client, promptedByClient) = consentWithClient
         return AdminConsentResource(
             consentId = consent.id,
             userId = consent.userId,
+            client = client?.let(clientMapper::toReferenceResource),
             audienceId = consent.audienceId,
             promptedByClient = clientMapper.toReferenceResource(promptedByClient),
             scopes = consent.scopes,
+            userConsentedScopes = consent.userConsentedScopes,
             consentedAt = consent.consentedAt,
+            updatedAt = consent.updatedAt,
             revokedAt = consent.revokedAt,
             revokedBy = toRevokedByString(consent.revokedBy),
             revokedById = consent.revokedById,

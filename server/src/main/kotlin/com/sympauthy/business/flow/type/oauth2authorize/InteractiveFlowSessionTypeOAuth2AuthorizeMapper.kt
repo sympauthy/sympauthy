@@ -39,6 +39,7 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeMapper {
             codeChallengeMethod = codeChallengeMethod,
             invitationId = entity.invitationId,
             requestError = requestError(entity.requestError),
+            consentPrompted = entity.consentPrompted,
             authenticationDate = entity.authenticationDate,
             passwordId = entity.passwordId,
             passkeyId = entity.passkeyId,

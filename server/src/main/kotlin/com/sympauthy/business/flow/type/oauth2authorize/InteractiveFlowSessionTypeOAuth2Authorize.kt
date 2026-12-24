@@ -92,6 +92,12 @@ data class InteractiveFlowSessionTypeOAuth2Authorize(
     val requestError: OAuth2ErrorCode? = null,
 
     /**
+     * Whether the request carried `prompt=consent`, which shows the consent page with every consentable scope in
+     * [consentedScopes], those already consented included, whatever the client's audience decides.
+     */
+    val consentPrompted: Boolean = false,
+
+    /**
      * When the end-user proved a credential of the account this authorization is for: a password checked,
      * a third-party provider's callback resolved to the account, the account created at sign-up, or a code
      * proving a password reset. Null until one has been proven.
@@ -115,17 +121,21 @@ data class InteractiveFlowSessionTypeOAuth2Authorize(
     val passkeyId: UUID? = null,
 
     /**
-     * Consentable scopes that the user consented to during the authorization process.
+     * The consentable scopes the request asks for, which the authorization consents to once its consent step is
+     * settled: the end-user accepts every one the consent page asks about, or leaves. Null where the request was
+     * refused.
      */
     val consentedScopes: List<String>? = null,
 
     /**
-     * When the consentable scopes were consented.
+     * When the consentable scopes were recorded in the end-user's consent, as the session completed. Null until then.
      */
     val consentedAt: LocalDateTime? = null,
 
     /**
-     * How the consentable scopes were consented (auto or user).
+     * How the consentable scopes were consented, decided as the session completes: [ConsentedBy.USER] where the
+     * end-user gave every one of them on a consent page, this one or an earlier one, and [ConsentedBy.AUTO]
+     * otherwise. Null until then.
      */
     val consentedBy: ConsentedBy? = null,
 

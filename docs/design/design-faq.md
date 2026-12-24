@@ -476,9 +476,9 @@ A per-client setting leaves two behaviours for one scope, and a client could not
 specification which one it is under. Keycloak's split separates a refresh token tied to a session
 with the server from one that is not, and [this server keeps no session between
 authorizations](oauth2-authorization.md#what-this-document-does-not-settle): every refresh token is
-already usable while the person is away. While every consent is given automatically, a consented
-`offline_access` would be obtained on request exactly as a built-in one is, and what the person is
-asked about offline access is the consent step's to decide once there is a page to ask on.
+already usable while the person is away. A consented `offline_access` would put the client's
+technical marker asking for a refresh token on [the consent page](consent.md#when-a-person-is-asked)
+beside the data the person discloses, and the page asks only about data.
 Refusing the request is what §11 has a server not do: it ignores an `offline_access` it cannot
 honour, and the `scope` a client is answered with tells it what it was granted.
 
@@ -4124,6 +4124,174 @@ languages are not the languages those pages translate, so the optional member st
 
 ---
 
+## Consent
+
+### Who decides whether a client shares its audience's consent?
+
+**Decision:** Each client, through `clients.<id>.kind`, `first-party` or `third-party`, which every
+client states and no template can state for it. First-party clients share the audience's consent; a
+third-party client holds one of its own.
+
+**Options considered:**
+
+- **The audience alone**, every client of an audience sharing its consent, as before.
+- **A client first-party unless it says otherwise**, as Keycloak, Okta and Auth0 treat a client an
+  administrator creates.
+- **A template stating the kind** for the clients built from it.
+
+**Rationale:**
+
+An audience cannot tell its own applications from a partner's, so a partner's app declared in it
+would read whatever the person gave the audience's own apps, and nobody would have asked the person
+about the partner. Defaulting to first-party leaves that open for every operator who forgot to mark
+a partner's app, and the gap is silent: the app works, with every consent the audience holds. A
+template shared by several clients would make the kind a default again.
+
+### Where is it decided whether a consent is asked?
+
+**Decision:** An audience's `first-party-consent` decides it for the first-party clients sharing its
+consent, `automatic` or `prompted`, and a third-party client is always asked.
+
+**Options considered:**
+
+- **A prompted-or-automatic switch on each client**, as Keycloak's *Consent required*.
+- **An automatic consent for a third-party client too.**
+
+**Rationale:**
+
+With one consent shared by the audience's first-party clients, a client asking would be answered by
+another that did not, and the next to ask would reuse what the first was told: the switch has to be
+where the consent is. Sharing a person's data with an outside party is the person's decision, so no
+setting removes the page for it; Auth0 offers no such option either.
+
+### Which scopes is a person asked about again?
+
+**Decision:** Only the consentable scopes the request asks for that the person has not accepted on
+the page before, a scope consented automatically counting as not accepted.
+
+**Options considered:**
+
+- **Asking again on any difference from the scopes consented**, as authentik does.
+- **Counting a scope consented automatically as consented.**
+
+**Rationale:**
+
+A narrower request than the one consented to would ask again for what the person already gave. An
+automatically consented scope counted as consented would leave an operator who switches an audience
+to `prompted` with consents nobody gave, never asked about until the client asks for a new scope.
+
+### Where does the consent step stand in an authorization?
+
+**Decision:** After the sign-in or the sign-up and the second factor, and before the claims step.
+
+**Options considered:**
+
+- **Last, right before completion.**
+- **First, before the person signs in.**
+
+**Rationale:**
+
+The claims step collects the claims of the scopes consented, so placed last the consent page would
+come after the claims were collected, before the person agreed. Which scopes are new depends on
+whose account it is, so a page before the sign-in cannot know what to ask.
+
+### Is a consent page required on every flow?
+
+**Decision:** No. `flows.<id>.consent` is required only on a flow serving a third-party client or a
+first-party client of a `prompted` audience; a request carrying `prompt=consent` and a consentable
+scope is refused with `consent_required` on a flow declaring none.
+
+**Options considered:**
+
+- **Required on every flow.**
+
+**Rationale:**
+
+A deployment whose clients are never asked would build a page nobody sees, so the requirement
+follows the clients a flow serves rather than the flow.
+
+### How is `prompt=consent` refused where no consent page exists?
+
+**Decision:** With `consent_required`, on a session created already failed, so the person is sent to
+the error page and leaving it hands them back to the `redirect_uri`, ranked after every other
+refusal.
+
+**Options considered:**
+
+- **`consent_required` sent straight to the `redirect_uri`**, as a refused `prompt=none` is.
+- **`prompt=consent` served without a page** where the flow declares none.
+
+**Rationale:**
+
+Only `none` forbids the error page, and the cause here is the deployment's configuration, which an
+operator reads on the session like any other refusal. Serving the request without a page would
+answer a client that asked for the person to be prompted with a consent nobody gave.
+
+### How is it recorded how a consent was given?
+
+**Decision:** Per scope: a consent holds the scopes the person accepted on the page beside all its
+scopes, and a grant is `consented_by: user` where every consentable scope it was opened under was
+given on a page.
+
+**Options considered:**
+
+- **Once per consent**, as a grant's `consented_by` is.
+
+**Rationale:**
+
+A consent merges the scopes of several authorizations, so one value would either ask again for what
+the person gave or claim they gave what was given automatically.
+
+### Does a consent keep its identifier?
+
+**Decision:** Yes, while it is active: an authorization adding scopes updates it in place, and only
+moves when it was last updated, and the client recorded as prompting it, where it changes something.
+An administrator revokes a consent by that identifier.
+
+**Options considered:**
+
+- **A new identifier on every authorization**, the old consent revoked and replaced, as before.
+
+**Rationale:**
+
+An identifier an administrator listed would be `not_found` after the person's next sign-in, and a
+grant could not name the consent it was opened under. Revoking and replacing also moved every
+consent to the end of a collection ordered on when it was given, so a walk through its pages could
+skip one.
+
+### Does a grant rest on the consent its client is declared to act under now?
+
+**Decision:** No. A grant records the consent it was opened under, and keeps it whatever its
+client's kind is later declared to be.
+
+**Options considered:**
+
+- **The consent the client's current kind names**, read afresh at every refresh and revocation.
+
+**Rationale:**
+
+A client whose kind changed would take its grants out of reach of the consent they were opened
+under: a client made third-party would keep refreshing under the audience's consent after the person
+revoked it, since its own consent would be what the refresh read. A client's kind is configuration,
+as its audience is, and a grant records its audience for the same reason.
+
+### Does revoking an audience's consent reach its third-party clients?
+
+**Decision:** No. Revoking a consent revokes the grants resting on it, and the audience's third-party
+clients rest on consents of their own.
+
+**Options considered:**
+
+- **Revoking the audience's consent reaching every client of the audience**, as before.
+
+**Rationale:**
+
+Third-party clients are separate parties, each with a consent of its own to revoke. A person
+withdrawing what they gave the audience's applications has said nothing about a partner they
+consented to separately.
+
+---
+
 ## The `prompt` of an authorization
 
 ### How is `prompt` answered when no session is kept between authorizations?
@@ -4132,8 +4300,9 @@ languages are not the languages those pages translate, so the optional member st
 session written already failed, and the browser is sent straight to the client's `redirect_uri` —
 as is every other refusal of a request carrying `none` whose `redirect_uri` was validated. `none`
 beside another value is refused with `invalid_request`. `login` and `select_account` are met by the
-sign-in or the sign-up every authorization goes through; `consent` and any value not understood are
-ignored. The discovery document lists `none`, `login`, `select_account` and `create` under
+sign-in or the sign-up every authorization goes through; `consent` shows [the consent
+page](consent.md#when-a-person-is-asked), and any value not understood is ignored. The discovery
+document lists `none`, `login`, `select_account`, `consent` and `create` under
 `prompt_values_supported`.
 
 **Options considered:**
@@ -4142,8 +4311,8 @@ ignored. The discovery document lists `none`, `login`, `select_account` and `cre
 - **A `prompt=none` request refused for another parameter sent to the error page**, as every other
   refused request is.
 - **`login_required` answered ahead of the other refusals.**
-- **`consent` and any value not understood refused with `invalid_request`**, as OpenID Connect
-  Prompt Create 1.0 §4.1 recommends for a value missing from `prompt_values_supported`.
+- **Any value not understood refused with `invalid_request`**, as OpenID Connect Prompt Create 1.0
+  §4.1 recommends for a value missing from `prompt_values_supported`.
 - **No `prompt_values_supported`**, as the document publishes no `ui_locales_supported`.
 
 **Rationale:**
@@ -4160,9 +4329,9 @@ on it until it gave up. So every refusal that can reach the client does, and onl
 A request refused anyway is answered with the error the client can correct. Answering
 `login_required` first would tell it to send the person through a flow that would then refuse it.
 
-Clients already send `prompt=consent`, often beside `offline_access`, and refusing it would refuse
-them before any consent step exists; OpenID Connect Core recommends ignoring a value a server does
-not understand. `ui_locales_supported` is withheld because the server cannot know which languages
+OpenID Connect Core recommends ignoring a value a server does not understand, and refusing one would
+fail a client for a value a later release may serve, as `consent` was ignored until a consent page
+existed. `ui_locales_supported` is withheld because the server cannot know which languages
 the pages translate, while it knows which `prompt` values it serves, and a value served and not
 listed cannot be found by a client reading the document.
 

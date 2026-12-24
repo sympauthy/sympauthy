@@ -178,8 +178,10 @@ class GrantManagerTest {
         val saved = captureSave()
         val startedBy = SpanReference("0af7651916cd43dd8448eb211c80319c", "b7ad6b7169203331")
 
+        val consentId = UUID.randomUUID()
+
         val grant = grantManager().createAuthorizationCodeGrant(
-            session(sessionId, startedBy), oauth2, userId, "audience"
+            session(sessionId, startedBy), oauth2, userId, "audience", consentId
         )
 
         assertEquals(userId, grant.userId)
@@ -190,6 +192,7 @@ class GrantManagerTest {
         assertEquals(GrantedBy.AUTO, grant.grantedBy)
         assertEquals(listOf("email"), grant.consentedScopes)
         assertEquals(ConsentedBy.USER, grant.consentedBy)
+        assertEquals(consentId, grant.consentId)
         assertEquals(authenticationDate, grant.authenticationDate)
         assertEquals(oauth2.requestedClaims, grant.requestedClaims)
         assertEquals(sessionId, grant.sessionId)
@@ -209,7 +212,7 @@ class GrantManagerTest {
 
             val exception = assertThrows<BusinessException> {
                 grantManager().createAuthorizationCodeGrant(
-                    session(sessionId), oauth2(sessionId), UUID.randomUUID(), "audience"
+                    session(sessionId), oauth2(sessionId), UUID.randomUUID(), "audience", UUID.randomUUID()
                 )
             }
 
@@ -226,7 +229,7 @@ class GrantManagerTest {
 
         assertThrows<DataIntegrityViolationException> {
             grantManager().createAuthorizationCodeGrant(
-                session(sessionId), oauth2(sessionId), UUID.randomUUID(), "audience"
+                session(sessionId), oauth2(sessionId), UUID.randomUUID(), "audience", UUID.randomUUID()
             )
         }
     }
@@ -480,20 +483,21 @@ class GrantManagerTest {
     }
 
     @Test
-    fun `revokeGrantsByUserAndAudience - Revoke at the date given holding the lock over the account`() = runTest {
+    fun `revokeGrantsByConsent - Revoke at the date given holding the lock over the account`() = runTest {
         val userId = UUID.randomUUID()
+        val consentId = UUID.randomUUID()
         val adminId = UUID.randomUUID()
         val revokedAt = LocalDateTime.of(2026, 12, 10, 9, 30)
         val ids = List(3) { UUID.randomUUID() }
         coEvery {
-            grantRepository.findLiveIdsByUserIdAndAudienceIdAndActorGrantIdIsNullAt(userId, "audience", revokedAt)
+            grantRepository.findLiveIdsByConsentIdAt(consentId, revokedAt)
         } returns ids
         coEvery { grantRepository.updateRevokedAtByIdIn(ids, revokedAt, "CONSENT_REVOKED", adminId) } returns 3
         revokedRead()
 
-        val count = grantManager().revokeGrantsByUserAndAudience(
+        val count = grantManager().revokeGrantsByConsent(
             userId = userId,
-            audienceId = "audience",
+            consentId = consentId,
             revokedAt = revokedAt,
             revokedBy = GrantRevokedBy.CONSENT_REVOKED,
             revokedById = adminId
@@ -502,7 +506,7 @@ class GrantManagerTest {
         assertEquals(3, count)
         coVerifyOrder {
             objectLockRepository.lock(LockKey.User(userId).stripe)
-            grantRepository.findLiveIdsByUserIdAndAudienceIdAndActorGrantIdIsNullAt(userId, "audience", revokedAt)
+            grantRepository.findLiveIdsByConsentIdAt(consentId, revokedAt)
             grantRepository.updateRevokedAtByIdIn(ids, revokedAt, "CONSENT_REVOKED", adminId)
         }
     }

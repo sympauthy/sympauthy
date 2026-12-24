@@ -35,11 +35,13 @@ class AudiencesConfigValidator {
 
     private fun ParsedAudience.toAudienceOrNull(): Audience? {
         val id = this.id ?: return null
+        val firstPartyConsent = this.firstPartyConsent ?: return null
         return Audience(
             id = id,
             tokenAudience = tokenAudience ?: id,
             signUpEnabled = signUpEnabled ?: true,
-            invitationEnabled = invitationEnabled ?: false
+            invitationEnabled = invitationEnabled ?: false,
+            firstPartyConsent = firstPartyConsent
         )
     }
 }

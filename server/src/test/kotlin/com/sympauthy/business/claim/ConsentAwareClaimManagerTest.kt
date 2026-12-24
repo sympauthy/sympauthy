@@ -1,7 +1,9 @@
 package com.sympauthy.business.claim
 
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.client.Client
+import com.sympauthy.business.client.ClientKind
 import com.sympauthy.business.flow.CompletedInteractiveFlowSession
 import com.sympauthy.business.flow.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
@@ -36,14 +38,19 @@ class ConsentAwareClaimManagerTest {
     @InjectMockKs
     lateinit var manager: ConsentAwareClaimManager
 
-    private val audience = Audience(id = AUDIENCE, tokenAudience = AUDIENCE)
+    private val audience = Audience(
+        id = AUDIENCE,
+        tokenAudience = AUDIENCE,
+        firstPartyConsent = FirstPartyConsent.AUTOMATIC
+    )
 
     private val client = Client(
         id = "test-client",
         secret = null,
         audience = audience,
         allowedGrantTypes = emptySet(),
-        authorizationFlow = null
+        authorizationFlow = null,
+        kind = ClientKind.FIRST_PARTY
     )
 
     private companion object {

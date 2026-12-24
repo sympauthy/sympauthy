@@ -1,8 +1,8 @@
 package com.sympauthy.business.user
 
-import com.sympauthy.business.audience.Audience
 import com.sympauthy.business.claim.CollectedClaim
 import com.sympauthy.business.claim.CollectedClaimManager
+import com.sympauthy.business.client.Client
 import com.sympauthy.business.collection.CollectionCapabilities
 import com.sympauthy.business.collection.CollectionCriteria
 import com.sympauthy.business.collection.CollectionField
@@ -22,7 +22,8 @@ import kotlinx.coroutines.coroutineScope
 import java.util.*
 
 /**
- * Manager providing methods for the Client API to query users who have granted consent to an audience.
+ * Manager providing methods for the Client API to query the users who hold the consent a client acts under: its
+ * audience's where it is first-party, its own where it is third-party.
  */
 @Singleton
 class ClientUserManager(
@@ -51,8 +52,8 @@ class ClientUserManager(
     )
 
     /**
-     * Read the page [pageParams] names of the users who have an active consent for the given
-     * [audience], oldest consent first, out of every user [criteria] keep.
+     * Read the page [pageParams] names of the users who hold an active consent [client] acts under, oldest consent
+     * first, out of every user [criteria] keep.
      *
      * `provider_id` restricts the page to users linked to that provider, and `subject` narrows it further to
      * the account bearing it. A `subject` without a `provider_id` identifies nobody — a subject is a
@@ -62,8 +63,8 @@ class ClientUserManager(
      * The page, the filter and the total are one query each, and the three batch reads that follow are also one
      * query each, so the number of round trips does not grow with [size].
      */
-    suspend fun listUsersForAudience(
-        audience: Audience,
+    suspend fun listUsersForClient(
+        client: Client,
         criteria: CollectionCriteria,
         pageParams: PageParams
     ): Page<ClientUser> = coroutineScope {
@@ -84,14 +85,14 @@ class ClientUserManager(
         val subject = subjects.firstOrNull()
 
         val deferredTotal = async {
-            consentManager.countActiveConsentsByAudience(
-                audience = audience,
+            consentManager.countActiveConsentsByClient(
+                client = client,
                 providerId = providerId,
                 subject = subject
             )
         }
-        val consents = consentManager.listActiveConsentsByAudience(
-            audience = audience,
+        val consents = consentManager.listActiveConsentsByClient(
+            client = client,
             providerId = providerId,
             subject = subject,
             page = pageParams.page,
@@ -136,10 +137,10 @@ class ClientUserManager(
     )
 
     /**
-     * Find a specific user if they have an active consent for the given [audienceId], or null.
+     * Find the user identified by [userId] if they hold an active consent [client] acts under, or null.
      */
-    suspend fun findUserForAudienceOrNull(audienceId: String, userId: UUID): ClientUser? {
-        val consent = consentManager.findActiveConsentByAudienceOrNull(userId, audienceId) ?: return null
+    suspend fun findUserForClientOrNull(client: Client, userId: UUID): ClientUser? {
+        val consent = consentManager.findActiveConsentOrNull(userId, client) ?: return null
         val user = userManager.findByIdOrNull(userId) ?: return null
         val identifierClaims = collectedClaimManager.findIdentifierByUserId(userId)
         val providers = providerClaimsManager.findByUserId(userId)

@@ -178,6 +178,12 @@ agreed. The shipped `application` template opens both client doors to `users:cla
 opens no door, since a door opens on a scope and the template names none, and each shipped claim
 opens its own.
 
+**The consent a client's door asks about is the one the client acts under**: its audience's where
+it is first-party, its own where it is third-party, as [the consent](consent.md#what-reads-a-consent)
+says. A third-party client is therefore told a claim on consent only where the person consented to
+that client, whatever they gave the audience's own applications — through the client API and for a
+token it obtained with `client_credentials` alike.
+
 **The places a claim is published in do not ask the same door.** `/userinfo` asks the person's read
 door, because that endpoint is not client-authenticated; every other place asks the client's. A
 claim can therefore be permitted in one and refused in another before publication is asked at all —
@@ -255,8 +261,9 @@ names it instead.
 ### Reading a person's claims
 
 **A read of a person's claims names the audience it is for, and the audience is not optional.**
-Consent is recorded per user and audience, so a set of consented scopes is always some audience's,
-and whoever holds them knows which. A reader taking the scopes and not the audience would be
+A consent is given in one audience, [its first-party clients' or one third-party client's of
+it](consent.md#who-shares-a-consent), so a set of consented scopes is always some audience's, and
+whoever holds them knows which. A reader taking the scopes and not the audience would be
 modelling a state that cannot arise.
 
 **What a client is told about is its own audience, resolved from the credential.** The id token, the
@@ -307,8 +314,8 @@ the flow that writes it. A bootstrap invitation is refused at startup rather tha
 because the file it is written in is what the deployment is being told about.
 
 **A token for the person writes only the claims of the audience it was issued for, for the same
-reason.** The consent behind it is that audience's, and a claim restricted to another is refused by
-name rather than ignored. For an act-as token that is [the audience a token exchange issues
+reason.** The consent behind it was given in that audience, and a claim restricted to another is
+refused by name rather than ignored. For an act-as token that is [the audience a token exchange issues
 for](security.md#acting-as-a-person). The client and user surfaces are where either refusal is
 made, and the manager behind each leaves such a claim out the same way, so a write reaching it by
 another road sets nothing it names.

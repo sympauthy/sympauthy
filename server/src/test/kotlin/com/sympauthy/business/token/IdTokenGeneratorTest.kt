@@ -2,6 +2,7 @@ package com.sympauthy.business.token
 
 import com.nimbusds.jwt.JWTClaimsSet
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.authorization.RequestedClaims
 import com.sympauthy.business.claim.ClaimAcl
 import com.sympauthy.business.claim.ClaimAclExpression
@@ -97,7 +98,11 @@ class IdTokenGeneratorTest {
 
     private val savedEntity = slot<AuthenticationTokenEntity>()
 
-    private val audience = Audience(id = AUDIENCE, tokenAudience = AUDIENCE)
+    private val audience = Audience(
+        id = AUDIENCE,
+        tokenAudience = AUDIENCE,
+        firstPartyConsent = FirstPartyConsent.AUTOMATIC
+    )
 
     /** The doors the access token issued beside the id token comes through. */
     private val doors = mockk<ClaimAclTokenDoors>()

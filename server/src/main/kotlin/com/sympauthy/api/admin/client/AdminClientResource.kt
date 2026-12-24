@@ -22,6 +22,13 @@ data class AdminClientResource(
         allowableValues = ["public", "confidential"]
     )
     val type: String,
+    @get:Schema(
+        description = "Whose consent the client acts under. A `first_party` client shares the consent its " +
+                "audience's first-party clients hold; a `third_party` client is an outside party, consented to on " +
+                "its own and always asked.",
+        allowableValues = ["first_party", "third_party"]
+    )
+    val kind: String,
     @get:Schema(description = "Identifier of the audience the client belongs to.")
     @get:JsonProperty("audience_id")
     val audienceId: String,

@@ -211,6 +211,8 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
         val promptValues = parsePromptValues(authorizationRequest.prompt)
         val promptException = checkPrompt(promptValues)
         val loginRequiredException = checkLoginRequired(promptValues)
+        val consentPrompted = Prompt.CONSENT.wireName in promptValues
+        val consentRequiredException = checkConsentRequired(consentPrompted, scopes, flow)
 
         val invitationToken = authorizationRequest.invitationToken
         val (invitation, invitationException) = if (!invitationToken.isNullOrBlank() && client != null) {
@@ -242,7 +244,8 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
             maxAgeException to OAuth2ErrorCode.INVALID_REQUEST,
             requestedClaimsException to OAuth2ErrorCode.INVALID_REQUEST,
             promptException to OAuth2ErrorCode.INVALID_REQUEST,
-            loginRequiredException to OAuth2ErrorCode.LOGIN_REQUIRED
+            loginRequiredException to OAuth2ErrorCode.LOGIN_REQUIRED,
+            consentRequiredException to OAuth2ErrorCode.CONSENT_REQUIRED
         ).firstNotNullOfOrNull { (exception, error) -> exception?.let { it to error } }
 
         val session = startOAuth2Session(
@@ -256,6 +259,7 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
             codeChallenge = codeChallenge,
             codeChallengeMethod = codeChallengeMethod,
             invitationId = invitation?.id,
+            consentPrompted = consentPrompted,
             uiLocales = parseUiLocales(authorizationRequest.uiLocales),
             error = refusal?.first,
             requestError = refusal?.second
@@ -460,6 +464,25 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
     }
 
     /**
+     * Return the refusal of a request [consentPrompted] with `prompt=consent` asking a consentable scope among [scopes]
+     * where [flow] declares no consent page, or null where it is not. OpenID Connect Core §3.1.2.1 has the server
+     * return `consent_required` where it cannot obtain consent; a request asking no consentable scope has nothing to
+     * obtain, and is served without a consent page. Why it is ranked after every other refusal is
+     * `docs/design/oauth2-authorization.md`.
+     */
+    internal fun checkConsentRequired(
+        consentPrompted: Boolean,
+        scopes: List<EnabledScope>,
+        flow: InteractiveFlow
+    ): BusinessException? {
+        if (!consentPrompted || flow.consentUri != null || scopes.none { it is ConsentableUserScope }) return null
+        return businessExceptionOf(
+            detailsId = "authorize.prompt.consent_required",
+            descriptionId = "description.authorize.prompt.consent_required"
+        )
+    }
+
+    /**
      * Return the languages [uncheckedUiLocales] names for the pages, OpenID Connect Core §3.1.2.1: each
      * space-separated tag that is well-formed by RFC 5646 §2.1, as the client wrote it and in its order, a
      * repeated one each time. Empty where it names none.
@@ -620,17 +643,18 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
         codeChallenge: String? = null,
         codeChallengeMethod: CodeChallengeMethod? = null,
         invitationId: UUID? = null,
+        consentPrompted: Boolean = false,
         uiLocales: List<String> = emptyList(),
         error: BusinessException? = null,
         requestError: OAuth2ErrorCode? = null
     ): InteractiveFlowSession {
-        val now = LocalDateTime.now()
         // The client redirect URI is where every ending goes: the code on completion, the OAuth2 error otherwise.
         val session = sessionManager.newSession(
             flowType = InteractiveFlowType.OAUTH2_AUTHORIZE,
             // An invitation is what sends the end-user to sign up rather than sign in.
             steps = listOf(
                 if (invitationId != null) InteractiveFlowStep.SIGN_UP else InteractiveFlowStep.SIGN_IN,
+                InteractiveFlowStep.CONSENT,
                 InteractiveFlowStep.CLAIMS,
                 InteractiveFlowStep.CLAIMS_VALIDATION
             ),
@@ -641,7 +665,8 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
             error = error,
         )
 
-        // When no error, auto-consent consentable scopes at creation time.
+        // The consentable scopes the authorization consents to once its consent step is settled; when and how is
+        // decided as the session completes.
         val consentableScopes = if (error == null) {
             (scopes ?: emptyList()).filterIsInstance<ConsentableUserScope>()
         } else null
@@ -660,10 +685,9 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
 
             invitationId = invitationId,
             requestError = requestError?.errorCode,
+            consentPrompted = consentPrompted,
 
             consentedScopes = consentableScopes?.map(Scope::scope)?.toTypedArray(),
-            consentedAt = consentableScopes?.let { now },
-            consentedBy = consentableScopes?.let { ConsentedBy.AUTO.name },
         )
         oauth2Repository.save(entity)
 
@@ -796,22 +820,19 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
     }
 
     /**
-     * Set and save the consentable scopes obtained through user consent for this session's OAuth2 record.
+     * Record on [oauth2], this session's OAuth2 record, that its consentable scopes were consented, now and
+     * [consentedBy], as the session completes, and return the record as it then stands.
+     *
+     * Throws the internal `auth.interactive_flow_session.oauth2.missing` where the session holds no OAuth2 record.
      */
-    suspend fun setConsentedScopes(
+    suspend fun setConsentedBy(
         session: OnGoingInteractiveFlowSession,
-        consentedScopes: List<EnabledScope>,
+        oauth2: InteractiveFlowSessionTypeOAuth2Authorize,
         consentedBy: ConsentedBy
     ): InteractiveFlowSessionTypeOAuth2Authorize {
-        val consentedScopeIds = consentedScopes.map(Scope::scope)
         val consentedAt = LocalDateTime.now()
-        oauth2Repository.updateConsentedScopes(
-            sessionId = session.id,
-            consentedScopes = consentedScopeIds,
-            consentedAt = consentedAt,
-            consentedBy = consentedBy.name
-        )
-        return fetchOAuth2(session)
+        checkUpdated(session, oauth2Repository.updateConsentedAt(session.id, consentedAt, consentedBy.name))
+        return oauth2.copy(consentedAt = consentedAt, consentedBy = consentedBy)
     }
 
     /**

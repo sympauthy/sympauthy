@@ -22,6 +22,12 @@ class AuthorizationFlowConfigurationProperties(
     /** Where the confirm page is served. Required only where a confirm-gated flow is configured. */
     var confirm: String? = null
 
+    /**
+     * Where the consent page is served. Required only on a flow serving a third-party client, or a first-party client
+     * of an audience whose first-party consent is prompted.
+     */
+    var consent: String? = null
+
     /** Where a second factor is picked to enrol. Required only where a second factor is enabled. */
     var mfaSelectionForEnrollment: String? = null
 

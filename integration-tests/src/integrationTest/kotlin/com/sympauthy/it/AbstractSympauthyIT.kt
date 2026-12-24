@@ -105,6 +105,7 @@ abstract class AbstractSympauthyIT {
     /** A public client owning [registry]'s flow, allowed and defaulted to [scopes]. */
     private fun publicClientConfig(registry: InteractiveFlowRegistry, scopes: List<String>): Map<String, Any> =
         mapOf(
+            "kind" to "first-party",
             "public" to true,
             "authorizationFlow" to registry.flowId(),
             "allowed-grant-types" to listOf("authorization_code", "refresh_token"),
@@ -119,6 +120,7 @@ abstract class AbstractSympauthyIT {
      */
     private fun confidentialClientConfig(registry: InteractiveFlowRegistry, scopes: List<String>): Map<String, Any> =
         mapOf(
+            "kind" to "first-party",
             "public" to false,
             "secret" to requireSecret(registry),
             "authorizationFlow" to registry.flowId(),
@@ -127,6 +129,16 @@ abstract class AbstractSympauthyIT {
             "default-scopes" to scopes,
             "allowed-redirect-uris" to listOf(registry.redirectUri()),
         )
+
+    /**
+     * The admin client of [registry], granted [adminScopes], declared first-party: `withAdminClient` states no kind for
+     * the client it declares, and the server refuses a client stating none.
+     */
+    protected fun SympauthyContainer.withFirstPartyAdminClient(
+        registry: InteractiveFlowRegistry,
+        vararg adminScopes: String,
+    ): SympauthyContainer = withAdminClient(registry, *adminScopes)
+        .withConfig(mapOf("clients" to mapOf(registry.clientId() to mapOf("kind" to "first-party"))))
 
     /** The confidential client [clientId], authenticating with [CLIENT_SECRET]. */
     protected fun confidentialClient(): Client = Client.confidentialClient(clientId, CLIENT_SECRET)
@@ -219,7 +231,7 @@ abstract class AbstractSympauthyIT {
     ) = withCustomContainer(
         database,
         build = { fixture, (admin) ->
-            container(fixture, passwordAuthConfig(), admin).withAdmin().withAdminClient(admin, *adminScopes)
+            container(fixture, passwordAuthConfig(), admin).withAdmin().withFirstPartyAdminClient(admin, *adminScopes)
         },
     ) { sympauthy, (admin) -> block(sympauthy, admin) }
 
@@ -243,7 +255,7 @@ abstract class AbstractSympauthyIT {
         build = { fixture, (admin, app) ->
             container(fixture, config(app, appScopes) and appConfig, admin, app)
                 .withAdmin()
-                .withAdminClient(admin, *adminScopes)
+                .withFirstPartyAdminClient(admin, *adminScopes)
         },
     ) { sympauthy, (admin, app) -> block(sympauthy, admin, app) }
 

@@ -14,6 +14,7 @@ class ClientConfigurationProperties(
 ) {
     var template: String? = null
     var displayName: String? = null
+    var kind: String? = null
     var audience: String? = null
     var public: String? = null
     var secret: String? = null

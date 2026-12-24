@@ -128,7 +128,10 @@ class OpenIdConfigurationControllerTest {
     fun `getConfiguration - Advertise the prompt values the authorization endpoint serves`() = runTest {
         val configuration = configuration()
 
-        assertEquals(listOf("none", "login", "select_account", "create"), configuration.promptValuesSupported)
+        assertEquals(
+            listOf("none", "login", "select_account", "consent", "create"),
+            configuration.promptValuesSupported
+        )
     }
 
     @Test

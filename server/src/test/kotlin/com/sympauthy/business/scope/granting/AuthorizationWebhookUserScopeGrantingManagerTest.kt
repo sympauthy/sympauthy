@@ -1,8 +1,10 @@
 package com.sympauthy.business.scope.granting
 
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.client.AuthorizationWebhookOnFailure
 import com.sympauthy.business.client.Client
+import com.sympauthy.business.client.ClientKind
 import com.sympauthy.business.client.ClientManager
 import com.sympauthy.business.client.GrantType
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
@@ -100,12 +102,17 @@ class AuthorizationWebhookUserScopeGrantingManagerTest {
         return Client(
             id = id,
             secret = "secret",
-            audience = Audience(id = "test-audience", tokenAudience = "test-audience"),
+            audience = Audience(
+                id = "test-audience",
+                tokenAudience = "test-audience",
+                firstPartyConsent = FirstPartyConsent.AUTOMATIC
+            ),
             allowedGrantTypes = setOf(GrantType.AUTHORIZATION_CODE),
             authorizationFlow = null,
             receivers = receivers,
             authorizationWebhookOnFailure = onFailure,
-            allowedScopes = allowedScopes
+            allowedScopes = allowedScopes,
+            kind = ClientKind.FIRST_PARTY
         )
     }
 

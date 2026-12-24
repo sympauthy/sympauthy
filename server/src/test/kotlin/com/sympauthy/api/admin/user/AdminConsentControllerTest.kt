@@ -4,6 +4,7 @@ import com.sympauthy.api.admin.AdminCollectionCapabilitiesResourceMapper
 import com.sympauthy.api.admin.client.AdminClientReferenceResource
 import com.sympauthy.api.collectionRequest
 import com.sympauthy.api.defaultPaginationUtil
+import com.sympauthy.api.exception.LocalizedHttpException
 import com.sympauthy.api.noCapabilities
 import com.sympauthy.business.client.ClientReference
 import com.sympauthy.business.collection.ConsentCollectionManager
@@ -12,9 +13,15 @@ import com.sympauthy.business.collection.Page
 import com.sympauthy.business.collection.PageParams
 import com.sympauthy.business.consent.Consent
 import com.sympauthy.business.consent.ConsentManager
+import com.sympauthy.business.consent.ConsentRevokedBy
+import com.sympauthy.business.token.AuthenticationToken
 import com.sympauthy.business.user.User
 import com.sympauthy.business.user.UserManager
+import com.sympauthy.security.UserAuthentication
+import io.micronaut.http.HttpStatus
 import io.mockk.coEvery
+import io.mockk.coJustRun
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK
@@ -23,6 +30,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
 import java.time.LocalDateTime
 import java.util.*
@@ -60,9 +68,12 @@ class AdminConsentControllerTest {
         id = id,
         userId = userId,
         audienceId = "default",
+        clientId = null,
         promptedByClientId = "client",
         scopes = listOf("openid"),
+        userConsentedScopes = emptyList(),
         consentedAt = consentedAt,
+        updatedAt = consentedAt,
         revokedAt = null,
         revokedBy = null,
         revokedById = null
@@ -74,7 +85,9 @@ class AdminConsentControllerTest {
         audienceId = "default",
         promptedByClient = AdminClientReferenceResource(id = "client", displayName = null),
         scopes = listOf("openid"),
+        userConsentedScopes = emptyList(),
         consentedAt = consentedAt,
+        updatedAt = consentedAt,
         revokedAt = null,
         revokedBy = null,
         revokedById = null
@@ -82,7 +95,7 @@ class AdminConsentControllerTest {
 
     @Test
     fun `listConsents - Map every consent the page holds, and publish the page it came in`() = runTest {
-        val consent = ConsentWithClient(consent(id(1), consentedAt), ClientReference("client", null))
+        val consent = ConsentWithClient(consent(id(1), consentedAt), null, ClientReference("client", null))
         val resource = mockResource(consent.consent.id)
 
         val user = mockk<User>()
@@ -102,5 +115,35 @@ class AdminConsentControllerTest {
         assertEquals(3, result.page)
         assertEquals(7, result.size)
         assertEquals(42, result.total)
+    }
+
+    @Test
+    fun `revokeConsent - Revoke the consent the identifier names, as the administrator`() = runTest {
+        val adminId = UUID.randomUUID()
+        val consent = consent(id(2), consentedAt)
+        coEvery { consentManager.findActiveConsentOfUserOrNull(userId, consent.id) } returns consent
+        coJustRun { consentManager.revokeConsent(consent, ConsentRevokedBy.ADMIN, adminId) }
+
+        controller.revokeConsent(userId, consent.id, authenticationOf(adminId))
+
+        coVerify { consentManager.revokeConsent(consent, ConsentRevokedBy.ADMIN, adminId) }
+    }
+
+    @Test
+    fun `revokeConsent - Answer 404 for a consent the user does not hold active`() = runTest {
+        coEvery { consentManager.findActiveConsentOfUserOrNull(userId, id(3)) } returns null
+
+        val exception = assertThrows<LocalizedHttpException> {
+            controller.revokeConsent(userId, id(3), authenticationOf(UUID.randomUUID()))
+        }
+
+        assertEquals(HttpStatus.NOT_FOUND, exception.status)
+        coVerify(exactly = 0) { consentManager.revokeConsent(any(), any(), any()) }
+    }
+
+    private fun authenticationOf(userId: UUID): UserAuthentication = mockk {
+        every { authenticationToken } returns mockk<AuthenticationToken> {
+            every { grant } returns mockk { every { this@mockk.userId } returns userId }
+        }
     }
 }

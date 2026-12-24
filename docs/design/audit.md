@@ -106,8 +106,8 @@ because it is what a SIEM matches sign-ins on.
 | A client fails to authenticate at the token, revocation or introspection endpoint, naming a configured client | Authentication / Logon, failed |
 | A token exchange opens an act-as grant | Authentication / Account Switch |
 | A grant a person is behind is revoked, by whichever cause, and an act-as grant revoked however it is reached | Authentication / Logoff |
-| An authorization adds scopes the person had not consented to | User Management / Assign Privileges |
-| An administrator revokes a consent | User Management / Remove Privileges |
+| An authorization adds scopes the person had not consented to, or the person accepts on the consent page a scope consented automatically — to an audience or to a third-party client | User Management / Assign Privileges |
+| An administrator revokes a consent, an audience's or a third-party client's | User Management / Remove Privileges |
 | A password reset completes | User Management / Password Reset |
 | A reset code is refused for an account: a wrong code, or a right one for an account no longer enabled | User Management / Password Reset, failed |
 | A second factor is enrolled or removed | User Management / Enable or Disable MFA Factors |
@@ -146,7 +146,8 @@ administrator starting an enrolment, or a client starting a provider link, recor
 enrolment or the link is recorded when the person finishes it in the flow, as the person's act.
 
 **A consent is recorded only where it widens or is revoked.** An authorization granting nothing new
-records nothing, or every sign-in would read as a consent given again.
+records nothing, or every sign-in would read as a consent given again. A scope held automatically
+that the person accepts on the consent page widens it, since the person gave it for the first time.
 
 **The record is in charge of telling a client's risk platform, through [OpenID Shared
 Signals](shared-signals.md).** Recording a Logoff of a grant carrying `openid`, a Password Reset, or

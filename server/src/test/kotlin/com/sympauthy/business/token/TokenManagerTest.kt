@@ -3,7 +3,9 @@ package com.sympauthy.business.token
 import com.sympauthy.api.exception.OAuth2Exception
 import com.sympauthy.api.exception.oauth2ExceptionOf
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.client.Client
+import com.sympauthy.business.client.ClientKind
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.grant.ActorGrantValidator
 import com.sympauthy.business.grant.Grant
@@ -441,9 +443,10 @@ class TokenManagerTest {
     private fun client(id: String) = Client(
         id = id,
         secret = null,
-        audience = Audience(id = AUDIENCE, tokenAudience = AUDIENCE),
+        audience = Audience(id = AUDIENCE, tokenAudience = AUDIENCE, firstPartyConsent = FirstPartyConsent.AUTOMATIC),
         allowedGrantTypes = emptySet(),
-        authorizationFlow = null
+        authorizationFlow = null,
+        kind = ClientKind.FIRST_PARTY
     )
 
     /** A grant opened for the client [clientId], for the audience [audienceId] where a test reaches it. */

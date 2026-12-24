@@ -5,6 +5,7 @@ import com.sympauthy.business.client.AuthorizationWebhookOnFailure
 import com.sympauthy.business.client.Client
 import com.sympauthy.business.client.GrantType
 import com.sympauthy.business.flow.AuthorizationFlow
+import com.sympauthy.business.flow.InteractiveFlow
 import com.sympauthy.business.receiver.Receiver
 import com.sympauthy.business.scope.BuiltInGrantableScopeId
 import com.sympauthy.business.scope.EnabledScope
@@ -13,6 +14,7 @@ import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.client.ClientConfigurationProperties.Companion.CLIENTS_KEY
 import com.sympauthy.config.client.ClientTemplateConfigurationProperties.Companion.TEMPLATES_CLIENTS_KEY
 import com.sympauthy.config.exception.configExceptionOf
+import com.sympauthy.config.flow.AuthorizationFlowConfigurationProperties.Companion.AUTHORIZATION_FLOWS_KEY
 import com.sympauthy.config.receiver.ReceiverConfigurationProperties.Companion.RECEIVERS_KEY
 import com.sympauthy.config.refuseReservedIdentifier
 import com.sympauthy.platform.wireName
@@ -30,14 +32,43 @@ class ClientsConfigValidator(
         audiencesById: Map<String, Audience>,
         scopesById: Map<String, EnabledScope>,
         flowsById: Map<String, AuthorizationFlow>,
-        receiversById: Map<String, Receiver>
+        receiversById: Map<String, Receiver>,
+        defaultTemplateFlow: AuthorizationFlow?
     ): List<Client> {
         val clients = parsed.mapNotNull { client ->
             validateClient(ctx, client, audiencesById, scopesById, flowsById, receiversById)
         }
         validateReceiversAreReferenced(ctx, parsed, receiversById)
         validateSessionRevokedIsReachable(ctx, parsed, receiversById)
+        validateConsentPagesAreDeclared(ctx, clients, defaultTemplateFlow)
         return clients
+    }
+
+    /**
+     * Refuse every flow serving a client that asks for consent — a third-party client, or a first-party client of an
+     * audience whose first-party consent is prompted — and declaring no consent page, once per flow, against its
+     * `consent` key. A client allowed no `authorization_code` never reaches a flow, and is not looked at.
+     *
+     * A client whose own declaration and template name no flow is served by the flow of the `default` template,
+     * [defaultTemplateFlow], as an authorization resolves it, and by the flow bundled with the server where that names
+     * none either — which declares a consent page.
+     */
+    private fun validateConsentPagesAreDeclared(
+        ctx: ConfigParsingContext,
+        clients: List<Client>,
+        defaultTemplateFlow: AuthorizationFlow?
+    ) {
+        clients.asSequence()
+            .filter(Client::asksConsent)
+            .filter { it.supportsGrantType(GrantType.AUTHORIZATION_CODE) }
+            .mapNotNull { (it.authorizationFlow ?: defaultTemplateFlow) as? InteractiveFlow }
+            .filter { it.consentUri == null }
+            .distinctBy(InteractiveFlow::id)
+            .forEach { flow ->
+                ctx.addError(
+                    configExceptionOf("$AUTHORIZATION_FLOWS_KEY.${flow.id}.consent", "config.flow.consent.missing")
+                )
+            }
     }
 
     private fun validateClient(
@@ -175,11 +206,13 @@ class ClientsConfigValidator(
         }
 
         ctx.merge(subCtx)
-        if (subCtx.hasErrors) return null
+        // A kind the client does not state was refused as it was parsed.
+        if (subCtx.hasErrors || parsed.kind == null) return null
 
         return Client(
             id = parsed.id,
             displayName = parsed.displayName,
+            kind = parsed.kind,
             secret = parsed.secret,
             audience = audience!!,
             public = parsed.isPublic,

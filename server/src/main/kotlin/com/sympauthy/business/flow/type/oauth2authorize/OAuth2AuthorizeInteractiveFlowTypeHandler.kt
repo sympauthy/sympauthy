@@ -1,12 +1,13 @@
 package com.sympauthy.business.flow.type.oauth2authorize
 
-import com.sympauthy.business.audience.Audience
 import com.sympauthy.business.audit.AuditAuthFactor
 import com.sympauthy.business.audit.AuditAuthProtocol
 import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.authorization.AuthorizationCodeManager
 import com.sympauthy.business.claim.CollectedClaimManager
+import com.sympauthy.business.client.Client
 import com.sympauthy.business.consent.ConsentManager
+import com.sympauthy.business.consent.ConsentedBy
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.flow.DebugInformation
@@ -17,6 +18,7 @@ import com.sympauthy.business.flow.InteractiveFlowTypeHandler
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.PreparedTerminalEffect
 import com.sympauthy.business.flow.mfa.secondFactorProven
+import com.sympauthy.business.flow.step.consent.ConsentInteractiveFlowStepManager
 import com.sympauthy.business.grant.GrantManager
 import com.sympauthy.business.invitation.InvitationManager
 import com.sympauthy.business.mfa.PasskeyManager
@@ -47,6 +49,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandler(
     @Inject private val collectedClaimManager: CollectedClaimManager,
     @Inject private val scopeGrantingManager: UserScopeGrantingManager,
     @Inject private val consentManager: ConsentManager,
+    @Inject private val consentStepManager: ConsentInteractiveFlowStepManager,
     @Inject private val invitationManager: InvitationManager,
     @Inject private val authorizationCodeManager: AuthorizationCodeManager,
     @Inject private val grantManager: GrantManager,
@@ -113,11 +116,10 @@ class OAuth2AuthorizeInteractiveFlowTypeHandler(
         val userId = session.userId
             ?: throw internalBusinessExceptionOf("flow.authorization_flow.complete.missing_user")
         // The client is resolved once here and threaded downward: the granting pipeline answers for it, the
-        // consent recorded after it for its audience, and neither resolves it again.
+        // consent recorded after it is the one it acts under, and neither resolves it again.
         val oauth2 = authorizationManager.fetchOAuth2(session)
         val client = authorizationManager.getClient(oauth2)
-        val audience = client.audience
-        val audienceClaims = collectedClaimManager.findByUserIdAndAudience(userId, audience.id)
+        val audienceClaims = collectedClaimManager.findByUserIdAndAudience(userId, client.audience.id)
 
         // Grant only grantable scopes through the granting pipeline
         val grantScopesResult = scopeGrantingManager.grantScopes(
@@ -139,23 +141,25 @@ class OAuth2AuthorizeInteractiveFlowTypeHandler(
             )
         }
         return PreparedTerminalEffect.Apply {
-            recordAuthorization(session, userId, audience, grantScopesResult)
+            recordAuthorization(session, userId, client, grantScopesResult)
         }
     }
 
     /**
-     * Record the authorization [grantScopesResult] decided for the ongoing [session] of [userId], for the
-     * [audience] of its client: the granted scopes, the consent, the consumed invitation, the grant, the
-     * authorization code and the person's last authentication.
+     * Record the authorization [grantScopesResult] decided for the ongoing [session] of [userId], for its [client]:
+     * the granted scopes, the consent, the consumed invitation, the grant, the authorization code and the person's
+     * last authentication.
      *
      * Every row it writes attaches to the account, so it requires the account promoted, in the transaction
      * that commits the promotion.
      *
-     * A [com.sympauthy.business.consent.Consent] is saved for the [audience] with the scopes the user
-     * consented to, merged into the active one as [ConsentManager.saveConsent] does.
+     * The consent [client] acts under is saved with the consentable scopes the authorization asked for, and the ones
+     * the end-user accepted on the consent page, merged into the active one as [ConsentManager.saveConsent] does. The
+     * scopes are consented by the end-user where every one of them is one they gave on a consent page, this one or an
+     * earlier one, and automatically otherwise — a grant opened under no consentable scope included.
      *
      * The grant every token of this authorization will be issued under is opened here, once the scopes and the
-     * consent it records are decided, and the authorization code is generated after it, naming it.
+     * consent it rests on are decided, and the authorization code is generated after it, naming it.
      *
      * The invitation, if one brought the end-user here, is consumed here too rather than at sign-up, for the
      * reason `docs/design/provisional-user.md` gives: of two sign-ups holding one invitation, the first to
@@ -172,27 +176,36 @@ class OAuth2AuthorizeInteractiveFlowTypeHandler(
     private suspend fun recordAuthorization(
         session: OnGoingInteractiveFlowSession,
         userId: UUID,
-        audience: Audience,
+        client: Client,
         grantScopesResult: UserGrantScopesResult
     ) {
         // The account was promoted, and the session completed, before any terminal effect is applied, so it is
         // read as a committed one.
         val user = userManager.findById(userId)
-        val oauth2 = authorizationManager.setGrantedScopes(
+        val grantedOAuth2 = authorizationManager.setGrantedScopes(
             session = session,
             grantedScopes = grantScopesResult.grantedScopes,
             grantedBy = grantScopesResult.grantedBy
         )
-        oauth2.passwordId?.let { checkPasswordStillStored(user, it) }
-        oauth2.passkeyId?.let { checkPasskeyStillStored(user, it) }
-        consentManager.saveConsent(
+        grantedOAuth2.passwordId?.let { checkPasswordStillStored(user, it) }
+        grantedOAuth2.passkeyId?.let { checkPasskeyStillStored(user, it) }
+        val consentableScopes = grantedOAuth2.consentedScopes.orEmpty()
+        val consent = consentManager.saveConsent(
             user = user,
-            audience = audience,
-            clientId = oauth2.clientId,
-            scopes = oauth2.consentedScopes ?: emptyList()
+            client = client,
+            scopes = consentableScopes,
+            userConsentedScopes = consentStepManager.fetchConsentOrNull(session)?.scopes.orEmpty()
         )
+        val consentedBy = if (
+            consentableScopes.isNotEmpty() && consent.userConsentedScopes.containsAll(consentableScopes)
+        ) {
+            ConsentedBy.USER
+        } else {
+            ConsentedBy.AUTO
+        }
+        val oauth2 = authorizationManager.setConsentedBy(session, grantedOAuth2, consentedBy)
         oauth2.invitationId?.let { invitationManager.consumeInvitation(invitationManager.findById(it), user) }
-        val grant = grantManager.createAuthorizationCodeGrant(session, oauth2, userId, audience.id)
+        val grant = grantManager.createAuthorizationCodeGrant(session, oauth2, userId, client.audience.id, consent.id)
         authorizationCodeManager.generateCode(oauth2, grant)
         oauth2.authenticationDate?.let { userManager.markAuthenticated(userId, it) }
         auditManager.recordLogon(

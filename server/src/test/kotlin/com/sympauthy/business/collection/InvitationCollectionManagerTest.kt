@@ -3,6 +3,7 @@ package com.sympauthy.business.collection
 import com.sympauthy.api.criteriaOf
 import com.sympauthy.business.audience.Audience
 import com.sympauthy.business.audience.AudienceManager
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.claim.CollectedClaimManager
 import com.sympauthy.business.client.Client
 import com.sympauthy.business.client.ClientManager
@@ -317,8 +318,8 @@ class InvitationCollectionManagerTest {
         query: String? = null
     ): CollectionCriteria {
         every { audienceManager.listAudiences() } returns listOf(
-            Audience(id = "default", tokenAudience = "default"),
-            Audience(id = "other", tokenAudience = "other")
+            Audience(id = "default", tokenAudience = "default", firstPartyConsent = FirstPartyConsent.AUTOMATIC),
+            Audience(id = "other", tokenAudience = "other", firstPartyConsent = FirstPartyConsent.AUTOMATIC)
         )
         return invitationCollectionManager.capabilities().criteriaOf(*filters, sort = sort, query = query)
     }

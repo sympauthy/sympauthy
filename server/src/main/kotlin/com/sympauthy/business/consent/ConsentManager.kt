@@ -1,8 +1,8 @@
 package com.sympauthy.business.consent
 
-import com.sympauthy.business.audience.Audience
 import com.sympauthy.business.audit.AuditCause
 import com.sympauthy.business.audit.AuditManager
+import com.sympauthy.business.client.Client
 import com.sympauthy.business.grant.GrantManager
 import com.sympauthy.business.grant.GrantRevokedBy
 import com.sympauthy.business.user.User
@@ -18,14 +18,14 @@ import java.time.LocalDateTime
 import java.util.*
 
 /**
- * Manages user consents granted during authorization flows.
+ * Manages the consents a person gives during authorization flows.
  *
- * A consent records which scopes a user has authorized for a given audience. Only one active (non-revoked) consent
- * may exist per user+audience pair at any time. When a new consent is granted for an existing pair, the previous
- * consent is automatically revoked and replaced.
+ * A consent records which scopes a person has consented to: for an audience, the consent its first-party clients
+ * share, or for one of its third-party clients, a consent of that client's own. A person holds at most one active
+ * (non-revoked) consent of each, and a consent keeps its row, and its id, while it is active: an authorization adding
+ * scopes to it updates it in place.
  *
- * Revoking a consent also revokes every grant of the user for the audience but the act-as ones; see
- * `docs/design/grants.md`.
+ * Revoking a consent also revokes every grant opened under it; see `docs/design/grants.md`.
  *
  * Consents only apply to user-facing flows (not client_credentials).
  */
@@ -40,80 +40,131 @@ open class ConsentManager(
 ) {
 
     /**
-     * Save a granted consent for the given [user] and [audience] with the given [scopes].
-     * The [clientId] is recorded for audit purposes (which client prompted this consent update). It stays an
-     * identifier rather than a [com.sympauthy.business.client.Client]: this method writes it into the
-     * consent and never reads the client it names.
+     * Save the consent [user] gave, through an authorization of [client], to [scopes], of which they accepted
+     * [userConsentedScopes] on the consent page, and return the consent [client] acts under once it is saved.
      *
-     * Since consent is audience-level, different clients in the same audience may collect different scopes
-     * across separate authorization flows. The new [scopes] are merged with any existing active consent
-     * for this user+audience pair, so that previously consented scopes are preserved.
+     * The consent saved is the one [client] acts under: its audience's where it is first-party, its own where it is
+     * third-party. Different clients may ask for different scopes across separate authorizations, so the scopes are
+     * merged into the active consent where there is one, and so are the ones the person accepted: a scope accepted on
+     * the page stays the person's, and one consented automatically becomes theirs once they accept it.
      *
-     * If an active consent already exists, it is revoked and replaced by a new consent containing
-     * the union of existing and new scopes.
+     * An active consent is updated in place, keeping its id and when it was first given, and is not written at all
+     * where neither its scopes nor the ones the person gave change, so its update date and the client that prompted
+     * it move only when something did. Where there is none, a new consent is inserted, holding [scopes] even when they
+     * are empty: every completed authorization records the consent its client acts under.
      *
-     * The promotion check, the read and both writes are made under [lockConsentForUser], so no revocation lands
-     * between the read and the write. The revocation still compares the consent's state rather than trusting
-     * the read, as a backstop for a writer that forgot the lock: a consent it finds already revoked keeps that
-     * revocation, and lends the new consent none of its scopes.
+     * The promotion check, the read and the write are made under [lockConsentForUser], so no revocation lands
+     * between the read and the write. The update still compares the consent's state rather than trusting the read, as
+     * a backstop for a writer that forgot the lock: a consent it finds revoked keeps that revocation, and a new
+     * consent is inserted in its place lending it none of its scopes.
      *
-     * The revocation of the active consent and the insert replacing it commit together, so an insert that fails
-     * — the PostgreSQL index catching a writer that forgot the lock — leaves the old consent in service rather
-     * than the account with no consent for the audience and the scopes it held gone. The scopes it adds to the
-     * consent are recorded in the same transaction, and nothing where it adds none.
+     * The scopes the consent widens to are recorded in the same transaction — those it did not hold, and those it
+     * held automatically that the person accepted — and nothing where it widens to none.
      */
     @Transactional
     open suspend fun saveConsent(
         user: User,
-        audience: Audience,
-        clientId: String,
-        scopes: List<String>
+        client: Client,
+        scopes: List<String>,
+        userConsentedScopes: List<String>
     ): Consent {
         return lockConsentForUser(user.id) {
             // By id though [user] is in hand: promotion is the record's state, not its identity, so it is read
             // again under the lock rather than taken from a copy the caller may have read earlier.
             userManager.checkPromoted(user.id)
-            val existingConsent = consentRepository.findByUserIdAndAudienceIdAndRevokedAtIsNull(user.id, audience.id)
-            val revokedExisting = existingConsent != null && consentRepository.updateRevokedAt(
-                id = existingConsent.id!!,
-                revokedAt = LocalDateTime.now(),
-                revokedBy = ConsentRevokedBy.USER.name,
-                revokedById = user.id
-            ) > 0
-            val mergedScopes = if (existingConsent != null && revokedExisting) {
-                (existingConsent.scopes.toList() + scopes).distinct()
-            } else {
-                scopes
-            }
-            val addedScopes = if (existingConsent != null && revokedExisting) {
-                scopes.distinct() - existingConsent.scopes.toSet()
-            } else {
-                scopes.distinct()
-            }
-            auditManager.recordPrivilegesAssigned(user.id, addedScopes)
-
+            val existing = findActiveEntityOrNull(user.id, client)
+            val updated = existing?.let { updateConsentOrNull(user, client, it, scopes, userConsentedScopes) }
+            if (updated != null) return@lockConsentForUser updated
+            val consentedScopes = (scopes + userConsentedScopes).distinct()
+            auditManager.recordPrivilegesAssigned(user.id, consentedScopes)
+            val now = LocalDateTime.now()
             val entity = ConsentEntity(
                 userId = user.id,
-                audienceId = audience.id,
-                promptedByClientId = clientId,
-                scopes = mergedScopes.toTypedArray(),
-                consentedAt = LocalDateTime.now()
+                audienceId = client.audience.id,
+                clientId = client.consentClientId,
+                promptedByClientId = client.id,
+                scopes = consentedScopes.toTypedArray(),
+                userConsentedScopes = userConsentedScopes.distinct().toTypedArray(),
+                consentedAt = now,
+                updatedAt = now
             )
-            val savedEntity = consentRepository.save(entity)
-            consentMapper.toConsent(savedEntity)
+            consentMapper.toConsent(consentRepository.save(entity))
         }
     }
 
     /**
-     * Find the active (non-revoked) consent for the given [userId] and [audienceId], or null if none exists.
+     * Merge [scopes] and [userConsentedScopes] into the [existing] consent of [user], and return it as it then
+     * stands, or null where it was revoked since it was read.
      */
-    suspend fun findActiveConsentByAudienceOrNull(userId: UUID, audienceId: String): Consent? {
-        return consentRepository.findByUserIdAndAudienceIdAndRevokedAtIsNull(userId, audienceId)
-            ?.let(consentMapper::toConsent)
+    private suspend fun updateConsentOrNull(
+        user: User,
+        client: Client,
+        existing: ConsentEntity,
+        scopes: List<String>,
+        userConsentedScopes: List<String>
+    ): Consent? {
+        val existingConsent = consentMapper.toConsent(existing)
+        val mergedScopes = (existingConsent.scopes + scopes + userConsentedScopes).distinct()
+        val mergedUserConsentedScopes = (existingConsent.userConsentedScopes + userConsentedScopes).distinct()
+        val widenedScopes = (mergedScopes - existingConsent.scopes.toSet()) +
+            (mergedUserConsentedScopes - existingConsent.userConsentedScopes.toSet())
+        if (widenedScopes.isEmpty()) return existingConsent
+
+        val now = LocalDateTime.now()
+        val updated = consentRepository.updateScopes(
+            id = existingConsent.id,
+            scopes = mergedScopes.toTypedArray(),
+            userConsentedScopes = mergedUserConsentedScopes.toTypedArray(),
+            promptedByClientId = client.id,
+            updatedAt = now
+        )
+        if (updated == 0) return null
+        auditManager.recordPrivilegesAssigned(user.id, widenedScopes.distinct())
+        return existingConsent.copy(
+            scopes = mergedScopes,
+            userConsentedScopes = mergedUserConsentedScopes,
+            promptedByClientId = client.id,
+            updatedAt = now
+        )
     }
 
     /**
-     * Find all active (non-revoked) consents for the given [userId].
+     * Find the active (non-revoked) consent [client] acts under for the user identified by [userId] — its audience's
+     * where it is first-party, its own where it is third-party — or null if none exists.
+     */
+    suspend fun findActiveConsentOrNull(userId: UUID, client: Client): Consent? {
+        return findActiveEntityOrNull(userId, client)?.let(consentMapper::toConsent)
+    }
+
+    private suspend fun findActiveEntityOrNull(userId: UUID, client: Client): ConsentEntity? {
+        val consentClientId = client.consentClientId
+        return if (consentClientId == null) {
+            consentRepository.findByUserIdAndAudienceIdAndClientIdIsNullAndRevokedAtIsNull(userId, client.audience.id)
+        } else {
+            consentRepository.findByUserIdAndAudienceIdAndClientIdAndRevokedAtIsNull(
+                userId, client.audience.id, consentClientId
+            )
+        }
+    }
+
+    /**
+     * Find the consent identified by [id] where it is still active, or null where it does not exist or has been
+     * revoked.
+     */
+    suspend fun findActiveConsentByIdOrNull(id: UUID): Consent? {
+        return consentRepository.findByIdAndRevokedAtIsNull(id)?.let(consentMapper::toConsent)
+    }
+
+    /**
+     * Find the consent identified by [id] where the user identified by [userId] holds it and it is still active, or
+     * null otherwise.
+     */
+    suspend fun findActiveConsentOfUserOrNull(userId: UUID, id: UUID): Consent? {
+        return consentRepository.findByIdAndUserIdAndRevokedAtIsNull(id, userId)?.let(consentMapper::toConsent)
+    }
+
+    /**
+     * Find all active (non-revoked) consents for the given [userId], of both kinds.
      */
     suspend fun findActiveConsentsByUser(userId: UUID): List<Consent> {
         return consentRepository.findByUserIdAndRevokedAtIsNull(userId)
@@ -127,83 +178,99 @@ open class ConsentManager(
     suspend fun listPromptedByClientIds(): List<String> = consentRepository.findDistinctPromptedByClientIdsOfActive()
 
     /**
-     * Find all active (non-revoked) consents for the given [audienceId].
+     * Find all active (non-revoked) consents the first-party clients of the audience identified by [audienceId]
+     * share. A consent given to one of its third-party clients is not among them.
      */
     suspend fun findActiveConsentsByAudience(audienceId: String): List<Consent> {
-        return consentRepository.findByAudienceIdAndRevokedAtIsNull(audienceId)
+        return consentRepository.findByAudienceIdAndClientIdIsNullAndRevokedAtIsNull(audienceId)
             .map(consentMapper::toConsent)
     }
 
     /**
-     * List one page of the active (non-revoked) consents granted for the given [audience], oldest first.
+     * List one page of the active (non-revoked) consents [client] acts under, oldest first: its audience's where it
+     * is first-party, its own where it is third-party.
      *
      * When a [providerId] is given, only the consents of users linked to that provider are returned, and a
      * [subject] narrows that further to the single account bearing it. A [subject] without a [providerId] is
      * meaningless and is ignored; the caller is expected to have refused the combination already.
      *
-     * The order is by consent date and total, so two calls agree on a snapshot. It is not append-only, which
-     * `docs/standards/collection-standard.md` has a collection say in its description: [saveConsent] revokes
-     * and re-inserts rather than updating, so a user consenting again moves to the tail.
+     * The order is by the date a consent was first given, which [saveConsent] never rewrites, and is total, so two
+     * calls agree on a snapshot.
      */
-    suspend fun listActiveConsentsByAudience(
-        audience: Audience,
+    suspend fun listActiveConsentsByClient(
+        client: Client,
         providerId: String?,
         subject: String?,
         page: Int,
         size: Int
     ): List<Consent> {
         val offset = page * size
-        val entities = if (providerId != null) {
-            consentRepository.findActiveByAudienceIdAndProvider(
-                audienceId = audience.id,
-                providerId = providerId,
-                subject = subject,
-                limit = size,
-                offset = offset
-            )
+        val audienceId = client.audience.id
+        val consentClientId = client.consentClientId
+        val entities = if (consentClientId == null) {
+            if (providerId == null) {
+                consentRepository.findActiveByAudienceIdAndClientIdIsNull(audienceId, size, offset)
+            } else {
+                consentRepository.findActiveByAudienceIdAndClientIdIsNullAndProvider(
+                    audienceId, providerId, subject, size, offset
+                )
+            }
         } else {
-            consentRepository.findActiveByAudienceId(
-                audienceId = audience.id,
-                limit = size,
-                offset = offset
-            )
+            if (providerId == null) {
+                consentRepository.findActiveByAudienceIdAndClientId(audienceId, consentClientId, size, offset)
+            } else {
+                consentRepository.findActiveByAudienceIdAndClientIdAndProvider(
+                    audienceId, consentClientId, providerId, subject, size, offset
+                )
+            }
         }
         return entities.map(consentMapper::toConsent)
     }
 
     /**
-     * Count the active (non-revoked) consents granted for the given [audience], under the same [providerId]
-     * and [subject] filter [listActiveConsentsByAudience] applies.
+     * Count the active (non-revoked) consents [client] acts under, under the same [providerId] and [subject] filter
+     * [listActiveConsentsByClient] applies.
      */
-    suspend fun countActiveConsentsByAudience(
-        audience: Audience,
+    suspend fun countActiveConsentsByClient(
+        client: Client,
         providerId: String?,
         subject: String?
     ): Int {
-        val count = if (providerId != null) {
-            consentRepository.countActiveByAudienceIdAndProvider(
-                audienceId = audience.id,
-                providerId = providerId,
-                subject = subject
-            )
+        val audienceId = client.audience.id
+        val consentClientId = client.consentClientId
+        val count = if (consentClientId == null) {
+            if (providerId == null) {
+                consentRepository.countActiveByAudienceIdAndClientIdIsNull(audienceId)
+            } else {
+                consentRepository.countActiveByAudienceIdAndClientIdIsNullAndProvider(audienceId, providerId, subject)
+            }
         } else {
-            consentRepository.countActiveByAudienceId(audience.id)
+            if (providerId == null) {
+                consentRepository.countActiveByAudienceIdAndClientId(audienceId, consentClientId)
+            } else {
+                consentRepository.countActiveByAudienceIdAndClientIdAndProvider(
+                    audienceId, consentClientId, providerId, subject
+                )
+            }
         }
         return count.toInt()
     }
 
     /**
-     * Revoke the given [consent], and every grant of its user for its audience except the act-as ones.
+     * Revoke the given [consent], and every grant of its user opened under it.
      *
-     * A grant opened for the audience rests on its consent whichever client holds it, not only one opened for
-     * [Consent.promptedByClientId]; see `docs/design/grants.md`.
+     * A grant rests on the consent it was opened under, so revoking an audience's consent leaves standing the grants
+     * its third-party clients opened under consents of their own, and an act-as grant rests on none; see
+     * `docs/design/grants.md`.
      *
      * Both are written under [lockConsentForUser], with the Remove Privileges recording the revocation, and commit
      * together, so a failure revoking the grants leaves
      * the consent in service rather than revoked with its grants still live — which a second attempt could not
      * repair, since it finds the consent already revoked and revokes no grant.
      *
-     * A consent revoked since the caller read it is left as its first revocation recorded it, and its grants
+     * The consent is read again under the lock rather than taken from [consent]: an authorization may have added
+     * scopes to it in place since the caller read it, and the Remove Privileges names every scope the revocation takes
+     * away. A consent revoked since the caller read it is left as its first revocation recorded it, and its grants
      * to the revocation that took it out of service.
      */
     @Transactional
@@ -213,6 +280,9 @@ open class ConsentManager(
         revokedById: UUID
     ) {
         lockConsentForUser(consent.userId) {
+            val current = consentRepository.findByIdAndRevokedAtIsNull(consent.id)
+                ?.let(consentMapper::toConsent)
+                ?: return@lockConsentForUser
             val now = LocalDateTime.now()
             val updatedCount = consentRepository.updateRevokedAt(
                 id = consent.id,
@@ -227,12 +297,12 @@ open class ConsentManager(
                 }
                 auditManager.recordPrivilegesRemoved(
                     userId = consent.userId,
-                    scopes = consent.scopes,
+                    scopes = current.scopes,
                     cause = revoker
                 )
-                grantManager.revokeGrantsByUserAndAudience(
+                grantManager.revokeGrantsByConsent(
                     userId = consent.userId,
-                    audienceId = consent.audienceId,
+                    consentId = consent.id,
                     revokedAt = now,
                     revokedBy = GrantRevokedBy.CONSENT_REVOKED,
                     revokedById = revokedById,
@@ -245,13 +315,12 @@ open class ConsentManager(
     /**
      * Run [block] holding the lock every writer of the consents of [userId] takes, and answer what it answered.
      *
-     * One active consent per user and audience is held by this lock on every dialect, and the partial unique
-     * index PostgreSQL carries over it is a backstop behind it (`docs/standards/locking-standard.md`). Without
-     * it, two authorizations for one audience completing at once each read the same
-     * consent as active and each insert a replacement: H2 is left with two active consents, the second missing
-     * the scopes the first added, and PostgreSQL rolls the second completion back on the index. A revocation
-     * landing between that read and that insert sees the consent it revoked brought back under a new row, with
-     * every scope it held.
+     * One active consent per user and audience, and per user and third-party client, is held by this lock on every
+     * dialect, and the partial unique indexes PostgreSQL carries over them are a backstop behind it
+     * (`docs/standards/locking-standard.md`). Without it, the first two authorizations under one consent completing
+     * at once each find none and each insert one: H2 is left with two active consents, and PostgreSQL rolls the
+     * second completion back on the index. Two updating one consent at once would each write the scopes it read
+     * merged with its own, and the second would drop what the first added.
      *
      * The key is the account, [LockKey.User], rather than the user and the audience, for three reasons:
      * - Revoking a consent also revokes the grants resting on it, and a refresh, a code exchange and a revocation

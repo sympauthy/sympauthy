@@ -5,6 +5,7 @@ import com.sympauthy.api.defaultPaginationUtil
 import com.sympauthy.api.exception.LocalizedHttpException
 import com.sympauthy.api.noCapabilities
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.claim.ClaimAclContext
 import com.sympauthy.business.claim.ClaimAclManager
 import com.sympauthy.business.claim.ClaimAclTokenDoors
@@ -117,7 +118,11 @@ class ClientInvitationControllerTest {
         val resource = createdResource(invitation.id)
         val claims = mapOf("custom_region" to "eu-west")
 
-        val clientAudience = Audience(id = "default", tokenAudience = "https://default.example.com")
+        val clientAudience = Audience(
+            id = "default",
+            tokenAudience = "https://default.example.com",
+            firstPartyConsent = FirstPartyConsent.AUTOMATIC
+        )
 
         val client = mockk<Client> {
             every { id } returns "client"

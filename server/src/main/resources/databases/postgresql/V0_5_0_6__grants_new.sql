@@ -11,6 +11,7 @@ CREATE TABLE grants
     consented_scopes          text[]    NOT NULL DEFAULT '{}',
     consented_at              timestamp,
     consented_by              text,
+    consent_id                uuid,
     client_scopes             text[]    NOT NULL DEFAULT '{}',
     authentication_date       timestamp,
     password_id               uuid,
@@ -36,6 +37,7 @@ CREATE TABLE grants
 
 CREATE INDEX grants__user_id ON grants (user_id);
 CREATE UNIQUE INDEX grants__session_id ON grants (session_id);
+CREATE INDEX grants__consent_id ON grants (consent_id);
 CREATE INDEX grants__actor_grant_id ON grants (actor_grant_id);
 CREATE INDEX grants__password_id ON grants (password_id);
 CREATE INDEX grants__passkey_id ON grants (passkey_id);

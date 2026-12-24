@@ -23,4 +23,5 @@ admin:
   audience: admin
 
 audiences:
-  admin: { }
+  admin:
+    first-party-consent: automatic

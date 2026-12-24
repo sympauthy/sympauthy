@@ -18,6 +18,9 @@ to change it, and why it was settled that way. The rules a change is held to are
   back with a code given out once, and what that code is good for.
 - **[The provisional user](provisional-user.md)** — the account a sign-up has not finished creating:
   the rows it owns, what makes them count, and what collects them when nothing ever does.
+- **[The consent](consent.md)** — what a person agreed a client may be told: which clients share a
+  consent and which hold one of their own, when a person is asked on the consent page, what a
+  consent records of how each scope was given, and what reads it.
 - **[The claims](claims.md)** — what this server knows about a person: whose a claim is, who may
   read and write one and through which credential, which audience has it, and which places this
   server publishes it in.

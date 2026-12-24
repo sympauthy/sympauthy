@@ -44,6 +44,21 @@ enum class InteractiveFlowStep {
     SIGN_UP,
 
     /**
+     * The end-user must consent to the consentable scopes an authorization asks for, on the consent page
+     * ([InteractiveFlowStepPage.Consent]): accepting every one of them, or leaving the flow. Right after the step
+     * establishing the account and its second factor, since which scopes are new depends on whose account it is, and
+     * before [CLAIMS], which collects the claims of the scopes consented.
+     *
+     * Its page is needed where the client is third-party, or first-party of an audience whose first-party consent is
+     * prompted, and a consentable scope asked is not one the end-user accepted on the page before — or for every one
+     * of them where the request carried `prompt=consent`. Settled once the end-user accepts, or where no page is
+     * needed. What they accepted is kept on the session's attached consent record
+     * ([com.sympauthy.business.flow.step.consent.InteractiveFlowSessionStepConsent]) and recorded in their consent
+     * only once the session completes.
+     */
+    CONSENT,
+
+    /**
      * The end-user must give the claims the audience of the client still lacks, on the claims page
      * ([InteractiveFlowStepPage.CollectClaims]). Settled once every identifier claim and every claim the audience
      * requires within the scopes consented holds a value, and every claim the invitation proposes is answered.

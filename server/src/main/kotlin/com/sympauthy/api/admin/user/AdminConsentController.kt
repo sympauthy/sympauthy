@@ -139,10 +139,11 @@ class AdminConsentController(
         capabilitiesMapper.toResource(consentCollectionManager.capabilities(), request.locale.orDefault())
 
     @Operation(
-        description = "Revoke the active consent of a user for an audience. Every grant of the user for the " +
-                "audience is revoked with it, and every token issued under them, except a grant a client " +
-                "obtained through a token exchange. Each such grant is then listed at $ADMIN_SURFACE/grants as " +
-                "`revoked`, by `consent_revoked`.",
+        description = "Revoke an active consent of a user, the one an audience's first-party clients share or " +
+                "one given to a third-party client. Every grant opened under it is revoked with it, and every " +
+                "token issued under them; a grant opened under another consent of the user stays, and so does a " +
+                "grant a client obtained through a token exchange. Each grant revoked is then listed at " +
+                "$ADMIN_SURFACE/grants as `revoked`, by `consent_revoked`.",
         tags = ["admin"],
         responses = [
             ApiResponse(responseCode = "204", description = "The consent was revoked."),
@@ -154,21 +155,21 @@ class AdminConsentController(
             ),
             ApiResponse(
                 responseCode = "404",
-                description = "- `not_found`: no user has the identifier `userId`, or the user has no active " +
-                        "consent for `audienceId`."
+                description = "- `not_found`: the user holds no active consent identified by `consentId`, " +
+                        "because none has that identifier, it is another user's, or it was already revoked."
             )
         ]
     )
-    @Delete("/{audienceId}")
+    @Delete("/{consentId}")
     @Secured(ADMIN_CONSENT_WRITE)
     @SecurityRequirement(name = "admin", scopes = [AdminScopeId.CONSENT_WRITE])
     @Status(HttpStatus.NO_CONTENT)
     suspend fun revokeConsent(
         @PathVariable @Parameter(description = "Identifier of the user.") userId: UUID,
-        @PathVariable @Parameter(description = "Identifier of the audience the consent applies to.") audienceId: String,
+        @PathVariable @Parameter(description = "Identifier of the consent.") consentId: UUID,
         authentication: Authentication
     ) {
-        val consent = consentManager.findActiveConsentByAudienceOrNull(userId, audienceId).orNotFound()
+        val consent = consentManager.findActiveConsentOfUserOrNull(userId, consentId).orNotFound()
         consentManager.revokeConsent(
             consent = consent,
             revokedBy = ConsentRevokedBy.ADMIN,

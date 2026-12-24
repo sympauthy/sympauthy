@@ -95,6 +95,18 @@ enum class OAuth2ErrorCode(
     ),
 
     /**
+     * The authorization request carries `prompt=consent` and asks a consentable scope, and the client's flow declares
+     * no consent page to obtain the end-user's consent on.
+     *
+     * @see <a href="https://openid.net/specs/openid-connect-core-1_0.html#AuthError">OpenID Connect Core §3.1.2.6</a>
+     */
+    CONSENT_REQUIRED(
+        BAD_REQUEST,
+        "consent_required",
+        "description.oauth2.invalid"
+    ),
+
+    /**
      * The provided authorization grant (e.g., authorization code, resource owner credentials)
      * or refresh token is invalid, expired, revoked, does not match the redirection URI used in
      * the authorization request, or was issued to another client.

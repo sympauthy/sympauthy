@@ -461,6 +461,7 @@ redirect. The gate reads the step of a running session only.
 | the choice of a method to challenge | the challenge of each method enabled that the session's browser can use |
 | the TOTP challenge | nothing |
 | the passkey challenge | nothing |
+| the consent step | nothing |
 | the claims step | nothing |
 | the claim validation step | the claims step; its resend |
 | the confirmation | nothing |

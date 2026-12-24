@@ -110,11 +110,12 @@ open class TokenRefreshManager(
 
         dpopManager.checkProofMatchesBinding(refreshToken, dpopJkt)
 
-        // For user grants, verify the account is one this server finished creating and the consent has not
-        // been revoked (checked at audience level). A client-credentials grant carries no user.
+        // For user grants, verify the account is one this server finished creating and the consent the grant was
+        // opened under has not been revoked, whatever the client's kind is now. A client-credentials grant carries no
+        // user, and an act-as grant, which is never refreshed, rests on no consent.
         if (grant.userId != null) {
             grantManager.checkUserPromoted(grant)
-            consentManager.findActiveConsentByAudienceOrNull(grant.userId, client.audience.id)
+            grant.consentId?.let { consentManager.findActiveConsentByIdOrNull(it) }
                 ?: throw oauth2ExceptionOf(INVALID_GRANT, "grant.consent_revoked", "description.grant.consent_revoked")
         }
 

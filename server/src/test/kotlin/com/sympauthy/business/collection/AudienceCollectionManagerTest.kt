@@ -3,6 +3,7 @@ package com.sympauthy.business.collection
 import com.sympauthy.api.criteriaOf
 import com.sympauthy.business.audience.Audience
 import com.sympauthy.business.audience.AudienceManager
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.client.ClientManager
 import io.mockk.coEvery
 import io.mockk.every
@@ -29,7 +30,11 @@ class AudienceCollectionManagerTest {
 
     private val firstPage = PageParams(page = 0, size = 20)
 
-    private fun audience(id: String) = Audience(id = id, tokenAudience = id)
+    private fun audience(id: String) = Audience(
+        id = id,
+        tokenAudience = id,
+        firstPartyConsent = FirstPartyConsent.AUTOMATIC
+    )
 
     @Test
     fun `listAudiences - Order by identifier before slicing`() = runTest {

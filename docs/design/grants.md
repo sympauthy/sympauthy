@@ -82,15 +82,25 @@ FAQ](design-faq.md#does-revoking-an-access-token-revoke-the-refresh-token-beside
 **Revoking a grant revokes the grants opened by exchanging its tokens**, so a client revoking the
 token it presented to a token exchange takes every act-as token issued from it out of service too.
 
-**Revoking a consent revokes every grant of the account for its audience, act-as grants aside.** A
-consent is the audience's rather than one client's, so each client of the audience acts under it,
-and a revocation reaching only the client that last asked would leave the others acting for a
-person who withdrew: their access tokens served until they expire, and their refresh tokens waiting
-only for the person to consent again through any client of the audience. A grant records the
-audience it was opened for, because which clients belong to an audience is configuration: a client
-moved to another audience or removed and declared again would otherwise take its grants out of
-reach of the consent they were opened under. An act-as grant rests on the act-as rules rather than
-on a consent, which [security](security.md#acting-as-a-person) argues.
+**Revoking a consent revokes the grants opened under it, and no other.** A grant records the
+consent it was opened under — the audience's for a client that was first-party then, the client's own
+for one that was [third-party](consent.md#who-shares-a-consent) — so revoking an audience's consent
+reaches every first-party client acting under it, and a revocation reaching only the client that last
+asked would leave the others acting for a person who withdrew: their access tokens served until they
+expire, and their refresh tokens waiting only for the person to consent again through any client of
+the audience. It leaves standing the grants the audience's third-party clients opened under consents
+of their own, and revoking a third-party client's consent reaches that client's grants alone.
+
+**A grant keeps the consent it was opened under whatever its client is later declared to be.** A
+client's kind, like its audience, is configuration, so a client whose kind changes would otherwise
+take its grants out of reach of the consent they were opened under: revoking that consent still
+reaches them and a refresh still checks it, while its next authorization is consented as its new
+kind is. A grant records the audience it was opened for for the same reason: a client moved to
+another audience or removed and declared again would otherwise take its grants out of reach of the
+consent they were opened under. An act-as grant rests on the act-as rules rather than on a consent,
+which [security](security.md#acting-as-a-person) argues, so no revocation of a consent reaches one.
+[The design FAQ](design-faq.md#does-revoking-an-audiences-consent-reach-its-third-party-clients)
+holds the reach that lost.
 
 **A grant is the audience's it was opened for.** A client moved to another audience can no longer
 use what it was granted in the old one: a refresh and a code exchange under such a grant are refused

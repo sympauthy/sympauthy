@@ -1,6 +1,7 @@
 package com.sympauthy.business.flow.type.oauth2authorize
 
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.authorization.CodeChallengeMethod
 import com.sympauthy.business.authorization.RequestedClaims
 import com.sympauthy.business.authorization.RequestedClaimsManager
@@ -12,6 +13,7 @@ import com.sympauthy.business.client.Client
 import com.sympauthy.business.client.ClientManager
 import com.sympauthy.business.client.ClientRedirectUriManager
 import com.sympauthy.business.client.GrantType
+import com.sympauthy.business.consent.ConsentedBy
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.exception.internalBusinessExceptionOf
@@ -31,7 +33,9 @@ import com.sympauthy.business.invitation.ProposedClaim
 import com.sympauthy.business.oauth2.OAuth2ErrorCode
 import com.sympauthy.business.provider.EnabledProvider
 import com.sympauthy.business.provider.ProviderManager
+import com.sympauthy.business.scope.ConsentableUserScope
 import com.sympauthy.business.scope.EnabledScope
+import com.sympauthy.business.scope.GrantableUserScope
 import com.sympauthy.business.scope.ScopeManager
 import com.sympauthy.config.auth.EnabledAuthConfig
 import com.sympauthy.data.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2AuthorizeEntity
@@ -351,6 +355,33 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     fun `checkLoginRequired - Accept login, select_account and no value at all`() {
         assertNull(manager.checkLoginRequired(setOf("login", "select_account")))
         assertNull(manager.checkLoginRequired(emptySet()))
+    }
+
+    @Test
+    fun `checkConsentRequired - Refuse prompt=consent asking a consentable scope of a flow with no consent page`() {
+        val flow = mockk<InteractiveFlow> { every { consentUri } returns null }
+
+        val error = manager.checkConsentRequired(true, listOf(ConsentableUserScope("profile")), flow)
+
+        assertEquals("authorize.prompt.consent_required", error?.detailsId)
+    }
+
+    @Test
+    fun `checkConsentRequired - Accept prompt=consent where the flow declares a consent page`() {
+        val flow = mockk<InteractiveFlow> {
+            every { consentUri } returns URI.create("https://flow.example.com/consent")
+        }
+
+        assertNull(manager.checkConsentRequired(true, listOf(ConsentableUserScope("profile")), flow))
+    }
+
+    @Test
+    fun `checkConsentRequired - Accept a request asking no consentable scope, or not carrying prompt=consent`() {
+        val flow = mockk<InteractiveFlow> { every { consentUri } returns null }
+        val offlineAccess = GrantableUserScope("offline_access", publishedIn = emptySet())
+
+        assertNull(manager.checkConsentRequired(true, listOf(offlineAccess), flow))
+        assertNull(manager.checkConsentRequired(false, listOf(ConsentableUserScope("profile")), flow))
     }
 
     @Test
@@ -723,7 +754,11 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     private suspend fun startAuthorizationWithInvitation(
         refusal: BusinessException?
     ): Triple<BusinessException?, OAuth2ErrorCode?, UUID?> {
-        val audience = Audience(id = "test-audience", tokenAudience = "test-audience")
+        val audience = Audience(
+            id = "test-audience",
+            tokenAudience = "test-audience",
+            firstPartyConsent = FirstPartyConsent.AUTOMATIC
+        )
         val client = mockk<Client> {
             every { authorizationFlow } returns null
             every { supportsGrantType(any()) } returns true
@@ -1599,7 +1634,12 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
         )
 
     private fun clientOfAudience(signUpEnabled: Boolean): Client {
-        val audience = Audience(id = "test-audience", tokenAudience = "test-audience", signUpEnabled = signUpEnabled)
+        val audience = Audience(
+            id = "test-audience",
+            tokenAudience = "test-audience",
+            signUpEnabled = signUpEnabled,
+            firstPartyConsent = FirstPartyConsent.AUTOMATIC
+        )
         return mockk {
             every { authorizationFlow } returns null
             every { supportsGrantType(any()) } returns true
@@ -1641,6 +1681,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
                 codeChallenge = any(),
                 codeChallengeMethod = any(),
                 invitationId = any(),
+                consentPrompted = any(),
                 uiLocales = any(),
                 error = captureNullable(errorSlot),
                 requestError = captureNullable(requestErrorSlot)
@@ -1716,13 +1757,18 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `startOAuth2Session - Start an authorization with the sign-in, the claims and their validation`() = runTest {
+    fun `startOAuth2Session - Start with the sign-in, the consent, the claims and their validation`() = runTest {
         val steps = stubNewSession()
 
         manager.startOAuth2Session()
 
         assertEquals(
-            listOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.CLAIMS, InteractiveFlowStep.CLAIMS_VALIDATION),
+            listOf(
+                InteractiveFlowStep.SIGN_IN,
+                InteractiveFlowStep.CONSENT,
+                InteractiveFlowStep.CLAIMS,
+                InteractiveFlowStep.CLAIMS_VALIDATION
+            ),
             steps.captured
         )
     }
@@ -1734,7 +1780,12 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
         manager.startOAuth2Session(invitationId = UUID.randomUUID())
 
         assertEquals(
-            listOf(InteractiveFlowStep.SIGN_UP, InteractiveFlowStep.CLAIMS, InteractiveFlowStep.CLAIMS_VALIDATION),
+            listOf(
+                InteractiveFlowStep.SIGN_UP,
+                InteractiveFlowStep.CONSENT,
+                InteractiveFlowStep.CLAIMS,
+                InteractiveFlowStep.CLAIMS_VALIDATION
+            ),
             steps.captured
         )
     }
@@ -1817,6 +1868,33 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
         assertEquals("auth.interactive_flow_session.oauth2.missing", exception.detailsId)
     }
 
+    @Test
+    fun `setConsentedBy - Write when and how the scopes were consented, and return the record holding both`() =
+        runTest {
+            val sessionId = UUID.randomUUID()
+            val session = mockk<OnGoingInteractiveFlowSession> { every { id } returns sessionId }
+            val oauth2 = oauth2With(consentedScopes = listOf("email"))
+            val written = slot<LocalDateTime>()
+            coEvery { oauth2Repository.updateConsentedAt(sessionId, capture(written), "USER") } returns 1
+
+            val result = manager.setConsentedBy(session, oauth2, ConsentedBy.USER)
+
+            assertEquals(oauth2.copy(consentedAt = written.captured, consentedBy = ConsentedBy.USER), result)
+        }
+
+    @Test
+    fun `setConsentedBy - Refuse a write that moved no row`() = runTest {
+        val sessionId = UUID.randomUUID()
+        val session = mockk<OnGoingInteractiveFlowSession> { every { id } returns sessionId }
+        coEvery { oauth2Repository.updateConsentedAt(sessionId, any(), "AUTO") } returns 0
+
+        val exception = assertThrows<BusinessException> {
+            manager.setConsentedBy(session, oauth2With(), ConsentedBy.AUTO)
+        }
+
+        assertEquals("auth.interactive_flow_session.oauth2.missing", exception.detailsId)
+    }
+
     /**
      * Stub starting the session and writing its record, and capture the steps the session is started with.
      */
@@ -1844,7 +1922,8 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
             id = "test-audience",
             tokenAudience = "test-audience",
             signUpEnabled = signUpEnabled,
-            invitationEnabled = invitationEnabled
+            invitationEnabled = invitationEnabled,
+            firstPartyConsent = FirstPartyConsent.AUTOMATIC
         )
         val client = mockk<Client> {
             every { this@mockk.audience } returns audience

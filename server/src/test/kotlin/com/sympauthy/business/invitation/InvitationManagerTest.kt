@@ -1,6 +1,7 @@
 package com.sympauthy.business.invitation
 
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.claim.ClaimAclTokenDoors
 import com.sympauthy.business.claim.ClaimManager
@@ -122,7 +123,12 @@ class InvitationManagerTest {
         User(id = UUID.randomUUID(), status = UserStatus.ENABLED, creationDate = NOW, sessionId = null)
 
     private fun audience(id: String, invitationEnabled: Boolean = true): Audience =
-        Audience(id = id, tokenAudience = id, invitationEnabled = invitationEnabled)
+        Audience(
+            id = id,
+            tokenAudience = id,
+            invitationEnabled = invitationEnabled,
+            firstPartyConsent = FirstPartyConsent.AUTOMATIC
+        )
 
     private fun createInvitation(
         id: UUID = UUID.randomUUID(),

@@ -2,6 +2,7 @@ package com.sympauthy.business.sharedsignals
 
 import com.sympauthy.business.audit.AuditActivity
 import com.sympauthy.business.claim.GeneratedClaimsManager
+import com.sympauthy.business.client.ClientKind
 import com.sympauthy.business.client.ClientManager
 import com.sympauthy.business.grant.Grant
 import com.sympauthy.business.grant.ToldSession
@@ -51,7 +52,15 @@ class SecurityEventManagerTest {
     private val queued = slot<List<NewQueueItem>>()
 
     private fun consentTo(vararg audienceIds: String) = audienceIds.map { audienceId ->
-        mockk<ConsentEntity> { every { this@mockk.audienceId } returns audienceId }
+        mockk<ConsentEntity> {
+            every { this@mockk.audienceId } returns audienceId
+            every { clientId } returns null
+        }
+    }
+
+    private fun consentToClient(audienceId: String, clientId: String) = mockk<ConsentEntity> {
+        every { this@mockk.audienceId } returns audienceId
+        every { this@mockk.clientId } returns clientId
     }
 
     private fun eventsQueued(): List<QueuedSecurityEvent> = queued.captured.map {
@@ -95,7 +104,7 @@ class SecurityEventManagerTest {
         }
 
     @Test
-    fun `queueCredentialChange - Go to the stream of every client whose audience the person consented to`() =
+    fun `queueCredentialChange - Go to every first-party client whose audience the person consented to`() =
         runTest {
             coEvery { queueManager.enqueueAll(capture(queued)) } returns Unit
             coEvery { clientManager.listClients() } returns listOf(
@@ -119,6 +128,24 @@ class SecurityEventManagerTest {
                 assertEquals(CredentialChangeType.UPDATE, it.changeType)
             }
         }
+
+    @Test
+    fun `queueCredentialChange - Go to a third-party client only where the person consented to it`() = runTest {
+        coEvery { queueManager.enqueueAll(capture(queued)) } returns Unit
+        coEvery { clientManager.listClients() } returns listOf(
+            clientOf("my-app", "default", listOf(streamReceiverOf())),
+            clientOf("partner", "default", listOf(streamReceiverOf())).copy(kind = ClientKind.THIRD_PARTY),
+            clientOf("other-partner", "default", listOf(streamReceiverOf())).copy(kind = ClientKind.THIRD_PARTY)
+        )
+        coEvery { consentRepository.findByUserIdAndRevokedAtIsNull(userId) } returns
+            listOf(consentToClient("default", "partner"))
+
+        manager.queueCredentialChange(
+            recordedEventOf(AuditActivity.PASSWORD_RESET, userId), CredentialType.PASSWORD, CredentialChangeType.UPDATE
+        )
+
+        assertEquals(listOf("partner"), eventsQueued().map { it.clientId })
+    }
 
     @Test
     fun `withCredentialChangesHeld - Count the consents the block wrote after the change`() = runTest {

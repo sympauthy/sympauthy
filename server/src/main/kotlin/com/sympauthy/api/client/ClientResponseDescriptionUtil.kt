@@ -14,4 +14,5 @@ const val CLIENT_TOKEN_UNAUTHORIZED_RESPONSE_DESCRIPTION = "The access token is 
  * identifier on the client surface.
  */
 const val CLIENT_USER_NOT_FOUND_RESPONSE_DESCRIPTION =
-    "- `not_found`: no user with this identifier has an active consent for this client's audience."
+    "- `not_found`: no user with this identifier holds an active consent this client acts under: the one its " +
+        "audience's first-party clients share where this client is first-party, its own where it is third-party."

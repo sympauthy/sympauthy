@@ -31,6 +31,7 @@ import io.micronaut.http.client.exceptions.HttpClientResponseException
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.fail
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
@@ -221,7 +222,12 @@ class AuditRecordFeatureIT : AbstractSympauthyIT() {
 
                 val beforeRevocation = collector.records.size
                 withApiClient(sympauthy, token = adminToken) { ctx ->
-                    ctx.getBean(AdminApi::class.java).revokeConsent(UUID.fromString(userId), AUDIENCE).block()
+                    val admin = ctx.getBean(AdminApi::class.java)
+                    val consent = admin.listConsents(UUID.fromString(userId), filter = mutableMapOf()).block()
+                        ?.consents
+                        ?.single { it.audienceId == AUDIENCE }
+                        ?: fail("the consent of $userId for $AUDIENCE should be listed")
+                    admin.revokeConsent(UUID.fromString(userId), consent.consentId).block()
                 }
                 val removed = collector.awaitRecords(
                     listOf(REMOVE_PRIVILEGES, LOGOFF, LOGOFF), beforeRevocation, person,
@@ -307,7 +313,7 @@ class AuditRecordFeatureIT : AbstractSympauthyIT() {
         scopes: List<String>,
         block: (SympauthyContainer, InteractiveFlowRegistry, InteractiveFlowRegistry) -> Unit,
     ) = withAdminAndApp(
-        database, "openid", "admin:grants:write", "admin:consent:write",
+        database, "openid", "admin:grants:write", "admin:consent:read", "admin:consent:write",
         appConfig = REFRESH_ENABLED and collector.config() and mapOf(
             "clients" to mapOf(APP_CLIENT_ID to mapOf("allowed-post-logout-redirect-uris" to listOf(SIGNED_OUT_URI))),
         ),

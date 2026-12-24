@@ -218,6 +218,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
             InteractiveFlowStep.CONFIRM -> InteractiveFlowStepPage.Confirm
             InteractiveFlowStep.SIGN_IN -> SIGN_IN_ANY_ACCOUNT
             InteractiveFlowStep.SIGN_UP -> InteractiveFlowStepPage.SignUp
+            InteractiveFlowStep.CONSENT -> InteractiveFlowStepPage.Consent(scopes = listOf("profile"))
             InteractiveFlowStep.CLAIMS -> InteractiveFlowStepPage.CollectClaims
             InteractiveFlowStep.CLAIMS_VALIDATION -> InteractiveFlowStepPage.ValidateClaims(media = null)
             InteractiveFlowStep.MFA_ENROLLMENT -> InteractiveFlowStepPage.MfaSelectionForEnrollment

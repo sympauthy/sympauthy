@@ -6,6 +6,7 @@ import com.sympauthy.business.scope.EnabledScope
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.audience.AudiencesConfig
 import com.sympauthy.config.audience.EnabledAudiencesConfig
+import com.sympauthy.config.client.ClientTemplateConfigurationProperties.Companion.DEFAULT
 import com.sympauthy.config.flow.AuthorizationFlowsConfig
 import com.sympauthy.config.flow.EnabledAuthorizationFlowsConfig
 import com.sympauthy.config.receiver.EnabledReceiversConfig
@@ -59,7 +60,8 @@ class ClientsConfigFactory(
                 audiencesConfig.audiences.associateBy { it.id },
                 scopesConfig.enabledScopes.associateBy(EnabledScope::scope),
                 flowsConfig.flows.associateBy(AuthorizationFlow::id),
-                receiversConfig.receivers.associateBy(Receiver::id)
+                receiversConfig.receivers.associateBy(Receiver::id),
+                templatesConfig.templates[DEFAULT]?.authorizationFlow
             )
             val config = if (ctx.hasErrors) DisabledClientsConfig(ctx.errors)
             else EnabledClientsConfig(clients)

@@ -1,5 +1,6 @@
 package com.sympauthy.api.admin
 
+import com.sympauthy.api.admin.audience.AdminAudienceResource
 import com.sympauthy.api.admin.audit.AdminAuditEventResource
 import com.sympauthy.api.admin.claim.AdminClaimResource
 import com.sympauthy.api.admin.client.AdminClientResource
@@ -18,6 +19,7 @@ import com.sympauthy.api.admin.user.AdminUserMfaMethodResource
 import com.sympauthy.api.admin.user.AdminUserResource
 import com.sympauthy.api.allowableValuesOf
 import com.sympauthy.api.assertEveryStandardClaimGroupDescribed
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.audit.AuditActivity
 import com.sympauthy.business.audit.AuditFailure
 import com.sympauthy.business.audit.AuditStatus
@@ -26,6 +28,7 @@ import com.sympauthy.business.claim.ClaimKind
 import com.sympauthy.business.claim.ClaimOrigin
 import com.sympauthy.business.claim.ClaimPublicationPlace
 import com.sympauthy.business.client.AuthorizationWebhookOnFailure
+import com.sympauthy.business.client.ClientKind
 import com.sympauthy.business.client.GrantType
 import com.sympauthy.business.collection.CollectionFieldType
 import com.sympauthy.business.collection.CollectionOperator
@@ -63,6 +66,16 @@ class AdminAllowableValuesTest {
     fun `Every claim origin is published where a claim's origin is`() {
         assertPublished(ClaimOrigin.entries, AdminClaimResource::class, "origin")
         assertPublished(ClaimOrigin.entries, AdminUserClaimResource::class, "origin")
+    }
+
+    @Test
+    fun `Every client kind is published on the client`() {
+        assertPublished(ClientKind.entries, AdminClientResource::class, "kind")
+    }
+
+    @Test
+    fun `Every first-party consent is published on the audience`() {
+        assertPublished(FirstPartyConsent.entries, AdminAudienceResource::class, "firstPartyConsent")
     }
 
     @Test

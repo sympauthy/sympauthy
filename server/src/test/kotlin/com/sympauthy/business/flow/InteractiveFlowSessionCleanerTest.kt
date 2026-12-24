@@ -6,6 +6,7 @@ import com.sympauthy.data.flow.InteractiveFlowSessionRepository
 import com.sympauthy.data.flow.InteractiveFlowSessionSecurityContextRepository
 import com.sympauthy.data.flow.provider.InteractiveFlowSessionProviderRepository
 import com.sympauthy.data.flow.step.confirm.InteractiveFlowSessionStepConfirmRepository
+import com.sympauthy.data.flow.step.consent.InteractiveFlowSessionStepConsentRepository
 import com.sympauthy.data.flow.step.linkprovider.InteractiveFlowSessionStepLinkProviderRepository
 import com.sympauthy.data.flow.step.mfaenrollment.InteractiveFlowSessionStepMfaEnrollmentRepository
 import com.sympauthy.data.flow.step.passwordreset.InteractiveFlowSessionStepPasswordResetRepository
@@ -44,6 +45,9 @@ class InteractiveFlowSessionCleanerTest {
 
     @MockK
     lateinit var confirmRepository: InteractiveFlowSessionStepConfirmRepository
+
+    @MockK
+    lateinit var consentRepository: InteractiveFlowSessionStepConsentRepository
 
     @MockK
     lateinit var reauthenticationRepository: InteractiveFlowSessionStepReauthenticationRepository
@@ -147,6 +151,7 @@ class InteractiveFlowSessionCleanerTest {
         { oauth2Repository.deleteBySessionIdIn(listOf(expiredSessionId)) },
         { providerRepository.deleteBySessionIdIn(listOf(expiredSessionId)) },
         { confirmRepository.deleteBySessionIdIn(listOf(expiredSessionId)) },
+        { consentRepository.deleteBySessionIdIn(listOf(expiredSessionId)) },
         { reauthenticationRepository.deleteBySessionIdIn(listOf(expiredSessionId)) },
         { passwordResetRepository.deleteBySessionIdIn(listOf(expiredSessionId)) },
         { linkProviderRepository.deleteBySessionIdIn(listOf(expiredSessionId)) },
@@ -174,6 +179,7 @@ class InteractiveFlowSessionCleanerTest {
         coEvery { oauth2Repository.deleteBySessionIdIn(idList) } returns 0
         coEvery { providerRepository.deleteBySessionIdIn(idList) } returns 0
         coEvery { confirmRepository.deleteBySessionIdIn(idList) } returns 0
+        coEvery { consentRepository.deleteBySessionIdIn(idList) } returns 0
         coEvery { reauthenticationRepository.deleteBySessionIdIn(idList) } returns 0
         coEvery { passwordResetRepository.deleteBySessionIdIn(idList) } returns 0
         coEvery { linkProviderRepository.deleteBySessionIdIn(idList) } returns 0
