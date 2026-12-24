@@ -2,8 +2,10 @@ package com.sympauthy.business.provider
 
 import com.jayway.jsonpath.DocumentContext
 import com.jayway.jsonpath.JsonPath
+import com.jayway.jsonpath.PathNotFoundException
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.provider.ProviderUserInfoPathKey.*
+import java.time.DateTimeException
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -71,16 +73,28 @@ class RawProviderClaimsBuilder {
         return this
     }
 
+    /**
+     * Read the value at [path] in the provider's answer, `null` where the answer leaves the member out: OpenID
+     * Connect Core §5.3.2 has a provider omit a claim it does not return rather than send it as `null`.
+     */
+    private fun read(document: DocumentContext, path: JsonPath): Any? {
+        return try {
+            document.read<Any?>(path)
+        } catch (_: PathNotFoundException) {
+            null
+        }
+    }
+
     private fun readString(document: DocumentContext, path: JsonPath): String? {
-        return document.read<String>(path)
+        return read(document, path)?.toString()
     }
 
     private fun readBoolean(document: DocumentContext, path: JsonPath): Boolean? {
-        return document.read<Boolean>(path)
+        return read(document, path) as? Boolean
     }
 
     private fun readDate(document: DocumentContext, path: JsonPath): LocalDate? {
-        return document.read<String>(path)
+        return readString(document, path)
             ?.let {
                 try {
                     LocalDate.parse(it, DateTimeFormatter.ISO_DATE)
@@ -90,10 +104,16 @@ class RawProviderClaimsBuilder {
             }
     }
 
+    /**
+     * Read `updated_at` as OpenID Connect Core §5.1 defines it, a JSON number of seconds since the epoch.
+     */
     private fun readUpdatedAt(document: DocumentContext, path: JsonPath): LocalDateTime? {
-        return document.read<Long>(path)
-            ?.let(Instant::ofEpochMilli)
-            ?.let { LocalDateTime.ofInstant(it, ZoneId.of("UTC")) }
+        val epochSeconds = (read(document, path) as? Number)?.toLong() ?: return null
+        return try {
+            LocalDateTime.ofInstant(Instant.ofEpochSecond(epochSeconds), ZoneId.of("UTC"))
+        } catch (_: DateTimeException) {
+            null
+        }
     }
 
     fun build(provider: EnabledProvider): RawProviderClaims {
