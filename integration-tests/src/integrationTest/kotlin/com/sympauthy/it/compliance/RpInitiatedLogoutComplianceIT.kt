@@ -26,11 +26,11 @@ import org.junit.jupiter.params.provider.EnumSource
  * After Logout)](https://openid.net/specs/openid-connect-rpinitiated-1_0.html#RPLogout).
  */
 @Tag("compliance")
-class RpInitiatedLogoutIT : AbstractSympauthyIT() {
+class RpInitiatedLogoutComplianceIT : AbstractSympauthyIT() {
 
-    @ParameterizedTest(name = "a logout revokes what the id token was issued under on {0}")
+    @ParameterizedTest(name = "a logout refuses an unregistered redirect and revokes the grant of its id token on {0}")
     @EnumSource(Database::class)
-    fun logoutRevokesTheGrantOfTheIdToken(database: Database) {
+    fun logoutRefusesAnUnregisteredRedirectAndRevokesTheGrantOfItsIdToken(database: Database) {
         withContainer(database, logoutAllowed, scopes = REFRESHABLE_SCOPES) { sympauthy, registry ->
             val tokens = signUpAndExchange(sympauthy, registry)
             val idToken = requireIdToken(tokens.idToken)
@@ -62,7 +62,7 @@ class RpInitiatedLogoutIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "a logout sent as a form revokes what the id token was issued under on {0}")
     @EnumSource(Database::class)
-    fun logoutSentAsFormRevokesTheGrantOfTheIdToken(database: Database) {
+    fun logoutSentAsAFormRevokesWhatTheIdTokenWasIssuedUnder(database: Database) {
         withContainer(database, logoutAllowed, scopes = REFRESHABLE_SCOPES) { sympauthy, registry ->
             val tokens = signUpAndExchange(sympauthy, registry)
             val refreshToken = checkNotNull(tokens.refreshToken) { "the refresh grant should yield a refresh token" }

@@ -19,7 +19,7 @@ class AuthenticationTokenRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `countLiveByGrantId - Counts the tokens of the grant not expired yet, one without an expiry among them`(
+    fun `countLiveByGrantId - Count the tokens of the grant not expired yet, one without an expiry among them`(
         database: Database
     ) = withFixture(database) {
         val tokens = repository<AuthenticationTokenRepository>()
@@ -36,7 +36,7 @@ class AuthenticationTokenRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `deleteUnderRevokedGrants - Deletes every token of a revoked grant and counts them`(database: Database) =
+    fun `deleteUnderRevokedGrants - Delete every token of a revoked grant and count them`(database: Database) =
         withFixture(database) {
             val tokens = repository<AuthenticationTokenRepository>()
             val userId = newUser()

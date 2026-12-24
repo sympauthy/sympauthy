@@ -147,55 +147,59 @@ class TokenControllerTest {
     )
 
     @Test
-    fun `getTokens - client_credentials uses resolveClient, not resolveClientAllowingPublic`() = runTest {
-        val request = mockRequest()
-        coEvery {
-            clientAuthenticationUtil.resolveClient(request, any(), any())
-        } throws oauth2ExceptionOf(INVALID_CLIENT, "authentication.wrong")
+    fun `getTokens - Resolve the client of client_credentials with resolveClient, not resolveClientAllowingPublic`() =
+        runTest {
+            val request = mockRequest()
+            coEvery {
+                clientAuthenticationUtil.resolveClient(request, any(), any())
+            } throws oauth2ExceptionOf(INVALID_CLIENT, "authentication.wrong")
 
-        assertThrows<OAuth2Exception> { getTokens(request, "client_credentials") }
+            assertThrows<OAuth2Exception> { getTokens(request, "client_credentials") }
 
-        coVerify(exactly = 0) { clientAuthenticationUtil.resolveClientAllowingPublic(any(), any(), any()) }
-    }
-
-    @Test
-    fun `getTokens - token-exchange uses resolveClient, not resolveClientAllowingPublic`() = runTest {
-        val request = mockRequest()
-        coEvery {
-            clientAuthenticationUtil.resolveClient(request, any(), any())
-        } throws oauth2ExceptionOf(INVALID_CLIENT, "authentication.wrong")
-
-        assertThrows<OAuth2Exception> { getTokens(request, TOKEN_EXCHANGE) }
-
-        coVerify(exactly = 0) { clientAuthenticationUtil.resolveClientAllowingPublic(any(), any(), any()) }
-    }
+            coVerify(exactly = 0) { clientAuthenticationUtil.resolveClientAllowingPublic(any(), any(), any()) }
+        }
 
     @Test
-    fun `getTokens - refresh_token uses resolveClientAllowingPublic, not resolveClient`() = runTest {
-        val request = mockRequest()
-        coEvery {
-            clientAuthenticationUtil.resolveClientAllowingPublic(request, any(), any())
-        } throws oauth2ExceptionOf(INVALID_CLIENT, "authentication.wrong")
+    fun `getTokens - Resolve the client of token-exchange with resolveClient, not resolveClientAllowingPublic`() =
+        runTest {
+            val request = mockRequest()
+            coEvery {
+                clientAuthenticationUtil.resolveClient(request, any(), any())
+            } throws oauth2ExceptionOf(INVALID_CLIENT, "authentication.wrong")
 
-        assertThrows<OAuth2Exception> { getTokens(request, "refresh_token", refreshToken = "some-token") }
+            assertThrows<OAuth2Exception> { getTokens(request, TOKEN_EXCHANGE) }
 
-        coVerify(exactly = 0) { clientAuthenticationUtil.resolveClient(any(), any(), any()) }
-    }
-
-    @Test
-    fun `getTokens - authorization_code uses resolveClientAllowingPublic, not resolveClient`() = runTest {
-        val request = mockRequest()
-        coEvery {
-            clientAuthenticationUtil.resolveClientAllowingPublic(request, any(), any())
-        } throws oauth2ExceptionOf(INVALID_CLIENT, "authentication.wrong")
-
-        assertThrows<OAuth2Exception> { getTokens(request, "authorization_code", code = "some-code") }
-
-        coVerify(exactly = 0) { clientAuthenticationUtil.resolveClient(any(), any(), any()) }
-    }
+            coVerify(exactly = 0) { clientAuthenticationUtil.resolveClientAllowingPublic(any(), any(), any()) }
+        }
 
     @Test
-    fun `getTokens - Binds the proof validation to the DPoP header, method and uri of the request`() = runTest {
+    fun `getTokens - Resolve the client of refresh_token with resolveClientAllowingPublic, not resolveClient`() =
+        runTest {
+            val request = mockRequest()
+            coEvery {
+                clientAuthenticationUtil.resolveClientAllowingPublic(request, any(), any())
+            } throws oauth2ExceptionOf(INVALID_CLIENT, "authentication.wrong")
+
+            assertThrows<OAuth2Exception> { getTokens(request, "refresh_token", refreshToken = "some-token") }
+
+            coVerify(exactly = 0) { clientAuthenticationUtil.resolveClient(any(), any(), any()) }
+        }
+
+    @Test
+    fun `getTokens - Resolve the client of authorization_code with resolveClientAllowingPublic, not resolveClient`() =
+        runTest {
+            val request = mockRequest()
+            coEvery {
+                clientAuthenticationUtil.resolveClientAllowingPublic(request, any(), any())
+            } throws oauth2ExceptionOf(INVALID_CLIENT, "authentication.wrong")
+
+            assertThrows<OAuth2Exception> { getTokens(request, "authorization_code", code = "some-code") }
+
+            coVerify(exactly = 0) { clientAuthenticationUtil.resolveClient(any(), any(), any()) }
+        }
+
+    @Test
+    fun `getTokens - Bind the proof validation to the DPoP header, method and uri of the request`() = runTest {
         val request = mockRequest(dpopHeaders = listOf("a-proof"))
 
         assertThrows<OAuth2Exception> { getTokens(request, "unknown") }
@@ -239,7 +243,7 @@ class TokenControllerTest {
     }
 
     @Test
-    fun `getTokens - Throws unsupported_grant_type for unknown grant`() = runTest {
+    fun `getTokens - Throw unsupported_grant_type for unknown grant`() = runTest {
         val exception = assertThrows<OAuth2Exception> { getTokens(mockRequest(), "unknown") }
 
         assertEquals(UNSUPPORTED_GRANT_TYPE, exception.errorCode)
@@ -247,7 +251,7 @@ class TokenControllerTest {
     }
 
     @Test
-    fun `getTokens - Throws invalid_request when grant_type is missing`() = runTest {
+    fun `getTokens - Throw invalid_request when grant_type is missing`() = runTest {
         val exception = assertThrows<OAuth2Exception> { getTokens(mockRequest(), null) }
 
         assertEquals(INVALID_REQUEST, exception.errorCode)
@@ -256,7 +260,7 @@ class TokenControllerTest {
     }
 
     @Test
-    fun `getTokens - Reads the authorization_code grant into the code and its verifier`() = runTest {
+    fun `getTokens - Read the authorization_code grant into the code and its verifier`() = runTest {
         val request = mockRequest()
         val read = stubIssuance(request, mockk(), GrantType.AUTHORIZATION_CODE)
 
@@ -267,7 +271,7 @@ class TokenControllerTest {
     }
 
     @Test
-    fun `getTokens - Refuses the authorization_code grant without code`() = runTest {
+    fun `getTokens - Refuse the authorization_code grant without code`() = runTest {
         val request = mockRequest()
         stubIssuance(request, mockk(), GrantType.AUTHORIZATION_CODE)
 
@@ -279,7 +283,7 @@ class TokenControllerTest {
     }
 
     @Test
-    fun `getTokens - Refuses the refresh_token grant without refresh_token`() = runTest {
+    fun `getTokens - Refuse the refresh_token grant without refresh_token`() = runTest {
         val request = mockRequest()
         stubIssuance(request, mockk(), GrantType.REFRESH_TOKEN)
 
@@ -291,7 +295,7 @@ class TokenControllerTest {
     }
 
     @Test
-    fun `getTokens - Reads the client_credentials grant into the scope it asks for`() = runTest {
+    fun `getTokens - Read the client_credentials grant into the scope it asks for`() = runTest {
         val request = mockRequest()
         val read = stubIssuance(request, mockk(), GrantType.CLIENT_CREDENTIALS)
 
@@ -301,7 +305,7 @@ class TokenControllerTest {
     }
 
     @Test
-    fun `getTokens - Reads the token exchange grant into its subject and audience`() = runTest {
+    fun `getTokens - Read the token exchange grant into its subject and audience`() = runTest {
         val request = mockRequest()
         val read = stubIssuance(request, mockk(), GrantType.TOKEN_EXCHANGE)
 
@@ -316,7 +320,7 @@ class TokenControllerTest {
     }
 
     @Test
-    fun `getTokens - Refuses the token exchange grant without subject_token`() = runTest {
+    fun `getTokens - Refuse the token exchange grant without subject_token`() = runTest {
         val request = mockRequest()
         stubIssuance(request, mockk(), GrantType.TOKEN_EXCHANGE)
 
@@ -330,7 +334,7 @@ class TokenControllerTest {
     }
 
     @Test
-    fun `getTokens - Refuses a requested token type other than an access token before the subject token type`() =
+    fun `getTokens - Refuse a requested token type other than an access token before the subject token type`() =
         runTest {
             val request = mockRequest()
             stubIssuance(request, mockk(), GrantType.TOKEN_EXCHANGE)
@@ -348,7 +352,7 @@ class TokenControllerTest {
         }
 
     @Test
-    fun `getTokens - Refuses a subject token type other than an access token before a resource`() = runTest {
+    fun `getTokens - Refuse a subject token type other than an access token before a resource`() = runTest {
         val request = mockRequest()
         stubIssuance(request, mockk(), GrantType.TOKEN_EXCHANGE)
 
@@ -366,7 +370,7 @@ class TokenControllerTest {
     }
 
     @Test
-    fun `getTokens - Refuses a token exchange carrying resource`() = runTest {
+    fun `getTokens - Refuse a token exchange carrying resource`() = runTest {
         val request = mockRequest()
         stubIssuance(request, mockk(), GrantType.TOKEN_EXCHANGE)
 

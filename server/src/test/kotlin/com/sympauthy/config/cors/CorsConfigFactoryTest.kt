@@ -36,7 +36,7 @@ class CorsConfigFactoryTest {
     }
 
     @Test
-    fun `Absent section produces an EnabledCorsConfig with no additional header`() {
+    fun `provideCorsConfig - Produce an EnabledCorsConfig with no additional header for an absent section`() {
         val result = factory().provideCorsConfig(properties(null))
 
         assertInstanceOf(EnabledCorsConfig::class.java, result)
@@ -44,7 +44,7 @@ class CorsConfigFactoryTest {
     }
 
     @Test
-    fun `Valid headers are parsed in the order they are declared`() {
+    fun `provideCorsConfig - Parse valid headers in the order they are declared`() {
         val result = factory().provideCorsConfig(properties(listOf("X-Requested-With", "X-Trace-Id")))
 
         assertInstanceOf(EnabledCorsConfig::class.java, result)
@@ -52,7 +52,7 @@ class CorsConfigFactoryTest {
     }
 
     @Test
-    fun `Surrounding whitespace is trimmed`() {
+    fun `provideCorsConfig - Trim surrounding whitespace`() {
         val result = factory().provideCorsConfig(properties(listOf("  X-Requested-With  ")))
 
         assertInstanceOf(EnabledCorsConfig::class.java, result)
@@ -60,7 +60,7 @@ class CorsConfigFactoryTest {
     }
 
     @Test
-    fun `Blank header produces a DisabledCorsConfig`() {
+    fun `provideCorsConfig - Produce a DisabledCorsConfig for a blank header`() {
         val result = factory().provideCorsConfig(properties(listOf("   ", "X-Requested-With")))
 
         assertInstanceOf(DisabledCorsConfig::class.java, result)
@@ -68,7 +68,7 @@ class CorsConfigFactoryTest {
     }
 
     @Test
-    fun `Several headers declared in a single entry produce a DisabledCorsConfig`() {
+    fun `provideCorsConfig - Produce a DisabledCorsConfig for several headers declared in a single entry`() {
         val result = factory().provideCorsConfig(properties(listOf("X-Foo, X-Bar")))
 
         assertInstanceOf(DisabledCorsConfig::class.java, result)
@@ -80,7 +80,7 @@ class CorsConfigFactoryTest {
     }
 
     @Test
-    fun `Header containing a carriage return produces a DisabledCorsConfig`() {
+    fun `provideCorsConfig - Produce a DisabledCorsConfig for a header containing a carriage return`() {
         val result = factory().provideCorsConfig(properties(listOf("X-Foo\r\nX-Injected: evil")))
 
         assertInstanceOf(DisabledCorsConfig::class.java, result)
@@ -92,7 +92,7 @@ class CorsConfigFactoryTest {
     }
 
     @Test
-    fun `Each invalid header is reported under its own key`() {
+    fun `provideCorsConfig - Report each invalid header under its own key`() {
         val result = factory().provideCorsConfig(properties(listOf("X-Ok", "X-Foo, X-Bar", "*")))
 
         assertInstanceOf(DisabledCorsConfig::class.java, result)
@@ -103,7 +103,7 @@ class CorsConfigFactoryTest {
     }
 
     @Test
-    fun `Wildcard produces a DisabledCorsConfig`() {
+    fun `provideCorsConfig - Produce a DisabledCorsConfig for a wildcard`() {
         val result = factory().provideCorsConfig(properties(listOf("*")))
 
         assertInstanceOf(DisabledCorsConfig::class.java, result)

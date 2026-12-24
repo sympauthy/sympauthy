@@ -36,7 +36,7 @@ import java.net.URI
  * terminal redirect is the enrollment's own. Each refusal this endpoint decides is tested on the class that
  * decides it.
  *
- * Reference: issue [#280](https://github.com/sympauthy/sympauthy/issues/280) (the endpoint),
+ * Source: [#280](https://github.com/sympauthy/sympauthy/issues/280) (the endpoint),
  * [#285](https://github.com/sympauthy/sympauthy/issues/285) (these tests) and
  * [#709](https://github.com/sympauthy/sympauthy/issues/709) (the return destination and leaving).
  */
@@ -45,7 +45,7 @@ class ClientMfaEnrollmentFeatureIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "client-initiated MFA enrollment enrolls TOTP and returns to return-uri on {0}")
     @EnumSource(Database::class)
-    fun startsEnrollmentAndDrivesItToReturnUri(database: Database) {
+    fun clientInitiatedMfaEnrollmentEnrollsTotpAndReturnsToReturnUri(database: Database) {
         withEnrollmentContainer(database) { sympauthy, registry ->
             val returnUri = mfaEnrollmentReturnUri(registry)
             val enrollment = startEnrollment(sympauthy, registry)
@@ -88,7 +88,7 @@ class ClientMfaEnrollmentFeatureIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "leaving a client-initiated MFA enrollment returns to return-uri as cancelled on {0}")
     @EnumSource(Database::class)
-    fun leavingEnrollmentReturnsToReturnUriAsCancelled(database: Database) {
+    fun leavingAClientInitiatedMfaEnrollmentReturnsToReturnUriAsCancelled(database: Database) {
         withEnrollmentContainer(database) { sympauthy, registry ->
             val enrollment = startEnrollment(sympauthy, registry)
 

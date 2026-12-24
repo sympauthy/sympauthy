@@ -12,7 +12,7 @@ class PasskeyResourceMapperTest {
     private val mapper = PasskeyResourceMapper()
 
     @Test
-    fun `toResource - Asks for a discoverable passkey unlocked by user verification, attested by nothing`() {
+    fun `toResource - Ask for a discoverable passkey unlocked by user verification, attested by nothing`() {
         val resource = mapper.toResource(
             PasskeyCreationOptions(
                 challenge = byteArrayOf(-1, 0, 1),
@@ -34,7 +34,7 @@ class PasskeyResourceMapperTest {
     }
 
     @Test
-    fun `toRegistrationOrNull - Decodes what the browser answered, and where the passkey lives`() {
+    fun `toRegistrationOrNull - Decode what the browser answered, and where the passkey lives`() {
         val registration = mapper.toRegistrationOrNull(
             PasskeyRegistrationInputResource(
                 id = "AQ",
@@ -55,7 +55,7 @@ class PasskeyResourceMapperTest {
     }
 
     @Test
-    fun `toRegistrationOrNull - Refuses an attachment WebAuthn does not define`() {
+    fun `toRegistrationOrNull - Refuse an attachment WebAuthn does not define`() {
         assertNull(
             mapper.toRegistrationOrNull(
                 PasskeyRegistrationInputResource(
@@ -70,7 +70,7 @@ class PasskeyResourceMapperTest {
     }
 
     @Test
-    fun `toAssertionOrNull - Refuses a member that is not base64url`() {
+    fun `toAssertionOrNull - Refuse a member that is not base64url`() {
         assertNull(
             mapper.toAssertionOrNull(
                 PasskeyAssertionInputResource(
@@ -89,7 +89,7 @@ class PasskeyResourceMapperTest {
     }
 
     @Test
-    fun `toAssertionOrNull - Decodes the credential, the signature and the user it names`() {
+    fun `toAssertionOrNull - Decode the credential, the signature and the user it names`() {
         val assertion = mapper.toAssertionOrNull(
             PasskeyAssertionInputResource(
                 id = "AQ",

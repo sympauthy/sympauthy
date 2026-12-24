@@ -182,7 +182,7 @@ class AdminUserMfaControllerTest {
     }
 
     @Test
-    fun `listMfaMethods - Returns 404 when user not found`() = runTest {
+    fun `listMfaMethods - Return 404 when user not found`() = runTest {
         coEvery { mfaEnrollmentCollectionManager.capabilities() } returns noCapabilities()
         coEvery { userManager.findByIdOrNull(userId) } returns null
 
@@ -194,7 +194,7 @@ class AdminUserMfaControllerTest {
     }
 
     @Test
-    fun `listMfaMethods - Returns empty list when user has no MFA`() = runTest {
+    fun `listMfaMethods - Return empty list when user has no MFA`() = runTest {
         coEvery { mfaEnrollmentCollectionManager.capabilities() } returns noCapabilities()
         coEvery { userManager.findByIdOrNull(userId) } returns user
         coEvery {
@@ -208,7 +208,7 @@ class AdminUserMfaControllerTest {
     }
 
     @Test
-    fun `revokeMfaMethod - Deletes the enrollment`() = runTest {
+    fun `revokeMfaMethod - Delete the enrollment`() = runTest {
         val enrollment = mockEnrollment()
         coEvery { userManager.findByIdOrNull(userId) } returns user
         coEvery { totpManager.findConfirmedEnrollmentOrNull(mfaId) } returns enrollment
@@ -220,7 +220,7 @@ class AdminUserMfaControllerTest {
     }
 
     @Test
-    fun `revokeMfaMethod - Returns 404 when user not found`() = runTest {
+    fun `revokeMfaMethod - Return 404 when user not found`() = runTest {
         coEvery { userManager.findByIdOrNull(userId) } returns null
 
         val exception = assertThrows<LocalizedHttpException> {
@@ -231,7 +231,7 @@ class AdminUserMfaControllerTest {
     }
 
     @Test
-    fun `revokeMfaMethod - Returns 404 when MFA method not found`() = runTest {
+    fun `revokeMfaMethod - Return 404 when MFA method not found`() = runTest {
         coEvery { userManager.findByIdOrNull(userId) } returns user
         coEvery { totpManager.findConfirmedEnrollmentOrNull(mfaId) } returns null
         coEvery { passkeyManager.findByIdOrNull(mfaId) } returns null
@@ -244,7 +244,7 @@ class AdminUserMfaControllerTest {
     }
 
     @Test
-    fun `revokeMfaMethod - Deletes the passkey the identifier names where it names no TOTP enrollment`() = runTest {
+    fun `revokeMfaMethod - Delete the passkey the identifier names where it names no TOTP enrollment`() = runTest {
         val passkey = mockPasskey()
         coEvery { userManager.findByIdOrNull(userId) } returns user
         coEvery { totpManager.findConfirmedEnrollmentOrNull(mfaId) } returns null
@@ -257,7 +257,7 @@ class AdminUserMfaControllerTest {
     }
 
     @Test
-    fun `revokeMfaMethod - Returns 404 when the passkey belongs to different user`() = runTest {
+    fun `revokeMfaMethod - Return 404 when the passkey belongs to different user`() = runTest {
         coEvery { userManager.findByIdOrNull(userId) } returns user
         coEvery { totpManager.findConfirmedEnrollmentOrNull(mfaId) } returns null
         coEvery { passkeyManager.findByIdOrNull(mfaId) } returns mockPasskey(passkeyUserId = UUID.randomUUID())
@@ -271,7 +271,7 @@ class AdminUserMfaControllerTest {
     }
 
     @Test
-    fun `revokeMfaMethod - Returns 404 when enrollment belongs to different user`() = runTest {
+    fun `revokeMfaMethod - Return 404 when enrollment belongs to different user`() = runTest {
         val otherUserId = UUID.randomUUID()
         val enrollment = mockEnrollment(enrollmentUserId = otherUserId)
         coEvery { userManager.findByIdOrNull(userId) } returns user
@@ -286,7 +286,7 @@ class AdminUserMfaControllerTest {
 
     @Test
     @Suppress("MaxLineLength")
-    fun `startEnrollment - Validates user, client and return URI, starts an admin-initiated session and returns the link`() =
+    fun `startEnrollment - Validate user, client and return URI, start an admin-initiated session and return the link`() =
         runTest {
             val client = mockk<Client>()
             val returnUri = URI.create("https://client.example.com/done")
@@ -327,7 +327,7 @@ class AdminUserMfaControllerTest {
         }
 
     @Test
-    fun `startEnrollment - Forwards the return state to the client return URI`() = runTest {
+    fun `startEnrollment - Forward the return state to the client return URI`() = runTest {
         val client = mockk<Client>()
         val returnUri = URI.create("https://client.example.com/account")
         val flow = mockk<InteractiveFlow>()
@@ -360,7 +360,7 @@ class AdminUserMfaControllerTest {
     }
 
     @Test
-    fun `startEnrollment - Fails with mfa_disabled and starts no session when MFA is disabled`() = runTest {
+    fun `startEnrollment - Fail with mfa_disabled and start no session when MFA is disabled`() = runTest {
         val exception = assertThrows<BusinessException> {
             controller(mockk<DisabledMfaConfig>()).startEnrollment(
                 userId,
@@ -379,7 +379,7 @@ class AdminUserMfaControllerTest {
     }
 
     @Test
-    fun `startEnrollment - Returns 404 when user not found`() = runTest {
+    fun `startEnrollment - Return 404 when user not found`() = runTest {
         coEvery { userManager.findByIdOrNull(userId) } returns null
 
         val exception = assertThrows<LocalizedHttpException> {
@@ -400,7 +400,7 @@ class AdminUserMfaControllerTest {
     }
 
     @Test
-    fun `startEnrollment - Returns 404 when client not found`() = runTest {
+    fun `startEnrollment - Return 404 when client not found`() = runTest {
         coEvery { userManager.findByIdOrNull(userId) } returns user
         coEvery { clientManager.findClientByIdOrNull("client-id") } returns null
 

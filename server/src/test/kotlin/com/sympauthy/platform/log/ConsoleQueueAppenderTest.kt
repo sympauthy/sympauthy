@@ -50,7 +50,7 @@ class ConsoleQueueAppenderTest {
         LoggingEvent(ConsoleQueueAppenderTest::class.java.name, context.getLogger("test"), level, "line", null, null)
 
     @Test
-    fun `append - Counts the INFO dropped past the discarding threshold and the WARN dropped when full`() {
+    fun `append - Count the INFO dropped past the discarding threshold and the WARN dropped when full`() {
         // The queue's thread takes one line and holds it; the queue then holds QUEUE_SIZE more.
         appender.doAppend(event(Level.WARN))
         while (appender.numberOfElementsInQueue > 0) Thread.onSpinWait()

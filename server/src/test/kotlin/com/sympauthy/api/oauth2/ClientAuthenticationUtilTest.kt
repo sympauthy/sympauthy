@@ -74,7 +74,7 @@ class ClientAuthenticationUtilTest {
     }
 
     @Test
-    fun `resolveClient - Authenticates with form params`() = runTest {
+    fun `resolveClient - Authenticate with form params`() = runTest {
         val client = mockk<Client>()
         coEvery { clientManager.authenticateClientOrNull("client1", "secret1") } returns client
 
@@ -84,7 +84,7 @@ class ClientAuthenticationUtilTest {
     }
 
     @Test
-    fun `resolveClient - Throws with a challenge when no credentials provided`() = runTest {
+    fun `resolveClient - Throw with a challenge when no credentials provided`() = runTest {
         val exception = assertThrows<OAuth2Exception> {
             util.resolveClient(mockRequestWithoutAuth(), null, null)
         }
@@ -93,7 +93,7 @@ class ClientAuthenticationUtilTest {
     }
 
     @Test
-    fun `resolveClient - Throws with a challenge when credentials in the body are wrong`() = runTest {
+    fun `resolveClient - Throw with a challenge when credentials in the body are wrong`() = runTest {
         coEvery { clientManager.authenticateClientOrNull("client1", "wrong") } returns null
         coEvery { clientManager.findClientByIdOrNull("client1") } returns mockk()
 
@@ -116,7 +116,7 @@ class ClientAuthenticationUtilTest {
     }
 
     @Test
-    fun `resolveClient - Throws with a challenge when Basic Auth credentials are wrong`() = runTest {
+    fun `resolveClient - Throw with a challenge when Basic Auth credentials are wrong`() = runTest {
         coEvery { clientManager.authenticateClientOrNull("client1", "wrong") } returns null
         coEvery { clientManager.findClientByIdOrNull("client1") } returns mockk()
 
@@ -128,7 +128,7 @@ class ClientAuthenticationUtilTest {
     }
 
     @Test
-    fun `resolveClient - Authenticates with a Basic scheme spelled in another case`() = runTest {
+    fun `resolveClient - Authenticate with a Basic scheme spelled in another case`() = runTest {
         val client = mockk<Client>()
         coEvery { clientManager.authenticateClientOrNull("client1", "secret1") } returns client
 
@@ -138,7 +138,7 @@ class ClientAuthenticationUtilTest {
     }
 
     @Test
-    fun `resolveClient - Authenticates with more than one space after the Basic scheme`() = runTest {
+    fun `resolveClient - Authenticate with more than one space after the Basic scheme`() = runTest {
         val client = mockk<Client>()
         coEvery { clientManager.authenticateClientOrNull("client1", "secret1") } returns client
 
@@ -148,7 +148,7 @@ class ClientAuthenticationUtilTest {
     }
 
     @Test
-    fun `resolveClient - Authenticates with Basic Auth credentials form-encoded`() = runTest {
+    fun `resolveClient - Authenticate with Basic Auth credentials form-encoded`() = runTest {
         val client = mockk<Client>()
         coEvery { clientManager.authenticateClientOrNull("client:1", "a+b/c= é") } returns client
 
@@ -158,7 +158,7 @@ class ClientAuthenticationUtilTest {
     }
 
     @Test
-    fun `resolveClient - Throws with a challenge when Basic Auth credentials hold an escape that does not decode`() =
+    fun `resolveClient - Throw with a challenge when Basic Auth credentials hold an escape that does not decode`() =
         runTest {
             val exception = assertThrows<OAuth2Exception> {
                 util.resolveClient(mockRequestWithBasicAuth("client1", "100%"), null, null)
@@ -168,7 +168,7 @@ class ClientAuthenticationUtilTest {
         }
 
     @Test
-    fun `resolveClient - Throws invalid_request when a secret is sent both ways`() = runTest {
+    fun `resolveClient - Throw invalid_request when a secret is sent both ways`() = runTest {
         // No stub answers for either client: the request is refused before any credential is checked.
         val exception = assertThrows<OAuth2Exception> {
             util.resolveClient(mockRequestWithBasicAuth("client1", "secret1"), "client2", "wrong")
@@ -177,7 +177,7 @@ class ClientAuthenticationUtilTest {
     }
 
     @Test
-    fun `resolveClient - Authenticates with Basic Auth when the body carries client_id alone`() = runTest {
+    fun `resolveClient - Authenticate with Basic Auth when the body carries client_id alone`() = runTest {
         val client = mockk<Client>()
         coEvery { clientManager.authenticateClientOrNull("client1", "secret1") } returns client
 
@@ -187,7 +187,7 @@ class ClientAuthenticationUtilTest {
     }
 
     @Test
-    fun `resolveClient - Authenticates with Basic Auth when the body carries an empty client_secret`() = runTest {
+    fun `resolveClient - Authenticate with Basic Auth when the body carries an empty client_secret`() = runTest {
         val client = mockk<Client>()
         coEvery { clientManager.authenticateClientOrNull("client1", "secret1") } returns client
 
@@ -197,7 +197,7 @@ class ClientAuthenticationUtilTest {
     }
 
     @Test
-    fun `resolveClientAllowingPublic - Authenticates confidential client`() = runTest {
+    fun `resolveClientAllowingPublic - Authenticate confidential client`() = runTest {
         val client = mockk<Client>()
         coEvery { clientManager.authenticateClientOrNull("client1", "secret1") } returns client
 
@@ -209,7 +209,7 @@ class ClientAuthenticationUtilTest {
     }
 
     @Test
-    fun `resolveClientAllowingPublic - Resolves public client without secret`() = runTest {
+    fun `resolveClientAllowingPublic - Resolve public client without secret`() = runTest {
         val publicClient = mockk<Client>()
         coEvery { clientManager.findPublicClientByIdOrNull("public-app") } returns publicClient
 
@@ -221,7 +221,7 @@ class ClientAuthenticationUtilTest {
     }
 
     @Test
-    fun `resolveClientAllowingPublic - Reads the body when the header uses another scheme`() = runTest {
+    fun `resolveClientAllowingPublic - Read the body when the header uses another scheme`() = runTest {
         val publicClient = mockk<Client>()
         coEvery { clientManager.findPublicClientByIdOrNull("public-app") } returns publicClient
 
@@ -233,7 +233,7 @@ class ClientAuthenticationUtilTest {
     }
 
     @Test
-    fun `resolveClientAllowingPublic - Rejects unknown client without secret, without a challenge`() = runTest {
+    fun `resolveClientAllowingPublic - Reject unknown client without secret, without a challenge`() = runTest {
         coEvery { clientManager.findPublicClientByIdOrNull("unknown") } returns null
 
         val exception = assertThrows<OAuth2Exception> {
@@ -246,7 +246,7 @@ class ClientAuthenticationUtilTest {
     }
 
     @Test
-    fun `resolveClientAllowingPublic - Rejects confidential client without secret, without a challenge`() = runTest {
+    fun `resolveClientAllowingPublic - Reject confidential client without secret, without a challenge`() = runTest {
         coEvery { clientManager.findPublicClientByIdOrNull("confidential") } returns null
 
         val exception = assertThrows<OAuth2Exception> {
@@ -260,7 +260,7 @@ class ClientAuthenticationUtilTest {
     }
 
     @Test
-    fun `resolveClientAllowingPublic - Rejects wrong credentials in the body, without a challenge`() = runTest {
+    fun `resolveClientAllowingPublic - Reject wrong credentials in the body, without a challenge`() = runTest {
         coEvery { clientManager.authenticateClientOrNull("client1", "wrong") } returns null
         coEvery { clientManager.findClientByIdOrNull("client1") } returns mockk()
 
@@ -274,7 +274,7 @@ class ClientAuthenticationUtilTest {
     }
 
     @Test
-    fun `resolveClientAllowingPublic - Uses Basic Auth when present`() = runTest {
+    fun `resolveClientAllowingPublic - Use Basic Auth when present`() = runTest {
         val client = mockk<Client>()
         coEvery { clientManager.authenticateClientOrNull("client1", "secret1") } returns client
 
@@ -286,7 +286,7 @@ class ClientAuthenticationUtilTest {
     }
 
     @Test
-    fun `resolveClientAllowingPublic - Throws invalid_request when a secret is sent both ways`() = runTest {
+    fun `resolveClientAllowingPublic - Throw invalid_request when a secret is sent both ways`() = runTest {
         val exception = assertThrows<OAuth2Exception> {
             util.resolveClientAllowingPublic(mockRequestWithBasicAuth("client1", "secret1"), "client1", "secret1")
         }
@@ -294,7 +294,7 @@ class ClientAuthenticationUtilTest {
     }
 
     @Test
-    fun `resolveClientAllowingPublic - Throws with a challenge when Basic Auth credentials are wrong`() = runTest {
+    fun `resolveClientAllowingPublic - Throw with a challenge when Basic Auth credentials are wrong`() = runTest {
         coEvery { clientManager.authenticateClientOrNull("client1", "wrong") } returns null
         coEvery { clientManager.findClientByIdOrNull("client1") } returns mockk()
 
@@ -307,7 +307,7 @@ class ClientAuthenticationUtilTest {
     }
 
     @Test
-    fun `resolveClientAllowingPublic - Throws with a challenge when Basic Auth credentials do not decode`() =
+    fun `resolveClientAllowingPublic - Throw with a challenge when Basic Auth credentials do not decode`() =
         runTest {
             // No stub answers for the client the body names: the malformed header is refused before the body is read.
             val exception = assertThrows<OAuth2Exception> {
@@ -320,7 +320,7 @@ class ClientAuthenticationUtilTest {
         }
 
     @Test
-    fun `resolveClientAllowingPublic - Throws without a challenge when no credentials provided`() = runTest {
+    fun `resolveClientAllowingPublic - Throw without a challenge when no credentials provided`() = runTest {
         val exception = assertThrows<OAuth2Exception> {
             util.resolveClientAllowingPublic(
                 mockRequestWithoutAuth(), null, null

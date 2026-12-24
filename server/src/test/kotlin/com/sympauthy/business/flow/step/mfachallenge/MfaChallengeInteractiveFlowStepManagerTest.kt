@@ -46,7 +46,7 @@ class MfaChallengeInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `getChallengeRoutingResult - single enrolled method - auto-redirects to its challenge`() = runTest {
+    fun `getChallengeRoutingResult - Auto-redirect a single enrolled method to its challenge`() = runTest {
         coEvery { mfaManager.findEnrolledMethodTypes(userId) } returns listOf(MfaMethodType.PASSKEY)
         browserCanUsePasskey(true)
 
@@ -57,7 +57,7 @@ class MfaChallengeInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `getChallengeRoutingResult - several enrolled methods - offers a choice without skip`() = runTest {
+    fun `getChallengeRoutingResult - Offer a choice without skip among several enrolled methods`() = runTest {
         coEvery { mfaManager.findEnrolledMethodTypes(userId) } returns listOf(MfaMethodType.TOTP, MfaMethodType.PASSKEY)
         browserCanUsePasskey(true)
 
@@ -74,7 +74,7 @@ class MfaChallengeInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `getChallengeRoutingResult - Auto-redirects to the one method left where the browser cannot use a passkey`() =
+    fun `getChallengeRoutingResult - Auto-redirect to the one method left where the browser cannot use a passkey`() =
         runTest {
             coEvery { mfaManager.findEnrolledMethodTypes(userId) } returns
                 listOf(MfaMethodType.TOTP, MfaMethodType.PASSKEY)
@@ -87,7 +87,7 @@ class MfaChallengeInteractiveFlowStepManagerTest {
         }
 
     @Test
-    fun `getChallengeRoutingResult - Fails where the account holds only a passkey the browser cannot use`() = runTest {
+    fun `getChallengeRoutingResult - Fail where the account holds only a passkey the browser cannot use`() = runTest {
         coEvery { mfaManager.findEnrolledMethodTypes(userId) } returns listOf(MfaMethodType.PASSKEY)
         browserCanUsePasskey(false)
 
@@ -99,7 +99,7 @@ class MfaChallengeInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `getChallengeRoutingResult - Offers an empty choice where the account holds none`() = runTest {
+    fun `getChallengeRoutingResult - Offer an empty choice where the account holds none`() = runTest {
         coEvery { mfaManager.findEnrolledMethodTypes(userId) } returns emptyList()
 
         assertEquals(
@@ -151,7 +151,7 @@ class MfaChallengeInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `getChallengeableMethodTypes - Reads none where the session holds no account`() = runTest {
+    fun `getChallengeableMethodTypes - Read none where the session holds no account`() = runTest {
         every { session.userId } returns null
 
         assertEquals(emptyList<MfaMethodType>(), manager.getChallengeableMethodTypes(session))

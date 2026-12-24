@@ -119,12 +119,12 @@ class DpopManagerTest {
     }
 
     @Test
-    fun `validateDpopProof - Returns null when no DPoP header`() = runTest {
+    fun `validateDpopProof - Return null when no DPoP header`() = runTest {
         assertNull(dpopManager.validateDpopProof(emptyList(), boundRequest()))
     }
 
     @Test
-    fun `validateDpopProof - Throws when multiple DPoP headers`() = runTest {
+    fun `validateDpopProof - Throw when multiple DPoP headers`() = runTest {
         val exception = assertThrows<OAuth2Exception> {
             dpopManager.validateDpopProof(listOf("proof1", "proof2"), boundRequest())
         }
@@ -133,7 +133,7 @@ class DpopManagerTest {
     }
 
     @Test
-    fun `validateDpopProof - Returns DpopProof on valid proof`() = runTest {
+    fun `validateDpopProof - Return DpopProof on valid proof`() = runTest {
         val proof = createValidDpopProof()
         val result = dpopManager.validateDpopProof(listOf(proof), boundRequest())
 
@@ -154,7 +154,7 @@ class DpopManagerTest {
     }
 
     @Test
-    fun `validateProof - Throws on malformed JWT`() = runTest {
+    fun `validateProof - Throw on malformed JWT`() = runTest {
         val request = boundRequest()
         val exception = assertThrows<OAuth2Exception> {
             dpopManager.validateProof("not-a-jwt", request)
@@ -163,7 +163,7 @@ class DpopManagerTest {
     }
 
     @Test
-    fun `validateProof - Throws when typ is not dpop+jwt`() = runTest {
+    fun `validateProof - Throw when typ is not dpop+jwt`() = runTest {
         val proof = createValidDpopProof(typ = "JWT")
         val request = boundRequest()
         val exception = assertThrows<OAuth2Exception> {
@@ -173,7 +173,7 @@ class DpopManagerTest {
     }
 
     @Test
-    fun `validateProof - Throws on unsupported algorithm`() = runTest {
+    fun `validateProof - Throw on unsupported algorithm`() = runTest {
         val publicJwk = ecKey.toPublicJWK()
         val header = JWSHeader.Builder(JWSAlgorithm.HS256)
             .type(JOSEObjectType("dpop+jwt"))
@@ -197,7 +197,7 @@ class DpopManagerTest {
     }
 
     @Test
-    fun `validateProof - Throws when jti is missing`() = runTest {
+    fun `validateProof - Throw when jti is missing`() = runTest {
         val proof = createDpopProofWithClaims(
             JWTClaimsSet.Builder()
                 .claim("htm", "POST")
@@ -214,7 +214,7 @@ class DpopManagerTest {
     }
 
     @Test
-    fun `validateProof - Throws when htm is missing`() = runTest {
+    fun `validateProof - Throw when htm is missing`() = runTest {
         val proof = createDpopProofWithClaims(
             JWTClaimsSet.Builder()
                 .jwtID(UUID.randomUUID().toString())
@@ -231,7 +231,7 @@ class DpopManagerTest {
     }
 
     @Test
-    fun `validateProof - Throws when htu is missing`() = runTest {
+    fun `validateProof - Throw when htu is missing`() = runTest {
         val proof = createDpopProofWithClaims(
             JWTClaimsSet.Builder()
                 .jwtID(UUID.randomUUID().toString())
@@ -248,7 +248,7 @@ class DpopManagerTest {
     }
 
     @Test
-    fun `validateProof - Throws when iat is missing`() = runTest {
+    fun `validateProof - Throw when iat is missing`() = runTest {
         val proof = createDpopProofWithClaims(
             JWTClaimsSet.Builder()
                 .jwtID(UUID.randomUUID().toString())
@@ -265,7 +265,7 @@ class DpopManagerTest {
     }
 
     @Test
-    fun `validateProof - Throws when htm does not match request method`() = runTest {
+    fun `validateProof - Throw when htm does not match request method`() = runTest {
         val proof = createValidDpopProof(htm = "GET")
         val request = boundRequest(method = "POST")
 
@@ -276,7 +276,7 @@ class DpopManagerTest {
     }
 
     @Test
-    fun `validateProof - Throws when htu does not match request URI`() = runTest {
+    fun `validateProof - Throw when htu does not match request URI`() = runTest {
         val proof = createValidDpopProof(htu = "https://other.example.com/api/oauth2/token")
         val request = boundRequest()
 
@@ -287,7 +287,7 @@ class DpopManagerTest {
     }
 
     @Test
-    fun `validateProof - Strips query string from request URI for htu comparison`() = runTest {
+    fun `validateProof - Strip query string from request URI for htu comparison`() = runTest {
         val proof = createValidDpopProof(htu = "https://auth.example.com/api/oauth2/token")
         val request = boundRequest(uri = URI.create("$OAUTH2_SURFACE/token?foo=bar"))
 
@@ -296,7 +296,7 @@ class DpopManagerTest {
     }
 
     @Test
-    fun `validateProof - Throws when iat is too old`() = runTest {
+    fun `validateProof - Throw when iat is too old`() = runTest {
         val proof = createValidDpopProof(iat = Instant.now().minusSeconds(120))
         val request = boundRequest()
 
@@ -307,7 +307,7 @@ class DpopManagerTest {
     }
 
     @Test
-    fun `validateProof - Throws when iat is too far in the future`() = runTest {
+    fun `validateProof - Throw when iat is too far in the future`() = runTest {
         val proof = createValidDpopProof(iat = Instant.now().plusSeconds(120))
         val request = boundRequest()
 
@@ -318,7 +318,7 @@ class DpopManagerTest {
     }
 
     @Test
-    fun `validateProof - Accepts iat within acceptable window`() = runTest {
+    fun `validateProof - Accept iat within acceptable window`() = runTest {
         val proof = createValidDpopProof(iat = Instant.now().minusSeconds(30))
         val request = boundRequest()
 
@@ -328,7 +328,7 @@ class DpopManagerTest {
 
     @Test
     @Suppress("MaxLineLength")
-    fun `validateProof - Throws when signature is invalid`() = runTest {
+    fun `validateProof - Throw when signature is invalid`() = runTest {
         val proof = createValidDpopProof()
         val parts = proof.split(".")
         val tamperedPayload = Base64.getUrlEncoder().withoutPadding()
@@ -343,7 +343,7 @@ class DpopManagerTest {
     }
 
     @Test
-    fun `validateProof - Returns consistent jkt for the same key`() = runTest {
+    fun `validateProof - Return consistent jkt for the same key`() = runTest {
         val proof1 = createValidDpopProof(jti = UUID.randomUUID().toString())
         val proof2 = createValidDpopProof(jti = UUID.randomUUID().toString())
         val request = boundRequest()
@@ -355,7 +355,7 @@ class DpopManagerTest {
     }
 
     @Test
-    fun `validateProof - Returns different jkt for different keys`() = runTest {
+    fun `validateProof - Return different jkt for different keys`() = runTest {
         val otherEcKey = createOtherEcKey()
         val otherSigner = ECDSASigner(otherEcKey)
 
@@ -370,25 +370,25 @@ class DpopManagerTest {
     }
 
     @Test
-    fun `getRequestUri - Strips query from request path`() = runTest {
+    fun `getRequestUri - Strip query from request path`() = runTest {
         val request = boundRequest(uri = URI.create("$OAUTH2_SURFACE/token?code=abc&state=xyz"))
         assertEquals("https://auth.example.com/api/oauth2/token", dpopManager.getRequestUri(request))
     }
 
     @Test
-    fun `getRequestUri - Uses urls root for scheme and authority`() = runTest {
+    fun `getRequestUri - Use urls root for scheme and authority`() = runTest {
         val request = boundRequest(uri = URI.create("$OAUTH2_SURFACE/token"))
         assertEquals("https://auth.example.com/api/oauth2/token", dpopManager.getRequestUri(request))
     }
 
     @Test
-    fun `validateProof - Accepts ath carrying the hash of the access token presented`() = runTest {
+    fun `validateProof - Accept ath carrying the hash of the access token presented`() = runTest {
         val result = dpopManager.validateProof(createUserInfoProof(), userInfoRequest())
         assertEquals(ecKey.computeThumbprint().toString(), result.jkt)
     }
 
     @Test
-    fun `validateProof - Throws when ath is missing beside an access token`() = runTest {
+    fun `validateProof - Throw when ath is missing beside an access token`() = runTest {
         val proof = createValidDpopProof(htm = "GET", htu = "https://auth.example.com/api/openid/userinfo")
 
         val exception = assertThrows<OAuth2Exception> {
@@ -398,7 +398,7 @@ class DpopManagerTest {
     }
 
     @Test
-    fun `validateProof - Throws when ath is the hash of another access token`() = runTest {
+    fun `validateProof - Throw when ath is the hash of another access token`() = runTest {
         val proof = createValidDpopProof(
             htm = "GET",
             htu = "https://auth.example.com/api/openid/userinfo",
@@ -417,12 +417,12 @@ class DpopManagerTest {
     }
 
     @Test
-    fun `getAccessTokenHash - Hashes the access token as RFC 9449 does`() {
+    fun `getAccessTokenHash - Hash the access token as RFC 9449 does`() {
         assertEquals(ACCESS_TOKEN_HASH, dpopManager.getAccessTokenHash(ACCESS_TOKEN))
     }
 
     @Test
-    fun `validateAccessTokenBinding - Accepts a token bound to no key presented as a bearer token`() = runTest {
+    fun `validateAccessTokenBinding - Accept a token bound to no key presented as a bearer token`() = runTest {
         dpopManager.validateAccessTokenBinding(
             token = tokenBoundTo(null),
             presentedWithDpopScheme = false,
@@ -432,7 +432,7 @@ class DpopManagerTest {
     }
 
     @Test
-    fun `validateAccessTokenBinding - Throws when a bound token is presented as a bearer token`() = runTest {
+    fun `validateAccessTokenBinding - Throw when a bound token is presented as a bearer token`() = runTest {
         val exception = assertThrows<OAuth2Exception> {
             dpopManager.validateAccessTokenBinding(
                 token = tokenBoundTo(ecKey.computeThumbprint().toString()),
@@ -446,7 +446,7 @@ class DpopManagerTest {
     }
 
     @Test
-    fun `validateAccessTokenBinding - Throws when a token bound to no key is presented under the DPoP scheme`() =
+    fun `validateAccessTokenBinding - Throw when a token bound to no key is presented under the DPoP scheme`() =
         runTest {
             val exception = assertThrows<OAuth2Exception> {
                 dpopManager.validateAccessTokenBinding(
@@ -461,7 +461,7 @@ class DpopManagerTest {
         }
 
     @Test
-    fun `validateAccessTokenBinding - Throws when a bound token is presented with no proof`() = runTest {
+    fun `validateAccessTokenBinding - Throw when a bound token is presented with no proof`() = runTest {
         val exception = assertThrows<OAuth2Exception> {
             dpopManager.validateAccessTokenBinding(
                 token = tokenBoundTo(ecKey.computeThumbprint().toString()),
@@ -474,7 +474,7 @@ class DpopManagerTest {
     }
 
     @Test
-    fun `validateAccessTokenBinding - Throws when the proof is signed with another key`() = runTest {
+    fun `validateAccessTokenBinding - Throw when the proof is signed with another key`() = runTest {
         val otherEcKey = createOtherEcKey()
 
         val exception = assertThrows<OAuth2Exception> {
@@ -489,7 +489,7 @@ class DpopManagerTest {
     }
 
     @Test
-    fun `validateAccessTokenBinding - Throws when the proof does not validate against the request`() = runTest {
+    fun `validateAccessTokenBinding - Throw when the proof does not validate against the request`() = runTest {
         val exception = assertThrows<OAuth2Exception> {
             dpopManager.validateAccessTokenBinding(
                 token = tokenBoundTo(ecKey.computeThumbprint().toString()),
@@ -502,7 +502,7 @@ class DpopManagerTest {
     }
 
     @Test
-    fun `validateAccessTokenBinding - Accepts a bound token presented with a proof signed by its key`() = runTest {
+    fun `validateAccessTokenBinding - Accept a bound token presented with a proof signed by its key`() = runTest {
         dpopManager.validateAccessTokenBinding(
             token = tokenBoundTo(ecKey.computeThumbprint().toString()),
             presentedWithDpopScheme = true,
@@ -512,7 +512,7 @@ class DpopManagerTest {
     }
 
     @Test
-    fun `checkProofMatchesBinding - Accepts no proof for a token bound to no key`() {
+    fun `checkProofMatchesBinding - Accept no proof for a token bound to no key`() {
         dpopManager.checkProofMatchesBinding(tokenBoundTo(null), null)
     }
 

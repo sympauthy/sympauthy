@@ -56,7 +56,7 @@ class MailBrandResolverTest {
     private fun Map<String, Any>.palette(theme: String) = getValue(theme) as Map<String, String>
 
     @Test
-    fun `resolve - Resolves an alias to the colour configured for the token it names`() {
+    fun `resolve - Resolve an alias to the colour configured for the token it names`() {
         val theme = ThemeConfig(DarkMode.AUTO, mapOf("primary" to "#0f766e"), mapOf("primary" to "#84c2ba"))
         val brand = resolver(theme).resolve()
 
@@ -65,7 +65,7 @@ class MailBrandResolverTest {
     }
 
     @Test
-    fun `resolve - Resolves a dark alias to the light colour of a token the dark theme does not carry`() {
+    fun `resolve - Resolve a dark alias to the light colour of a token the dark theme does not carry`() {
         val brand = resolver().resolve()
 
         assertEquals("#555555", brand.palette("dark")["keyhole"])
@@ -73,7 +73,7 @@ class MailBrandResolverTest {
     }
 
     @Test
-    fun `resolve - Signs the mail with the configured display name`() {
+    fun `resolve - Sign the mail with the configured display name`() {
         val brand = resolver(displayName = "Acme").resolve()
 
         assertEquals("Acme", brand["displayName"])
@@ -81,7 +81,7 @@ class MailBrandResolverTest {
     }
 
     @Test
-    fun `resolve - Signs the mail as SympAuthy where no display name is configured`() {
+    fun `resolve - Sign the mail as SympAuthy where no display name is configured`() {
         val brand = resolver().resolve()
 
         assertEquals("SympAuthy", brand["displayName"])
@@ -89,7 +89,7 @@ class MailBrandResolverTest {
     }
 
     @Test
-    fun `resolve - Links the PNG logo under the root URL, versioned by its content, at its width 40px tall`() {
+    fun `resolve - Link the PNG logo under the root URL, versioned by its content, at its width 40px tall`() {
         val png = BrandAsset(pngOf(200, 100), "image/png")
         every { brandManager.getMailImage(LOGO) } returns png
         every { brandManager.getMailImage(LOGO_DARK) } returns null
@@ -103,7 +103,7 @@ class MailBrandResolverTest {
     }
 
     @Test
-    fun `resolve - Shows no logo where the mail has none to show`() {
+    fun `resolve - Show no logo where the mail has none to show`() {
         every { brandManager.getMailImage(any()) } returns null
 
         val brand = resolver(urls = EnabledUrlsConfig(URI.create("https://auth.example.com"))).resolve()
@@ -113,12 +113,12 @@ class MailBrandResolverTest {
     }
 
     @Test
-    fun `resolve - Shows no logo where no root URL is configured`() {
+    fun `resolve - Show no logo where no root URL is configured`() {
         assertFalse("logoUrl" in resolver().resolve())
     }
 
     @Test
-    fun `resolve - Shows no logo where the root URL is local`() {
+    fun `resolve - Show no logo where the root URL is local`() {
         val brand = resolver(urls = EnabledUrlsConfig(URI.create("http://localhost:8080"))).resolve()
 
         assertFalse("logoUrl" in brand)

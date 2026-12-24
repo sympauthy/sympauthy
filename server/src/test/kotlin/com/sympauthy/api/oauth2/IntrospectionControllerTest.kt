@@ -134,7 +134,7 @@ class IntrospectionControllerTest {
     )
 
     @Test
-    fun `introspectToken - Returns active response for valid token`() = runTest {
+    fun `introspectToken - Return active response for valid token`() = runTest {
         val request = mockk<HttpRequest<*>>()
         val client = mockClientOfAudience()
         val userId = UUID.randomUUID()
@@ -192,7 +192,7 @@ class IntrospectionControllerTest {
     }
 
     @Test
-    fun `introspectToken - Answers the claims the deployment publishes in the introspection response`() =
+    fun `introspectToken - Answer the claims the deployment publishes in the introspection response`() =
         runTest {
             val request = mockk<HttpRequest<*>>()
             val client = mockClientOfAudience()
@@ -216,7 +216,7 @@ class IntrospectionControllerTest {
         }
 
     @Test
-    fun `introspectToken - Leaves out a claim named after a member the response declares`() = runTest {
+    fun `introspectToken - Leave out a claim named after a member the response declares`() = runTest {
         val request = mockk<HttpRequest<*>>()
         val client = mockClientOfAudience()
         val userId = UUID.randomUUID()
@@ -240,7 +240,7 @@ class IntrospectionControllerTest {
     }
 
     @Test
-    fun `introspectToken - Returns inactive response for invalid token`() = runTest {
+    fun `introspectToken - Return inactive response for invalid token`() = runTest {
         val request = mockk<HttpRequest<*>>()
         val client = mockk<Client>()
 
@@ -262,7 +262,7 @@ class IntrospectionControllerTest {
     }
 
     @Test
-    fun `introspectToken - Throws when token parameter is missing`() = runTest {
+    fun `introspectToken - Throw when token parameter is missing`() = runTest {
         val request = mockk<HttpRequest<*>>()
         val client = mockk<Client>()
 
@@ -281,7 +281,7 @@ class IntrospectionControllerTest {
     }
 
     @Test
-    fun `introspectToken - Throws when client authentication fails`() = runTest {
+    fun `introspectToken - Throw when client authentication fails`() = runTest {
         val request = mockk<HttpRequest<*>>()
 
         coEvery {
@@ -299,7 +299,7 @@ class IntrospectionControllerTest {
     }
 
     @Test
-    fun `introspectToken - Returns DPoP token type when dpopJkt is present`() = runTest {
+    fun `introspectToken - Return DPoP token type when dpopJkt is present`() = runTest {
         val request = mockk<HttpRequest<*>>()
         val client = mockClientWithTokenAudience()
         val token = mockk<AuthenticationToken> {
@@ -330,7 +330,7 @@ class IntrospectionControllerTest {
     }
 
     @Test
-    fun `introspectToken - Uses client ID as subject for client_credentials tokens`() = runTest {
+    fun `introspectToken - Use client ID as subject for client_credentials tokens`() = runTest {
         val request = mockk<HttpRequest<*>>()
         val client = mockClientWithTokenAudience()
         val token = mockk<AuthenticationToken> {

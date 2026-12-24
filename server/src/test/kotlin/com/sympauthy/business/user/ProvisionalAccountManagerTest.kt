@@ -129,7 +129,7 @@ class ProvisionalAccountManagerTest {
     }
 
     @Test
-    fun `promote - Clears the session of every table the account owns`() = runTest {
+    fun `promote - Clear the session of every table the account owns`() = runTest {
         provisionalUser()
         noIdentifierClaim()
         coEvery { providerUserInfoRepository.findByUserId(userId) } returns emptyList()
@@ -154,7 +154,7 @@ class ProvisionalAccountManagerTest {
     }
 
     @Test
-    fun `promote - Does nothing when the session signed no account up`() = runTest {
+    fun `promote - Do nothing when the session signed no account up`() = runTest {
         coEvery { userRepository.findByIdAndSessionId(userId, sessionId) } returns null
 
         manager.promote(session)
@@ -164,7 +164,7 @@ class ProvisionalAccountManagerTest {
     }
 
     @Test
-    fun `promote - Does nothing when the session holds no user`() = runTest {
+    fun `promote - Do nothing when the session holds no user`() = runTest {
         val sessionWithoutUser = mockk<OnGoingInteractiveFlowSession> {
             every { id } returns sessionId
             every { userId } returns null
@@ -177,7 +177,7 @@ class ProvisionalAccountManagerTest {
     }
 
     @Test
-    fun `promote - Refuses when a committed account has taken an identifier claim`() = runTest {
+    fun `promote - Refuse when a committed account has taken an identifier claim`() = runTest {
         provisionalUser()
         identifierClaims("email")
         coEvery {
@@ -208,7 +208,7 @@ class ProvisionalAccountManagerTest {
     }
 
     @Test
-    fun `promote - Refuses when a committed account has taken a provider identity`() = runTest {
+    fun `promote - Refuse when a committed account has taken a provider identity`() = runTest {
         provisionalUser()
         noIdentifierClaim()
         coEvery { providerUserInfoRepository.findByUserId(userId) } returns listOf(link("discord", "subject-1"))
@@ -228,7 +228,7 @@ class ProvisionalAccountManagerTest {
     }
 
     @Test
-    fun `promote - Proceeds when no committed account holds the provider identity`() = runTest {
+    fun `promote - Proceed when no committed account holds the provider identity`() = runTest {
         provisionalUser()
         noIdentifierClaim()
         coEvery { providerUserInfoRepository.findByUserId(userId) } returns listOf(link("discord", "subject-1"))
@@ -335,7 +335,7 @@ class ProvisionalAccountManagerTest {
     }
 
     @Test
-    fun `deleteAbandoned - Removes every row the account owns before the account`() = runTest {
+    fun `deleteAbandoned - Remove every row the account owns before the account`() = runTest {
         val abandonedId = UUID.randomUUID()
         coEvery { userRepository.findAbandoned() } returns listOf(abandonedUser(abandonedId))
         coEvery { passwordRepository.deleteByUserIdInAndSessionIdIsNotNull(listOf(abandonedId)) } returns 1
@@ -358,7 +358,7 @@ class ProvisionalAccountManagerTest {
     }
 
     @Test
-    fun `deleteAbandoned - Touches no table when nothing was abandoned`() = runTest {
+    fun `deleteAbandoned - Touch no table when nothing was abandoned`() = runTest {
         coEvery { userRepository.findAbandoned() } returns emptyList()
 
         assertEquals(0, manager.deleteAbandoned())
@@ -371,7 +371,7 @@ class ProvisionalAccountManagerTest {
     private val signingUp by lazy { mockk<OnGoingInteractiveFlowSession> { every { id } returns sessionId } }
 
     @Test
-    fun `discard - Removes the codes the account was sent and every row it owns before the account`() = runTest {
+    fun `discard - Remove the codes the account was sent and every row it owns before the account`() = runTest {
         provisionalUser()
         val userIds = listOf(userId)
         coEvery { validationCodeRepository.deleteByUserIdAndSessionId(userId, sessionId) } returns 1
@@ -396,7 +396,7 @@ class ProvisionalAccountManagerTest {
     }
 
     @Test
-    fun `discard - Deletes nothing of an account the session is not signing up`() = runTest {
+    fun `discard - Delete nothing of an account the session is not signing up`() = runTest {
         coEvery { userRepository.findByIdAndSessionId(userId, sessionId) } returns null
 
         manager.discard(signingUp, userId)
@@ -432,7 +432,7 @@ class ProvisionalAccountManagerTest {
     }
 
     @Test
-    fun `promote - Proceeds when the identifier the account holds is still free`() = runTest {
+    fun `promote - Proceed when the identifier the account holds is still free`() = runTest {
         provisionalUser()
         identifierClaims("email")
         coEvery {
@@ -465,7 +465,7 @@ class ProvisionalAccountManagerTest {
     }
 
     @Test
-    fun `promote - Takes no lock for an account holding no identity to take`() = runTest {
+    fun `promote - Take no lock for an account holding no identity to take`() = runTest {
         provisionalUser()
         noIdentifierClaim()
         coEvery { providerUserInfoRepository.findByUserId(userId) } returns emptyList()

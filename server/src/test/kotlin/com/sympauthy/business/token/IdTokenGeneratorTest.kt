@@ -111,7 +111,7 @@ class IdTokenGeneratorTest {
     private val valueValidator = ClaimValueValidator(valueMapper)
 
     @Test
-    fun `generateIdToken - EnabledClaim the hash of the access token it was issued beside`() = runTest {
+    fun `generateIdToken - Claim the hash of the access token it was issued beside`() = runTest {
         val userId = UUID.randomUUID()
         val accessToken = mockk<EncodedAuthenticationToken> {
             every { token } returns ACCESS_TOKEN
@@ -200,7 +200,7 @@ class IdTokenGeneratorTest {
     }
 
     @Test
-    fun `generateIdToken - Expires no later than the grant it is issued under`() = runTest {
+    fun `generateIdToken - Expire no later than the grant it is issued under`() = runTest {
         val grantExpirationDate = LocalDateTime.now().plusMinutes(1).withNano(0)
 
         val claimsSet = issue(grant(expirationDate = grantExpirationDate))
@@ -270,7 +270,7 @@ class IdTokenGeneratorTest {
     }
 
     @Test
-    fun `generateIdToken - EnabledClaim the verified companion beside the value it answers for`() = runTest {
+    fun `generateIdToken - Claim the verified companion beside the value it answers for`() = runTest {
         val claimsSet = issue(
             collected(claim("email", EMAIL, verifiedId = "email_verified"), "ada@example.com", verified = true)
         )
@@ -280,7 +280,7 @@ class IdTokenGeneratorTest {
     }
 
     @Test
-    fun `generateIdToken - EnabledClaim the verified companion as false where the value is unverified`() = runTest {
+    fun `generateIdToken - Claim the verified companion as false where the value is unverified`() = runTest {
         val claimsSet = issue(
             collected(claim("email", EMAIL, verifiedId = "email_verified"), "ada@example.com", verified = null)
         )
@@ -289,7 +289,7 @@ class IdTokenGeneratorTest {
     }
 
     @Test
-    fun `generateIdToken - EnabledClaim no verified companion where the value was not published`() = runTest {
+    fun `generateIdToken - Claim no verified companion where the value was not published`() = runTest {
         val claimsSet = issue(
             collected(claim("email", EMAIL, verifiedId = "email_verified"), value = null, verified = true)
         )
@@ -300,7 +300,7 @@ class IdTokenGeneratorTest {
 
     @ParameterizedTest
     @EnumSource(ClaimDataType::class)
-    fun `generateIdToken - EnabledClaim a value of every type as the type its claim declares`(
+    fun `generateIdToken - Claim a value of every type as the type its claim declares`(
         dataType: ClaimDataType
     ) = runTest {
         val (submitted, published) = VALUES.getValue(dataType)
@@ -312,14 +312,14 @@ class IdTokenGeneratorTest {
     }
 
     @Test
-    fun `generateIdToken - EnabledClaim no value disagreeing with the type its claim declares`() = runTest {
+    fun `generateIdToken - Claim no value disagreeing with the type its claim declares`() = runTest {
         val claimsSet = issue(collected(claim("age", NUMBER), "forty-two"))
 
         assertFalse(claimsSet.claims.containsKey("age"))
     }
 
     @Test
-    fun `generateIdToken - EnabledClaim every address component as a string whatever its type`() = runTest {
+    fun `generateIdToken - Claim every address component as a string whatever its type`() = runTest {
         val claimsSet = issue(
             collected(claim("street_address", STRING, StandardClaimGroup.ADDRESS), "5 Rue Ada"),
             collected(claim("locality", STRING, StandardClaimGroup.ADDRESS), "Brussels"),
@@ -333,7 +333,7 @@ class IdTokenGeneratorTest {
     }
 
     @Test
-    fun `generateIdToken - EnabledClaim no address where no component carries a value`() = runTest {
+    fun `generateIdToken - Claim no address where no component carries a value`() = runTest {
         val claimsSet = issue(collected(claim("locality", STRING, StandardClaimGroup.ADDRESS), value = null))
 
         assertFalse(claimsSet.claims.containsKey("address"))

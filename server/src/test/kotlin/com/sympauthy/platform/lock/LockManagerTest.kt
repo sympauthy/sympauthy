@@ -47,7 +47,7 @@ class LockManagerTest {
     private val otherUser = LockKey.User(UUID.fromString("6f3d9a12-4c5e-4b3a-8f21-0d7e5b9c1a44"))
 
     @Test
-    fun `withLock - Takes the stripes in ascending order, whatever order the keys came in`() = runTest {
+    fun `withLock - Take the stripes in ascending order, whatever order the keys came in`() = runTest {
         coEvery { heldStripes.held() } returns emptyList()
         coEvery { heldStripes.hold(any()) } just runs
         coEvery { objectLockRepository.lock(any()) } returns 0
@@ -62,7 +62,7 @@ class LockManagerTest {
     }
 
     @Test
-    fun `withLock - Takes one stripe once when two keys share it`() = runTest {
+    fun `withLock - Take one stripe once when two keys share it`() = runTest {
         coEvery { heldStripes.held() } returns emptyList()
         coEvery { heldStripes.hold(any()) } just runs
         coEvery { objectLockRepository.lock(any()) } returns 0
@@ -73,7 +73,7 @@ class LockManagerTest {
     }
 
     @Test
-    fun `withLock - Records each stripe against the transaction as it takes it`() = runTest {
+    fun `withLock - Record each stripe against the transaction as it takes it`() = runTest {
         coEvery { heldStripes.held() } returns emptyList()
         coEvery { heldStripes.hold(any()) } just runs
         coEvery { objectLockRepository.lock(any()) } returns 0
@@ -89,7 +89,7 @@ class LockManagerTest {
     }
 
     @Test
-    fun `withLock - Records nothing, and takes nothing, when it was named no key`() = runTest {
+    fun `withLock - Record nothing, and take nothing, when it was named no key`() = runTest {
         coEvery { heldStripes.held() } returns emptyList()
 
         manager.withLock(emptyList()) { }
@@ -99,7 +99,7 @@ class LockManagerTest {
     }
 
     @Test
-    fun `withLock - Runs the block once and answers what it answered`() = runTest {
+    fun `withLock - Run the block once and answer what it answered`() = runTest {
         coEvery { heldStripes.held() } returns emptyList()
         coEvery { heldStripes.hold(any()) } just runs
         coEvery { objectLockRepository.lock(any()) } returns 0
@@ -115,7 +115,7 @@ class LockManagerTest {
     }
 
     @Test
-    fun `withLock - Records the wait for the stripes it took as a success`() = runTest {
+    fun `withLock - Record the wait for the stripes it took as a success`() = runTest {
         coEvery { heldStripes.held() } returns emptyList()
         coEvery { heldStripes.hold(any()) } just runs
         coEvery { objectLockRepository.lock(any()) } returns 0
@@ -126,7 +126,7 @@ class LockManagerTest {
     }
 
     @Test
-    fun `withLock - Records a wait that failed under the SQLSTATE the database answered with`() = runTest {
+    fun `withLock - Record a wait that failed under the SQLSTATE the database answered with`() = runTest {
         val timeout = R2dbcTimeoutException("canceling statement due to lock timeout", "55P03")
         coEvery { heldStripes.held() } returns emptyList()
         coEvery { objectLockRepository.lock(11) } throws timeout
@@ -140,7 +140,7 @@ class LockManagerTest {
     }
 
     @Test
-    fun `withLock - Runs the block without taking anything the transaction already holds`() = runTest {
+    fun `withLock - Run the block without taking anything the transaction already holds`() = runTest {
         coEvery { heldStripes.held() } returns listOf(11, 13)
         var ran = false
 
@@ -151,7 +151,7 @@ class LockManagerTest {
     }
 
     @Test
-    fun `withLock - Refuses a lock the transaction does not already hold`() = runTest {
+    fun `withLock - Refuse a lock the transaction does not already hold`() = runTest {
         coEvery { heldStripes.held() } returns listOf(11)
         var ran = false
 

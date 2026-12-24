@@ -154,7 +154,7 @@ class GrantManagerTest {
     }
 
     @Test
-    fun `createAuthorizationCodeGrant - Opens a grant holding what the request record holds`() = runTest {
+    fun `createAuthorizationCodeGrant - Open a grant holding what the request record holds`() = runTest {
         val userId = UUID.randomUUID()
         val sessionId = UUID.randomUUID()
         val authenticationDate = LocalDateTime.now().minusMinutes(5)
@@ -200,7 +200,7 @@ class GrantManagerTest {
     }
 
     @Test
-    fun `createAuthorizationCodeGrant - Answers a session that already opened its grant as a lost completion`() =
+    fun `createAuthorizationCodeGrant - Answer a session that already opened its grant as a lost completion`() =
         runTest {
             val sessionId = UUID.randomUUID()
             coEvery { grantRepository.save(any()) } throws EntityExistsException(
@@ -218,7 +218,7 @@ class GrantManagerTest {
         }
 
     @Test
-    fun `createAuthorizationCodeGrant - Lets a refusal of another kind travel as it is`() = runTest {
+    fun `createAuthorizationCodeGrant - Let a refusal of another kind travel as it is`() = runTest {
         val sessionId = UUID.randomUUID()
         coEvery { grantRepository.save(any()) } throws DataIntegrityViolationException(
             "foreign key", R2dbcDataIntegrityViolationException("23503")
@@ -232,7 +232,7 @@ class GrantManagerTest {
     }
 
     @Test
-    fun `createClientCredentialsGrant - Opens a grant holding the client scopes and no person`() = runTest {
+    fun `createClientCredentialsGrant - Open a grant holding the client scopes and no person`() = runTest {
         captureSave()
 
         val grant = grantManager().createClientCredentialsGrant("client", "audience", listOf("users:read"))
@@ -245,7 +245,7 @@ class GrantManagerTest {
     }
 
     @Test
-    fun `createTokenExchangeGrant - Opens a grant for the acting client recording the grant exchanged`() =
+    fun `createTokenExchangeGrant - Open a grant for the acting client recording the grant exchanged`() =
         runTest {
             val userId = UUID.randomUUID()
             val actorGrantId = UUID.randomUUID()
@@ -263,7 +263,7 @@ class GrantManagerTest {
         }
 
     @Test
-    fun `createTokenExchangeGrant - Expires the grant with the token exchanged where it expires first`() =
+    fun `createTokenExchangeGrant - Expire the grant with the token exchanged where it expires first`() =
         runTest {
             val actorExpirationDate = LocalDateTime.now().plusMinutes(5)
             captureSave()
@@ -276,7 +276,7 @@ class GrantManagerTest {
         }
 
     @Test
-    fun `createTokenExchangeGrant - Keeps the configured lifetime where it ends before the token exchanged`() =
+    fun `createTokenExchangeGrant - Keep the configured lifetime where it ends before the token exchanged`() =
         runTest {
             captureSave()
 
@@ -288,7 +288,7 @@ class GrantManagerTest {
         }
 
     @Test
-    fun `createGrant - Refuses an account a sign-up has not finished, before writing anything`() = runTest {
+    fun `createGrant - Refuse an account a sign-up has not finished, before writing anything`() = runTest {
         val userId = UUID.randomUUID()
         val actorToken = mockActorToken(UUID.randomUUID(), expirationDate = null)
         coEvery { userManager.checkPromoted(userId) } throws businessExceptionOf("user.not_promoted")
@@ -302,7 +302,7 @@ class GrantManagerTest {
     }
 
     @Test
-    fun `createGrant - Gives the grant the lifetime the configuration sets from when it was opened`() = runTest {
+    fun `createGrant - Give the grant the lifetime the configuration sets from when it was opened`() = runTest {
         captureSave()
 
         val grant = grantManager(grantExpiration = Duration.ofHours(1))
@@ -312,7 +312,7 @@ class GrantManagerTest {
     }
 
     @Test
-    fun `createGrant - Gives the grant no lifetime of its own where the configuration sets none`() = runTest {
+    fun `createGrant - Give the grant no lifetime of its own where the configuration sets none`() = runTest {
         captureSave()
 
         val grant = grantManager().createClientCredentialsGrant("client", "audience", emptyList())
@@ -350,7 +350,7 @@ class GrantManagerTest {
     }
 
     @Test
-    fun `revokeGrant - Revokes the grant and the grants exchanged from it holding the lock over the account`() =
+    fun `revokeGrant - Revoke the grant and the grants exchanged from it holding the lock over the account`() =
         runTest {
             val userId = UUID.randomUUID()
             val grant = mockGrant(userId)
@@ -369,7 +369,7 @@ class GrantManagerTest {
         }
 
     @Test
-    fun `revokeGrant - Takes no lock for a grant no person is behind`() = runTest {
+    fun `revokeGrant - Take no lock for a grant no person is behind`() = runTest {
         val grant = mockGrant(null)
         val exchanged = listOf(UUID.randomUUID(), UUID.randomUUID())
         selected(listOf(grant.id), live = listOf(grant.id), exchanged = exchanged, "CLIENT", null)
@@ -381,7 +381,7 @@ class GrantManagerTest {
     }
 
     @Test
-    fun `revokeGrant - Counts the grant and the grants exchanged from it under its client`() = runTest {
+    fun `revokeGrant - Count the grant and the grants exchanged from it under its client`() = runTest {
         val grant = mockGrant(null)
         val exchanged = listOf(UUID.randomUUID(), UUID.randomUUID())
         selected(
@@ -414,7 +414,7 @@ class GrantManagerTest {
     }
 
     @Test
-    fun `revokeGrants - Revokes the grants matched under the lock over every account named or found`() = runTest {
+    fun `revokeGrants - Revoke the grants matched under the lock over every account named or found`() = runTest {
         val ana = UUID.randomUUID()
         val bob = UUID.randomUUID()
         val adminId = UUID.randomUUID()
@@ -446,7 +446,7 @@ class GrantManagerTest {
     }
 
     @Test
-    fun `revokeGrants - Leaves a grant of an account opened since the first read to a later revocation`() = runTest {
+    fun `revokeGrants - Leave a grant of an account opened since the first read to a later revocation`() = runTest {
         val ana = UUID.randomUUID()
         val anaWeb = authorizationCodeEntity(ana, "web")
         val clientCredentials = clientCredentialsEntity()
@@ -466,7 +466,7 @@ class GrantManagerTest {
     }
 
     @Test
-    fun `revokeGrants - Revokes nothing where no grant matches`() = runTest {
+    fun `revokeGrants - Revoke nothing where no grant matches`() = runTest {
         matching(first = emptyList(), again = emptyList())
 
         val count = grantManager().revokeGrants(
@@ -480,7 +480,7 @@ class GrantManagerTest {
     }
 
     @Test
-    fun `revokeGrantsByUserAndAudience - Revokes at the date given holding the lock over the account`() = runTest {
+    fun `revokeGrantsByUserAndAudience - Revoke at the date given holding the lock over the account`() = runTest {
         val userId = UUID.randomUUID()
         val adminId = UUID.randomUUID()
         val revokedAt = LocalDateTime.of(2026, 12, 10, 9, 30)
@@ -508,7 +508,7 @@ class GrantManagerTest {
     }
 
     @Test
-    fun `revokeGrantsByPasswords - Revokes what the passwords opened, holding the lock over the account`() = runTest {
+    fun `revokeGrantsByPasswords - Revoke what the passwords opened, holding the lock over the account`() = runTest {
         val userId = UUID.randomUUID()
         val passwordIds = listOf(UUID.randomUUID(), UUID.randomUUID())
         val revokedAt = LocalDateTime.of(2026, 12, 10, 9, 30)
@@ -529,7 +529,7 @@ class GrantManagerTest {
     }
 
     @Test
-    fun `revokeGrantsByPasswords - Revokes nothing for an account that held no password`() = runTest {
+    fun `revokeGrantsByPasswords - Revoke nothing for an account that held no password`() = runTest {
         assertEquals(0, grantManager().revokeGrantsByPasswords(UUID.randomUUID(), emptyList(), LocalDateTime.now()))
 
         coVerify(exactly = 0) { grantRepository.findLiveIdsByPasswordIdInAt(any(), any()) }
@@ -623,7 +623,7 @@ class GrantManagerTest {
         ).apply { id = entity.id }
 
     @Test
-    fun `revokeGrant - Queues a logout token for a grant carrying openid until it would have lapsed`() = runTest {
+    fun `revokeGrant - Queue a logout token for a grant carrying openid until it would have lapsed`() = runTest {
         val entity = openIdEntity(UUID.randomUUID())
         val latestToken = LocalDateTime.now().plusDays(30)
         sentFor(web = true)
@@ -642,7 +642,7 @@ class GrantManagerTest {
     }
 
     @Test
-    fun `revokeGrant - Hands the record a session told to its client's stream, until it would have lapsed`() =
+    fun `revokeGrant - Hand the record a session told to its client's stream, until it would have lapsed`() =
         runTest {
             val entity = openIdEntity(UUID.randomUUID())
             val latestToken = LocalDateTime.now().plusDays(30)
@@ -663,7 +663,7 @@ class GrantManagerTest {
         }
 
     @Test
-    fun `revokeGrant - Queues a logout token until the lifetime of a grant holding a token that never expires`() =
+    fun `revokeGrant - Queue a logout token until the lifetime of a grant holding a token that never expires`() =
         runTest {
             val grantExpiration = LocalDateTime.now().plusDays(90)
             val entity = openIdEntity(UUID.randomUUID(), expirationDate = grantExpiration)
@@ -679,7 +679,7 @@ class GrantManagerTest {
         }
 
     @Test
-    fun `revokeGrant - Queues a logout token for ever where a token never expires and the grant has no lifetime`() =
+    fun `revokeGrant - Queue a logout token for ever where a token never expires and the grant has no lifetime`() =
         runTest {
             val entity = openIdEntity(UUID.randomUUID())
             sentFor(web = true)
@@ -694,7 +694,7 @@ class GrantManagerTest {
         }
 
     @Test
-    fun `revokeGrant - Queues no logout token for a grant whose code was never exchanged`() = runTest {
+    fun `revokeGrant - Queue no logout token for a grant whose code was never exchanged`() = runTest {
         val entity = openIdEntity(UUID.randomUUID())
         sentFor(web = true)
         coEvery { grantRepository.findLifetimesByIdIn(listOf(entity.id!!)) } returns listOf(
@@ -707,7 +707,7 @@ class GrantManagerTest {
     }
 
     @Test
-    fun `revokeGrant - Queues no logout token for a grant without openid`() = runTest {
+    fun `revokeGrant - Queue no logout token for a grant without openid`() = runTest {
         val entity = openIdEntity(UUID.randomUUID(), openId = false)
 
         revokeAsClient(entity)
@@ -716,7 +716,7 @@ class GrantManagerTest {
     }
 
     @Test
-    fun `revokeGrant - Reads no lifetime for a client told neither by a logout token nor by its stream`() = runTest {
+    fun `revokeGrant - Read no lifetime for a client told neither by a logout token nor by its stream`() = runTest {
         val entity = openIdEntity(UUID.randomUUID())
         sentFor(web = false)
 
@@ -726,7 +726,7 @@ class GrantManagerTest {
     }
 
     @Test
-    fun `revokeGrant - Records a Logoff for the grants it wrote, revoked as the revocation says`() = runTest {
+    fun `revokeGrant - Record a Logoff for the grants it wrote, revoked as the revocation says`() = runTest {
         val entity = openIdEntity(UUID.randomUUID(), openId = false)
 
         revokeAsClient(entity)
@@ -740,7 +740,7 @@ class GrantManagerTest {
     }
 
     @Test
-    fun `revokeGrant - Records no Logoff and queues no logout token for a grant another revocation wrote first`() =
+    fun `revokeGrant - Record no Logoff and queue no logout token for a grant another revocation wrote first`() =
         runTest {
             val entity = openIdEntity(UUID.randomUUID())
 
@@ -751,7 +751,7 @@ class GrantManagerTest {
         }
 
     @Test
-    fun `revokeGrant - Records no revocation whose logout tokens could not be queued`() = runTest {
+    fun `revokeGrant - Record no revocation whose logout tokens could not be queued`() = runTest {
         val entity = openIdEntity(UUID.randomUUID())
         sentFor(web = true)
         coEvery { grantRepository.findLifetimesByIdIn(listOf(entity.id!!)) } returns listOf(lifetime(entity))
@@ -763,7 +763,7 @@ class GrantManagerTest {
     }
 
     @Test
-    fun `revokeGrants - Selects, writes and reads the grants it reaches in chunks`() = runTest {
+    fun `revokeGrants - Select, write and read the grants it reaches in chunks`() = runTest {
         val entities = List(1001) { clientCredentialsEntity() }
         matching(first = entities, again = entities)
         val selects = mutableListOf<Collection<UUID>>()
@@ -789,7 +789,7 @@ class GrantManagerTest {
     }
 
     @Test
-    fun `revokeGrants - Counts the grants the update wrote rather than the grants it selected`() = runTest {
+    fun `revokeGrants - Count the grants the update wrote rather than the grants it selected`() = runTest {
         val actor = clientCredentialsEntity()
         matching(first = listOf(actor), again = listOf(actor))
         val ids = listOf(actor.id!!)
@@ -808,7 +808,7 @@ class GrantManagerTest {
     }
 
     @Test
-    fun `revokeGrants - Writes a grant both matched and exchanged from one matched once`() = runTest {
+    fun `revokeGrants - Write a grant both matched and exchanged from one matched once`() = runTest {
         val actor = clientCredentialsEntity()
         val exchanged = clientCredentialsEntity()
         matching(first = listOf(actor, exchanged), again = listOf(actor, exchanged))
@@ -828,7 +828,7 @@ class GrantManagerTest {
     }
 
     @Test
-    fun `findByIdOrNull - Returns null where there is no grant`() = runTest {
+    fun `findByIdOrNull - Return null where there is no grant`() = runTest {
         val id = UUID.randomUUID()
         coEvery { grantRepository.findById(id) } returns null
 
@@ -836,7 +836,7 @@ class GrantManagerTest {
     }
 
     @Test
-    fun `findByIdOrNull - Returns the grant the row describes`() = runTest {
+    fun `findByIdOrNull - Return the grant the row describes`() = runTest {
         val saved = captureSave()
         val created = grantManager().createClientCredentialsGrant("client", "audience", emptyList())
         coEvery { grantRepository.findById(created.id) } returns saved.captured

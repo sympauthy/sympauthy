@@ -17,7 +17,7 @@ class ConditionMetricsTest {
     }
 
     @Test
-    fun `degraded - Is 1 for a degraded condition and 0 for one that answered`() {
+    fun `degraded - Be 1 for a degraded condition and 0 for one that answered`() {
         conditionMonitor.reportFailure(Condition.Provider("google"))
         conditionMonitor.reportSuccess(Condition.Mail)
 

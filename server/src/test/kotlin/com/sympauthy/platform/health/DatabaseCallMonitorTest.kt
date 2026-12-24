@@ -52,7 +52,7 @@ class DatabaseCallMonitorTest {
     }
 
     @Test
-    fun `proxy - Rides a factory already proxied rather than putting it behind a second proxy`() {
+    fun `proxy - Ride a factory already proxied rather than putting it behind a second proxy`() {
         val tracing = object : ProxyExecutionListener {}
         val proxied = ProxyConnectionFactory.builder(h2).listener(tracing).build()
 
@@ -64,7 +64,7 @@ class DatabaseCallMonitorTest {
     }
 
     @Test
-    fun `connect - Reports a connection released without a failure as the database answering`() {
+    fun `connect - Report a connection released without a failure as the database answering`() {
         conditionMonitor.reportFailure(Condition.Database)
 
         h2.query("SELECT 1")
@@ -74,14 +74,14 @@ class DatabaseCallMonitorTest {
     }
 
     @Test
-    fun `connect - Holds a statement's own failure as the database answering`() {
+    fun `connect - Hold a statement's own failure as the database answering`() {
         assertThrows<R2dbcBadGrammarException> { h2.query("SELEKT 1") }
 
         assertFalse(conditionMonitor.isDegraded(Condition.Database))
     }
 
     @Test
-    fun `connect - Fails the call on a connection lost mid-query, and refuses the next without obtaining one`() {
+    fun `connect - Fail the call on a connection lost mid-query, and refuse the next without obtaining one`() {
         val statement = mockk<Statement> {
             every { execute() } returns Flux.error(R2dbcNonTransientResourceException("connection reset"))
         }
@@ -101,7 +101,7 @@ class DatabaseCallMonitorTest {
     }
 
     @Test
-    fun `connect - Fails the call and refuses the next on a factory the tracing proxy already holds`() {
+    fun `connect - Fail the call and refuse the next on a factory the tracing proxy already holds`() {
         val statement = mockk<Statement> {
             every { execute() } returns Flux.error(R2dbcNonTransientResourceException("connection reset"))
         }
@@ -130,7 +130,7 @@ class DatabaseCallMonitorTest {
     }
 
     @Test
-    fun `connect - Fails the call on a connection that cannot be obtained`() {
+    fun `connect - Fail the call on a connection that cannot be obtained`() {
         val delegate = mockk<ConnectionFactory> {
             every { create() } returns Mono.error(R2dbcNonTransientResourceException("connection refused"))
         }

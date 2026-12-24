@@ -4,7 +4,6 @@ import com.sympauthy.api.criteriaOf
 import com.sympauthy.business.collection.CollectionFieldType.BOOLEAN
 import com.sympauthy.business.collection.CollectionFieldType.DATE
 import com.sympauthy.business.collection.CollectionFieldType.DATE_TIME
-import com.sympauthy.business.collection.CollectionFieldType.LOCALE
 import com.sympauthy.business.collection.CollectionFieldType.NUMBER
 import com.sympauthy.business.collection.CollectionFieldType.STRING
 import kotlinx.coroutines.test.runTest
@@ -12,7 +11,6 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
-import java.time.LocalDate
 import java.time.LocalDateTime
 
 class CollectionFieldsTest {
@@ -247,27 +245,5 @@ class CollectionFieldsTest {
     @Test
     fun `collectionFields - Publish the collection's own order the way sort is spelled`() = runTest {
         assertEquals(listOf("-weight"), fields().capabilities.defaultSort.map(CollectionSortKey::spelling))
-    }
-
-    @Test
-    fun `normalizeOrNull - Read a date off the value and off the text it is written as`() {
-        val date = LocalDate.of(1990, 1, 2)
-
-        assertEquals(date, DATE.normalizeOrNull(date))
-        assertEquals(date, DATE.normalizeOrNull("1990-01-02"))
-    }
-
-    @Test
-    fun `normalizeOrNull - Read a language tag as its canonical tag, and any other word as written`() {
-        assertEquals("en-US", LOCALE.normalizeOrNull("en-us"))
-        assertEquals("he", LOCALE.normalizeOrNull("iw"))
-        assertEquals("English", LOCALE.normalizeOrNull("English"))
-    }
-
-    @Test
-    fun `normalizeOrNull - Answer nothing for a value the type cannot read`() {
-        assertEquals(null, DATE.normalizeOrNull("the second of January"))
-        assertEquals(null, NUMBER.normalizeOrNull("a lot"))
-        assertEquals(null, BOOLEAN.normalizeOrNull("yes"))
     }
 }

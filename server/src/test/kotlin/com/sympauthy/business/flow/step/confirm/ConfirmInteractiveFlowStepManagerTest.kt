@@ -39,7 +39,7 @@ class ConfirmInteractiveFlowStepManagerTest {
     private val model = mockk<InteractiveFlowSessionStepConfirm>()
 
     @Test
-    fun `setConfirm - Saves a new unconfirmed record when none exists`() = runTest {
+    fun `setConfirm - Save a new unconfirmed record when none exists`() = runTest {
         coEvery { confirmRepository.findBySessionId(sessionId) } returns null
         coEvery { confirmRepository.save(any()) } returns mockk()
         every { confirmMapper.toInteractiveFlowSessionStepConfirm(any()) } returns model
@@ -61,7 +61,7 @@ class ConfirmInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `setConfirm - Updates the record when one already exists`() = runTest {
+    fun `setConfirm - Update the record when one already exists`() = runTest {
         coEvery { confirmRepository.findBySessionId(sessionId) } returns mockk()
         coEvery { confirmRepository.update(any()) } returns mockk()
         every { confirmMapper.toInteractiveFlowSessionStepConfirm(any()) } returns model
@@ -78,7 +78,7 @@ class ConfirmInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `fetchConfirmOrNull - Maps the entity when present`() = runTest {
+    fun `fetchConfirmOrNull - Map the entity when present`() = runTest {
         val entity = mockk<InteractiveFlowSessionStepConfirmEntity>()
         coEvery { confirmRepository.findBySessionId(sessionId) } returns entity
         every { confirmMapper.toInteractiveFlowSessionStepConfirm(entity) } returns model
@@ -87,14 +87,14 @@ class ConfirmInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `fetchConfirmOrNull - Returns null when absent`() = runTest {
+    fun `fetchConfirmOrNull - Return null when absent`() = runTest {
         coEvery { confirmRepository.findBySessionId(sessionId) } returns null
 
         assertNull(manager.fetchConfirmOrNull(session))
     }
 
     @Test
-    fun `markConfirmed - Sets the confirmed date and updates the record`() = runTest {
+    fun `markConfirmed - Set the confirmed date and update the record`() = runTest {
         val entity = InteractiveFlowSessionStepConfirmEntity(
             sessionId = sessionId,
             action = ConfirmActionType.ENROLL_MFA.name,
@@ -116,7 +116,7 @@ class ConfirmInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `markConfirmed - Throws when the session carries no confirm record`() = runTest {
+    fun `markConfirmed - Throw when the session carries no confirm record`() = runTest {
         coEvery { confirmRepository.findBySessionId(sessionId) } returns null
 
         val exception = assertThrows<BusinessException> { manager.markConfirmed(session) }
@@ -127,7 +127,7 @@ class ConfirmInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `markUnconfirmed - Takes the confirmed date back`() = runTest {
+    fun `markUnconfirmed - Take the confirmed date back`() = runTest {
         val entity = InteractiveFlowSessionStepConfirmEntity(
             sessionId = sessionId,
             action = ConfirmActionType.ENROLL_MFA.name,
@@ -147,7 +147,7 @@ class ConfirmInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `markUnconfirmed - Writes nothing where the session carries no confirm record`() = runTest {
+    fun `markUnconfirmed - Write nothing where the session carries no confirm record`() = runTest {
         coEvery { confirmRepository.findBySessionId(sessionId) } returns null
 
         manager.markUnconfirmed(session)

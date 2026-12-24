@@ -224,7 +224,7 @@ class SignInInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `findByAnyIdentifierClaimValue - Hands the value folded per claim to the account read`() = runTest {
+    fun `findByAnyIdentifierClaimValue - Hand the value folded per claim to the account read`() = runTest {
         // Which fold each claim gets is CollectedClaimManagerTest's, and which row answers is
         // UserManagerTest's; what this holds is that the one is what reaches the other.
         val folded = mapOf("email" to login)
@@ -235,7 +235,7 @@ class SignInInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `findByAnyIdentifierClaimValue - Answers none where no committed claim holds the value`() = runTest {
+    fun `findByAnyIdentifierClaimValue - Answer none where no committed claim holds the value`() = runTest {
         every { collectedClaimManager.getIdentifierFoldedValuesOf(login) } returns mapOf("email" to login)
         coEvery { userManager.findByAnyIdentifierClaimValue(any()) } returns null
 
@@ -318,7 +318,7 @@ class SignInInteractiveFlowStepManagerTest {
 
     @Test
     @Suppress("MaxLineLength")
-    fun `signInWithPassword - Does not establish or switch identity when a later step is active after re-auth`() = runTest {
+    fun `signInWithPassword - Do not establish or switch identity when a later step is active after re-auth`() = runTest {
         // Regression for the confirm-never-establish gap: once REAUTHENTICATION has resolved and a later
         // step (e.g. MFA_CHALLENGE) is active, a re-submitted sign-in POST must NOT fall through to the
         // establish path and switch the already-fixed session user.
@@ -351,7 +351,7 @@ class SignInInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `signInWithPassword - Signs in a session establishing its account by signing up`() = runTest {
+    fun `signInWithPassword - Sign in a session establishing its account by signing up`() = runTest {
         val session = acceptingAnyUser(establishingStep = InteractiveFlowStep.SIGN_UP)
         stubSuccessfulCredential()
         val updated = stubSignedIn(session)
@@ -369,7 +369,7 @@ class SignInInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `signInWithPassword - Signs in while a password reset stands in front of the sign-in`() = runTest {
+    fun `signInWithPassword - Sign in while a password reset stands in front of the sign-in`() = runTest {
         val session = acceptingAnyUser(
             stepsInFront = listOf(
                 InteractiveFlowStep.PASSWORD_RESET,
@@ -400,7 +400,7 @@ class SignInInteractiveFlowStepManagerTest {
      * did it from must not be recorded as that person's.
      */
     @Test
-    fun `signInWithPassword - Records nothing where the credential resolved no user for this session`() = runTest {
+    fun `signInWithPassword - Record nothing where the credential resolved no user for this session`() = runTest {
         // The session is left unable to answer for its id on purpose: observing reads it, so a call that
         // reached the observation would fail here rather than quietly record the wrong person's address.
         val session = mockk<OnGoingInteractiveFlowSession>()
@@ -413,7 +413,7 @@ class SignInInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `signInWithPassword - Records nothing where the password did not verify`() = runTest {
+    fun `signInWithPassword - Record nothing where the password did not verify`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
         every { manager.signInEnabled } returns true
         coEvery { manager.findByAnyIdentifierClaimValue(login) } returns user
@@ -502,7 +502,7 @@ class SignInInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `signInWithPassword - Records nothing where re-authentication named a different account`() = runTest {
+    fun `signInWithPassword - Record nothing where re-authentication named a different account`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { this@mockk.userId } returns UUID.randomUUID()
         }
@@ -517,7 +517,7 @@ class SignInInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `signInWithPassword - Records where a normal sign-in established identity`() = runTest {
+    fun `signInWithPassword - Record where a normal sign-in established identity`() = runTest {
         val session = acceptingAnyUser()
         stubSuccessfulCredential()
         stubSignedIn(session)
@@ -528,7 +528,7 @@ class SignInInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `signInWithPassword - Hands the place to the proof where re-authentication matched`() = runTest {
+    fun `signInWithPassword - Hand the place to the proof where re-authentication matched`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
         val observedRequest = observedRequestOf()
         stubSuccessfulCredential()
@@ -572,7 +572,7 @@ class SignInInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `signInWithPasskey - Signs the account in and passes its second factor`() = runTest {
+    fun `signInWithPasskey - Sign the account in and pass its second factor`() = runTest {
         val session = acceptingAnyUser()
         stubPasskeyHeld()
         coEvery { sessionPasskeyManager.verifyAssertion(session, passkey, assertion) } returns true
@@ -594,7 +594,7 @@ class SignInInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `getPasskeyRequestOptionsOrNull - Offers any passkey the browser holds where the pages said nothing`() =
+    fun `getPasskeyRequestOptionsOrNull - Offer any passkey the browser holds where the pages said nothing`() =
         runTest {
             val session = mockk<OnGoingInteractiveFlowSession> { every { passkeyUsable } returns null }
             val options = mockk<PasskeyRequestOptions>()
@@ -605,7 +605,7 @@ class SignInInteractiveFlowStepManagerTest {
         }
 
     @Test
-    fun `getPasskeyRequestOptionsOrNull - Offers none where the pages said their browser cannot use a passkey`() =
+    fun `getPasskeyRequestOptionsOrNull - Offer none where the pages said their browser cannot use a passkey`() =
         runTest {
             val session = mockk<OnGoingInteractiveFlowSession> { every { passkeyUsable } returns false }
             every { sessionPasskeyManager.enabled } returns true
@@ -615,7 +615,7 @@ class SignInInteractiveFlowStepManagerTest {
         }
 
     @Test
-    fun `signInWithPasskey - Refuses while passkeys are disabled, before reading any passkey`() = runTest {
+    fun `signInWithPasskey - Refuse while passkeys are disabled, before reading any passkey`() = runTest {
         val session = acceptingAnyUser()
         every { sessionPasskeyManager.checkEnabled() } throws
             recoverableBusinessExceptionOf("flow.passkey.disabled", "description.flow.passkey.disabled")
@@ -630,7 +630,7 @@ class SignInInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `signInWithPasskey - Refuses a passkey the server does not hold and records nothing`() = runTest {
+    fun `signInWithPasskey - Refuse a passkey the server does not hold and record nothing`() = runTest {
         val session = acceptingAnyUser()
         every { sessionPasskeyManager.checkEnabled() } returns Unit
         coEvery { passkeyManager.findByCredentialIdOrNull(passkey.credentialId) } returns null
@@ -645,7 +645,7 @@ class SignInInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `signInWithPasskey - Records a signature that does not verify against the account of the passkey`() = runTest {
+    fun `signInWithPasskey - Record a signature that does not verify against the account of the passkey`() = runTest {
         val session = acceptingAnyUser()
         stubPasskeyHeld()
         coEvery { sessionPasskeyManager.verifyAssertion(session, passkey, assertion) } returns false
@@ -664,7 +664,7 @@ class SignInInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `signInWithPasskey - Refuses the passkey of an account not enabled before checking its signature`() = runTest {
+    fun `signInWithPasskey - Refuse the passkey of an account not enabled before checking its signature`() = runTest {
         val session = acceptingAnyUser()
         stubPasskeyHeld(user.copy(status = UserStatus.DISABLED))
 

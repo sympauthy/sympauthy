@@ -166,7 +166,7 @@ class UserManagerTest {
     }
 
     @Test
-    fun `checkPromoted - Passes for a committed account`() = runTest {
+    fun `checkPromoted - Pass for a committed account`() = runTest {
         val userId = UUID.randomUUID()
         val entity = mockk<UserEntity>()
 
@@ -177,7 +177,7 @@ class UserManagerTest {
     }
 
     @Test
-    fun `checkPromoted - Refuses an account a session is still signing up`() = runTest {
+    fun `checkPromoted - Refuse an account a session is still signing up`() = runTest {
         val userId = UUID.randomUUID()
         val entity = mockk<UserEntity>()
 
@@ -192,7 +192,7 @@ class UserManagerTest {
     }
 
     @Test
-    fun `checkPromoted - Refuses an id naming no account at all`() = runTest {
+    fun `checkPromoted - Refuse an id naming no account at all`() = runTest {
         val userId = UUID.randomUUID()
 
         coEvery { userRepository.findById(userId) } returns null
@@ -203,7 +203,7 @@ class UserManagerTest {
     }
 
     @Test
-    fun `checkPromoted - Refuses a row the mapper cannot read back`() = runTest {
+    fun `checkPromoted - Refuse a row the mapper cannot read back`() = runTest {
         val userId = UUID.randomUUID()
         val entity = mockk<UserEntity>()
         val refusal = mockk<BusinessException>()
@@ -215,7 +215,7 @@ class UserManagerTest {
     }
 
     @Test
-    fun `checkPromoted - Reads the account the caller already holds without a query`() {
+    fun `checkPromoted - Read the account the caller already holds without a query`() {
         val userId = UUID.randomUUID()
 
         manager.checkPromoted(committedUser(userId))
@@ -225,7 +225,7 @@ class UserManagerTest {
     }
 
     @Test
-    fun `findTakenIdentifierOrNull - Asks nothing when no claim or no value is offered`() = runTest {
+    fun `findTakenIdentifierOrNull - Ask nothing when no claim or no value is offered`() = runTest {
         val userId = UUID.randomUUID()
 
         assertNull(manager.findTakenIdentifierOrNull(userId, emptyList(), mapOf(emailClaim to storedAddress)))
@@ -233,7 +233,7 @@ class UserManagerTest {
     }
 
     @Test
-    fun `findTakenIdentifierOrNull - Answers the offered claim, not the conflicting row's`() = runTest {
+    fun `findTakenIdentifierOrNull - Answer the offered claim, not the conflicting row's`() = runTest {
         val userId = UUID.randomUUID()
         val ownerId = UUID.randomUUID()
         committedRows(claimRow(ownerId, phoneClaim, storedAddress))
@@ -247,7 +247,7 @@ class UserManagerTest {
     }
 
     @Test
-    fun `findTakenIdentifierOrNull - Names the one taken value though the others are free`() = runTest {
+    fun `findTakenIdentifierOrNull - Name the one taken value though the others are free`() = runTest {
         val userId = UUID.randomUUID()
         val ownerId = UUID.randomUUID()
         committedRows(claimRow(ownerId, emailClaim, storedAddress))
@@ -262,7 +262,7 @@ class UserManagerTest {
     }
 
     @Test
-    fun `findTakenIdentifierOrNull - Passes over a row the account holds under that same claim`() =
+    fun `findTakenIdentifierOrNull - Pass over a row the account holds under that same claim`() =
         runTest {
             val userId = UUID.randomUUID()
             committedRows(claimRow(userId, emailClaim, storedAddress))
@@ -275,7 +275,7 @@ class UserManagerTest {
         }
 
     @Test
-    fun `findTakenIdentifierOrNull - Passes over a row the account holds under another claim`() =
+    fun `findTakenIdentifierOrNull - Pass over a row the account holds under another claim`() =
         runTest {
             val userId = UUID.randomUUID()
             committedRows(claimRow(userId, phoneClaim, storedAddress))
@@ -290,7 +290,7 @@ class UserManagerTest {
         }
 
     @Test
-    fun `findTakenIdentifierOrNull - Refuses the crossed pair that would sign one owner in as another`() =
+    fun `findTakenIdentifierOrNull - Refuse the crossed pair that would sign one owner in as another`() =
         runTest {
             val userId = UUID.randomUUID()
             val ownerId = UUID.randomUUID()
@@ -307,7 +307,7 @@ class UserManagerTest {
         }
 
     @Test
-    fun `findTakenIdentifierOrNull - Exempts nothing for a caller holding no account yet`() = runTest {
+    fun `findTakenIdentifierOrNull - Exempt nothing for a caller holding no account yet`() = runTest {
         val ownerId = UUID.randomUUID()
         committedRows(claimRow(ownerId, emailClaim, storedAddress))
 
@@ -319,7 +319,7 @@ class UserManagerTest {
     }
 
     @Test
-    fun `findByAnyIdentifierClaimValue - Answers the account a row of any of the claims holds it under`() =
+    fun `findByAnyIdentifierClaimValue - Answer the account a row of any of the claims holds it under`() =
         runTest {
             val ownerId = UUID.randomUUID()
             val entity = mockk<UserEntity>()
@@ -338,7 +338,7 @@ class UserManagerTest {
         }
 
     @Test
-    fun `findByAnyIdentifierClaimValue - Drops a row whose folded value is not the one offered`() = runTest {
+    fun `findByAnyIdentifierClaimValue - Drop a row whose folded value is not the one offered`() = runTest {
         // The hash selected this row: it is the collision the re-check refuses.
         committedRows(claimRow(UUID.randomUUID(), emailClaim, "somebody.else@example.com"))
 
@@ -346,7 +346,7 @@ class UserManagerTest {
     }
 
     @Test
-    fun `findByIdentifierClaims - Answers the account holding every one of the values`() = runTest {
+    fun `findByIdentifierClaims - Answer the account holding every one of the values`() = runTest {
         val ownerId = UUID.randomUUID()
         val entity = mockk<UserEntity>()
         val user = mockk<User>()
@@ -363,7 +363,7 @@ class UserManagerTest {
     }
 
     @Test
-    fun `findByIdentifierClaims - Answers none where an account holds only some of the values`() = runTest {
+    fun `findByIdentifierClaims - Answer none where an account holds only some of the values`() = runTest {
         committedRows(claimRow(UUID.randomUUID(), emailClaim, storedAddress))
         coEvery { userRepository.findByIdInListAndSessionIdIsNull(emptyList()) } returns emptyList()
 
@@ -394,7 +394,7 @@ class UserManagerTest {
     )
 
     @Test
-    fun `markAuthenticated - Advances the last authentication of that account under its lock`() = runTest {
+    fun `markAuthenticated - Advance the last authentication of that account under its lock`() = runTest {
         val id = UUID.randomUUID()
         val date = LocalDateTime.of(2026, 11, 5, 10, 0)
         coEvery { userRepository.advanceLastAuthenticationDate(id, date) } returns 1
@@ -408,7 +408,7 @@ class UserManagerTest {
     }
 
     @Test
-    fun `markRefreshed - Advances the last refresh of that account under its lock`() = runTest {
+    fun `markRefreshed - Advance the last refresh of that account under its lock`() = runTest {
         val id = UUID.randomUUID()
         val date = LocalDateTime.of(2026, 11, 5, 10, 0)
         coEvery { userRepository.advanceLastRefreshDate(id, date) } returns 1

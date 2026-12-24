@@ -33,7 +33,7 @@ class RevokeControllerTest {
     lateinit var controller: RevokeController
 
     @Test
-    fun `revokeToken - Throws invalid_request when token parameter is missing`() = runTest {
+    fun `revokeToken - Throw invalid_request when token parameter is missing`() = runTest {
         val request = mockk<HttpRequest<*>>()
         coEvery {
             clientAuthenticationUtil.resolveClientAllowingPublic(request, "test-client", "secret")
@@ -54,7 +54,7 @@ class RevokeControllerTest {
     }
 
     @Test
-    fun `revokeToken - Revokes the token of a public client sending its client_id alone`() = runTest {
+    fun `revokeToken - Revoke the token of a public client sending its client_id alone`() = runTest {
         val request = mockk<HttpRequest<*>>()
         val publicClient = mockk<Client>()
         coEvery {

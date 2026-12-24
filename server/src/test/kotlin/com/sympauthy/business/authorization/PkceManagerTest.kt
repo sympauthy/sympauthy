@@ -19,7 +19,7 @@ class PkceManagerTest {
     }
 
     @Test
-    fun `verifyCodeVerifier - Succeeds with valid S256 verifier`() {
+    fun `verifyCodeVerifier - Succeed with valid S256 verifier`() {
         val codeVerifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
         val codeChallenge = computeS256Challenge(codeVerifier)
 
@@ -29,7 +29,7 @@ class PkceManagerTest {
     }
 
     @Test
-    fun `verifyCodeVerifier - Fails with wrong verifier`() {
+    fun `verifyCodeVerifier - Fail with wrong verifier`() {
         val codeVerifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
         val codeChallenge = computeS256Challenge(codeVerifier)
 
@@ -40,7 +40,7 @@ class PkceManagerTest {
     }
 
     @Test
-    fun `verifyCodeVerifier - Fails when verifier is missing but challenge was stored`() {
+    fun `verifyCodeVerifier - Fail when verifier is missing but challenge was stored`() {
         val codeChallenge = computeS256Challenge("some-verifier")
 
         val exception = assertThrows<BusinessException> {
@@ -50,7 +50,7 @@ class PkceManagerTest {
     }
 
     @Test
-    fun `verifyCodeVerifier - Fails when verifier is blank but challenge was stored`() {
+    fun `verifyCodeVerifier - Fail when verifier is blank but challenge was stored`() {
         val codeChallenge = computeS256Challenge("some-verifier")
 
         val exception = assertThrows<BusinessException> {

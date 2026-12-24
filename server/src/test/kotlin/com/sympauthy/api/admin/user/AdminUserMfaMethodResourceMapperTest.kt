@@ -12,7 +12,7 @@ class AdminUserMfaMethodResourceMapperTest {
     private val mapper = AdminUserMfaMethodResourceMapper()
 
     @Test
-    fun `toResource - Publishes an MFA method under the type it is, registered when it was confirmed`() {
+    fun `toResource - Publish an MFA method under the type it is, registered when it was confirmed`() {
         MfaMethodType.entries.forEach { type ->
             val method = EnrolledMfaMethod(
                 id = UUID.randomUUID(),

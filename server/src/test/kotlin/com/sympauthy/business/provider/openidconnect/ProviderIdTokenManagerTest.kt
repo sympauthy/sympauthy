@@ -77,7 +77,7 @@ class ProviderIdTokenManagerTest {
     }
 
     @Test
-    fun `validateAndExtractClaims - Reports a key set that cannot be fetched to the provider's condition`() =
+    fun `validateAndExtractClaims - Report a key set that cannot be fetched to the provider's condition`() =
         runTest {
             // Nothing listens on port 1.
             val config = configWithKeySetAt(URI("http://127.0.0.1:1/jwks"))
@@ -130,14 +130,14 @@ class ProviderIdTokenManagerTest {
     }
 
     @Test
-    fun `validateAndExtractClaims - Returns the claims of a token carrying the nonce sent`() = withKeySet { config ->
+    fun `validateAndExtractClaims - Return the claims of a token carrying the nonce sent`() = withKeySet { config ->
         val claims = manager.validateAndExtractClaims("example", config, signedIdToken("nonce"), accessToken, "nonce")
 
         assertEquals("someone", claims["sub"])
     }
 
     @Test
-    fun `validateAndExtractClaims - Refuses a token carrying another nonce as the caller's failure`() =
+    fun `validateAndExtractClaims - Refuse a token carrying another nonce as the caller's failure`() =
         withKeySet { config ->
             val exception = assertThrows<BusinessException> {
                 manager.validateAndExtractClaims("example", config, signedIdToken("another"), accessToken, "nonce")
@@ -149,7 +149,7 @@ class ProviderIdTokenManagerTest {
         }
 
     @Test
-    fun `validateAndExtractClaims - Refuses a token carrying no nonce where one was sent`() = withKeySet { config ->
+    fun `validateAndExtractClaims - Refuse a token carrying no nonce where one was sent`() = withKeySet { config ->
         val exception = assertThrows<BusinessException> {
             manager.validateAndExtractClaims("example", config, signedIdToken(), accessToken, "nonce")
         }
@@ -159,7 +159,7 @@ class ProviderIdTokenManagerTest {
     }
 
     @Test
-    fun `validateAndExtractClaims - Raises a token failing its check as internal before its nonce is compared`() =
+    fun `validateAndExtractClaims - Raise a token failing its check as internal before its nonce is compared`() =
         withKeySet { config ->
             val token = signedIdToken("another", issuer = "https://other.example.com")
 
@@ -172,7 +172,7 @@ class ProviderIdTokenManagerTest {
         }
 
     @Test
-    fun `validateAndExtractClaims - Raises a token naming another issuer as internal`() = withKeySet { config ->
+    fun `validateAndExtractClaims - Raise a token naming another issuer as internal`() = withKeySet { config ->
         val token = signedIdToken("nonce", issuer = "https://other.example.com")
 
         val exception = assertThrows<BusinessException> {
@@ -185,7 +185,7 @@ class ProviderIdTokenManagerTest {
     }
 
     @Test
-    fun `validateAndExtractClaims - Raises a token whose at_hash is not the access token's as internal`() =
+    fun `validateAndExtractClaims - Raise a token whose at_hash is not the access token's as internal`() =
         withKeySet { config ->
             val token = signedIdToken("nonce", atHash = atHash)
 
@@ -198,7 +198,7 @@ class ProviderIdTokenManagerTest {
         }
 
     @Test
-    fun `validateAndExtractClaims - Raises a token whose at_hash is not a string as an invalid token`() =
+    fun `validateAndExtractClaims - Raise a token whose at_hash is not a string as an invalid token`() =
         withKeySet { config ->
             val token = signedIdToken("nonce", atHash = 42)
 
@@ -211,7 +211,7 @@ class ProviderIdTokenManagerTest {
         }
 
     @Test
-    fun `validateAndExtractClaims - Traces the fetch of the key set under the request, with the status answered`() =
+    fun `validateAndExtractClaims - Trace the fetch of the key set under the request, with the status answered`() =
         runTest {
             val exported = CopyOnWriteArrayList<SpanData>()
             val tracerProvider = SdkTracerProvider.builder()

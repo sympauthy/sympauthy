@@ -55,7 +55,7 @@ class ClaimValueValidatorTest {
     private fun mockBooleanClaim(): EnabledClaim = mockClaimOfType(BOOLEAN)
 
     @Test
-    fun `validateAndCleanValueForClaim - Returns empty Optional for null value`() {
+    fun `validateAndCleanValueForClaim - Return empty Optional for null value`() {
         // A null value is never type-checked, but the allowed values are still consulted.
         val claim = mockk<EnabledClaim> { every { allowedValues } returns null }
         val result = validator.validateAndCleanValueForClaim(claim, null)
@@ -63,7 +63,7 @@ class ClaimValueValidatorTest {
     }
 
     @Test
-    fun `validateAndCleanValueForClaim - Throws if value type does not match claim dataType`() {
+    fun `validateAndCleanValueForClaim - Throw if value type does not match claim dataType`() {
         val claim = mockClaimOfType(STRING)
         every { claim.id } returns "test_claim"
         assertThrowsLocalizedException("user.claim_value_validator.invalid_type") {
@@ -72,7 +72,7 @@ class ClaimValueValidatorTest {
     }
 
     @Test
-    fun `validateAndCleanValueForClaim - Names the refused type the way the API publishes it`() {
+    fun `validateAndCleanValueForClaim - Name the refused type the way the API publishes it`() {
         // phone-number in the configuration file, PHONE_NUMBER in Kotlin, phone_number to whoever reads this.
         val claim = mockk<EnabledClaim> {
             every { dataType } returns PHONE_NUMBER
@@ -85,7 +85,7 @@ class ClaimValueValidatorTest {
     }
 
     @Test
-    fun `validateAndCleanValueForClaim - Throws if value not in allowedValues`() {
+    fun `validateAndCleanValueForClaim - Throw if value not in allowedValues`() {
         val claim = mockStringClaim()
         every { claim.allowedValues } returns emptyList()
         assertThrowsLocalizedException("user.claim_value_validator.invalid_value") {
@@ -94,27 +94,27 @@ class ClaimValueValidatorTest {
     }
 
     @Test
-    fun `validateAndCleanValueForClaim - Accepts a JSON object as it was submitted`() {
+    fun `validateAndCleanValueForClaim - Accept a JSON object as it was submitted`() {
         val document = mapOf("theme" to "dark", "panels" to listOf("grants", "users"))
         val result = validator.validateAndCleanValueForClaim(mockJsonClaim(), document)
         assertEquals(document, result.get())
     }
 
     @Test
-    fun `validateAndCleanValueForClaim - Holds an empty JSON object as a value`() {
+    fun `validateAndCleanValueForClaim - Hold an empty JSON object as a value`() {
         val result = validator.validateAndCleanValueForClaim(mockJsonClaim(), emptyMap<String, Any>())
         assertEquals(emptyMap<String, Any>(), result.get())
     }
 
     @Test
-    fun `validateAndCleanValueForClaim - Throws for a JSON array`() {
+    fun `validateAndCleanValueForClaim - Throw for a JSON array`() {
         assertThrowsLocalizedException("user.claim_value_validator.invalid_json") {
             validator.validateAndCleanValueForClaim(mockJsonClaim(), listOf(1, 2))
         }
     }
 
     @Test
-    fun `validateAndCleanValueForClaim - Throws for a string submitted to a JSON claim`() {
+    fun `validateAndCleanValueForClaim - Throw for a string submitted to a JSON claim`() {
         // Even one holding the text of an object: a document submitted as a string would be stored as one.
         assertThrowsLocalizedException("user.claim_value_validator.invalid_json") {
             validator.validateAndCleanValueForClaim(mockJsonClaim(), """{"theme": "dark"}""")
@@ -122,7 +122,7 @@ class ClaimValueValidatorTest {
     }
 
     @Test
-    fun `validateAndCleanValueForClaim - Throws for a value larger than the claim's max size`() {
+    fun `validateAndCleanValueForClaim - Throw for a value larger than the claim's max size`() {
         // {"theme":"dark"} is 16 bytes once serialized.
         val exception = assertThrowsLocalizedException("user.claim_value_validator.too_large") {
             validator.validateAndCleanValueForClaim(mockJsonClaim(maxSize = 15), mapOf("theme" to "dark"))
@@ -131,13 +131,13 @@ class ClaimValueValidatorTest {
     }
 
     @Test
-    fun `validateAndCleanValueForClaim - Accepts a value exactly the claim's max size`() {
+    fun `validateAndCleanValueForClaim - Accept a value exactly the claim's max size`() {
         val result = validator.validateAndCleanValueForClaim(mockJsonClaim(maxSize = 16), mapOf("theme" to "dark"))
         assertEquals(mapOf("theme" to "dark"), result.get())
     }
 
     @Test
-    fun `validateAndCleanValueForClaim - Accepts value present in allowedValues`() {
+    fun `validateAndCleanValueForClaim - Accept value present in allowedValues`() {
         val claim = mockStringClaim()
         every { claim.allowedValues } returns listOf("allowed")
         val result = validator.validateAndCleanValueForClaim(claim, "allowed")
@@ -146,7 +146,7 @@ class ClaimValueValidatorTest {
     }
 
     @Test
-    fun `validateAndCleanValueForClaim - Accepts any value when allowedValues is null`() {
+    fun `validateAndCleanValueForClaim - Accept any value when allowedValues is null`() {
         val claim = mockStringClaim()
         every { claim.allowedValues } returns null
         val result = validator.validateAndCleanValueForClaim(claim, "anything")
@@ -155,7 +155,7 @@ class ClaimValueValidatorTest {
     }
 
     @Test
-    fun `validateAndCleanValueForClaim - Reads a number submitted as a string as a Long`() {
+    fun `validateAndCleanValueForClaim - Read a number submitted as a string as a Long`() {
         val claim = mockNumberClaim()
         every { claim.allowedValues } returns null
         val result = validator.validateAndCleanValueForClaim(claim, "42")
@@ -163,7 +163,7 @@ class ClaimValueValidatorTest {
     }
 
     @Test
-    fun `validateAndCleanValueForClaim - Reads a number submitted as a number as a Long`() {
+    fun `validateAndCleanValueForClaim - Read a number submitted as a number as a Long`() {
         val claim = mockNumberClaim()
         every { claim.allowedValues } returns null
         val result = validator.validateAndCleanValueForClaim(claim, 42)
@@ -171,7 +171,7 @@ class ClaimValueValidatorTest {
     }
 
     @Test
-    fun `validateAndCleanValueForClaim - Reads a boolean submitted as a string as a Boolean`() {
+    fun `validateAndCleanValueForClaim - Read a boolean submitted as a string as a Boolean`() {
         val claim = mockBooleanClaim()
         every { claim.allowedValues } returns null
         val result = validator.validateAndCleanValueForClaim(claim, "TRUE")
@@ -179,7 +179,7 @@ class ClaimValueValidatorTest {
     }
 
     @Test
-    fun `validateAndCleanValueForClaim - Reads a boolean submitted as a boolean as a Boolean`() {
+    fun `validateAndCleanValueForClaim - Read a boolean submitted as a boolean as a Boolean`() {
         val claim = mockBooleanClaim()
         every { claim.allowedValues } returns null
         val result = validator.validateAndCleanValueForClaim(claim, false)
@@ -187,7 +187,7 @@ class ClaimValueValidatorTest {
     }
 
     @Test
-    fun `validateAndCleanValueForClaim - Matches an allowed boolean however it was submitted`() {
+    fun `validateAndCleanValueForClaim - Match an allowed boolean however it was submitted`() {
         // The configuration holds booleans, so the text a form posts matches only once it is cleaned.
         val claim = mockBooleanClaim()
         every { claim.allowedValues } returns listOf(true)
@@ -196,7 +196,7 @@ class ClaimValueValidatorTest {
     }
 
     @Test
-    fun `validateAndCleanValueForClaim - Matches an allowed number however it was submitted`() {
+    fun `validateAndCleanValueForClaim - Match an allowed number however it was submitted`() {
         // The configuration holds longs, so neither representation matches until the value is cleaned.
         val claim = mockNumberClaim()
         every { claim.allowedValues } returns listOf(42L)
@@ -205,7 +205,7 @@ class ClaimValueValidatorTest {
     }
 
     @Test
-    fun `validateAndCleanValueForClaim - Throws if a number is not one of the allowed values`() {
+    fun `validateAndCleanValueForClaim - Throw if a number is not one of the allowed values`() {
         val claim = mockNumberClaim()
         every { claim.allowedValues } returns listOf(42L)
         assertThrowsLocalizedException("user.claim_value_validator.invalid_value") {
@@ -214,7 +214,7 @@ class ClaimValueValidatorTest {
     }
 
     @Test
-    fun `validateAndCleanValueForClaim - Consults the allowed values with the cleaned value`() {
+    fun `validateAndCleanValueForClaim - Consult the allowed values with the cleaned value`() {
         val claim = mockStringClaim()
         every { claim.allowedValues } returns listOf("allowed")
         val result = validator.validateAndCleanValueForClaim(claim, "  allowed  ")
@@ -222,7 +222,7 @@ class ClaimValueValidatorTest {
     }
 
     @Test
-    fun `validateAndCleanValueForClaim - Consults the allowed values with the cleaned value of a typed claim`() {
+    fun `validateAndCleanValueForClaim - Consult the allowed values with the cleaned value of a typed claim`() {
         // The padding was left on the value until it was compared, and the comparison refused what the
         // configuration plainly allows.
         val claim = mockClaimOfType(EMAIL)
@@ -232,7 +232,7 @@ class ClaimValueValidatorTest {
     }
 
     @Test
-    fun `validateAndCleanValueForClaim - Clears a claim carrying allowed values on a blank value`() {
+    fun `validateAndCleanValueForClaim - Clear a claim carrying allowed values on a blank value`() {
         // A blank value clears the claim, and what is not being stored has nothing to be allowed against.
         // It is cleared before the claim's type is looked at, which is why none is stubbed here.
         val claim = mockk<EnabledClaim> { every { allowedValues } returns listOf("allowed") }
@@ -240,7 +240,7 @@ class ClaimValueValidatorTest {
     }
 
     @Test
-    fun `validateAndCleanStringForClaim - Returns empty Optional for blank string`() {
+    fun `validateAndCleanStringForClaim - Return empty Optional for blank string`() {
         // A blank string is refused before the claim is looked at at all.
         val claim = mockk<EnabledClaim>()
         val result = validator.validateAndCleanStringForClaim(claim, "   ")
@@ -248,7 +248,7 @@ class ClaimValueValidatorTest {
     }
 
     @Test
-    fun `validateAndCleanStringForClaim - Trims whitespace on STRING claims`() {
+    fun `validateAndCleanStringForClaim - Trim whitespace on STRING claims`() {
         val claim = mockStringClaim()
         val result = validator.validateAndCleanStringForClaim(claim, "  hello  ")
         assertTrue(result.isPresent)
@@ -256,7 +256,7 @@ class ClaimValueValidatorTest {
     }
 
     @Test
-    fun `validateAndCleanStringForClaim - Trims whitespace on NUMBER claims`() {
+    fun `validateAndCleanStringForClaim - Trim whitespace on NUMBER claims`() {
         val claim = mockNumberClaim()
         val result = validator.validateAndCleanStringForClaim(claim, "  42  ")
         assertTrue(result.isPresent)
@@ -264,7 +264,7 @@ class ClaimValueValidatorTest {
     }
 
     @Test
-    fun `validateAndCleanStringForClaim - Trims whitespace on BOOLEAN claims`() {
+    fun `validateAndCleanStringForClaim - Trim whitespace on BOOLEAN claims`() {
         val claim = mockClaimOfType(BOOLEAN)
         val result = validator.validateAndCleanStringForClaim(claim, "  TRUE  ")
         assertTrue(result.isPresent)
@@ -272,7 +272,7 @@ class ClaimValueValidatorTest {
     }
 
     @Test
-    fun `validateAndCleanStringForClaim - Trims whitespace on DATE claims`() {
+    fun `validateAndCleanStringForClaim - Trim whitespace on DATE claims`() {
         val claim = mockClaimOfType(DATE)
         val result = validator.validateAndCleanStringForClaim(claim, "  2024-01-15  ")
         assertTrue(result.isPresent)
@@ -280,7 +280,7 @@ class ClaimValueValidatorTest {
     }
 
     @Test
-    fun `validateAndCleanStringForClaim - Trims whitespace on EMAIL claims`() {
+    fun `validateAndCleanStringForClaim - Trim whitespace on EMAIL claims`() {
         val claim = mockClaimOfType(EMAIL)
         val result = validator.validateAndCleanStringForClaim(claim, "  user@example.com  ")
         assertTrue(result.isPresent)
@@ -288,13 +288,13 @@ class ClaimValueValidatorTest {
     }
 
     @Test
-    fun `validateAndCleanStringForClaim - Takes the padding off an EMAIL claim and nothing else`() {
+    fun `validateAndCleanStringForClaim - Take the padding off an EMAIL claim and nothing else`() {
         val claim = mockClaimOfType(EMAIL)
         assertEquals("User@Example.COM", validator.validateAndCleanStringForClaim(claim, " User@Example.COM ").get())
     }
 
     @Test
-    fun `validateAndCleanStringForClaim - Keeps the case of a STRING claim`() {
+    fun `validateAndCleanStringForClaim - Keep the case of a STRING claim`() {
         // How somebody capitalises their own name is theirs to decide; what comparisons are made in is a
         // second spelling `collected_claims` holds beside this one.
         val claim = mockStringClaim()
@@ -302,7 +302,7 @@ class ClaimValueValidatorTest {
     }
 
     @Test
-    fun `validateAndCleanStringForClaim - Trims whitespace on PHONE_NUMBER claims`() {
+    fun `validateAndCleanStringForClaim - Trim whitespace on PHONE_NUMBER claims`() {
         // The padded number was refused as not conforming to E.164, which it does.
         val claim = mockClaimOfType(PHONE_NUMBER)
         val result = validator.validateAndCleanStringForClaim(claim, "  +15551234567  ")
@@ -311,7 +311,7 @@ class ClaimValueValidatorTest {
     }
 
     @Test
-    fun `validateAndCleanStringForClaim - Trims whitespace on TIMEZONE claims`() {
+    fun `validateAndCleanStringForClaim - Trim whitespace on TIMEZONE claims`() {
         // The padded time zone was refused as not being one, which it is.
         val claim = mockClaimOfType(TIMEZONE)
         val result = validator.validateAndCleanStringForClaim(claim, "  Europe/Paris  ")
@@ -320,152 +320,152 @@ class ClaimValueValidatorTest {
     }
 
     @Test
-    fun `validateAndCleanNumberForClaim - Accepts a negative whole number`() {
+    fun `validateAndCleanNumberForClaim - Accept a negative whole number`() {
         val result = validator.validateAndCleanNumberForClaim("-7")
         assertEquals(-7L, result.get())
     }
 
     @Test
-    fun `validateAndCleanNumberForClaim - Accepts a whole number written with a decimal point`() {
+    fun `validateAndCleanNumberForClaim - Accept a whole number written with a decimal point`() {
         // 42.0 and 42 are the same number; which one arrives is the JSON parser's choice, not the client's.
         assertEquals(42L, validator.validateAndCleanNumberForClaim(42.0).get())
         assertEquals(42L, validator.validateAndCleanNumberForClaim("42.0").get())
     }
 
     @Test
-    fun `validateAndCleanNumberForClaim - Throws on a fraction`() {
+    fun `validateAndCleanNumberForClaim - Throw on a fraction`() {
         assertThrowsLocalizedException("user.claim_value_validator.invalid_number") {
             validator.validateAndCleanNumberForClaim(1.5)
         }
     }
 
     @Test
-    fun `validateAndCleanNumberForClaim - Throws past the range of a Long`() {
+    fun `validateAndCleanNumberForClaim - Throw past the range of a Long`() {
         assertThrowsLocalizedException("user.claim_value_validator.invalid_number") {
             validator.validateAndCleanNumberForClaim("9223372036854775808")
         }
     }
 
     @Test
-    fun `validateAndCleanNumberForClaim - Throws on a value that is not a number`() {
+    fun `validateAndCleanNumberForClaim - Throw on a value that is not a number`() {
         assertThrowsLocalizedException("user.claim_value_validator.invalid_number") {
             validator.validateAndCleanNumberForClaim(true)
         }
     }
 
     @Test
-    fun `validateAndCleanBooleanForClaim - Reads either truth value out of the word it spells`() {
+    fun `validateAndCleanBooleanForClaim - Read either truth value out of the word it spells`() {
         assertEquals(true, validator.validateAndCleanBooleanForClaim("True").get())
         assertEquals(false, validator.validateAndCleanBooleanForClaim("FALSE").get())
     }
 
     @Test
-    fun `validateAndCleanBooleanForClaim - Throws on a value that names neither truth value`() {
+    fun `validateAndCleanBooleanForClaim - Throw on a value that names neither truth value`() {
         assertThrowsLocalizedException("user.claim_value_validator.invalid_boolean") {
             validator.validateAndCleanBooleanForClaim("yes")
         }
     }
 
     @Test
-    fun `validateEmailForClaim - Accepts valid email`() {
+    fun `validateEmailForClaim - Accept valid email`() {
         val result = validator.validateEmailForClaim("user@example.com")
         assertTrue(result.isPresent)
         assertEquals("user@example.com", result.get())
     }
 
     @Test
-    fun `validateEmailForClaim - Returns the address as it was written`() {
+    fun `validateEmailForClaim - Return the address as it was written`() {
         // Two spellings of one address are one identity, but that is settled by the spelling they are
         // compared in rather than by rewriting what somebody typed.
         assertEquals("User@Example.COM", validator.validateEmailForClaim("User@Example.COM").get())
     }
 
     @Test
-    fun `validateEmailForClaim - Throws on missing @`() {
+    fun `validateEmailForClaim - Throw on missing @`() {
         assertThrowsLocalizedException("user.claim_value_validator.invalid_email") {
             validator.validateEmailForClaim("userexample.com")
         }
     }
 
     @Test
-    fun `validateEmailForClaim - Throws on empty local part`() {
+    fun `validateEmailForClaim - Throw on empty local part`() {
         assertThrowsLocalizedException("user.claim_value_validator.invalid_email") {
             validator.validateEmailForClaim("@example.com")
         }
     }
 
     @Test
-    fun `validateEmailForClaim - Throws on empty domain`() {
+    fun `validateEmailForClaim - Throw on empty domain`() {
         assertThrowsLocalizedException("user.claim_value_validator.invalid_email") {
             validator.validateEmailForClaim("user@")
         }
     }
 
     @Test
-    fun `validatePhoneNumberForClaim - Accepts valid phone number`() {
+    fun `validatePhoneNumberForClaim - Accept valid phone number`() {
         val result = validator.validatePhoneNumberForClaim("+15551234567")
         assertTrue(result.isPresent)
         assertEquals("+15551234567", result.get())
     }
 
     @Test
-    fun `validatePhoneNumberForClaim - Accepts minimal phone number`() {
+    fun `validatePhoneNumberForClaim - Accept minimal phone number`() {
         val result = validator.validatePhoneNumberForClaim("+1")
         assertTrue(result.isPresent)
         assertEquals("+1", result.get())
     }
 
     @Test
-    fun `validatePhoneNumberForClaim - Accepts max-length phone number`() {
+    fun `validatePhoneNumberForClaim - Accept max-length phone number`() {
         val result = validator.validatePhoneNumberForClaim("+123456789012345")
         assertTrue(result.isPresent)
         assertEquals("+123456789012345", result.get())
     }
 
     @Test
-    fun `validatePhoneNumberForClaim - Throws on missing plus prefix`() {
+    fun `validatePhoneNumberForClaim - Throw on missing plus prefix`() {
         assertThrowsLocalizedException("user.claim_value_validator.invalid_phone_number") {
             validator.validatePhoneNumberForClaim("15551234567")
         }
     }
 
     @Test
-    fun `validatePhoneNumberForClaim - Throws on letters in number`() {
+    fun `validatePhoneNumberForClaim - Throw on letters in number`() {
         assertThrowsLocalizedException("user.claim_value_validator.invalid_phone_number") {
             validator.validatePhoneNumberForClaim("+1555abc4567")
         }
     }
 
     @Test
-    fun `validatePhoneNumberForClaim - Throws on too many digits`() {
+    fun `validatePhoneNumberForClaim - Throw on too many digits`() {
         assertThrowsLocalizedException("user.claim_value_validator.invalid_phone_number") {
             validator.validatePhoneNumberForClaim("+1234567890123456")
         }
     }
 
     @Test
-    fun `validatePhoneNumberForClaim - Throws on plus only`() {
+    fun `validatePhoneNumberForClaim - Throw on plus only`() {
         assertThrowsLocalizedException("user.claim_value_validator.invalid_phone_number") {
             validator.validatePhoneNumberForClaim("+")
         }
     }
 
     @Test
-    fun `validateDateForClaim - Accepts valid date`() {
+    fun `validateDateForClaim - Accept valid date`() {
         val result = validator.validateDateForClaim("2024-01-15")
         assertTrue(result.isPresent)
         assertEquals("2024-01-15", result.get())
     }
 
     @Test
-    fun `validateDateForClaim - Throws on invalid date format`() {
+    fun `validateDateForClaim - Throw on invalid date format`() {
         assertThrowsLocalizedException("user.claim_value_validator.invalid_date") {
             validator.validateDateForClaim("15/01/2024")
         }
     }
 
     @Test
-    fun `validateDateForClaim - Throws on a day the month does not have`() {
+    fun `validateDateForClaim - Throw on a day the month does not have`() {
         // A lenient parser rolls it into the following month and stores the day that does not exist.
         assertThrowsLocalizedException("user.claim_value_validator.invalid_date") {
             validator.validateDateForClaim("2024-02-31")
@@ -473,14 +473,14 @@ class ClaimValueValidatorTest {
     }
 
     @Test
-    fun `validateDateForClaim - Throws on a month that is not one`() {
+    fun `validateDateForClaim - Throw on a month that is not one`() {
         assertThrowsLocalizedException("user.claim_value_validator.invalid_date") {
             validator.validateDateForClaim("2024-13-01")
         }
     }
 
     @Test
-    fun `validateDateForClaim - Throws on a date carrying anything after it`() {
+    fun `validateDateForClaim - Throw on a date carrying anything after it`() {
         // The value is stored as submitted, so a parser stopping at the end of the date stores the rest.
         assertThrowsLocalizedException("user.claim_value_validator.invalid_date") {
             validator.validateDateForClaim("2024-01-15 and more")
@@ -488,40 +488,40 @@ class ClaimValueValidatorTest {
     }
 
     @Test
-    fun `validateDateForClaim - Throws on a month and a day written without their leading zero`() {
+    fun `validateDateForClaim - Throw on a month and a day written without their leading zero`() {
         assertThrowsLocalizedException("user.claim_value_validator.invalid_date") {
             validator.validateDateForClaim("2024-1-5")
         }
     }
 
     @Test
-    fun `validateTimeZoneForClaim - Accepts valid timezone`() {
+    fun `validateTimeZoneForClaim - Accept valid timezone`() {
         val result = validator.validateTimeZoneForClaim("Europe/Paris")
         assertTrue(result.isPresent)
         assertEquals("Europe/Paris", result.get())
     }
 
     @Test
-    fun `validateTimeZoneForClaim - Throws on invalid timezone`() {
+    fun `validateTimeZoneForClaim - Throw on invalid timezone`() {
         assertThrowsLocalizedException("user.claim_value_validator.invalid_time_zone") {
             validator.validateTimeZoneForClaim("Not/A/Timezone")
         }
     }
 
     @Test
-    fun `validateAndCleanLocaleForClaim - Answers a language tag in its canonical case`() {
+    fun `validateAndCleanLocaleForClaim - Answer a language tag in its canonical case`() {
         assertEquals("en-US", validator.validateAndCleanLocaleForClaim("en-us").get())
         assertEquals("zh-Hant-TW", validator.validateAndCleanLocaleForClaim("ZH-hant-tw").get())
         assertEquals("fr", validator.validateAndCleanLocaleForClaim("fr").get())
     }
 
     @Test
-    fun `validateAndCleanLocaleForClaim - Answers a code ISO 639 replaced as the code that replaced it`() {
+    fun `validateAndCleanLocaleForClaim - Answer a code ISO 639 replaced as the code that replaced it`() {
         assertEquals("he", validator.validateAndCleanLocaleForClaim("iw").get())
     }
 
     @Test
-    fun `validateAndCleanLocaleForClaim - Throws on a value that is not a language tag`() {
+    fun `validateAndCleanLocaleForClaim - Throw on a value that is not a language tag`() {
         listOf("not a language", "en_US", "english", "x-private").forEach { value ->
             assertThrowsLocalizedException("user.claim_value_validator.invalid_locale") {
                 validator.validateAndCleanLocaleForClaim(value)
@@ -530,7 +530,7 @@ class ClaimValueValidatorTest {
     }
 
     @Test
-    fun `validateAndCleanValueForClaim - Matches an allowed language however its tag was cased`() {
+    fun `validateAndCleanValueForClaim - Match an allowed language however its tag was cased`() {
         // The configuration holds tags in their canonical case, so the submitted one matches once cleaned.
         val claim = mockClaimOfType(LOCALE)
         every { claim.allowedValues } returns listOf("en-US")
@@ -538,27 +538,27 @@ class ClaimValueValidatorTest {
     }
 
     @Test
-    fun `cleanValueForClaimOrNull - Answers the value the claim would store`() {
+    fun `cleanValueForClaimOrNull - Answer the value the claim would store`() {
         val claim = mockClaimOfType(EMAIL)
         every { claim.allowedValues } returns null
         assertEquals("User@Example.COM", validator.cleanValueForClaimOrNull(claim, " User@Example.COM "))
     }
 
     @Test
-    fun `cleanValueForClaimOrNull - Answers none where the claim could hold no such value`() {
+    fun `cleanValueForClaimOrNull - Answer none where the claim could hold no such value`() {
         val claim = mockClaimOfType(EMAIL)
         assertNull(validator.cleanValueForClaimOrNull(claim, "not-an-address"))
     }
 
     @Test
-    fun `cleanValueForClaimOrNull - Answers none for a value outside the allowed ones`() {
+    fun `cleanValueForClaimOrNull - Answer none for a value outside the allowed ones`() {
         val claim = mockStringClaim()
         every { claim.allowedValues } returns listOf("allowed")
         assertNull(validator.cleanValueForClaimOrNull(claim, "refused"))
     }
 
     @Test
-    fun `cleanValueForClaimOrNull - Answers none where the value is no value at all`() {
+    fun `cleanValueForClaimOrNull - Answer none where the value is no value at all`() {
         val claim = mockk<EnabledClaim> { every { allowedValues } returns null }
         assertNull(validator.cleanValueForClaimOrNull(claim, "   "))
         assertNull(validator.cleanValueForClaimOrNull(claim, null))

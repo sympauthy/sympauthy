@@ -25,7 +25,7 @@ class InteractiveFlowSessionSecurityContextRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `observe - Opens the place and round-trips the row`(database: Database) = withFixture(database) {
+    fun `observe - Open the place and round-trip the row`(database: Database) = withFixture(database) {
         val session = newSession()
 
         assertEquals(1, observe(session.id!!, userAgent = "Mozilla/5.0", city = "Lyon"))
@@ -45,7 +45,7 @@ class InteractiveFlowSessionSecurityContextRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `observe - Admits a request that carried no user agent and no location`(database: Database) =
+    fun `observe - Admit a request that carried no user agent and no location`(database: Database) =
         withFixture(database) {
             val session = newSession()
 
@@ -59,7 +59,7 @@ class InteractiveFlowSessionSecurityContextRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `observe - Bumps the place a session was already seen at rather than opening a second`(
+    fun `observe - Bump the place a session was already seen at rather than opening a second`(
         database: Database
     ) = withFixture(database) {
         val session = newSession()
@@ -77,7 +77,7 @@ class InteractiveFlowSessionSecurityContextRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `observe - Opens a second row for a place the session has not been seen at`(database: Database) =
+    fun `observe - Open a second row for a place the session has not been seen at`(database: Database) =
         withFixture(database) {
             val session = newSession()
             observe(session.id!!)
@@ -92,7 +92,7 @@ class InteractiveFlowSessionSecurityContextRepositoryTest {
     /** The place is recorded by the request; the proof only stamps the row that request already wrote. */
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `markProven - Stamps the place it names and leaves what the requests recorded`(database: Database) =
+    fun `markProven - Stamp the place it names and leave what the requests recorded`(database: Database) =
         withFixture(database) {
             val records = repository<InteractiveFlowSessionSecurityContextRepository>()
             val session = newSession()
@@ -109,7 +109,7 @@ class InteractiveFlowSessionSecurityContextRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `markProven - Stamps no place but the one it names`(database: Database) = withFixture(database) {
+    fun `markProven - Stamp no place but the one it names`(database: Database) = withFixture(database) {
         val records = repository<InteractiveFlowSessionSecurityContextRepository>()
         val session = newSession()
         val other = newSession()
@@ -129,7 +129,7 @@ class InteractiveFlowSessionSecurityContextRepositoryTest {
     /** A place rolled out before the proof landed: the sighting is lost rather than a row opened. */
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `markProven - Answers zero where the session no longer holds that place`(database: Database) =
+    fun `markProven - Answer zero where the session no longer holds that place`(database: Database) =
         withFixture(database) {
             val records = repository<InteractiveFlowSessionSecurityContextRepository>()
             val session = newSession()
@@ -143,7 +143,7 @@ class InteractiveFlowSessionSecurityContextRepositoryTest {
     /** Zero is what tells the caller to make room, rather than a failure. */
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `observe - Moves no row for a new place once the session holds as many as it may`(
+    fun `observe - Move no row for a new place once the session holds as many as it may`(
         database: Database
     ) = withFixture(database) {
         val session = newSession()
@@ -156,7 +156,7 @@ class InteractiveFlowSessionSecurityContextRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `deleteLeastRecentPlace - Drops the place nobody has been seen at for longest`(
+    fun `deleteLeastRecentPlace - Drop the place nobody has been seen at for longest`(
         database: Database
     ) = withFixture(database) {
         val session = newSession()
@@ -172,7 +172,7 @@ class InteractiveFlowSessionSecurityContextRepositoryTest {
     /** The proven place is the one the fold reads, so every other place makes room before it. */
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `deleteLeastRecentPlace - Drops a place only seen before one a credential was proven at`(
+    fun `deleteLeastRecentPlace - Drop a place only seen before one a credential was proven at`(
         database: Database
     ) = withFixture(database) {
         val session = newSession()
@@ -188,7 +188,7 @@ class InteractiveFlowSessionSecurityContextRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `deleteLeastRecentPlace - Leaves the places of another session alone`(database: Database) =
+    fun `deleteLeastRecentPlace - Leave the places of another session alone`(database: Database) =
         withFixture(database) {
             val session = newSession()
             val other = newSession()
@@ -203,7 +203,7 @@ class InteractiveFlowSessionSecurityContextRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `deleteLeastRecentPlace - Answers zero where a session holds no place`(database: Database) =
+    fun `deleteLeastRecentPlace - Answer zero where a session holds no place`(database: Database) =
         withFixture(database) {
             val records = repository<InteractiveFlowSessionSecurityContextRepository>()
 
@@ -213,7 +213,7 @@ class InteractiveFlowSessionSecurityContextRepositoryTest {
     /** At the cap a session goes on counting the places it already holds. */
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `observe - Bumps a place it already holds once the session holds as many as it may`(
+    fun `observe - Bump a place it already holds once the session holds as many as it may`(
         database: Database
     ) = withFixture(database) {
         val session = newSession()
@@ -226,7 +226,7 @@ class InteractiveFlowSessionSecurityContextRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `observe - Keeps the places of one session apart from another's`(database: Database) =
+    fun `observe - Keep the places of one session apart from another's`(database: Database) =
         withFixture(database) {
             val session = newSession()
             val other = newSession()

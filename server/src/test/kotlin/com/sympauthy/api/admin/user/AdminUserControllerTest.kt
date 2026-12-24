@@ -280,7 +280,7 @@ class AdminUserControllerTest {
     }
 
     @Test
-    fun `getUser - Returns user with identifier claims`() = runTest {
+    fun `getUser - Return user with identifier claims`() = runTest {
         val user = User(
             id = userId,
             status = UserStatus.ENABLED,
@@ -311,7 +311,7 @@ class AdminUserControllerTest {
     }
 
     @Test
-    fun `getUser - Returns 404 when user not found`() = runTest {
+    fun `getUser - Return 404 when user not found`() = runTest {
         coEvery { userManager.findByIdOrNull(userId) } returns null
 
         val exception = assertThrows<LocalizedHttpException> {

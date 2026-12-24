@@ -20,7 +20,7 @@ class ClientUserResourceMapperTest {
     private val lastFetchedAt: LocalDateTime = LocalDateTime.of(2026, 3, 2, 9, 0, 0)
 
     @Test
-    fun `toProviderResource - Reports the link date, not the date the claims were last fetched`() {
+    fun `toProviderResource - Report the link date, not the date the claims were last fetched`() {
         val resource = mapper.toProviderResource(
             ProviderUserInfo(
                 providerId = "discord",

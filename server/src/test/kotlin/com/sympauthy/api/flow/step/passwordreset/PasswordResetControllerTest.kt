@@ -76,7 +76,7 @@ class PasswordResetControllerTest {
     }
 
     @Test
-    fun `getResetPasswordConfiguration - Publishes the identifier claims whose value is a login`() =
+    fun `getResetPasswordConfiguration - Publish the identifier claims whose value is a login`() =
         runTest {
             givenTheStepAnswered<ResetPasswordFlowResource>()
             val identifierClaims = listOf(mockk<EnabledClaim>())

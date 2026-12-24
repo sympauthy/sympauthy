@@ -190,19 +190,19 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `validateAndCleanClaims - Returns null when claims are null`() {
+    fun `validateAndCleanClaims - Return null when claims are null`() {
         val result = manager.validateAndCleanClaims(null, AUDIENCE, null)
         assertNull(result)
     }
 
     @Test
-    fun `validateAndCleanClaims - Returns input when claims are empty`() {
+    fun `validateAndCleanClaims - Return input when claims are empty`() {
         val result = manager.validateAndCleanClaims(emptyMap(), AUDIENCE, null)
         assertTrue(result.isNullOrEmpty())
     }
 
     @Test
-    fun `validateAndCleanClaims - Throws when claim does not exist`() {
+    fun `validateAndCleanClaims - Throw when claim does not exist`() {
         every { claimManager.findByIdOrNull("unknown_claim") } returns null
 
         val exception = assertThrows<BusinessException> {
@@ -213,7 +213,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `validateAndCleanClaims - Validates claim value against type`() {
+    fun `validateAndCleanClaims - Validate claim value against type`() {
         val claim = createClaim()
         every { claimManager.findByIdOrNull("my_boolean") } returns claim
         every { claimValueValidator.validateAndCleanValueForClaim(claim, "not_a_boolean") } throws
@@ -226,7 +226,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `validateAndCleanClaims - Returns cleaned values`() {
+    fun `validateAndCleanClaims - Return cleaned values`() {
         val claim = createClaim()
         every { claimManager.findByIdOrNull("my_boolean") } returns claim
         every { claimValueValidator.validateAndCleanValueForClaim(claim, "TRUE") } returns Optional.of("true")
@@ -236,7 +236,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `validateAndCleanClaims - Throws when client does not have write access to claim`() {
+    fun `validateAndCleanClaims - Throw when client does not have write access to claim`() {
         val claim = createClaim()
         every { claimManager.findByIdOrNull("custom_role") } returns claim
         noIdentifierClaims()
@@ -256,7 +256,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `validateAndCleanClaims - Accepts an identifier claim whatever the doors open`() {
+    fun `validateAndCleanClaims - Accept an identifier claim whatever the doors open`() {
         val email = createClaim()
         every { claimManager.findByIdOrNull("email") } returns email
         every { claimManager.listIdentifierClaims() } returns listOf(email)
@@ -271,7 +271,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `validateAndCleanClaims - Refuses an identifier claim value the claim refuses`() {
+    fun `validateAndCleanClaims - Refuse an identifier claim value the claim refuses`() {
         val email = createClaim()
         every { claimManager.findByIdOrNull("email") } returns email
         every { claimManager.listIdentifierClaims() } returns listOf(email)
@@ -285,7 +285,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `validateAndCleanClaims - Throws when the claim is restricted to another audience`() {
+    fun `validateAndCleanClaims - Throw when the claim is restricted to another audience`() {
         val claim = createClaim(audienceId = OTHER_AUDIENCE)
         every { claimManager.findByIdOrNull("custom_tier") } returns claim
         val doors = mockk<ClaimAclTokenDoors>()
@@ -303,7 +303,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `validateAndCleanClaims - Throws when the claim is of another audience and no ACL applies`() {
+    fun `validateAndCleanClaims - Throw when the claim is of another audience and no ACL applies`() {
         val claim = createClaim(audienceId = OTHER_AUDIENCE)
         every { claimManager.findByIdOrNull("custom_tier") } returns claim
 
@@ -314,7 +314,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `validateAndCleanClaims - Accepts a claim restricted to the invitation's own audience`() {
+    fun `validateAndCleanClaims - Accept a claim restricted to the invitation's own audience`() {
         val claim = createClaim(audienceId = AUDIENCE)
         every { claimManager.findByIdOrNull("custom_tier") } returns claim
         every { claimValueValidator.validateAndCleanValueForClaim(claim, "gold") } returns Optional.of("gold")
@@ -325,7 +325,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `validateAndCleanClaims - Skips ACL check when the doors are null`() {
+    fun `validateAndCleanClaims - Skip ACL check when the doors are null`() {
         val claim = createClaim()
         every { claimManager.findByIdOrNull("custom_role") } returns claim
         every { claimValueValidator.validateAndCleanValueForClaim(claim, "admin") } returns Optional.of("admin")
@@ -353,7 +353,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `createInvitation - Refuses an audience that does not enable invitations before checking anything else`() =
+    fun `createInvitation - Refuse an audience that does not enable invitations before checking anything else`() =
         runTest {
             val exception = assertThrows<BusinessException> {
                 manager.createInvitation(
@@ -371,7 +371,7 @@ class InvitationManagerTest {
         }
 
     @Test
-    fun `validateToken - Returns invitation when valid`() = runTest {
+    fun `validateToken - Return invitation when valid`() = runTest {
         val invitation = createInvitation(audienceId = "default")
         mockTokenLookup("validToken", invitation)
 
@@ -380,7 +380,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `validateToken - Throws before reading the token when the audience does not enable invitations`() = runTest {
+    fun `validateToken - Throw before reading the token when the audience does not enable invitations`() = runTest {
         val exception = assertThrows<BusinessException> {
             manager.validateToken("validToken", audience(AUDIENCE, invitationEnabled = false))
         }
@@ -390,7 +390,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `validateToken - Throws when token not found`() = runTest {
+    fun `validateToken - Throw when token not found`() = runTest {
         val rawToken = "unknownToken"
         val tokenBytes = byteArrayOf(1, 2, 3)
 
@@ -405,7 +405,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `validateToken - Throws when invitation is consumed`() = runTest {
+    fun `validateToken - Throw when invitation is consumed`() = runTest {
         val invitation = createInvitation(status = InvitationStatus.CONSUMED)
         mockTokenLookup("consumedToken", invitation)
 
@@ -416,7 +416,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `validateToken - Throws when invitation is revoked`() = runTest {
+    fun `validateToken - Throw when invitation is revoked`() = runTest {
         val invitation = createInvitation(status = InvitationStatus.REVOKED)
         mockTokenLookup("revokedToken", invitation)
 
@@ -427,7 +427,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `validateToken - Throws when invitation is expired`() = runTest {
+    fun `validateToken - Throw when invitation is expired`() = runTest {
         val invitation = createInvitation(status = InvitationStatus.EXPIRED)
         mockTokenLookup("expiredToken", invitation)
 
@@ -438,7 +438,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `validateToken - Throws when audience does not match`() = runTest {
+    fun `validateToken - Throw when audience does not match`() = runTest {
         val invitation = createInvitation(audienceId = "admin")
         mockTokenLookup("validToken", invitation)
 
@@ -449,7 +449,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `revokeInvitation - Marks the invitation revoked by whoever revokes it`() = runTest {
+    fun `revokeInvitation - Mark the invitation revoked by whoever revokes it`() = runTest {
         val pending = createInvitation()
         val revoked = createInvitation(id = pending.id, status = InvitationStatus.REVOKED)
         val entity = mockk<InvitationEntity>()
@@ -462,7 +462,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `findByCreatedBy - Reads the invitations of the kind and the identifier the actor names`() = runTest {
+    fun `findByCreatedBy - Read the invitations of the kind and the identifier the actor names`() = runTest {
         val invitation = createInvitation()
         val entity = mockk<InvitationEntity>()
 
@@ -473,7 +473,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `revokeInvitation - Refuses an invitation a sign-up consumed since its caller read it`() = runTest {
+    fun `revokeInvitation - Refuse an invitation a sign-up consumed since its caller read it`() = runTest {
         val pending = createInvitation()
         val consumed = createInvitation(id = pending.id, status = InvitationStatus.CONSUMED)
         val entity = mockk<InvitationEntity>()
@@ -492,7 +492,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `applyInvitationClaims - Applies the claims to the user without consuming the invitation`() = runTest {
+    fun `applyInvitationClaims - Apply the claims to the user without consuming the invitation`() = runTest {
         val invitationId = UUID.randomUUID()
         val invitation = createInvitation(
             id = invitationId,
@@ -513,7 +513,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `applyInvitationClaims - Does nothing when the invitation carries no claim`() = runTest {
+    fun `applyInvitationClaims - Do nothing when the invitation carries no claim`() = runTest {
         val invitationId = UUID.randomUUID()
         val invitation = createInvitation(id = invitationId, claims = null)
         noIdentifierClaims()
@@ -524,7 +524,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `applyInvitationClaims - Skips a claim the audience lost since the invitation was created`() = runTest {
+    fun `applyInvitationClaims - Skip a claim the audience lost since the invitation was created`() = runTest {
         val invitationId = UUID.randomUUID()
         val invitation = createInvitation(
             id = invitationId,
@@ -547,7 +547,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `applyInvitationClaims - Leaves alone a value the claim no longer accepts`() = runTest {
+    fun `applyInvitationClaims - Leave alone a value the claim no longer accepts`() = runTest {
         // The configuration moved under the invitation. Writing the text as it stands would give the
         // account a value no read of that claim could match.
         val invitationId = UUID.randomUUID()
@@ -565,7 +565,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `applyInvitationClaims - Skips unknown claims`() = runTest {
+    fun `applyInvitationClaims - Skip unknown claims`() = runTest {
         val invitationId = UUID.randomUUID()
         val invitation = createInvitation(
             id = invitationId,
@@ -586,7 +586,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `applyInvitationClaims - Leaves a consentable claim it does not lock to the claims step`() = runTest {
+    fun `applyInvitationClaims - Leave a consentable claim it does not lock to the claims step`() = runTest {
         val invitation = createInvitation(claims = mapOf("given_name" to "Jane", "custom_role" to "admin"))
         val givenName = createStoredClaim(id = "given_name", collectedInFlowOnConsent = true)
         val customRole = createStoredClaim(collectedInFlowOnConsent = false)
@@ -605,7 +605,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `applyInvitationClaims - Writes a consentable claim it locks`() = runTest {
+    fun `applyInvitationClaims - Write a consentable claim it locks`() = runTest {
         val invitation = createInvitation(claims = mapOf("given_name" to "Jane"), lockedClaims = listOf("given_name"))
         val givenName = createStoredClaim(id = "given_name", collectedInFlowOnConsent = true)
         cleansStoredTextOf(givenName)
@@ -621,7 +621,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `applyInvitationClaims - Leaves an identifier claim it does not lock to the sign-up`() = runTest {
+    fun `applyInvitationClaims - Leave an identifier claim it does not lock to the sign-up`() = runTest {
         val invitation = createInvitation(claims = mapOf("email" to "jane@enterprise.com"))
         val email = createStoredClaim(id = "email")
         cleansStoredTextOf(email)
@@ -636,7 +636,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `applyInvitationClaims - Writes an identifier claim it locks`() = runTest {
+    fun `applyInvitationClaims - Write an identifier claim it locks`() = runTest {
         val invitation = createInvitation(
             claims = mapOf("email" to "jane@enterprise.com"),
             lockedClaims = listOf("email")
@@ -655,7 +655,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `getProposedClaims - Answers the identifier and consentable claims it does not lock, with their value`() {
+    fun `getProposedClaims - Answer the identifier and consentable claims it does not lock, with their value`() {
         val invitation = createInvitation(
             claims = mapOf(
                 "email" to "jane@enterprise.com",
@@ -689,7 +689,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `getProposedClaims - Proposes no value the claim no longer accepts`() {
+    fun `getProposedClaims - Propose no value the claim no longer accepts`() {
         val invitation = createInvitation(claims = mapOf("birthdate" to "yesterday"))
         val birthdate = createStoredClaim(id = "birthdate", collectedInFlowOnConsent = true)
         noIdentifierClaims()
@@ -701,12 +701,12 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `validateLockedClaims - Answers none when the invitation locks nothing`() {
+    fun `validateLockedClaims - Answer none when the invitation locks nothing`() {
         assertEquals(emptyList<String>(), manager.validateLockedClaims(null, mapOf("email" to "a@example.com")))
     }
 
     @Test
-    fun `validateLockedClaims - Answers each locked claim once`() {
+    fun `validateLockedClaims - Answer each locked claim once`() {
         val claims = mapOf("email" to "a@example.com", "given_name" to "Jane")
 
         val locked = manager.validateLockedClaims(listOf("email", "given_name", "email"), claims)
@@ -715,7 +715,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `validateLockedClaims - Refuses a claim the invitation does not pre-assign`() {
+    fun `validateLockedClaims - Refuse a claim the invitation does not pre-assign`() {
         val exception = assertThrows<BusinessException> {
             manager.validateLockedClaims(listOf("given_name"), mapOf("department" to "sales"))
         }
@@ -726,7 +726,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `validateLockedClaims - Refuses a claim pre-assigned a blank value`() {
+    fun `validateLockedClaims - Refuse a claim pre-assigned a blank value`() {
         val exception = assertThrows<BusinessException> {
             manager.validateLockedClaims(listOf("given_name"), mapOf("given_name" to " "))
         }
@@ -735,7 +735,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `validateLockedClaims - Refuses a lock when the invitation pre-assigns nothing`() {
+    fun `validateLockedClaims - Refuse a lock when the invitation pre-assigns nothing`() {
         val exception = assertThrows<BusinessException> {
             manager.validateLockedClaims(listOf("email"), null)
         }
@@ -744,7 +744,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `getLockedClaims - Answers the locked claims with the value the account receives`() {
+    fun `getLockedClaims - Answer the locked claims with the value the account receives`() {
         val invitation = createInvitation(
             claims = mapOf("email" to "jane@enterprise.com", "given_name" to "Jane"),
             lockedClaims = listOf("email")
@@ -762,7 +762,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `getLockedClaims - Ignores the lock of a value the claim no longer accepts`() {
+    fun `getLockedClaims - Ignore the lock of a value the claim no longer accepts`() {
         val invitation = createInvitation(claims = mapOf("email" to "jane"), lockedClaims = listOf("email"))
         val email = mockk<EnabledClaim> {
             every { belongsToAudience(AUDIENCE) } returns true
@@ -774,7 +774,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `getLockedClaims - Ignores the lock of a claim the audience lost`() {
+    fun `getLockedClaims - Ignore the lock of a claim the audience lost`() {
         val invitation = createInvitation(claims = mapOf("custom_tier" to "gold"), lockedClaims = listOf("custom_tier"))
         every { claimManager.findByIdOrNull("custom_tier") } returns createStoredClaim(audienceId = OTHER_AUDIENCE)
 
@@ -782,7 +782,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `getLockedClaims - Reads no claim when the invitation locks none`() {
+    fun `getLockedClaims - Read no claim when the invitation locks none`() {
         val invitation = createInvitation(claims = mapOf("email" to "jane@enterprise.com"))
 
         assertEquals(emptyList<LockedClaim>(), manager.getLockedClaims(invitation))
@@ -790,7 +790,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `consumeInvitation - Marks the invitation consumed by the user`() = runTest {
+    fun `consumeInvitation - Mark the invitation consumed by the user`() = runTest {
         val pending = createInvitation()
         val consumed = createInvitation(id = pending.id, status = InvitationStatus.CONSUMED)
         val user = committedUser()
@@ -808,7 +808,7 @@ class InvitationManagerTest {
     }
 
     @Test
-    fun `consumeInvitation - Refuses when another flow has already taken the invitation`() = runTest {
+    fun `consumeInvitation - Refuse when another flow has already taken the invitation`() = runTest {
         val pending = createInvitation()
         val user = committedUser()
 

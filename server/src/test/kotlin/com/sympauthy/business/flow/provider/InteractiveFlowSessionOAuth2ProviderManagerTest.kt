@@ -324,7 +324,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
     }
 
     @Test
-    fun `fetchTokens - Refuses the code the provider answers invalid_grant for, failing the session`() = runTest {
+    fun `fetchTokens - Refuse the code the provider answers invalid_grant for, failing the session`() = runTest {
         stubTokenEndpointFailing(answered(400, mapOf("error" to "invalid_grant")))
 
         val failure = fetchTokensFailure()
@@ -336,7 +336,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
     }
 
     @Test
-    fun `fetchTokens - Names the error the provider refused this server's request with`() = runTest {
+    fun `fetchTokens - Name the error the provider refused this server's request with`() = runTest {
         stubTokenEndpointFailing(answered(401, mapOf("error" to "invalid_client")))
 
         val failure = fetchTokensFailure()
@@ -347,7 +347,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
     }
 
     @Test
-    fun `fetchTokens - Fails the session where the provider answers a 4xx that names no error`() = runTest {
+    fun `fetchTokens - Fail the session where the provider answers a 4xx that names no error`() = runTest {
         stubTokenEndpointFailing(answered(429))
 
         val failure = fetchTokensFailure()
@@ -357,7 +357,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
     }
 
     @Test
-    fun `fetchTokens - Fails the session where the provider answers with a 5xx, even one naming an error`() =
+    fun `fetchTokens - Fail the session where the provider answers with a 5xx, even one naming an error`() =
         runTest {
             stubTokenEndpointFailing(answered(502, mapOf("error" to "invalid_grant")))
 
@@ -367,7 +367,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
         }
 
     @Test
-    fun `fetchTokens - Fails the session where the provider answers with a status HttpStatus does not name`() =
+    fun `fetchTokens - Fail the session where the provider answers with a status HttpStatus does not name`() =
         runTest {
             stubTokenEndpointFailing(answered(520))
 
@@ -377,7 +377,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
         }
 
     @Test
-    fun `fetchTokens - Fails the session where the provider does not answer in time`() = runTest {
+    fun `fetchTokens - Fail the session where the provider does not answer in time`() = runTest {
         stubTokenEndpointFailing(ReadTimeoutException.TIMEOUT_EXCEPTION)
 
         val failure = fetchTokensFailure()
@@ -387,7 +387,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
     }
 
     @Test
-    fun `fetchTokens - Has the provider's failure judged as it was thrown, not as the flow reports it`() = runTest {
+    fun `fetchTokens - Have the provider's failure judged as it was thrown, not as the flow reports it`() = runTest {
         val thrown = answered(503)
         stubTokenEndpointFailing(thrown)
 
@@ -568,7 +568,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
 
     @Test
     @Suppress("MaxLineLength")
-    fun `signInOrSignUpUsingProvider - Does not establish or switch identity when a later step is active after re-auth`() =
+    fun `signInOrSignUpUsingProvider - Do not establish or switch identity when a later step is active after re-auth`() =
         runTest {
             // Regression for the confirm-never-establish gap: once REAUTHENTICATION has resolved and a later
             // step (e.g. MFA_CHALLENGE) is active, a provider round-trip must NOT fall through to the
@@ -593,7 +593,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
 
     @Test
     @Suppress("MaxLineLength")
-    fun `signInOrSignUpUsingProvider - Establishes nothing while a re-authentication not yet current names the account`() =
+    fun `signInOrSignUpUsingProvider - Establish nothing while a re-authentication not yet current names the account`() =
         runTest {
             val provider = createProvider()
             val session = mockk<OnGoingInteractiveFlowSession> {
@@ -619,7 +619,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
         }
 
     @Test
-    fun `authorizeWithProvider - Rejects a provider that is not the link target under LINK_PROVIDER`() = runTest {
+    fun `authorizeWithProvider - Reject a provider that is not the link target under LINK_PROVIDER`() = runTest {
         val userId = UUID.randomUUID()
         val provider = createProvider()
         val session = mockk<OnGoingInteractiveFlowSession> { every { this@mockk.userId } returns userId }
@@ -639,7 +639,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
 
     @Test
     @Suppress("MaxLineLength")
-    fun `authorizeWithProvider - Rejects a provider not linked to the account a re-authentication in front of a sign-in names`() =
+    fun `authorizeWithProvider - Reject a provider not linked to the account a re-authentication in front of a sign-in names`() =
         runTest {
             val accountId = UUID.randomUUID()
             val provider = createProvider()
@@ -668,7 +668,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
         }
 
     @Test
-    fun `signInOrSignUpUsingProvider - Links the resolved provider to the fixed user`() = runTest {
+    fun `signInOrSignUpUsingProvider - Link the resolved provider to the fixed user`() = runTest {
         val userId = UUID.randomUUID()
         val provider = createProvider()
         val session = mockk<OnGoingInteractiveFlowSession> { every { this@mockk.userId } returns userId }
@@ -689,7 +689,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
     }
 
     @Test
-    fun `signInOrSignUpUsingProvider - Counts a callback that created the account as a sign-up`() = runTest {
+    fun `signInOrSignUpUsingProvider - Count a callback that created the account as a sign-up`() = runTest {
         val provider = createProvider()
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { userId } returns null
@@ -725,7 +725,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
     }
 
     @Test
-    fun `signInOrSignUpUsingProvider - Signs in on a session establishing its account by signing up`() = runTest {
+    fun `signInOrSignUpUsingProvider - Sign in on a session establishing its account by signing up`() = runTest {
         val accountId = UUID.randomUUID()
         val provider = createProvider()
         val session = mockk<OnGoingInteractiveFlowSession> {
@@ -754,7 +754,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
     }
 
     @Test
-    fun `signInOrSignUpUsingProvider - Signs nobody in where the identity collided with an existing account`() =
+    fun `signInOrSignUpUsingProvider - Sign nobody in where the identity collided with an existing account`() =
         runTest {
             val provider = createProvider()
             val session = mockk<OnGoingInteractiveFlowSession> {

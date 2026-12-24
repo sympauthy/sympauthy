@@ -37,14 +37,14 @@ class MfaAccountLabelResolverTest {
     private val user = mockk<User> { every { id } returns userId }
 
     @Test
-    fun `resolveIssuer - Names this server by the host of its issuer`() {
+    fun `resolveIssuer - Name this server by the host of its issuer`() {
         every { uncheckedAuthConfig.issuer } returns "https://auth.example.com/base"
 
         assertEquals("auth.example.com", resolver.resolveIssuer())
     }
 
     @Test
-    fun `resolveAccount - Uses the first configured identifier claim regardless of collected order`() = runTest {
+    fun `resolveAccount - Use the first configured identifier claim regardless of collected order`() = runTest {
         // Config order (username before email) must win over collection/DB order (email first).
         val account = accountLabelFor(
             // The second configured claim is never reached, so nothing is read off it.
@@ -58,7 +58,7 @@ class MfaAccountLabelResolverTest {
     }
 
     @Test
-    fun `resolveAccount - Falls back to the next identifier claim when the first is not collected`() = runTest {
+    fun `resolveAccount - Fall back to the next identifier claim when the first is not collected`() = runTest {
         val account = accountLabelFor(
             identifierClaims = listOf(claim("preferred_username"), claim("email")),
             collected = listOf(collectedClaim("email", "alice@example.com"))
@@ -67,7 +67,7 @@ class MfaAccountLabelResolverTest {
     }
 
     @Test
-    fun `resolveAccount - Skips an identifier claim whose collected value is null`() = runTest {
+    fun `resolveAccount - Skip an identifier claim whose collected value is null`() = runTest {
         val account = accountLabelFor(
             identifierClaims = listOf(claim("preferred_username"), claim("email")),
             collected = listOf(
@@ -79,7 +79,7 @@ class MfaAccountLabelResolverTest {
     }
 
     @Test
-    fun `resolveAccount - Falls back to the user id when no identifier claim is collected`() = runTest {
+    fun `resolveAccount - Fall back to the user id when no identifier claim is collected`() = runTest {
         val account = accountLabelFor(
             // Nothing is collected, so no configured claim is ever compared against one.
             identifierClaims = listOf(mockk()),
@@ -89,7 +89,7 @@ class MfaAccountLabelResolverTest {
     }
 
     @Test
-    fun `resolveAccount - Falls back to the user id when no identifier claim is configured`() = runTest {
+    fun `resolveAccount - Fall back to the user id when no identifier claim is configured`() = runTest {
         val account = accountLabelFor(
             identifierClaims = emptyList(),
             // Nothing is configured, so the collected claim is never looked at.

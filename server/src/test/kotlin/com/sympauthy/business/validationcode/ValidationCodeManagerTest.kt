@@ -96,7 +96,7 @@ class ValidationCodeManagerTest {
     }
 
     @Test
-    fun `getSenderByMediaMap - Throws exception if sender is missing`() {
+    fun `getSenderByMediaMap - Throw exception if sender is missing`() {
         val collectedEmailClaim = mockk<CollectedClaim> {}
 
         assertThrowsLocalizedException("validationcode.missing_sender") {
@@ -108,7 +108,7 @@ class ValidationCodeManagerTest {
     }
 
     @Test
-    fun `getSenderByMediaMap - Throws exception if collected claim is missing`() {
+    fun `getSenderByMediaMap - Throw exception if collected claim is missing`() {
         val sender = mockk<ValidationCodeMediaSender> {
             every { media } returns EMAIL
             every { enabled } returns true
@@ -125,7 +125,7 @@ class ValidationCodeManagerTest {
     }
 
     @Test
-    fun `getSenderByMediaMap - Throws exception if collected claim holds no value`() {
+    fun `getSenderByMediaMap - Throw exception if collected claim holds no value`() {
         val sender = mockk<ValidationCodeMediaSender> {
             every { media } returns EMAIL
             every { enabled } returns true
@@ -203,7 +203,7 @@ class ValidationCodeManagerTest {
         }
 
     @Test
-    fun `findCodeForReasonsDuringSession - Does not return non-matching reasons or expired`() = runTest {
+    fun `findCodeForReasonsDuringSession - Do not return non-matching reasons or expired`() = runTest {
         val sessionId = UUID.randomUUID()
         val session = mockk<InteractiveFlowSession> {
             every { id } returns sessionId
@@ -239,7 +239,7 @@ class ValidationCodeManagerTest {
     }
 
     @Test
-    fun `findCodeForReasonsDuringSession - Does not return non-matching reasons`() = runTest {
+    fun `findCodeForReasonsDuringSession - Do not return non-matching reasons`() = runTest {
         val sessionId = UUID.randomUUID()
         val session = mockk<InteractiveFlowSession> {
             every { id } returns sessionId
@@ -271,7 +271,7 @@ class ValidationCodeManagerTest {
     }
 
     @Test
-    fun `findCodeForReasonsDuringSession - Does not include expired`() = runTest {
+    fun `findCodeForReasonsDuringSession - Do not include expired`() = runTest {
         val sessionId = UUID.randomUUID()
         val session = mockk<InteractiveFlowSession> {
             every { id } returns sessionId
@@ -303,7 +303,7 @@ class ValidationCodeManagerTest {
     }
 
     @Test
-    fun `findLatestCodeSentByMediaDuringSession - Passes over a later code sent for another reason`() = runTest {
+    fun `findLatestCodeSentByMediaDuringSession - Pass over a later code sent for another reason`() = runTest {
         val sessionId = UUID.randomUUID()
         val session = mockk<InteractiveFlowSession> {
             every { id } returns sessionId
@@ -337,7 +337,7 @@ class ValidationCodeManagerTest {
     }
 
     @Test
-    fun `findLatestCodeSentByMediaDuringSession - Passes over a later code sent to another value`() = runTest {
+    fun `findLatestCodeSentByMediaDuringSession - Pass over a later code sent to another value`() = runTest {
         val sessionId = UUID.randomUUID()
         val session = mockk<InteractiveFlowSession> {
             every { id } returns sessionId
@@ -372,7 +372,7 @@ class ValidationCodeManagerTest {
     }
 
     @Test
-    fun `findLatestCodeSentByMediaDuringSession - Answers the latest code sent to any value without a recipient`() =
+    fun `findLatestCodeSentByMediaDuringSession - Answer the latest code sent to any value without a recipient`() =
         runTest {
             val sessionId = UUID.randomUUID()
             val session = mockk<InteractiveFlowSession> {
@@ -435,7 +435,7 @@ class ValidationCodeManagerTest {
     }
 
     @Test
-    fun `canBeRefreshed - Returns true if validation code is expired`() {
+    fun `canBeRefreshed - Return true if validation code is expired`() {
         // An expired code can be refreshed whatever its resend date says.
         val validationCode = mockk<ValidationCode> { every { expired } returns true }
 
@@ -443,7 +443,7 @@ class ValidationCodeManagerTest {
     }
 
     @Test
-    fun `canBeRefreshed - Returns true if resendDate is in the past`() {
+    fun `canBeRefreshed - Return true if resendDate is in the past`() {
         val validationCode = mockk<ValidationCode> {
             every { expired } returns false
             every { resendDate } returns LocalDateTime.now().minusMinutes(1)
@@ -453,7 +453,7 @@ class ValidationCodeManagerTest {
     }
 
     @Test
-    fun `canBeRefreshed - Returns false if resendDate is in the future`() {
+    fun `canBeRefreshed - Return false if resendDate is in the future`() {
         val validationCode = mockk<ValidationCode> {
             every { expired } returns false
             every { resendDate } returns LocalDateTime.now().plusMinutes(1)
@@ -463,7 +463,7 @@ class ValidationCodeManagerTest {
     }
 
     @Test
-    fun `canBeRefreshed - Returns false if resendDate is null and not expired`() {
+    fun `canBeRefreshed - Return false if resendDate is null and not expired`() {
         val validationCode = mockk<ValidationCode> {
             every { expired } returns false
             every { resendDate } returns null

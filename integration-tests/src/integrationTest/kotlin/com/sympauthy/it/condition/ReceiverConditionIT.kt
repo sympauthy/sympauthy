@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * Once the receiver answers and the breaker has refused calls for its whole open duration, the next authorization is
  * its test call, and the receiver is reported up once its quiet period has passed.
  *
- * Issues: [#827](https://github.com/sympauthy/sympauthy/issues/827) and
+ * Source: [#827](https://github.com/sympauthy/sympauthy/issues/827) and
  * [#842](https://github.com/sympauthy/sympauthy/issues/842), and `docs/design/logging.md`.
  */
 @Tag("condition")
@@ -28,7 +28,7 @@ class ReceiverConditionIT : AbstractConditionIT() {
 
     @ParameterizedTest(name = "a receiver that keeps failing is no longer called until it returns on {0}")
     @EnumSource(Database::class)
-    fun receiverKeepsFailing(database: Database) {
+    fun receiverThatKeepsFailingIsNoLongerCalledUntilItReturns(database: Database) {
         val calls = AtomicInteger()
         val answering = AtomicBoolean(false)
         withWebhook(calls, answering) { url ->

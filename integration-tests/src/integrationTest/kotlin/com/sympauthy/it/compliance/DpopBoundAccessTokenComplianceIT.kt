@@ -26,11 +26,11 @@ import org.junit.jupiter.params.provider.EnumSource
  * [sympauthy#529](https://github.com/sympauthy/sympauthy/issues/529).
  */
 @Tag("compliance")
-class DpopBoundAccessTokenRefusedAsBearerIT : AbstractSympauthyIT() {
+class DpopBoundAccessTokenComplianceIT : AbstractSympauthyIT() {
 
-    @ParameterizedTest(name = "a DPoP-bound access token is refused as a bearer token on {0}")
+    @ParameterizedTest(name = "a DPoP-bound access token is served under DPoP and refused as a bearer token on {0}")
     @EnumSource(Database::class)
-    fun boundAccessTokenIsServedUnderDpopAndRefusedAsBearer(database: Database) {
+    fun dpopBoundAccessTokenIsServedUnderDpopAndRefusedAsABearerToken(database: Database) {
         withContainer(database) { sympauthy, registry ->
             val key = ECKeyGenerator(Curve.P_256).generate()
             val accessToken = exchangeForBoundToken(sympauthy, registry, signUp(registry), key)

@@ -45,7 +45,7 @@ class SecurityEventTokenGeneratorTest {
     }
 
     @Test
-    fun `generateSecurityEventToken - Names the person and the session of a session-revoked`() = runTest {
+    fun `generateSecurityEventToken - Name the person and the session of a session-revoked`() = runTest {
         val claims = claimsOf(
             QueuedSessionRevoked(
                 clientId = "my-app", id = "jti", issueDate = issueDate, transactionId = "txn", subject = "sub",
@@ -79,7 +79,7 @@ class SecurityEventTokenGeneratorTest {
     }
 
     @Test
-    fun `generateSecurityEventToken - Says which credential changed and how`() = runTest {
+    fun `generateSecurityEventToken - Say which credential changed and how`() = runTest {
         val claims = claimsOf(
             QueuedCredentialChange(
                 clientId = "my-app", id = "jti", issueDate = issueDate, transactionId = "txn", subject = "sub",
@@ -106,7 +106,7 @@ class SecurityEventTokenGeneratorTest {
     }
 
     @Test
-    fun `generateSecurityEventToken - Names the stream of a verification event, with its state and no txn`() =
+    fun `generateSecurityEventToken - Name the stream of a verification event, with its state and no txn`() =
         runTest {
             val claims = claimsOf(QueuedVerification(clientId = "my-app", id = "jti", issueDate = issueDate, "s"))
 

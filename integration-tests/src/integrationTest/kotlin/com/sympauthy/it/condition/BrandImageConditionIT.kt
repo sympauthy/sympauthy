@@ -17,14 +17,14 @@ import java.util.concurrent.atomic.AtomicBoolean
  * `/health`, which still answers `200`. Once the host answers, the image is fetched again and reported up once its
  * quiet period has passed.
  *
- * Issue: [#200](https://github.com/sympauthy/sympauthy/issues/200), and `docs/design/branding.md`.
+ * Source: [#200](https://github.com/sympauthy/sympauthy/issues/200), and `docs/design/branding.md`.
  */
 @Tag("condition")
 class BrandImageConditionIT : AbstractConditionIT() {
 
     @ParameterizedTest(name = "an image host being down degrades and recovers on {0}")
     @EnumSource(Database::class)
-    fun anImageHostBeingDownDegradesAndRecovers(database: Database) {
+    fun imageHostBeingDownDegradesAndRecovers(database: Database) {
         val answering = AtomicBoolean(false)
         withImageHost(status = { if (answering.get()) 200 else 503 }) { url ->
             withBrandedContainer(database, url) { sympauthy ->

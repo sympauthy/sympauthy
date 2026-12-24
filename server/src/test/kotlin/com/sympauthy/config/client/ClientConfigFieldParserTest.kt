@@ -18,7 +18,7 @@ class ClientConfigFieldParserTest {
     private val uris = mapOf("web" to "https://app.example.com")
 
     @Test
-    fun `parseUri - Resolves the template variables of a client`() {
+    fun `parseUri - Resolve the template variables of a client`() {
         val ctx = ConfigParsingContext()
 
         val result = fieldParser.parseUri(ctx, "clients.app.return-uri", uris, "\${client.uris.web}/account", rootUri)
@@ -28,7 +28,7 @@ class ClientConfigFieldParserTest {
     }
 
     @Test
-    fun `parseUri - Accepts a URL of a scheme of the client's own`() {
+    fun `parseUri - Accept a URL of a scheme of the client's own`() {
         val ctx = ConfigParsingContext()
 
         val result = fieldParser.parseUri(ctx, "clients.app.return-uri", uris, "myapp://account", rootUri)
@@ -37,7 +37,7 @@ class ClientConfigFieldParserTest {
     }
 
     @Test
-    fun `parseUri - Refuses a URL that is not absolute against its key`() {
+    fun `parseUri - Refuse a URL that is not absolute against its key`() {
         val ctx = ConfigParsingContext()
 
         val result = fieldParser.parseUri(ctx, "clients.app.return-uri", uris, "not-a-url", rootUri)
@@ -49,7 +49,7 @@ class ClientConfigFieldParserTest {
     }
 
     @Test
-    fun `parseUri - Answers null when the key is not written`() {
+    fun `parseUri - Answer null when the key is not written`() {
         val ctx = ConfigParsingContext()
 
         assertNull(fieldParser.parseUri(ctx, "clients.app.return-uri", uris, null, rootUri))
@@ -57,7 +57,7 @@ class ClientConfigFieldParserTest {
     }
 
     @Test
-    fun `parseUris - Refuses each URL that is not absolute against its index`() {
+    fun `parseUris - Refuse each URL that is not absolute against its index`() {
         val ctx = ConfigParsingContext()
 
         val result = fieldParser.parseUris(
@@ -69,7 +69,7 @@ class ClientConfigFieldParserTest {
     }
 
     @Test
-    fun `parseUri - Accepts a URL of an app of the client's own that names no host`() {
+    fun `parseUri - Accept a URL of an app of the client's own that names no host`() {
         val ctx = ConfigParsingContext()
 
         val result = fieldParser.parseUri(ctx, "clients.app.return-uri", uris, "com.example.app:/callback", rootUri)

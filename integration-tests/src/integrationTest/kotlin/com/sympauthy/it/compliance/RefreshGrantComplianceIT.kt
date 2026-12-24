@@ -32,11 +32,11 @@ import org.junit.jupiter.params.provider.EnumSource
  * https://openid.net/specs/openid-connect-core-1_0.html#RefreshingAccessToken).
  */
 @Tag("compliance")
-class RefreshGrantIT : AbstractSympauthyIT() {
+class RefreshGrantComplianceIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "the id_token binds the access token issued with it, at sign-in and at refresh, on {0}")
     @EnumSource(Database::class)
-    fun idTokenBindsTheAccessTokenIssuedWithIt(database: Database) {
+    fun idTokenBindsTheAccessTokenIssuedWithItAtSignInAndAtRefresh(database: Database) {
         val refreshEnabled = mapOf("auth" to mapOf("token" to mapOf("refresh-enabled" to true)))
         val confidentialClient = Client.confidentialClient(clientId, CLIENT_SECRET)
 

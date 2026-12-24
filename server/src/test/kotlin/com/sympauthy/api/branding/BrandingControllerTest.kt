@@ -47,7 +47,7 @@ class BrandingControllerTest {
     }
 
     @Test
-    fun `stylesheet - Answers the stylesheet, to be revalidated`() {
+    fun `stylesheet - Answer the stylesheet, to be revalidated`() {
         every { manager.stylesheet } returns stylesheet
 
         val response = controller.stylesheet(request())
@@ -59,7 +59,7 @@ class BrandingControllerTest {
     }
 
     @Test
-    fun `logo - Keeps what the image holds from running on this origin`() {
+    fun `logo - Keep what the image holds from running on this origin`() {
         stubLogo()
 
         val response = controller.logo(request())
@@ -76,7 +76,7 @@ class BrandingControllerTest {
     }
 
     @Test
-    fun `icon - Answers the icon`() {
+    fun `icon - Answer the icon`() {
         val icon = BrandAsset("<svg>icon</svg>".toByteArray(), "image/svg+xml")
         every { manager.getImage(BrandImageName.ICON) } returns icon
 
@@ -84,7 +84,7 @@ class BrandingControllerTest {
     }
 
     @Test
-    fun `logoDark - Answers the dark logo`() {
+    fun `logoDark - Answer the dark logo`() {
         val logoDark = BrandAsset("<svg>dark</svg>".toByteArray(), "image/svg+xml")
         every { manager.getImage(BrandImageName.LOGO_DARK) } returns logoDark
 
@@ -93,7 +93,7 @@ class BrandingControllerTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["TAG", "W/TAG", "\"other\", TAG", "*"])
-    fun `logo - Answers 304 to a request naming its tag`(ifNoneMatch: String) {
+    fun `logo - Answer 304 to a request naming its tag`(ifNoneMatch: String) {
         stubLogo()
 
         val response = controller.logo(request(ifNoneMatch.replace("TAG", logo.etag)))
@@ -104,14 +104,14 @@ class BrandingControllerTest {
     }
 
     @Test
-    fun `logo - Answers the image to a request naming another tag`() {
+    fun `logo - Answer the image to a request naming another tag`() {
         stubLogo()
 
         assertEquals(HttpStatus.OK, controller.logo(request(""""other"""")).status)
     }
 
     @Test
-    fun `brand - Answers the name and the dark mode`() {
+    fun `brand - Answer the name and the dark mode`() {
         stubBrand()
 
         val response = controller.brand(request())
@@ -122,7 +122,7 @@ class BrandingControllerTest {
     }
 
     @Test
-    fun `mailLogo - Answers the PNG a mail shows, with the headers of every image`() {
+    fun `mailLogo - Answer the PNG a mail shows, with the headers of every image`() {
         val png = BrandAsset(pngOf(200, 100), "image/png")
         every { manager.getMailImage(BrandImageName.LOGO) } returns png
 
@@ -140,14 +140,14 @@ class BrandingControllerTest {
     }
 
     @Test
-    fun `mailLogoDark - Answers 404 where a mail shows no dark logo`() {
+    fun `mailLogoDark - Answer 404 where a mail shows no dark logo`() {
         every { manager.getMailImage(BrandImageName.LOGO_DARK) } returns null
 
         assertEquals(HttpStatus.NOT_FOUND, controller.mailLogoDark(request()).status)
     }
 
     @Test
-    fun `brand - Answers off where the dark mode is off`() {
+    fun `brand - Answer off where the dark mode is off`() {
         stubBrand(DarkMode.OFF)
 
         val body = controller.brand(request()).body()!!.decodeToString()
@@ -156,7 +156,7 @@ class BrandingControllerTest {
     }
 
     @Test
-    fun `brand - Answers 304 to a request naming its tag`() {
+    fun `brand - Answer 304 to a request naming its tag`() {
         stubBrand()
         val etag = controller.brand(request()).header("ETag")
 

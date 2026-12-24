@@ -92,7 +92,7 @@ class ClientMfaEnrollmentControllerTest {
 
     @Test
     @Suppress("MaxLineLength")
-    fun `startEnrollment - Validates the token and return URI, starts the session, and returns state and redirect URL`() =
+    fun `startEnrollment - Validate the token and return URI, start the session, and return state and redirect URL`() =
         runTest {
             val userId = UUID.randomUUID()
             val user = mockk<User>()
@@ -140,7 +140,7 @@ class ClientMfaEnrollmentControllerTest {
         }
 
     @Test
-    fun `startEnrollment - Forwards the return state`() = runTest {
+    fun `startEnrollment - Forward the return state`() = runTest {
         val userId = UUID.randomUUID()
         val user = mockk<User>()
         val client = mockk<Client>()
@@ -181,7 +181,7 @@ class ClientMfaEnrollmentControllerTest {
     }
 
     @Test
-    fun `startEnrollment - Fails with the return URI refusal and starts no session`() = runTest {
+    fun `startEnrollment - Fail with the return URI refusal and start no session`() = runTest {
         val userId = UUID.randomUUID()
         val client = mockk<Client>()
         val authentication = clientAuthentication(client)
@@ -207,7 +207,7 @@ class ClientMfaEnrollmentControllerTest {
     }
 
     @Test
-    fun `startEnrollment - Fails with mfa_disabled and starts no session when MFA is disabled`() = runTest {
+    fun `startEnrollment - Fail with mfa_disabled and start no session when MFA is disabled`() = runTest {
         val authentication = clientAuthentication()
 
         val exception = assertThrows<BusinessException> {
@@ -226,7 +226,7 @@ class ClientMfaEnrollmentControllerTest {
     }
 
     @Test
-    fun `startEnrollment - Fails with mfa_disabled while TOTP is off, whatever passkeys are set to`() = runTest {
+    fun `startEnrollment - Fail with mfa_disabled while TOTP is off, whatever passkeys are set to`() = runTest {
         val authentication = clientAuthentication()
 
         val exception = assertThrows<BusinessException> {
@@ -247,7 +247,7 @@ class ClientMfaEnrollmentControllerTest {
     }
 
     @Test
-    fun `startEnrollment - Fails with invalid_access_token when the token cannot be introspected`() = runTest {
+    fun `startEnrollment - Fail with invalid_access_token when the token cannot be introspected`() = runTest {
         val client = mockk<Client>()
         val authentication = clientAuthentication(client)
 
@@ -269,7 +269,7 @@ class ClientMfaEnrollmentControllerTest {
     }
 
     @Test
-    fun `startEnrollment - Fails with invalid_access_token when the token is not associated with an end-user`() =
+    fun `startEnrollment - Fail with invalid_access_token when the token is not associated with an end-user`() =
         runTest {
             val client = mockk<Client>()
             val authentication = clientAuthentication(client)
@@ -295,7 +295,7 @@ class ClientMfaEnrollmentControllerTest {
         }
 
     @Test
-    fun `startEnrollment - Fails with invalid_access_token when the account the token names is gone`() = runTest {
+    fun `startEnrollment - Fail with invalid_access_token when the account the token names is gone`() = runTest {
         val userId = UUID.randomUUID()
         val client = mockk<Client>()
         val authentication = clientAuthentication(client)

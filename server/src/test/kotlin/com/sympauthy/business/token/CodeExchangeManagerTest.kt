@@ -161,7 +161,7 @@ class CodeExchangeManagerTest {
     }
 
     @Test
-    fun `exchangeCode - Throws internal for a grant opened for no user, and spends nothing`() = runTest {
+    fun `exchangeCode - Throw internal for a grant opened for no user, and spend nothing`() = runTest {
         val grant = mockk<Grant> {
             every { id } returns UUID.randomUUID()
             every { userId } returns null
@@ -225,7 +225,7 @@ class CodeExchangeManagerTest {
     }
 
     @Test
-    fun `generateTokensUnder - Starts the id token before the access token is issued`() = runTest {
+    fun `generateTokensUnder - Start the id token before the access token is issued`() = runTest {
         val client = mockClient()
         val audience = client.audience
         val grant = mockk<Grant> { every { grantType } returns GrantType.AUTHORIZATION_CODE }
@@ -262,7 +262,7 @@ class CodeExchangeManagerTest {
     }
 
     @Test
-    fun `generateTokensUnder - Issues no refresh token under a grant not carrying offline_access`() = runTest {
+    fun `generateTokensUnder - Issue no refresh token under a grant not carrying offline_access`() = runTest {
         val client = mockClient()
         val grant = mockk<Grant> { every { grantType } returns GrantType.AUTHORIZATION_CODE }
         stubDoors(grant, client, null, grantedScopes = listOf("openid"))
@@ -276,7 +276,7 @@ class CodeExchangeManagerTest {
     }
 
     @Test
-    fun `generateTokensUnder - Issues no refresh token to a client that cannot be issued one`() = runTest {
+    fun `generateTokensUnder - Issue no refresh token to a client that cannot be issued one`() = runTest {
         val client = mockClient()
         val grant = mockk<Grant> { every { grantType } returns GrantType.AUTHORIZATION_CODE }
         stubDoors(grant, client, null, grantedScopes = listOf(BuiltInGrantableScopeId.OFFLINE_ACCESS))
@@ -291,7 +291,7 @@ class CodeExchangeManagerTest {
     }
 
     @Test
-    fun `exchangeCode - Refuses an account no sign-up finished, and spends nothing`() = runTest {
+    fun `exchangeCode - Refuse an account no sign-up finished, and spend nothing`() = runTest {
         val userId = UUID.randomUUID()
         coEvery { userManager.findByIdOrNull(userId) } returns null
 
@@ -304,7 +304,7 @@ class CodeExchangeManagerTest {
     }
 
     @Test
-    fun `exchangeCode - Refuses as expired a code the cleaner collected with its grant meanwhile`() = runTest {
+    fun `exchangeCode - Refuse as expired a code the cleaner collected with its grant meanwhile`() = runTest {
         val userId = UUID.randomUUID()
         val code = code()
         coEvery { userManager.findByIdOrNull(userId) } returns mockk()
@@ -323,7 +323,7 @@ class CodeExchangeManagerTest {
     }
 
     @Test
-    fun `exchangeCode - Revokes the grant the code names and issues none for a code already exchanged`() =
+    fun `exchangeCode - Revoke the grant the code names and issue none for a code already exchanged`() =
         runTest {
             val userId = UUID.randomUUID()
             val code = code()
@@ -347,7 +347,7 @@ class CodeExchangeManagerTest {
         }
 
     @Test
-    fun `exchangeCode - Refuses a code whose grant was revoked before it was exchanged`() = runTest {
+    fun `exchangeCode - Refuse a code whose grant was revoked before it was exchanged`() = runTest {
         val userId = UUID.randomUUID()
         val code = code()
         stubExchangeableCode(code, userId, mockGrant(revoked = true))
@@ -364,7 +364,7 @@ class CodeExchangeManagerTest {
     }
 
     @Test
-    fun `exchangeCode - Refuses a code whose grant is past its lifetime`() = runTest {
+    fun `exchangeCode - Refuse a code whose grant is past its lifetime`() = runTest {
         val userId = UUID.randomUUID()
         val code = code()
         stubExchangeableCode(code, userId, mockGrant(expired = true))
@@ -385,7 +385,7 @@ class CodeExchangeManagerTest {
     }
 
     @Test
-    fun `exchange - Refuses the code as the check does, before reading the verifier`() = runTest {
+    fun `exchange - Refuse the code as the check does, before reading the verifier`() = runTest {
         val client = mockk<Client>()
         coEvery { authorizationCodeManager.findByCodeOrNull("the-code") } returns null
         coEvery {
@@ -403,7 +403,7 @@ class CodeExchangeManagerTest {
     }
 
     @Test
-    fun `exchange - Throws invalid_grant when PKCE verification fails`() = runTest {
+    fun `exchange - Throw invalid_grant when PKCE verification fails`() = runTest {
         val client = mockk<Client>()
         val code = mockCode()
         coEvery { authorizationCodeManager.findByCodeOrNull("the-code") } returns code
@@ -423,7 +423,7 @@ class CodeExchangeManagerTest {
     }
 
     @Test
-    fun `exchange - Issues the tokens of the grant the code names, bound to the key`() = runTest {
+    fun `exchange - Issue the tokens of the grant the code names, bound to the key`() = runTest {
         val client = mockk<Client>()
         val code = mockCode()
         val grant = mockk<Grant> { every { sessionId } returns null }

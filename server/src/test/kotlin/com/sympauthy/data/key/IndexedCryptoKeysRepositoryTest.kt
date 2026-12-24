@@ -21,7 +21,7 @@ class IndexedCryptoKeysRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `save - Generates the index and round-trips the key bytes`(database: Database) = withFixture(database) {
+    fun `save - Generate the index and round-trip the key bytes`(database: Database) = withFixture(database) {
         val keys = repository<IndexedCryptoKeysRepository>()
 
         val index = saveKeys(name)

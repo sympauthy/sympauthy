@@ -67,7 +67,7 @@ class TokenManagerTest {
     lateinit var tokenManager: TokenManager
 
     @Test
-    fun `findById - Returns the token with the grant it was issued under`() = runTest {
+    fun `findById - Return the token with the grant it was issued under`() = runTest {
         val tokenId = UUID.randomUUID()
         val grantId = UUID.randomUUID()
         val entity = mockk<AuthenticationTokenEntity> { every { this@mockk.grantId } returns grantId }
@@ -81,7 +81,7 @@ class TokenManagerTest {
     }
 
     @Test
-    fun `findById - Returns null when the grant and the token were collected between the two reads`() = runTest {
+    fun `findById - Return null when the grant and the token were collected between the two reads`() = runTest {
         val tokenId = UUID.randomUUID()
         val grantId = UUID.randomUUID()
         val entity = mockk<AuthenticationTokenEntity> { every { this@mockk.grantId } returns grantId }
@@ -93,7 +93,7 @@ class TokenManagerTest {
     }
 
     @Test
-    fun `findById - Hands the mapper the missing grant of a token still there`() = runTest {
+    fun `findById - Hand the mapper the missing grant of a token still there`() = runTest {
         val tokenId = UUID.randomUUID()
         val grantId = UUID.randomUUID()
         val entity = mockk<AuthenticationTokenEntity> { every { this@mockk.grantId } returns grantId }
@@ -108,7 +108,7 @@ class TokenManagerTest {
     }
 
     @Test
-    fun `getAuthenticationToken - Throws if token id is not a valid UUID`() = runTest {
+    fun `getAuthenticationToken - Throw if token id is not a valid UUID`() = runTest {
         val decodedToken = DecodedJwt(id = "not-a-uuid", subject = null, keyId = null)
         val exception = assertThrows<OAuth2Exception> {
             tokenManager.getAuthenticationToken(decodedToken)
@@ -117,7 +117,7 @@ class TokenManagerTest {
     }
 
     @Test
-    fun `getAuthenticationToken - Throws if token is missing from database`() = runTest {
+    fun `getAuthenticationToken - Throw if token is missing from database`() = runTest {
         val tokenId = UUID.randomUUID()
         val decodedToken = DecodedJwt(id = tokenId.toString(), subject = null, keyId = null)
 
@@ -130,7 +130,7 @@ class TokenManagerTest {
     }
 
     @Test
-    fun `getAuthenticationToken - Throws if the grant of the token is revoked`() = runTest {
+    fun `getAuthenticationToken - Throw if the grant of the token is revoked`() = runTest {
         val tokenId = UUID.randomUUID()
         val userId = UUID.randomUUID()
         val decodedToken = DecodedJwt(id = tokenId.toString(), subject = userId.toString(), keyId = null)
@@ -150,7 +150,7 @@ class TokenManagerTest {
     }
 
     @Test
-    fun `getAuthenticationToken - Throws if token subject does not match the user of its grant`() = runTest {
+    fun `getAuthenticationToken - Throw if token subject does not match the user of its grant`() = runTest {
         val tokenId = UUID.randomUUID()
         val decodedToken = DecodedJwt(id = tokenId.toString(), subject = "not-the-same", keyId = null)
         val grant = mockk<Grant> {
@@ -167,7 +167,7 @@ class TokenManagerTest {
     }
 
     @Test
-    fun `getAuthenticationToken - Throws if the grant of the token is past its lifetime`() = runTest {
+    fun `getAuthenticationToken - Throw if the grant of the token is past its lifetime`() = runTest {
         val tokenId = UUID.randomUUID()
         val userId = UUID.randomUUID()
         val decodedToken = DecodedJwt(id = tokenId.toString(), subject = userId.toString(), keyId = null)
@@ -207,7 +207,7 @@ class TokenManagerTest {
     }
 
     @Test
-    fun `getAuthenticationToken - Takes the client as the subject of a grant naming no user`() = runTest {
+    fun `getAuthenticationToken - Take the client as the subject of a grant naming no user`() = runTest {
         val tokenId = UUID.randomUUID()
         val decodedToken = DecodedJwt(id = tokenId.toString(), subject = "client", keyId = null)
         val grant = mockk<Grant> {
@@ -225,7 +225,7 @@ class TokenManagerTest {
     }
 
     @Test
-    fun `getAuthenticationToken - Throws if the actor grant is no longer live`() = runTest {
+    fun `getAuthenticationToken - Throw if the actor grant is no longer live`() = runTest {
         val tokenId = UUID.randomUUID()
         val userId = UUID.randomUUID()
         val decodedToken = DecodedJwt(id = tokenId.toString(), subject = userId.toString(), keyId = null)
@@ -248,7 +248,7 @@ class TokenManagerTest {
     }
 
     @Test
-    fun `revokeTokenByEncodedToken - Does not throw when token cannot be decoded`() = runTest {
+    fun `revokeTokenByEncodedToken - Do not throw when token cannot be decoded`() = runTest {
         val client = mockk<Client>()
         every { jwtManager.getKeyIdOrNull("invalid") } returns null
 
@@ -258,7 +258,7 @@ class TokenManagerTest {
     }
 
     @Test
-    fun `revokeTokenByEncodedToken - Does not revoke when token belongs to another client`() = runTest {
+    fun `revokeTokenByEncodedToken - Do not revoke when token belongs to another client`() = runTest {
         val tokenId = UUID.randomUUID()
         val client = mockk<Client> { every { id } returns "client-a" }
         val decodedToken = DecodedJwt(id = tokenId.toString(), subject = null, keyId = null)
@@ -275,7 +275,7 @@ class TokenManagerTest {
     }
 
     @Test
-    fun `revokeTokenByEncodedToken - Revokes the grant of an access token`() = runTest {
+    fun `revokeTokenByEncodedToken - Revoke the grant of an access token`() = runTest {
         val tokenId = UUID.randomUUID()
         val client = mockk<Client> { every { id } returns "client-a" }
         val decodedToken = DecodedJwt(id = tokenId.toString(), subject = null, keyId = null)
@@ -293,7 +293,7 @@ class TokenManagerTest {
     }
 
     @Test
-    fun `revokeTokenByEncodedToken - Revokes the grant of a refresh token`() = runTest {
+    fun `revokeTokenByEncodedToken - Revoke the grant of a refresh token`() = runTest {
         val tokenId = UUID.randomUUID()
         val client = mockk<Client> { every { id } returns "client-a" }
         val decodedToken = DecodedJwt(id = tokenId.toString(), subject = null, keyId = null)
@@ -312,7 +312,7 @@ class TokenManagerTest {
     }
 
     @Test
-    fun `introspectToken - Returns token for active access token`() = runTest {
+    fun `introspectToken - Return token for active access token`() = runTest {
         val client = client("test-client")
         val decodedJwt = DecodedJwt(id = UUID.randomUUID().toString(), subject = null, keyId = null)
         val grant = grant("test-client", AUDIENCE)
@@ -328,7 +328,7 @@ class TokenManagerTest {
     }
 
     @Test
-    fun `introspectToken - Returns token for active refresh token`() = runTest {
+    fun `introspectToken - Return token for active refresh token`() = runTest {
         val client = client("test-client")
         val decodedJwt = DecodedJwt(id = UUID.randomUUID().toString(), subject = null, keyId = null)
         val grant = grant("test-client", AUDIENCE)
@@ -344,7 +344,7 @@ class TokenManagerTest {
     }
 
     @Test
-    fun `introspectToken - Returns null for a token of another type than the one asked for`() = runTest {
+    fun `introspectToken - Return null for a token of another type than the one asked for`() = runTest {
         val client = mockk<Client>()
         val decodedJwt = DecodedJwt(id = UUID.randomUUID().toString(), subject = null, keyId = null)
         val token = mockk<AuthenticationToken> { every { type } returns REFRESH }
@@ -359,7 +359,7 @@ class TokenManagerTest {
     }
 
     @Test
-    fun `introspectToken - Returns null for malformed token`() = runTest {
+    fun `introspectToken - Return null for malformed token`() = runTest {
         val client = mockk<Client>()
         every { jwtManager.getKeyIdOrNull("malformed") } returns null
 
@@ -369,7 +369,7 @@ class TokenManagerTest {
     }
 
     @Test
-    fun `introspectToken - Returns null for expired token`() = runTest {
+    fun `introspectToken - Return null for expired token`() = runTest {
         val client = mockk<Client>()
         every { jwtManager.getKeyIdOrNull("expired-token") } returns ACCESS_KEY
         coEvery { jwtManager.decodeAndVerifyOrNull(ACCESS_KEY, "expired-token") } returns null
@@ -380,7 +380,7 @@ class TokenManagerTest {
     }
 
     @Test
-    fun `introspectToken - Returns null for a token the server refuses`() = runTest {
+    fun `introspectToken - Return null for a token the server refuses`() = runTest {
         val client = mockk<Client>()
         val decodedJwt = DecodedJwt(id = UUID.randomUUID().toString(), subject = null, keyId = null)
 
@@ -396,7 +396,7 @@ class TokenManagerTest {
     }
 
     @Test
-    fun `introspectToken - Returns null when client does not match`() = runTest {
+    fun `introspectToken - Return null when client does not match`() = runTest {
         val client = client("other-client")
         val decodedJwt = DecodedJwt(id = UUID.randomUUID().toString(), subject = null, keyId = null)
         val grant = grant("test-client")
@@ -412,7 +412,7 @@ class TokenManagerTest {
     }
 
     @Test
-    fun `introspectToken - Returns null for a token of another audience than the client's`() = runTest {
+    fun `introspectToken - Return null for a token of another audience than the client's`() = runTest {
         val client = client("test-client")
         val decodedJwt = DecodedJwt(id = UUID.randomUUID().toString(), subject = null, keyId = null)
         val grant = grant("test-client", "another-audience")
@@ -428,7 +428,7 @@ class TokenManagerTest {
     }
 
     @Test
-    fun `decodeAndVerifyAccessOrRefreshTokenOrNull - Returns null for a token naming another key`() = runTest {
+    fun `decodeAndVerifyAccessOrRefreshTokenOrNull - Return null for a token naming another key`() = runTest {
         every { jwtManager.getKeyIdOrNull("id-token") } returns PUBLIC_KEY
 
         val result = tokenManager.decodeAndVerifyAccessOrRefreshTokenOrNull("id-token")

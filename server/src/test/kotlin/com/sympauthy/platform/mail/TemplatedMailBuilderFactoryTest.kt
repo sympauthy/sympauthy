@@ -25,7 +25,7 @@ class TemplatedMailBuilderFactoryTest {
     )
 
     @Test
-    fun `builder - Draws the mail in the brand at the time it is sent, over what it was queued with`() {
+    fun `builder - Draw the mail in the brand at the time it is sent, over what it was queued with`() {
         val model = factory.builder(
             template = "mails/validation_code",
             locale = Locale.US,
@@ -38,7 +38,7 @@ class TemplatedMailBuilderFactoryTest {
     }
 
     @Test
-    fun `builder - States the minutes left at the time the mail is sent, rounded up`() {
+    fun `builder - State the minutes left at the time the mail is sent, rounded up`() {
         val model = factory.builder(
             template = "mails/validation_code",
             locale = Locale.US,
@@ -50,7 +50,7 @@ class TemplatedMailBuilderFactoryTest {
     }
 
     @Test
-    fun `builder - States no minutes for a mail that does not expire`() {
+    fun `builder - State no minutes for a mail that does not expire`() {
         val model = factory.builder(template = "mails/validation_code", locale = Locale.US).model
 
         assertFalse("expiryMinutes" in model)

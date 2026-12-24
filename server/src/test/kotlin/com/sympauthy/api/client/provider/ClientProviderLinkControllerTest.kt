@@ -81,7 +81,7 @@ class ClientProviderLinkControllerTest {
         ClientAuthentication(mockk(), client, emptyList())
 
     @Test
-    fun `startLink - Validates token, provider and return URI, starts the session, returns state and redirect URL`() =
+    fun `startLink - Validate token, provider and return URI, start the session, return state and redirect URL`() =
         runTest {
             val userId = UUID.randomUUID()
             val user = mockk<User>()
@@ -133,7 +133,7 @@ class ClientProviderLinkControllerTest {
         }
 
     @Test
-    fun `startLink - Fails with invalid_access_token when the token is not bound to an end-user`() = runTest {
+    fun `startLink - Fail with invalid_access_token when the token is not bound to an end-user`() = runTest {
         val client = mockk<Client>()
         val authentication = clientAuthentication(client)
         val clientOnlyToken = mockk<AuthenticationToken> {
@@ -160,7 +160,7 @@ class ClientProviderLinkControllerTest {
     }
 
     @Test
-    fun `startLink - Fails with invalid_access_token when the account the token names is gone`() = runTest {
+    fun `startLink - Fail with invalid_access_token when the account the token names is gone`() = runTest {
         val userId = UUID.randomUUID()
         val client = mockk<Client>()
         val authentication = clientAuthentication(client)
@@ -189,7 +189,7 @@ class ClientProviderLinkControllerTest {
     }
 
     @Test
-    fun `startLink - Returns 404 and starts no session for an unknown provider`() = runTest {
+    fun `startLink - Return 404 and start no session for an unknown provider`() = runTest {
         val userId = UUID.randomUUID()
         val client = mockk<Client>()
         val authentication = clientAuthentication(client)

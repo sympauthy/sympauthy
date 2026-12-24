@@ -43,7 +43,7 @@ class AuthenticationTokenMapperTest {
     )
 
     @Test
-    fun `toToken - maps the decoded columns with the grant the token was issued under`() {
+    fun `toToken - map the decoded columns with the grant the token was issued under`() {
         val id = UUID.randomUUID()
         val grant = grant()
         val entity = entity(
@@ -64,7 +64,7 @@ class AuthenticationTokenMapperTest {
     }
 
     @Test
-    fun `toToken - maps the grant type a token exchange is published under`() {
+    fun `toToken - map the grant type a token exchange is published under`() {
         val token = mapper.toToken(
             entity(grantType = "urn:ietf:params:oauth:grant-type:token-exchange"),
             grant(grantType = GrantType.TOKEN_EXCHANGE)
@@ -74,7 +74,7 @@ class AuthenticationTokenMapperTest {
     }
 
     @Test
-    fun `toToken - throws when type is unknown`() {
+    fun `toToken - throw when type is unknown`() {
         val exception = assertThrows<BusinessException> {
             mapper.toToken(entity(type = "UNKNOWN"), grant())
         }
@@ -82,7 +82,7 @@ class AuthenticationTokenMapperTest {
     }
 
     @Test
-    fun `toToken - throws when grantType is unknown`() {
+    fun `toToken - throw when grantType is unknown`() {
         val exception = assertThrows<BusinessException> {
             mapper.toToken(entity(grantType = "UNKNOWN"), grant())
         }
@@ -90,7 +90,7 @@ class AuthenticationTokenMapperTest {
     }
 
     @Test
-    fun `toToken - throws when the grant the row names is gone`() {
+    fun `toToken - throw when the grant the row names is gone`() {
         val exception = assertThrows<BusinessException> {
             mapper.toToken(entity(), null)
         }
@@ -98,7 +98,7 @@ class AuthenticationTokenMapperTest {
     }
 
     @Test
-    fun `toToken - throws when handed another grant than the one the row names`() {
+    fun `toToken - throw when handed another grant than the one the row names`() {
         val exception = assertThrows<BusinessException> {
             mapper.toToken(entity(), grant(UUID.randomUUID()))
         }
@@ -106,7 +106,7 @@ class AuthenticationTokenMapperTest {
     }
 
     @Test
-    fun `toToken - throws for a token issued by another grant type than the one that opened its grant`() {
+    fun `toToken - throw for a token issued by another grant type than the one that opened its grant`() {
         val exception = assertThrows<BusinessException> {
             mapper.toToken(entity(grantType = "client_credentials"), grant())
         }
@@ -114,7 +114,7 @@ class AuthenticationTokenMapperTest {
     }
 
     @Test
-    fun `toToken - throws for a refresh of a grant no authorization opened`() {
+    fun `toToken - throw for a refresh of a grant no authorization opened`() {
         val exception = assertThrows<BusinessException> {
             mapper.toToken(entity(grantType = "refresh_token"), grant(grantType = GrantType.CLIENT_CREDENTIALS))
         }
@@ -122,7 +122,7 @@ class AuthenticationTokenMapperTest {
     }
 
     @Test
-    fun `toToken - throws for a refresh token under a grant only answered with an access token`() {
+    fun `toToken - throw for a refresh token under a grant only answered with an access token`() {
         val exception = assertThrows<BusinessException> {
             mapper.toToken(
                 entity(type = AuthenticationTokenType.REFRESH.name, grantType = "client_credentials"),

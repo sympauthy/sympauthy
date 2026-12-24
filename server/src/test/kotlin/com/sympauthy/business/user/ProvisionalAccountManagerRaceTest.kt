@@ -29,17 +29,17 @@ import java.util.*
  *
  * Both halves run against every dialect, for the reason `docs/design/provisional-user.md` gives.
  */
-class ProvisionalAccountPromotionRaceTest {
+class ProvisionalAccountManagerRaceTest {
 
     /** The address both accounts are signing up with, and the value the key over it folds. */
-    private val email = "race@example.com"
+    private val email = "provisional-account-manager-race@example.com"
 
-    private val providerId = "provider-promotion-race"
-    private val subject = "subject-promotion-race"
+    private val providerId = "provider-provisional-account-manager-race"
+    private val subject = "subject-provisional-account-manager-race"
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `promote - Waits for the promotion holding the identifier claim, then refuses`(database: Database) =
+    fun `promote - Wait for the promotion holding the identifier claim, then refuse`(database: Database) =
         withFixture(database) {
             val manager = database.bean<ProvisionalAccountManager>()
             val winnerSession = newSession().id!!
@@ -72,7 +72,7 @@ class ProvisionalAccountPromotionRaceTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `promote - Waits for the promotion holding the provider identity, then refuses`(database: Database) =
+    fun `promote - Wait for the promotion holding the provider identity, then refuse`(database: Database) =
         withFixture(database) {
             val manager = database.bean<ProvisionalAccountManager>()
             val winnerSession = newSession().id!!

@@ -155,7 +155,7 @@ class TokenExchangeManagerTest {
     }
 
     @Test
-    fun `subject_token that does not verify is rejected`() = runTest {
+    fun `exchangeForActAsToken - Refuse a subject_token that does not verify`() = runTest {
         coEvery { jwtManager.decodeAndVerify(ACCESS_KEY, SUBJECT_TOKEN) } throws InvalidJwtException("jwt.expired")
         val ex = assertFailsWith<OAuth2Exception> {
             manager().exchangeForActAsToken(actingClient, exchange(userId.toString()))
@@ -165,25 +165,26 @@ class TokenExchangeManagerTest {
     }
 
     @Test
-    fun `a signing key that will not load is not reported as a bad subject_token`() = runTest {
-        val keyFailure = BusinessException(
-            recoverable = false,
-            detailsId = "jwt.invalid_key",
-            values = mapOf("name" to ACCESS_KEY),
-            recommendedStatus = INTERNAL_SERVER_ERROR
-        )
-        coEvery { jwtManager.decodeAndVerify(ACCESS_KEY, SUBJECT_TOKEN) } throws keyFailure
+    fun `exchangeForActAsToken - Rethrow the failure of a signing key that will not load as itself`() =
+        runTest {
+            val keyFailure = BusinessException(
+                recoverable = false,
+                detailsId = "jwt.invalid_key",
+                values = mapOf("name" to ACCESS_KEY),
+                recommendedStatus = INTERNAL_SERVER_ERROR
+            )
+            coEvery { jwtManager.decodeAndVerify(ACCESS_KEY, SUBJECT_TOKEN) } throws keyFailure
 
-        val ex = assertFailsWith<BusinessException> {
-            manager().exchangeForActAsToken(actingClient, exchange(userId.toString()))
+            val ex = assertFailsWith<BusinessException> {
+                manager().exchangeForActAsToken(actingClient, exchange(userId.toString()))
+            }
+
+            assertSame(keyFailure, ex)
+            assertEquals(mapOf("name" to ACCESS_KEY), ex.values)
         }
 
-        assertSame(keyFailure, ex)
-        assertEquals(mapOf("name" to ACCESS_KEY), ex.values)
-    }
-
     @Test
-    fun `subject_token issued to another client is rejected`() = runTest {
+    fun `exchangeForActAsToken - Refuse a subject_token issued to another client`() = runTest {
         // The owner is checked first, so nothing else about the token is read.
         stubValidSubjectToken(mockSubjectToken(mockk { every { clientId } returns "another-client" }))
         val ex = assertFailsWith<OAuth2Exception> {
@@ -194,20 +195,21 @@ class TokenExchangeManagerTest {
     }
 
     @Test
-    fun `subject_token issued for another audience than the acting client belongs to now is rejected`() = runTest {
-        stubValidSubjectToken(mockSubjectToken(mockk {
-            every { clientId } returns CLIENT_ID
-            every { audienceId } returns backendAudience.id
-        }))
-        val ex = assertFailsWith<OAuth2Exception> {
-            manager().exchangeForActAsToken(actingClient, exchange(userId.toString()))
+    fun `exchangeForActAsToken - Refuse a subject_token of an audience the acting client has left`() =
+        runTest {
+            stubValidSubjectToken(mockSubjectToken(mockk {
+                every { clientId } returns CLIENT_ID
+                every { audienceId } returns backendAudience.id
+            }))
+            val ex = assertFailsWith<OAuth2Exception> {
+                manager().exchangeForActAsToken(actingClient, exchange(userId.toString()))
+            }
+            assertEquals(INVALID_GRANT, ex.errorCode)
+            assertEquals("grant.mismatching_audience", ex.detailsId)
         }
-        assertEquals(INVALID_GRANT, ex.errorCode)
-        assertEquals("grant.mismatching_audience", ex.detailsId)
-    }
 
     @Test
-    fun `subject_token bound to a user is rejected`() = runTest {
+    fun `exchangeForActAsToken - Refuse a subject_token bound to a user`() = runTest {
         stubValidSubjectToken(mockSubjectToken(mockk {
             every { clientId } returns CLIENT_ID
             every { audienceId } returns defaultAudience.id
@@ -221,7 +223,7 @@ class TokenExchangeManagerTest {
     }
 
     @Test
-    fun `subject_token that already has an actor is rejected as unsupported chaining`() = runTest {
+    fun `exchangeForActAsToken - Refuse a subject_token that already has an actor as unsupported chaining`() = runTest {
         // An act-as token carries an actor and a user; presenting it would chain act-as tokens, which is unsupported.
         stubValidSubjectToken(mockSubjectToken(mockk {
             every { clientId } returns CLIENT_ID
@@ -237,7 +239,7 @@ class TokenExchangeManagerTest {
     }
 
     @Test
-    fun `malformed requested_subject is rejected`() = runTest {
+    fun `exchangeForActAsToken - Refuse a malformed requested_subject`() = runTest {
         stubValidSubjectToken(mockActorToken())
         val ex = assertFailsWith<OAuth2Exception> {
             manager().exchangeForActAsToken(actingClient, exchange("not-a-uuid"))
@@ -246,7 +248,7 @@ class TokenExchangeManagerTest {
     }
 
     @Test
-    fun `unknown target user is rejected`() = runTest {
+    fun `exchangeForActAsToken - Refuse an unknown target user`() = runTest {
         stubValidSubjectToken(mockActorToken())
         coEvery { userManager.findByIdOrNull(userId) } returns null
         val ex = assertFailsWith<OAuth2Exception> {
@@ -256,7 +258,7 @@ class TokenExchangeManagerTest {
     }
 
     @Test
-    fun `denied by act-as rules is rejected`() = runTest {
+    fun `exchangeForActAsToken - Refuse an exchange the act-as rules deny`() = runTest {
         stubValidSubjectToken(mockActorToken())
         stubKnownUser()
         stubTargetAudienceClaims("default")
@@ -269,7 +271,7 @@ class TokenExchangeManagerTest {
     }
 
     @Test
-    fun `requested audience other than the acting client's is rejected`() = runTest {
+    fun `exchangeForActAsToken - Refuse a requested audience other than the acting client's`() = runTest {
         stubValidSubjectToken(mockActorToken())
         stubKnownUser()
         // The target user's claims are left unstubbed: reaching the assertion is proof the audience was refused
@@ -285,7 +287,7 @@ class TokenExchangeManagerTest {
     }
 
     @Test
-    fun `unknown requested audience is rejected`() = runTest {
+    fun `exchangeForActAsToken - Refuse an unknown requested audience`() = runTest {
         stubValidSubjectToken(mockActorToken())
         stubKnownUser()
         val ex = assertFailsWith<OAuth2Exception> {
@@ -297,7 +299,7 @@ class TokenExchangeManagerTest {
     }
 
     @Test
-    fun `success without requested audience issues for the acting client's audience`() = runTest {
+    fun `exchangeForActAsToken - Issue for the acting client's audience where no audience is requested`() = runTest {
         val actorToken = mockActorToken()
         stubTargetAudienceClaims(defaultAudience.id)
         stubValidSubjectToken(actorToken)
@@ -313,12 +315,12 @@ class TokenExchangeManagerTest {
     }
 
     @Test
-    fun `success with the acting client's audience by id`() = runTest {
+    fun `exchangeForActAsToken - Issue for the acting client's audience requested by its id`() = runTest {
         assertIssuedForClientAudience(requestedAudience = defaultAudience.id)
     }
 
     @Test
-    fun `success with the acting client's audience by token audience`() = runTest {
+    fun `exchangeForActAsToken - Issue for the acting client's audience requested by its token audience`() = runTest {
         assertIssuedForClientAudience(requestedAudience = defaultAudience.tokenAudience)
     }
 

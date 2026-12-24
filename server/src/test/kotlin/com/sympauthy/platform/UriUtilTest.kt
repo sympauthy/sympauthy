@@ -9,13 +9,13 @@ import java.net.URI
 class UriUtilTest {
 
     @Test
-    fun `toOrigin - Names the scheme and the host, and the port only where the URI names one`() {
+    fun `toOrigin - Name the scheme and the host, and the port only where the URI names one`() {
         assertEquals("https://flow.example.com", URI.create("https://flow.example.com/sign-in?x=1").toOrigin())
         assertEquals("http://localhost:5173", URI.create("http://localhost:5173/mfa/passkey").toOrigin())
     }
 
     @Test
-    fun `hasLocalHost - Is true for a name or an address reserved for a machine or a local network`() {
+    fun `hasLocalHost - Be true for a name or an address reserved for a machine or a local network`() {
         listOf(
             "http://localhost:8080",
             "http://LOCALHOST",
@@ -47,7 +47,7 @@ class UriUtilTest {
     }
 
     @Test
-    fun `hasLocalHost - Is false for a public name or address`() {
+    fun `hasLocalHost - Be false for a public name or address`() {
         listOf(
             "https://auth.example.com",
             "https://localhost.example.com",

@@ -28,7 +28,7 @@ class PromptCreateSignInFeatureIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "an end-user sent to sign up may follow its link and sign in instead on {0}")
     @EnumSource(Database::class)
-    fun signUpPageLeadsToSignIn(database: Database) {
+    fun endUserSentToSignUpMayFollowItsLinkAndSignInInstead(database: Database) {
         withContainer(database) { sympauthy, registry ->
             signUp(registry)
 

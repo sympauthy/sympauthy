@@ -40,7 +40,7 @@ class LockManagerTransactionTest {
     private val second = LockKey.IdentifierValue("$status-second")
 
     @Test
-    fun `withLock - Runs the block in a transaction, so a failure leaves nothing behind`() =
+    fun `withLock - Run the block in a transaction, so a failure leaves nothing behind`() =
         withFixture(Database.H2) {
             val manager = database.bean<LockManager>()
             val users = repository<UserRepository>()
@@ -58,7 +58,7 @@ class LockManagerTransactionTest {
         }
 
     @Test
-    fun `withLock - Refuses a second lock in the transaction still holding the first`() =
+    fun `withLock - Refuse a second lock in the transaction still holding the first`() =
         withFixture(Database.H2) {
             val thrown = assertThrows<PlatformException> {
                 database.bean<SequentialLocks>().inOneTransaction(first, second)
@@ -68,7 +68,7 @@ class LockManagerTransactionTest {
         }
 
     @Test
-    fun `withLock - Takes a lock in each of two transactions of its own`() =
+    fun `withLock - Take a lock in each of two transactions of its own`() =
         withFixture(Database.H2) {
             val held = database.bean<SequentialLocks>().inATransactionEach(first, second)
 
@@ -76,7 +76,7 @@ class LockManagerTransactionTest {
         }
 
     @Test
-    fun `withLock - Takes nothing again for a second lock the transaction already covers`() =
+    fun `withLock - Take nothing again for a second lock the transaction already covers`() =
         withFixture(Database.H2) {
             val held = database.bean<SequentialLocks>().aSetThenASubsetOfIt(first, second)
 
@@ -84,7 +84,7 @@ class LockManagerTransactionTest {
         }
 
     @Test
-    fun `withLock - Takes a lock after one that named no key at all`() =
+    fun `withLock - Take a lock after one that named no key at all`() =
         withFixture(Database.H2) {
             val held = database.bean<SequentialLocks>().nothingThenASet(first)
 

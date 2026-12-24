@@ -59,7 +59,7 @@ class SecurityEventManagerTest {
     }
 
     @Test
-    fun `queueSessionRevoked - Draws the event from the grant's Logoff, for as long as its session says`() = runTest {
+    fun `queueSessionRevoked - Draw the event from the grant's Logoff, for as long as its session says`() = runTest {
         coEvery { queueManager.enqueueAll(capture(queued)) } returns Unit
         val logoff = recordedEventOf(AuditActivity.LOGOFF, userId, administratorActor(), sessionId = grantId)
         val session = ToldSession(clientOf(receivers = listOf(streamReceiverOf())), Duration.ofDays(30))
@@ -80,7 +80,7 @@ class SecurityEventManagerTest {
     }
 
     @Test
-    fun `queueSessionRevoked - Queues nothing where the stream does not list it, or the session is not told`() =
+    fun `queueSessionRevoked - Queue nothing where the stream does not list it, or the session is not told`() =
         runTest {
             coEvery { queueManager.enqueueAll(emptyList()) } returns Unit
             val logoff = recordedEventOf(AuditActivity.LOGOFF, userId, sessionId = grantId)
@@ -95,7 +95,7 @@ class SecurityEventManagerTest {
         }
 
     @Test
-    fun `queueCredentialChange - Goes to the stream of every client whose audience the person consented to`() =
+    fun `queueCredentialChange - Go to the stream of every client whose audience the person consented to`() =
         runTest {
             coEvery { queueManager.enqueueAll(capture(queued)) } returns Unit
             coEvery { clientManager.listClients() } returns listOf(
@@ -121,7 +121,7 @@ class SecurityEventManagerTest {
         }
 
     @Test
-    fun `withCredentialChangesHeld - Counts the consents the block wrote after the change`() = runTest {
+    fun `withCredentialChangesHeld - Count the consents the block wrote after the change`() = runTest {
         coEvery { queueManager.enqueueAll(capture(queued)) } returns Unit
         coEvery { clientManager.listClients() } returns listOf(clientOf(receivers = listOf(streamReceiverOf())))
         var consents = consentTo()
@@ -141,7 +141,7 @@ class SecurityEventManagerTest {
     }
 
     @Test
-    fun `queueVerification - Queues the state the client sent, worth delivering for ten minutes`() = runTest {
+    fun `queueVerification - Queue the state the client sent, worth delivering for ten minutes`() = runTest {
         val payload = slot<String>()
         coEvery {
             queueManager.enqueue("receiver:risk", "verification", capture(payload), Duration.ofMinutes(10))

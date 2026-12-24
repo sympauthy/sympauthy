@@ -60,7 +60,7 @@ class ClaimTemplatesConfigFactoryTest {
     }
 
     @Test
-    fun `provideClaimTemplates - Returns enabled config with valid templates`() {
+    fun `provideClaimTemplates - Return enabled config with valid templates`() {
         setUp()
         val templates = listOf(
             templateProperties(id = "personal", enabled = "false"),
@@ -83,7 +83,7 @@ class ClaimTemplatesConfigFactoryTest {
     }
 
     @Test
-    fun `provideClaimTemplates - Returns enabled config when no templates defined`() {
+    fun `provideClaimTemplates - Return enabled config when no templates defined`() {
         setUp()
 
         val result = factory.provideClaimTemplates(emptyList())
@@ -110,7 +110,7 @@ class ClaimTemplatesConfigFactoryTest {
     }
 
     @Test
-    fun `provideClaimTemplates - Parses the places it offers as a default`() {
+    fun `provideClaimTemplates - Parse the places it offers as a default`() {
         setUp()
         val templates = listOf(templateProperties(id = "token_only", publishedIn = listOf("id-token")))
 
@@ -122,7 +122,7 @@ class ClaimTemplatesConfigFactoryTest {
     }
 
     @Test
-    fun `provideClaimTemplates - Returns disabled config for an entry naming no place`() {
+    fun `provideClaimTemplates - Return disabled config for an entry naming no place`() {
         setUp()
         val templates = listOf(templateProperties(id = "bad", publishedIn = listOf("nowhere")))
 
@@ -135,7 +135,7 @@ class ClaimTemplatesConfigFactoryTest {
     }
 
     @Test
-    fun `provideClaimTemplates - Parses the channels it opens to a request as a default`() {
+    fun `provideClaimTemplates - Parse the channels it opens to a request as a default`() {
         setUp()
         val templates = listOf(
             templateProperties(id = "askable", publishedInWhenRequested = listOf("id-token"))
@@ -148,7 +148,7 @@ class ClaimTemplatesConfigFactoryTest {
     }
 
     @Test
-    fun `provideClaimTemplates - Returns disabled config for a place no request can name`() {
+    fun `provideClaimTemplates - Return disabled config for a place no request can name`() {
         setUp()
         val templates = listOf(
             templateProperties(id = "bad", publishedInWhenRequested = listOf("access-token"))
@@ -168,7 +168,7 @@ class ClaimTemplatesConfigFactoryTest {
     }
 
     @Test
-    fun `provideClaimTemplates - Accepts a channel it names in both of its own lists`() {
+    fun `provideClaimTemplates - Accept a channel it names in both of its own lists`() {
         setUp()
         val templates = listOf(
             templateProperties(
@@ -184,7 +184,7 @@ class ClaimTemplatesConfigFactoryTest {
     }
 
     @Test
-    fun `provideClaimTemplates - Parses a standard group`() {
+    fun `provideClaimTemplates - Parse a standard group`() {
         setUp()
         val templates = listOf(templateProperties(id = "with_group", group = "identity"))
 
@@ -196,7 +196,7 @@ class ClaimTemplatesConfigFactoryTest {
     }
 
     @Test
-    fun `provideClaimTemplates - Returns disabled config for a blank group`() {
+    fun `provideClaimTemplates - Return disabled config for a blank group`() {
         setUp()
         val templates = listOf(templateProperties(id = "bad", group = ""))
 
@@ -210,7 +210,7 @@ class ClaimTemplatesConfigFactoryTest {
     }
 
     @Test
-    fun `provideClaimTemplates - Returns disabled config for a group not spelled as one`() {
+    fun `provideClaimTemplates - Return disabled config for a group not spelled as one`() {
         setUp()
         val templates = listOf(templateProperties(id = "bad", group = "employment,details"))
 
@@ -224,7 +224,7 @@ class ClaimTemplatesConfigFactoryTest {
     }
 
     @Test
-    fun `provideClaimTemplates - Parses the kind it offers as a default`() {
+    fun `provideClaimTemplates - Parse the kind it offers as a default`() {
         setUp()
         val templates = listOf(templateProperties(id = "crm", kind = "application"))
 
@@ -236,7 +236,7 @@ class ClaimTemplatesConfigFactoryTest {
     }
 
     @Test
-    fun `provideClaimTemplates - Returns disabled config for a kind naming neither of the two`() {
+    fun `provideClaimTemplates - Return disabled config for a kind naming neither of the two`() {
         setUp()
         val templates = listOf(templateProperties(id = "bad", kind = "profile"))
 
@@ -249,7 +249,7 @@ class ClaimTemplatesConfigFactoryTest {
     }
 
     @Test
-    fun `provideClaimTemplates - Returns disabled config for invalid boolean`() {
+    fun `provideClaimTemplates - Return disabled config for invalid boolean`() {
         setUp()
         val templates = listOf(templateProperties(id = "bad", enabled = "not_a_boolean"))
 
@@ -259,7 +259,7 @@ class ClaimTemplatesConfigFactoryTest {
     }
 
     @Test
-    fun `provideClaimTemplates - Parses any other group as one the configuration declares`() {
+    fun `provideClaimTemplates - Parse any other group as one the configuration declares`() {
         setUp()
         val templates = listOf(templateProperties(id = "employee", group = "employment"))
 
@@ -271,7 +271,7 @@ class ClaimTemplatesConfigFactoryTest {
     }
 
     @Test
-    fun `provideClaimTemplates - Accumulates errors from multiple templates`() {
+    fun `provideClaimTemplates - Accumulate errors from multiple templates`() {
         setUp()
         val templates = listOf(
             templateProperties(id = "bad1", enabled = "invalid"),

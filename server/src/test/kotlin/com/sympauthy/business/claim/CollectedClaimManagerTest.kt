@@ -281,7 +281,7 @@ class CollectedClaimManagerTest {
     }
 
     @Test
-    fun `deleteExistingClaimUpdatedToNull - Delete existing claim`() = runTest {
+    fun `deleteExistingClaimsUpdatedToNull - Delete existing claim`() = runTest {
         val deletedClaim = "delete"
         val toDeleteClaimEntity = mockk<CollectedClaimEntity>()
         val update = mockUpdate(deletedClaim, null)
@@ -300,7 +300,7 @@ class CollectedClaimManagerTest {
     }
 
     @Test
-    fun `deleteExistingClaimUpdatedToNull - Do not delete if value for update is not null`() = runTest {
+    fun `deleteExistingClaimsUpdatedToNull - Do not delete if value for update is not null`() = runTest {
         val updatedClaim = "udpated"
         val updatedEntity = mockk<CollectedClaimEntity>()
         val update = mockUpdateOfValue(mockk())
@@ -318,7 +318,7 @@ class CollectedClaimManagerTest {
     }
 
     @Test
-    fun `deleteExistingClaimUpdatedToNull - Do not delete if no update for claim`() = runTest {
+    fun `deleteExistingClaimsUpdatedToNull - Do not delete if no update for claim`() = runTest {
         val keptClaim = "kept"
         val keptEntity = mockk<CollectedClaimEntity>()
         val update = mockUpdate("deleted", null)
@@ -700,7 +700,7 @@ class CollectedClaimManagerTest {
     }
 
     @Test
-    fun `getFoldedValueOf - Cleans the value under the claim, then folds it to plain text`() {
+    fun `getFoldedValueOf - Clean the value under the claim, then fold it to plain text`() {
         // The claim is never named here: spelling a value is a question about the value, not about which
         // claim is asking. The quoting `value` carries is not part of it either.
         val emailClaim = mockk<EnabledClaim>()
@@ -713,7 +713,7 @@ class CollectedClaimManagerTest {
     }
 
     @Test
-    fun `getFoldedValueOf - Answers none where the claim could hold no such value`() {
+    fun `getFoldedValueOf - Answer none where the claim could hold no such value`() {
         val emailClaim = mockk<EnabledClaim>()
         every { claimValueValidator.cleanValueForClaimOrNull(emailClaim, "not-an-address") } returns null
 
@@ -722,7 +722,7 @@ class CollectedClaimManagerTest {
     }
 
     @Test
-    fun `getIdentifierFoldedValuesOf - Spells one value under every identifier claim, by the claim holding it`() {
+    fun `getIdentifierFoldedValuesOf - Spell one value under every identifier claim, by the claim holding it`() {
         val emailClaim = mockEmailClaim()
         val usernameClaim = mockk<EnabledClaim> { every { id } returns "preferred_username" }
         every { claimManager.listIdentifierClaims() } returns listOf(emailClaim, usernameClaim)
@@ -737,7 +737,7 @@ class CollectedClaimManagerTest {
     }
 
     @Test
-    fun `getIdentifierFoldedValuesOf - Drops a claim that could hold no such value`() {
+    fun `getIdentifierFoldedValuesOf - Drop a claim that could hold no such value`() {
         val emailClaim = mockEmailClaim()
         val numberClaim = mockk<EnabledClaim>()
         every { claimManager.listIdentifierClaims() } returns listOf(emailClaim, numberClaim)
@@ -750,7 +750,7 @@ class CollectedClaimManagerTest {
     }
 
     @Test
-    fun `getIdentifierFoldedValuesIn - Keeps an identifier claim's value, as the rows compare on it`() {
+    fun `getIdentifierFoldedValuesIn - Keep an identifier claim's value, as the rows compare on it`() {
         val emailClaim = mockEmailClaim()
         val update = mockUpdateOfClaim(emailClaim, Optional.of(EMAIL))
         every { claimManager.listIdentifierClaims() } returns listOf(emailClaim)
@@ -760,7 +760,7 @@ class CollectedClaimManagerTest {
     }
 
     @Test
-    fun `getIdentifierFoldedValuesIn - Drops a claim that is not an identifier one`() {
+    fun `getIdentifierFoldedValuesIn - Drop a claim that is not an identifier one`() {
         every { claimManager.listIdentifierClaims() } returns listOf(mockk())
 
         // Nothing about the update is stubbed: one whose claim is not in the set is dropped before either
@@ -769,7 +769,7 @@ class CollectedClaimManagerTest {
     }
 
     @Test
-    fun `getIdentifierFoldedValuesIn - Drops an update clearing a claim, which takes no value from anybody`() {
+    fun `getIdentifierFoldedValuesIn - Drop an update clearing a claim, which takes no value from anybody`() {
         val emailClaim = mockk<EnabledClaim>()
         every { claimManager.listIdentifierClaims() } returns listOf(emailClaim)
         every { collectedClaimUpdateMapper.toFoldedValue(null) } returns null
@@ -778,7 +778,7 @@ class CollectedClaimManagerTest {
     }
 
     @Test
-    fun `getIdentifierFoldedValuesIn - Answers nothing when the deployment names no identifier claim`() {
+    fun `getIdentifierFoldedValuesIn - Answer nothing when the deployment names no identifier claim`() {
         every { claimManager.listIdentifierClaims() } returns emptyList()
 
         // The updates are never looked at: with no identifier claim configured there is nothing to match

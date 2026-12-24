@@ -57,7 +57,7 @@ class AccountEstablishingStepUndoerTest {
     }
 
     @Test
-    fun `prepareUndo - Unsets the account signed in to after the second factor that followed it`() = runTest {
+    fun `prepareUndo - Unset the account signed in to after the second factor that followed it`() = runTest {
         val session = session()
         val unset = mockk<OnGoingInteractiveFlowSession>()
         val signedOut = mockk<OnGoingInteractiveFlowSession>()
@@ -71,7 +71,7 @@ class AccountEstablishingStepUndoerTest {
     }
 
     @Test
-    fun `prepareUndo - Discards the account signed up once the session no longer names it`() = runTest {
+    fun `prepareUndo - Discard the account signed up once the session no longer names it`() = runTest {
         val session = session(signedUp = true)
         val unset = mockk<OnGoingInteractiveFlowSession>()
         val signedOut = mockk<OnGoingInteractiveFlowSession>()
@@ -89,14 +89,14 @@ class AccountEstablishingStepUndoerTest {
     }
 
     @Test
-    fun `prepareUndo - Passes where the session holds no account`() = runTest {
+    fun `prepareUndo - Pass where the session holds no account`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> { every { userId } returns null }
 
         assertEquals(PreparedUndo.Pass, undoer.prepareUndo(session))
     }
 
     @Test
-    fun `prepareUndo - Passes where a password reset's code gave the session its account`() = runTest {
+    fun `prepareUndo - Pass where a password reset's code gave the session its account`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { userId } returns this@AccountEstablishingStepUndoerTest.userId
             every { steps } returns listOf(
@@ -112,7 +112,7 @@ class AccountEstablishingStepUndoerTest {
     }
 
     @Test
-    fun `prepareUndo - Passes where a re-authentication's proof gave the session its account`() = runTest {
+    fun `prepareUndo - Pass where a re-authentication's proof gave the session its account`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { userId } returns this@AccountEstablishingStepUndoerTest.userId
             every { steps } returns listOf(

@@ -47,7 +47,7 @@ class InteractiveFlowRouteTest {
     )
 
     @Test
-    fun `servedOn - Serves the sign-up, the reset and the providers beside a sign-in allowing them`() {
+    fun `servedOn - Serve the sign-up, the reset and the providers beside a sign-in allowing them`() {
         val served = served(
             InteractiveFlowCurrentStep(InteractiveFlowStep.SIGN_IN, SIGN_IN_ANY_ACCOUNT, mockk()),
             mockk(),
@@ -66,7 +66,7 @@ class InteractiveFlowRouteTest {
     }
 
     @Test
-    fun `servedOn - Serves neither the sign-up nor the reset beside a re-authentication`() {
+    fun `servedOn - Serve neither the sign-up nor the reset beside a re-authentication`() {
         val served = served(
             InteractiveFlowCurrentStep(
                 InteractiveFlowStep.REAUTHENTICATION,
@@ -81,7 +81,7 @@ class InteractiveFlowRouteTest {
     }
 
     @Test
-    fun `servedOn - Serves the sign-up on the sign-in route only where the flow declares no sign-up page`() {
+    fun `servedOn - Serve the sign-up on the sign-in route only where the flow declares no sign-up page`() {
         val session = mockk<OnGoingInteractiveFlowSession>()
         val signUp = InteractiveFlowCurrentStep(InteractiveFlowStep.SIGN_UP, InteractiveFlowStepPage.SignUp, session)
 
@@ -105,7 +105,7 @@ class InteractiveFlowRouteTest {
     }
 
     @Test
-    fun `servedOn - Serves the sign-in beside the reset code of a session signing in`() {
+    fun `servedOn - Serve the sign-in beside the reset code of a session signing in`() {
         val served = served(
             resetCodeStep,
             session(
@@ -130,7 +130,7 @@ class InteractiveFlowRouteTest {
     }
 
     @Test
-    fun `servedOn - Serves no sign-in beside the reset code of an invitation the sign-up page serves`() {
+    fun `servedOn - Serve no sign-in beside the reset code of an invitation the sign-up page serves`() {
         val served = served(
             resetCodeStep,
             session(
@@ -154,7 +154,7 @@ class InteractiveFlowRouteTest {
     }
 
     @Test
-    fun `servedOn - Serves a method beside its choice, and nothing beside the method`() {
+    fun `servedOn - Serve a method beside its choice, and nothing beside the method`() {
         val session = mockk<OnGoingInteractiveFlowSession>()
         val flow = mockk<InteractiveFlow>()
 
@@ -189,7 +189,7 @@ class InteractiveFlowRouteTest {
     }
 
     @Test
-    fun `servedOn - Serves the claims beside their validation, and nothing beside the claims`() {
+    fun `servedOn - Serve the claims beside their validation, and nothing beside the claims`() {
         val session = mockk<OnGoingInteractiveFlowSession>()
         val flow = mockk<InteractiveFlow>()
 
@@ -216,7 +216,7 @@ class InteractiveFlowRouteTest {
     }
 
     @Test
-    fun `servedOn - Serves beside the choice of a method to enroll each method the session has not enrolled`() {
+    fun `servedOn - Serve beside the choice of a method to enroll each method the session has not enrolled`() {
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { steps } returns listOf(
                 InteractiveFlowStep.SIGN_UP,
@@ -241,7 +241,7 @@ class InteractiveFlowRouteTest {
     }
 
     @Test
-    fun `servedOn - Serves no passkey enrollment beside an enrollment a client or an administrator started`() {
+    fun `servedOn - Serve no passkey enrollment beside an enrollment a client or an administrator started`() {
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { steps } returns listOf(InteractiveFlowStep.CONFIRM, InteractiveFlowStep.MFA_ENROLLMENT)
             every { flowType } returns InteractiveFlowType.MFA_ENROLLMENT
@@ -262,7 +262,7 @@ class InteractiveFlowRouteTest {
     }
 
     @Test
-    fun `servedOn - Serves no method turned off beside either choice`() {
+    fun `servedOn - Serve no method turned off beside either choice`() {
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { steps } returns listOf(InteractiveFlowStep.SIGN_UP, InteractiveFlowStep.MFA_ENROLLMENT)
             every { flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE

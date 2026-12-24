@@ -72,12 +72,12 @@ class AccountEstablishingCredentialApplierTest {
     private fun signedInSession() = mockk<OnGoingInteractiveFlowSession> { every { id } returns sessionId }
 
     @Test
-    fun `checkProviderMayAuthorize - Lets any provider establish an account`() = runTest {
+    fun `checkProviderMayAuthorize - Let any provider establish an account`() = runTest {
         assertDoesNotThrow { applier.checkProviderMayAuthorize(session, "provider") }
     }
 
     @Test
-    fun `apply - Signs the account a password matched in, stamping the place before the authentication date`() =
+    fun `apply - Sign the account a password matched in, stamping the place before the authentication date`() =
         runTest {
             val userId = UUID.randomUUID()
             val password = VerifiedCredential.Password(
@@ -101,7 +101,7 @@ class AccountEstablishingCredentialApplierTest {
         }
 
     @Test
-    fun `apply - Signs in the account a provider identity is linked to, refreshing its claims`() = runTest {
+    fun `apply - Sign in the account a provider identity is linked to, refreshing its claims`() = runTest {
         val userId = UUID.randomUUID()
         val linkedUserInfo = mockk<ProviderUserInfo> { every { this@mockk.userId } returns userId }
         val identity = VerifiedCredential.ProviderIdentity(provider, claims, linkedUserInfo)
@@ -122,7 +122,7 @@ class AccountEstablishingCredentialApplierTest {
     }
 
     @Test
-    fun `apply - Signs up an account for a provider identity linked to none, declaring a sign-up`() = runTest {
+    fun `apply - Sign up an account for a provider identity linked to none, declaring a sign-up`() = runTest {
         val createdId = UUID.randomUUID()
         val identity = VerifiedCredential.ProviderIdentity(provider, claims, linkedUserInfo = null)
         val signedIn = signedInSession()
@@ -141,7 +141,7 @@ class AccountEstablishingCredentialApplierTest {
     }
 
     @Test
-    fun `apply - Signs nobody in where a provider identity collides with an existing account, declaring a sign-in`() =
+    fun `apply - Sign nobody in where a provider identity collides with an existing account, declaring a sign-in`() =
         runTest {
             val identity = VerifiedCredential.ProviderIdentity(provider, claims, linkedUserInfo = null)
             val gated = mockk<OnGoingInteractiveFlowSession>()

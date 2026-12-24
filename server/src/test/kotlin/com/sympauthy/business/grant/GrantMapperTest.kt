@@ -18,7 +18,7 @@ class GrantMapperTest {
     private val mapper = GrantMapper()
 
     @Test
-    fun `toGrant - maps the decoded columns`() {
+    fun `toGrant - map the decoded columns`() {
         val id = UUID.randomUUID()
         val grant = mapper.toGrant(
             entity(
@@ -37,7 +37,7 @@ class GrantMapperTest {
     }
 
     @Test
-    fun `toGrant - maps a grant that was never consented, granted or revoked`() {
+    fun `toGrant - map a grant that was never consented, granted or revoked`() {
         val grant = mapper.toGrant(entity())
 
         assertNull(grant.consentedBy)
@@ -47,7 +47,7 @@ class GrantMapperTest {
     }
 
     @Test
-    fun `toGrant - maps the claims the request asked for, per channel`() {
+    fun `toGrant - map the claims the request asked for, per channel`() {
         val grant = mapper.toGrant(
             entity(
                 requestedIdTokenClaims = arrayOf("loyalty_tier"),
@@ -60,12 +60,12 @@ class GrantMapperTest {
     }
 
     @Test
-    fun `toGrant - maps a grant whose request asked for nothing`() {
+    fun `toGrant - map a grant whose request asked for nothing`() {
         assertEquals(RequestedClaims.NONE, mapper.toGrant(entity()).requestedClaims)
     }
 
     @Test
-    fun `toGrant - maps an act-as grant opened by a token exchange`() {
+    fun `toGrant - map an act-as grant opened by a token exchange`() {
         val actorGrantId = UUID.randomUUID()
         val grant = mapper.toGrant(
             entity(
@@ -81,7 +81,7 @@ class GrantMapperTest {
     }
 
     @Test
-    fun `toGrant - throws when grantType names no grant type`() {
+    fun `toGrant - throw when grantType names no grant type`() {
         val exception = assertThrows<BusinessException> {
             mapper.toGrant(entity(grantType = "UNKNOWN"))
         }
@@ -89,7 +89,7 @@ class GrantMapperTest {
     }
 
     @Test
-    fun `toGrant - throws when grantType names the refresh, which opens no grant`() {
+    fun `toGrant - throw when grantType names the refresh, which opens no grant`() {
         val exception = assertThrows<BusinessException> {
             mapper.toGrant(entity(grantType = "refresh_token"))
         }
@@ -97,7 +97,7 @@ class GrantMapperTest {
     }
 
     @Test
-    fun `toGrant - throws when revokedBy is unknown`() {
+    fun `toGrant - throw when revokedBy is unknown`() {
         val exception = assertThrows<BusinessException> {
             mapper.toGrant(entity(revokedBy = "UNKNOWN"))
         }
@@ -105,7 +105,7 @@ class GrantMapperTest {
     }
 
     @Test
-    fun `toGrant - throws when consentedBy is unknown`() {
+    fun `toGrant - throw when consentedBy is unknown`() {
         val exception = assertThrows<BusinessException> {
             mapper.toGrant(entity(consentedBy = "UNKNOWN"))
         }
@@ -113,7 +113,7 @@ class GrantMapperTest {
     }
 
     @Test
-    fun `toGrant - throws when grantedBy is unknown`() {
+    fun `toGrant - throw when grantedBy is unknown`() {
         val exception = assertThrows<BusinessException> {
             mapper.toGrant(entity(grantedBy = "UNKNOWN"))
         }
@@ -121,7 +121,7 @@ class GrantMapperTest {
     }
 
     @Test
-    fun `toGrant - throws for an authorization code grant naming no session`() {
+    fun `toGrant - throw for an authorization code grant naming no session`() {
         val exception = assertThrows<BusinessException> {
             mapper.toGrant(entity(sessionId = null))
         }
@@ -130,7 +130,7 @@ class GrantMapperTest {
     }
 
     @Test
-    fun `toGrant - throws for a client credentials grant naming a person`() {
+    fun `toGrant - throw for a client credentials grant naming a person`() {
         val exception = assertThrows<BusinessException> {
             mapper.toGrant(entity(grantType = "client_credentials", sessionId = null, authenticationDate = null))
         }
@@ -138,7 +138,7 @@ class GrantMapperTest {
     }
 
     @Test
-    fun `toGrant - throws for a client credentials grant stating when somebody authenticated`() {
+    fun `toGrant - throw for a client credentials grant stating when somebody authenticated`() {
         val exception = assertThrows<BusinessException> {
             mapper.toGrant(entity(grantType = "client_credentials", userId = null, sessionId = null))
         }
@@ -147,7 +147,7 @@ class GrantMapperTest {
     }
 
     @Test
-    fun `toGrant - throws for a token exchange grant naming no actor grant`() {
+    fun `toGrant - throw for a token exchange grant naming no actor grant`() {
         val exception = assertThrows<BusinessException> {
             mapper.toGrant(
                 entity(
@@ -161,7 +161,7 @@ class GrantMapperTest {
     }
 
     @Test
-    fun `toGrant - throws for an authorization code grant naming an actor grant`() {
+    fun `toGrant - throw for an authorization code grant naming an actor grant`() {
         val exception = assertThrows<BusinessException> {
             mapper.toGrant(entity(actorGrantId = UUID.randomUUID()))
         }

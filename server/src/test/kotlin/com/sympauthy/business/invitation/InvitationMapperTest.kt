@@ -14,7 +14,7 @@ class InvitationMapperTest {
     private val mapper = InvitationMapper()
 
     @Test
-    fun `toInvitation - maps all fields`() {
+    fun `toInvitation - map all fields`() {
         val id = UUID.randomUUID()
         val createdByUserId = UUID.randomUUID()
         val consumedByUserId = UUID.randomUUID()
@@ -50,7 +50,7 @@ class InvitationMapperTest {
     }
 
     @Test
-    fun `toInvitation - maps a client and a bootstrap invitation as what created and revoked it`() {
+    fun `toInvitation - map a client and a bootstrap invitation as what created and revoked it`() {
         val entity = entity(
             status = InvitationStatus.REVOKED,
             rawCreatedBy = InvitationActorKind.CLIENT.name,
@@ -67,7 +67,7 @@ class InvitationMapperTest {
     }
 
     @Test
-    fun `toInvitation - maps a pending invitation past its expiry as expired`() {
+    fun `toInvitation - map a pending invitation past its expiry as expired`() {
         val entity = entity(
             status = InvitationStatus.PENDING,
             expiresAt = LocalDateTime.now().minusMinutes(1),
@@ -79,7 +79,7 @@ class InvitationMapperTest {
     }
 
     @Test
-    fun `toInvitation - leaves a revoked invitation past its expiry revoked`() {
+    fun `toInvitation - leave a revoked invitation past its expiry revoked`() {
         val entity = entity(
             status = InvitationStatus.REVOKED,
             expiresAt = LocalDateTime.now().minusMinutes(1),
@@ -94,47 +94,47 @@ class InvitationMapperTest {
     }
 
     @Test
-    fun `toInvitation - throws when entity has no id`() {
+    fun `toInvitation - throw when entity has no id`() {
         assertRefused(entity(id = null), "id")
     }
 
     @Test
-    fun `toInvitation - throws when status is unknown`() {
+    fun `toInvitation - throw when status is unknown`() {
         assertRefused(entity(rawStatus = "UNKNOWN"), "status")
     }
 
     @Test
-    fun `toInvitation - throws when createdBy is unknown`() {
+    fun `toInvitation - throw when createdBy is unknown`() {
         assertRefused(entity(rawCreatedBy = "UNKNOWN"), "createdBy")
     }
 
     @Test
-    fun `toInvitation - throws when an administrator created it under an identifier that is no user's`() {
+    fun `toInvitation - throw when an administrator created it under an identifier that is no user's`() {
         assertRefused(entity(rawCreatedBy = InvitationActorKind.ADMIN.name, createdById = "admin"), "createdById")
     }
 
     @Test
-    fun `toInvitation - throws when revokedBy is unknown`() {
+    fun `toInvitation - throw when revokedBy is unknown`() {
         assertRefused(entity(rawRevokedBy = "UNKNOWN", revokedById = "client"), "revokedBy")
     }
 
     @Test
-    fun `toInvitation - throws when a revoker has no identifier`() {
+    fun `toInvitation - throw when a revoker has no identifier`() {
         assertRefused(entity(rawRevokedBy = InvitationActorKind.CLIENT.name, revokedById = null), "revokedById")
     }
 
     @Test
-    fun `toInvitation - throws when an administrator revoked it under an identifier that is no user's`() {
+    fun `toInvitation - throw when an administrator revoked it under an identifier that is no user's`() {
         assertRefused(entity(rawRevokedBy = InvitationActorKind.ADMIN.name, revokedById = "admin"), "revokedById")
     }
 
     @Test
-    fun `toInvitation - throws when a revoker's identifier comes without the revoker`() {
+    fun `toInvitation - throw when a revoker's identifier comes without the revoker`() {
         assertRefused(entity(rawRevokedBy = null, revokedById = "client"), "revokedById")
     }
 
     @Test
-    fun `toInvitation - throws when a revoked invitation names no revoker`() {
+    fun `toInvitation - throw when a revoked invitation names no revoker`() {
         val entity = entity(status = InvitationStatus.REVOKED, revokedAt = LocalDateTime.now().minusMinutes(2))
 
         assertRefused(entity, "revokedBy")

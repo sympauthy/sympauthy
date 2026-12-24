@@ -56,7 +56,7 @@ class LinkProviderCredentialApplierTest {
     lateinit var applier: LinkProviderCredentialApplier
 
     @Test
-    fun `apply - Applies no password, declaring nothing and touching nothing`() = runTest {
+    fun `apply - Apply no password, declaring nothing and touching nothing`() = runTest {
         // The session is left unable to answer for anything on purpose: a password reaching the link would read
         // the session's account before anything else.
         val session = mockk<OnGoingInteractiveFlowSession>()

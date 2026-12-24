@@ -21,7 +21,7 @@ class UserRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `advanceLastAuthenticationDate - Writes the first date and leaves the other date alone`(database: Database) =
+    fun `advanceLastAuthenticationDate - Write the first date and leave the other date alone`(database: Database) =
         withFixture(database) {
             val users = repository<UserRepository>()
             val id = newUser(status = status)
@@ -35,7 +35,7 @@ class UserRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `advanceLastAuthenticationDate - Moves to a later date and refuses an earlier one`(database: Database) =
+    fun `advanceLastAuthenticationDate - Move to a later date and refuse an earlier one`(database: Database) =
         withFixture(database) {
             val users = repository<UserRepository>()
             val id = newUser(status = status)
@@ -50,7 +50,7 @@ class UserRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `advanceLastRefreshDate - Writes the first date and leaves the other date alone`(database: Database) =
+    fun `advanceLastRefreshDate - Write the first date and leave the other date alone`(database: Database) =
         withFixture(database) {
             val users = repository<UserRepository>()
             val id = newUser(status = status)
@@ -64,7 +64,7 @@ class UserRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `advanceLastRefreshDate - Moves to a later date and refuses an earlier one`(database: Database) =
+    fun `advanceLastRefreshDate - Move to a later date and refuse an earlier one`(database: Database) =
         withFixture(database) {
             val users = repository<UserRepository>()
             val id = newUser(status = status)
@@ -79,7 +79,7 @@ class UserRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `advanceLastAuthenticationDate - Leaves the dates of an account still being signed up alone`(
+    fun `advanceLastAuthenticationDate - Leave the dates of an account still being signed up alone`(
         database: Database
     ) = withFixture(database) {
         val users = repository<UserRepository>()
@@ -95,7 +95,7 @@ class UserRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findByIdInListAndSessionIdIsNull - Returns nothing when the list is empty`(database: Database) =
+    fun `findByIdInListAndSessionIdIsNull - Return nothing when the list is empty`(database: Database) =
         withFixture(database) {
             newUser(status = status)
 
@@ -104,7 +104,7 @@ class UserRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findByIdVisibleInSession - Returns the account the session is signing up`(database: Database) =
+    fun `findByIdVisibleInSession - Return the account the session is signing up`(database: Database) =
         withFixture(database) {
             val session = newSession()
             val id = newUser(status = status, sessionId = session.id)
@@ -114,7 +114,7 @@ class UserRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findByIdVisibleInSession - Returns a committed account to any session`(database: Database) =
+    fun `findByIdVisibleInSession - Return a committed account to any session`(database: Database) =
         withFixture(database) {
             val session = newSession()
             val id = newUser(status = status)
@@ -124,7 +124,7 @@ class UserRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findByIdVisibleInSession - Hides the account another session is signing up`(database: Database) =
+    fun `findByIdVisibleInSession - Hide the account another session is signing up`(database: Database) =
         withFixture(database) {
             val owning = newSession()
             val other = newSession()
@@ -135,7 +135,7 @@ class UserRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findAbandoned - Finds the account whose session is gone`(database: Database) = withFixture(database) {
+    fun `findAbandoned - Find the account whose session is gone`(database: Database) = withFixture(database) {
         val users = repository<UserRepository>()
         val session = newSession()
         val ongoing = newSession()
@@ -153,7 +153,7 @@ class UserRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findAbandoned - Skips an account a session still refers to`(database: Database) =
+    fun `findAbandoned - Skip an account a session still refers to`(database: Database) =
         withFixture(database) {
             val users = repository<UserRepository>()
             val session = newSession()
@@ -166,7 +166,7 @@ class UserRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findAbandoned - Skips an account a grant names`(database: Database) =
+    fun `findAbandoned - Skip an account a grant names`(database: Database) =
         withFixture(database) {
             val users = repository<UserRepository>()
             val session = newSession()
@@ -179,7 +179,7 @@ class UserRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `clearSessionId - Promotes that account of that session and no other`(database: Database) =
+    fun `clearSessionId - Promote that account of that session and no other`(database: Database) =
         withFixture(database) {
             val users = repository<UserRepository>()
             val session = newSession()

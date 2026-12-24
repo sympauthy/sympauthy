@@ -14,7 +14,7 @@ import org.junit.jupiter.api.extension.ExtendWith
 class InteractiveFlowHandlerRegistryTest {
 
     @Test
-    fun `getForStep - Returns the handler registered for the step`() {
+    fun `getForStep - Return the handler registered for the step`() {
         val handler = mockk<InteractiveFlowStepHandler> {
             every { step } returns InteractiveFlowStep.SIGN_IN
         }
@@ -24,7 +24,7 @@ class InteractiveFlowHandlerRegistryTest {
     }
 
     @Test
-    fun `getForStep - Throws when no handler is registered for the step`() {
+    fun `getForStep - Throw when no handler is registered for the step`() {
         val registry = InteractiveFlowHandlerRegistry(emptyList(), emptyList(), emptyList())
 
         val exception = assertThrows<BusinessException> {
@@ -34,7 +34,7 @@ class InteractiveFlowHandlerRegistryTest {
     }
 
     @Test
-    fun `getCredentialApplierForStep - Returns the component registered for the step`() {
+    fun `getCredentialApplierForStep - Return the component registered for the step`() {
         val applier = mockk<InteractiveFlowCredentialApplier> {
             every { steps } returns setOf(InteractiveFlowStep.REAUTHENTICATION)
         }
@@ -44,7 +44,7 @@ class InteractiveFlowHandlerRegistryTest {
     }
 
     @Test
-    fun `getCredentialApplierForStep - Returns the component registered under several steps for each of them`() {
+    fun `getCredentialApplierForStep - Return the component registered under several steps for each of them`() {
         val applier = mockk<InteractiveFlowCredentialApplier> {
             every { steps } returns setOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.SIGN_UP)
         }
@@ -55,7 +55,7 @@ class InteractiveFlowHandlerRegistryTest {
     }
 
     @Test
-    fun `getCredentialApplierForStep - Throws when no component is registered for the step`() {
+    fun `getCredentialApplierForStep - Throw when no component is registered for the step`() {
         val registry = InteractiveFlowHandlerRegistry(emptyList(), emptyList(), emptyList())
 
         val exception = assertThrows<BusinessException> {
@@ -65,7 +65,7 @@ class InteractiveFlowHandlerRegistryTest {
     }
 
     @Test
-    fun `getForFlowType - Returns the handler registered for the type`() {
+    fun `getForFlowType - Return the handler registered for the type`() {
         val handler = mockk<InteractiveFlowTypeHandler> {
             every { flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
         }
@@ -75,7 +75,7 @@ class InteractiveFlowHandlerRegistryTest {
     }
 
     @Test
-    fun `getForFlowType - Throws when no handler is registered for the type`() {
+    fun `getForFlowType - Throw when no handler is registered for the type`() {
         val registry = InteractiveFlowHandlerRegistry(emptyList(), emptyList(), emptyList())
 
         val exception = assertThrows<BusinessException> {

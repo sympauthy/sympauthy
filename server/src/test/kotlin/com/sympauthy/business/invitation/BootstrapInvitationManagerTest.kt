@@ -76,7 +76,7 @@ class BootstrapInvitationManagerTest {
     }
 
     @Test
-    fun `onApplicationEvent - Creates the invitation when the configuration has no error`() {
+    fun `onApplicationEvent - Create the invitation when the configuration has no error`() {
         coEvery { configReadiness.getConfigurationErrors() } returns emptyList()
         coEvery { consentManager.findActiveConsentsByAudience("default") } returns emptyList()
         coEvery { invitationManager.findByAudienceId("default") } returns emptyList()
@@ -100,7 +100,7 @@ class BootstrapInvitationManagerTest {
     }
 
     @Test
-    fun `onApplicationEvent - Creates nothing when the configuration has errors`() {
+    fun `onApplicationEvent - Create nothing when the configuration has errors`() {
         coEvery { configReadiness.getConfigurationErrors() } returns listOf(Exception("Invalid provider"))
 
         manager(EnabledBootstrapInvitationsConfig(listOf(bootstrapInvitation))).onApplicationEvent(mockk())
@@ -110,7 +110,7 @@ class BootstrapInvitationManagerTest {
     }
 
     @Test
-    fun `onApplicationEvent - Creates nothing when the bootstrap section itself is invalid`() {
+    fun `onApplicationEvent - Create nothing when the bootstrap section itself is invalid`() {
         coEvery { configReadiness.getConfigurationErrors() } returns listOf(Exception("Unknown audience"))
 
         assertDoesNotThrow {
@@ -120,7 +120,7 @@ class BootstrapInvitationManagerTest {
     }
 
     @Test
-    fun `onApplicationEvent - Reads no configuration when no bootstrap invitation is configured`() {
+    fun `onApplicationEvent - Read no configuration when no bootstrap invitation is configured`() {
         manager(EnabledBootstrapInvitationsConfig(emptyList())).onApplicationEvent(mockk())
 
         coVerify(exactly = 0) { configReadiness.getConfigurationErrors() }
@@ -128,7 +128,7 @@ class BootstrapInvitationManagerTest {
     }
 
     @Test
-    fun `onApplicationEvent - Creates nothing when a user already consented for the audience`() {
+    fun `onApplicationEvent - Create nothing when a user already consented for the audience`() {
         coEvery { configReadiness.getConfigurationErrors() } returns emptyList()
         coEvery { consentManager.findActiveConsentsByAudience("default") } returns listOf(mockk())
 
@@ -138,7 +138,7 @@ class BootstrapInvitationManagerTest {
     }
 
     @Test
-    fun `onApplicationEvent - Revokes its previous invitation and one of a removed key before creating its own`() {
+    fun `onApplicationEvent - Revoke its previous invitation and one of a removed key before creating its own`() {
         val previous = invitation(createdBy = InvitationActor.Bootstrap("first-admin"))
         val ofRemovedKey = invitation(createdBy = InvitationActor.Bootstrap("removed-admin"))
         val consumed = invitation(
@@ -171,7 +171,7 @@ class BootstrapInvitationManagerTest {
     }
 
     @Test
-    fun `onApplicationEvent - Revokes only its own previous invitation where another key shares its audience`() {
+    fun `onApplicationEvent - Revoke only its own previous invitation where another key shares its audience`() {
         val secondInvitation = bootstrapInvitation.copy(id = "second-admin")
         val firstPrevious = invitation(createdBy = InvitationActor.Bootstrap("first-admin"))
         val secondPrevious = invitation(createdBy = InvitationActor.Bootstrap("second-admin"))

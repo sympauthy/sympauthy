@@ -97,7 +97,7 @@ class AuthorizationCodeManagerTest {
     )
 
     @Test
-    fun `generateCode - Writes the code under the grant and answers what the row became`() = runTest {
+    fun `generateCode - Write the code under the grant and answer what the row became`() = runTest {
         val code = mockk<AuthorizationCode>()
         val written = slot<AuthorizationCodeEntity>()
         every {
@@ -116,7 +116,7 @@ class AuthorizationCodeManagerTest {
     }
 
     @Test
-    fun `generateCode - Gives the code a lifetime counted from when it is issued`() = runTest {
+    fun `generateCode - Give the code a lifetime counted from when it is issued`() = runTest {
         val written = slot<AuthorizationCodeEntity>()
         every { randomGenerator.generateAndEncodeToHex(any()) } returns "0123456789abcdef"
         coEvery { codeRepository.save(capture(written)) } answers { written.captured }
@@ -128,7 +128,7 @@ class AuthorizationCodeManagerTest {
     }
 
     @Test
-    fun `generateCode - Refuses an authorization request holding no challenge as the server failing`() = runTest {
+    fun `generateCode - Refuse an authorization request holding no challenge as the server failing`() = runTest {
         val oauth2 = mockk<InteractiveFlowSessionTypeOAuth2Authorize> {
             every { sessionId } returns SESSION_ID
             every { codeChallenge } returns null
@@ -143,7 +143,7 @@ class AuthorizationCodeManagerTest {
     }
 
     @Test
-    fun `findByCodeOrNull - Answers the code holding that value`() = runTest {
+    fun `findByCodeOrNull - Answer the code holding that value`() = runTest {
         val entity = mockk<AuthorizationCodeEntity>()
         val code = mockk<AuthorizationCode>()
         coEvery { codeRepository.findByCode("0123456789abcdef") } returns entity
@@ -153,14 +153,14 @@ class AuthorizationCodeManagerTest {
     }
 
     @Test
-    fun `findByCodeOrNull - Answers null where no code holds that value`() = runTest {
+    fun `findByCodeOrNull - Answer null where no code holds that value`() = runTest {
         coEvery { codeRepository.findByCode("0123456789abcdef") } returns null
 
         assertNull(manager.findByCodeOrNull("0123456789abcdef"))
     }
 
     @Test
-    fun `fetchCode - Answers the code the session completed with`() = runTest {
+    fun `fetchCode - Answer the code the session completed with`() = runTest {
         val entity = mockk<AuthorizationCodeEntity>()
         val code = mockk<AuthorizationCode>()
         coEvery { codeRepository.findBySessionId(SESSION_ID) } returns entity
@@ -170,7 +170,7 @@ class AuthorizationCodeManagerTest {
     }
 
     @Test
-    fun `fetchCode - Refuses a session holding no code as the server failing`() = runTest {
+    fun `fetchCode - Refuse a session holding no code as the server failing`() = runTest {
         coEvery { codeRepository.findBySessionId(SESSION_ID) } returns null
 
         val exception = assertThrows<BusinessException> { manager.fetchCode(sessionById()) }
@@ -180,7 +180,7 @@ class AuthorizationCodeManagerTest {
     }
 
     @Test
-    fun `fetchCodeOrNull - Answers null for a session holding no code`() = runTest {
+    fun `fetchCodeOrNull - Answer null for a session holding no code`() = runTest {
         coEvery { codeRepository.findBySessionId(SESSION_ID) } returns null
 
         assertNull(manager.fetchCodeOrNull(sessionById()))
@@ -192,7 +192,7 @@ class AuthorizationCodeManagerTest {
     }
 
     @Test
-    fun `checkCanExchange - Answers the code and the grant it names`() = runTest {
+    fun `checkCanExchange - Answer the code and the grant it names`() = runTest {
         val code = code()
         val grant = grantOpenedFor(CLIENT_ID)
         coEvery { grantManager.findByIdOrNull(code.grantId) } returns grant
@@ -204,7 +204,7 @@ class AuthorizationCodeManagerTest {
     }
 
     @Test
-    fun `checkCanExchange - Refuses a code this server does not hold as expired`() = runTest {
+    fun `checkCanExchange - Refuse a code this server does not hold as expired`() = runTest {
         val exception = assertThrows<OAuth2Exception> { manager.checkCanExchange(null, mockk()) }
 
         assertEquals(INVALID_GRANT, exception.errorCode)
@@ -213,7 +213,7 @@ class AuthorizationCodeManagerTest {
 
     /** The grant is left unread: reaching the assertion is the proof nothing past the expiry was checked. */
     @Test
-    fun `checkCanExchange - Refuses a code past its lifetime as expired`() = runTest {
+    fun `checkCanExchange - Refuse a code past its lifetime as expired`() = runTest {
         val code = code(expirationDate = LocalDateTime.now().minusSeconds(1))
 
         val exception = assertThrows<OAuth2Exception> { manager.checkCanExchange(code, mockk()) }
@@ -223,7 +223,7 @@ class AuthorizationCodeManagerTest {
     }
 
     @Test
-    fun `checkCanExchange - Refuses as expired a code whose grant was collected since it was read`() = runTest {
+    fun `checkCanExchange - Refuse as expired a code whose grant was collected since it was read`() = runTest {
         val code = code()
         coEvery { grantManager.findByIdOrNull(code.grantId) } returns null
 
@@ -234,7 +234,7 @@ class AuthorizationCodeManagerTest {
     }
 
     @Test
-    fun `checkCanExchange - Refuses a code whose grant was opened for another client`() = runTest {
+    fun `checkCanExchange - Refuse a code whose grant was opened for another client`() = runTest {
         val code = code()
         val grant = mockk<Grant> { every { clientId } returns "another-client" }
         coEvery { grantManager.findByIdOrNull(code.grantId) } returns grant
@@ -248,7 +248,7 @@ class AuthorizationCodeManagerTest {
     }
 
     @Test
-    fun `checkCanExchange - Refuses a code whose client has moved to another audience`() = runTest {
+    fun `checkCanExchange - Refuse a code whose client has moved to another audience`() = runTest {
         val code = code()
         coEvery {
             grantManager.findByIdOrNull(code.grantId)
@@ -261,7 +261,7 @@ class AuthorizationCodeManagerTest {
     }
 
     @Test
-    fun `fetchGrant - Answers the grant the code names`() = runTest {
+    fun `fetchGrant - Answer the grant the code names`() = runTest {
         val grant = mockk<Grant>()
         coEvery { grantManager.findByIdOrNull(GRANT_ID) } returns grant
 
@@ -269,14 +269,14 @@ class AuthorizationCodeManagerTest {
     }
 
     @Test
-    fun `markExchanged - Answers true for the call that marked the code`() = runTest {
+    fun `markExchanged - Answer true for the call that marked the code`() = runTest {
         coEvery { codeRepository.updateExchangeDate(GRANT_ID, any()) } returns 1
 
         assertTrue(manager.markExchanged(code()))
     }
 
     @Test
-    fun `markExchanged - Answers false for a code a client already exchanged`() = runTest {
+    fun `markExchanged - Answer false for a code a client already exchanged`() = runTest {
         coEvery { codeRepository.updateExchangeDate(GRANT_ID, any()) } returns 0
 
         assertFalse(manager.markExchanged(code()))

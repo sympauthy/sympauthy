@@ -16,7 +16,7 @@ class StreamVerificationRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `recordIfDue - Records a client's first request`(database: Database) = withFixture(database) {
+    fun `recordIfDue - Record a client's first request`(database: Database) = withFixture(database) {
         val verifications = repository<StreamVerificationRepository>()
         val clientId = newClientId()
         deleteOnEnd { verifications.deleteById(clientId) }
@@ -28,7 +28,7 @@ class StreamVerificationRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `recordIfDue - Records a request once the interval has passed`(database: Database) = withFixture(database) {
+    fun `recordIfDue - Record a request once the interval has passed`(database: Database) = withFixture(database) {
         val verifications = repository<StreamVerificationRepository>()
         val clientId = newClientId()
         deleteOnEnd { verifications.deleteById(clientId) }
@@ -42,7 +42,7 @@ class StreamVerificationRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `recordIfDue - Leaves a request within the interval unrecorded`(database: Database) = withFixture(database) {
+    fun `recordIfDue - Leave a request within the interval unrecorded`(database: Database) = withFixture(database) {
         val verifications = repository<StreamVerificationRepository>()
         val clientId = newClientId()
         deleteOnEnd { verifications.deleteById(clientId) }

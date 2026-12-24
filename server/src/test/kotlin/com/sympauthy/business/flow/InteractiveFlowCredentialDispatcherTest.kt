@@ -84,7 +84,7 @@ class InteractiveFlowCredentialDispatcherTest {
     private val confirming = currentOf(InteractiveFlowStep.CONFIRM, InteractiveFlowStepPage.Confirm)
 
     @Test
-    fun `apply - Has the re-authentication prove the account it names where it is current`() = runTest {
+    fun `apply - Have the re-authentication prove the account it names where it is current`() = runTest {
         val session = session(
             null,
             InteractiveFlowStep.REAUTHENTICATION,
@@ -101,7 +101,7 @@ class InteractiveFlowCredentialDispatcherTest {
     }
 
     @Test
-    fun `apply - Has the sign-in establish an account where the session carries it and may take any`() = runTest {
+    fun `apply - Have the sign-in establish an account where the session carries it and may take any`() = runTest {
         val session = session(
             null,
             InteractiveFlowStep.SIGN_IN,
@@ -115,7 +115,7 @@ class InteractiveFlowCredentialDispatcherTest {
     }
 
     @Test
-    fun `apply - Has the sign-up establish an account where the session carries it and may take any`() = runTest {
+    fun `apply - Have the sign-up establish an account where the session carries it and may take any`() = runTest {
         val session = session(
             null,
             InteractiveFlowStep.SIGN_UP,
@@ -130,7 +130,7 @@ class InteractiveFlowCredentialDispatcherTest {
     }
 
     @Test
-    fun `apply - Has the sign-in establish an account while a password reset waits for its code`() = runTest {
+    fun `apply - Have the sign-in establish an account while a password reset waits for its code`() = runTest {
         val session = session(
             null,
             InteractiveFlowStep.PASSWORD_RESET,
@@ -147,7 +147,7 @@ class InteractiveFlowCredentialDispatcherTest {
     }
 
     @Test
-    fun `apply - Leaves a session carrying no step to establish an account unchanged and declares no attempt`() =
+    fun `apply - Leave a session carrying no step to establish an account unchanged and declare no attempt`() =
         runTest {
             val session = session(null, InteractiveFlowStep.CONFIRM, InteractiveFlowStep.MFA_ENROLLMENT)
 
@@ -160,7 +160,7 @@ class InteractiveFlowCredentialDispatcherTest {
         }
 
     @Test
-    fun `apply - Has the provider link link an identity where it is current on a fixed account`() = runTest {
+    fun `apply - Have the provider link link an identity where it is current on a fixed account`() = runTest {
         val session = session(UUID.randomUUID(), InteractiveFlowStep.LINK_PROVIDER)
         coEvery { linkApplier.apply(session, providerIdentity, observedRequest, declareKind) } returns session
 
@@ -169,7 +169,7 @@ class InteractiveFlowCredentialDispatcherTest {
     }
 
     @Test
-    fun `apply - Leaves the session unchanged and declares no attempt where the provider link applies no password`() =
+    fun `apply - Leave the session unchanged and declare no attempt where the provider link applies no password`() =
         runTest {
             val session = session(UUID.randomUUID(), InteractiveFlowStep.LINK_PROVIDER)
             coEvery { linkApplier.apply(session, password, observedRequest, declareKind) } returns null
@@ -181,7 +181,7 @@ class InteractiveFlowCredentialDispatcherTest {
         }
 
     @Test
-    fun `apply - Leaves the session unchanged and declares no attempt on a fixed account under any other step`() =
+    fun `apply - Leave the session unchanged and declare no attempt on a fixed account under any other step`() =
         runTest {
             val session = session(UUID.randomUUID(), InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.MFA_CHALLENGE)
 
@@ -194,7 +194,7 @@ class InteractiveFlowCredentialDispatcherTest {
         }
 
     @Test
-    fun `apply - Leaves a session that may take no account unchanged where nothing is current`() = runTest {
+    fun `apply - Leave a session that may take no account unchanged where nothing is current`() = runTest {
         val session = session(UUID.randomUUID())
 
         assertSame(session, dispatcher.apply(session, null, providerIdentity, observedRequest, declareKind))
@@ -202,7 +202,7 @@ class InteractiveFlowCredentialDispatcherTest {
     }
 
     @Test
-    fun `checkProviderMayAuthorize - Asks the re-authentication where it is current`() = runTest {
+    fun `checkProviderMayAuthorize - Ask the re-authentication where it is current`() = runTest {
         val session = session(null, InteractiveFlowStep.REAUTHENTICATION, InteractiveFlowStep.SIGN_IN)
         coJustRun { reauthenticationApplier.checkProviderMayAuthorize(session, PROVIDER_ID) }
 
@@ -212,7 +212,7 @@ class InteractiveFlowCredentialDispatcherTest {
     }
 
     @Test
-    fun `checkProviderMayAuthorize - Asks the step establishing an account where the session may take any`() =
+    fun `checkProviderMayAuthorize - Ask the step establishing an account where the session may take any`() =
         runTest {
             val session = session(null, InteractiveFlowStep.PASSWORD_RESET, InteractiveFlowStep.SIGN_UP)
             coJustRun { signUpApplier.checkProviderMayAuthorize(session, PROVIDER_ID) }
@@ -223,7 +223,7 @@ class InteractiveFlowCredentialDispatcherTest {
         }
 
     @Test
-    fun `checkProviderMayAuthorize - Asks the provider link where it is current`() = runTest {
+    fun `checkProviderMayAuthorize - Ask the provider link where it is current`() = runTest {
         val session = session(UUID.randomUUID(), InteractiveFlowStep.LINK_PROVIDER)
         val refusal = refusalOf("flow.link_provider.wrong_provider")
         coEvery { linkApplier.checkProviderMayAuthorize(session, PROVIDER_ID) } throws refusal
@@ -236,7 +236,7 @@ class InteractiveFlowCredentialDispatcherTest {
     }
 
     @Test
-    fun `checkProviderMayAuthorize - Holds the provider to the session's account where no step answers`() =
+    fun `checkProviderMayAuthorize - Hold the provider to the session's account where no step answers`() =
         runTest {
             val userId = UUID.randomUUID()
             val session = session(userId, InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.MFA_CHALLENGE)
@@ -249,7 +249,7 @@ class InteractiveFlowCredentialDispatcherTest {
         }
 
     @Test
-    fun `checkProviderMayAuthorize - Holds a session holding no account to none where no step answers`() =
+    fun `checkProviderMayAuthorize - Hold a session holding no account to none where no step answers`() =
         runTest {
             val session = session(
                 null,
@@ -268,7 +268,7 @@ class InteractiveFlowCredentialDispatcherTest {
         }
 
     @Test
-    fun `checkProviderMayAuthorize - Holds a session carrying no step to establish an account to none`() = runTest {
+    fun `checkProviderMayAuthorize - Hold a session carrying no step to establish an account to none`() = runTest {
         val session = session(null, InteractiveFlowStep.CONFIRM, InteractiveFlowStep.MFA_ENROLLMENT)
         val refusal = refusalOf("provider.not_linked")
         coEvery { providerClaimsManager.checkLinkedTo(null, PROVIDER_ID) } throws refusal

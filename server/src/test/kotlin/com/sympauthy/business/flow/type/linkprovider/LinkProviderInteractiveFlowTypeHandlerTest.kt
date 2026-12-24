@@ -20,22 +20,22 @@ class LinkProviderInteractiveFlowTypeHandlerTest {
     private val handler = LinkProviderInteractiveFlowTypeHandler()
 
     @Test
-    fun `handsOffOnce - Hands the end-user back on every request reaching the completed session`() {
+    fun `handsOffOnce - Hand the end-user back on every request reaching the completed session`() {
         assertFalse(handler.handsOffOnce)
     }
 
     @Test
-    fun `prepareTerminalEffect - Has no effect beyond its steps' writes`() = runTest {
+    fun `prepareTerminalEffect - Have no effect beyond its steps' writes`() = runTest {
         assertEquals(PreparedTerminalEffect.None, handler.prepareTerminalEffect(mockk<OnGoingInteractiveFlowSession>()))
     }
 
     @Test
-    fun `debugInformation - Answers nothing for a session with no user and no attached record`() = runTest {
+    fun `debugInformation - Answer nothing for a session with no user and no attached record`() = runTest {
         assertTrue(handler.debugInformation(mockk<OnGoingInteractiveFlowSession>()).isEmpty())
     }
 
     @Test
-    fun `debugInformation - Answers nothing for a session that reached a terminal status`() = runTest {
+    fun `debugInformation - Answer nothing for a session that reached a terminal status`() = runTest {
         assertTrue(handler.debugInformation(mockk<CompletedInteractiveFlowSession>()).isEmpty())
         assertTrue(handler.debugInformation(mockk<CancelledInteractiveFlowSession>()).isEmpty())
         assertTrue(handler.debugInformation(mockk<FailedInteractiveFlowSession>()).isEmpty())

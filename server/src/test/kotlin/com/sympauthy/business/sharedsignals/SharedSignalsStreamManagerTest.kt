@@ -39,7 +39,7 @@ class SharedSignalsStreamManagerTest {
     private val now = LocalDateTime.of(2026, 12, 11, 10, 0, 0)
 
     @Test
-    fun `isTransmitting - Answers whether some client has a stream`() = runTest {
+    fun `isTransmitting - Answer whether some client has a stream`() = runTest {
         coEvery { clientManager.listClients() } returns listOf(clientOf("other"), client)
         assertTrue(manager.isTransmitting())
 
@@ -48,13 +48,13 @@ class SharedSignalsStreamManagerTest {
     }
 
     @Test
-    fun `findStreamOrNull - Answers the stream pushed to the receiver declaring shared-signals`() {
+    fun `findStreamOrNull - Answer the stream pushed to the receiver declaring shared-signals`() {
         assertEquals(stream, manager.findStreamOrNull(client))
         assertNull(manager.findStreamOrNull(clientOf()))
     }
 
     @Test
-    fun `requestVerification - Queues the event where the interval has passed`() = runTest {
+    fun `requestVerification - Queue the event where the interval has passed`() = runTest {
         coEvery { repository.now() } returns now
         coEvery { repository.recordIfDue("my-app", now, now.minusSeconds(60)) } returns 1
 
@@ -64,7 +64,7 @@ class SharedSignalsStreamManagerTest {
     }
 
     @Test
-    fun `requestVerification - Refuses a state longer than 512 characters, before recording the request`() = runTest {
+    fun `requestVerification - Refuse a state longer than 512 characters, before recording the request`() = runTest {
         val exception = assertThrows<BusinessException> { manager.requestVerification(stream, "s".repeat(513)) }
 
         assertEquals("ssf.verification.state_too_long", exception.detailsId)
@@ -72,7 +72,7 @@ class SharedSignalsStreamManagerTest {
     }
 
     @Test
-    fun `requestVerification - Refuses a first request another one recorded at the same time`() = runTest {
+    fun `requestVerification - Refuse a first request another one recorded at the same time`() = runTest {
         coEvery { repository.now() } returns now
         coEvery {
             repository.recordIfDue("my-app", now, now.minusSeconds(60))
@@ -85,7 +85,7 @@ class SharedSignalsStreamManagerTest {
     }
 
     @Test
-    fun `requestVerification - Refuses within the interval, saying how many seconds are left`() = runTest {
+    fun `requestVerification - Refuse within the interval, saying how many seconds are left`() = runTest {
         coEvery { repository.now() } returns now
         coEvery { repository.recordIfDue("my-app", now, now.minusSeconds(60)) } returns 0
         coEvery { repository.findById("my-app") } returns StreamVerificationEntity(

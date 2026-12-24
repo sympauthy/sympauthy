@@ -86,7 +86,7 @@ class ClientUserManagerTest {
     )
 
     @Test
-    fun `listUsersForAudience - Returns empty when no consents`() = runTest {
+    fun `listUsersForAudience - Return empty when no consents`() = runTest {
         coEvery { consentManager.listActiveConsentsByAudience(audience, null, null, 0, 20) } returns emptyList()
         coEvery { consentManager.countActiveConsentsByAudience(audience, null, null) } returns 0
 
@@ -97,7 +97,7 @@ class ClientUserManagerTest {
     }
 
     @Test
-    fun `listUsersForAudience - Reports the total even on a page past the last`() = runTest {
+    fun `listUsersForAudience - Report the total even on a page past the last`() = runTest {
         coEvery { consentManager.listActiveConsentsByAudience(audience, null, null, 5, 20) } returns emptyList()
         coEvery { consentManager.countActiveConsentsByAudience(audience, null, null) } returns 42
 
@@ -108,7 +108,7 @@ class ClientUserManagerTest {
     }
 
     @Test
-    fun `listUsersForAudience - Returns users with active consents`() = runTest {
+    fun `listUsersForAudience - Return users with active consents`() = runTest {
         val userId = UUID.randomUUID()
         val user = mockUser(userId)
         val consent = mockConsent(userId)
@@ -128,7 +128,7 @@ class ClientUserManagerTest {
     }
 
     @Test
-    fun `listUsersForAudience - Attaches each user their own claims and providers`() = runTest {
+    fun `listUsersForAudience - Attach each user their own claims and providers`() = runTest {
         val userId1 = UUID.randomUUID()
         val userId2 = UUID.randomUUID()
         val consent1 = mockConsent(userId1)
@@ -162,7 +162,7 @@ class ClientUserManagerTest {
      * order the consent query guarantees, not the one an IN-list happens to come back in.
      */
     @Test
-    fun `listUsersForAudience - Follows the consent order rather than the user batch order`() = runTest {
+    fun `listUsersForAudience - Follow the consent order rather than the user batch order`() = runTest {
         val userIds = (1..3).map { UUID.randomUUID() }
         val consents = userIds.map { mockConsent(it) }
 
@@ -178,7 +178,7 @@ class ClientUserManagerTest {
     }
 
     @Test
-    fun `listUsersForAudience - Drops a consent whose user has disappeared`() = runTest {
+    fun `listUsersForAudience - Drop a consent whose user has disappeared`() = runTest {
         val userId1 = UUID.randomUUID()
         val userId2 = UUID.randomUUID()
         val consents = listOf(mockConsent(userId1), mockConsent(userId2))
@@ -195,7 +195,7 @@ class ClientUserManagerTest {
     }
 
     @Test
-    fun `listUsersForAudience - Passes the provider filter and the page down to the consent query`() = runTest {
+    fun `listUsersForAudience - Pass the provider filter and the page down to the consent query`() = runTest {
         val userId = UUID.randomUUID()
         val consent = mockConsent(userId)
         val provider = mockProviderUserInfo(userId, "discord", "123")
@@ -217,7 +217,7 @@ class ClientUserManagerTest {
     }
 
     @Test
-    fun `findUserForAudienceOrNull - Returns user with active consent`() = runTest {
+    fun `findUserForAudienceOrNull - Return user with active consent`() = runTest {
         val userId = UUID.randomUUID()
         val user = mockUser(userId)
         val consent = mockConsent(userId)
@@ -235,7 +235,7 @@ class ClientUserManagerTest {
     }
 
     @Test
-    fun `findUserForAudienceOrNull - Returns null when no consent`() = runTest {
+    fun `findUserForAudienceOrNull - Return null when no consent`() = runTest {
         val userId = UUID.randomUUID()
 
         coEvery { consentManager.findActiveConsentByAudienceOrNull(userId, audienceId) } returns null
@@ -246,7 +246,7 @@ class ClientUserManagerTest {
     }
 
     @Test
-    fun `findUserForAudienceOrNull - Returns null when user not found`() = runTest {
+    fun `findUserForAudienceOrNull - Return null when user not found`() = runTest {
         val userId = UUID.randomUUID()
         val consent = mockConsent(userId)
 

@@ -90,7 +90,7 @@ class PasswordResetChoiceControllerTest {
     )
 
     @Test
-    fun `getChoiceConfiguration - Publishes the password rules once a code proved the account`() = runTest {
+    fun `getChoiceConfiguration - Publish the password rules once a code proved the account`() = runTest {
         givenTheStepAnswered<ResetPasswordChoiceFlowResource>()
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset(LocalDateTime.now())
         every { passwordManager.getPasswordRules() } returns
@@ -116,7 +116,7 @@ class PasswordResetChoiceControllerTest {
     }
 
     @Test
-    fun `getChoiceConfiguration - Publishes no rule beside the redirect where the session holds no reset`() =
+    fun `getChoiceConfiguration - Publish no rule beside the redirect where the session holds no reset`() =
         runTest {
             givenTheStepAnswered<ResetPasswordChoiceFlowResource>()
             coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns null

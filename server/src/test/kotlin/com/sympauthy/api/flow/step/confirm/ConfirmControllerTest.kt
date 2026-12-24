@@ -52,7 +52,7 @@ class ConfirmControllerTest {
         InteractiveFlowCurrentStep(InteractiveFlowStep.CONFIRM, InteractiveFlowStepPage.Confirm, session)
 
     @Test
-    fun `getConfirmation - Returns the action context (no re-auth ahead) while the confirmation is pending`() =
+    fun `getConfirmation - Return the action context (no re-auth ahead) while the confirmation is pending`() =
         runTest {
             val confirm = mockk<InteractiveFlowSessionStepConfirm> {
                     every { action } returns ConfirmActionType.ENROLL_MFA
@@ -84,7 +84,7 @@ class ConfirmControllerTest {
         }
 
     @Test
-    fun `getConfirmation - Flags requires_reauthentication when a re-auth step is still ahead`() = runTest {
+    fun `getConfirmation - Flag requires_reauthentication when a re-auth step is still ahead`() = runTest {
         val confirm = mockk<InteractiveFlowSessionStepConfirm> {
             every { action } returns ConfirmActionType.LINK_PROVIDER
         }
@@ -116,7 +116,7 @@ class ConfirmControllerTest {
     }
 
     @Test
-    fun `getConfirmation - Redirects where the session holds no confirmation`() = runTest {
+    fun `getConfirmation - Redirect where the session holds no confirmation`() = runTest {
         val redirectUri = URI.create("https://auth.example.com/flow/mfa/enrollment?state=encoded-state")
         coEvery { confirmManager.fetchConfirmOrNull(session) } returns null
         coEvery {
@@ -140,7 +140,7 @@ class ConfirmControllerTest {
     }
 
     @Test
-    fun `confirm - Marks the confirmation and returns the next-step redirect URL`() = runTest {
+    fun `confirm - Mark the confirmation and return the next-step redirect URL`() = runTest {
         val redirectUri = URI.create("https://auth.example.com/flow/mfa/enrollment?state=encoded-state")
         coEvery { confirmManager.markConfirmed(session) } returns mockk()
         coEvery {

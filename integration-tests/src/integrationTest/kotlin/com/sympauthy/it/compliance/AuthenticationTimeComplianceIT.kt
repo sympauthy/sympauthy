@@ -27,11 +27,11 @@ import org.junit.jupiter.params.provider.EnumSource
  * and [RFC 9470 §6.2 (`auth_time` in introspection)](https://www.rfc-editor.org/rfc/rfc9470#section-6.2).
  */
 @Tag("compliance")
-class AuthenticationTimeIT : AbstractSympauthyIT() {
+class AuthenticationTimeComplianceIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "every token of an authorization states the moment it authenticated on {0}")
     @EnumSource(Database::class)
-    fun tokensStateWhenThePersonAuthenticated(database: Database) {
+    fun everyTokenOfAnAuthorizationStatesTheMomentItAuthenticated(database: Database) {
         withContainer(database, REFRESH_ENABLED, confidentialClient()) { sympauthy, registry ->
             val tokens = signUpAndExchange(sympauthy, registry)
 

@@ -32,13 +32,13 @@ class ObjectLockRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `lock - Answers the stripe it took`(database: Database) = withFixture(database) {
+    fun `lock - Answer the stripe it took`(database: Database) = withFixture(database) {
         assertEquals(heldStripe, repository<ObjectLockRepository>().lock(heldStripe))
     }
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `lock - Waits for the transaction holding that stripe, and for no other`(database: Database) =
+    fun `lock - Wait for the transaction holding that stripe, and for no other`(database: Database) =
         withFixture(database) {
             val locks = repository<ObjectLockRepository>()
 

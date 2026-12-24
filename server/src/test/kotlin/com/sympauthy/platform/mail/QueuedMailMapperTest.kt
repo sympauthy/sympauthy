@@ -21,14 +21,14 @@ class QueuedMailMapperTest {
     )
 
     @Test
-    fun `toQueuedMail - Reads back the mail its payload was written from`() {
+    fun `toQueuedMail - Read back the mail its payload was written from`() {
         val item = item(kind = Mail.CLAIM_VALIDATION.kind, payload = mapper.toPayload(queuedMail))
 
         assertEquals(queuedMail, mapper.toQueuedMail(item))
     }
 
     @Test
-    fun `toQueuedMail - Refuses a kind this build sends no mail of`() {
+    fun `toQueuedMail - Refuse a kind this build sends no mail of`() {
         val item = item(kind = "retired_mail", payload = mapper.toPayload(queuedMail))
 
         val exception = assertThrows<PlatformException> { mapper.toQueuedMail(item) }
@@ -38,7 +38,7 @@ class QueuedMailMapperTest {
     }
 
     @Test
-    fun `toQueuedMail - Refuses a payload that does not read as a mail's`() {
+    fun `toQueuedMail - Refuse a payload that does not read as a mail's`() {
         val item = item(kind = Mail.CLAIM_VALIDATION.kind, payload = """{"parameters":{}}""")
 
         val exception = assertThrows<PlatformException> { mapper.toQueuedMail(item) }

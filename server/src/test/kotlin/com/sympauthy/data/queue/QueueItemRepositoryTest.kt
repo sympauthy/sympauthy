@@ -30,7 +30,7 @@ class QueueItemRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `save - Round-trips the payload as the text it was written as`(database: Database) = withFixture(database) {
+    fun `save - Round-trip the payload as the text it was written as`(database: Database) = withFixture(database) {
         val items = repository<QueueItemRepository>()
         val payload = """{"receiver":"ada@example.org","parameters":{"code":"123456"}}"""
         val id = saveItem(payload = payload)
@@ -50,7 +50,7 @@ class QueueItemRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `takeUnattempted - Takes an item nobody holds and nobody attempted, once`(database: Database) =
+    fun `takeUnattempted - Take an item nobody holds and nobody attempted, once`(database: Database) =
         withFixture(database) {
             val items = repository<QueueItemRepository>()
             val id = saveItem()
@@ -65,7 +65,7 @@ class QueueItemRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `takeUnattempted - Leaves an item already attempted`(database: Database) = withFixture(database) {
+    fun `takeUnattempted - Leave an item already attempted`(database: Database) = withFixture(database) {
         val items = repository<QueueItemRepository>()
         val id = saveItem(attemptCount = 1)
 
@@ -74,7 +74,7 @@ class QueueItemRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `claimDue - Takes what is due and free, and what a lapsed lease holds`(database: Database) =
+    fun `claimDue - Take what is due and free, and what a lapsed lease holds`(database: Database) =
         withFixture(database) {
             val items = repository<QueueItemRepository>()
             val due = saveItem(nextAttemptDate = longAgo)
@@ -94,7 +94,7 @@ class QueueItemRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `claimDue - Leaves the items of another destination`(database: Database) = withFixture(database) {
+    fun `claimDue - Leave the items of another destination`(database: Database) = withFixture(database) {
         val items = repository<QueueItemRepository>()
         val elsewhere = saveItem(destination = "$destination-elsewhere", nextAttemptDate = longAgo)
 
@@ -105,7 +105,7 @@ class QueueItemRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `claimDue - Takes the oldest due first, and no more than it asked for`(database: Database) =
+    fun `claimDue - Take the oldest due first, and no more than it asked for`(database: Database) =
         withFixture(database) {
             val items = repository<QueueItemRepository>()
             // Further back than any other case of this class, so that these two are the oldest due.
@@ -119,7 +119,7 @@ class QueueItemRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `claimExpired - Takes what expired and is free, and what a lapsed lease holds`(database: Database) =
+    fun `claimExpired - Take what expired and is free, and what a lapsed lease holds`(database: Database) =
         withFixture(database) {
             val items = repository<QueueItemRepository>()
             val expired = saveItem(nextAttemptDate = longAgo, expirationDate = longAgo)
@@ -148,7 +148,7 @@ class QueueItemRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `claimDue - Skips what another poll is claiming rather than waiting for it`(database: Database) =
+    fun `claimDue - Skip what another poll is claiming rather than waiting for it`(database: Database) =
         withFixture(database) {
             val items = repository<QueueItemRepository>()
             val claimedElsewhere = saveItem(nextAttemptDate = longAgo)
@@ -164,7 +164,7 @@ class QueueItemRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `holdClaimed - Holds what is still free, and leaves what another instance took meanwhile`(
+    fun `holdClaimed - Hold what is still free, and leave what another instance took meanwhile`(
         database: Database
     ) = withFixture(database) {
         val items = repository<QueueItemRepository>()
@@ -182,7 +182,7 @@ class QueueItemRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `renew - Pushes back the leases its holder still holds on the items named, and passes over a lapsed one`(
+    fun `renew - Push back the leases its holder still holds on the items named, and pass over a lapsed one`(
         database: Database
     ) = withFixture(database) {
         val items = repository<QueueItemRepository>()
@@ -201,7 +201,7 @@ class QueueItemRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `releaseHeld - Hands back the item its holder holds, as it stands, and only that one`(database: Database) =
+    fun `releaseHeld - Hand back the item its holder holds, as it stands, and only that one`(database: Database) =
         withFixture(database) {
             val items = repository<QueueItemRepository>()
             val mine = saveItem(holder = holder, leaseExpirationDate = BASE_DATE.plusMinutes(3), attemptCount = 1)
@@ -219,7 +219,7 @@ class QueueItemRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `reschedule - Leaves the item for its next attempt, held by nobody`(database: Database) =
+    fun `reschedule - Leave the item for its next attempt, held by nobody`(database: Database) =
         withFixture(database) {
             val items = repository<QueueItemRepository>()
             val id = saveItem(holder = holder, leaseExpirationDate = BASE_DATE.plusMinutes(3))
@@ -235,7 +235,7 @@ class QueueItemRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `reschedule - Changes nothing of an item its holder lost`(database: Database) = withFixture(database) {
+    fun `reschedule - Change nothing of an item its holder lost`(database: Database) = withFixture(database) {
         val items = repository<QueueItemRepository>()
         val id = saveItem(holder = otherHolder, leaseExpirationDate = BASE_DATE.plusMinutes(3))
 
@@ -246,7 +246,7 @@ class QueueItemRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `release - Hands back every item its holder holds, as it stands`(database: Database) =
+    fun `release - Hand back every item its holder holds, as it stands`(database: Database) =
         withFixture(database) {
             val items = repository<QueueItemRepository>()
             val mine = saveItem(holder = holder, leaseExpirationDate = BASE_DATE.plusMinutes(3), attemptCount = 1)
@@ -263,7 +263,7 @@ class QueueItemRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `deleteHeld - Removes the item its holder holds, and only that one`(database: Database) =
+    fun `deleteHeld - Remove the item its holder holds, and only that one`(database: Database) =
         withFixture(database) {
             val items = repository<QueueItemRepository>()
             val mine = saveItem(holder = holder, leaseExpirationDate = BASE_DATE.plusMinutes(3))
@@ -278,7 +278,7 @@ class QueueItemRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `summarize - Counts what waits by destination and kind, and dates the oldest`(database: Database) =
+    fun `summarize - Count what waits by destination and kind, and date the oldest`(database: Database) =
         withFixture(database) {
             val items = repository<QueueItemRepository>()
             saveItem(creationDate = BASE_DATE.minusMinutes(5))

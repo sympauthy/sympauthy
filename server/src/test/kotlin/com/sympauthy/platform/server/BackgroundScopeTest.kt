@@ -29,7 +29,7 @@ class BackgroundScopeTest {
     }
 
     @Test
-    fun `onApplicationEvent - Cancels what is running and waits for it to unwind`() {
+    fun `onApplicationEvent - Cancel what is running and wait for it to unwind`() {
         val scope = BackgroundScope()
         val running = CompletableDeferred<Unit>()
         var unwound = false
@@ -53,7 +53,7 @@ class BackgroundScopeTest {
     }
 
     @Test
-    fun `onApplicationEvent - Starts nothing launched after the stop`() {
+    fun `onApplicationEvent - Start nothing launched after the stop`() {
         val scope = BackgroundScope()
         scope.onApplicationEvent(shutdown)
         var ran = false

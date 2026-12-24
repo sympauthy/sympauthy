@@ -22,7 +22,7 @@ class ProviderUserInfoRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `save - Round-trips the row under its embedded key`(database: Database) = withFixture(database) {
+    fun `save - Round-trip the row under its embedded key`(database: Database) = withFixture(database) {
         val userId = newUser()
 
         val id = newProviderLink(providerId, userId, subject = "123456789012345678")
@@ -59,7 +59,7 @@ class ProviderUserInfoRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `clearSessionId - Promotes the links of that session and no other`(database: Database) =
+    fun `clearSessionId - Promote the links of that session and no other`(database: Database) =
         withFixture(database) {
             val links = repository<ProviderUserInfoRepository>()
             val session = newSession()

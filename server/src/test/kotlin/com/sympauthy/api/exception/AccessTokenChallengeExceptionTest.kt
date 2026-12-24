@@ -142,7 +142,7 @@ class AccessTokenChallengeExceptionTest {
     }
 
     @Test
-    fun `Refuse an error without the scheme of the token it is carried for`() {
+    fun `AccessTokenChallengeException - Refuse an error without the scheme of the token it is carried for`() {
         assertThrows<IllegalArgumentException> { challengeOf(scheme = null, challenges = listOf(InvalidToken)) }
         assertThrows<IllegalArgumentException> { challengeOf(scheme = BEARER, challenges = emptyList()) }
     }
@@ -159,7 +159,7 @@ class AccessTokenChallengeExceptionTest {
     }
 
     @Test
-    fun `Refuse a token that does not validate beside another challenge`() {
+    fun `AccessTokenChallengeException - Refuse a token that does not validate beside another challenge`() {
         assertThrows<IllegalArgumentException> {
             challengeOf(BEARER, listOf(InvalidToken, InsufficientScope(listOf("profile:write"))))
         }
@@ -167,7 +167,7 @@ class AccessTokenChallengeExceptionTest {
     }
 
     @Test
-    fun `Refuse an unbound token presented under the DPoP scheme`() {
+    fun `AccessTokenChallengeException - Refuse an unbound token presented under the DPoP scheme`() {
         assertThrows<IllegalArgumentException> { challengeOf(DPOP, listOf(UnboundToken)) }
     }
 

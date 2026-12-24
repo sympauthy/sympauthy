@@ -15,7 +15,7 @@ class InteractiveFlowSessionMapperTest {
     private val mapper = InteractiveFlowSessionMapper()
 
     @Test
-    fun `toInteractiveFlowSession - maps to Failed when errorDate is not null`() {
+    fun `toInteractiveFlowSession - map to Failed when errorDate is not null`() {
         val id = UUID.randomUUID()
         val entity = entity(
             id = id,
@@ -36,7 +36,7 @@ class InteractiveFlowSessionMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSession - maps to synthesized expired Failed when session has expired`() {
+    fun `toInteractiveFlowSession - map to synthesized expired Failed when session has expired`() {
         val id = UUID.randomUUID()
         val expirationDate = LocalDateTime.now().minusMinutes(1)
         val entity = entity(
@@ -59,7 +59,7 @@ class InteractiveFlowSessionMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSession - maps to Completed when completeDate is not null`() {
+    fun `toInteractiveFlowSession - map to Completed when completeDate is not null`() {
         val id = UUID.randomUUID()
         val userId = UUID.randomUUID()
         val completeDate = LocalDateTime.now()
@@ -88,7 +88,7 @@ class InteractiveFlowSessionMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSession - maps to Cancelled when cancelDate is not null`() {
+    fun `toInteractiveFlowSession - map to Cancelled when cancelDate is not null`() {
         val id = UUID.randomUUID()
         val userId = UUID.randomUUID()
         val cancelDate = LocalDateTime.now()
@@ -119,7 +119,7 @@ class InteractiveFlowSessionMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSession - maps to OnGoing otherwise`() {
+    fun `toInteractiveFlowSession - map to OnGoing otherwise`() {
         val id = UUID.randomUUID()
         val userId = UUID.randomUUID()
         val mfaPassedDate = LocalDateTime.now().minusMinutes(1)
@@ -144,7 +144,7 @@ class InteractiveFlowSessionMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSession - Maps the step the end-user went back to`() {
+    fun `toInteractiveFlowSession - Map the step the end-user went back to`() {
         val entity = entity(reopenedStep = InteractiveFlowStep.CLAIMS.name)
 
         val session = mapper.toInteractiveFlowSession(entity) as OnGoingInteractiveFlowSession
@@ -153,7 +153,7 @@ class InteractiveFlowSessionMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSession - throws when the step gone back to is unknown`() {
+    fun `toInteractiveFlowSession - throw when the step gone back to is unknown`() {
         val entity = entity(reopenedStep = "UNKNOWN")
 
         val exception = assertThrows<BusinessException> {
@@ -163,7 +163,7 @@ class InteractiveFlowSessionMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSession - throws when OnGoing entity has no id`() {
+    fun `toInteractiveFlowSession - throw when OnGoing entity has no id`() {
         val entity = entity(id = null)
 
         val exception = assertThrows<BusinessException> {
@@ -174,7 +174,7 @@ class InteractiveFlowSessionMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSession - throws when Completed entity has no userId`() {
+    fun `toInteractiveFlowSession - throw when Completed entity has no userId`() {
         val entity = entity(
             id = UUID.randomUUID(),
             userId = null,
@@ -189,7 +189,7 @@ class InteractiveFlowSessionMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSession - throws when a Completed or Cancelled entity hands back nowhere`() {
+    fun `toInteractiveFlowSession - throw when a Completed or Cancelled entity hands back nowhere`() {
         val completed = entity(userId = UUID.randomUUID(), completeDate = LocalDateTime.now())
         val cancelled = entity(cancelDate = LocalDateTime.now())
 
@@ -203,7 +203,7 @@ class InteractiveFlowSessionMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSession - Records on an expired session what it had become`() {
+    fun `toInteractiveFlowSession - Record on an expired session what it had become`() {
         val expired = LocalDateTime.now().minusMinutes(1)
         val completed = entity(
             userId = UUID.randomUUID(),
@@ -229,7 +229,7 @@ class InteractiveFlowSessionMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSession - throws when Failed entity has no errorDetailsId`() {
+    fun `toInteractiveFlowSession - throw when Failed entity has no errorDetailsId`() {
         val entity = entity(
             id = UUID.randomUUID(),
             errorDate = LocalDateTime.now().minusMinutes(1),
@@ -244,7 +244,7 @@ class InteractiveFlowSessionMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSession - throws when a step is unknown`() {
+    fun `toInteractiveFlowSession - throw when a step is unknown`() {
         val entity = entity(rawSteps = arrayOf("UNKNOWN"))
 
         val exception = assertThrows<BusinessException> {
@@ -255,7 +255,7 @@ class InteractiveFlowSessionMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSession - throws when a completed step is unknown`() {
+    fun `toInteractiveFlowSession - throw when a completed step is unknown`() {
         val entity = entity(completedSteps = arrayOf("UNKNOWN"))
 
         val exception = assertThrows<BusinessException> {
@@ -266,7 +266,7 @@ class InteractiveFlowSessionMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSession - throws when redirectType is unknown`() {
+    fun `toInteractiveFlowSession - throw when redirectType is unknown`() {
         val entity = entity(redirectUri = "https://client.test/callback", redirectType = "UNKNOWN")
 
         val exception = assertThrows<BusinessException> {
@@ -277,7 +277,7 @@ class InteractiveFlowSessionMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSession - throws when a redirect uri is malformed`() {
+    fun `toInteractiveFlowSession - throw when a redirect uri is malformed`() {
         val entity = entity(redirectUri = "https://client.test/a b", redirectType = "PLAIN")
 
         val exception = assertThrows<BusinessException> {
@@ -288,7 +288,7 @@ class InteractiveFlowSessionMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSession - throws when a redirect uri has no type`() {
+    fun `toInteractiveFlowSession - throw when a redirect uri has no type`() {
         val entity = entity(redirectUri = "https://client.test/callback")
 
         val exception = assertThrows<BusinessException> {
@@ -299,21 +299,21 @@ class InteractiveFlowSessionMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSession - Hands back nowhere a session holding no redirect`() {
+    fun `toInteractiveFlowSession - Hand back nowhere a session holding no redirect`() {
         val entity = entity(errorDate = LocalDateTime.now(), errorDetailsId = "client.redirect_uri.not_allowed")
 
         assertNull(mapper.toInteractiveFlowSession(entity).handBack)
     }
 
     @Test
-    fun `toInteractiveFlowSession - carries the initiating client id`() {
+    fun `toInteractiveFlowSession - carry the initiating client id`() {
         val session = mapper.toInteractiveFlowSession(entity(initiatingClientId = "web-app"))
 
         assertEquals("web-app", session.initiatingClientId)
     }
 
     @Test
-    fun `toInteractiveFlowSession - carries the ui_locales in their order, a failed session included`() {
+    fun `toInteractiveFlowSession - carry the ui_locales in their order, a failed session included`() {
         val uiLocales = arrayOf("fr-CA", "fr", "en")
 
         val onGoing = mapper.toInteractiveFlowSession(entity(uiLocales = uiLocales))
@@ -326,35 +326,35 @@ class InteractiveFlowSessionMapperTest {
     }
 
     @Test
-    fun `toStatus - Reads failed from the error date`() {
+    fun `toStatus - Read failed from the error date`() {
         val entity = entity(errorDate = LocalDateTime.now().minusMinutes(1), errorDetailsId = "some.error")
 
         assertEquals(InteractiveFlowSessionStatus.FAILED, mapper.toStatus(entity))
     }
 
     @Test
-    fun `toStatus - Reads cancelled from the cancel date`() {
+    fun `toStatus - Read cancelled from the cancel date`() {
         val entity = entity(cancelDate = LocalDateTime.now().minusMinutes(1))
 
         assertEquals(InteractiveFlowSessionStatus.CANCELLED, mapper.toStatus(entity))
     }
 
     @Test
-    fun `toStatus - Reads completed from the complete date`() {
+    fun `toStatus - Read completed from the complete date`() {
         val entity = entity(completeDate = LocalDateTime.now().minusMinutes(1))
 
         assertEquals(InteractiveFlowSessionStatus.COMPLETED, mapper.toStatus(entity))
     }
 
     @Test
-    fun `toStatus - Reads expired only when no terminal column is set`() {
+    fun `toStatus - Read expired only when no terminal column is set`() {
         val entity = entity(expirationDate = LocalDateTime.now().minusMinutes(1))
 
         assertEquals(InteractiveFlowSessionStatus.EXPIRED, mapper.toStatus(entity))
     }
 
     @Test
-    fun `toStatus - Stays completed for a session that has since expired`() {
+    fun `toStatus - Stay completed for a session that has since expired`() {
         val entity = entity(
             completeDate = LocalDateTime.now().minusMinutes(30),
             expirationDate = LocalDateTime.now().minusMinutes(1)
@@ -365,7 +365,7 @@ class InteractiveFlowSessionMapperTest {
     }
 
     @Test
-    fun `toStatus - Stays cancelled for a session that has since expired`() {
+    fun `toStatus - Stay cancelled for a session that has since expired`() {
         val entity = entity(
             cancelDate = LocalDateTime.now().minusMinutes(30),
             expirationDate = LocalDateTime.now().minusMinutes(1)
@@ -375,12 +375,12 @@ class InteractiveFlowSessionMapperTest {
     }
 
     @Test
-    fun `toStatus - Reads ongoing when nothing terminal happened and the session is live`() {
+    fun `toStatus - Read ongoing when nothing terminal happened and the session is live`() {
         assertEquals(InteractiveFlowSessionStatus.ONGOING, mapper.toStatus(entity()))
     }
 
     @Test
-    fun `toInteractiveFlowSessionAs - Builds an expired session as OnGoing`() {
+    fun `toInteractiveFlowSessionAs - Build an expired session as OnGoing`() {
         val userId = UUID.randomUUID()
         val entity = entity(
             userId = userId,
@@ -397,7 +397,7 @@ class InteractiveFlowSessionMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSessionAs - Builds a completed session that has since expired as Completed`() {
+    fun `toInteractiveFlowSessionAs - Build a completed session that has since expired as Completed`() {
         val entity = entity(
             userId = UUID.randomUUID(),
             completeDate = LocalDateTime.now().minusMinutes(30),
@@ -412,7 +412,7 @@ class InteractiveFlowSessionMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSession - Carries the flow type and the steps whatever the status of the session`() {
+    fun `toInteractiveFlowSession - Carry the flow type and the steps whatever the status of the session`() {
         val steps = arrayOf(InteractiveFlowStep.CONFIRM.name, InteractiveFlowStep.MFA_ENROLLMENT.name)
         val flowType = InteractiveFlowType.MFA_ENROLLMENT.name
         val sessions = listOf(
@@ -447,7 +447,7 @@ class InteractiveFlowSessionMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSession - throws when the flow type is unknown`() {
+    fun `toInteractiveFlowSession - throw when the flow type is unknown`() {
         val entity = entity(flowType = "NOT_A_FLOW_TYPE")
 
         val exception = assertThrows<BusinessException> {
@@ -458,7 +458,7 @@ class InteractiveFlowSessionMapperTest {
     }
 
     @Test
-    fun `toFlowType - Reads the column whatever the status of the session`() {
+    fun `toFlowType - Read the column whatever the status of the session`() {
         val entity = entity(
             flowType = InteractiveFlowType.LINK_PROVIDER.name,
             errorDate = LocalDateTime.now().minusMinutes(1),
@@ -469,7 +469,7 @@ class InteractiveFlowSessionMapperTest {
     }
 
     @Test
-    fun `toSteps - Reads the column whatever the status of the session`() {
+    fun `toSteps - Read the column whatever the status of the session`() {
         val entity = entity(
             rawSteps = arrayOf(InteractiveFlowStep.SIGN_UP.name, InteractiveFlowStep.CLAIMS.name),
             cancelDate = LocalDateTime.now().minusMinutes(1)
@@ -479,7 +479,7 @@ class InteractiveFlowSessionMapperTest {
     }
 
     @Test
-    fun `toSteps - Throws when a step is unknown`() {
+    fun `toSteps - Throw when a step is unknown`() {
         val entity = entity(rawSteps = arrayOf("NOT_A_STEP"))
 
         val exception = assertThrows<BusinessException> { mapper.toSteps(entity) }
@@ -489,7 +489,7 @@ class InteractiveFlowSessionMapperTest {
     }
 
     @Test
-    fun `toCompletedSteps - Reads the column whatever the status of the session`() {
+    fun `toCompletedSteps - Read the column whatever the status of the session`() {
         val entity = entity(
             completedSteps = arrayOf(InteractiveFlowStep.CONFIRM.name),
             errorDate = LocalDateTime.now().minusMinutes(1),
@@ -500,7 +500,7 @@ class InteractiveFlowSessionMapperTest {
     }
 
     @Test
-    fun `toCompletedSteps - Throws when a completed step is unknown`() {
+    fun `toCompletedSteps - Throw when a completed step is unknown`() {
         val entity = entity(completedSteps = arrayOf("NOT_A_STEP"))
 
         val exception = assertThrows<BusinessException> { mapper.toCompletedSteps(entity) }

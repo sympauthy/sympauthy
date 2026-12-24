@@ -40,7 +40,7 @@ class ErrorControllerTest {
     private val observed = observedRequestOf()
 
     @Test
-    fun `getError - Renders the failure the helper answers in the locale the request asks for`() = runTest {
+    fun `getError - Render the failure the helper answers in the locale the request asks for`() = runTest {
         val request = mockk<HttpRequest<*>> {
             every { locale } returns Optional.of(Locale.FRANCE)
         }
@@ -66,7 +66,7 @@ class ErrorControllerTest {
     }
 
     @Test
-    fun `getError - Offers no way out where the state resolves to no session`() = runTest {
+    fun `getError - Offer no way out where the state resolves to no session`() = runTest {
         val request = mockk<HttpRequest<*>> {
             every { locale } returns Optional.of(Locale.FRANCE)
         }
@@ -87,7 +87,7 @@ class ErrorControllerTest {
     }
 
     @Test
-    fun `getError - Answers the redirect the helper answers with only redirect_url`() = runTest {
+    fun `getError - Answer the redirect the helper answers with only redirect_url`() = runTest {
         val redirectUri = URI.create("https://flow.example.com/sign-in?state=encoded-state")
         coEvery {
             interactiveAuthFlowSessionControllerUtil.fetchSessionThenAnswerFailureOrRedirect<FlowErrorResource>(

@@ -208,7 +208,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     )
 
     @Test
-    fun `parseCodeChallenge - Returns challenge and S256 method when both provided`() {
+    fun `parseCodeChallenge - Return challenge and S256 method when both provided`() {
         val (challenge, method, error) = manager.parseCodeChallenge("test-challenge", "S256")
 
         assertEquals("test-challenge", challenge)
@@ -217,7 +217,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `parseCodeChallenge - Defaults to S256 when method not provided`() {
+    fun `parseCodeChallenge - Default to S256 when method not provided`() {
         val (challenge, method, error) = manager.parseCodeChallenge("test-challenge", null)
 
         assertEquals("test-challenge", challenge)
@@ -226,7 +226,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `parseCodeChallenge - Returns error for unsupported method`() {
+    fun `parseCodeChallenge - Return error for unsupported method`() {
         val (challenge, method, error) = manager.parseCodeChallenge("test-challenge", "plain")
 
         assertNull(challenge)
@@ -236,7 +236,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `parseCodeChallenge - Returns error when code_challenge is missing`() {
+    fun `parseCodeChallenge - Return error when code_challenge is missing`() {
         val (challenge, method, error) = manager.parseCodeChallenge(null, null)
 
         assertNull(challenge)
@@ -429,7 +429,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `startAuthorizationWith - Stores error when client_id is null`() = runTest {
+    fun `startAuthorizationWith - Store error when client_id is null`() = runTest {
         val clientException = businessExceptionOf(detailsId = "client.parse_requested.missing")
         setupDefaultFlow()
         coEvery { clientManager.parseRequestedClient(null) } throws clientException
@@ -473,7 +473,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `startAuthorizationWith - Stores error when client_id is unknown`() = runTest {
+    fun `startAuthorizationWith - Store error when client_id is unknown`() = runTest {
         val clientException = businessExceptionOf(detailsId = "client.invalid_client_id")
         setupDefaultFlow()
         coEvery { clientManager.parseRequestedClient("unknown") } throws clientException
@@ -517,7 +517,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `startAuthorizationWith - Keeps the well-formed ui_locales on a session it fails`() = runTest {
+    fun `startAuthorizationWith - Keep the well-formed ui_locales on a session it fails`() = runTest {
         setupDefaultFlow()
         coEvery { clientManager.parseRequestedClient("unknown") } throws
             businessExceptionOf(detailsId = "client.invalid_client_id")
@@ -611,7 +611,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
         }
 
     @Test
-    fun `startAuthorizationWith - Uses default flow when client has no authorizationFlow`() = runTest {
+    fun `startAuthorizationWith - Use default flow when client has no authorizationFlow`() = runTest {
         val client = mockk<Client> {
             every { authorizationFlow } returns null
             every { supportsGrantType(any()) } returns true
@@ -658,7 +658,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `startAuthorizationWith - Stores scope error when scope is invalid`() = runTest {
+    fun `startAuthorizationWith - Store scope error when scope is invalid`() = runTest {
         val client = mockk<Client> {
             every { authorizationFlow } returns null
             every { supportsGrantType(any()) } returns true
@@ -780,7 +780,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `startAuthorizationWith - Fails the session with the refusal of the invitation`() = runTest {
+    fun `startAuthorizationWith - Fail the session with the refusal of the invitation`() = runTest {
         val refusal = businessExceptionOf("invitation.disabled")
 
         val (error, requestError, invitationId) = startAuthorizationWithInvitation(refusal)
@@ -791,7 +791,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `startAuthorizationWith - Keeps an invitation the invitation manager accepts`() = runTest {
+    fun `startAuthorizationWith - Keep an invitation the invitation manager accepts`() = runTest {
         val (error, _, invitationId) = startAuthorizationWithInvitation(refusal = null)
 
         assertNull(error)
@@ -800,7 +800,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
 
     @Test
     @Suppress("MaxLineLength")
-    fun `startAuthorizationWith - Keeps the redirect URI of a client not allowed the grant to answer unauthorized_client`() =
+    fun `startAuthorizationWith - Keep the redirect URI of a client not allowed the grant to answer unauthorized_client`() =
         runTest {
             val client = mockk<Client> {
                 every { authorizationFlow } returns null
@@ -853,7 +853,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
         }
 
     @Test
-    fun `startAuthorizationWith - Skips scope validation when client is null`() = runTest {
+    fun `startAuthorizationWith - Skip scope validation when client is null`() = runTest {
         setupDefaultFlow()
         coEvery { clientManager.parseRequestedClient(null) } throws businessExceptionOf(
             detailsId = "client.parse_requested.missing"
@@ -897,7 +897,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `startAuthorizationWith - Stores redirect_uri error when redirect_uri is blank`() = runTest {
+    fun `startAuthorizationWith - Store redirect_uri error when redirect_uri is blank`() = runTest {
         val client = mockk<Client> {
             every { authorizationFlow } returns null
             every { supportsGrantType(any()) } returns true
@@ -948,7 +948,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `startAuthorizationWith - Stores the request object refusal ahead of a redirect_uri it may have carried`() =
+    fun `startAuthorizationWith - Store the request object refusal ahead of a redirect_uri it may have carried`() =
         runTest {
             val client = mockk<Client> {
                 every { authorizationFlow } returns null
@@ -1002,7 +1002,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
         }
 
     @Test
-    fun `startAuthorizationWith - Skips redirect_uri validation when client is null`() = runTest {
+    fun `startAuthorizationWith - Skip redirect_uri validation when client is null`() = runTest {
         setupDefaultFlow()
         coEvery { clientManager.parseRequestedClient(null) } throws businessExceptionOf(
             detailsId = "client.parse_requested.missing"
@@ -1046,7 +1046,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `startAuthorizationWith - Stores PKCE error when code_challenge is missing`() = runTest {
+    fun `startAuthorizationWith - Store PKCE error when code_challenge is missing`() = runTest {
         val client = mockk<Client> {
             every { authorizationFlow } returns null
             every { supportsGrantType(any()) } returns true
@@ -1097,7 +1097,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `startAuthorizationWith - Stores code_challenge and S256 on valid PKCE request`() = runTest {
+    fun `startAuthorizationWith - Store code_challenge and S256 on valid PKCE request`() = runTest {
         val client = mockk<Client> {
             every { authorizationFlow } returns null
             every { supportsGrantType(any()) } returns true
@@ -1191,7 +1191,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `startAuthorizationWith - Uses first error when multiple validations fail`() = runTest {
+    fun `startAuthorizationWith - Use first error when multiple validations fail`() = runTest {
         val client = mockk<Client> {
             every { authorizationFlow } returns null
             every { supportsGrantType(any()) } returns true
@@ -1248,7 +1248,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `startAuthorizationWith - Passes state to startOAuth2Session`() = runTest {
+    fun `startAuthorizationWith - Pass state to startOAuth2Session`() = runTest {
         val client = mockk<Client> {
             every { authorizationFlow } returns null
             every { supportsGrantType(any()) } returns true
@@ -1295,7 +1295,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `startAuthorizationWith - Passes the claims the request asked for to startOAuth2Session`() = runTest {
+    fun `startAuthorizationWith - Pass the claims the request asked for to startOAuth2Session`() = runTest {
         val client = mockk<Client> {
             every { authorizationFlow } returns null
             every { supportsGrantType(any()) } returns true
@@ -1346,7 +1346,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `startAuthorizationWith - Stores the refusal of a claims parameter it cannot read`() = runTest {
+    fun `startAuthorizationWith - Store the refusal of a claims parameter it cannot read`() = runTest {
         val client = mockk<Client> {
             every { authorizationFlow } returns null
             every { supportsGrantType(any()) } returns true
@@ -1397,7 +1397,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `startAuthorizationWith - Refuses a request otherwise valid with login_required under prompt=none`() =
+    fun `startAuthorizationWith - Refuse a request otherwise valid with login_required under prompt=none`() =
         runTest {
             val (errorSlot, requestErrorSlot) = startWithPrompt("none")
 
@@ -1406,7 +1406,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
         }
 
     @Test
-    fun `startAuthorizationWith - Stores the refusal of another parameter ahead of login_required`() = runTest {
+    fun `startAuthorizationWith - Store the refusal of another parameter ahead of login_required`() = runTest {
         val (errorSlot, requestErrorSlot) = startWithPrompt("none", codeChallenge = null)
 
         assertEquals("authorize.pkce.missing_code_challenge", errorSlot.captured?.detailsId)
@@ -1432,7 +1432,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `startAuthorizationWith - Refuses none beside another value with invalid_request`() = runTest {
+    fun `startAuthorizationWith - Refuse none beside another value with invalid_request`() = runTest {
         val (errorSlot, requestErrorSlot) = startWithPrompt("none login")
 
         assertEquals("authorize.prompt.none_with_other_values", errorSlot.captured?.detailsId)
@@ -1440,7 +1440,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `startAuthorizationWith - Stores the refusal of another parameter ahead of none beside another value`() =
+    fun `startAuthorizationWith - Store the refusal of another parameter ahead of none beside another value`() =
         runTest {
             val (errorSlot, _) = startWithPrompt("none login", maxAge = "-1")
 
@@ -1458,7 +1458,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `startAuthorizationWith - Serves login and select_account as a request without prompt`() = runTest {
+    fun `startAuthorizationWith - Serve login and select_account as a request without prompt`() = runTest {
         val (errorSlot, requestErrorSlot) = startWithPrompt("login select_account")
 
         assertNull(errorSlot.captured)
@@ -1466,20 +1466,20 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `startAuthorizationWith - Answers silent where prompt holds none, alone or beside another value`() =
+    fun `startAuthorizationWith - Answer silent where prompt holds none, alone or beside another value`() =
         runTest {
             assertTrue(startWithPrompt("none").third.silent)
             assertTrue(startWithPrompt("login none").third.silent)
         }
 
     @Test
-    fun `startAuthorizationWith - Answers not silent where prompt holds no none`() = runTest {
+    fun `startAuthorizationWith - Answer not silent where prompt holds no none`() = runTest {
         assertFalse(startWithPrompt("NONE login").third.silent)
         assertFalse(startWithPrompt("login select_account").third.silent)
     }
 
     @Test
-    fun `startAuthorizationWith - Opens on the sign-up page where prompt holds create and the end-user may sign up`() =
+    fun `startAuthorizationWith - Open on the sign-up page where prompt holds create and the end-user may sign up`() =
         runTest {
             every { uncheckedAuthConfig.passwordEnabled } returns true
             every { defaultFlow.signUpUri } returns URI("https://auth.example.com/sign-up")
@@ -1488,7 +1488,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
         }
 
     @Test
-    fun `startAuthorizationWith - Opens on the sign-up page where create is beside login or select_account`() =
+    fun `startAuthorizationWith - Open on the sign-up page where create is beside login or select_account`() =
         runTest {
             every { uncheckedAuthConfig.passwordEnabled } returns true
             every { defaultFlow.signUpUri } returns URI("https://auth.example.com/sign-up")
@@ -1503,12 +1503,12 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
         }
 
     @Test
-    fun `startAuthorizationWith - Does not open on the sign-up page where prompt holds no create`() = runTest {
+    fun `startAuthorizationWith - Do not open on the sign-up page where prompt holds no create`() = runTest {
         assertFalse(startWithPrompt("login CREATE").third.opensOnSignUp)
     }
 
     @Test
-    fun `startAuthorizationWith - Ignores create where the audience does not let the end-user sign up uninvited`() =
+    fun `startAuthorizationWith - Ignore create where the audience does not let the end-user sign up uninvited`() =
         runTest {
             val (errorSlot, _, started) = startWithPrompt("create", client = clientOfAudience(signUpEnabled = false))
 
@@ -1517,7 +1517,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
         }
 
     @Test
-    fun `startAuthorizationWith - Opens on the sign-up page where only a provider lets the end-user sign up`() =
+    fun `startAuthorizationWith - Open on the sign-up page where only a provider lets the end-user sign up`() =
         runTest {
             every { uncheckedAuthConfig.passwordEnabled } returns false
             coEvery { providerManager.listEnabledProviders() } returns listOf(mockk<EnabledProvider>())
@@ -1527,7 +1527,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
         }
 
     @Test
-    fun `startAuthorizationWith - Ignores create where neither a password nor a provider lets the end-user sign up`() =
+    fun `startAuthorizationWith - Ignore create where neither a password nor a provider lets the end-user sign up`() =
         runTest {
             every { uncheckedAuthConfig.passwordEnabled } returns false
             coEvery { providerManager.listEnabledProviders() } returns emptyList()
@@ -1539,14 +1539,14 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
         }
 
     @Test
-    fun `startAuthorizationWith - Ignores create where the flow declares no sign-up page`() = runTest {
+    fun `startAuthorizationWith - Ignore create where the flow declares no sign-up page`() = runTest {
         every { defaultFlow.signUpUri } returns null
 
         assertFalse(startWithPrompt("create", client = clientOfAudience(signUpEnabled = true)).third.opensOnSignUp)
     }
 
     @Test
-    fun `startAuthorizationWith - Refuses create beside none, without opening on the sign-up page`() = runTest {
+    fun `startAuthorizationWith - Refuse create beside none, without opening on the sign-up page`() = runTest {
         val (errorSlot, requestErrorSlot, started) = startWithPrompt("none create")
 
         assertEquals("authorize.prompt.none_with_other_values", errorSlot.captured?.detailsId)
@@ -1555,12 +1555,12 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `startAuthorizationWith - Does not open a refused request on the sign-up page`() = runTest {
+    fun `startAuthorizationWith - Do not open a refused request on the sign-up page`() = runTest {
         assertFalse(startWithPrompt("create", codeChallenge = null).third.opensOnSignUp)
     }
 
     @Test
-    fun `pageToOpenOn - Answers the sign-up page in place of a sign-in letting the end-user sign up`() {
+    fun `pageToOpenOn - Answer the sign-up page in place of a sign-in letting the end-user sign up`() {
         assertEquals(
             InteractiveFlowStepPage.SignUp,
             startedAuthorization(opensOnSignUp = true).pageToOpenOn(SIGN_IN_ANY_ACCOUNT)
@@ -1568,14 +1568,14 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `pageToOpenOn - Answers a sign-in not letting the end-user sign up`() {
+    fun `pageToOpenOn - Answer a sign-in not letting the end-user sign up`() {
         val signIn = SIGN_IN_ANY_ACCOUNT.copy(signUpAllowed = false)
 
         assertEquals(signIn, startedAuthorization(opensOnSignUp = true).pageToOpenOn(signIn))
     }
 
     @Test
-    fun `pageToOpenOn - Answers a page other than the sign-in`() {
+    fun `pageToOpenOn - Answer a page other than the sign-in`() {
         assertEquals(
             InteractiveFlowStepPage.Error,
             startedAuthorization(opensOnSignUp = true).pageToOpenOn(InteractiveFlowStepPage.Error)
@@ -1583,7 +1583,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `pageToOpenOn - Answers the sign-in where the request does not open on the sign-up page`() {
+    fun `pageToOpenOn - Answer the sign-in where the request does not open on the sign-up page`() {
         assertEquals(
             SIGN_IN_ANY_ACCOUNT,
             startedAuthorization(opensOnSignUp = false).pageToOpenOn(SIGN_IN_ANY_ACCOUNT)
@@ -1669,7 +1669,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `startAuthorizationWith - Passes nonce to startOAuth2Session`() = runTest {
+    fun `startAuthorizationWith - Pass nonce to startOAuth2Session`() = runTest {
         val client = mockk<Client> {
             every { authorizationFlow } returns null
             every { supportsGrantType(any()) } returns true
@@ -1716,7 +1716,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `startOAuth2Session - Starts an authorization with the sign-in, the claims and their validation`() = runTest {
+    fun `startOAuth2Session - Start an authorization with the sign-in, the claims and their validation`() = runTest {
         val steps = stubNewSession()
 
         manager.startOAuth2Session()
@@ -1728,7 +1728,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `startOAuth2Session - Starts with the sign-up where an invitation brought the end-user`() = runTest {
+    fun `startOAuth2Session - Start with the sign-up where an invitation brought the end-user`() = runTest {
         val steps = stubNewSession()
 
         manager.startOAuth2Session(invitationId = UUID.randomUUID())
@@ -1854,19 +1854,19 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `checkSignUpAllowed - Succeeds when sign-up is enabled`() = runTest {
+    fun `checkSignUpAllowed - Succeed when sign-up is enabled`() = runTest {
         val oauth2 = oauth2AndClient(signUpEnabled = true, invitationEnabled = false)
         manager.checkSignUpAllowed(oauth2, recoverable = true)
     }
 
     @Test
-    fun `checkSignUpAllowed - Succeeds when both sign-up and invitation enabled without invitation`() = runTest {
+    fun `checkSignUpAllowed - Succeed when both sign-up and invitation enabled without invitation`() = runTest {
         val oauth2 = oauth2AndClient(invitationId = null, signUpEnabled = true, invitationEnabled = true)
         manager.checkSignUpAllowed(oauth2, recoverable = true)
     }
 
     @Test
-    fun `checkSignUpAllowed - Succeeds when invitation required and invitation is bound`() = runTest {
+    fun `checkSignUpAllowed - Succeed when invitation required and invitation is bound`() = runTest {
         val oauth2 = oauth2AndClient(
             invitationId = UUID.randomUUID(),
             signUpEnabled = false,
@@ -1876,7 +1876,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `checkSignUpAllowed - Throws when both sign-up and invitation are disabled`() = runTest {
+    fun `checkSignUpAllowed - Throw when both sign-up and invitation are disabled`() = runTest {
         val oauth2 = oauth2AndClient(signUpEnabled = false, invitationEnabled = false)
 
         val exception = assertThrows<BusinessException> {
@@ -1886,7 +1886,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `checkSignUpAllowed - Throws when invitation required but not bound`() = runTest {
+    fun `checkSignUpAllowed - Throw when invitation required but not bound`() = runTest {
         val oauth2 = oauth2AndClient(invitationId = null, signUpEnabled = false, invitationEnabled = true)
 
         val exception = assertThrows<BusinessException> {
@@ -1896,7 +1896,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `checkSignUpAllowed - Respects recoverable flag`() = runTest {
+    fun `checkSignUpAllowed - Respect recoverable flag`() = runTest {
         val oauth2 = oauth2AndClient(signUpEnabled = false, invitationEnabled = false)
 
         val recoverableException = assertThrows<BusinessException> {
@@ -1911,7 +1911,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `checkSignUpAllowed - Refuses with a 400 the session is failed with`() = runTest {
+    fun `checkSignUpAllowed - Refuse with a 400 the session is failed with`() = runTest {
         val disabled = oauth2AndClient(signUpEnabled = false, invitationEnabled = false)
         val invitationRequired = oauth2AndClient(invitationId = null, signUpEnabled = false, invitationEnabled = true)
 
@@ -1924,7 +1924,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `isSignUpOffered - Offers the sign-up page where signing up with a password is enabled`() = runTest {
+    fun `isSignUpOffered - Offer the sign-up page where signing up with a password is enabled`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
         coEvery { manager.isSignUpAllowed(session) } returns true
         every { defaultFlow.signUpUri } returns URI("https://auth.example.com/sign-up")
@@ -1934,7 +1934,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `isSignUpOffered - Offers the sign-up page where only a provider is enabled`() = runTest {
+    fun `isSignUpOffered - Offer the sign-up page where only a provider is enabled`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
         coEvery { manager.isSignUpAllowed(session) } returns true
         every { defaultFlow.signUpUri } returns URI("https://auth.example.com/sign-up")
@@ -1945,7 +1945,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `isSignUpOffered - Offers no sign-up page where neither a password nor a provider is enabled`() = runTest {
+    fun `isSignUpOffered - Offer no sign-up page where neither a password nor a provider is enabled`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
         coEvery { manager.isSignUpAllowed(session) } returns true
         every { defaultFlow.signUpUri } returns URI("https://auth.example.com/sign-up")
@@ -1956,7 +1956,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `isSignUpOffered - Offers no sign-up page where the flow declares none`() = runTest {
+    fun `isSignUpOffered - Offer no sign-up page where the flow declares none`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
         coEvery { manager.isSignUpAllowed(session) } returns true
         every { defaultFlow.signUpUri } returns null
@@ -1965,7 +1965,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `isSignUpOffered - Offers no sign-up page where the end-user may not sign up`() = runTest {
+    fun `isSignUpOffered - Offer no sign-up page where the end-user may not sign up`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
         coEvery { manager.isSignUpAllowed(session) } returns false
 
@@ -2020,7 +2020,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `listLockedClaims - Locks the claims of the invitation while no account is on the session`() = runTest {
+    fun `listLockedClaims - Lock the claims of the invitation while no account is on the session`() = runTest {
         val session = session(userId = null)
         val email = claimOf("email")
         val lockedEmail = LockedClaim(claim = email, value = "jane@enterprise.com")
@@ -2030,7 +2030,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `listLockedClaims - Answers only the claims it is asked about`() = runTest {
+    fun `listLockedClaims - Answer only the claims it is asked about`() = runTest {
         val session = session(userId = null)
         val email = claimOf("email")
         val lockedEmail = LockedClaim(claim = email, value = "jane@enterprise.com")
@@ -2041,7 +2041,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `listLockedClaims - Locks a claim the account this session signed up holds the value of`() = runTest {
+    fun `listLockedClaims - Lock a claim the account this session signed up holds the value of`() = runTest {
         val userId = UUID.randomUUID()
         val session = session(userId = userId, signedUp = true)
         val email = claimOf("email")
@@ -2058,7 +2058,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `listLockedClaims - Unlocks a claim the account this session signed up holds another value of`() = runTest {
+    fun `listLockedClaims - Unlock a claim the account this session signed up holds another value of`() = runTest {
         val userId = UUID.randomUUID()
         val session = session(userId = userId, signedUp = true)
         val email = claimOf("email")
@@ -2075,7 +2075,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `listLockedClaims - Locks nothing on a session that signed in to an existing account`() = runTest {
+    fun `listLockedClaims - Lock nothing on a session that signed in to an existing account`() = runTest {
         val session = session(userId = UUID.randomUUID(), signedUp = false)
         coEvery { manager.fetchOAuth2(session) } returns mockk()
 
@@ -2084,7 +2084,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `listLockedClaims - Locks nothing on a session started without an invitation`() = runTest {
+    fun `listLockedClaims - Lock nothing on a session started without an invitation`() = runTest {
         val session = session(userId = null)
         coEvery { manager.fetchOAuth2(session) } returns
             mockk<InteractiveFlowSessionTypeOAuth2Authorize> { every { invitationId } returns null }
@@ -2093,7 +2093,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `listInvitationClaims - Proposes the claims of the invitation to the account this session signed up`() =
+    fun `listInvitationClaims - Propose the claims of the invitation to the account this session signed up`() =
         runTest {
             val userId = UUID.randomUUID()
             val session = session(userId = userId, signedUp = true)
@@ -2108,7 +2108,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
         }
 
     @Test
-    fun `listInvitationClaims - Stops proposing a claim the account holds a row for, even without a value`() =
+    fun `listInvitationClaims - Stop proposing a claim the account holds a row for, even without a value`() =
         runTest {
             val userId = UUID.randomUUID()
             val session = session(userId = userId, signedUp = true)
@@ -2123,7 +2123,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
         }
 
     @Test
-    fun `listInvitationClaims - Answers only the claims it is asked about`() = runTest {
+    fun `listInvitationClaims - Answer only the claims it is asked about`() = runTest {
         val session = session(userId = UUID.randomUUID(), signedUp = true)
         val oauth2 = invited(
             lockedClaims = emptyList(),
@@ -2137,7 +2137,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `listInvitationClaims - Proposes the claims of the invitation while no account is on the session`() =
+    fun `listInvitationClaims - Propose the claims of the invitation while no account is on the session`() =
         runTest {
             val session = session(userId = null)
             val email = claimOf("email")
@@ -2153,7 +2153,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
         }
 
     @Test
-    fun `listInvitationClaims - Answers nothing on a session that signed in to an existing account`() = runTest {
+    fun `listInvitationClaims - Answer nothing on a session that signed in to an existing account`() = runTest {
         val session = session(userId = UUID.randomUUID(), signedUp = false)
 
         assertEquals(SessionInvitationClaims.NONE, manager.listInvitationClaims(session, mockk(), listOf(mockk())))
@@ -2161,7 +2161,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `listInvitationClaims - Answers nothing on a session started without an invitation`() = runTest {
+    fun `listInvitationClaims - Answer nothing on a session started without an invitation`() = runTest {
         val session = session(userId = UUID.randomUUID(), signedUp = true)
         val oauth2 = mockk<InteractiveFlowSessionTypeOAuth2Authorize> { every { invitationId } returns null }
 
@@ -2169,7 +2169,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `fetchReadableOAuth2OrNull - Returns the record of an authorization`() = runTest {
+    fun `fetchReadableOAuth2OrNull - Return the record of an authorization`() = runTest {
         val session = authorizationSessionWithId()
         val entity = mockk<InteractiveFlowSessionTypeOAuth2AuthorizeEntity>()
         val oauth2 = mockk<InteractiveFlowSessionTypeOAuth2Authorize>()
@@ -2180,7 +2180,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `fetchReadableOAuth2OrNull - Returns null for an authorization carrying no record`() = runTest {
+    fun `fetchReadableOAuth2OrNull - Return null for an authorization carrying no record`() = runTest {
         val session = authorizationSessionWithId()
         coEvery { oauth2Repository.findBySessionId(session.id) } returns null
 
@@ -2188,7 +2188,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `fetchReadableOAuth2OrNull - Returns null where the record cannot be read back`() = runTest {
+    fun `fetchReadableOAuth2OrNull - Return null where the record cannot be read back`() = runTest {
         val session = authorizationSessionWithId()
         val entity = mockk<InteractiveFlowSessionTypeOAuth2AuthorizeEntity>()
         coEvery { oauth2Repository.findBySessionId(session.id) } returns entity
@@ -2201,7 +2201,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `fetchReadableOAuth2OrNull - Returns null without reading a record for a session running another type`() =
+    fun `fetchReadableOAuth2OrNull - Return null without reading a record for a session running another type`() =
         runTest {
             // oauth2Repository is left unstubbed: reaching the assertion proves the read was never made.
             val session = mockk<FailedInteractiveFlowSession> {

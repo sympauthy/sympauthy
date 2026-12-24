@@ -12,14 +12,14 @@ import org.junit.jupiter.api.extension.ExtendWith
 class StateAuthenticationTest {
 
     @Test
-    fun `getRoles returns HAS_STATE when state is non-null`() {
+    fun `getRoles - Return HAS_STATE when state is non-null`() {
         val auth = StateAuthentication("some-jwt")
 
         assertTrue(auth.roles.contains(HAS_STATE))
     }
 
     @Test
-    fun `stateOrNull returns state when instance is StateAuthentication`() {
+    fun `stateOrNull - Return the state when the instance is a StateAuthentication`() {
         val state = "some-jwt"
         val auth = StateAuthentication(state)
 
@@ -27,7 +27,7 @@ class StateAuthenticationTest {
     }
 
     @Test
-    fun `stateOrNull returns null when instance is not StateAuthentication`() {
+    fun `stateOrNull - Return null when the instance is not a StateAuthentication`() {
         val auth = mockk<Authentication>()
 
         assertNull(auth.stateOrNull)

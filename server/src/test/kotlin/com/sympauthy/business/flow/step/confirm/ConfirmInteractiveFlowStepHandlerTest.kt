@@ -35,7 +35,7 @@ class ConfirmInteractiveFlowStepHandlerTest {
     private val session = mockk<OnGoingInteractiveFlowSession>()
 
     @Test
-    fun `prepareUndo - Takes the approval back`() = runTest {
+    fun `prepareUndo - Take the approval back`() = runTest {
         coEvery { confirmManager.fetchConfirmOrNull(session) } returns mockk { every { confirmed } returns true }
         coJustRun { confirmManager.markUnconfirmed(session) }
 
@@ -46,21 +46,21 @@ class ConfirmInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `prepareUndo - Passes over a confirmation not given`() = runTest {
+    fun `prepareUndo - Pass over a confirmation not given`() = runTest {
         coEvery { confirmManager.fetchConfirmOrNull(session) } returns null
 
         assertEquals(PreparedUndo.Pass, handler.prepareUndo(session))
     }
 
     @Test
-    fun `nextPageOrNull - Returns Confirm when the session carries no confirm record`() = runTest {
+    fun `nextPageOrNull - Return Confirm when the session carries no confirm record`() = runTest {
         coEvery { confirmManager.fetchConfirmOrNull(session) } returns null
 
         assertEquals(InteractiveFlowStepPage.Confirm, handler.nextPageOrNull(session, mockk()))
     }
 
     @Test
-    fun `nextPageOrNull - Returns Confirm while the confirmation is still pending`() = runTest {
+    fun `nextPageOrNull - Return Confirm while the confirmation is still pending`() = runTest {
         val confirm = mockk<InteractiveFlowSessionStepConfirm> { coEvery { confirmed } returns false }
         coEvery { confirmManager.fetchConfirmOrNull(session) } returns confirm
 
@@ -68,7 +68,7 @@ class ConfirmInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `nextPageOrNull - Returns null once the end-user has confirmed`() = runTest {
+    fun `nextPageOrNull - Return null once the end-user has confirmed`() = runTest {
         val confirm = mockk<InteractiveFlowSessionStepConfirm> { coEvery { confirmed } returns true }
         coEvery { confirmManager.fetchConfirmOrNull(session) } returns confirm
 
@@ -76,7 +76,7 @@ class ConfirmInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `debugInformation - Names the action, the client that asked and when it was approved`() = runTest {
+    fun `debugInformation - Name the action, the client that asked and when it was approved`() = runTest {
         val confirmedDate = LocalDateTime.now()
         coEvery { confirmManager.fetchConfirmOrNull(session) } returns InteractiveFlowSessionStepConfirm(
             sessionId = UUID.randomUUID(),
@@ -97,7 +97,7 @@ class ConfirmInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `debugInformation - Says an administrator asked when the record names no client`() = runTest {
+    fun `debugInformation - Say an administrator asked when the record names no client`() = runTest {
         coEvery { confirmManager.fetchConfirmOrNull(session) } returns InteractiveFlowSessionStepConfirm(
             sessionId = UUID.randomUUID(),
             action = ConfirmActionType.ENROLL_MFA,
@@ -113,7 +113,7 @@ class ConfirmInteractiveFlowStepHandlerTest {
     }
 
     @Test
-    fun `debugInformation - Emits every code with no value when the session carries no confirm record`() =
+    fun `debugInformation - Emit every code with no value when the session carries no confirm record`() =
         runTest {
             coEvery { confirmManager.fetchConfirmOrNull(session) } returns null
 
@@ -124,7 +124,7 @@ class ConfirmInteractiveFlowStepHandlerTest {
         }
 
     @Test
-    fun `debugInformation - Answers for a session that has no user and reached a terminal status`() = runTest {
+    fun `debugInformation - Answer for a session that has no user and reached a terminal status`() = runTest {
         val failed = mockk<FailedInteractiveFlowSession>()
         coEvery { confirmManager.fetchConfirmOrNull(failed) } returns null
 

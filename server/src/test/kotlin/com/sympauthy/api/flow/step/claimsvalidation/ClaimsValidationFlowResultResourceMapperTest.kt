@@ -29,7 +29,7 @@ class ClaimsValidationFlowResultResourceMapperTest {
     )
 
     @Test
-    fun `toFlowResource - Publishes the media and the reasons by the names they are published under`() {
+    fun `toFlowResource - Publish the media and the reasons by the names they are published under`() {
         val resource = mapper.toFlowResource(validationCode, codeLength = 6, cancelUrl = null, backUrl = null)
 
         assertEquals("sms", resource.media)
@@ -38,14 +38,14 @@ class ClaimsValidationFlowResultResourceMapperTest {
     }
 
     @Test
-    fun `toFlowResource - Publishes the code length beside the code`() {
+    fun `toFlowResource - Publish the code length beside the code`() {
         val resource = mapper.toFlowResource(validationCode, codeLength = 8, cancelUrl = null, backUrl = null)
 
         assertEquals(8, resource.codeLength)
     }
 
     @Test
-    fun `toFlowResource - Publishes the media of a redirect by the name it is published under`() {
+    fun `toFlowResource - Publish the media of a redirect by the name it is published under`() {
         val resource = mapper.toFlowResource(ValidationCodeMedia.EMAIL, URI.create("https://example.com/next"))
 
         assertEquals("email", resource.media)
@@ -53,14 +53,14 @@ class ClaimsValidationFlowResultResourceMapperTest {
     }
 
     @Test
-    fun `toResendResultResource - Publishes the media by the name it is published under`() {
+    fun `toResendResultResource - Publish the media by the name it is published under`() {
         val resource = mapper.toResendResultResource(ValidationCodeMedia.EMAIL, false, null)
 
         assertEquals("email", resource.media)
     }
 
     @Test
-    fun `toResource - Serializes every property under its snake_case name`() {
+    fun `toResource - Serialize every property under its snake_case name`() {
         val json = ObjectMapper.getDefault().writeValueAsString(mapper.toResource(validationCode))
 
         val properties = ObjectMapper.getDefault().readValue(json, Map::class.java)?.keys

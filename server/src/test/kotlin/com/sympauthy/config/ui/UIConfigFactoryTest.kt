@@ -79,12 +79,12 @@ class UIConfigFactoryTest {
     }
 
     @Test
-    fun `provideUIConfig - Refuses a blank display name`() {
+    fun `provideUIConfig - Refuse a blank display name`() {
         assertEquals(listOf("ui.display-name" to "config.empty"), provide(displayName = " ").errors())
     }
 
     @Test
-    fun `provideUIConfig - Keeps the colours by role`() {
+    fun `provideUIConfig - Keep the colours by role`() {
         val light = mapOf(
             "primary" to "#0f766e", "ink-50" to "#111111", "accent" to "#222222", "nav-ground" to "#ABCDEF",
             "nav-strong" to "#333333"
@@ -99,14 +99,14 @@ class UIConfigFactoryTest {
     }
 
     @Test
-    fun `provideUIConfig - Reads the word off, and the false YAML reads it as`() {
+    fun `provideUIConfig - Read the word off, and the false YAML reads it as`() {
         assertEquals(DarkMode.OFF, provide(darkMode = "off").enabled().theme.darkMode)
         assertEquals(DarkMode.OFF, provide(darkMode = "false").enabled().theme.darkMode)
         assertEquals(DarkMode.AUTO, provide(darkMode = "auto").enabled().theme.darkMode)
     }
 
     @Test
-    fun `provideUIConfig - Refuses a dark mode other than auto or off`() {
+    fun `provideUIConfig - Refuse a dark mode other than auto or off`() {
         assertEquals(
             listOf("ui.theme.dark-mode" to "config.invalid_enum_value"),
             provide(darkMode = "maybe").errors()
@@ -114,7 +114,7 @@ class UIConfigFactoryTest {
     }
 
     @Test
-    fun `provideUIConfig - Refuses the true YAML reads on as, without naming a word nobody wrote`() {
+    fun `provideUIConfig - Refuse the true YAML reads on as, without naming a word nobody wrote`() {
         assertEquals(
             listOf("ui.theme.dark-mode" to "config.ui.theme.dark_mode_on"),
             provide(darkMode = "true").errors()
@@ -122,7 +122,7 @@ class UIConfigFactoryTest {
     }
 
     @Test
-    fun `provideUIConfig - Refuses each colour that is not rrggbb`() {
+    fun `provideUIConfig - Refuse each colour that is not rrggbb`() {
         val errors = provide(
             light = mapOf("primary" to "red", "ground" to "#fff"),
             dark = mapOf("surface" to "#12345g")
@@ -139,7 +139,7 @@ class UIConfigFactoryTest {
     }
 
     @Test
-    fun `provideUIConfig - Refuses a colour YAML read as a comment`() {
+    fun `provideUIConfig - Refuse a colour YAML read as a comment`() {
         assertEquals(
             listOf("ui.theme.light.primary" to "config.ui.theme.invalid_color"),
             provide(writtenKeys = setOf("ui.theme.light.primary")).errors()
@@ -147,7 +147,7 @@ class UIConfigFactoryTest {
     }
 
     @Test
-    fun `provideUIConfig - Refuses a role under dark that only light has`() {
+    fun `provideUIConfig - Refuse a role under dark that only light has`() {
         listOf("accent", "nav-ground", "nav-strong").forEach { role ->
             assertEquals(
                 listOf("ui.theme.dark.$role" to "config.ui.theme.dark.light_only_role"),
@@ -157,7 +157,7 @@ class UIConfigFactoryTest {
     }
 
     @Test
-    fun `provideUIConfig - Refuses a role that does not exist`() {
+    fun `provideUIConfig - Refuse a role that does not exist`() {
         assertEquals(
             listOf("ui.theme.light.danger" to "config.ui.theme.unknown_role"),
             provide(light = mapOf("danger" to "#000000")).errors()
@@ -165,7 +165,7 @@ class UIConfigFactoryTest {
     }
 
     @Test
-    fun `provideUIConfig - Ignores a map entry nobody wrote, which is how an environment variable reaches it`() {
+    fun `provideUIConfig - Ignore a map entry nobody wrote, which is how an environment variable reaches it`() {
         val config = provide(
             light = mapOf("primary-hover" to "#123456", "primary.hover" to "#123456"),
             writtenKeys = emptySet()
@@ -175,7 +175,7 @@ class UIConfigFactoryTest {
     }
 
     @Test
-    fun `provideUIConfig - Refuses a dark theme alongside dark-mode off, under the key it was written at`() {
+    fun `provideUIConfig - Refuse a dark theme alongside dark-mode off, under the key it was written at`() {
         assertEquals(
             listOf("ui.theme.dark" to "config.ui.theme.dark.dark_mode_off"),
             provide(darkMode = "off", dark = mapOf("primary" to "#000000")).errors()
@@ -183,7 +183,7 @@ class UIConfigFactoryTest {
     }
 
     @Test
-    fun `provideUIConfig - Refuses an empty dark section alongside dark-mode off too`() {
+    fun `provideUIConfig - Refuse an empty dark section alongside dark-mode off too`() {
         assertEquals(
             listOf("ui.theme.dark" to "config.ui.theme.dark.dark_mode_off"),
             provide(darkMode = "off", writtenKeys = setOf("ui.theme.dark")).errors()
@@ -191,7 +191,7 @@ class UIConfigFactoryTest {
     }
 
     @Test
-    fun `provideUIConfig - Takes a value starting with http or https as a URL`() {
+    fun `provideUIConfig - Take a value starting with http or https as a URL`() {
         val config = provide(icon = "http://assets.internal/icon.svg", logo = "https://cdn.example/logo.svg").enabled()
 
         assertEquals(RemoteBrandImage(URI.create("http://assets.internal/icon.svg")), config.icon)
@@ -199,7 +199,7 @@ class UIConfigFactoryTest {
     }
 
     @Test
-    fun `provideUIConfig - Keeps a URL as it was written, since a host may sign its query`() {
+    fun `provideUIConfig - Keep a URL as it was written, since a host may sign its query`() {
         val written = "https://cdn.example/logo.svg?sig=abc+def/ghi="
 
         val config = provide(logo = written).enabled()
@@ -209,12 +209,12 @@ class UIConfigFactoryTest {
 
     @ParameterizedTest
     @ValueSource(strings = ["https://cdn.example/my logo.svg", "https://cdn.example/a%zz.svg", "https://"])
-    fun `provideUIConfig - Refuses a malformed URL rather than stop the server`(url: String) {
+    fun `provideUIConfig - Refuse a malformed URL rather than stop the server`(url: String) {
         assertEquals(listOf("ui.logo" to "config.invalid_url"), provide(logo = url).errors())
     }
 
     @Test
-    fun `provideUIConfig - Reads a local SVG and a local PNG`() {
+    fun `provideUIConfig - Read a local SVG and a local PNG`() {
         val svg = "<svg/>".toByteArray()
         val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
 
@@ -225,7 +225,7 @@ class UIConfigFactoryTest {
     }
 
     @Test
-    fun `provideUIConfig - Refuses a file that does not exist`() {
+    fun `provideUIConfig - Refuse a file that does not exist`() {
         assertEquals(
             listOf("ui.logo" to "config.ui.image.not_found"),
             provide(logo = directory.resolve("missing.svg").toString()).errors()
@@ -233,39 +233,39 @@ class UIConfigFactoryTest {
     }
 
     @Test
-    fun `provideUIConfig - Reads another scheme as a path, and refuses it as a file that does not exist`() {
+    fun `provideUIConfig - Read another scheme as a path, and refuse it as a file that does not exist`() {
         val errors = provide(icon = "ftp://cdn.example/i.svg").errors()
 
         assertEquals(listOf("ui.icon" to "config.ui.image.not_found"), errors)
     }
 
     @Test
-    fun `provideUIConfig - Refuses a path that cannot be read as a file`() {
+    fun `provideUIConfig - Refuse a path that cannot be read as a file`() {
         assertEquals(listOf("ui.logo" to "config.ui.image.unreadable"), provide(logo = directory.toString()).errors())
     }
 
     @Test
     @EnabledOnOs(OS.LINUX, OS.MAC)
-    fun `provideUIConfig - Refuses a device without reading it`() {
+    fun `provideUIConfig - Refuse a device without reading it`() {
         assertEquals(listOf("ui.logo" to "config.ui.image.unreadable"), provide(logo = "/dev/zero").errors())
     }
 
     @Test
-    fun `provideUIConfig - Refuses a file over the limit`() {
+    fun `provideUIConfig - Refuse a file over the limit`() {
         val path = file("large.svg", "<svg>".toByteArray() + ByteArray(BrandImage.MAX_SIZE))
 
         assertEquals(listOf("ui.logo" to "config.ui.image.too_large"), provide(logo = path).errors())
     }
 
     @Test
-    fun `provideUIConfig - Refuses a file of another type`() {
+    fun `provideUIConfig - Refuse a file of another type`() {
         val jpeg = file("logo.jpg", byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte()))
 
         assertEquals(listOf("ui.logo" to "config.ui.image.unsupported_type"), provide(logo = jpeg).errors())
     }
 
     @Test
-    fun `provideUIConfig - Reports every mistake together`() {
+    fun `provideUIConfig - Report every mistake together`() {
         val errors = provide(
             logo = "/no/such/file",
             darkMode = "maybe",

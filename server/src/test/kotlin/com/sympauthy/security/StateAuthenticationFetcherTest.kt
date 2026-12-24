@@ -20,7 +20,7 @@ class StateAuthenticationFetcherTest {
     private val fetcher = StateAuthenticationFetcher()
 
     @Test
-    fun `GET to flow path with state param returns StateAuthentication with state`() = runTest {
+    fun `fetchAuthentication - Authenticate a GET to a flow path by its state param`() = runTest {
         val state = "test-jwt"
         val request = mockk<HttpRequest<*>>()
         every { request.path } returns "$FLOW_SURFACE/sign-in"
@@ -34,7 +34,7 @@ class StateAuthenticationFetcherTest {
     }
 
     @Test
-    fun `GET to flow path without state publishes nothing`() = runTest {
+    fun `fetchAuthentication - Publish nothing for a GET to a flow path without state`() = runTest {
         val request = mockk<HttpRequest<*>>()
         every { request.path } returns "$FLOW_SURFACE/sign-in"
         every { request.method } returns HttpMethod.GET
@@ -46,7 +46,7 @@ class StateAuthenticationFetcherTest {
     }
 
     @Test
-    fun `POST to flow path with State authorization header returns StateAuthentication with state`() = runTest {
+    fun `fetchAuthentication - Authenticate a POST to a flow path by its State authorization header`() = runTest {
         val state = "test-jwt"
         val request = mockk<HttpRequest<*>>()
         every { request.path } returns "$FLOW_SURFACE/sign-in"
@@ -60,19 +60,20 @@ class StateAuthenticationFetcherTest {
     }
 
     @Test
-    fun `POST to flow path with Bearer authorization header publishes nothing`() = runTest {
-        val request = mockk<HttpRequest<*>>()
-        every { request.path } returns "$FLOW_SURFACE/sign-in"
-        every { request.method } returns HttpMethod.POST
-        every { request.headers.authorization } returns Optional.of("Bearer other-jwt")
+    fun `fetchAuthentication - Publish nothing for a POST to a flow path with a Bearer authorization header`() =
+        runTest {
+            val request = mockk<HttpRequest<*>>()
+            every { request.path } returns "$FLOW_SURFACE/sign-in"
+            every { request.method } returns HttpMethod.POST
+            every { request.headers.authorization } returns Optional.of("Bearer other-jwt")
 
-        val result = fetcher.fetchAuthentication(request).asFlow().toList()
+            val result = fetcher.fetchAuthentication(request).asFlow().toList()
 
-        assertEquals(0, result.size)
-    }
+            assertEquals(0, result.size)
+        }
 
     @Test
-    fun `POST to flow path without Authorization header publishes nothing`() = runTest {
+    fun `fetchAuthentication - Publish nothing for a POST to a flow path without an Authorization header`() = runTest {
         val request = mockk<HttpRequest<*>>()
         every { request.path } returns "$FLOW_SURFACE/sign-in"
         every { request.method } returns HttpMethod.POST
@@ -84,7 +85,7 @@ class StateAuthenticationFetcherTest {
     }
 
     @Test
-    fun `Request to non-flow path publishes nothing`() = runTest {
+    fun `fetchAuthentication - Publish nothing for a request to a non-flow path`() = runTest {
         val request = mockk<HttpRequest<*>>()
         every { request.path } returns "/api/v1/other/endpoint"
 
@@ -94,7 +95,7 @@ class StateAuthenticationFetcherTest {
     }
 
     @Test
-    fun `PATCH to flow path with State authorization header returns StateAuthentication with state`() = runTest {
+    fun `fetchAuthentication - Authenticate a PATCH to a flow path by its State authorization header`() = runTest {
         val state = "test-jwt"
         val request = mockk<HttpRequest<*>>()
         every { request.path } returns "$FLOW_SURFACE/context"
@@ -108,14 +109,15 @@ class StateAuthenticationFetcherTest {
     }
 
     @Test
-    fun `PATCH to flow path with the state only in the query publishes nothing`() = runTest {
-        val request = mockk<HttpRequest<*>>()
-        every { request.path } returns "$FLOW_SURFACE/context"
-        every { request.method } returns HttpMethod.PATCH
-        every { request.headers.authorization } returns Optional.empty()
+    fun `fetchAuthentication - Publish nothing for a PATCH to a flow path with the state only in the query`() =
+        runTest {
+            val request = mockk<HttpRequest<*>>()
+            every { request.path } returns "$FLOW_SURFACE/context"
+            every { request.method } returns HttpMethod.PATCH
+            every { request.headers.authorization } returns Optional.empty()
 
-        val result = fetcher.fetchAuthentication(request).asFlow().toList()
+            val result = fetcher.fetchAuthentication(request).asFlow().toList()
 
-        assertEquals(0, result.size)
-    }
+            assertEquals(0, result.size)
+        }
 }

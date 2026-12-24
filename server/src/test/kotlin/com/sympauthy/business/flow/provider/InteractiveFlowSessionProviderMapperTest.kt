@@ -10,7 +10,7 @@ class InteractiveFlowSessionProviderMapperTest {
     private val mapper = InteractiveFlowSessionProviderMapper()
 
     @Test
-    fun `toInteractiveFlowSessionProvider - maps all fields`() {
+    fun `toInteractiveFlowSessionProvider - map all fields`() {
         val sessionId = UUID.randomUUID()
         val nonceJti = UUID.randomUUID()
         val entity = InteractiveFlowSessionProviderEntity(
@@ -27,7 +27,7 @@ class InteractiveFlowSessionProviderMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSessionProvider - maps when nonce jti is null`() {
+    fun `toInteractiveFlowSessionProvider - map when nonce jti is null`() {
         val sessionId = UUID.randomUUID()
         val entity = InteractiveFlowSessionProviderEntity(
             sessionId = sessionId,

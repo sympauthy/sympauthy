@@ -56,7 +56,7 @@ class PasswordResetChoiceInteractiveFlowStepManagerTest {
     )
 
     @Test
-    fun `choosePassword - Holds the new password hashed until the session completes`() = runTest {
+    fun `choosePassword - Hold the new password hashed until the session completes`() = runTest {
         val passwordReset = reset(codeProvenDate = LocalDateTime.now())
         val hashed = HashedPassword(byteArrayOf(1), byteArrayOf(2))
         every { session.userId } returns userId
@@ -77,7 +77,7 @@ class PasswordResetChoiceInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `choosePassword - Leaves a session whose code proved nothing yet unchanged`() = runTest {
+    fun `choosePassword - Leave a session whose code proved nothing yet unchanged`() = runTest {
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns reset()
 
         assertSame(session, manager.choosePassword(session, flow, "new-s3cret"))
@@ -86,7 +86,7 @@ class PasswordResetChoiceInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `choosePassword - Leaves a session holding another account than the code proved unchanged`() = runTest {
+    fun `choosePassword - Leave a session holding another account than the code proved unchanged`() = runTest {
         every { session.userId } returns UUID.randomUUID()
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns
             reset(codeProvenDate = LocalDateTime.now())
@@ -97,7 +97,7 @@ class PasswordResetChoiceInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `choosePassword - Records no password the rules refuse`() = runTest {
+    fun `choosePassword - Record no password the rules refuse`() = runTest {
         val passwordReset = reset(codeProvenDate = LocalDateTime.now())
         every { session.userId } returns userId
         coEvery { passwordResetManager.fetchPasswordResetOrNull(session) } returns passwordReset

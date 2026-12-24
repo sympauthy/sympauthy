@@ -14,7 +14,7 @@ class InteractiveFlowSessionStepConfirmMapperTest {
     private val mapper = InteractiveFlowSessionStepConfirmMapper()
 
     @Test
-    fun `toInteractiveFlowSessionStepConfirm - maps all fields`() {
+    fun `toInteractiveFlowSessionStepConfirm - map all fields`() {
         val sessionId = UUID.randomUUID()
         val confirmedDate = LocalDateTime.now().minusMinutes(1)
         val entity = InteractiveFlowSessionStepConfirmEntity(
@@ -33,7 +33,7 @@ class InteractiveFlowSessionStepConfirmMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSessionStepConfirm - maps an admin-initiated confirmation with no client`() {
+    fun `toInteractiveFlowSessionStepConfirm - map an admin-initiated confirmation with no client`() {
         val entity = InteractiveFlowSessionStepConfirmEntity(
             sessionId = UUID.randomUUID(),
             action = ConfirmActionType.ENROLL_MFA.name,
@@ -46,7 +46,7 @@ class InteractiveFlowSessionStepConfirmMapperTest {
     }
 
     @Test
-    fun `toInteractiveFlowSessionStepConfirm - throws when action is unknown`() {
+    fun `toInteractiveFlowSessionStepConfirm - throw when action is unknown`() {
         val entity = InteractiveFlowSessionStepConfirmEntity(
             sessionId = UUID.randomUUID(),
             action = "UNKNOWN",

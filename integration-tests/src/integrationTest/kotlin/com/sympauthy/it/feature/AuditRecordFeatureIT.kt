@@ -49,14 +49,14 @@ import java.util.UUID
  * naming the client, and one naming no configured client records nothing; nor do a code exchange, a refresh, an
  * introspection, a `/userinfo` call or a `client_credentials` token.
  *
- * Issues: [#310](https://github.com/sympauthy/sympauthy/issues/310), and `docs/design/audit.md`.
+ * Source: [#310](https://github.com/sympauthy/sympauthy/issues/310), and `docs/design/audit.md`.
  */
 @Tag("feature")
 class AuditRecordFeatureIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "a sign-up and a sign-in are each recorded as they complete on {0}")
     @EnumSource(Database::class)
-    fun signUpAndSignInAreRecorded(database: Database) {
+    fun signUpAndASignInAreEachRecordedAsTheyComplete(database: Database) {
         MockCollector().use { collector ->
             withContainer(database, collector.config() and ADMIN_TURNED_OFF and REQUIRED_TOTP) { sympauthy, registry ->
                 var secret = ""
@@ -126,7 +126,7 @@ class AuditRecordFeatureIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "a revoked grant is recorded as a Logoff naming who revoked it on {0}")
     @EnumSource(Database::class)
-    fun revokedGrantIsRecordedAsLogoff(database: Database) {
+    fun revokedGrantIsRecordedAsALogoffNamingWhoRevokedIt(database: Database) {
         MockCollector().use { collector ->
             withAdminAndApp(database, collector, REFRESHABLE_SCOPES) { sympauthy, admin, app ->
                 val adminToken = signUpFirstAdmin(sympauthy, admin, ADMIN_EMAIL)
@@ -168,7 +168,7 @@ class AuditRecordFeatureIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "a consent is recorded where it widens and where it is revoked on {0}")
     @EnumSource(Database::class)
-    fun consentIsRecordedWhereItWidensOrIsRevoked(database: Database) {
+    fun consentIsRecordedWhereItWidensAndWhereItIsRevoked(database: Database) {
         MockCollector().use { collector ->
             withAdminAndApp(database, collector, CONSENTED_SCOPES) { sympauthy, admin, app ->
                 val adminToken = signUpFirstAdmin(sympauthy, admin, ADMIN_EMAIL)
@@ -204,7 +204,7 @@ class AuditRecordFeatureIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "a client failing to authenticate is recorded and a token request is not on {0}")
     @EnumSource(Database::class)
-    fun clientFailingToAuthenticateIsRecorded(database: Database) {
+    fun clientFailingToAuthenticateIsRecordedAndATokenRequestIsNot(database: Database) {
         MockCollector().use { collector ->
             val client = Client.confidentialClient(clientId, CLIENT_SECRET)
             val exported = collector.config() and ADMIN_TURNED_OFF and tokensIssued

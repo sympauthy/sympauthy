@@ -29,7 +29,7 @@ class CollectorReportingExportersTest {
     private val spans = List(3) { mockk<SpanData>() }
 
     @Test
-    fun `export - Reports a span export the collector accepted as its success`() {
+    fun `export - Report a span export the collector accepted as its success`() {
         val delegate = mockk<SpanExporter> { every { export(spans) } returns CompletableResultCode.ofSuccess() }
 
         CollectorReportingSpanExporter(delegate, report).export(spans)
@@ -38,7 +38,7 @@ class CollectorReportingExportersTest {
     }
 
     @Test
-    fun `export - Reports a failed span export with the spans it lost, once it completes`() {
+    fun `export - Report a failed span export with the spans it lost, once it completes`() {
         val failure = IOException("Connection refused")
         val result = CompletableResultCode()
         val delegate = mockk<SpanExporter> { every { export(spans) } returns result }
@@ -55,7 +55,7 @@ class CollectorReportingExportersTest {
     }
 
     @Test
-    fun `export - Reports a failed log record export with the log records it lost`() {
+    fun `export - Report a failed log record export with the log records it lost`() {
         val logs = List(2) { mockk<LogRecordData>() }
         val delegate = mockk<LogRecordExporter> { every { export(logs) } returns CompletableResultCode.ofFailure() }
 
@@ -69,7 +69,7 @@ class CollectorReportingExportersTest {
     }
 
     @Test
-    fun `export - Reports a failed metric export as losing nothing`() {
+    fun `export - Report a failed metric export as losing nothing`() {
         val delegate = mockk<MetricExporter> { every { export(any()) } returns CompletableResultCode.ofFailure() }
 
         CollectorReportingMetricExporter(delegate, report).export(emptyList())
@@ -78,7 +78,7 @@ class CollectorReportingExportersTest {
     }
 
     @Test
-    fun `export - Reports an export that throws as a failure, and rethrows it`() {
+    fun `export - Report an export that throws as a failure, and rethrow it`() {
         val failure = IllegalStateException("No HttpSenderProvider found on classpath")
         val delegate = mockk<SpanExporter> { every { export(spans) } throws failure }
 
@@ -95,7 +95,7 @@ class CollectorReportingExportersTest {
     }
 
     @Test
-    fun `export - Reports an export that throws an Error as a failure, and rethrows it`() {
+    fun `export - Report an export that throws an Error as a failure, and rethrow it`() {
         val failure = NoClassDefFoundError("io/opentelemetry/exporter/sender/jdk/internal/JdkHttpSender")
         val delegate = mockk<SpanExporter> { every { export(spans) } throws failure }
 
@@ -112,7 +112,7 @@ class CollectorReportingExportersTest {
     }
 
     @Test
-    fun `export - Reports no success while another signal's last export failed`() {
+    fun `export - Report no success while another signal's last export failed`() {
         val failingSpans = mockk<SpanExporter> { every { export(spans) } returns CompletableResultCode.ofFailure() }
         val metrics = mockk<MetricExporter> { every { export(any()) } returns CompletableResultCode.ofSuccess() }
 
@@ -123,7 +123,7 @@ class CollectorReportingExportersTest {
     }
 
     @Test
-    fun `export - Reports a success once every signal that failed has exported again`() {
+    fun `export - Report a success once every signal that failed has exported again`() {
         val spanResults = listOf(CompletableResultCode.ofFailure(), CompletableResultCode.ofSuccess())
         val spanExporter = mockk<SpanExporter> { every { export(spans) } returnsMany spanResults }
         val metrics = mockk<MetricExporter> { every { export(any()) } returns CompletableResultCode.ofSuccess() }
@@ -136,7 +136,7 @@ class CollectorReportingExportersTest {
     }
 
     @Test
-    fun `export - Keeps the collector degraded until the record of security events exports again`() {
+    fun `export - Keep the collector degraded until the record of security events exports again`() {
         val metrics = mockk<MetricExporter> { every { export(any()) } returns CompletableResultCode.ofSuccess() }
 
         report.export(CollectorReport.Signal.AUDIT, emptyMap()) { CompletableResultCode.ofFailure() }
@@ -148,7 +148,7 @@ class CollectorReportingExportersTest {
     }
 
     @Test
-    fun `getDefaultAggregation - Answers what the wrapped exporter was configured with`() {
+    fun `getDefaultAggregation - Answer what the wrapped exporter was configured with`() {
         val aggregation = Aggregation.base2ExponentialBucketHistogram()
         val delegate = mockk<MetricExporter> {
             every { getDefaultAggregation(InstrumentType.HISTOGRAM) } returns aggregation

@@ -19,7 +19,7 @@ class ValidationCodeMailSenderTest {
     private val sender = ValidationCodeMailSender(mailQueue, mockk())
 
     @Test
-    fun `sendValidationCode - Sends the claim validation mail to the code's recipient`() = runTest {
+    fun `sendValidationCode - Send the claim validation mail to the code's recipient`() = runTest {
         val code = mockk<ValidationCode> {
             every { this@mockk.code } returns "123456"
             every { media } returns EMAIL

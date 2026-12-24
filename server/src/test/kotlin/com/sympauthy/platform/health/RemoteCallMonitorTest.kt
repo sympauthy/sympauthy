@@ -29,7 +29,7 @@ class RemoteCallMonitorTest {
     private val remoteCallMonitor = RemoteCallMonitor(conditionMonitor, metrics.openTelemetry)
 
     @Test
-    fun `observe - Reports a success when the block returns`() = runTest {
+    fun `observe - Report a success when the block returns`() = runTest {
         conditionMonitor.reportFailure(Condition.Provider("google"))
 
         val result = remoteCallMonitor.observe(Condition.Provider("google"), "token", { Outcome.Success }) { "answer" }
@@ -41,7 +41,7 @@ class RemoteCallMonitorTest {
     }
 
     @Test
-    fun `observe - Reports a failure the judge says is an error, and rethrows it`() = runTest {
+    fun `observe - Report a failure the judge says is an error, and rethrow it`() = runTest {
         val failure = IOException("Connection refused")
 
         val thrown = assertThrows<IOException> {
@@ -55,7 +55,7 @@ class RemoteCallMonitorTest {
     }
 
     @Test
-    fun `observe - Counts a failure the judge says was refused as the condition's answer`() = runTest {
+    fun `observe - Count a failure the judge says was refused as the condition's answer`() = runTest {
         conditionMonitor.reportFailure(Condition.Provider("google"))
 
         assertThrows<IllegalStateException> {
@@ -70,7 +70,7 @@ class RemoteCallMonitorTest {
     }
 
     @Test
-    fun `observe - Times the call under the condition it was made to, with how it ended`() = runTest {
+    fun `observe - Time the call under the condition it was made to, with how it ended`() = runTest {
         assertThrows<IllegalStateException> {
             remoteCallMonitor.observe(Condition.Receiver("backend"), "authorize", { Outcome.Error("401") }) {
                 error("unauthorized")
@@ -93,7 +93,7 @@ class RemoteCallMonitorTest {
     }
 
     @Test
-    fun `observe - Fails a call that timed out while its caller is still active, whatever the judge says`() =
+    fun `observe - Fail a call that timed out while its caller is still active, whatever the judge says`() =
         runTest {
             assertThrows<TimeoutCancellationException> {
                 remoteCallMonitor.observe(Condition.Provider("google"), "token", { Outcome.Refused("400") }) {
@@ -105,7 +105,7 @@ class RemoteCallMonitorTest {
         }
 
     @Test
-    fun `observe - Ends the call where the block throws an Error`() = runTest {
+    fun `observe - End the call where the block throws an Error`() = runTest {
         assertThrows<StackOverflowError> {
             remoteCallMonitor.observe(Condition.Provider("google"), "token", { Outcome.Error("crash") }) {
                 throw StackOverflowError()
@@ -116,7 +116,7 @@ class RemoteCallMonitorTest {
     }
 
     @Test
-    fun `observe - Reports what the result judge says of a returned failure`() = runTest {
+    fun `observe - Report what the result judge says of a returned failure`() = runTest {
         val failure = IOException("502")
 
         val result = remoteCallMonitor.observe(
@@ -129,7 +129,7 @@ class RemoteCallMonitorTest {
     }
 
     @Test
-    fun `observeBlocking - Reports a failure the judge says is an error, and rethrows it`() {
+    fun `observeBlocking - Report a failure the judge says is an error, and rethrow it`() {
         val failure = IOException("Connection refused")
 
         val thrown = assertThrows<IOException> {
@@ -143,7 +143,7 @@ class RemoteCallMonitorTest {
     }
 
     @Test
-    fun `observe - Records a call the breaker refused as rejected, without running the block`() =
+    fun `observe - Record a call the breaker refused as rejected, without running the block`() =
         runTest {
             val breaker = ConditionMonitor(
                 CircuitBreakerConfig(failureThreshold = 1, openDuration = Duration.ofSeconds(30)).let {

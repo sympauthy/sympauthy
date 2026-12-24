@@ -32,7 +32,7 @@ class ConditionHealthIndicatorsTest {
     private suspend fun ConditionHealthIndicator.read(): HealthResult? = result.awaitFirstOrNull()
 
     @Test
-    fun `getResult - Is up with its impact while the database answers, whether or not it was called`() = runTest {
+    fun `getResult - Be up with its impact while the database answers, whether or not it was called`() = runTest {
         val result = DatabaseHealthIndicator(conditionMonitor, emptyList()).read()
 
         assertEquals(HealthStatus.UP, result?.status)
@@ -40,7 +40,7 @@ class ConditionHealthIndicatorsTest {
     }
 
     @Test
-    fun `getResult - Is degraded without the failure while the database fails, its breaker closed`() = runTest {
+    fun `getResult - Be degraded without the failure while the database fails, its breaker closed`() = runTest {
         conditionMonitor.reportFailure(Condition.Database, IllegalStateException("db.internal:5432"), since)
 
         val result = DatabaseHealthIndicator(conditionMonitor, emptyList()).read()
@@ -50,7 +50,7 @@ class ConditionHealthIndicatorsTest {
     }
 
     @Test
-    fun `getResult - Is unavailable while the database's breaker is open`() = runTest {
+    fun `getResult - Be unavailable while the database's breaker is open`() = runTest {
         conditionMonitor.reportCallFailure(conditionMonitor.admit(Condition.Database, since), null, since)
 
         val result = DatabaseHealthIndicator(conditionMonitor, emptyList()).read()
@@ -59,12 +59,12 @@ class ConditionHealthIndicatorsTest {
     }
 
     @Test
-    fun `getResult - Is not published while nothing declares a dependency of its kind`() = runTest {
+    fun `getResult - Do not publish while nothing declares a dependency of its kind`() = runTest {
         assertNull(ProvidersHealthIndicator(conditionMonitor, declaring(Condition.Mail)).read())
     }
 
     @Test
-    fun `getResult - Is degraded but never unavailable while a provider's breaker is open`() = runTest {
+    fun `getResult - Be degraded but never unavailable while a provider's breaker is open`() = runTest {
         val google = Condition.Provider("google")
         conditionMonitor.reportCallFailure(conditionMonitor.admit(google, since), null, since)
 
@@ -78,7 +78,7 @@ class ConditionHealthIndicatorsTest {
     }
 
     @Test
-    fun `getResult - Lists a provider and a receiver sharing an id under their own indicator`() = runTest {
+    fun `getResult - List a provider and a receiver sharing an id under their own indicator`() = runTest {
         conditionMonitor.reportFailure(Condition.Receiver("google"), null, since)
 
         val providers = ProvidersHealthIndicator(conditionMonitor, declaring(Condition.Provider("google"))).read()
@@ -102,7 +102,7 @@ class ConditionHealthIndicatorsTest {
     }
 
     @Test
-    fun `getResult - Says an outage of the collector or the console cuts nothing`() = runTest {
+    fun `getResult - Say an outage of the collector or the console cuts nothing`() = runTest {
         conditionMonitor.reportFailure(Condition.Collector, null, since)
 
         val collector = CollectorHealthIndicator(conditionMonitor, emptyList()).read()
@@ -114,7 +114,7 @@ class ConditionHealthIndicatorsTest {
     }
 
     @Test
-    fun `getResult - Keeps its impact where a degraded dependency is named after it`() = runTest {
+    fun `getResult - Keep its impact where a degraded dependency is named after it`() = runTest {
         val impact = Condition.Provider("impact")
         conditionMonitor.reportFailure(impact, null, since)
 
@@ -124,7 +124,7 @@ class ConditionHealthIndicatorsTest {
     }
 
     @Test
-    fun `getResult - Asks the declarers once what they declare`() = runTest {
+    fun `getResult - Ask the declarers once what they declare`() = runTest {
         var asked = 0
         val declarer = object : ConditionDeclarer {
             override suspend fun listDeclared(): List<Condition> {
@@ -158,7 +158,7 @@ class ConditionHealthIndicatorsTest {
     }
 
     @Test
-    fun `UNAVAILABLE - Ranks above DEGRADED and below DOWN`() {
+    fun `UNAVAILABLE - Rank above DEGRADED and below DOWN`() {
         val statuses = listOf(
             HealthStatus.DOWN,
             ConditionHealthIndicator.UNAVAILABLE,

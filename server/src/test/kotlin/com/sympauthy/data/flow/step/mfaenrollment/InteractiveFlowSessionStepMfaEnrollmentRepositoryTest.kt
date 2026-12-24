@@ -16,7 +16,7 @@ class InteractiveFlowSessionStepMfaEnrollmentRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updateSecondChoiceSkippedDate - Sets the date on the row of the session alone`(database: Database) =
+    fun `updateSecondChoiceSkippedDate - Set the date on the row of the session alone`(database: Database) =
         withFixture(database) {
             val records = repository<InteractiveFlowSessionStepMfaEnrollmentRepository>()
             val session = newSession()
@@ -37,7 +37,7 @@ class InteractiveFlowSessionStepMfaEnrollmentRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updateFirstChoicePassedOverDate - Sets and unsets the date on the row of the session`(database: Database) =
+    fun `updateFirstChoicePassedOverDate - Set and unset the date on the row of the session`(database: Database) =
         withFixture(database) {
             val records = repository<InteractiveFlowSessionStepMfaEnrollmentRepository>()
             val session = newSession()

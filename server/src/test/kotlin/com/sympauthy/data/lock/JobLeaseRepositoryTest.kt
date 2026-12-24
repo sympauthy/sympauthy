@@ -37,7 +37,7 @@ class JobLeaseRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `now - Answers the clock the statements are timed by`(database: Database) = withFixture(database) {
+    fun `now - Answer the clock the statements are timed by`(database: Database) = withFixture(database) {
         val leases = repository<JobLeaseRepository>()
         newLease()
         leases.acquire(name, holder, BASE_DATE, BASE_DATE.plusMinutes(10))
@@ -52,7 +52,7 @@ class JobLeaseRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `acquire - Takes a free lease and records who took it`(database: Database) = withFixture(database) {
+    fun `acquire - Take a free lease and record who took it`(database: Database) = withFixture(database) {
         val leases = repository<JobLeaseRepository>()
         val taken = BASE_DATE
         newLease()
@@ -68,7 +68,7 @@ class JobLeaseRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `acquire - Refuses a lease another instance holds`(database: Database) = withFixture(database) {
+    fun `acquire - Refuse a lease another instance holds`(database: Database) = withFixture(database) {
         val leases = repository<JobLeaseRepository>()
         val taken = BASE_DATE
         newLease()
@@ -82,7 +82,7 @@ class JobLeaseRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `acquire - Takes a lease whose holder let it expire`(database: Database) = withFixture(database) {
+    fun `acquire - Take a lease whose holder let it expire`(database: Database) = withFixture(database) {
         val leases = repository<JobLeaseRepository>()
         val taken = BASE_DATE
         newLease()
@@ -96,7 +96,7 @@ class JobLeaseRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `renew - Pushes back the lease this holder is still holding`(database: Database) =
+    fun `renew - Push back the lease this holder is still holding`(database: Database) =
         withFixture(database) {
             val leases = repository<JobLeaseRepository>()
             val taken = BASE_DATE
@@ -111,7 +111,7 @@ class JobLeaseRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `renew - Leaves alone a lease another instance holds`(database: Database) = withFixture(database) {
+    fun `renew - Leave alone a lease another instance holds`(database: Database) = withFixture(database) {
         val leases = repository<JobLeaseRepository>()
         val taken = BASE_DATE
         newLease()
@@ -125,7 +125,7 @@ class JobLeaseRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `renew - Leaves alone a lease that has already expired`(database: Database) = withFixture(database) {
+    fun `renew - Leave alone a lease that has already expired`(database: Database) = withFixture(database) {
         val leases = repository<JobLeaseRepository>()
         val taken = BASE_DATE
         newLease()
@@ -139,7 +139,7 @@ class JobLeaseRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `release - Frees the lease for the next instance`(database: Database) = withFixture(database) {
+    fun `release - Free the lease for the next instance`(database: Database) = withFixture(database) {
         val leases = repository<JobLeaseRepository>()
         val taken = BASE_DATE
         newLease()
@@ -153,7 +153,7 @@ class JobLeaseRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `release - Leaves alone a lease another instance has taken over`(database: Database) =
+    fun `release - Leave alone a lease another instance has taken over`(database: Database) =
         withFixture(database) {
             val leases = repository<JobLeaseRepository>()
             val taken = BASE_DATE

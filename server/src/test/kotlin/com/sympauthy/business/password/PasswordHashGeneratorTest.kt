@@ -35,7 +35,7 @@ class PasswordHashGeneratorTest {
     lateinit var generator: PasswordHashGenerator
 
     @Test
-    fun hash() = runTest {
+    fun `hash - Answer a hash of the length the configuration asks for`() = runTest {
         every { advancedConfig.hashConfig } returns HashConfig(
             costParameter = 1024,
             blockSize = 8,

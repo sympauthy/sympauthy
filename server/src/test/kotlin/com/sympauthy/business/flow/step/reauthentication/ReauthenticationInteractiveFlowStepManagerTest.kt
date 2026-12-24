@@ -58,7 +58,7 @@ class ReauthenticationInteractiveFlowStepManagerTest {
     private val model = mockk<InteractiveFlowSessionStepReauthentication>()
 
     @Test
-    fun `saveReauthentication - Names the account with no credential proven yet`() = runTest {
+    fun `saveReauthentication - Name the account with no credential proven yet`() = runTest {
         val user = mockk<User> { every { id } returns userId }
         coEvery { reauthenticationRepository.save(any()) } returns mockk()
         every { reauthenticationMapper.toInteractiveFlowSessionStepReauthentication(any()) } returns model
@@ -75,7 +75,7 @@ class ReauthenticationInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `markAccountProven - Signs the named account in where the session has no user yet`() = runTest {
+    fun `markAccountProven - Sign the named account in where the session has no user yet`() = runTest {
         val passwordId = UUID.randomUUID()
         val observedRequest = observedRequestOf()
         val authenticated = mockk<OnGoingInteractiveFlowSession>()
@@ -102,7 +102,7 @@ class ReauthenticationInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `markAccountProven - Leaves a session whose user is already fixed as it is`() = runTest {
+    fun `markAccountProven - Leave a session whose user is already fixed as it is`() = runTest {
         val observedRequest = observedRequestOf()
         every { session.userId } returns userId
         coEvery { userSecurityContextManager.markProven(sessionId, observedRequest) } just runs
@@ -120,7 +120,7 @@ class ReauthenticationInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `markAccountProven - Refuses a session signed in as another account, recording nothing`() = runTest {
+    fun `markAccountProven - Refuse a session signed in as another account, recording nothing`() = runTest {
         val observedRequest = observedRequestOf()
         every { session.userId } returns UUID.randomUUID()
         coEvery { userSecurityContextManager.markProven(sessionId, observedRequest) } just runs
@@ -134,7 +134,7 @@ class ReauthenticationInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `fetchReauthenticationOrNull - Maps the entity when present`() = runTest {
+    fun `fetchReauthenticationOrNull - Map the entity when present`() = runTest {
         val entity = mockk<InteractiveFlowSessionStepReauthenticationEntity>()
         coEvery { reauthenticationRepository.findBySessionId(sessionId) } returns entity
         every { reauthenticationMapper.toInteractiveFlowSessionStepReauthentication(entity) } returns model
@@ -143,14 +143,14 @@ class ReauthenticationInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `fetchReauthenticationOrNull - Returns null when absent`() = runTest {
+    fun `fetchReauthenticationOrNull - Return null when absent`() = runTest {
         coEvery { reauthenticationRepository.findBySessionId(sessionId) } returns null
 
         assertNull(manager.fetchReauthenticationOrNull(session))
     }
 
     @Test
-    fun `markPrimaryCredentialUnproven - Takes the proof back and unsets the account it gave the session`() =
+    fun `markPrimaryCredentialUnproven - Take the proof back and unset the account it gave the session`() =
         runTest {
             val signedOut = mockk<OnGoingInteractiveFlowSession>()
             every { session.steps } returns listOf(
@@ -177,7 +177,7 @@ class ReauthenticationInteractiveFlowStepManagerTest {
         }
 
     @Test
-    fun `markPrimaryCredentialUnproven - Keeps the account a session was started for`() = runTest {
+    fun `markPrimaryCredentialUnproven - Keep the account a session was started for`() = runTest {
         every { session.steps } returns listOf(
             InteractiveFlowStep.CONFIRM,
             InteractiveFlowStep.REAUTHENTICATION,

@@ -35,7 +35,7 @@ class GoBackFeatureIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "going back from the enrollment offer leads to the sign-in on {0}")
     @EnumSource(Database::class)
-    fun goesBackFromTheEnrollmentOfferToTheSignIn(database: Database) {
+    fun goingBackFromTheEnrollmentOfferLeadsToTheSignIn(database: Database) {
         withContainer(database, extraConfig = backConfig(), scopes = SCOPES) { sympauthy, registry ->
             val authorize = authorize(sympauthy, registry)
             withApiClient(sympauthy, state = internalState(authorize)) { ctx ->
@@ -68,7 +68,7 @@ class GoBackFeatureIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "going back from the claims offers the skipped enrollment again, once, on {0}")
     @EnumSource(Database::class)
-    fun goesBackFromTheClaimsToTheSkippedEnrollment(database: Database) {
+    fun goingBackFromTheClaimsOffersTheSkippedEnrollmentAgainOnce(database: Database) {
         withContainer(database, extraConfig = backConfig(), scopes = SCOPES) { sympauthy, registry ->
             withApiClient(sympauthy, state = internalState(authorize(sympauthy, registry))) { ctx ->
                 val flowApi = ctx.getBean(FlowApi::class.java)

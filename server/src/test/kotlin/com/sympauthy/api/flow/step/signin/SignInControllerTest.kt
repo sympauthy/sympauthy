@@ -114,7 +114,7 @@ class SignInControllerTest {
     )
 
     @Test
-    fun `getSignInConfiguration - Publishes no password rule, since none holds at sign-in`() = runTest {
+    fun `getSignInConfiguration - Publish no password rule, since none holds at sign-in`() = runTest {
         every { signInManager.signInEnabled } returns true
         every { claimManager.listIdentifierClaims() } returns emptyList()
         every { collectableClaimResourceMapper.toResources(emptyList(), any()) } returns emptyList()
@@ -130,7 +130,7 @@ class SignInControllerTest {
     }
 
     @Test
-    fun `getSignInConfiguration - Serves the plain sign-in while a password reset waits for its code`() = runTest {
+    fun `getSignInConfiguration - Serve the plain sign-in while a password reset waits for its code`() = runTest {
         val signUpUri = URI.create("https://flow.example.com/sign-up?state=encoded-state")
         val resetUri = URI.create("https://flow.example.com/reset?state=encoded-state")
         every { signInManager.signInEnabled } returns false
@@ -152,7 +152,7 @@ class SignInControllerTest {
     }
 
     @Test
-    fun `getSignInConfiguration - Serves the sign-up the flow declares no page for as the sign-in`() = runTest {
+    fun `getSignInConfiguration - Serve the sign-up the flow declares no page for as the sign-in`() = runTest {
         every { signInManager.signInEnabled } returns false
         coEvery { providerManager.listEnabledProviders() } returns emptyList()
         coEvery { authorizationManager.isSignUpOffered(session, flow) } returns false
@@ -165,7 +165,7 @@ class SignInControllerTest {
     }
 
     @Test
-    fun `getSignInConfiguration - Links to no sign-up page the end-user is not offered`() = runTest {
+    fun `getSignInConfiguration - Link to no sign-up page the end-user is not offered`() = runTest {
         every { signInManager.signInEnabled } returns false
         coEvery { providerManager.listEnabledProviders() } returns emptyList()
         coEvery { authorizationManager.isSignUpOffered(session, flow) } returns false
@@ -178,7 +178,7 @@ class SignInControllerTest {
     }
 
     @Test
-    fun `getSignInConfiguration - Offers only the methods of the account a gate names, and the provider it links`() =
+    fun `getSignInConfiguration - Offer only the methods of the account a gate names, and the provider it links`() =
         runTest {
             val userId = UUID.randomUUID()
             val user = mockk<User> { every { id } returns userId }
@@ -214,7 +214,7 @@ class SignInControllerTest {
         }
 
     @Test
-    fun `getSignInConfiguration - Proves an account a gate names with its passkey alone`() = runTest {
+    fun `getSignInConfiguration - Prove an account a gate names with its passkey alone`() = runTest {
         val userId = UUID.randomUUID()
         val user = mockk<User> { every { id } returns userId }
         coEvery { userManager.findById(userId) } returns user
@@ -238,7 +238,7 @@ class SignInControllerTest {
     }
 
     @Test
-    fun `getSignInConfiguration - Names no provider once the link ahead has resolved`() = runTest {
+    fun `getSignInConfiguration - Name no provider once the link ahead has resolved`() = runTest {
         val userId = UUID.randomUUID()
         val user = mockk<User> { every { id } returns userId }
         coEvery { userManager.findById(userId) } returns user

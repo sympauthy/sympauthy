@@ -27,7 +27,7 @@ class InteractiveFlowSessionRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `save - Round-trips the flow type, the step arrays, the ui_locales and the error values`(database: Database) =
+    fun `save - Round-trip the flow type, the step arrays, the ui_locales and the error values`(database: Database) =
         withFixture(database) {
             val sessions = repository<InteractiveFlowSessionRepository>()
             val session = newSession(
@@ -54,7 +54,7 @@ class InteractiveFlowSessionRepositoryTest {
      */
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findExpired - Returns the sessions whose expiration has passed`(database: Database) =
+    fun `findExpired - Return the sessions whose expiration has passed`(database: Database) =
         withFixture(database) {
             val sessions = repository<InteractiveFlowSessionRepository>()
             val now = LocalDateTime.now()
@@ -69,7 +69,7 @@ class InteractiveFlowSessionRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updateSteps - Binds the array, applies at the expected version and increments it`(
+    fun `updateSteps - Bind the array, apply at the expected version and increment it`(
         database: Database
     ) = withFixture(database) {
         val sessions = repository<InteractiveFlowSessionRepository>()
@@ -110,7 +110,7 @@ class InteractiveFlowSessionRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updateCompletedSteps - Binds the array and increments the version`(database: Database) =
+    fun `updateCompletedSteps - Bind the array and increment the version`(database: Database) =
         withFixture(database) {
             val sessions = repository<InteractiveFlowSessionRepository>()
             val session = newSession()
@@ -151,7 +151,7 @@ class InteractiveFlowSessionRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `failIfOngoing - Bumps the version while ongoing and refuses once terminal`(database: Database) =
+    fun `failIfOngoing - Bump the version while ongoing and refuse once terminal`(database: Database) =
         withFixture(database) {
             val sessions = repository<InteractiveFlowSessionRepository>()
             val id = newSession().id!!
@@ -165,7 +165,7 @@ class InteractiveFlowSessionRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updateUserId - Applies against the user foreign key and increments the version`(database: Database) =
+    fun `updateUserId - Apply against the user foreign key and increment the version`(database: Database) =
         withFixture(database) {
             val sessions = repository<InteractiveFlowSessionRepository>()
             val userId = newUser()
@@ -187,7 +187,7 @@ class InteractiveFlowSessionRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updateMfaPassedDate - Applies at the expected version and increments it`(database: Database) =
+    fun `updateMfaPassedDate - Apply at the expected version and increment it`(database: Database) =
         withFixture(database) {
             val sessions = repository<InteractiveFlowSessionRepository>()
             val id = newSession().id!!
@@ -202,7 +202,7 @@ class InteractiveFlowSessionRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updateCompleteDate - Completes the session at the expected version`(database: Database) =
+    fun `updateCompleteDate - Complete the session at the expected version`(database: Database) =
         withFixture(database) {
             val sessions = repository<InteractiveFlowSessionRepository>()
             val id = newSession().id!!
@@ -217,7 +217,7 @@ class InteractiveFlowSessionRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updateCancelDate - Cancels the session at the expected version`(database: Database) =
+    fun `updateCancelDate - Cancel the session at the expected version`(database: Database) =
         withFixture(database) {
             val sessions = repository<InteractiveFlowSessionRepository>()
             val id = newSession().id!!
@@ -247,7 +247,7 @@ class InteractiveFlowSessionRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findDistinctInitiatingClientIds - Reads each client the stored sessions were started for once`(
+    fun `findDistinctInitiatingClientIds - Read each client the stored sessions were started for once`(
         database: Database
     ) = withFixture(database) {
         val sessions = repository<InteractiveFlowSessionRepository>()
@@ -266,7 +266,7 @@ class InteractiveFlowSessionRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updateStepsAndCompletedSteps - Binds both arrays and increments the version`(database: Database) =
+    fun `updateStepsAndCompletedSteps - Bind both arrays and increment the version`(database: Database) =
         withFixture(database) {
             val sessions = repository<InteractiveFlowSessionRepository>()
             val session = newSession()
@@ -288,7 +288,7 @@ class InteractiveFlowSessionRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `unsetUserId - Unsets the user, the sign-up and the second factor, and increments the version`(
+    fun `unsetUserId - Unset the user, the sign-up and the second factor, and increment the version`(
         database: Database
     ) = withFixture(database) {
         val sessions = repository<InteractiveFlowSessionRepository>()
@@ -310,7 +310,7 @@ class InteractiveFlowSessionRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `unsetMfaPassedDate - Unsets the date at the expected version and increments it`(database: Database) =
+    fun `unsetMfaPassedDate - Unset the date at the expected version and increment it`(database: Database) =
         withFixture(database) {
             val sessions = repository<InteractiveFlowSessionRepository>()
             val id = newSession().id!!
@@ -326,7 +326,7 @@ class InteractiveFlowSessionRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updateReopenedStep - Sets and unsets the step at the expected version`(database: Database) =
+    fun `updateReopenedStep - Set and unset the step at the expected version`(database: Database) =
         withFixture(database) {
             val sessions = repository<InteractiveFlowSessionRepository>()
             val id = newSession().id!!
@@ -343,7 +343,7 @@ class InteractiveFlowSessionRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updatePasskeyUsable - Writes while ongoing, leaves the version, refuses once terminal`(database: Database) =
+    fun `updatePasskeyUsable - Write while ongoing, leave the version, refuse once terminal`(database: Database) =
         withFixture(database) {
             val sessions = repository<InteractiveFlowSessionRepository>()
             val id = newSession().id!!

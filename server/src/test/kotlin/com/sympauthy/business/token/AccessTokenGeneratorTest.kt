@@ -73,7 +73,7 @@ class AccessTokenGeneratorTest {
     private val doors = mockk<ClaimAclTokenDoors>()
 
     @Test
-    fun `generateAccessToken - EnabledClaim the values the deployment publishes in the access token`() = runTest {
+    fun `generateAccessToken - Claim the values the deployment publishes in the access token`() = runTest {
         val claimsSet = issue(
             collected(claim("loyalty_tier", ClaimDataType.STRING), "gold"),
             collected(claim("age", ClaimDataType.NUMBER), 42L)
@@ -84,7 +84,7 @@ class AccessTokenGeneratorTest {
     }
 
     @Test
-    fun `generateAccessToken - EnabledClaim the verified companion beside the value it answers for`() = runTest {
+    fun `generateAccessToken - Claim the verified companion beside the value it answers for`() = runTest {
         val claimsSet = issue(
             collected(
                 claim("email", ClaimDataType.EMAIL, verifiedId = "email_verified"),
@@ -97,7 +97,7 @@ class AccessTokenGeneratorTest {
     }
 
     @Test
-    fun `generateAccessToken - EnabledClaim the address object OpenID Connect defines`() = runTest {
+    fun `generateAccessToken - Claim the address object OpenID Connect defines`() = runTest {
         val claimsSet = issue(
             collected(claim("locality", ClaimDataType.STRING, StandardClaimGroup.ADDRESS), "Brussels"),
             collected(claim("country", ClaimDataType.STRING, StandardClaimGroup.ADDRESS), "Belgium")
@@ -109,7 +109,7 @@ class AccessTokenGeneratorTest {
     }
 
     @Test
-    fun `generateAccessToken - EnabledClaim nothing over a member the token states about its authorization`() =
+    fun `generateAccessToken - Claim nothing over a member the token states about its authorization`() =
         runTest {
             val claimsSet = issue(collected(claim("scope", ClaimDataType.STRING), "everything"))
 
@@ -124,7 +124,7 @@ class AccessTokenGeneratorTest {
     }
 
     @Test
-    fun `generateAccessToken - Claims nothing about a person under a client credentials grant`() = runTest {
+    fun `generateAccessToken - Claim nothing about a person under a client credentials grant`() = runTest {
         val builder = stubGeneration()
 
         generator.generateAccessToken(
@@ -157,7 +157,7 @@ class AccessTokenGeneratorTest {
     }
 
     @Test
-    fun `generateAccessToken - States the acting client under a grant a token exchange opened`() = runTest {
+    fun `generateAccessToken - State the acting client under a grant a token exchange opened`() = runTest {
         val builder = stubGeneration()
 
         generator.generateAccessToken(
@@ -171,7 +171,7 @@ class AccessTokenGeneratorTest {
     }
 
     @Test
-    fun `generateAccessToken - Expires no later than the grant it is issued under`() = runTest {
+    fun `generateAccessToken - Expire no later than the grant it is issued under`() = runTest {
         val grantExpirationDate = LocalDateTime.now().plusMinutes(1).withNano(0)
         val saved = slot<AuthenticationTokenEntity>()
         val builder = stubGeneration(saved = saved)

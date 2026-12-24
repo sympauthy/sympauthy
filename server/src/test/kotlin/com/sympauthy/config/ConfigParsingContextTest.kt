@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test
 class ConfigParsingContextTest {
 
     @Test
-    fun `parse - Returns value on success`() {
+    fun `parse - Return value on success`() {
         val ctx = ConfigParsingContext()
         val result = ctx.parse { "hello" }
         assertEquals("hello", result)
@@ -16,7 +16,7 @@ class ConfigParsingContextTest {
     }
 
     @Test
-    fun `parse - Returns null and accumulates error on ConfigurationException`() {
+    fun `parse - Return null and accumulate error on ConfigurationException`() {
         val ctx = ConfigParsingContext()
         val result = ctx.parse {
             throw ConfigurationException("test.key", "config.missing")
@@ -28,7 +28,7 @@ class ConfigParsingContextTest {
     }
 
     @Test
-    fun `parse - Accumulates multiple errors`() {
+    fun `parse - Accumulate multiple errors`() {
         val ctx = ConfigParsingContext()
         ctx.parse { throw ConfigurationException("key1", "config.missing") }
         ctx.parse { throw ConfigurationException("key2", "config.empty") }
@@ -39,7 +39,7 @@ class ConfigParsingContextTest {
     }
 
     @Test
-    fun `addError - Adds validation error`() {
+    fun `addError - Add validation error`() {
         val ctx = ConfigParsingContext()
         ctx.addError(ConfigurationException("key", "config.invalid"))
         assertTrue(ctx.hasErrors)
@@ -47,7 +47,7 @@ class ConfigParsingContextTest {
     }
 
     @Test
-    fun `child and merge - Isolates and merges errors`() {
+    fun `merge - Add the errors a child collected apart from its parent`() {
         val parent = ConfigParsingContext()
         parent.addError(ConfigurationException("parent.key", "config.parent"))
 
@@ -62,7 +62,7 @@ class ConfigParsingContextTest {
     }
 
     @Test
-    fun `child hasErrors - Does not affect parent until merge`() {
+    fun `child - Leave the parent without errors until the child is merged`() {
         val parent = ConfigParsingContext()
         val child = parent.child()
         child.addError(ConfigurationException("child.key", "config.child"))
@@ -75,7 +75,7 @@ class ConfigParsingContextTest {
     }
 
     @Test
-    fun `errors - Returns immutable copy`() {
+    fun `errors - Return immutable copy`() {
         val ctx = ConfigParsingContext()
         val errors1 = ctx.errors
         ctx.addError(ConfigurationException("key", "config.test"))

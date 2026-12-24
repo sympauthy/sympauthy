@@ -54,7 +54,7 @@ class JobLeaseManagerTest {
     }
 
     @Test
-    fun `withLease - Runs the block and releases the lease it took`() = runTest {
+    fun `withLease - Run the block and release the lease it took`() = runTest {
         coEvery { jobLeaseRepository.acquire(any(), any(), any(), any()) } returns 1
         coEvery { jobLeaseRepository.release(any(), any()) } returns 1
         var ran = false
@@ -69,7 +69,7 @@ class JobLeaseManagerTest {
     }
 
     @Test
-    fun `withLease - Times the lease by the database's clock and not by this instance's`() = runTest {
+    fun `withLease - Time the lease by the database's clock and not by this instance's`() = runTest {
         coEvery { jobLeaseRepository.release(any(), any()) } returns 1
         coEvery {
             jobLeaseRepository.acquire(
@@ -84,7 +84,7 @@ class JobLeaseManagerTest {
     }
 
     @Test
-    fun `renewLeases - Pushes every lease this instance holds one grace period further`() = runTest {
+    fun `renewLeases - Push every lease this instance holds one grace period further`() = runTest {
         coEvery {
             jobLeaseRepository.renew(any(), databaseNow, databaseNow.plus(GRACE_PERIOD))
         } returns 2
@@ -93,7 +93,7 @@ class JobLeaseManagerTest {
     }
 
     @Test
-    fun `renewLeases - Renews under the holder the leases were taken by`() = runTest {
+    fun `renewLeases - Renew under the holder the leases were taken by`() = runTest {
         val takenBy = mutableListOf<String>()
         val renewedBy = mutableListOf<String>()
         coEvery { jobLeaseRepository.acquire(any(), capture(takenBy), any(), any()) } returns 1
@@ -107,7 +107,7 @@ class JobLeaseManagerTest {
     }
 
     @Test
-    fun `withLease - Releases the lease when the run is cancelled`() = runTest {
+    fun `withLease - Release the lease when the run is cancelled`() = runTest {
         coEvery { jobLeaseRepository.acquire(any(), any(), any(), any()) } returns 1
         var released = false
         coEvery { jobLeaseRepository.release("clean_abandoned_accounts", any()) } coAnswers {
@@ -130,7 +130,7 @@ class JobLeaseManagerTest {
     }
 
     @Test
-    fun `withLease - Does not run the block when another instance holds the lease`() = runTest {
+    fun `withLease - Do not run the block when another instance holds the lease`() = runTest {
         coEvery { jobLeaseRepository.acquire(any(), any(), any(), any()) } returns 0
         var ran = false
 
@@ -142,7 +142,7 @@ class JobLeaseManagerTest {
     }
 
     @Test
-    fun `withLease - Releases the lease when the block fails, and records the run as failed`() = runTest {
+    fun `withLease - Release the lease when the block fails, and record the run as failed`() = runTest {
         coEvery { jobLeaseRepository.acquire(any(), any(), any(), any()) } returns 1
         coEvery { jobLeaseRepository.release(any(), any()) } returns 1
 
@@ -155,7 +155,7 @@ class JobLeaseManagerTest {
     }
 
     @Test
-    fun `withLease - Hands a failure of the database to its condition rather than throwing it`() = runTest {
+    fun `withLease - Hand a failure of the database to its condition rather than throwing it`() = runTest {
         coEvery { jobLeaseRepository.acquire(any(), any(), any(), any()) } throws
             R2dbcNonTransientResourceException("Connection refused")
 
@@ -166,7 +166,7 @@ class JobLeaseManagerTest {
     }
 
     @Test
-    fun `withLease - Records a run another instance holds the lease for as skipped`() = runTest {
+    fun `withLease - Record a run another instance holds the lease for as skipped`() = runTest {
         coEvery { jobLeaseRepository.acquire(any(), any(), any(), any()) } returns 0
 
         manager.withLease(CLEAN_ABANDONED_ACCOUNTS) { }
@@ -175,7 +175,7 @@ class JobLeaseManagerTest {
     }
 
     @Test
-    fun `renewLeases - Records a run that failed, and renews nothing`() = runTest {
+    fun `renewLeases - Record a run that failed, and renew nothing`() = runTest {
         coEvery { jobLeaseRepository.renew(any(), any(), any()) } throws
             R2dbcNonTransientResourceException("Connection refused")
 
@@ -185,7 +185,7 @@ class JobLeaseManagerTest {
     }
 
     @Test
-    fun `withLease - Releases under the holder that took it`() = runTest {
+    fun `withLease - Release under the holder that took it`() = runTest {
         val takenBy = mutableListOf<String>()
         val releasedBy = mutableListOf<String>()
         coEvery {

@@ -50,7 +50,7 @@ class LinkProviderInteractiveFlowStepManagerTest {
     lateinit var manager: LinkProviderInteractiveFlowStepManager
 
     @Test
-    fun `insertLinkProviderGates - Puts the re-authentication then the link in front of every step`() =
+    fun `insertLinkProviderGates - Put the re-authentication then the link in front of every step`() =
         runTest {
             val userId = UUID.randomUUID()
             val sessionId = UUID.randomUUID()
@@ -86,7 +86,7 @@ class LinkProviderInteractiveFlowStepManagerTest {
         }
 
     @Test
-    fun `insertLinkProviderGates - Writes nothing for an account a session is still signing up`() = runTest {
+    fun `insertLinkProviderGates - Write nothing for an account a session is still signing up`() = runTest {
         val userId = UUID.randomUUID()
         val session = mockk<OnGoingInteractiveFlowSession>()
         coEvery { userManager.checkPromoted(userId) } throws businessExceptionOf("user.not_promoted")
@@ -104,7 +104,7 @@ class LinkProviderInteractiveFlowStepManagerTest {
         User(id = userId, status = UserStatus.ENABLED, creationDate = LocalDateTime.now(), sessionId = null)
 
     @Test
-    fun `withdrawLinkProviderGates - Takes out both gates, then both records`() = runTest {
+    fun `withdrawLinkProviderGates - Take out both gates, then both records`() = runTest {
         val sessionId = UUID.randomUUID()
         val session = mockk<OnGoingInteractiveFlowSession>()
         val withdrawn = mockk<OnGoingInteractiveFlowSession> { every { id } returns sessionId }

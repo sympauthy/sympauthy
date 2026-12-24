@@ -17,7 +17,7 @@ class EncodedAuthenticationTokenMapperTest {
     private val mapper = EncodedAuthenticationTokenMapper()
 
     @Test
-    fun `toEncodedAuthenticationToken - maps all fields`() {
+    fun `toEncodedAuthenticationToken - map all fields`() {
         val id = UUID.randomUUID()
         val issueDate = LocalDateTime.now().minusMinutes(1)
         val expirationDate = LocalDateTime.now().plusHours(1)
@@ -39,7 +39,7 @@ class EncodedAuthenticationTokenMapperTest {
     }
 
     @Test
-    fun `toEncodedAuthenticationToken - throws when entity has no id`() {
+    fun `toEncodedAuthenticationToken - throw when entity has no id`() {
         val entity = entity(id = null)
 
         val exception = assertThrows<BusinessException> {
@@ -50,7 +50,7 @@ class EncodedAuthenticationTokenMapperTest {
     }
 
     @Test
-    fun `toEncodedAuthenticationToken - throws when type is unknown`() {
+    fun `toEncodedAuthenticationToken - throw when type is unknown`() {
         val entity = entity(type = "UNKNOWN")
 
         val exception = assertThrows<BusinessException> {
