@@ -92,13 +92,14 @@ class ProviderIdTokenManagerTest {
         }
 
     /**
-     * An id token signed with [signingKey], issued by [issuer] to [audience], and carrying [nonce] where one is
-     * given.
+     * An id token signed with [signingKey], issued by [issuer] to [audience], and carrying [nonce] and
+     * [authorizedParty] where one is given.
      */
     private fun signedIdToken(
         nonce: String? = null,
         issuer: String = "https://issuer.example.com",
         audience: List<String> = listOf("client"),
+        authorizedParty: String? = null,
         atHash: Any? = null
     ): String {
         val now = Date()
@@ -109,6 +110,7 @@ class ProviderIdTokenManagerTest {
             .issueTime(now)
             .expirationTime(Date(now.time + 60_000))
             .apply { nonce?.let { claim("nonce", it) } }
+            .apply { authorizedParty?.let { claim("azp", it) } }
             .apply { atHash?.let { claim("at_hash", it) } }
             .build()
         return SignedJWT(JWSHeader.Builder(JWSAlgorithm.RS256).keyID("key").build(), claims)
@@ -189,6 +191,29 @@ class ProviderIdTokenManagerTest {
     fun `validateAndExtractClaims - Raise a token naming another audience besides the client as internal`() =
         withKeySet { config ->
             val token = signedIdToken("nonce", audience = listOf("client", "another-party"))
+
+            val exception = assertThrows<BusinessException> {
+                manager.validateAndExtractClaims("example", config, token, accessToken, "nonce")
+            }
+
+            assertEquals("provider.openid_connect.invalid_id_token", exception.detailsId)
+            assertEquals("example", exception.values["providerId"])
+            assertEquals(INTERNAL_SERVER_ERROR, exception.recommendedStatus)
+        }
+
+    @Test
+    fun `validateAndExtractClaims - Return the claims of a token authorized to the client`() = withKeySet { config ->
+        val token = signedIdToken("nonce", authorizedParty = "client")
+
+        val claims = manager.validateAndExtractClaims("example", config, token, accessToken, "nonce")
+
+        assertEquals("someone", claims["sub"])
+    }
+
+    @Test
+    fun `validateAndExtractClaims - Raise a token authorized to another party as internal`() =
+        withKeySet { config ->
+            val token = signedIdToken("nonce", authorizedParty = "another-party")
 
             val exception = assertThrows<BusinessException> {
                 manager.validateAndExtractClaims("example", config, token, accessToken, "nonce")
