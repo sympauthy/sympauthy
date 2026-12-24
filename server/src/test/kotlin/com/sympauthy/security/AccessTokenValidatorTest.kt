@@ -4,7 +4,9 @@ import com.sympauthy.api.OPENID_SURFACE
 import com.sympauthy.api.exception.AccessTokenChallengeException
 import com.sympauthy.api.exception.oauth2ExceptionOf
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.client.Client
+import com.sympauthy.business.client.ClientKind
 import com.sympauthy.business.client.ClientManager
 import com.sympauthy.business.grant.GrantManager
 import com.sympauthy.business.jwt.DecodedJwt
@@ -89,9 +91,10 @@ class AccessTokenValidatorTest {
     private val client = Client(
         id = CLIENT_ID,
         secret = null,
-        audience = Audience(id = AUDIENCE, tokenAudience = AUDIENCE),
+        audience = Audience(id = AUDIENCE, tokenAudience = AUDIENCE, firstPartyConsent = FirstPartyConsent.AUTOMATIC),
         allowedGrantTypes = emptySet(),
-        authorizationFlow = null
+        authorizationFlow = null,
+        kind = ClientKind.FIRST_PARTY
     )
 
     private fun stubToken(token: AuthenticationToken) {

@@ -3,6 +3,7 @@ package com.sympauthy.api.user.claim
 import com.sympauthy.api.CollectedClaimUpdateMapper
 import com.sympauthy.api.exception.AccessTokenChallengeException
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.audit.AuditCause
 import com.sympauthy.business.claim.ClaimAcl
 import com.sympauthy.business.claim.ClaimAclManager
@@ -16,6 +17,7 @@ import com.sympauthy.business.claim.EnabledClaim
 import com.sympauthy.business.claim.GeneratedClaimsManager
 import com.sympauthy.business.claim.PersonalClaim
 import com.sympauthy.business.client.Client
+import com.sympauthy.business.client.ClientKind
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.grant.Grant
 import com.sympauthy.business.token.AuthenticationToken
@@ -79,9 +81,10 @@ class UserClaimControllerTest {
     private val client = Client(
         id = "client",
         secret = null,
-        audience = Audience(id = AUDIENCE, tokenAudience = AUDIENCE),
+        audience = Audience(id = AUDIENCE, tokenAudience = AUDIENCE, firstPartyConsent = FirstPartyConsent.AUTOMATIC),
         allowedGrantTypes = emptySet(),
-        authorizationFlow = null
+        authorizationFlow = null,
+        kind = ClientKind.FIRST_PARTY
     )
 
     private val nameClaim = claim(NAME_CLAIM)

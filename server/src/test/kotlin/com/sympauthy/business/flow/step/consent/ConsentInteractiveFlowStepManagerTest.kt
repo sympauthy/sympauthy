@@ -6,16 +6,23 @@ import com.sympauthy.business.client.Client
 import com.sympauthy.business.client.ClientKind
 import com.sympauthy.business.consent.Consent
 import com.sympauthy.business.consent.ConsentManager
+import com.sympauthy.business.exception.BusinessException
+import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.data.flow.step.consent.InteractiveFlowSessionStepConsentRepository
+import io.micronaut.data.exceptions.EntityExistsException
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.impl.annotations.InjectMockKs
 import io.mockk.impl.annotations.MockK
 import io.mockk.junit5.MockKExtension
+import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
 import java.time.LocalDateTime
 import java.util.*
@@ -35,7 +42,13 @@ class ConsentInteractiveFlowStepManagerTest {
     lateinit var manager: ConsentInteractiveFlowStepManager
 
     private val userId = UUID.randomUUID()
-    private val automatic = Audience(id = "default", tokenAudience = "default")
+    private val sessionId = UUID.randomUUID()
+    private val session = mockk<OnGoingInteractiveFlowSession> { every { id } returns sessionId }
+    private val automatic = Audience(
+        id = "default",
+        tokenAudience = "default",
+        firstPartyConsent = FirstPartyConsent.AUTOMATIC
+    )
     private val prompted = automatic.copy(firstPartyConsent = FirstPartyConsent.PROMPTED)
 
     private fun client(audience: Audience = automatic, kind: ClientKind = ClientKind.FIRST_PARTY) = Client(
@@ -122,4 +135,52 @@ class ConsentInteractiveFlowStepManagerTest {
                 manager.listScopesToAsk(userId, oauth2(null, consentPrompted = true), partner)
             )
         }
+
+    @Test
+    fun `markAccepted - Record the scopes the page asks about where it showed them all`() = runTest {
+        coEvery { consentRepository.updateScopes(sessionId, any(), any()) } returns 0
+        coEvery { consentRepository.save(any()) } answers { firstArg() }
+
+        val accepted = manager.markAccepted(session, listOf("profile"), listOf("email", "profile"))
+
+        assertEquals(listOf("profile"), accepted.scopes)
+        coVerify { consentRepository.save(match { it.scopes.toList() == listOf("profile") }) }
+    }
+
+    @Test
+    fun `markAccepted - Replace the record the end-user accepted before`() = runTest {
+        coEvery { consentRepository.updateScopes(sessionId, any(), any()) } returns 1
+
+        manager.markAccepted(session, listOf("profile", "email"), listOf("profile", "email"))
+
+        coVerify(exactly = 0) { consentRepository.save(any()) }
+    }
+
+    @Test
+    fun `markAccepted - Replace the record a concurrent acceptance created first`() = runTest {
+        coEvery { consentRepository.updateScopes(sessionId, any(), any()) } returnsMany listOf(0, 1)
+        coEvery { consentRepository.save(any()) } throws EntityExistsException("duplicate key")
+
+        manager.markAccepted(session, listOf("profile"), listOf("profile"))
+
+        coVerify(exactly = 2) { consentRepository.updateScopes(sessionId, any(), any()) }
+    }
+
+    @Test
+    fun `markAccepted - Refuse an acceptance whose page did not show a scope it now asks about`() = runTest {
+        val exception = assertThrows<BusinessException> {
+            manager.markAccepted(session, listOf("profile", "email"), listOf("email"))
+        }
+
+        assertEquals("flow.consent.scopes_changed", exception.detailsId)
+        assertTrue(exception.recoverable)
+    }
+
+    @Test
+    fun `markAccepted - Refuse an acceptance naming no scope the page showed`() = runTest {
+        val exception = assertThrows<BusinessException> { manager.markAccepted(session, listOf("profile"), null) }
+
+        assertEquals("flow.consent.missing_scopes", exception.detailsId)
+        assertTrue(exception.recoverable)
+    }
 }

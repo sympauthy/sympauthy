@@ -313,7 +313,7 @@ class AuditRecordFeatureIT : AbstractSympauthyIT() {
         scopes: List<String>,
         block: (SympauthyContainer, InteractiveFlowRegistry, InteractiveFlowRegistry) -> Unit,
     ) = withAdminAndApp(
-        database, "openid", "admin:grants:write", "admin:consent:write",
+        database, "openid", "admin:grants:write", "admin:consent:read", "admin:consent:write",
         appConfig = REFRESH_ENABLED and collector.config() and mapOf(
             "clients" to mapOf(APP_CLIENT_ID to mapOf("allowed-post-logout-redirect-uris" to listOf(SIGNED_OUT_URI))),
         ),

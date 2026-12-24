@@ -71,19 +71,31 @@ class ConsentInteractiveFlowStepHandlerTest {
     @Test
     fun `nextPageOrNull - Return null where the page asks about no scope`() = runTest {
         signedIn()
-        coEvery { consentStepManager.fetchConsentOrNull(session) } returns null
         coEvery { consentStepManager.listScopesToAsk(accountId, oauth2, client) } returns emptyList()
+
+        assertNull(handler.nextPageOrNull(session, walkContext))
+        coVerify(exactly = 0) { consentStepManager.fetchConsentOrNull(any()) }
+    }
+
+    @Test
+    fun `nextPageOrNull - Return null once the end-user accepted every scope the page asks about`() = runTest {
+        signedIn()
+        coEvery { consentStepManager.listScopesToAsk(accountId, oauth2, client) } returns listOf("profile")
+        coEvery { consentStepManager.fetchConsentOrNull(session) } returns accepted("profile", "email")
 
         assertNull(handler.nextPageOrNull(session, walkContext))
     }
 
     @Test
-    fun `nextPageOrNull - Return null once the end-user accepted, asking nothing else`() = runTest {
-        every { session.userId } returns accountId
-        coEvery { consentStepManager.fetchConsentOrNull(session) } returns accepted("profile")
+    fun `nextPageOrNull - Present the page again where it asks about a scope the end-user did not accept`() = runTest {
+        signedIn()
+        coEvery { consentStepManager.listScopesToAsk(accountId, oauth2, client) } returns listOf("profile", "email")
+        coEvery { consentStepManager.fetchConsentOrNull(session) } returns accepted("email")
 
-        assertNull(handler.nextPageOrNull(session, walkContext))
-        coVerify(exactly = 0) { consentStepManager.listScopesToAsk(any(), any(), any()) }
+        assertEquals(
+            InteractiveFlowStepPage.Consent(listOf("profile", "email")),
+            handler.nextPageOrNull(session, walkContext)
+        )
     }
 
     @Test

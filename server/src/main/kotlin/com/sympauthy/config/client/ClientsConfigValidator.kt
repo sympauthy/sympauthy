@@ -32,26 +32,36 @@ class ClientsConfigValidator(
         audiencesById: Map<String, Audience>,
         scopesById: Map<String, EnabledScope>,
         flowsById: Map<String, AuthorizationFlow>,
-        receiversById: Map<String, Receiver>
+        receiversById: Map<String, Receiver>,
+        defaultTemplateFlow: AuthorizationFlow?
     ): List<Client> {
         val clients = parsed.mapNotNull { client ->
             validateClient(ctx, client, audiencesById, scopesById, flowsById, receiversById)
         }
         validateReceiversAreReferenced(ctx, parsed, receiversById)
         validateSessionRevokedIsReachable(ctx, parsed, receiversById)
-        validateConsentPagesAreDeclared(ctx, clients)
+        validateConsentPagesAreDeclared(ctx, clients, defaultTemplateFlow)
         return clients
     }
 
     /**
      * Refuse every flow serving a client that asks for consent — a third-party client, or a first-party client of an
      * audience whose first-party consent is prompted — and declaring no consent page, once per flow, against its
-     * `consent` key. A client naming no flow is served by the flow bundled with the server, which declares one.
+     * `consent` key. A client allowed no `authorization_code` never reaches a flow, and is not looked at.
+     *
+     * A client whose own declaration and template name no flow is served by the flow of the `default` template,
+     * [defaultTemplateFlow], as an authorization resolves it, and by the flow bundled with the server where that names
+     * none either — which declares a consent page.
      */
-    private fun validateConsentPagesAreDeclared(ctx: ConfigParsingContext, clients: List<Client>) {
+    private fun validateConsentPagesAreDeclared(
+        ctx: ConfigParsingContext,
+        clients: List<Client>,
+        defaultTemplateFlow: AuthorizationFlow?
+    ) {
         clients.asSequence()
             .filter(Client::asksConsent)
-            .mapNotNull { it.authorizationFlow as? InteractiveFlow }
+            .filter { it.supportsGrantType(GrantType.AUTHORIZATION_CODE) }
+            .mapNotNull { (it.authorizationFlow ?: defaultTemplateFlow) as? InteractiveFlow }
             .filter { it.consentUri == null }
             .distinctBy(InteractiveFlow::id)
             .forEach { flow ->

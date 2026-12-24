@@ -96,7 +96,11 @@ class ClientsConfigFactoryTest {
         }
     }
 
-    private val testAudience = Audience(id = "test-audience", tokenAudience = "test-audience")
+    private val testAudience = Audience(
+        id = "test-audience",
+        tokenAudience = "test-audience",
+        firstPartyConsent = FirstPartyConsent.AUTOMATIC
+    )
 
     private fun clientTemplate(
         id: String,
@@ -1048,6 +1052,45 @@ class ClientsConfigFactoryTest {
 
         assertEquals(listOf("flows.no-consent.consent" to "config.flow.consent.missing"), errorsOf(result))
     }
+
+    @Test
+    fun `provideClients - Third-party client of a template naming no flow is held to the default template flow`() =
+        runTest {
+            passGrantTypesThrough()
+            val factory = factory(
+                webTemplate(authorizationFlow = flowWithoutConsentPage()),
+                clientTemplate(
+                    id = "partners",
+                    allowedGrantTypes = setOf(GrantType.AUTHORIZATION_CODE),
+                    allowedRedirectUris = listOf("https://example.com/callback")
+                )
+            )
+            val clients = listOf(
+                clientProperties(id = "partner-app", template = "partners", kind = "third-party", secret = "secret")
+            )
+
+            val result = factory.provideClients(clients).first()
+
+            assertEquals(listOf("flows.no-consent.consent" to "config.flow.consent.missing"), errorsOf(result))
+        }
+
+    @Test
+    fun `provideClients - Flow declaring no consent page may serve a client allowed no authorization_code`() =
+        runTest {
+            passGrantTypesThrough()
+            val factory = factory(
+                clientTemplate(
+                    id = "default",
+                    allowedGrantTypes = setOf(GrantType.CLIENT_CREDENTIALS),
+                    authorizationFlow = flowWithoutConsentPage()
+                )
+            )
+            val clients = listOf(clientProperties(id = "partner-backend", kind = "third-party", secret = "secret"))
+
+            val result = factory.provideClients(clients).first()
+
+            assertInstanceOf(EnabledClientsConfig::class.java, result)
+        }
 
     @Test
     fun `provideClients - Flow declaring no consent page and serving a client of a prompted audience is refused`() =

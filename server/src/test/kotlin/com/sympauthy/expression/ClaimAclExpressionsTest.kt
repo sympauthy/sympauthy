@@ -1,8 +1,10 @@
 package com.sympauthy.expression
 
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.claim.ClaimAclContext
 import com.sympauthy.business.client.Client
+import com.sympauthy.business.client.ClientKind
 import com.sympauthy.expression.exception.InvalidRuleExpressionException
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -17,9 +19,10 @@ class ClaimAclExpressionsTest {
     private val client = Client(
         id = "billing",
         secret = null,
-        audience = Audience(id = "default", tokenAudience = "default"),
+        audience = Audience(id = "default", tokenAudience = "default", firstPartyConsent = FirstPartyConsent.AUTOMATIC),
         allowedGrantTypes = emptySet(),
-        authorizationFlow = null
+        authorizationFlow = null,
+        kind = ClientKind.FIRST_PARTY
     )
 
     private fun context(

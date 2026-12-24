@@ -1,6 +1,7 @@
 package com.sympauthy.business.flow.type.oauth2authorize
 
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.authorization.CodeChallengeMethod
 import com.sympauthy.business.authorization.RequestedClaims
 import com.sympauthy.business.authorization.RequestedClaimsManager
@@ -12,6 +13,7 @@ import com.sympauthy.business.client.Client
 import com.sympauthy.business.client.ClientManager
 import com.sympauthy.business.client.ClientRedirectUriManager
 import com.sympauthy.business.client.GrantType
+import com.sympauthy.business.consent.ConsentedBy
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.exception.internalBusinessExceptionOf
@@ -752,7 +754,11 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     private suspend fun startAuthorizationWithInvitation(
         refusal: BusinessException?
     ): Triple<BusinessException?, OAuth2ErrorCode?, UUID?> {
-        val audience = Audience(id = "test-audience", tokenAudience = "test-audience")
+        val audience = Audience(
+            id = "test-audience",
+            tokenAudience = "test-audience",
+            firstPartyConsent = FirstPartyConsent.AUTOMATIC
+        )
         val client = mockk<Client> {
             every { authorizationFlow } returns null
             every { supportsGrantType(any()) } returns true
@@ -1628,7 +1634,12 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
         )
 
     private fun clientOfAudience(signUpEnabled: Boolean): Client {
-        val audience = Audience(id = "test-audience", tokenAudience = "test-audience", signUpEnabled = signUpEnabled)
+        val audience = Audience(
+            id = "test-audience",
+            tokenAudience = "test-audience",
+            signUpEnabled = signUpEnabled,
+            firstPartyConsent = FirstPartyConsent.AUTOMATIC
+        )
         return mockk {
             every { authorizationFlow } returns null
             every { supportsGrantType(any()) } returns true
@@ -1857,6 +1868,33 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
         assertEquals("auth.interactive_flow_session.oauth2.missing", exception.detailsId)
     }
 
+    @Test
+    fun `setConsentedBy - Write when and how the scopes were consented, and return the record holding both`() =
+        runTest {
+            val sessionId = UUID.randomUUID()
+            val session = mockk<OnGoingInteractiveFlowSession> { every { id } returns sessionId }
+            val oauth2 = oauth2With(consentedScopes = listOf("email"))
+            val written = slot<LocalDateTime>()
+            coEvery { oauth2Repository.updateConsentedAt(sessionId, capture(written), "USER") } returns 1
+
+            val result = manager.setConsentedBy(session, oauth2, ConsentedBy.USER)
+
+            assertEquals(oauth2.copy(consentedAt = written.captured, consentedBy = ConsentedBy.USER), result)
+        }
+
+    @Test
+    fun `setConsentedBy - Refuse a write that moved no row`() = runTest {
+        val sessionId = UUID.randomUUID()
+        val session = mockk<OnGoingInteractiveFlowSession> { every { id } returns sessionId }
+        coEvery { oauth2Repository.updateConsentedAt(sessionId, any(), "AUTO") } returns 0
+
+        val exception = assertThrows<BusinessException> {
+            manager.setConsentedBy(session, oauth2With(), ConsentedBy.AUTO)
+        }
+
+        assertEquals("auth.interactive_flow_session.oauth2.missing", exception.detailsId)
+    }
+
     /**
      * Stub starting the session and writing its record, and capture the steps the session is started with.
      */
@@ -1884,7 +1922,8 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
             id = "test-audience",
             tokenAudience = "test-audience",
             signUpEnabled = signUpEnabled,
-            invitationEnabled = invitationEnabled
+            invitationEnabled = invitationEnabled,
+            firstPartyConsent = FirstPartyConsent.AUTOMATIC
         )
         val client = mockk<Client> {
             every { this@mockk.audience } returns audience

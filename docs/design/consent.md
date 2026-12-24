@@ -79,6 +79,13 @@ once, so a client is answered with every consentable scope it asked for or with 
 [leaving the flow](interactive-flow.md#leaving-goes-through-this-server), and nothing is recorded
 for a person who declines.
 
+**An acceptance answers for the scopes the person was shown, and no others.** The page sends back
+the scopes it showed, and an acceptance leaving out one the step asks about now is refused with
+`flow.consent.scopes_changed`, so the person reads the page again. What the step asks is worked out
+again at every page of the flow, so an acceptance settles it only while it covers what is asked: a
+consent revoked after the person accepted puts its scopes back on the page rather than recording
+them as accepted on a page that never showed them.
+
 **A flow declares a consent page where its clients need one.** `flows.<id>.consent` is required on a
 flow serving a third-party client, or a first-party client of a `prompted` audience, and a
 configuration lacking it there is refused with `config.flow.consent.missing`; elsewhere it is

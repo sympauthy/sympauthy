@@ -1,12 +1,14 @@
 package com.sympauthy.business.flow.step.claims
 
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.claim.CollectedClaim
 import com.sympauthy.business.claim.CollectedClaimUpdate
 import com.sympauthy.business.claim.ConsentAwareClaimManager
 import com.sympauthy.business.claim.ConsentAwareCollectedClaimManager
 import com.sympauthy.business.claim.EnabledClaim
 import com.sympauthy.business.client.Client
+import com.sympauthy.business.client.ClientKind
 import com.sympauthy.business.flow.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
@@ -226,9 +228,14 @@ class ClaimsInteractiveFlowStepManagerTest {
     private val client = Client(
         id = "test-client",
         secret = null,
-        audience = Audience(id = "test-audience", tokenAudience = "test-audience"),
+        audience = Audience(
+            id = "test-audience",
+            tokenAudience = "test-audience",
+            firstPartyConsent = FirstPartyConsent.AUTOMATIC
+        ),
         allowedGrantTypes = emptySet(),
-        authorizationFlow = null
+        authorizationFlow = null,
+        kind = ClientKind.FIRST_PARTY
     )
 
     private companion object {

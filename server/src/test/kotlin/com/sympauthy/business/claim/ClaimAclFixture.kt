@@ -1,7 +1,9 @@
 package com.sympauthy.business.claim
 
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.client.Client
+import com.sympauthy.business.client.ClientKind
 import com.sympauthy.business.scope.EnabledScope
 import java.time.LocalDateTime
 import com.sympauthy.expression.ScopeIsConsentedFunction.Companion.FUNCTION_NAME as SCOPE_IS_CONSENTED
@@ -18,10 +20,11 @@ object ClaimAclFixture {
     fun client(allowedScopes: Set<EnabledScope>?) = Client(
         id = "client",
         secret = null,
-        audience = Audience(id = "default", tokenAudience = "default"),
+        audience = Audience(id = "default", tokenAudience = "default", firstPartyConsent = FirstPartyConsent.AUTOMATIC),
         allowedGrantTypes = emptySet(),
         authorizationFlow = null,
-        allowedScopes = allowedScopes
+        allowedScopes = allowedScopes,
+        kind = ClientKind.FIRST_PARTY
     )
 
     fun claim(acl: ClaimAcl) = PersonalClaim(

@@ -28,7 +28,7 @@ data class Client(
      * Whether this client is one of its audience's own applications or an outside party, which decides whose consent
      * it acts under. The configuration states it for every client, and no template can state it for one.
      */
-    val kind: ClientKind = ClientKind.FIRST_PARTY,
+    val kind: ClientKind,
 
     /**
      * Whether this client is a public client (e.g. SPA, mobile app, CLI tool).

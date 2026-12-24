@@ -1,6 +1,7 @@
 package com.sympauthy.business.sharedsignals
 
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.audit.AuditActivity
 import com.sympauthy.business.audit.AuditActor
 import com.sympauthy.business.audit.AuditApplication
@@ -8,6 +9,7 @@ import com.sympauthy.business.audit.AuditEvent
 import com.sympauthy.business.audit.AuditUser
 import com.sympauthy.business.audit.AuditUserType
 import com.sympauthy.business.client.Client
+import com.sympauthy.business.client.ClientKind
 import com.sympauthy.business.client.GrantType
 import com.sympauthy.business.receiver.Receiver
 import com.sympauthy.business.receiver.ReceiverSharedSignals
@@ -35,10 +37,11 @@ fun clientOf(
 ) = Client(
     id = id,
     secret = "secret",
-    audience = Audience(id = audienceId, tokenAudience = audienceId),
+    audience = Audience(id = audienceId, tokenAudience = audienceId, firstPartyConsent = FirstPartyConsent.AUTOMATIC),
     allowedGrantTypes = setOf(GrantType.AUTHORIZATION_CODE),
     authorizationFlow = null,
-    receivers = receivers
+    receivers = receivers,
+    kind = ClientKind.FIRST_PARTY
 )
 
 fun recordedEventOf(

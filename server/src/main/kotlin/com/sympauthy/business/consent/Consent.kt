@@ -1,6 +1,5 @@
 package com.sympauthy.business.consent
 
-import com.sympauthy.business.client.Client
 import java.time.LocalDateTime
 import java.util.*
 
@@ -56,11 +55,4 @@ data class Consent(
     val revokedBy: ConsentRevokedBy?,
     /** Identifier of the user or admin who revoked the consent, or null if still active. */
     val revokedById: UUID?
-) {
-    /**
-     * Whether [client] acts under this consent: it was given in the client's audience, and to the client itself
-     * where it is third-party, or to no client where it is first-party.
-     */
-    fun isActedUnderBy(client: Client): Boolean =
-        audienceId == client.audience.id && clientId == client.consentClientId
-}
+)

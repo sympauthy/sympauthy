@@ -2,11 +2,13 @@ package com.sympauthy.business.flow.step.consent
 
 import com.sympauthy.business.client.Client
 import com.sympauthy.business.consent.ConsentManager
+import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.flow.InteractiveFlowSession
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.data.flow.step.consent.InteractiveFlowSessionStepConsentEntity
 import com.sympauthy.data.flow.step.consent.InteractiveFlowSessionStepConsentRepository
+import com.sympauthy.platform.isRowAlreadyThere
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.time.LocalDateTime
@@ -59,25 +61,51 @@ class ConsentInteractiveFlowStepManager(
     }
 
     /**
-     * Record that the end-user of [session] accepted [scopes], the ones the consent page asked them about, settling the
-     * step. A record already there is replaced, so the scopes it keeps are the ones the page last asked.
+     * Record that the end-user of [session] accepted [askedScopes], the scopes the consent page asks them about now,
+     * settling the step. [shownScopes] are the ones the page showed them when they accepted: what is asked now has to
+     * be among them, so a scope added since — a consent revoked between the page being shown and accepted — is never
+     * recorded as accepted on a page that did not show it. A record already there is replaced, so the scopes it keeps
+     * are the ones the page last asked.
+     *
+     * Throws the recoverable `flow.consent.missing_scopes` where [shownScopes] is null, and the recoverable
+     * `flow.consent.scopes_changed` where it leaves out a scope in [askedScopes]: the page asks again.
      */
     suspend fun markAccepted(
         session: OnGoingInteractiveFlowSession,
-        scopes: List<String>
+        askedScopes: List<String>,
+        shownScopes: List<String>?
     ): InteractiveFlowSessionStepConsent {
+        if (shownScopes == null) {
+            throw recoverableBusinessExceptionOf(
+                detailsId = "flow.consent.missing_scopes",
+                descriptionId = "description.flow.consent.missing_scopes"
+            )
+        }
+        if (!shownScopes.containsAll(askedScopes)) {
+            throw recoverableBusinessExceptionOf(
+                detailsId = "flow.consent.scopes_changed",
+                descriptionId = "description.flow.consent.scopes_changed"
+            )
+        }
         val entity = InteractiveFlowSessionStepConsentEntity(
             sessionId = session.id,
-            scopes = scopes.toTypedArray(),
+            scopes = askedScopes.toTypedArray(),
             acceptedAt = LocalDateTime.now()
         )
-        if (consentRepository.findBySessionId(session.id) != null) {
-            consentRepository.update(entity)
-        } else {
-            consentRepository.save(entity)
+        if (updateScopes(entity) == 0) {
+            try {
+                consentRepository.save(entity)
+            } catch (failure: Exception) {
+                // A concurrent acceptance created the record first: it is replaced instead.
+                if (!failure.isRowAlreadyThere()) throw failure
+                updateScopes(entity)
+            }
         }
         return consentMapper.toInteractiveFlowSessionStepConsent(entity)
     }
+
+    private suspend fun updateScopes(entity: InteractiveFlowSessionStepConsentEntity): Int =
+        consentRepository.updateScopes(entity.sessionId, entity.scopes, entity.acceptedAt)
 
     /**
      * Take back what the end-user of [session] accepted, so the consent page asks them again. Writes nothing where they

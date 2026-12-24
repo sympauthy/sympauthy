@@ -14,6 +14,7 @@ import com.sympauthy.business.claim.ConsentAwareCollectedClaimManager
 import com.sympauthy.business.claim.EnabledClaim
 import com.sympauthy.business.claim.GeneratedClaimsManager
 import com.sympauthy.business.client.Client
+import com.sympauthy.business.client.ClientKind
 import com.sympauthy.business.consent.Consent
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.token.AuthenticationToken
@@ -80,7 +81,8 @@ class ClientUserClaimControllerTest {
         secret = null,
         audience = audience,
         allowedGrantTypes = emptySet(),
-        authorizationFlow = null
+        authorizationFlow = null,
+        kind = ClientKind.FIRST_PARTY
     )
 
     /** What the client [authentication] carries presents, acting on a person who consented to [CONSENTED_SCOPE]. */

@@ -205,22 +205,24 @@ open class ConsentManager(
         size: Int
     ): List<Consent> {
         val offset = page * size
-        val entities = if (providerId != null) {
-            consentRepository.findActiveByAudienceIdAndClientIdAndProvider(
-                audienceId = client.audience.id,
-                clientId = client.consentClientId,
-                providerId = providerId,
-                subject = subject,
-                limit = size,
-                offset = offset
-            )
+        val audienceId = client.audience.id
+        val consentClientId = client.consentClientId
+        val entities = if (consentClientId == null) {
+            if (providerId == null) {
+                consentRepository.findActiveByAudienceIdAndClientIdIsNull(audienceId, size, offset)
+            } else {
+                consentRepository.findActiveByAudienceIdAndClientIdIsNullAndProvider(
+                    audienceId, providerId, subject, size, offset
+                )
+            }
         } else {
-            consentRepository.findActiveByAudienceIdAndClientId(
-                audienceId = client.audience.id,
-                clientId = client.consentClientId,
-                limit = size,
-                offset = offset
-            )
+            if (providerId == null) {
+                consentRepository.findActiveByAudienceIdAndClientId(audienceId, consentClientId, size, offset)
+            } else {
+                consentRepository.findActiveByAudienceIdAndClientIdAndProvider(
+                    audienceId, consentClientId, providerId, subject, size, offset
+                )
+            }
         }
         return entities.map(consentMapper::toConsent)
     }
@@ -234,15 +236,22 @@ open class ConsentManager(
         providerId: String?,
         subject: String?
     ): Int {
-        val count = if (providerId != null) {
-            consentRepository.countActiveByAudienceIdAndClientIdAndProvider(
-                audienceId = client.audience.id,
-                clientId = client.consentClientId,
-                providerId = providerId,
-                subject = subject
-            )
+        val audienceId = client.audience.id
+        val consentClientId = client.consentClientId
+        val count = if (consentClientId == null) {
+            if (providerId == null) {
+                consentRepository.countActiveByAudienceIdAndClientIdIsNull(audienceId)
+            } else {
+                consentRepository.countActiveByAudienceIdAndClientIdIsNullAndProvider(audienceId, providerId, subject)
+            }
         } else {
-            consentRepository.countActiveByAudienceIdAndClientId(client.audience.id, client.consentClientId)
+            if (providerId == null) {
+                consentRepository.countActiveByAudienceIdAndClientId(audienceId, consentClientId)
+            } else {
+                consentRepository.countActiveByAudienceIdAndClientIdAndProvider(
+                    audienceId, consentClientId, providerId, subject
+                )
+            }
         }
         return count.toInt()
     }
@@ -259,7 +268,9 @@ open class ConsentManager(
      * the consent in service rather than revoked with its grants still live — which a second attempt could not
      * repair, since it finds the consent already revoked and revokes no grant.
      *
-     * A consent revoked since the caller read it is left as its first revocation recorded it, and its grants
+     * The consent is read again under the lock rather than taken from [consent]: an authorization may have added
+     * scopes to it in place since the caller read it, and the Remove Privileges names every scope the revocation takes
+     * away. A consent revoked since the caller read it is left as its first revocation recorded it, and its grants
      * to the revocation that took it out of service.
      */
     @Transactional
@@ -269,6 +280,9 @@ open class ConsentManager(
         revokedById: UUID
     ) {
         lockConsentForUser(consent.userId) {
+            val current = consentRepository.findByIdAndRevokedAtIsNull(consent.id)
+                ?.let(consentMapper::toConsent)
+                ?: return@lockConsentForUser
             val now = LocalDateTime.now()
             val updatedCount = consentRepository.updateRevokedAt(
                 id = consent.id,
@@ -283,7 +297,7 @@ open class ConsentManager(
                 }
                 auditManager.recordPrivilegesRemoved(
                     userId = consent.userId,
-                    scopes = consent.scopes,
+                    scopes = current.scopes,
                     cause = revoker
                 )
                 grantManager.revokeGrantsByConsent(

@@ -820,22 +820,19 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
     }
 
     /**
-     * Record on this session's OAuth2 record that its consentable scopes were consented, now and [consentedBy], as
-     * the session completes, and return the record as it then stands.
+     * Record on [oauth2], this session's OAuth2 record, that its consentable scopes were consented, now and
+     * [consentedBy], as the session completes, and return the record as it then stands.
+     *
+     * Throws the internal `auth.interactive_flow_session.oauth2.missing` where the session holds no OAuth2 record.
      */
     suspend fun setConsentedBy(
         session: OnGoingInteractiveFlowSession,
+        oauth2: InteractiveFlowSessionTypeOAuth2Authorize,
         consentedBy: ConsentedBy
     ): InteractiveFlowSessionTypeOAuth2Authorize {
-        val oauth2 = fetchOAuth2(session)
         val consentedAt = LocalDateTime.now()
-        oauth2Repository.updateConsentedScopes(
-            sessionId = session.id,
-            consentedScopes = oauth2.consentedScopes,
-            consentedAt = consentedAt,
-            consentedBy = consentedBy.name
-        )
-        return fetchOAuth2(session)
+        checkUpdated(session, oauth2Repository.updateConsentedAt(session.id, consentedAt, consentedBy.name))
+        return oauth2.copy(consentedAt = consentedAt, consentedBy = consentedBy)
     }
 
     /**

@@ -80,9 +80,11 @@ class ConsentControllerTest {
     }
 
     @Test
-    fun `acceptConsent - Record the scopes the page asked about and return the next-step redirect URL`() = runTest {
+    fun `acceptConsent - Record the scopes the page asks about, against those it showed, and redirect`() = runTest {
         val redirectUri = URI.create("https://auth.example.com/flow/claims/edit?state=encoded-state")
-        coEvery { consentStepManager.markAccepted(session, listOf("profile", "email")) } returns mockk()
+        coEvery {
+            consentStepManager.markAccepted(session, listOf("profile", "email"), listOf("email", "profile"))
+        } returns mockk()
         coEvery {
             interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionThenUpdateAndRedirect<SimpleFlowResource>(
                 eq("encoded-state"), any(), eq(InteractiveFlowRoute.CONSENT), any(), any()
@@ -95,9 +97,13 @@ class ConsentControllerTest {
             mapRedirectUriToResource(redirectUri)
         }
 
-        val result = controller.acceptConsent(StateAuthentication("encoded-state"), observedRequestOf())
+        val result = controller.acceptConsent(
+            StateAuthentication("encoded-state"), observedRequestOf(), ConsentInputResource(listOf("email", "profile"))
+        )
 
         assertEquals(redirectUri.toString(), result.redirectUrl)
-        coVerify { consentStepManager.markAccepted(session, listOf("profile", "email")) }
+        coVerify {
+            consentStepManager.markAccepted(session, listOf("profile", "email"), listOf("email", "profile"))
+        }
     }
 }

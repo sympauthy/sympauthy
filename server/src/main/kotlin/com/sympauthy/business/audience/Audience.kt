@@ -31,5 +31,5 @@ data class Audience(
      * How the consent the first-party clients of this audience share is obtained. The configuration states it for
      * every audience, and supplies no value of its own.
      */
-    val firstPartyConsent: FirstPartyConsent = FirstPartyConsent.AUTOMATIC
+    val firstPartyConsent: FirstPartyConsent
 )

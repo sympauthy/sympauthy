@@ -23,9 +23,9 @@ data class AdminClientResource(
     )
     val type: String,
     @get:Schema(
-        description = "Whose consent the client acts under. A `first_party` client is one of its audience's own " +
-                "applications, and shares the consent its audience's first-party clients hold; a `third_party` " +
-                "client is an outside party, consented to on its own and always asked.",
+        description = "Whose consent the client acts under. A `first_party` client shares the consent its " +
+                "audience's first-party clients hold; a `third_party` client is an outside party, consented to on " +
+                "its own and always asked.",
         allowableValues = ["first_party", "third_party"]
     )
     val kind: String,

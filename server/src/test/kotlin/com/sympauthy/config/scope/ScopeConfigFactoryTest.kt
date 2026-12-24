@@ -1,6 +1,7 @@
 package com.sympauthy.config.scope
 
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.scope.AdminScope
 import com.sympauthy.business.scope.BuiltInClientScope
 import com.sympauthy.business.scope.BuiltInGrantableScope
@@ -48,7 +49,11 @@ class ScopeConfigFactoryTest {
             ScopeConfigParser(parser),
             ScopeConfigValidator(),
             EnabledScopeTemplatesConfig(templates.associateBy { it.id }),
-            EnabledAudiencesConfig(audiences.map { Audience(id = it, tokenAudience = it) }),
+            EnabledAudiencesConfig(audiences.map { Audience(
+                id = it,
+                tokenAudience = it,
+                firstPartyConsent = FirstPartyConsent.AUTOMATIC
+            ) }),
             adminConfig
         )
     }

@@ -1,6 +1,7 @@
 package com.sympauthy.config.admin
 
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.config.ConfigParser
 import com.sympauthy.config.audience.EnabledAudiencesConfig
 import io.mockk.every
@@ -39,7 +40,7 @@ class AdminConfigFactoryTest {
 
     @Test
     fun `provideAdminConfig - Produce an EnabledAdminConfig with the audienceId of a valid config`() {
-        val audience = Audience(id = "admin", tokenAudience = "admin")
+        val audience = Audience(id = "admin", tokenAudience = "admin", firstPartyConsent = FirstPartyConsent.AUTOMATIC)
         val factory = factory(audience)
         val props = properties(audience = "admin")
 
@@ -54,7 +55,11 @@ class AdminConfigFactoryTest {
 
     @Test
     fun `provideAdminConfig - Produce a DisabledAdminConfig for a missing audience`() {
-        val audience = Audience(id = "default", tokenAudience = "default")
+        val audience = Audience(
+            id = "default",
+            tokenAudience = "default",
+            firstPartyConsent = FirstPartyConsent.AUTOMATIC
+        )
         val factory = factory(audience)
         val props = properties(audience = null)
 
@@ -69,7 +74,11 @@ class AdminConfigFactoryTest {
 
     @Test
     fun `provideAdminConfig - Produce a DisabledAdminConfig for a non-existent audience`() {
-        val audience = Audience(id = "default", tokenAudience = "default")
+        val audience = Audience(
+            id = "default",
+            tokenAudience = "default",
+            firstPartyConsent = FirstPartyConsent.AUTOMATIC
+        )
         val factory = factory(audience)
         val props = properties(audience = "admin")
 

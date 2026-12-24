@@ -1,6 +1,7 @@
 package com.sympauthy.business.consent
 
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.audit.AuditCause
 import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.client.Client
@@ -69,7 +70,11 @@ class ConsentManagerTest {
         creationDate = LocalDateTime.now(),
         sessionId = null
     )
-    private val audience = Audience(id = audienceId, tokenAudience = audienceId)
+    private val audience = Audience(
+        id = audienceId,
+        tokenAudience = audienceId,
+        firstPartyConsent = FirstPartyConsent.AUTOMATIC
+    )
     private val thirdPartyClientId = "partner-client"
     private val firstPartyClient = client(clientId, ClientKind.FIRST_PARTY)
     private val otherFirstPartyClient = client("other-client", ClientKind.FIRST_PARTY)
@@ -242,7 +247,63 @@ class ConsentManagerTest {
     }
 
     @Test
+    fun `listActiveConsentsByClient - Page the audience consents for a first-party client`() = runTest {
+        coEvery { consentRepository.findActiveByAudienceIdAndClientIdIsNull(audienceId, 20, 40) } returns
+            listOf(entity())
+        coEvery {
+            consentRepository.findActiveByAudienceIdAndClientIdIsNullAndProvider(audienceId, "google", null, 20, 0)
+        } returns emptyList()
+
+        assertEquals(
+            listOf(consentId),
+            consentManager.listActiveConsentsByClient(firstPartyClient, null, null, 2, 20).map(Consent::id)
+        )
+        assertEquals(
+            emptyList<Consent>(),
+            consentManager.listActiveConsentsByClient(firstPartyClient, "google", null, 0, 20)
+        )
+    }
+
+    @Test
+    fun `listActiveConsentsByClient - Page the consents of its own for a third-party client`() = runTest {
+        coEvery {
+            consentRepository.findActiveByAudienceIdAndClientId(audienceId, thirdPartyClientId, 20, 0)
+        } returns listOf(entity())
+        coEvery {
+            consentRepository.findActiveByAudienceIdAndClientIdAndProvider(
+                audienceId, thirdPartyClientId, "google", "subject", 20, 0
+            )
+        } returns emptyList()
+
+        assertEquals(1, consentManager.listActiveConsentsByClient(thirdPartyClient, null, null, 0, 20).size)
+        assertEquals(
+            emptyList<Consent>(),
+            consentManager.listActiveConsentsByClient(thirdPartyClient, "google", "subject", 0, 20)
+        )
+    }
+
+    @Test
+    fun `countActiveConsentsByClient - Count the consents the client acts under`() = runTest {
+        coEvery { consentRepository.countActiveByAudienceIdAndClientIdIsNull(audienceId) } returns 3
+        coEvery {
+            consentRepository.countActiveByAudienceIdAndClientIdIsNullAndProvider(audienceId, "google", null)
+        } returns 2
+        coEvery { consentRepository.countActiveByAudienceIdAndClientId(audienceId, thirdPartyClientId) } returns 1
+        coEvery {
+            consentRepository.countActiveByAudienceIdAndClientIdAndProvider(
+                audienceId, thirdPartyClientId, "google", null
+            )
+        } returns 0
+
+        assertEquals(3, consentManager.countActiveConsentsByClient(firstPartyClient, null, null))
+        assertEquals(2, consentManager.countActiveConsentsByClient(firstPartyClient, "google", null))
+        assertEquals(1, consentManager.countActiveConsentsByClient(thirdPartyClient, null, null))
+        assertEquals(0, consentManager.countActiveConsentsByClient(thirdPartyClient, "google", null))
+    }
+
+    @Test
     fun `revokeConsent - Revoke the grants opened under the consent at the moment it revokes it`() = runTest {
+        coEvery { consentRepository.findByIdAndRevokedAtIsNull(consentId) } returns entity()
         val consentRevokedAt = slot<LocalDateTime>()
         val grantsRevokedAt = slot<LocalDateTime>()
         coEvery {
@@ -269,6 +330,7 @@ class ConsentManagerTest {
 
     @Test
     fun `revokeConsent - Record the scopes it revoked as removed by whoever revoked them`() = runTest {
+        coEvery { consentRepository.findByIdAndRevokedAtIsNull(consentId) } returns entity()
         coEvery { consentRepository.updateRevokedAt(consentId, any(), "ADMIN", adminId) } returns 1
         coEvery { grantManager.revokeGrantsByConsent(any(), any(), any(), any(), any(), any()) } returns 0
         coEvery { consentRepository.updateRevokedAt(consentId, any(), "USER", userId) } returns 1
@@ -286,6 +348,7 @@ class ConsentManagerTest {
 
     @Test
     fun `revokeConsent - Name an administrator revoking a consent of their own as one, on the grants too`() = runTest {
+        coEvery { consentRepository.findByIdAndRevokedAtIsNull(consentId) } returns entity()
         coEvery { consentRepository.updateRevokedAt(consentId, any(), "ADMIN", userId) } returns 1
         coEvery { grantManager.revokeGrantsByConsent(any(), any(), any(), any(), any(), any()) } returns 1
 
@@ -301,6 +364,7 @@ class ConsentManagerTest {
 
     @Test
     fun `revokeConsent - Revoke no grant where updating the consent reaches no row`() = runTest {
+        coEvery { consentRepository.findByIdAndRevokedAtIsNull(consentId) } returns entity()
         coEvery { consentRepository.updateRevokedAt(consentId, any(), "ADMIN", adminId) } returns 0
 
         consentManager.revokeConsent(consent(), ConsentRevokedBy.ADMIN, adminId)
@@ -308,6 +372,35 @@ class ConsentManagerTest {
         coVerify(exactly = 0) {
             grantManager.revokeGrantsByConsent(any(), any(), any(), any(), any(), any())
         }
+        coVerify(exactly = 0) { auditManager.recordPrivilegesRemoved(any(), any(), any()) }
+    }
+
+    @Test
+    fun `revokeConsent - Record the scopes the consent holds under the lock, not those it was read with`() = runTest {
+        coEvery { consentRepository.findByIdAndRevokedAtIsNull(consentId) } returns
+            entity(scopes = arrayOf("read", "write", "delete"))
+        coEvery { consentRepository.updateRevokedAt(consentId, any(), "ADMIN", adminId) } returns 1
+        coEvery { grantManager.revokeGrantsByConsent(any(), any(), any(), any(), any(), any()) } returns 0
+
+        consentManager.revokeConsent(consent(), ConsentRevokedBy.ADMIN, adminId)
+
+        coVerifyOrder {
+            objectLockRepository.lock(LockKey.User(userId).stripe)
+            consentRepository.findByIdAndRevokedAtIsNull(consentId)
+            auditManager.recordPrivilegesRemoved(
+                userId, listOf("read", "write", "delete"), AuditCause.Administrator(adminId)
+            )
+        }
+    }
+
+    @Test
+    fun `revokeConsent - Write nothing where the consent was revoked since it was read`() = runTest {
+        coEvery { consentRepository.findByIdAndRevokedAtIsNull(consentId) } returns null
+
+        consentManager.revokeConsent(consent(), ConsentRevokedBy.ADMIN, adminId)
+
+        coVerify(exactly = 0) { consentRepository.updateRevokedAt(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { grantManager.revokeGrantsByConsent(any(), any(), any(), any(), any(), any()) }
         coVerify(exactly = 0) { auditManager.recordPrivilegesRemoved(any(), any(), any()) }
     }
 

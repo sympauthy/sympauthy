@@ -1,6 +1,7 @@
 package com.sympauthy.business.flow.type.oauth2authorize
 
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.audit.AuditAuthFactor
 import com.sympauthy.business.audit.AuditManager
 import com.sympauthy.business.authorization.AuthorizationCodeManager
@@ -101,7 +102,11 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     @InjectMockKs
     lateinit var handler: OAuth2AuthorizeInteractiveFlowTypeHandler
 
-    private val testAudience = Audience(id = "test-audience", tokenAudience = "test-audience")
+    private val testAudience = Audience(
+        id = "test-audience",
+        tokenAudience = "test-audience",
+        firstPartyConsent = FirstPartyConsent.AUTOMATIC
+    )
     private val testClient = mockk<Client> { every { audience } returns testAudience }
     private val testUser = mockk<User>()
     private val testConsent = Consent(
@@ -140,7 +145,9 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
         } returns oauth2AfterGranted
         coEvery { consentManager.saveConsent(testUser, testClient, any(), any()) } returns testConsent
         coEvery { consentStepManager.fetchConsentOrNull(session) } returns null
-        coEvery { authorizationManager.setConsentedBy(session, ConsentedBy.AUTO) } returns oauth2AfterGranted
+        coEvery {
+            authorizationManager.setConsentedBy(session, oauth2AfterGranted, ConsentedBy.AUTO)
+        } returns oauth2AfterGranted
         val grant = mockk<Grant>()
         coEvery {
             grantManager.createAuthorizationCodeGrant(session, oauth2AfterGranted, userId, testAudience.id, CONSENT_ID)
@@ -182,7 +189,9 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
         } returns oauth2AfterGranted
         coEvery { consentManager.saveConsent(testUser, testClient, any(), any()) } returns testConsent
         coEvery { consentStepManager.fetchConsentOrNull(session) } returns null
-        coEvery { authorizationManager.setConsentedBy(session, ConsentedBy.AUTO) } returns oauth2AfterGranted
+        coEvery {
+            authorizationManager.setConsentedBy(session, oauth2AfterGranted, ConsentedBy.AUTO)
+        } returns oauth2AfterGranted
         val grant = mockk<Grant>()
         coEvery {
             grantManager.createAuthorizationCodeGrant(session, oauth2AfterGranted, userId, testAudience.id, CONSENT_ID)
@@ -235,7 +244,9 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
             consentManager.saveConsent(testUser, testClient, consentableScopes, acceptedScopes.orEmpty())
         } returns testConsent.copy(scopes = consentableScopes, userConsentedScopes = userConsentedScopes)
         val consentedBy = slot<ConsentedBy>()
-        coEvery { authorizationManager.setConsentedBy(session, capture(consentedBy)) } returns oauth2AfterGranted
+        coEvery {
+            authorizationManager.setConsentedBy(session, oauth2AfterGranted, capture(consentedBy))
+        } returns oauth2AfterGranted
         stubCodeIssuance(session, userId)
 
         assertInstanceOf(PreparedTerminalEffect.Apply::class.java, handler.prepareTerminalEffect(session)).apply()
@@ -494,7 +505,9 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
         coEvery { authorizationManager.setGrantedScopes(session, emptyList(), any()) } returns oauth2AfterGranted
         coEvery { consentManager.saveConsent(testUser, testClient, any(), any()) } returns testConsent
         coEvery { consentStepManager.fetchConsentOrNull(session) } returns null
-        coEvery { authorizationManager.setConsentedBy(session, ConsentedBy.AUTO) } returns oauth2AfterGranted
+        coEvery {
+            authorizationManager.setConsentedBy(session, oauth2AfterGranted, ConsentedBy.AUTO)
+        } returns oauth2AfterGranted
 
         stubCodeIssuance(session, userId)
 

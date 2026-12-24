@@ -1,8 +1,10 @@
 package com.sympauthy.business.token
 
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.claim.GeneratedClaimsManager
 import com.sympauthy.business.client.Client
+import com.sympauthy.business.client.ClientKind
 import com.sympauthy.business.client.GrantType
 import com.sympauthy.business.grant.Grant
 import com.sympauthy.business.receiver.Receiver
@@ -49,10 +51,11 @@ class LogoutTokenManagerTest {
     private fun client(vararg receivers: Receiver) = Client(
         id = "my-app",
         secret = "secret",
-        audience = Audience(id = "default", tokenAudience = "default"),
+        audience = Audience(id = "default", tokenAudience = "default", firstPartyConsent = FirstPartyConsent.AUTOMATIC),
         allowedGrantTypes = setOf(GrantType.AUTHORIZATION_CODE),
         authorizationFlow = null,
-        receivers = receivers.toList()
+        receivers = receivers.toList(),
+        kind = ClientKind.FIRST_PARTY
     )
 
     private val userId = UUID.randomUUID()

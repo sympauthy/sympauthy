@@ -59,21 +59,25 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updateConsentedScopes - Write the list into the array column`(database: Database) =
-        withFixture(database) {
-            val records = repository<InteractiveFlowSessionTypeOAuth2AuthorizeRepository>()
-            val session = newSession()
-            saveRecord(session.id!!)
-            val consentedAt = BASE_DATE.plusMinutes(1)
+    fun `updateConsentedAt - Write the moment and how, leaving the consented scopes as they were saved`(
+        database: Database
+    ) = withFixture(database) {
+        val records = repository<InteractiveFlowSessionTypeOAuth2AuthorizeRepository>()
+        val session = newSession()
+        val other = newSession()
+        saveRecord(session.id!!, consentedScopes = arrayOf("email"))
+        saveRecord(other.id!!, consentedScopes = arrayOf("email"))
+        val consentedAt = BASE_DATE.plusMinutes(1)
 
-            records.updateConsentedScopes(session.id!!, listOf("openid", "email"), consentedAt, "end-user")
+        assertEquals(1, records.updateConsentedAt(session.id!!, consentedAt, "USER"))
 
-            val stored = records.findById(session.id!!)!!
-            assertArrayEquals(arrayOf("openid", "email"), stored.consentedScopes)
-            assertEquals(consentedAt, stored.consentedAt)
-            assertEquals("end-user", stored.consentedBy)
-            assertNull(stored.grantedScopes)
-        }
+        val stored = records.findById(session.id!!)!!
+        assertArrayEquals(arrayOf("email"), stored.consentedScopes)
+        assertEquals(consentedAt, stored.consentedAt)
+        assertEquals("USER", stored.consentedBy)
+        assertNull(stored.grantedScopes)
+        assertNull(records.findById(other.id!!)!!.consentedAt)
+    }
 
     @ParameterizedTest
     @EnumSource(Database::class)
@@ -134,7 +138,8 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeRepositoryTest {
         sessionId: UUID,
         requestedScopes: Array<String> = arrayOf("openid"),
         requestedIdTokenClaims: Array<String> = emptyArray(),
-        requestedUserinfoClaims: Array<String> = emptyArray()
+        requestedUserinfoClaims: Array<String> = emptyArray(),
+        consentedScopes: Array<String>? = null
     ) {
         val records = repository<InteractiveFlowSessionTypeOAuth2AuthorizeRepository>()
         records.save(
@@ -148,7 +153,8 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeRepositoryTest {
                 state = null,
                 nonce = "nonce",
                 codeChallenge = "challenge",
-                codeChallengeMethod = "S256"
+                codeChallengeMethod = "S256",
+                consentedScopes = consentedScopes
             )
         )
         deleteOnEnd { records.deleteBySessionIdIn(listOf(sessionId)) }

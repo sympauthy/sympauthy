@@ -28,8 +28,11 @@ class ConsentInteractiveFlowStepHandler(
     override val step = InteractiveFlowStep.CONSENT
 
     /**
-     * The consent page, listing the scopes it asks about, until the end-user accepts them; nothing where it asks about
-     * none.
+     * The consent page, listing the scopes it asks about, until the end-user has accepted every one of them; nothing
+     * where it asks about none.
+     *
+     * What it asks is read at every walk, and an acceptance settles the step only while it covers what is asked now: a
+     * consent revoked after the end-user accepted puts a scope back in front of them, as the page did not show it.
      *
      * Throws the internal `flow.consent.missing_user` for a session holding no account: the step establishing one
      * stands in front of this one in every type carrying it, so the walk reaches it only with one.
@@ -39,13 +42,14 @@ class ConsentInteractiveFlowStepHandler(
         walkContext: InteractiveFlowWalkContext
     ): InteractiveFlowStepPage? {
         val userId = session.userId ?: throw internalBusinessExceptionOf("flow.consent.missing_user")
-        if (consentStepManager.fetchConsentOrNull(session) != null) return null
         val scopes = consentStepManager.listScopesToAsk(
             userId = userId,
             oauth2 = walkContext.fetchOAuth2(),
             client = walkContext.getClient()
         )
-        return if (scopes.isEmpty()) null else InteractiveFlowStepPage.Consent(scopes)
+        if (scopes.isEmpty()) return null
+        val acceptedScopes = consentStepManager.fetchConsentOrNull(session)?.scopes.orEmpty()
+        return if (acceptedScopes.containsAll(scopes)) null else InteractiveFlowStepPage.Consent(scopes)
     }
 
     /**

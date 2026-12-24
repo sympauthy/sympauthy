@@ -1,6 +1,7 @@
 package com.sympauthy.business.flow.step.claimsvalidation
 
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.claim.ClaimManager
 import com.sympauthy.business.claim.CollectedClaim
 import com.sympauthy.business.claim.CollectedClaimManager
@@ -8,6 +9,7 @@ import com.sympauthy.business.claim.ConsentAwareCollectedClaimManager
 import com.sympauthy.business.claim.EnabledClaim
 import com.sympauthy.business.claim.OpenIdConnectClaimId
 import com.sympauthy.business.client.Client
+import com.sympauthy.business.client.ClientKind
 import com.sympauthy.business.exception.coAssertThrowsBusinessException
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.mfa.InteractiveFlowSessionMfaManager
@@ -669,14 +671,19 @@ class ClaimsValidationInteractiveFlowStepManagerTest {
         every { consentedScopes } returns emptyList()
     }
 
-    private val audience = Audience(id = AUDIENCE, tokenAudience = AUDIENCE)
+    private val audience = Audience(
+        id = AUDIENCE,
+        tokenAudience = AUDIENCE,
+        firstPartyConsent = FirstPartyConsent.AUTOMATIC
+    )
 
     private val client = Client(
         id = "test-client",
         secret = null,
         audience = audience,
         allowedGrantTypes = emptySet(),
-        authorizationFlow = null
+        authorizationFlow = null,
+        kind = ClientKind.FIRST_PARTY
     )
 
     private companion object {

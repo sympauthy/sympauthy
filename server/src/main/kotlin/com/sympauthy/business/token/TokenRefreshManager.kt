@@ -115,9 +115,7 @@ open class TokenRefreshManager(
         // user, and an act-as grant, which is never refreshed, rests on no consent.
         if (grant.userId != null) {
             grantManager.checkUserPromoted(grant)
-            val consentId = grant.consentId
-                ?: throw oauth2ExceptionOf(INVALID_GRANT, "grant.consent_revoked", "description.grant.consent_revoked")
-            consentManager.findActiveConsentByIdOrNull(consentId)
+            grant.consentId?.let { consentManager.findActiveConsentByIdOrNull(it) }
                 ?: throw oauth2ExceptionOf(INVALID_GRANT, "grant.consent_revoked", "description.grant.consent_revoked")
         }
 

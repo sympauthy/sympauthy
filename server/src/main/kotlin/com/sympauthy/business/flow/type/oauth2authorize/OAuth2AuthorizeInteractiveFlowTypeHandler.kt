@@ -203,7 +203,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandler(
         } else {
             ConsentedBy.AUTO
         }
-        val oauth2 = authorizationManager.setConsentedBy(session, consentedBy)
+        val oauth2 = authorizationManager.setConsentedBy(session, grantedOAuth2, consentedBy)
         oauth2.invitationId?.let { invitationManager.consumeInvitation(invitationManager.findById(it), user) }
         val grant = grantManager.createAuthorizationCodeGrant(session, oauth2, userId, client.audience.id, consent.id)
         authorizationCodeManager.generateCode(oauth2, grant)

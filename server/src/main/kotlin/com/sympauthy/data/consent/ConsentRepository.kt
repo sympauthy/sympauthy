@@ -9,8 +9,9 @@ import java.util.*
 
 /**
  * A consent with no client is the one an audience's first-party clients share, and one with a client is that
- * third-party client's own. The pages over the consents a client acts under compare the client with
- * `IS NOT DISTINCT FROM`, so one parameter names either, and keeps the one usage the driver can infer a type from.
+ * third-party client's own. The pages over the consents a client acts under are spelled once for each, with
+ * `client_id IS NULL` or `client_id = :clientId`, so the index over the audience, the client and the order serves both
+ * the filter and the order: `IS NOT DISTINCT FROM` is no condition an index is searched with.
  *
  * The page is spelled twice — once unfiltered, once probing a provider link — rather than once
  * with a nullable provider id, because the unfiltered page has to admit users with no provider link at
@@ -44,14 +45,13 @@ interface ConsentRepository : CoroutineCrudRepository<ConsentEntity, UUID> {
     @Query(
         """
         SELECT * FROM consents
-        WHERE audience_id = :audienceId AND client_id IS NOT DISTINCT FROM :clientId AND revoked_at IS NULL
+        WHERE audience_id = :audienceId AND client_id IS NULL AND revoked_at IS NULL
         ORDER BY consented_at, id
         LIMIT :limit OFFSET :offset
         """
     )
-    suspend fun findActiveByAudienceIdAndClientId(
+    suspend fun findActiveByAudienceIdAndClientIdIsNull(
         audienceId: String,
-        clientId: String?,
         limit: Int,
         offset: Int
     ): List<ConsentEntity>
@@ -59,15 +59,78 @@ interface ConsentRepository : CoroutineCrudRepository<ConsentEntity, UUID> {
     @Query(
         """
         SELECT COUNT(*) FROM consents
-        WHERE audience_id = :audienceId AND client_id IS NOT DISTINCT FROM :clientId AND revoked_at IS NULL
+        WHERE audience_id = :audienceId AND client_id IS NULL AND revoked_at IS NULL
         """
     )
-    suspend fun countActiveByAudienceIdAndClientId(audienceId: String, clientId: String?): Long
+    suspend fun countActiveByAudienceIdAndClientIdIsNull(audienceId: String): Long
 
     @Query(
         """
         SELECT * FROM consents c
-        WHERE c.audience_id = :audienceId AND c.client_id IS NOT DISTINCT FROM :clientId AND c.revoked_at IS NULL
+        WHERE c.audience_id = :audienceId AND c.client_id IS NULL AND c.revoked_at IS NULL
+          AND EXISTS (
+            SELECT 1 FROM provider_user_info p
+            WHERE p.user_id = c.user_id
+              AND p.provider_id = :providerId
+              AND p.subject = COALESCE(:subject, p.subject)
+          )
+        ORDER BY c.consented_at, c.id
+        LIMIT :limit OFFSET :offset
+        """
+    )
+    suspend fun findActiveByAudienceIdAndClientIdIsNullAndProvider(
+        audienceId: String,
+        providerId: String,
+        subject: String?,
+        limit: Int,
+        offset: Int
+    ): List<ConsentEntity>
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM consents c
+        WHERE c.audience_id = :audienceId AND c.client_id IS NULL AND c.revoked_at IS NULL
+          AND EXISTS (
+            SELECT 1 FROM provider_user_info p
+            WHERE p.user_id = c.user_id
+              AND p.provider_id = :providerId
+              AND p.subject = COALESCE(:subject, p.subject)
+          )
+        """
+    )
+    suspend fun countActiveByAudienceIdAndClientIdIsNullAndProvider(
+        audienceId: String,
+        providerId: String,
+        subject: String?
+    ): Long
+
+    @Query(
+        """
+        SELECT * FROM consents
+        WHERE audience_id = :audienceId AND client_id = :clientId AND revoked_at IS NULL
+        ORDER BY consented_at, id
+        LIMIT :limit OFFSET :offset
+        """
+    )
+    suspend fun findActiveByAudienceIdAndClientId(
+        audienceId: String,
+        clientId: String,
+        limit: Int,
+        offset: Int
+    ): List<ConsentEntity>
+
+    @Query(
+        """
+        SELECT COUNT(*) FROM consents
+        WHERE audience_id = :audienceId AND client_id = :clientId AND revoked_at IS NULL
+        """
+    )
+    suspend fun countActiveByAudienceIdAndClientId(audienceId: String, clientId: String): Long
+
+    @Query(
+        """
+        SELECT * FROM consents c
+        WHERE c.audience_id = :audienceId AND c.client_id = :clientId AND c.revoked_at IS NULL
           AND EXISTS (
             SELECT 1 FROM provider_user_info p
             WHERE p.user_id = c.user_id
@@ -80,7 +143,7 @@ interface ConsentRepository : CoroutineCrudRepository<ConsentEntity, UUID> {
     )
     suspend fun findActiveByAudienceIdAndClientIdAndProvider(
         audienceId: String,
-        clientId: String?,
+        clientId: String,
         providerId: String,
         subject: String?,
         limit: Int,
@@ -90,7 +153,7 @@ interface ConsentRepository : CoroutineCrudRepository<ConsentEntity, UUID> {
     @Query(
         """
         SELECT COUNT(*) FROM consents c
-        WHERE c.audience_id = :audienceId AND c.client_id IS NOT DISTINCT FROM :clientId AND c.revoked_at IS NULL
+        WHERE c.audience_id = :audienceId AND c.client_id = :clientId AND c.revoked_at IS NULL
           AND EXISTS (
             SELECT 1 FROM provider_user_info p
             WHERE p.user_id = c.user_id
@@ -101,7 +164,7 @@ interface ConsentRepository : CoroutineCrudRepository<ConsentEntity, UUID> {
     )
     suspend fun countActiveByAudienceIdAndClientIdAndProvider(
         audienceId: String,
-        clientId: String?,
+        clientId: String,
         providerId: String,
         subject: String?
     ): Long

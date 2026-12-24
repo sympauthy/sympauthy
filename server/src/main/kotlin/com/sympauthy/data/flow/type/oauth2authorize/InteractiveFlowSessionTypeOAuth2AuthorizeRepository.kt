@@ -14,9 +14,9 @@ interface InteractiveFlowSessionTypeOAuth2AuthorizeRepository :
      * Write the moment a credential of the session's account was proven, and the password or the passkey it was
      * where it was one, and answer how many rows that moved — zero where the session has no OAuth2 record.
      *
-     * It answers a count where its two scope-writing neighbours answer nothing, because nothing reads
-     * the record back after it: a lost write there surfaces on the next `fetchOAuth2`, and a lost write
-     * here would ship an authorization whose tokens silently state no `auth_time` at all.
+     * It answers a count where [updateGrantedScopes] answers nothing, because nothing reads the record
+     * back after it: a lost write there surfaces on the next `fetchOAuth2`, and a lost write here would
+     * ship an authorization whose tokens silently state no `auth_time` at all.
      */
     suspend fun updateAuthenticationDate(
         @Id sessionId: UUID,
@@ -34,12 +34,15 @@ interface InteractiveFlowSessionTypeOAuth2AuthorizeRepository :
         passwordId: UUID
     ): Int
 
-    suspend fun updateConsentedScopes(
+    /**
+     * Write the moment the session's consentable scopes were consented and how, and answer how many rows that moved,
+     * for the reason [updateAuthenticationDate] answers one.
+     */
+    suspend fun updateConsentedAt(
         @Id sessionId: UUID,
-        consentedScopes: List<String>?,
         consentedAt: LocalDateTime,
         consentedBy: String
-    )
+    ): Int
 
     suspend fun updateGrantedScopes(
         @Id sessionId: UUID,

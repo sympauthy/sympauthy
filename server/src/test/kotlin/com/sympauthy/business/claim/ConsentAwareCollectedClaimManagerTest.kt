@@ -1,9 +1,11 @@
 package com.sympauthy.business.claim
 
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.audit.AuditCause
 import com.sympauthy.business.authorization.RequestedClaims
 import com.sympauthy.business.client.Client
+import com.sympauthy.business.client.ClientKind
 import com.sympauthy.business.flow.CompletedInteractiveFlowSession
 import com.sympauthy.business.flow.FailedInteractiveFlowSession
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
@@ -47,8 +49,16 @@ class ConsentAwareCollectedClaimManagerTest {
     @InjectMockKs
     lateinit var manager: ConsentAwareCollectedClaimManager
 
-    private val audience = Audience(id = AUDIENCE, tokenAudience = AUDIENCE)
-    private val storefront = Audience(id = "storefront", tokenAudience = "storefront")
+    private val audience = Audience(
+        id = AUDIENCE,
+        tokenAudience = AUDIENCE,
+        firstPartyConsent = FirstPartyConsent.AUTOMATIC
+    )
+    private val storefront = Audience(
+        id = "storefront",
+        tokenAudience = "storefront",
+        firstPartyConsent = FirstPartyConsent.AUTOMATIC
+    )
     private val client = clientOf(audience)
     private val storefrontClient = clientOf(storefront)
     private val cause = AuditCause.Client("web")
@@ -58,7 +68,8 @@ class ConsentAwareCollectedClaimManagerTest {
         secret = null,
         audience = audience,
         allowedGrantTypes = emptySet(),
-        authorizationFlow = null
+        authorizationFlow = null,
+        kind = ClientKind.FIRST_PARTY
     )
 
     /** What a token of the [client] carries, for a person who consented to [consentedScopes]. */

@@ -3,6 +3,7 @@ package com.sympauthy.business.collection
 import com.sympauthy.api.criteriaOf
 import com.sympauthy.business.audience.Audience
 import com.sympauthy.business.audience.AudienceManager
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.client.ClientManager
 import com.sympauthy.business.client.ClientReference
 import com.sympauthy.business.consent.Consent
@@ -162,7 +163,11 @@ class ConsentCollectionManagerTest {
         sort: String? = null,
         query: String? = null
     ): com.sympauthy.business.collection.CollectionCriteria {
-        every { audienceManager.listAudiences() } returns listOf(Audience(id = "default", tokenAudience = "default"))
+        every { audienceManager.listAudiences() } returns listOf(Audience(
+            id = "default",
+            tokenAudience = "default",
+            firstPartyConsent = FirstPartyConsent.AUTOMATIC
+        ))
         coEvery { consentManager.listPromptedByClientIds() } returns listOf("client", "legacy")
         coEvery { clientManager.getClientFieldValues(listOf("client", "legacy")) } returns listOf(
             CollectionFieldValue("client", "fields.client_id.client", "Web app"),

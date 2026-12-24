@@ -3,7 +3,9 @@ package com.sympauthy.business.collection
 import com.sympauthy.api.criteriaOf
 import com.sympauthy.business.audience.Audience
 import com.sympauthy.business.audience.AudienceManager
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.client.Client
+import com.sympauthy.business.client.ClientKind
 import com.sympauthy.business.client.ClientManager
 import com.sympauthy.business.client.GrantType
 import io.mockk.coEvery
@@ -30,14 +32,19 @@ class ClientCollectionManagerTest {
 
     private val firstPage = PageParams(page = 0, size = 20)
 
-    private fun audience(id: String) = Audience(id = id, tokenAudience = id)
+    private fun audience(id: String) = Audience(
+        id = id,
+        tokenAudience = id,
+        firstPartyConsent = FirstPartyConsent.AUTOMATIC
+    )
 
     private fun client(clientId: String, audienceId: String = "default") = Client(
         id = clientId,
         secret = null,
         audience = audience(audienceId),
         allowedGrantTypes = setOf(GrantType.AUTHORIZATION_CODE),
-        authorizationFlow = null
+        authorizationFlow = null,
+        kind = ClientKind.FIRST_PARTY
     )
 
     private fun knownClients(vararg clients: Client) {

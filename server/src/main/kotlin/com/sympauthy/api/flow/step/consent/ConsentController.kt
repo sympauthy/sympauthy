@@ -20,6 +20,7 @@ import com.sympauthy.business.securitycontext.ObservedRequest
 import com.sympauthy.platform.telemetry.ObservedRequestFilter.Companion.OBSERVED_REQUEST
 import com.sympauthy.security.SecurityRule.HAS_STATE
 import com.sympauthy.security.stateOrNull
+import io.micronaut.http.annotation.Body
 import io.micronaut.http.annotation.Controller
 import io.micronaut.http.annotation.Get
 import io.micronaut.http.annotation.Post
@@ -85,8 +86,9 @@ class ConsentController(
         )
 
     @Operation(
-        description = "Accept every scope the consent step asks the end-user about. What is accepted is recorded " +
-            "in the end-user's consent only once the authorization completes. " +
+        description = "Accept every scope the consent step asks the end-user about, sending the scopes the page " +
+            "showed them. What is accepted is recorded in the end-user's consent only once the authorization " +
+            "completes. " +
             FLOW_OFF_STEP_ACTION_DESCRIPTION + " " + FLOW_FAILURE_DESCRIPTION,
         responses = [
             ApiResponse(
@@ -102,16 +104,17 @@ class ConsentController(
     @Post
     suspend fun acceptConsent(
         authentication: Authentication,
-        @RequestAttribute(OBSERVED_REQUEST) observedRequest: ObservedRequest
+        @RequestAttribute(OBSERVED_REQUEST) observedRequest: ObservedRequest,
+        @Body inputResource: ConsentInputResource
     ): SimpleFlowResource =
         interactiveAuthFlowSessionControllerUtil.fetchOnGoingSessionThenUpdateAndRedirect(
             state = authentication.stateOrNull,
             observedRequest = observedRequest,
             route = InteractiveFlowRoute.CONSENT,
             update = { session, _, current ->
-                // The scopes the page asked about, read off the one reading of the step this request makes.
+                // The scopes the page asks about, read off the one reading of the step this request makes.
                 val page = current.page as? InteractiveFlowStepPage.Consent
-                page?.let { consentStepManager.markAccepted(session, it.scopes) }
+                page?.let { consentStepManager.markAccepted(session, it.scopes, inputResource.scopes) }
                 session
             },
             mapRedirectUriToResource = { redirectUri -> SimpleFlowResource(redirectUri.toString()) }

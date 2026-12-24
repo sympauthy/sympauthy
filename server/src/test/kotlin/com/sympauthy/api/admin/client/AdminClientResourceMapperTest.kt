@@ -4,8 +4,10 @@ import com.sympauthy.api.admin.receiver.AdminReceiverBackchannelLogoutResource
 import com.sympauthy.api.admin.receiver.AdminReceiverResource
 import com.sympauthy.api.admin.receiver.AdminReceiverResourceMapper
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.client.AuthorizationWebhookOnFailure
 import com.sympauthy.business.client.Client
+import com.sympauthy.business.client.ClientKind
 import com.sympauthy.business.client.GrantType
 import com.sympauthy.business.receiver.Receiver
 import com.sympauthy.business.receiver.ReceiverAuthorization
@@ -36,12 +38,13 @@ class AdminClientResourceMapperTest {
     ) = Client(
         id = "my-app",
         secret = "secret",
-        audience = Audience(id = "default", tokenAudience = "default"),
+        audience = Audience(id = "default", tokenAudience = "default", firstPartyConsent = FirstPartyConsent.AUTOMATIC),
         allowedGrantTypes = setOf(GrantType.AUTHORIZATION_CODE),
         authorizationFlow = null,
         allowedScopes = allowedScopes,
         receivers = receivers,
-        authorizationWebhookOnFailure = onFailure
+        authorizationWebhookOnFailure = onFailure,
+        kind = ClientKind.FIRST_PARTY
     )
 
     @Test

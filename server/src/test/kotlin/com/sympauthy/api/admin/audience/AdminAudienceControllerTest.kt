@@ -6,6 +6,7 @@ import com.sympauthy.api.defaultPaginationUtil
 import com.sympauthy.api.exception.LocalizedHttpException
 import com.sympauthy.api.noCapabilities
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.collection.AudienceCollectionManager
 import com.sympauthy.business.collection.AudienceCollectionManager.AudienceWithClientCount
 import com.sympauthy.business.collection.Page
@@ -40,7 +41,11 @@ class AdminAudienceControllerTest {
     @InjectMockKs
     lateinit var controller: AdminAudienceController
 
-    private fun audience(id: String) = Audience(id = id, tokenAudience = id)
+    private fun audience(id: String) = Audience(
+        id = id,
+        tokenAudience = id,
+        firstPartyConsent = FirstPartyConsent.AUTOMATIC
+    )
 
     private fun mockResource(audienceId: String) = AdminAudienceResource(
         audienceId = audienceId,

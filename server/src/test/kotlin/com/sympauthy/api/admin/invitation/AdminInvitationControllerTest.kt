@@ -8,6 +8,7 @@ import com.sympauthy.api.defaultPaginationUtil
 import com.sympauthy.api.exception.LocalizedHttpException
 import com.sympauthy.business.audience.Audience
 import com.sympauthy.business.audience.AudienceManager
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.collection.CollectionCapabilities
 import com.sympauthy.business.collection.CollectionCriteria
 import com.sympauthy.business.collection.CollectionField
@@ -164,7 +165,11 @@ class AdminInvitationControllerTest {
 
     @Test
     fun `createInvitation - Create the invitation the body names, as the administrator calling`() = runTest {
-        val audience = Audience(id = "default", tokenAudience = "https://default.example.com")
+        val audience = Audience(
+            id = "default",
+            tokenAudience = "https://default.example.com",
+            firstPartyConsent = FirstPartyConsent.AUTOMATIC
+        )
         val invitation = invitation(id(1), createdAt)
         val resource = AdminCreatedInvitationResource(
             invitationId = invitation.id,

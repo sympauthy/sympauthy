@@ -1,6 +1,7 @@
 package com.sympauthy.business.invitation
 
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.consent.ConsentManager
 import com.sympauthy.config.ConfigReadiness
 import com.sympauthy.config.invitation.BootstrapInvitation
@@ -33,7 +34,11 @@ class BootstrapInvitationManagerTest {
 
     private val bootstrapInvitation = BootstrapInvitation(
         id = "first-admin",
-        audience = Audience(id = "default", tokenAudience = "https://default.example.com"),
+        audience = Audience(
+            id = "default",
+            tokenAudience = "https://default.example.com",
+            firstPartyConsent = FirstPartyConsent.AUTOMATIC
+        ),
         urlTemplate = null,
         claims = null,
         lockedClaims = emptyList(),

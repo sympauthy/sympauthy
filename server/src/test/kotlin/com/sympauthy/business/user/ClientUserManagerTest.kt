@@ -2,10 +2,12 @@ package com.sympauthy.business.user
 
 import com.sympauthy.api.criteriaOf
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.claim.CollectedClaim
 import com.sympauthy.business.claim.CollectedClaimManager
 import com.sympauthy.business.claim.EnabledClaim
 import com.sympauthy.business.client.Client
+import com.sympauthy.business.client.ClientKind
 import com.sympauthy.business.collection.CollectionCriteria
 import com.sympauthy.business.collection.PageParams
 import com.sympauthy.business.consent.Consent
@@ -46,13 +48,18 @@ class ClientUserManagerTest {
     lateinit var manager: ClientUserManager
 
     private val audienceId = "test-audience"
-    private val audience = Audience(id = audienceId, tokenAudience = audienceId)
+    private val audience = Audience(
+        id = audienceId,
+        tokenAudience = audienceId,
+        firstPartyConsent = FirstPartyConsent.AUTOMATIC
+    )
     private val client = Client(
         id = "test-client",
         secret = null,
         audience = audience,
         allowedGrantTypes = emptySet(),
-        authorizationFlow = null
+        authorizationFlow = null,
+        kind = ClientKind.FIRST_PARTY
     )
 
     private fun mockUser(id: UUID = UUID.randomUUID()) = User(
