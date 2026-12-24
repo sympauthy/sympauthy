@@ -1,6 +1,7 @@
 package com.sympauthy.config.client
 
 import com.sympauthy.business.client.AuthorizationWebhookOnFailure
+import com.sympauthy.business.client.ClientKind
 import com.sympauthy.business.client.GrantType
 import com.sympauthy.config.ConfigParser
 import com.sympauthy.config.ConfigParsingContext
@@ -14,6 +15,8 @@ import java.net.URI
 data class ParsedClient(
     val id: String,
     val displayName: String?,
+    /** Null where the client states none, which has already been refused. */
+    val kind: ClientKind?,
     val audienceId: String?,
     val isPublic: Boolean,
     val secret: String?,
@@ -76,6 +79,14 @@ class ClientsConfigParser(
             parser.getString(properties, "$configKeyPrefix.display-name", ClientConfigurationProperties::displayName)
         }
 
+        // Read off the client alone and required, as the display name is read off it alone: a template shared by
+        // several clients would make it a default again, and the kind decides who shares the person's consent.
+        val kind = ctx.parse {
+            parser.getEnumOrThrow<ClientConfigurationProperties, ClientKind>(
+                properties, "$configKeyPrefix.kind", ClientConfigurationProperties::kind
+            )
+        }
+
         val secret = ctx.parse {
             parser.getString(properties, "$configKeyPrefix.secret", ClientConfigurationProperties::secret)
         }
@@ -128,6 +139,7 @@ class ClientsConfigParser(
         return ParsedClient(
             id = properties.id,
             displayName = displayName,
+            kind = kind,
             audienceId = audienceId,
             isPublic = isPublic,
             secret = secret,

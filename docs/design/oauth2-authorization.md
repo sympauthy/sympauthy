@@ -39,7 +39,8 @@ still written and counted among those started; only where the browser goes chang
 client or `redirect_uri` was refused still goes to the error page, `none` or not: RFC 6749 §4.1.2.1
 forbids redirecting to a URI that was not validated, so there is nowhere else to answer it. A
 `response_type` this server does not serve is answered `400` by the endpoint itself, before the
-request is read as an authorization, whatever `prompt` holds.
+request is read as an authorization, whatever `prompt` holds. `prompt=none` is answered
+`login_required` before consent is reached, so it never answers `consent_required`.
 
 **`login` and `select_account` are met by every authorization.** Every authorization signs the
 person in, or up, proving a credential of whichever account it ends with, and the id token states
@@ -63,8 +64,26 @@ signing up is allowed audience by audience, and a person sent to sign up may alr
 account. A request carrying an invitation starts on the sign-up page whether or not it carries
 `create`, as [below](#what-the-person-goes-through).
 
-**`consent` and a value this server does not understand are served as if absent**, as §3.1.2.1
-recommends, and the discovery document lists `none`, `login`, `select_account` and `create` under
+**`consent` shows the consent page whatever the client's audience decides**, with every
+consentable scope the request asks for, those already consented included: the client asked for it
+explicitly, and §3.1.2.1 has the server prompt the person. The answer is recorded as the person's,
+and declining answers `access_denied` as leaving does. A request carrying `consent` that asks no
+consentable scope shows no page, since there is nothing to ask. Who is asked otherwise is [the
+consent](consent.md#when-a-person-is-asked)'s to say.
+
+**`consent` is refused with `consent_required` where the client's flow declares no consent page**
+and the request asks a consentable scope, as §3.1.2.1 has the server answer when it cannot obtain
+consent; one asking no consentable scope has nothing to obtain, and is served. The refusal is
+recorded on a session created already failed like any other, so the person is sent to the error page
+and leaving it hands them back with `error=consent_required` and the client's `state`: only `none`
+forbids that page, and here the cause is the deployment's configuration, which an operator reads on
+the session. It is ranked after every other refusal, `login_required` included, so a request
+refused for anything else is answered with the error the client can correct. [The design
+FAQ](design-faq.md#how-is-promptconsent-refused-where-no-consent-page-exists) holds the answer that
+lost.
+
+**A value this server does not understand is served as if absent**, as §3.1.2.1 recommends, and the
+discovery document lists `none`, `login`, `select_account`, `consent` and `create` under
 `prompt_values_supported`. The values are read as the client wrote them, case included, an empty
 and a repeated one dropped, and a `prompt` holding no value is not sent.
 
@@ -100,9 +119,11 @@ invitation — and the consent and grant decisions the flow takes on it.
 ## What the person goes through
 
 **The session starts with the steps that give the client's audience what it needs of the
-account.** The person signs in, or signs up where an invitation brought them; an account missing a
-claim the audience requires is asked for it on the claims step; a claim that must be validated is
-validated on the claim validation step. Each step's handler is the authority on when it is settled,
+account.** The person signs in, or signs up where an invitation brought them; they consent, on the
+consent step, to the consentable scopes they have not consented to yet where [they are
+asked](consent.md#when-a-person-is-asked); an account missing a claim the audience requires is asked
+for it on the claims step; a claim that must be validated is validated on the claim validation
+step. Each step's handler is the authority on when it is settled,
 and `OAuth2AuthorizeInteractiveFlowTypeManager` on which steps an authorization starts with.
 
 **A second factor comes right after the sign-in or the sign-up, before the claims**, where the
@@ -112,6 +133,13 @@ established the account](interactive-flow.md#the-roles-a-step-plays), so the cla
 shows the values the account holds, shows them only to a person who passed the second factor that
 account calls for. No code is issued before it is passed: the code is issued once every step is
 settled.
+
+**The consent step comes after the person is known, and before the claims.** Which scopes are new
+depends on whose account it is, so the page waits for the account and its second factor; the claims
+step collects the claims of the scopes consented, so it waits for the consent. [The design
+FAQ](design-faq.md#where-does-the-consent-step-stand-in-an-authorization) holds the order that lost.
+A person who goes back from the claims page is shown the consent page again where it was shown, and
+what they accepted there is withdrawn until they submit it again.
 
 **Until the second factor is passed, the claims steps act on nothing.** A `GET` or a `POST` of the
 claims step, of the claim validation step, or of its resend, on a session whose second factor is
@@ -127,9 +155,10 @@ transaction.** The type's terminal effect, prepared and applied after every step
 through the granting pipeline first, before [the completion
 transaction](interactive-flow.md#the-engine) opens, because the pipeline asks the client's
 authorization webhook where one is configured and that transaction holds the promotion's locks.
-Inside it, the effect records the granted scopes and the consent for the client's audience, consumes
-the invitation where one brought the person here, opens the grant every token of the authorization
-will be issued under, and generates the authorization code naming that grant — so a session never
+Inside it, the effect records the granted scopes and [the consent the client acts
+under](consent.md#who-shares-a-consent) — what the person accepted on the consent step included —
+consumes the invitation where one brought the person here, opens the grant every token of the
+authorization will be issued under, resting on that consent, and generates the authorization code naming that grant — so a session never
 completes without a code, and a code never outlives a completion that failed. It then moves the
 person's [last authentication](security.md#when-a-person-was-last-active) to the moment their
 credential was proven. Where no scope was granted and the deployment does not allow access to a
@@ -155,7 +184,8 @@ specifications name for it beside the request — `invalid_scope` for a scope,
 `unauthorized_client` for a client not allowed the `authorization_code` grant,
 `request_not_supported` or `request_uri_not_supported` for a request object, `server_error` for an
 authorization flow the configuration no longer declares, `login_required` for `prompt=none`,
-`invalid_request` for any other parameter.
+`consent_required` for `prompt=consent` where the flow declares no consent page, `invalid_request`
+for any other parameter.
 Anything that ended the authorization once the person was going through the flow, including its
 expiry, answers `access_denied`: the client could not have corrected it, so nothing is recorded
 then, and the code a failure was raised with is never read for the answer.
@@ -264,8 +294,8 @@ anew, which is what makes `max_age`, `prompt=login` and `prompt=select_account` 
 construction and `prompt=none` never — [security](security.md#when-the-person-authenticated) argues
 it.
 
-**It does not serve `prompt=consent`.** It needs a page asking the person's consent, which does not
-exist yet; until one does, it is ignored rather than refused, since clients already send it.
+**It does not answer `prompt=none` with `consent_required`.** That waits on a session kept between
+authorizations: without one, `none` is refused with `login_required` before consent is reached.
 
 **It does not serve two submissions racing to complete it.** One that loses the version check while
 the other is still completing fails the session, as [any conflict

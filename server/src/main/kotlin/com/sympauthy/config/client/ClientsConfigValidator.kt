@@ -5,6 +5,7 @@ import com.sympauthy.business.client.AuthorizationWebhookOnFailure
 import com.sympauthy.business.client.Client
 import com.sympauthy.business.client.GrantType
 import com.sympauthy.business.flow.AuthorizationFlow
+import com.sympauthy.business.flow.InteractiveFlow
 import com.sympauthy.business.receiver.Receiver
 import com.sympauthy.business.scope.BuiltInGrantableScopeId
 import com.sympauthy.business.scope.EnabledScope
@@ -13,6 +14,7 @@ import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.client.ClientConfigurationProperties.Companion.CLIENTS_KEY
 import com.sympauthy.config.client.ClientTemplateConfigurationProperties.Companion.TEMPLATES_CLIENTS_KEY
 import com.sympauthy.config.exception.configExceptionOf
+import com.sympauthy.config.flow.AuthorizationFlowConfigurationProperties.Companion.AUTHORIZATION_FLOWS_KEY
 import com.sympauthy.config.receiver.ReceiverConfigurationProperties.Companion.RECEIVERS_KEY
 import com.sympauthy.config.refuseReservedIdentifier
 import com.sympauthy.platform.wireName
@@ -37,7 +39,26 @@ class ClientsConfigValidator(
         }
         validateReceiversAreReferenced(ctx, parsed, receiversById)
         validateSessionRevokedIsReachable(ctx, parsed, receiversById)
+        validateConsentPagesAreDeclared(ctx, clients)
         return clients
+    }
+
+    /**
+     * Refuse every flow serving a client that asks for consent — a third-party client, or a first-party client of an
+     * audience whose first-party consent is prompted — and declaring no consent page, once per flow, against its
+     * `consent` key. A client naming no flow is served by the flow bundled with the server, which declares one.
+     */
+    private fun validateConsentPagesAreDeclared(ctx: ConfigParsingContext, clients: List<Client>) {
+        clients.asSequence()
+            .filter(Client::asksConsent)
+            .mapNotNull { it.authorizationFlow as? InteractiveFlow }
+            .filter { it.consentUri == null }
+            .distinctBy(InteractiveFlow::id)
+            .forEach { flow ->
+                ctx.addError(
+                    configExceptionOf("$AUTHORIZATION_FLOWS_KEY.${flow.id}.consent", "config.flow.consent.missing")
+                )
+            }
     }
 
     private fun validateClient(
@@ -175,11 +196,13 @@ class ClientsConfigValidator(
         }
 
         ctx.merge(subCtx)
-        if (subCtx.hasErrors) return null
+        // A kind the client does not state was refused as it was parsed.
+        if (subCtx.hasErrors || parsed.kind == null) return null
 
         return Client(
             id = parsed.id,
             displayName = parsed.displayName,
+            kind = parsed.kind,
             secret = parsed.secret,
             audience = audience!!,
             public = parsed.isPublic,

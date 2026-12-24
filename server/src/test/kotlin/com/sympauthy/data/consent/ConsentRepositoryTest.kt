@@ -54,7 +54,7 @@ class ConsentRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findActiveByAudienceId - Order by consent date`(database: Database) = withFixture(database) {
+    fun `findActiveByAudienceIdAndClientId - Order by consent date`(database: Database) = withFixture(database) {
         val audience = seedAudience()
 
         val page = readWholeAudience()
@@ -70,7 +70,7 @@ class ConsentRepositoryTest {
      */
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findActiveByAudienceId - Break a tied consent date on the identifier, so two reads agree`(
+    fun `findActiveByAudienceIdAndClientId - Break a tied consent date on the identifier, so two reads agree`(
         database: Database
     ) = withFixture(database) {
         seedAudience()
@@ -81,13 +81,15 @@ class ConsentRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findActiveByAudienceId - Walking pages of one yields every consent exactly once`(database: Database) =
+    fun `findActiveByAudienceIdAndClientId - Walking pages of one yields every consent exactly once`(
+        database: Database
+    ) =
         withFixture(database) {
             seedAudience()
             val consents = repository<ConsentRepository>()
 
             val walked = (0 until 4).flatMap { offset ->
-                consents.findActiveByAudienceId(audienceId, limit = 1, offset = offset).map { it.id!! }
+                consents.findActiveByAudienceIdAndClientId(audienceId, null, limit = 1, offset = offset).map { it.id!! }
             }
 
             assertEquals(readWholeAudience(), walked)
@@ -95,30 +97,34 @@ class ConsentRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findActiveByAudienceId - Exclude revoked consents`(database: Database) = withFixture(database) {
+    fun `findActiveByAudienceIdAndClientId - Exclude revoked consents`(database: Database) = withFixture(database) {
         val audience = seedAudience()
 
-        val page = repository<ConsentRepository>().findActiveByAudienceId(audienceId, limit = 10, offset = 0)
+        val page = repository<ConsentRepository>()
+            .findActiveByAudienceIdAndClientId(audienceId, null, limit = 10, offset = 0)
 
         assertFalse(page.any { it.userId == audience.userIds[4] })
     }
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findActiveByAudienceId - Return nothing past the last page`(database: Database) = withFixture(database) {
+    fun `findActiveByAudienceIdAndClientId - Return nothing past the last page`(database: Database) =
+        withFixture(database) {
         seedAudience()
 
-        val page = repository<ConsentRepository>().findActiveByAudienceId(audienceId, limit = 2, offset = 4)
+        val page = repository<ConsentRepository>()
+            .findActiveByAudienceIdAndClientId(audienceId, null, limit = 2, offset = 4)
 
         assertEquals(emptyList<UUID>(), page.map { it.id!! })
     }
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `countActiveByAudienceId - Count the rows the pages walk`(database: Database) = withFixture(database) {
+    fun `countActiveByAudienceIdAndClientId - Count the rows the pages walk`(database: Database) =
+        withFixture(database) {
         seedAudience()
 
-        val count = repository<ConsentRepository>().countActiveByAudienceId(audienceId)
+        val count = repository<ConsentRepository>().countActiveByAudienceIdAndClientId(audienceId, null)
 
         assertEquals(4L, count)
         assertEquals(readWholeAudience().size.toLong(), count)
@@ -126,12 +132,15 @@ class ConsentRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findActiveByAudienceIdAndProvider - Keep only the users linked to the provider`(database: Database) =
+    fun `findActiveByAudienceIdAndClientIdAndProvider - Keep only the users linked to the provider`(
+        database: Database
+    ) =
         withFixture(database) {
             val audience = seedAudience()
 
-            val page = repository<ConsentRepository>().findActiveByAudienceIdAndProvider(
+            val page = repository<ConsentRepository>().findActiveByAudienceIdAndClientIdAndProvider(
                 audienceId = audienceId,
+                clientId = null,
                 providerId = providerId,
                 subject = null,
                 limit = 10,
@@ -143,12 +152,13 @@ class ConsentRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findActiveByAudienceIdAndProvider - Narrow to the account bearing the subject`(database: Database) =
+    fun `findActiveByAudienceIdAndClientIdAndProvider - Narrow to the account bearing the subject`(database: Database) =
         withFixture(database) {
             val audience = seedAudience()
 
-            val page = repository<ConsentRepository>().findActiveByAudienceIdAndProvider(
+            val page = repository<ConsentRepository>().findActiveByAudienceIdAndClientIdAndProvider(
                 audienceId = audienceId,
+                clientId = null,
                 providerId = providerId,
                 subject = "subject-2",
                 limit = 10,
@@ -160,14 +170,15 @@ class ConsentRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findActiveByAudienceIdAndProvider - Page the filtered rows in the same order`(database: Database) =
+    fun `findActiveByAudienceIdAndClientIdAndProvider - Page the filtered rows in the same order`(database: Database) =
         withFixture(database) {
             val audience = seedAudience()
             val consents = repository<ConsentRepository>()
 
             val walked = (0 until 2).flatMap { offset ->
-                consents.findActiveByAudienceIdAndProvider(
+                consents.findActiveByAudienceIdAndClientIdAndProvider(
                     audienceId = audienceId,
+                    clientId = null,
                     providerId = providerId,
                     subject = null,
                     limit = 1,
@@ -180,17 +191,111 @@ class ConsentRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `countActiveByAudienceIdAndProvider - Count the rows the filtered pages walk`(database: Database) =
+    fun `countActiveByAudienceIdAndClientIdAndProvider - Count the rows the filtered pages walk`(database: Database) =
         withFixture(database) {
             seedAudience()
             val consents = repository<ConsentRepository>()
 
-            val withoutSubject = consents.countActiveByAudienceIdAndProvider(audienceId, providerId, null)
-            val withSubject = consents.countActiveByAudienceIdAndProvider(audienceId, providerId, "subject-2")
+            val withoutSubject =
+                consents.countActiveByAudienceIdAndClientIdAndProvider(audienceId, null, providerId, null)
+            val withSubject =
+                consents.countActiveByAudienceIdAndClientIdAndProvider(audienceId, null, providerId, "subject-2")
 
             assertEquals(2L, withoutSubject)
             assertEquals(1L, withSubject)
         }
+
+    @ParameterizedTest
+    @EnumSource(Database::class)
+    fun `save - Round-trip the scopes the person gave`(database: Database) = withFixture(database) {
+        val id = saveConsent(
+            newUser(), BASE_DATE, scopes = arrayOf("profile", "email"), userConsentedScopes = arrayOf("email")
+        )
+
+        val stored = repository<ConsentRepository>().findById(id)
+
+        assertArrayEquals(arrayOf("email"), stored!!.userConsentedScopes)
+    }
+
+    @ParameterizedTest
+    @EnumSource(Database::class)
+    fun `findActiveByAudienceIdAndClientId - Keep the consent of the audience and the one of a client apart`(
+        database: Database
+    ) = withFixture(database) {
+        val consents = repository<ConsentRepository>()
+        val userId = newUser()
+        val audienceConsent = saveConsent(userId, BASE_DATE)
+        val clientConsent = saveConsent(userId, BASE_DATE, clientId = PARTNER_CLIENT_ID)
+        saveConsent(newUser(), BASE_DATE, clientId = "consent-repository-test-other-partner")
+
+        val ofAudience = consents.findActiveByAudienceIdAndClientId(audienceId, null, limit = 10, offset = 0)
+        val ofClient = consents.findActiveByAudienceIdAndClientId(audienceId, PARTNER_CLIENT_ID, limit = 10, offset = 0)
+
+        assertEquals(listOf(audienceConsent), ofAudience.map { it.id!! })
+        assertEquals(listOf(clientConsent), ofClient.map { it.id!! })
+        assertEquals(1L, consents.countActiveByAudienceIdAndClientId(audienceId, PARTNER_CLIENT_ID))
+    }
+
+    @ParameterizedTest
+    @EnumSource(Database::class)
+    fun `findActiveByAudienceIdAndClientIdAndProvider - Keep only the consents of the client asked for`(
+        database: Database
+    ) = withFixture(database) {
+        val consents = repository<ConsentRepository>()
+        val userId = newUser()
+        saveConsent(userId, BASE_DATE)
+        val clientConsent = saveConsent(userId, BASE_DATE, clientId = PARTNER_CLIENT_ID)
+        newProviderLink(providerId, userId, "subject-partner")
+
+        val page = consents.findActiveByAudienceIdAndClientIdAndProvider(
+            audienceId = audienceId,
+            clientId = PARTNER_CLIENT_ID,
+            providerId = providerId,
+            subject = null,
+            limit = 10,
+            offset = 0
+        )
+
+        assertEquals(listOf(clientConsent), page.map { it.id!! })
+        assertEquals(
+            1L,
+            consents.countActiveByAudienceIdAndClientIdAndProvider(audienceId, PARTNER_CLIENT_ID, providerId, null)
+        )
+    }
+
+    @ParameterizedTest
+    @EnumSource(Database::class)
+    fun `updateScopes - Replace the scopes of an active consent, keeping its id and when it was given`(
+        database: Database
+    ) = withFixture(database) {
+        val consents = repository<ConsentRepository>()
+        val id = saveConsent(newUser(), BASE_DATE, scopes = arrayOf("profile"))
+        val updatedAt = BASE_DATE.plusDays(1)
+
+        val updated = consents.updateScopes(
+            id, arrayOf("profile", "email"), arrayOf("email"), "consent-repository-test-other-client", updatedAt
+        )
+
+        val stored = consents.findById(id)!!
+        assertEquals(1, updated)
+        assertArrayEquals(arrayOf("profile", "email"), stored.scopes)
+        assertArrayEquals(arrayOf("email"), stored.userConsentedScopes)
+        assertEquals("consent-repository-test-other-client", stored.promptedByClientId)
+        assertEquals(BASE_DATE, stored.consentedAt)
+        assertEquals(updatedAt, stored.updatedAt)
+    }
+
+    @ParameterizedTest
+    @EnumSource(Database::class)
+    fun `updateScopes - Leave a revoked consent as it was`(database: Database) = withFixture(database) {
+        val consents = repository<ConsentRepository>()
+        val id = saveConsent(newUser(), BASE_DATE, revokedAt = BASE_DATE.plusDays(1), scopes = arrayOf("profile"))
+
+        val updated = consents.updateScopes(id, arrayOf("email"), emptyArray(), "client", BASE_DATE.plusDays(2))
+
+        assertEquals(0, updated)
+        assertArrayEquals(arrayOf("profile"), consents.findById(id)!!.scopes)
+    }
 
     @ParameterizedTest
     @EnumSource(Database::class)
@@ -208,7 +313,7 @@ class ConsentRepositoryTest {
         assertEquals(revokedAt, stored?.revokedAt)
         assertEquals("administrator", stored?.revokedBy)
         assertEquals(revokedById, stored?.revokedById)
-        assertNull(consents.findByUserIdAndAudienceIdAndRevokedAtIsNull(userId, audienceId))
+        assertNull(consents.findByUserIdAndAudienceIdAndClientIdIsNullAndRevokedAtIsNull(userId, audienceId))
     }
 
     @ParameterizedTest
@@ -279,7 +384,7 @@ class ConsentRepositoryTest {
     private class SeededAudience(val userIds: List<UUID>, val consentIds: List<UUID>)
 
     private suspend fun RepositoryFixture.readWholeAudience(): List<UUID> = repository<ConsentRepository>()
-        .findActiveByAudienceId(audienceId, limit = 10, offset = 0)
+        .findActiveByAudienceIdAndClientId(audienceId, null, limit = 10, offset = 0)
         .map { it.id!! }
 
     private suspend fun RepositoryFixture.saveConsent(
@@ -287,19 +392,27 @@ class ConsentRepositoryTest {
         consentedAt: LocalDateTime,
         revokedAt: LocalDateTime? = null,
         scopes: Array<String> = arrayOf("profile"),
-        promptedByClientId: String = "consent-repository-test-client"
+        promptedByClientId: String = "consent-repository-test-client",
+        clientId: String? = null,
+        userConsentedScopes: Array<String> = emptyArray()
     ): UUID {
         val consents = repository<ConsentRepository>()
         return consents.save(
             ConsentEntity(
                 userId = userId,
                 audienceId = audienceId,
+                clientId = clientId,
                 promptedByClientId = promptedByClientId,
                 scopes = scopes,
+                userConsentedScopes = userConsentedScopes,
                 consentedAt = consentedAt,
+                updatedAt = consentedAt,
                 revokedAt = revokedAt
             )
         ).id!!.also { id -> deleteOnEnd { consents.deleteById(id) } }
     }
 
+    private companion object {
+        const val PARTNER_CLIENT_ID = "consent-repository-test-partner"
+    }
 }

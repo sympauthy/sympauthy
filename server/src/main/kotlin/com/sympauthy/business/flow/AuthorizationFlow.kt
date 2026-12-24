@@ -75,6 +75,14 @@ class InteractiveFlow(
      */
     val confirmUri: URI? = null,
     /**
+     * [URI] of the page asking the end-user to consent to the scopes an authorization asks for, where the session
+     * carries an [InteractiveFlowStep.CONSENT] step that needs its page. That page calls GET /api/v1/flow/consent to
+     * list the scopes, then accepts them or cancels the flow.
+     * Null if no client served by this flow is ever asked, in which case a request carrying `prompt=consent` and a
+     * consentable scope is refused with `consent_required`.
+     */
+    val consentUri: URI? = null,
+    /**
      * [URI] of the MFA enrollment method-selection page.
      * The end-user is redirected here when they must enroll an MFA method. That page calls
      * GET /api/v1/flow/mfa to choose the method to enroll (and skip when optional).
@@ -128,7 +136,7 @@ class InteractiveFlow(
      */
     val pageUris: Set<URI>
         get() = listOfNotNull(
-            signInUri, signUpUri, collectClaimsUri, validateClaimsUri, errorUri, confirmUri,
+            signInUri, signUpUri, collectClaimsUri, validateClaimsUri, errorUri, confirmUri, consentUri,
             mfaSelectionForEnrollmentUri, mfaSelectionForChallengeUri, mfaTotpEnrollUri, mfaTotpChallengeUri,
             mfaPasskeyEnrollUri, mfaPasskeyChallengeUri,
             resetPassword?.resetPasswordUri, resetPassword?.validateUri, resetPassword?.chooseUri

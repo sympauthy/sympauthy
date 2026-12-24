@@ -554,8 +554,9 @@ holds the options that lost.
 original authentication's, the claims, the expiry and the `at_hash` are this response's, and the
 token is issued under the grant it descends from, so revoking that grant reaches it. What is read
 again is the claim values — the consented scopes filtering them are the set recorded with the grant,
-the audience filtering them is the refreshing client's, and a consent revoked since refuses the
-refresh outright rather than narrowing the token it would have issued.
+the audience filtering them is the refreshing client's, and [the consent the grant rests
+on](consent.md#what-reads-a-consent) revoked since refuses the refresh outright rather than
+narrowing the token it would have issued.
 [The design FAQ](design-faq.md#does-a-refresh-issue-a-new-id-token) argues the alternative.
 
 ## When a person was last active
@@ -644,9 +645,9 @@ scheme a `POST` already presents it under, or a status other than `401` — and 
 
 **It does not ask the person's consent to offline access.** OpenID Connect Core §11 has a server
 obtain it for `offline_access` unless other conditions permit offline access; here the deployment
-allowing a client to refresh and to ask for the scope is that condition, since every consent is
-given automatically. What the person is asked about offline access is the consent step's to decide
-once there is a page to ask on.
+allowing a client to refresh and to ask for the scope is that condition. [The consent
+page](consent.md#when-a-person-is-asked) never shows it: it is the client's technical marker asking
+for a refresh token, not data the person discloses.
 
 **It does not change the identifier an account signs in with.** An account takes its identifier
 claims at sign-up and keeps them. No surface writes one afterwards — not the client claim endpoint

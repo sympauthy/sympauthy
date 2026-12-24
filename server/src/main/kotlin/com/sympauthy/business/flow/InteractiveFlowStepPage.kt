@@ -39,6 +39,12 @@ sealed interface InteractiveFlowStepPage {
     data object Confirm : InteractiveFlowStepPage
 
     /**
+     * The end-user must consent to the consentable [scopes] an authorization asks for, as their identifiers, which the
+     * page translates. Accepting consents to every one of them; declining is leaving the flow.
+     */
+    data class Consent(val scopes: List<String>) : InteractiveFlowStepPage
+
+    /**
      * The end-user must authorize with the specific third-party identity provider [providerId] — used to link
      * that provider to the session's fixed user. Unlike [SignIn], which presents a choice of methods, this
      * drives the browser straight to the target provider's authorization endpoint.

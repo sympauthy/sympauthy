@@ -47,6 +47,7 @@ class AdminAudienceControllerTest {
         tokenAudience = audienceId,
         signUpEnabled = true,
         invitationEnabled = false,
+        firstPartyConsent = "automatic",
         clientsCount = 0
     )
 

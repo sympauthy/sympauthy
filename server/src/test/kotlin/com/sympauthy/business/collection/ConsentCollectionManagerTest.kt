@@ -48,9 +48,12 @@ class ConsentCollectionManagerTest {
         id = id,
         userId = userId,
         audienceId = "default",
+        clientId = null,
         promptedByClientId = "client",
         scopes = listOf("openid"),
+        userConsentedScopes = emptyList(),
         consentedAt = consentedAt,
+        updatedAt = consentedAt,
         revokedAt = null,
         revokedBy = null,
         revokedById = null
@@ -113,6 +116,19 @@ class ConsentCollectionManagerTest {
 
         assertEquals(ClientReference("client", "Web app"), result.items.single().promptedByClient)
     }
+
+    @Test
+    fun `listUserConsents - Name the third-party client a consent was given to, and none for an audience's`() =
+        runTest {
+            val audienceConsent = consent(id(1), consentedAt)
+            val clientConsent = consent(id(2), consentedAt.plusDays(1)).copy(clientId = "partner")
+            knownClientReferences()
+            coEvery { consentManager.findActiveConsentsByUser(userId) } returns listOf(audienceConsent, clientConsent)
+
+            val result = consentCollectionManager.listUserConsents(user, criteriaOf(), firstPage)
+
+            assertEquals(listOf(null, ClientReference("partner", "Web app")), result.items.map { it.client })
+        }
 
     @Test
     fun `listUserConsents - Keep the consents a client the configuration no longer declares prompted`() = runTest {

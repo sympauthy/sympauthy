@@ -77,6 +77,8 @@ class BootstrapInvitationManager(
         configuredInvitations: List<BootstrapInvitation>
     ) {
         val audience = bootstrapInvitation.audience
+        // The audience's own consent alone: a person who consented only to a third-party client of the audience has
+        // not consented to it.
         val existingConsents = consentManager.findActiveConsentsByAudience(audience.id)
         if (existingConsents.isNotEmpty()) {
             logger.info {

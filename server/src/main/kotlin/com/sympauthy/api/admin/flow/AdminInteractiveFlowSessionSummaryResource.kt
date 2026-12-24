@@ -35,7 +35,8 @@ data class AdminInteractiveFlowSessionSummaryResource(
                 "when the session completed, failed or was cancelled, when every step is completed, and when " +
                 "it cannot be determined.",
         allowableValues = [
-            "confirm", "sign_in", "sign_up", "claims", "claims_validation", "mfa_enrollment", "totp_enrollment",
+            "confirm", "sign_in", "sign_up", "consent", "claims", "claims_validation", "mfa_enrollment",
+            "totp_enrollment",
             "passkey_enrollment", "mfa_challenge", "totp_challenge", "passkey_challenge", "reauthentication",
             "link_provider", "password_reset", "password_reset_validation", "password_reset_choice"
         ]

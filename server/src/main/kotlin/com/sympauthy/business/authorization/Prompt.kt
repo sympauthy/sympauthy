@@ -31,6 +31,13 @@ enum class Prompt {
     SELECT_ACCOUNT,
 
     /**
+     * The end-user is to be shown the consent page with every consentable scope the request asks for, those already
+     * consented included, whether or not the client's audience asks for its first-party consent. A request asking no
+     * consentable scope shows no page, and one whose flow declares no consent page is answered `consent_required`.
+     */
+    CONSENT,
+
+    /**
      * The end-user is to be shown the sign-up page rather than the sign-in page, where it offers them a way to sign
      * up. They may still go to the sign-in page from there.
      */

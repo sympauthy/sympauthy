@@ -114,6 +114,7 @@ class TokenRefreshManagerTest {
             every { this@mockk.userId } returns userId
             every { audienceId } returns "test-audience"
             every { sessionId } returns null
+            every { consentId } returns CONSENT_ID
         }
         return mockk {
             every { this@mockk.grant } returns grant
@@ -271,7 +272,7 @@ class TokenRefreshManagerTest {
         coEvery { tokenManager.getAuthenticationToken(decodedToken) } returns refreshToken
         coEvery { userManager.findByIdOrNull(userId) } returns mockk()
         coEvery { userManager.markRefreshed(userId, any()) } just runs
-        coEvery { consentManager.findActiveConsentByAudienceOrNull(userId, "test-audience") } returns mockk()
+        coEvery { consentManager.findActiveConsentByIdOrNull(CONSENT_ID) } returns mockk()
         stubDoors(grant, client, null)
         coEvery {
             accessTokenGenerator.generateAccessToken(grant, audience, doors, GrantType.REFRESH_TOKEN, null)
@@ -309,7 +310,7 @@ class TokenRefreshManagerTest {
         coEvery { tokenManager.getAuthenticationToken(decodedToken) } returns refreshToken
         coEvery { userManager.findByIdOrNull(userId) } returns mockk()
         coEvery { userManager.markRefreshed(userId, any()) } just runs
-        coEvery { consentManager.findActiveConsentByAudienceOrNull(userId, "test-audience") } returns mockk()
+        coEvery { consentManager.findActiveConsentByIdOrNull(CONSENT_ID) } returns mockk()
         stubDoors(grant, client, null)
         coEvery {
             accessTokenGenerator.generateAccessToken(grant, audience, doors, GrantType.REFRESH_TOKEN, null)
@@ -368,13 +369,33 @@ class TokenRefreshManagerTest {
         coEvery { jwtManager.decodeAndVerify(REFRESH_KEY, "token") } returns decodedToken
         coEvery { tokenManager.getAuthenticationToken(decodedToken) } returns refreshToken
         coEvery { userManager.findByIdOrNull(userId) } returns mockk()
-        coEvery { consentManager.findActiveConsentByAudienceOrNull(userId, "test-audience") } returns null
+        coEvery { consentManager.findActiveConsentByIdOrNull(CONSENT_ID) } returns null
 
         val exception = assertThrows<OAuth2Exception> {
             manager.refresh(client, TokenRequest.RefreshToken("token"))
         }
         assertEquals("grant.consent_revoked", exception.detailsId)
         coVerify(exactly = 0) { accessTokenGenerator.generateAccessToken(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `refresh - Refuse a grant of a person opened under no consent`() = runTest {
+        val userId = UUID.randomUUID()
+        val client = mockClient("test-client")
+        val decodedToken = DecodedJwt(id = UUID.randomUUID().toString(), subject = "sub", keyId = null)
+        val refreshToken = mockRefreshableToken("test-client", userId)
+        val grant = refreshToken.grant
+        every { grant.consentId } returns null
+
+        coEvery { jwtManager.decodeAndVerify(REFRESH_KEY, "token") } returns decodedToken
+        coEvery { tokenManager.getAuthenticationToken(decodedToken) } returns refreshToken
+        coEvery { userManager.findByIdOrNull(userId) } returns mockk()
+
+        val exception = assertThrows<OAuth2Exception> {
+            manager.refresh(client, TokenRequest.RefreshToken("token"))
+        }
+        assertEquals("grant.consent_revoked", exception.detailsId)
+        coVerify(exactly = 0) { consentManager.findActiveConsentByIdOrNull(any()) }
     }
 
     @Test
@@ -387,7 +408,7 @@ class TokenRefreshManagerTest {
         coEvery { jwtManager.decodeAndVerify(REFRESH_KEY, "token") } returns decodedToken
         coEvery { tokenManager.getAuthenticationToken(decodedToken) } returns refreshToken
         coEvery { userManager.findByIdOrNull(userId) } returns mockk()
-        coEvery { consentManager.findActiveConsentByAudienceOrNull(userId, "test-audience") } returns null
+        coEvery { consentManager.findActiveConsentByIdOrNull(CONSENT_ID) } returns null
 
         assertThrows<OAuth2Exception> {
             manager.refresh(client, TokenRequest.RefreshToken("token"))
@@ -420,7 +441,7 @@ class TokenRefreshManagerTest {
         val tokens = manager.refresh(client, TokenRequest.RefreshToken("token"))
 
         assertSame(accessToken, tokens.accessToken)
-        coVerify(exactly = 0) { consentManager.findActiveConsentByAudienceOrNull(any(), any()) }
+        coVerify(exactly = 0) { consentManager.findActiveConsentByIdOrNull(any()) }
         coVerify(exactly = 0) { userManager.markRefreshed(any(), any()) }
         assertSame(accessToken, toldAccessToken.captured.await())
     }
@@ -441,7 +462,7 @@ class TokenRefreshManagerTest {
         coEvery { jwtManager.decodeAndVerify(REFRESH_KEY, "token") } returns decodedToken
         coEvery { tokenManager.getAuthenticationToken(decodedToken) } returns refreshToken
         coEvery { userManager.findByIdOrNull(userId) } returns mockk()
-        coEvery { consentManager.findActiveConsentByAudienceOrNull(userId, "test-audience") } returns mockk()
+        coEvery { consentManager.findActiveConsentByIdOrNull(CONSENT_ID) } returns mockk()
         stubDoors(grant, client, null)
         coEvery {
             accessTokenGenerator.generateAccessToken(grant, audience, doors, GrantType.REFRESH_TOKEN, null)
@@ -477,7 +498,7 @@ class TokenRefreshManagerTest {
         coEvery { tokenManager.getAuthenticationToken(decodedToken) } returns refreshToken
         coEvery { userManager.findByIdOrNull(userId) } returns mockk()
         coEvery { userManager.markRefreshed(userId, any()) } just runs
-        coEvery { consentManager.findActiveConsentByAudienceOrNull(userId, "test-audience") } returns mockk()
+        coEvery { consentManager.findActiveConsentByIdOrNull(CONSENT_ID) } returns mockk()
         stubDoors(grant, client, null)
         coEvery {
             accessTokenGenerator.generateAccessToken(grant, audience, doors, GrantType.REFRESH_TOKEN, null)
@@ -512,7 +533,7 @@ class TokenRefreshManagerTest {
         coEvery { tokenManager.getAuthenticationToken(decodedToken) } returns refreshToken
         coEvery { userManager.findByIdOrNull(userId) } returns mockk()
         coEvery { userManager.markRefreshed(userId, any()) } just runs
-        coEvery { consentManager.findActiveConsentByAudienceOrNull(userId, "test-audience") } returns mockk()
+        coEvery { consentManager.findActiveConsentByIdOrNull(CONSENT_ID) } returns mockk()
         stubDoors(grant, client, null)
         coEvery {
             accessTokenGenerator.generateAccessToken(grant, audience, doors, GrantType.REFRESH_TOKEN, null)
@@ -583,8 +604,11 @@ class TokenRefreshManagerTest {
 
         assertEquals(INVALID_GRANT, exception.errorCode)
         assertEquals("grant.invalid_user", exception.detailsId)
-        coVerify(exactly = 0) { consentManager.findActiveConsentByAudienceOrNull(any(), any()) }
+        coVerify(exactly = 0) { consentManager.findActiveConsentByIdOrNull(any()) }
         coVerify(exactly = 0) { accessTokenGenerator.generateAccessToken(any(), any(), any(), any(), any()) }
     }
 
+    private companion object {
+        val CONSENT_ID: UUID = UUID.fromString("00000000-0000-0000-0000-000000000901")
+    }
 }

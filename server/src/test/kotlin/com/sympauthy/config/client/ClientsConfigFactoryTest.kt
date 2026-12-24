@@ -1,7 +1,10 @@
 package com.sympauthy.config.client
 
 import com.sympauthy.business.audience.Audience
+import com.sympauthy.business.audience.FirstPartyConsent
 import com.sympauthy.business.client.AuthorizationWebhookOnFailure
+import com.sympauthy.business.client.Client
+import com.sympauthy.business.client.ClientKind
 import com.sympauthy.business.client.GrantType
 import com.sympauthy.business.flow.AuthorizationFlow
 import com.sympauthy.business.flow.InteractiveFlow
@@ -68,6 +71,7 @@ class ClientsConfigFactoryTest {
         id: String,
         template: String? = null,
         displayName: String? = null,
+        kind: String? = "first-party",
         public: String? = null,
         secret: String? = null,
         allowedGrantTypes: List<String>? = null,
@@ -80,6 +84,7 @@ class ClientsConfigFactoryTest {
         return ClientConfigurationProperties(id).apply {
             this.template = template
             this.displayName = displayName
+            this.kind = kind
             this.public = public
             this.secret = secret
             this.allowedGrantTypes = allowedGrantTypes
@@ -125,11 +130,11 @@ class ClientsConfigFactoryTest {
         )
     }
 
-    private fun factory(vararg templates: ClientTemplate): ClientsConfigFactory {
+    private fun factory(vararg templates: ClientTemplate, audience: Audience = testAudience): ClientsConfigFactory {
         setUpFieldParser()
         val templatesConfig = EnabledClientTemplatesConfig(templates.associateBy { it.id })
         val templatesFlow = flowOf<ClientTemplatesConfig>(templatesConfig)
-        val audiencesConfig = EnabledAudiencesConfig(listOf(testAudience))
+        val audiencesConfig = EnabledAudiencesConfig(listOf(audience))
         return ClientsConfigFactory(
             ClientsConfigParser(parser, fieldParser),
             ClientsConfigValidator(fieldValidator),
@@ -214,6 +219,21 @@ class ClientsConfigFactoryTest {
                 }
             }
         }
+
+    private fun webTemplate(authorizationFlow: AuthorizationFlow? = null) = clientTemplate(
+        id = "default",
+        allowedGrantTypes = setOf(GrantType.AUTHORIZATION_CODE),
+        allowedRedirectUris = listOf("https://example.com/callback"),
+        authorizationFlow = authorizationFlow
+    )
+
+    private fun flowWithoutConsentPage() = InteractiveFlow(
+        id = "no-consent",
+        signInUri = URI.create("https://flow.example.com/sign-in"),
+        collectClaimsUri = URI.create("https://flow.example.com/claims"),
+        validateClaimsUri = URI.create("https://flow.example.com/claims/validate"),
+        errorUri = URI.create("https://flow.example.com/error")
+    )
 
     private fun errorsOf(result: ClientsConfig) = assertInstanceOf(DisabledClientsConfig::class.java, result)
         .configurationErrors!!
@@ -975,6 +995,86 @@ class ClientsConfigFactoryTest {
 
         assertEquals(listOf("Billing portal", null), result.clients.map { it.displayName })
     }
+
+    @Test
+    fun `provideClients - Client states whether it is first-party or third-party`() = runTest {
+        passGrantTypesThrough()
+        val factory = factory(webTemplate())
+        val clients = listOf(
+            clientProperties(id = "own-app", secret = "secret"),
+            clientProperties(id = "partner-app", kind = "third-party", secret = "secret")
+        )
+
+        val result = assertInstanceOf(EnabledClientsConfig::class.java, factory.provideClients(clients).first())
+
+        assertEquals(
+            listOf(ClientKind.FIRST_PARTY, ClientKind.THIRD_PARTY),
+            result.clients.map(Client::kind)
+        )
+    }
+
+    @Test
+    fun `provideClients - Client stating no kind is refused`() = runTest {
+        passGrantTypesThrough()
+        val factory = factory(webTemplate())
+        val clients = listOf(clientProperties(id = "partner-app", kind = null, secret = "secret"))
+
+        val result = factory.provideClients(clients).first()
+
+        assertEquals(listOf("clients.partner-app.kind" to "config.missing"), errorsOf(result))
+    }
+
+    @Test
+    fun `provideClients - Client stating a kind this server does not know is refused`() = runTest {
+        passGrantTypesThrough()
+        val factory = factory(webTemplate())
+        val clients = listOf(clientProperties(id = "partner-app", kind = "partner", secret = "secret"))
+
+        val result = factory.provideClients(clients).first()
+
+        assertEquals(listOf("clients.partner-app.kind" to "config.invalid_enum_value"), errorsOf(result))
+    }
+
+    @Test
+    fun `provideClients - Flow declaring no consent page and serving a third-party client is refused once`() = runTest {
+        passGrantTypesThrough()
+        val factory = factory(webTemplate(authorizationFlow = flowWithoutConsentPage()))
+        val clients = listOf(
+            clientProperties(id = "partner-app", kind = "third-party", secret = "secret"),
+            clientProperties(id = "other-partner-app", kind = "third-party", secret = "secret")
+        )
+
+        val result = factory.provideClients(clients).first()
+
+        assertEquals(listOf("flows.no-consent.consent" to "config.flow.consent.missing"), errorsOf(result))
+    }
+
+    @Test
+    fun `provideClients - Flow declaring no consent page and serving a client of a prompted audience is refused`() =
+        runTest {
+            passGrantTypesThrough()
+            val factory = factory(
+                webTemplate(authorizationFlow = flowWithoutConsentPage()),
+                audience = testAudience.copy(firstPartyConsent = FirstPartyConsent.PROMPTED)
+            )
+            val clients = listOf(clientProperties(id = "own-app", secret = "secret"))
+
+            val result = factory.provideClients(clients).first()
+
+            assertEquals(listOf("flows.no-consent.consent" to "config.flow.consent.missing"), errorsOf(result))
+        }
+
+    @Test
+    fun `provideClients - Flow declaring no consent page may serve the first-party clients of an automatic audience`() =
+        runTest {
+            passGrantTypesThrough()
+            val factory = factory(webTemplate(authorizationFlow = flowWithoutConsentPage()))
+            val clients = listOf(clientProperties(id = "own-app", secret = "secret"))
+
+            val result = factory.provideClients(clients).first()
+
+            assertInstanceOf(EnabledClientsConfig::class.java, result)
+        }
 
     @Test
     fun `provideClients - Client declaring a blank display name is refused`() = runTest {

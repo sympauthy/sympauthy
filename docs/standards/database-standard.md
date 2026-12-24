@@ -50,8 +50,8 @@ rather than spelling it. Only the dialect that carries the condition carries the
 an unconditional dialect writes stays `<table>__<columns>`.
 
 ```sql
-CREATE UNIQUE INDEX consents__user_id_audience_id__where_not_revoked
-    ON consents (user_id, audience_id) WHERE revoked_at IS NULL;
+CREATE UNIQUE INDEX consents__user_id_audience_id__where_audience_not_revoked
+    ON consents (user_id, audience_id) WHERE client_id IS NULL AND revoked_at IS NULL;
 ```
 
 **An identifier is at most 63 bytes**, which is PostgreSQL's ceiling: a longer one is truncated

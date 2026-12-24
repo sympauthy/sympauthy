@@ -122,21 +122,17 @@ interface GrantRepository : CoroutineCrudRepository<GrantEntity, UUID>, Coroutin
     suspend fun findLiveIdsByPasskeyIdAt(passkeyId: UUID, revokedAt: LocalDateTime): List<UUID>
 
     /**
-     * The identifiers of the grants of [userId] opened for the audience identified by [audienceId], except the
-     * act-as grants opened for it, that a revocation written at [revokedAt] would reach.
+     * The identifiers of the grants opened under the consent [consentId] that a revocation written at [revokedAt]
+     * would reach.
      */
     @Query(
         """
         SELECT id FROM grants
-        WHERE user_id = :userId AND audience_id = :audienceId AND actor_grant_id IS NULL
+        WHERE consent_id = :consentId
           $LIVE_AT_REVOKED_AT
         """
     )
-    suspend fun findLiveIdsByUserIdAndAudienceIdAndActorGrantIdIsNullAt(
-        userId: UUID,
-        audienceId: String,
-        revokedAt: LocalDateTime
-    ): List<UUID>
+    suspend fun findLiveIdsByConsentIdAt(consentId: UUID, revokedAt: LocalDateTime): List<UUID>
 
     /**
      * Revoke every grant among [ids] that is still live at [revokedAt]. Returns the number of grants revoked.

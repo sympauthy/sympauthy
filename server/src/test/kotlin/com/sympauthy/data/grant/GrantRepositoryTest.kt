@@ -323,37 +323,22 @@ class GrantRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findLiveIdsByUserIdAndAudienceIdAndActorGrantIdIsNullAt - Select the live grants of the audience`(
-        database: Database
-    ) = withFixture(database) {
-        val grants = repository<GrantRepository>()
-        val userId = newUser()
-        val otherUserId = newUser()
-        val live = saveLiveGrant(userId)
-        val otherClient = saveLiveGrant(userId, clientId = otherClientId)
-        saveRevokedEarlierGrant(userId)
-        saveLapsedGrant(userId)
-        saveLiveGrant(userId, audienceId = otherAudienceId)
-        saveLiveGrant(otherUserId)
+    fun `findLiveIdsByConsentIdAt - Select the live grants opened under the consent`(database: Database) =
+        withFixture(database) {
+            val grants = repository<GrantRepository>()
+            val userId = newUser()
+            val consentId = UUID.randomUUID()
+            val live = saveLiveGrant(userId, consentId = consentId)
+            val otherClient = saveLiveGrant(userId, clientId = otherClientId, consentId = consentId)
+            saveRevokedEarlierGrant(userId, consentId = consentId)
+            saveLapsedGrant(userId, consentId = consentId)
+            saveLiveGrant(userId, consentId = UUID.randomUUID())
+            saveLiveGrant(userId)
 
-        val found = grants.findLiveIdsByUserIdAndAudienceIdAndActorGrantIdIsNullAt(userId, audienceId, revokedAt)
+            val found = grants.findLiveIdsByConsentIdAt(consentId, revokedAt)
 
-        assertEquals(setOf(live, otherClient), found.toSet())
-    }
-
-    @ParameterizedTest
-    @EnumSource(Database::class)
-    fun `findLiveIdsByUserIdAndAudienceIdAndActorGrantIdIsNullAt - Leave out an act-as grant`(
-        database: Database
-    ) = withFixture(database) {
-        val grants = repository<GrantRepository>()
-        val userId = newUser()
-        saveLiveGrant(userId, sessionId = null, actorGrantId = UUID.randomUUID())
-
-        val found = grants.findLiveIdsByUserIdAndAudienceIdAndActorGrantIdIsNullAt(userId, audienceId, revokedAt)
-
-        assertTrue(found.isEmpty())
-    }
+            assertEquals(setOf(live, otherClient), found.toSet())
+        }
 
     @ParameterizedTest
     @EnumSource(Database::class)
@@ -477,7 +462,8 @@ class GrantRepositoryTest {
         sessionId: UUID? = UUID.randomUUID(),
         actorGrantId: UUID? = null,
         passwordId: UUID? = null,
-        passkeyId: UUID? = null
+        passkeyId: UUID? = null,
+        consentId: UUID? = null
     ): UUID = newGrant(
         userId,
         clientId = clientId,
@@ -486,18 +472,21 @@ class GrantRepositoryTest {
         sessionId = sessionId,
         actorGrantId = actorGrantId,
         passwordId = passwordId,
-        passkeyId = passkeyId
+        passkeyId = passkeyId,
+        consentId = consentId
     ).also { newToken(it, expirationDate = liveUntil) }
 
     /** Saves a grant revoked before [revokedAt], whose token would otherwise still be live. */
     private suspend fun RepositoryFixture.saveRevokedEarlierGrant(
         userId: UUID,
-        actorGrantId: UUID? = null
+        actorGrantId: UUID? = null,
+        consentId: UUID? = null
     ): UUID = newGrant(
         userId,
         clientId = clientId,
         audienceId = audienceId,
         actorGrantId = actorGrantId,
+        consentId = consentId,
         revokedAt = earlierRevokedAt,
         revokedBy = "CLIENT"
     ).also { newToken(it, expirationDate = liveUntil) }
@@ -505,12 +494,14 @@ class GrantRepositoryTest {
     /** Saves a grant whose every token expired before [revokedAt]. */
     private suspend fun RepositoryFixture.saveLapsedGrant(
         userId: UUID,
-        actorGrantId: UUID? = null
+        actorGrantId: UUID? = null,
+        consentId: UUID? = null
     ): UUID = newGrant(
         userId,
         clientId = clientId,
         audienceId = audienceId,
-        actorGrantId = actorGrantId
+        actorGrantId = actorGrantId,
+        consentId = consentId
     ).also {
         newToken(it, expirationDate = revokedAt.minusMinutes(1))
         newToken(it, expirationDate = revokedAt.minusHours(1), type = "REFRESH")

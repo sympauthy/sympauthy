@@ -3,8 +3,9 @@ package com.sympauthy.business.audience
 /**
  * An audience that groups client applications.
  *
- * Clients belonging to the same audience share user consent, and scopes/claims can be
- * optionally restricted to a specific audience for isolation.
+ * Its first-party clients share the person's consent, and scopes/claims can be optionally restricted to a specific
+ * audience for isolation. A third-party client of the audience acts under a consent of its own; see
+ * `docs/design/claims.md`.
  */
 data class Audience(
     /**
@@ -25,5 +26,10 @@ data class Audience(
      * Whether invitation-based registration is enabled for this audience.
      * When true, invitations can be created and used to register.
      */
-    val invitationEnabled: Boolean = false
+    val invitationEnabled: Boolean = false,
+    /**
+     * How the consent the first-party clients of this audience share is obtained. The configuration states it for
+     * every audience, and supplies no value of its own.
+     */
+    val firstPartyConsent: FirstPartyConsent = FirstPartyConsent.AUTOMATIC
 )

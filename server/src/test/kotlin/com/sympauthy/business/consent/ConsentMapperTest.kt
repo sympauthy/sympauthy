@@ -19,12 +19,16 @@ class ConsentMapperTest {
         val userId = UUID.randomUUID()
         val revokedById = UUID.randomUUID()
         val consentedAt = LocalDateTime.now().minusHours(1)
+        val updatedAt = LocalDateTime.now().minusMinutes(30)
         val revokedAt = LocalDateTime.now().minusMinutes(1)
         val entity = entity(
             id = id,
             userId = userId,
+            clientId = "partner",
             scopes = arrayOf("openid", "profile"),
+            userConsentedScopes = arrayOf("profile"),
             consentedAt = consentedAt,
+            updatedAt = updatedAt,
             revokedAt = revokedAt,
             revokedBy = ConsentRevokedBy.ADMIN.name,
             revokedById = revokedById,
@@ -35,9 +39,12 @@ class ConsentMapperTest {
         assertEquals(id, consent.id)
         assertEquals(userId, consent.userId)
         assertEquals("audience", consent.audienceId)
+        assertEquals("partner", consent.clientId)
         assertEquals("client", consent.promptedByClientId)
         assertEquals(listOf("openid", "profile"), consent.scopes)
+        assertEquals(listOf("profile"), consent.userConsentedScopes)
         assertEquals(consentedAt, consent.consentedAt)
+        assertEquals(updatedAt, consent.updatedAt)
         assertEquals(revokedAt, consent.revokedAt)
         assertEquals(ConsentRevokedBy.ADMIN, consent.revokedBy)
         assertEquals(revokedById, consent.revokedById)
@@ -69,8 +76,11 @@ class ConsentMapperTest {
     private fun entity(
         id: UUID? = UUID.randomUUID(),
         userId: UUID = UUID.randomUUID(),
+        clientId: String? = null,
         scopes: Array<String> = arrayOf("openid"),
+        userConsentedScopes: Array<String> = emptyArray(),
         consentedAt: LocalDateTime = LocalDateTime.now().minusHours(1),
+        updatedAt: LocalDateTime = consentedAt,
         revokedAt: LocalDateTime? = null,
         revokedBy: String? = null,
         revokedById: UUID? = null,
@@ -78,9 +88,12 @@ class ConsentMapperTest {
         return ConsentEntity(
             userId = userId,
             audienceId = "audience",
+            clientId = clientId,
             promptedByClientId = "client",
             scopes = scopes,
+            userConsentedScopes = userConsentedScopes,
             consentedAt = consentedAt,
+            updatedAt = updatedAt,
             revokedAt = revokedAt,
             revokedBy = revokedBy,
             revokedById = revokedById,

@@ -31,7 +31,9 @@ import com.sympauthy.business.invitation.ProposedClaim
 import com.sympauthy.business.oauth2.OAuth2ErrorCode
 import com.sympauthy.business.provider.EnabledProvider
 import com.sympauthy.business.provider.ProviderManager
+import com.sympauthy.business.scope.ConsentableUserScope
 import com.sympauthy.business.scope.EnabledScope
+import com.sympauthy.business.scope.GrantableUserScope
 import com.sympauthy.business.scope.ScopeManager
 import com.sympauthy.config.auth.EnabledAuthConfig
 import com.sympauthy.data.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2AuthorizeEntity
@@ -351,6 +353,33 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     fun `checkLoginRequired - Accept login, select_account and no value at all`() {
         assertNull(manager.checkLoginRequired(setOf("login", "select_account")))
         assertNull(manager.checkLoginRequired(emptySet()))
+    }
+
+    @Test
+    fun `checkConsentRequired - Refuse prompt=consent asking a consentable scope of a flow with no consent page`() {
+        val flow = mockk<InteractiveFlow> { every { consentUri } returns null }
+
+        val error = manager.checkConsentRequired(true, listOf(ConsentableUserScope("profile")), flow)
+
+        assertEquals("authorize.prompt.consent_required", error?.detailsId)
+    }
+
+    @Test
+    fun `checkConsentRequired - Accept prompt=consent where the flow declares a consent page`() {
+        val flow = mockk<InteractiveFlow> {
+            every { consentUri } returns URI.create("https://flow.example.com/consent")
+        }
+
+        assertNull(manager.checkConsentRequired(true, listOf(ConsentableUserScope("profile")), flow))
+    }
+
+    @Test
+    fun `checkConsentRequired - Accept a request asking no consentable scope, or not carrying prompt=consent`() {
+        val flow = mockk<InteractiveFlow> { every { consentUri } returns null }
+        val offlineAccess = GrantableUserScope("offline_access", publishedIn = emptySet())
+
+        assertNull(manager.checkConsentRequired(true, listOf(offlineAccess), flow))
+        assertNull(manager.checkConsentRequired(false, listOf(ConsentableUserScope("profile")), flow))
     }
 
     @Test
@@ -1641,6 +1670,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
                 codeChallenge = any(),
                 codeChallengeMethod = any(),
                 invitationId = any(),
+                consentPrompted = any(),
                 uiLocales = any(),
                 error = captureNullable(errorSlot),
                 requestError = captureNullable(requestErrorSlot)
@@ -1716,13 +1746,18 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `startOAuth2Session - Start an authorization with the sign-in, the claims and their validation`() = runTest {
+    fun `startOAuth2Session - Start with the sign-in, the consent, the claims and their validation`() = runTest {
         val steps = stubNewSession()
 
         manager.startOAuth2Session()
 
         assertEquals(
-            listOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.CLAIMS, InteractiveFlowStep.CLAIMS_VALIDATION),
+            listOf(
+                InteractiveFlowStep.SIGN_IN,
+                InteractiveFlowStep.CONSENT,
+                InteractiveFlowStep.CLAIMS,
+                InteractiveFlowStep.CLAIMS_VALIDATION
+            ),
             steps.captured
         )
     }
@@ -1734,7 +1769,12 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
         manager.startOAuth2Session(invitationId = UUID.randomUUID())
 
         assertEquals(
-            listOf(InteractiveFlowStep.SIGN_UP, InteractiveFlowStep.CLAIMS, InteractiveFlowStep.CLAIMS_VALIDATION),
+            listOf(
+                InteractiveFlowStep.SIGN_UP,
+                InteractiveFlowStep.CONSENT,
+                InteractiveFlowStep.CLAIMS,
+                InteractiveFlowStep.CLAIMS_VALIDATION
+            ),
             steps.captured
         )
     }

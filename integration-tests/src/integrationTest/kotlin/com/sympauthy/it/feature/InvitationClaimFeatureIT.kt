@@ -270,6 +270,7 @@ class InvitationClaimFeatureIT : AbstractSympauthyIT() {
         "features" to mapOf("grant-unhandled-scopes" to true),
         "clients" to mapOf(
             APP_CLIENT_ID to mapOf(
+                "kind" to "first-party",
                 "public" to false,
                 "secret" to CLIENT_SECRET,
                 "audience" to "default",

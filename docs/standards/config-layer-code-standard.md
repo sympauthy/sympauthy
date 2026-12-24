@@ -110,6 +110,11 @@ answering after the line had been changed.
   environment can only write a value at a fixed path, and no template reaches every entry, so the
   server supplies the default where it reads the entry.
 
+**A key read once per entry that decides whom a person's data reaches is required, and has no
+default anywhere.** A client's `kind` and an audience's `first-party-consent` are such keys, since a
+value the server supplied would take that decision in silence for every entry an operator forgot.
+The parser reads them as required, refusing an absent one with `config.missing`.
+
 ## The model
 
 **Every domain is a sealed type with an enabled variant and a disabled one.** The enabled variant

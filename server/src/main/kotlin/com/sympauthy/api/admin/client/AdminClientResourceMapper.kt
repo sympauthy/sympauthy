@@ -29,6 +29,7 @@ class AdminClientResourceMapper(
             clientId = client.id,
             displayName = client.displayName,
             type = toClientType(client.public),
+            kind = client.kind.wireName,
             audienceId = client.audience.id,
             allowedGrantTypes = client.allowedGrantTypes.map(::toGrantType),
             authorizationFlowId = client.authorizationFlow?.id,

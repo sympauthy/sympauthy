@@ -79,15 +79,17 @@ receivers declare both `backchannel-logout` and `shared-signals` receives both, 
 design FAQ](design-faq.md#which-clients-hear-of-a-session-revoked) holds the wider audiences that
 lost.
 
-**`credential-change` goes to the stream of every client whose audience the person consented to**,
-when a password reset replaces a password — `credential_type: password`, `change_type: update` — and
-when a second factor is enrolled or removed — `change_type: create` or `delete`, under
+**`credential-change` goes to the stream of every client acting under a consent the person
+holds**, when a password reset replaces a password — `credential_type: password`, `change_type:
+update` — and when a second factor is enrolled or removed — `change_type: create` or `delete`, under
 `credential_type: app` for a TOTP authenticator, `fido2-roaming` for a passkey registered on a
 security key or a phone apart from the device, and `fido2-platform` for any other passkey. A client
 never learns of an account it was not granted, and a client of one audience never
 learns what happened to a person of another. [A password changes only through a
 reset](passwords.md#what-this-document-does-not-settle), so a password change, once there is one,
-adds its own.
+adds its own. A first-party client acts under its audience's consent and a third-party client under
+one of its own, as [the consent](consent.md#what-reads-a-consent) says, so a third-party client hears
+of a person only where they consented to that client.
 
 **The consents are counted as the change's transaction leaves them**, a consent it wrote itself
 included: at an enrolment's confirmation for an account that exists, at its promotion for a
@@ -235,7 +237,7 @@ push in a loop — see [the design FAQ](design-faq.md#is-the-verification-reques
 
 **Everything that would change a stream is answered `403`**: creating, updating, replacing or
 deleting one, and updating its status. **The subject endpoints are neither published nor served**:
-a stream's subjects are every person who consented to its client's audience, and narrowing them for
+a stream's subjects are every person holding the consent its client acts under, and narrowing them for
 one receiver would be state the configuration does not hold.
 
 ## What an operator sees

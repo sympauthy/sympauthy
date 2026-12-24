@@ -21,6 +21,7 @@ data class AdminInteractiveFlowSessionDebugInformationResource(
                 "The codes each step answers with are:\n\n" +
                 "- `confirm`: `action`, `initiated_by`, `client_id`, `confirmed_at`.\n" +
                 "- `sign_in`, `sign_up`: none.\n" +
+                "- `consent`: `accepted_scopes`, `accepted_at`.\n" +
                 "- `claims`: `missing_claims`.\n" +
                 "- `claims_validation`: `validation_media`.\n" +
                 "- `mfa_enrollment`: `enrolled_methods`, `mfa_passed_at`, `second_choice_skipped_at`.\n" +

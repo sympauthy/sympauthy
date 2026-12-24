@@ -96,6 +96,10 @@ class InteractiveFlowStepPageUriMapper(
             session,
             flow.confirmUri ?: throw internalBusinessExceptionOf("flow.confirm.uri.missing")
         )
+        is InteractiveFlowStepPage.Consent -> appendState(
+            session,
+            flow.consentUri ?: throw internalBusinessExceptionOf("flow.consent.uri.missing")
+        )
         // Drive the browser to the target provider's authorize endpoint (which then 303s to the provider),
         // reusing the existing provider authorize/callback machinery. No configurable flow page is involved.
         is InteractiveFlowStepPage.AuthorizeProvider -> appendState(

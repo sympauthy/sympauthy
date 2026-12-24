@@ -53,6 +53,12 @@ data class Grant(
      */
     val consentedBy: ConsentedBy?,
     /**
+     * The consent this grant was opened under, which revoking revokes it and a refresh checks: the audience's for a
+     * client that was first-party when the grant was opened, the client's own for one that was third-party. Null
+     * where no person consented to anything for it, a `client_credentials` grant and an act-as grant.
+     */
+    val consentId: UUID? = null,
+    /**
      * Client scopes for client_credentials flows.
      */
     val clientScopes: List<String>,

@@ -71,7 +71,10 @@ advanced:
       timeout: 5s
 
 audiences:
-  default: { }
+  default:
+    # Automatic, as every consent was before a consent page existed: a deployment starting from this
+    # file has only its own applications, and asking the person about them changes nothing they decide.
+    first-party-consent: automatic
 
 audit:
   # Ninety days, long enough to answer what happened to an account over the last quarter, and short

@@ -119,8 +119,12 @@ class SecurityEventManager(
         val issueDate = Instant.now()
         val newItems = changes.flatMap { change ->
             val userId = change.recorded.userIdOrNull() ?: return@flatMap emptyList()
-            val audienceIds = consentRepository.findByUserIdAndRevokedAtIsNull(userId).map { it.audienceId }.toSet()
-            clients.filter { it.audience.id in audienceIds }.mapNotNull { client ->
+            // A client hears of a person who holds the consent it acts under: its audience's where it is first-party,
+            // its own where it is third-party.
+            val consents = consentRepository.findByUserIdAndRevokedAtIsNull(userId)
+            clients.filter { client ->
+                consents.any { it.audienceId == client.audience.id && it.clientId == client.consentClientId }
+            }.mapNotNull { client ->
                 val receiver = client.sharedSignalsReceiver ?: return@mapNotNull null
                 val event = QueuedCredentialChange(
                     clientId = client.id,

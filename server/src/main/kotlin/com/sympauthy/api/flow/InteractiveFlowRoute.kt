@@ -39,6 +39,9 @@ enum class InteractiveFlowRoute {
     /** The confirmation page: its `GET` and its `POST` approving the action. */
     CONFIRM,
 
+    /** The consent page: its `GET` and its `POST` accepting the scopes it asks about. */
+    CONSENT,
+
     /** The choice of a method to enroll, and the skip of an optional enrollment. */
     MFA_ENROLLMENT,
 
@@ -115,6 +118,7 @@ enum class InteractiveFlowRoute {
 
             InteractiveFlowStep.PASSWORD_RESET_CHOICE -> setOf(PASSWORD_RESET_CHOICE)
             InteractiveFlowStep.CONFIRM -> setOf(CONFIRM)
+            InteractiveFlowStep.CONSENT -> setOf(CONSENT)
             // A method already enrolled in the session is not offered again by the second choice, and a passkey is not
             // offered by an enrollment a client or an administrator started. A method turned off, or one the browser
             // cannot use, is offered by neither choice, even to an account still holding it.

@@ -14,6 +14,7 @@ data class ParsedAuthorizationFlow(
     val signInUri: URI?,
     val signUpUri: URI?,
     val confirmUri: URI?,
+    val consentUri: URI?,
     val collectClaimsUri: URI?,
     val validateClaimsUri: URI?,
     val errorUri: URI?,
@@ -75,6 +76,14 @@ class AuthorizationFlowsConfigParser(
                 parser.getUriOrThrow(
                     properties, "$configKeyPrefix.confirm",
                     AuthorizationFlowConfigurationProperties::confirm
+                )
+            }
+        }
+        val consentUri = properties.consent?.let {
+            ctx.parse {
+                parser.getUriOrThrow(
+                    properties, "$configKeyPrefix.consent",
+                    AuthorizationFlowConfigurationProperties::consent
                 )
             }
         }
@@ -172,6 +181,7 @@ class AuthorizationFlowsConfigParser(
             signInUri = signInUri,
             signUpUri = signUpUri,
             confirmUri = confirmUri,
+            consentUri = consentUri,
             collectClaimsUri = collectClaimsUri,
             validateClaimsUri = validateClaimsUri,
             errorUri = errorUri,

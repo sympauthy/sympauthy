@@ -112,7 +112,10 @@ class ClaimRestrictedToAnotherAudienceSecurityIT : AbstractSympauthyIT() {
             "nickname" to mapOf("enabled" to true, "required" to true, "audience" to "billing"),
         ),
         "audiences" to mapOf(
-            "billing" to mapOf("token-audience" to "https://billing.example.com"),
+            "billing" to mapOf(
+                "token-audience" to "https://billing.example.com",
+                "first-party-consent" to "automatic",
+            ),
         ),
         "clients" to mapOf(billing.clientId() to mapOf("audience" to "billing")),
     )
