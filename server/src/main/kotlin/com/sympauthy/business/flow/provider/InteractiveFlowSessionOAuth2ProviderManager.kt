@@ -8,11 +8,9 @@ import com.sympauthy.business.flow.InteractiveFlowCredentialDispatcher
 import com.sympauthy.business.flow.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.InteractiveFlowSession
 import com.sympauthy.business.flow.InteractiveFlowSessionManager
-import com.sympauthy.business.flow.InteractiveFlowType
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.VerifiedCredential
 import com.sympauthy.business.flow.recordAttemptOfDeclaredKind
-import com.sympauthy.business.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.flow.type.oauth2authorize.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.provider.EnabledProvider
 import com.sympauthy.business.provider.Provider
@@ -27,6 +25,7 @@ import com.sympauthy.business.provider.config.ProviderOAuth2Config
 import com.sympauthy.business.provider.config.ProviderOpenIdConnectConfig
 import com.sympauthy.business.provider.oauth2.ProviderOAuth2TokenRequest
 import com.sympauthy.business.provider.oauth2.ProviderOAuth2Tokens
+import com.sympauthy.business.provider.openidconnect.ProviderIdTokenManager.Companion.CLOCK_SKEW
 import com.sympauthy.business.securitycontext.ObservedRequest
 import com.sympauthy.client.oauth2.INVALID_GRANT
 import com.sympauthy.client.oauth2.TokenEndpointClient
@@ -85,10 +84,10 @@ open class InteractiveFlowSessionOAuth2ProviderManager(
      * [InteractiveFlowCredentialDispatcher.checkProviderMayAuthorize] answers is thrown instead.
      *
      * Where the authorization [session] serves asks for a recent authentication, with `max_age` or `prompt=login`,
-     * an OpenID Connect provider is asked for it in turn, and an OAuth 2 provider, which can neither be asked nor
-     * state when the person authenticated, is refused with the recoverable
-     * `provider.recent_authentication_unsupported`. `prompt=select_account` is passed on to an OpenID Connect
-     * provider as well, and refuses nothing.
+     * an OpenID Connect provider is asked for it in turn, as a `max_age` and the `auth_time` it then states, and an
+     * OAuth 2 provider, which can neither be asked nor state when the person authenticated, is refused with the
+     * recoverable `provider.recent_authentication_unsupported`. `prompt=select_account` is passed on to an OpenID
+     * Connect provider as well, and refuses nothing.
      *
      * The very same [redirectUri] must later be given to [signInOrSignUpUsingProvider], since RFC 6749
      * section 4.1.3 requires the token request to repeat the redirect uri of the authorization request.
@@ -101,7 +100,7 @@ open class InteractiveFlowSessionOAuth2ProviderManager(
     ): URI {
         val provider = providerConfigManager.findByIdAndCheckEnabled(providerId)
         credentialDispatcher.checkProviderMayAuthorize(session, current, providerId)
-        val authorization = fetchAuthorizationOrNull(session)
+        val authorization = authorizationManager.fetchServedOAuth2OrNull(session)
         val state = sessionManager.encodeState(session)
         return when (val auth = provider.auth) {
             is ProviderOpenIdConnectConfig -> {
@@ -112,9 +111,11 @@ open class InteractiveFlowSessionOAuth2ProviderManager(
                     redirectUri = redirectUri,
                     state = state,
                     nonce = nonce,
+                    // `login` is asked as the `max_age=0` it amounts to: OpenID Connect Core §3.1.2.1 has a provider
+                    // honour a `max_age` and state `auth_time` for it, where it leaves `prompt=login` a SHOULD, and
+                    // some providers refuse `login` as a value they do not serve.
                     maxAge = authorization?.authenticationMaxAge,
                     prompt = listOfNotNull(
-                        Prompt.LOGIN.wireName.takeIf { authorization?.loginPrompted == true },
                         Prompt.SELECT_ACCOUNT.wireName.takeIf { authorization?.selectAccountPrompted == true }
                     )
                 ).build()
@@ -225,8 +226,8 @@ open class InteractiveFlowSessionOAuth2ProviderManager(
         val tokens = fetchTokens(provider, provider.auth, authorizeCode, redirectUri)
         val expectedNonce = providerManager.buildProviderNonceOrNull(sessionProvider)
         val authentication = providerClaimsResolver.resolveAuthentication(provider, tokens, expectedNonce)
-        fetchAuthorizationOrNull(session)?.authenticationMaxAge?.let {
-            checkRecentEnough(provider, authentication, it)
+        authorizationManager.fetchServedOAuth2OrNull(session)?.authenticationMaxAge?.let {
+            checkRecentEnough(provider, authentication, it, sentAt = sessionProvider?.redirectDate)
         }
 
         return VerifiedCredential.ProviderIdentity(
@@ -241,24 +242,21 @@ open class InteractiveFlowSessionOAuth2ProviderManager(
     }
 
     /**
-     * Return the authorization [session] serves, or null where it serves none: a provider is then asked nothing of
-     * the person's authentication, and nothing it states of it is checked.
-     */
-    private suspend fun fetchAuthorizationOrNull(
-        session: OnGoingInteractiveFlowSession
-    ): InteractiveFlowSessionTypeOAuth2Authorize? {
-        if (session.flowType != InteractiveFlowType.OAUTH2_AUTHORIZE) return null
-        return authorizationManager.fetchOAuth2(session)
-    }
-
-    /**
      * Throw the recoverable `provider.authentication_too_old` naming [provider] where [authentication] states no
-     * date, or one older than [maxAge] allows by more than [CLOCK_SKEW].
+     * date, or one older than [maxAge] allows by more than [CLOCK_SKEW], counted back from [sentAt], when the person
+     * was sent to the provider, or from now where that is not known.
+     *
+     * The age is compared as a duration, so a `max_age` no date can be counted back by still accepts every one.
      */
-    private fun checkRecentEnough(provider: Provider, authentication: ProviderAuthentication, maxAge: Duration) {
+    private fun checkRecentEnough(
+        provider: Provider,
+        authentication: ProviderAuthentication,
+        maxAge: Duration,
+        sentAt: LocalDateTime?
+    ) {
         val authenticationDate = authentication.authenticationDate
-        val oldestAccepted = LocalDateTime.now().minus(maxAge).minus(CLOCK_SKEW)
-        if (authenticationDate == null || authenticationDate.isBefore(oldestAccepted)) {
+        val age = authenticationDate?.let { Duration.between(it, sentAt ?: LocalDateTime.now()).minus(CLOCK_SKEW) }
+        if (age == null || age > maxAge) {
             throw recoverableBusinessExceptionOf(
                 detailsId = "provider.authentication_too_old",
                 descriptionId = "description.provider.authentication_too_old",
@@ -337,13 +335,5 @@ open class InteractiveFlowSessionOAuth2ProviderManager(
             refreshToken = response.refreshToken,
             idToken = response.idToken
         )
-    }
-
-    companion object {
-        /**
-         * How far a provider's clock may stand behind this server's before the moment it states a person
-         * authenticated at is read as older than it was: the minute the id token's own expiry is checked with.
-         */
-        val CLOCK_SKEW: Duration = Duration.ofSeconds(60)
     }
 }

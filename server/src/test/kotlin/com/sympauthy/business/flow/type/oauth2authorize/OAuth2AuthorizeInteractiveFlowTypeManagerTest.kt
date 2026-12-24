@@ -1667,14 +1667,14 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
         }
     }
 
-    /**
-     * Start an authorization for a valid client, carrying [prompt], and capture the refusal and the OAuth2 error
-     * it is started with, beside what the start answered.
-     */
     private val maxAgeSlot = slot<Duration?>()
     private val loginPromptedSlot = slot<Boolean>()
     private val selectAccountPromptedSlot = slot<Boolean>()
 
+    /**
+     * Start an authorization for a valid client, carrying [prompt], and capture the refusal and the OAuth2 error
+     * it is started with, beside what the start answered.
+     */
     private suspend fun startWithPrompt(
         prompt: String,
         codeChallenge: String? = "challenge",
@@ -1818,7 +1818,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `setAuthenticationDate - Write the moment the credential was proven`() = runTest {
+    fun `setAuthenticationDate - Write the moment the credential was proven, as it was seen`() = runTest {
         val sessionId = UUID.randomUUID()
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { id } returns sessionId
@@ -1826,8 +1826,9 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
         }
         val passwordId = UUID.randomUUID()
         val written = slot<LocalDateTime>()
+        val seen = slot<LocalDateTime>()
         coEvery {
-            oauth2Repository.updateAuthenticationDate(sessionId, capture(written), passwordId, null)
+            oauth2Repository.updateAuthenticationDate(sessionId, capture(written), capture(seen), passwordId, null)
         } returns 1
 
         val before = LocalDateTime.now()
@@ -1836,6 +1837,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
         assertTrue(written.isCaptured)
         assertFalse(written.captured.isBefore(before.minus(TOLERANCE)))
         assertFalse(written.captured.isAfter(LocalDateTime.now().plus(TOLERANCE)))
+        assertEquals(written.captured, seen.captured)
     }
 
     @Test
@@ -1846,9 +1848,14 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
             every { flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
         }
         val provenAt = LocalDateTime.now().minusDays(3)
-        coEvery { oauth2Repository.updateAuthenticationDate(sessionId, provenAt, null, null) } returns 1
+        val seen = slot<LocalDateTime>()
+        coEvery {
+            oauth2Repository.updateAuthenticationDate(sessionId, provenAt, capture(seen), null, null)
+        } returns 1
 
         manager.setAuthenticationDate(session, passwordId = null, authenticationDate = provenAt)
+
+        assertFalse(seen.captured.isBefore(LocalDateTime.now().minus(TOLERANCE)))
     }
 
     @Test
@@ -1859,7 +1866,9 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
             every { flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
         }
         val written = slot<LocalDateTime>()
-        coEvery { oauth2Repository.updateAuthenticationDate(sessionId, capture(written), null, null) } returns 1
+        coEvery {
+            oauth2Repository.updateAuthenticationDate(sessionId, capture(written), any(), null, null)
+        } returns 1
 
         manager.setAuthenticationDate(
             session,
@@ -1871,13 +1880,37 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
+    fun `fetchServedOAuth2OrNull - Answer null for a session of another type, reading nothing`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession> {
+            every { flowType } returns InteractiveFlowType.LINK_PROVIDER
+        }
+
+        assertNull(manager.fetchServedOAuth2OrNull(session))
+        coVerify(exactly = 0) { oauth2Repository.findBySessionId(any()) }
+    }
+
+    @Test
+    fun `fetchServedOAuth2OrNull - Refuse an authorization whose record is missing`() = runTest {
+        val sessionId = UUID.randomUUID()
+        val session = mockk<OnGoingInteractiveFlowSession> {
+            every { id } returns sessionId
+            every { flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
+        }
+        coEvery { oauth2Repository.findBySessionId(sessionId) } returns null
+
+        val exception = assertThrows<BusinessException> { manager.fetchServedOAuth2OrNull(session) }
+
+        assertEquals("auth.interactive_flow_session.oauth2.missing", exception.detailsId)
+    }
+
+    @Test
     fun `setAuthenticationDate - Refuse a write that moved no row`() = runTest {
         val sessionId = UUID.randomUUID()
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { id } returns sessionId
             every { flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
         }
-        coEvery { oauth2Repository.updateAuthenticationDate(sessionId, any(), null, null) } returns 0
+        coEvery { oauth2Repository.updateAuthenticationDate(sessionId, any(), any(), null, null) } returns 0
 
         val exception = assertThrows<BusinessException> { manager.setAuthenticationDate(session, null) }
 
@@ -1895,7 +1928,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
         val exception = assertThrows<BusinessException> { manager.setAuthenticationDate(session, null) }
 
         assertEquals("auth.interactive_flow_session.oauth2.wrong_type", exception.detailsId)
-        coVerify(exactly = 0) { oauth2Repository.updateAuthenticationDate(any(), any(), any(), any()) }
+        coVerify(exactly = 0) { oauth2Repository.updateAuthenticationDate(any(), any(), any(), any(), any()) }
     }
 
     @Test

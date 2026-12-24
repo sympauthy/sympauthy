@@ -14,7 +14,6 @@ import com.sympauthy.business.flow.InteractiveFlowSessionManager
 import com.sympauthy.business.flow.InteractiveFlowSignInRecorder
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.InteractiveFlowStepPage
-import com.sympauthy.business.flow.InteractiveFlowType
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.SIGN_IN_ANY_ACCOUNT
 import com.sympauthy.business.flow.step.linkprovider.InteractiveFlowSessionStepLinkProvider
@@ -33,6 +32,7 @@ import com.sympauthy.business.provider.ProviderAuthentication
 import com.sympauthy.business.provider.ProviderClaimsManager
 import com.sympauthy.business.provider.ProviderClaimsResolver
 import com.sympauthy.business.provider.ProviderManager
+import com.sympauthy.business.provider.ProviderOpenIdConnectAuthorizationRedirect
 import com.sympauthy.business.provider.ProviderUserInfo
 import com.sympauthy.business.provider.RawProviderClaims
 import com.sympauthy.business.provider.config.ProviderOAuth2Config
@@ -433,9 +433,9 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
      * lock, and another writer may have committed one in between. [assertedEmail] is null for a provider
      * that omits the claim.
      *
-     * The session serves an authorization asking the person's authentication to be no older than [maxAge], and the
-     * provider states they authenticated at [authenticationDate]. Where [refused], the callback is refused before the
-     * subject is looked up.
+     * The session serves an authorization asking the person's authentication to be no older than [maxAge], the
+     * person was sent to the provider at [sentAt], and the provider states they authenticated at
+     * [authenticationDate]. Where [refused], the callback is refused before the subject is looked up.
      */
     private fun stubProviderCallbackChain(
         session: OnGoingInteractiveFlowSession,
@@ -446,9 +446,13 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
         assertedEmail: String? = email,
         maxAge: Duration? = null,
         authenticationDate: LocalDateTime? = null,
+        sentAt: LocalDateTime = LocalDateTime.now(),
         refused: Boolean = false
     ): RawProviderClaims {
-        val sessionProvider = mockk<InteractiveFlowSessionProvider> { every { providerId } returns provider.id }
+        val sessionProvider = mockk<InteractiveFlowSessionProvider> {
+            every { providerId } returns provider.id
+            if (maxAge != null) every { redirectDate } returns sentAt
+        }
         val tokens = mockk<ProviderOAuth2Tokens>()
         val rawUserInfo = RawProviderClaims(subject = subject, email = assertedEmail)
         coEvery { providerManager.fetchProviderOrNull(session) } returns sessionProvider
@@ -476,8 +480,9 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
         loginPrompted: Boolean = false,
         selectAccountPrompted: Boolean = false
     ) {
-        every { session.flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
-        coEvery { authorizationManager.fetchOAuth2(session) } returns InteractiveFlowSessionTypeOAuth2Authorize(
+        coEvery {
+            authorizationManager.fetchServedOAuth2OrNull(session)
+        } returns InteractiveFlowSessionTypeOAuth2Authorize(
             sessionId = UUID.randomUUID(),
             clientId = "client",
             redirectUri = "https://client.example.com/callback",
@@ -540,7 +545,8 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
             val query = authorizeQuery(session, createOpenIdConnectProvider())
 
             assertEquals("0", query["max_age"])
-            assertEquals("login select_account", query["prompt"])
+            assertEquals(ProviderOpenIdConnectAuthorizationRedirect.AUTH_TIME_CLAIMS_REQUEST, query["claims"])
+            assertEquals("select_account", query["prompt"])
         }
 
     @Test
@@ -551,6 +557,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
         val query = authorizeQuery(session, createOpenIdConnectProvider())
 
         assertEquals("300", query["max_age"])
+        assertEquals(ProviderOpenIdConnectAuthorizationRedirect.AUTH_TIME_CLAIMS_REQUEST, query["claims"])
         assertNull(query["prompt"])
     }
 
@@ -563,18 +570,19 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
             val query = authorizeQuery(session, createOpenIdConnectProvider())
 
             assertNull(query["max_age"])
+            assertNull(query["claims"])
             assertNull(query["prompt"])
         }
 
     @Test
     fun `authorizeWithProvider - Ask nothing of a provider for a session serving no authorization`() = runTest {
         val session = signingIn()
-        every { session.flowType } returns InteractiveFlowType.LINK_PROVIDER
+        coEvery { authorizationManager.fetchServedOAuth2OrNull(session) } returns null
 
         val query = authorizeQuery(session, createOpenIdConnectProvider())
 
         assertNull(query["max_age"])
-        coVerify(exactly = 0) { authorizationManager.fetchOAuth2(any()) }
+        assertNull(query["prompt"])
     }
 
     @Test
@@ -638,35 +646,67 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
             assertEquals("provider.authentication_too_old", exception.detailsId)
         }
 
+    /**
+     * Run a callback signing an account in, its session serving an authorization asking for [maxAge], the person sent
+     * to the provider at [sentAt] and the provider stating they authenticated at [authenticatedAt], and assert the
+     * account is signed in at that moment.
+     */
+    private suspend fun assertSignedInAt(maxAge: Duration, authenticatedAt: LocalDateTime, sentAt: LocalDateTime) {
+        val accountId = UUID.randomUUID()
+        val provider = createProvider()
+        val session = signingIn()
+        val existingUserInfo = mockk<ProviderUserInfo> { every { userId } returns accountId }
+        val rawUserInfo = stubProviderCallbackChain(
+            session, provider, "sub-123", existingUserInfo,
+            maxAge = maxAge, authenticationDate = authenticatedAt, sentAt = sentAt
+        )
+        val signedIn = mockk<OnGoingInteractiveFlowSession> { every { id } returns UUID.randomUUID() }
+        coJustRun { providerClaimsManager.refreshUserInfo(existingUserInfo, rawUserInfo) }
+        coEvery { sessionManager.setAuthenticatedUserId(session, accountId, signedUp = false) } returns signedIn
+        coJustRun {
+            authorizationManager.setAuthenticationDate(
+                signedIn,
+                passwordId = null,
+                authenticationDate = authenticatedAt
+            )
+        }
+
+        val result = manager.signInOrSignUpUsingProvider(
+            session, currentOf(InteractiveFlowStep.SIGN_IN), provider.id, redirectUri, authorizeCode = "code",
+            observedRequest = observedRequestOf()
+        )
+
+        assertSame(signedIn, result)
+    }
+
     @Test
     fun `signInOrSignUpUsingProvider - Sign in at the moment the provider states, within the age asked for`() =
         runTest {
-            val accountId = UUID.randomUUID()
-            val provider = createProvider()
-            val session = signingIn()
-            val existingUserInfo = mockk<ProviderUserInfo> { every { userId } returns accountId }
-            val authenticatedAt = LocalDateTime.now().minusSeconds(30)
-            val rawUserInfo = stubProviderCallbackChain(
-                session, provider, "sub-123", existingUserInfo,
-                maxAge = Duration.ZERO, authenticationDate = authenticatedAt
+            assertSignedInAt(
+                maxAge = Duration.ZERO,
+                authenticatedAt = LocalDateTime.now().minusSeconds(30),
+                sentAt = LocalDateTime.now()
             )
-            val signedIn = mockk<OnGoingInteractiveFlowSession> { every { id } returns UUID.randomUUID() }
-            coJustRun { providerClaimsManager.refreshUserInfo(existingUserInfo, rawUserInfo) }
-            coEvery { sessionManager.setAuthenticatedUserId(session, accountId, signedUp = false) } returns signedIn
-            coJustRun {
-                authorizationManager.setAuthenticationDate(
-                    signedIn,
-                    passwordId = null,
-                    authenticationDate = authenticatedAt
-                )
-            }
+        }
 
-            val result = manager.signInOrSignUpUsingProvider(
-                session, currentOf(InteractiveFlowStep.SIGN_IN), provider.id, redirectUri, authorizeCode = "code",
-                observedRequest = observedRequestOf()
+    @Test
+    fun `signInOrSignUpUsingProvider - Count the age from when the person was sent, however long they stayed`() =
+        runTest {
+            assertSignedInAt(
+                maxAge = Duration.ZERO,
+                authenticatedAt = LocalDateTime.now().minusMinutes(9),
+                sentAt = LocalDateTime.now().minusMinutes(10)
             )
+        }
 
-            assertSame(signedIn, result)
+    @Test
+    fun `signInOrSignUpUsingProvider - Accept any authentication under a max_age no date can be counted back by`() =
+        runTest {
+            assertSignedInAt(
+                maxAge = Duration.ofSeconds(Long.MAX_VALUE),
+                authenticatedAt = LocalDateTime.now().minusYears(10),
+                sentAt = LocalDateTime.now()
+            )
         }
 
     /**

@@ -125,6 +125,14 @@ data class InteractiveFlowSessionTypeOAuth2Authorize(
     val authenticationDate: LocalDateTime? = null,
 
     /**
+     * When this server saw the credential behind [authenticationDate] proven: the same moment, but for a third-party
+     * provider's sign-in, where [authenticationDate] is the provider's own date and this is its callback. The
+     * account's last authentication moves to it, since the end-user was present here then; see
+     * `docs/design/security.md`. Null until a credential has been proven.
+     */
+    val credentialProvenDate: LocalDateTime? = null,
+
+    /**
      * Identifier of the password proven at [authenticationDate], which the grant this authorization opens records
      * so that replacing the password revokes it. Null where the credential proven was not a password, and until a
      * reset's new password is written as the session completes.

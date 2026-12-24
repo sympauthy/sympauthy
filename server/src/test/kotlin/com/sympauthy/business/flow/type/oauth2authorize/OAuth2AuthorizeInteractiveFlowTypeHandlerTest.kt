@@ -423,15 +423,19 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     }
 
     @Test
-    fun `prepareTerminalEffect - Move the last authentication to the date the grant states, after the lock`() =
+    fun `prepareTerminalEffect - Move the last authentication to when the credential was seen, after the lock`() =
         runTest {
             val userId = UUID.randomUUID()
-            val authenticationDate = LocalDateTime.of(2026, 11, 5, 10, 0)
+            val credentialProvenDate = LocalDateTime.of(2026, 11, 5, 10, 0)
             val session = createOnGoingSession(userId = userId)
+            // A provider's sign-in, dated by the provider months before this server saw it.
             val oauth2AfterGranted = oauth2Of(clientId = "client-id", grantedScopes = listOf("read"))
-                .copy(authenticationDate = authenticationDate)
+                .copy(
+                    authenticationDate = credentialProvenDate.minusMonths(3),
+                    credentialProvenDate = credentialProvenDate
+                )
             stubCompletedAuthorization(session, userId, oauth2AfterGranted)
-            coEvery { userManager.markAuthenticated(userId, authenticationDate) } just runs
+            coEvery { userManager.markAuthenticated(userId, credentialProvenDate) } just runs
 
             val effect = assertInstanceOf(
                 PreparedTerminalEffect.Apply::class.java,
@@ -443,7 +447,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
 
             coVerifyOrder {
                 consentManager.saveConsent(testUser, testClient, any(), any())
-                userManager.markAuthenticated(userId, authenticationDate)
+                userManager.markAuthenticated(userId, credentialProvenDate)
             }
         }
 

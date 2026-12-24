@@ -10,7 +10,9 @@ import java.time.Duration
  * an authentication to a third-party OpenID Connect provider.
  *
  * [maxAge] and [prompt] are what the client's own authorization request asks of the person's authentication, passed
- * on to the provider, OpenID Connect Core §3.1.2.1: neither is sent where it asks nothing.
+ * on to the provider, OpenID Connect Core §3.1.2.1: neither is sent where it asks nothing. A [maxAge] sent asks for
+ * `auth_time` as an essential claim too, OpenID Connect Core §5.5: §3.1.2.1 already has the provider state it then,
+ * and some providers state it only where the `claims` parameter asks.
  */
 data class ProviderOpenIdConnectAuthorizationRedirect(
     val openIdConnect: ProviderOpenIdConnectConfig,
@@ -30,8 +32,18 @@ data class ProviderOpenIdConnectAuthorizationRedirect(
         state?.let { builder.queryParam("state", it) }
         redirectUri?.toString()?.let { builder.queryParam("redirect_uri", it) }
         builder.queryParam("nonce", nonce)
-        maxAge?.let { builder.queryParam("max_age", it.seconds) }
+        maxAge?.let {
+            builder.queryParam("max_age", it.seconds)
+            builder.queryParam("claims", AUTH_TIME_CLAIMS_REQUEST)
+        }
         prompt.takeIf { it.isNotEmpty() }?.let { builder.queryParam("prompt", it.joinToString(" ")) }
         return builder.build()
+    }
+
+    companion object {
+        /**
+         * The `claims` parameter asking the id token for `auth_time` as an essential claim.
+         */
+        const val AUTH_TIME_CLAIMS_REQUEST = """{"id_token":{"auth_time":{"essential":true}}}"""
     }
 }

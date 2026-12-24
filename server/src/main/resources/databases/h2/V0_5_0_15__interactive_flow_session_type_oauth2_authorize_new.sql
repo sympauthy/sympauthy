@@ -23,6 +23,7 @@ CREATE TABLE interactive_flow_session_type_oauth2_authorize
     select_account_prompted   boolean   NOT NULL DEFAULT false,
 
     authentication_date       timestamp,
+    credential_proven_date    timestamp,
     password_id               uuid,
     passkey_id                uuid,
 

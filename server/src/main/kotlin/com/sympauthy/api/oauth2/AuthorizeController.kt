@@ -134,9 +134,10 @@ open class AuthorizeController(
                 description = "Maximum number of seconds since the end-user last authenticated, OpenID Connect " +
                     "Core 1.0 §3.1.2.1. The end-user signs in on every authorization request, and the id token " +
                     "states `auth_time`. An OpenID Connect provider the end-user signs in through is sent this " +
-                    "`max_age`, and a sign-in through it whose id token states no `auth_time` this recent is " +
-                    "refused; an OAuth 2 provider cannot be used. A value that is not a non-negative integer fails " +
-                    "the authorization request. When absent, no maximum.",
+                    "`max_age` and asked for `auth_time` as an essential claim, and a sign-in through it whose " +
+                    "id token states no `auth_time` this recent is refused; an OAuth 2 provider cannot be used. " +
+                    "A value that is not a non-negative integer fails the authorization request. When absent, " +
+                    "no maximum.",
                 schema = Schema(
                     type = "integer",
                     format = "int64"
@@ -189,8 +190,8 @@ open class AuthorizeController(
                     "sent to the error page of the flow instead, and where `response_type` is, this server answers " +
                     "`400`. `none` beside any other value fails the authorization request. `login` and " +
                     "`select_account` are met by the sign-in or the sign-up every authorization request goes " +
-                    "through, and are sent to an OpenID Connect provider the end-user signs in through; with " +
-                    "`login`, that provider is sent `max_age=0` too, and is held to it as to a `max_age`. " +
+                    "through. An OpenID Connect provider the end-user signs in through is sent `select_account` " +
+                    "as it is, and `login` as `max_age=0`, which it is held to as to a `max_age`. " +
                     "With `create`, the end-user is shown the sign-up step rather than the sign-in step, " +
                     "and may go to the sign-in step from there. `create` is ignored, and the end-user shown the " +
                     "sign-in step, where `audiences.<id>.sign-up-enabled` is `false` for the audience of the " +

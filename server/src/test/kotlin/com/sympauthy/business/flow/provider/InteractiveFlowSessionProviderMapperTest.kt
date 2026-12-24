@@ -3,6 +3,7 @@ package com.sympauthy.business.flow.provider
 import com.sympauthy.data.flow.provider.InteractiveFlowSessionProviderEntity
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
+import java.time.LocalDateTime
 import java.util.*
 
 class InteractiveFlowSessionProviderMapperTest {
@@ -13,10 +14,12 @@ class InteractiveFlowSessionProviderMapperTest {
     fun `toInteractiveFlowSessionProvider - map all fields`() {
         val sessionId = UUID.randomUUID()
         val nonceJti = UUID.randomUUID()
+        val redirectDate = LocalDateTime.now()
         val entity = InteractiveFlowSessionProviderEntity(
             sessionId = sessionId,
             providerId = "provider",
             providerNonceJsonWebTokenId = nonceJti,
+            redirectDate = redirectDate,
         )
 
         val provider = mapper.toInteractiveFlowSessionProvider(entity)
@@ -24,6 +27,7 @@ class InteractiveFlowSessionProviderMapperTest {
         assertEquals(sessionId, provider.sessionId)
         assertEquals("provider", provider.providerId)
         assertEquals(nonceJti, provider.providerNonceJsonWebTokenId)
+        assertEquals(redirectDate, provider.redirectDate)
     }
 
     @Test
@@ -33,6 +37,7 @@ class InteractiveFlowSessionProviderMapperTest {
             sessionId = sessionId,
             providerId = "provider",
             providerNonceJsonWebTokenId = null,
+            redirectDate = LocalDateTime.now(),
         )
 
         val provider = mapper.toInteractiveFlowSessionProvider(entity)

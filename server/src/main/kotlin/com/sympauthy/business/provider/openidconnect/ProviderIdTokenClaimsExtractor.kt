@@ -37,6 +37,7 @@ import com.sympauthy.business.provider.providerClaimStringOrNull
 import jakarta.inject.Singleton
 import java.text.ParseException
 import java.time.LocalDateTime
+import java.time.ZoneOffset
 
 @Singleton
 class ProviderIdTokenClaimsExtractor {
@@ -105,9 +106,11 @@ class ProviderIdTokenClaimsExtractor {
     /**
      * Return when the person authenticated at the provider, as the `auth_time` of [idTokenClaims] states it,
      * OpenID Connect Core §2: a number of seconds since the epoch. Null where the claims carry none, or carry one
-     * that is not a number or names no representable moment.
+     * that is not a number, is not after the epoch or names no representable moment: no provider authenticated
+     * anybody then, so such a value says nothing of when they did.
      */
     fun extractAuthenticationDateOrNull(idTokenClaims: Map<String, Any?>): LocalDateTime? {
         return providerClaimEpochSecondsOrNull(idTokenClaims[AUTH_TIME])
+            ?.takeIf { it.isAfter(LocalDateTime.ofEpochSecond(0, 0, ZoneOffset.UTC)) }
     }
 }

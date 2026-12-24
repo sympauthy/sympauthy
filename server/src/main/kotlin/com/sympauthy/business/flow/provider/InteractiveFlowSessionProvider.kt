@@ -1,6 +1,7 @@
 package com.sympauthy.business.flow.provider
 
 import com.sympauthy.business.flow.InteractiveFlowSession
+import java.time.LocalDateTime
 import java.util.*
 
 /**
@@ -29,4 +30,10 @@ data class InteractiveFlowSessionProvider(
      * [com.sympauthy.business.flow.provider.InteractiveFlowSessionProviderManager.buildProviderNonceOrNull].
      */
     val providerNonceJsonWebTokenId: UUID? = null,
+
+    /**
+     * When the user was last sent to the provider: what the age of the authentication the provider states is
+     * measured from, since the authorization request reached the provider then.
+     */
+    val redirectDate: LocalDateTime,
 )

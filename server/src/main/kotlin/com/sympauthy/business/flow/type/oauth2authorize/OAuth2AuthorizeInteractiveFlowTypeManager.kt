@@ -728,6 +728,18 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
     }
 
     /**
+     * Return the [InteractiveFlowSessionTypeOAuth2Authorize] record of the authorization [session] serves, or null
+     * where it runs another type, for a reader that drives a session of any type.
+     *
+     * Throws as [fetchOAuth2] does where [session] serves an authorization whose record is missing or cannot be read
+     * back: unlike [fetchReadableOAuth2OrNull], an authorization it cannot read is not one it may act as if absent.
+     */
+    suspend fun fetchServedOAuth2OrNull(session: InteractiveFlowSession): InteractiveFlowSessionTypeOAuth2Authorize? {
+        if (session.flowType != InteractiveFlowType.OAUTH2_AUTHORIZE) return null
+        return fetchOAuth2(session)
+    }
+
+    /**
      * Return the [InteractiveFlowSessionTypeOAuth2Authorize] record attached to the [session], or null where the
      * session runs another type, carries no record, or carries one that cannot be read back. Unlike
      * [fetchOAuth2OrNull] it refuses nothing, for a reader describing a session rather than driving it.
@@ -767,6 +779,7 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
      *
      * [authenticationDate] is when it was proven, where that was elsewhere and earlier, as a provider's id token
      * states; null records now. A date later than now, which a provider whose clock runs ahead writes, records now.
+     * Now is recorded beside it either way, as the moment this server saw the credential proven.
      *
      * The date it writes is what every token issued out of this authorization states as `auth_time`, so
      * **call it only where a credential has verified *and* resolved this session's user**, which is the
@@ -796,6 +809,7 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
         val updated = oauth2Repository.updateAuthenticationDate(
             sessionId = session.id,
             authenticationDate = authenticationDate?.let { minOf(it, now) } ?: now,
+            credentialProvenDate = now,
             passwordId = passwordId,
             passkeyId = passkeyId
         )

@@ -128,4 +128,12 @@ class ProviderIdTokenClaimsExtractorTest {
         assertNull(extractor.extractAuthenticationDateOrNull(mapOf("sub" to "subject")))
         assertNull(extractor.extractAuthenticationDateOrNull(mapOf("sub" to "subject", "auth_time" to "yesterday")))
     }
+
+    @Test
+    fun `extractAuthenticationDateOrNull - Read none where auth_time is not after the epoch`() {
+        assertNull(extractor.extractAuthenticationDateOrNull(mapOf("sub" to "subject", "auth_time" to 0L)))
+        assertNull(
+            extractor.extractAuthenticationDateOrNull(mapOf("sub" to "subject", "auth_time" to -40_000_000_000L))
+        )
+    }
 }

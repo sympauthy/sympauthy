@@ -54,9 +54,12 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeEntity(
      */
     val maxAge: Long? = null,
     /**
-     * Whether the authorize request carried `prompt=login`, and whether it carried `prompt=select_account`.
+     * Whether the authorize request carried `prompt=login`.
      */
     val loginPrompted: Boolean = false,
+    /**
+     * Whether the authorize request carried `prompt=select_account`.
+     */
     val selectAccountPrompted: Boolean = false,
 
     /**
@@ -65,6 +68,12 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeEntity(
      * and why a second factor does not move it, is `docs/design/security.md`.
      */
     val authenticationDate: LocalDateTime? = null,
+    /**
+     * When this server saw the credential behind [authenticationDate] proven, null until one has. It is the same
+     * moment but for a provider sign-in, which [authenticationDate] dates by the provider; the account's last
+     * authentication moves to this one.
+     */
+    val credentialProvenDate: LocalDateTime? = null,
     /**
      * Identifier of the password proven at [authenticationDate], which the grant this authorization opens
      * records. Null where the credential proven was not a password, and until a reset's new password is

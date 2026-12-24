@@ -45,9 +45,10 @@ request is read as an authorization, whatever `prompt` holds. `prompt=none` is a
 **`login` and `select_account` are met by every authorization.** Every authorization signs the
 person in, or up, proving a credential of whichever account it ends with, and the id token states
 [when](security.md#when-the-person-authenticated). A provider the person signs in through keeps
-sessions of its own, so both are passed on to an OpenID Connect provider, and `login` is held there
-to `max_age=0` as [a `max_age` is](security.md#when-the-person-authenticated); `select_account` is
-passed on and refuses nothing, since no provider states which account the person chose.
+sessions of its own, so both are passed on to an OpenID Connect provider: `login` as the `max_age=0`
+it amounts to, held there as [a `max_age` is](security.md#when-the-person-authenticated), and
+`select_account` as it is, refusing nothing, since no provider states which account the person
+chose.
 
 **`create` sends the person to the sign-up page rather than the sign-in page, and changes nothing
 else.** The authorization still stands on signing the person in, and the sign-up page is [served

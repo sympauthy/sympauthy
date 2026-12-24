@@ -7,6 +7,7 @@ import com.sympauthy.data.flow.provider.InteractiveFlowSessionProviderEntity
 import com.sympauthy.data.flow.provider.InteractiveFlowSessionProviderRepository
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
+import java.time.LocalDateTime
 import java.util.*
 
 /**
@@ -25,7 +26,7 @@ class InteractiveFlowSessionProviderManager(
 
     /**
      * Store the third-party provider [providerId] names as the one the user of [session] is authenticating
-     * with, upserting the session's provider record.
+     * with, sent to it now, upserting the session's provider record.
      *
      * An OIDC provider needs a nonce and [generateNonce] is what asks for one: it is then generated as a
      * signed JWT bound to the session and returned, and the return is null when no nonce was asked for. Only
@@ -41,7 +42,8 @@ class InteractiveFlowSessionProviderManager(
         val entity = InteractiveFlowSessionProviderEntity(
             sessionId = session.id,
             providerId = providerId,
-            providerNonceJsonWebTokenId = jti
+            providerNonceJsonWebTokenId = jti,
+            redirectDate = LocalDateTime.now()
         )
         if (providerRepository.findBySessionId(session.id) != null) {
             providerRepository.update(entity)

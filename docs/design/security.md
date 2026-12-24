@@ -484,12 +484,14 @@ minted; [the design FAQ](design-faq.md#is-iat-the-recency-a-resource-server-shou
 reading `iat` instead would cost.
 
 **A credential proven to a third-party provider is dated by the provider.** The person proves it
-there, not here, and the provider may answer from a session of its own without asking them
-anything, so the callback resolving to the account is when this server learned of the proof, not
-when it was made. The `auth_time` of an OpenID Connect provider's id token, once its signature is
-checked, is the moment recorded; a provider that states none, or one that is not an OpenID Connect
-provider and whose token this server cannot check, is dated by its callback. A date the provider
-puts after the callback, which a clock running ahead writes, is recorded as the callback.
+there, not here, and the provider may answer from a session of its own without asking them anything,
+so the callback resolving to the account is when this server learned of the proof, not when it was
+made. The `auth_time` of an OpenID Connect provider's id token, once its signature is checked, is
+the moment recorded; a provider that states none, states one not after the epoch, or is not an
+OpenID Connect provider and has a token this server cannot check, is dated by its callback. A date
+the provider puts after the callback, which a clock running ahead writes, is recorded as the
+callback. The callback is kept beside it, as when this server saw the person, for [their last
+authentication](#when-a-person-was-last-active).
 
 **A second factor does not move it.** Passing one is a step that follows in the same session, so
 `auth_time` says when the credential was proven and whether a second factor followed is a question
@@ -521,11 +523,14 @@ the `auth_time` §3.1.2.1 asks for, which every id token states whether or not o
 `max_age=0`.
 
 **A provider sign-in is held to it, since a provider keeps sessions of its own.** An OpenID Connect
-provider is sent the `max_age` the client sent, or `max_age=0` with `prompt=login` where the client
-sent `login`, and §3.1.2.1 then has it state `auth_time`. Its callback is refused, recoverably, so
-the person may try again or sign in another way, where its id token states no `auth_time`, or one
-older than the age asked for by more than the minute of clock skew its expiry is checked with. A
-plain OAuth 2 provider can neither be asked nor state when the person authenticated, so a session
+provider is sent the `max_age` the client sent, or `max_age=0` where the client sent `login`, and
+asked for `auth_time` as an essential claim: §3.1.2.1 has a provider honour a `max_age` and state
+`auth_time` for it, where it leaves `prompt=login` a recommendation that some providers refuse as a
+value they do not serve, and some state `auth_time` only where the `claims` parameter asks. Its
+callback is refused, recoverably, so the person may try again or sign in another way, where its id
+token states no `auth_time`, or one older than the age asked for, counted from when the person was
+sent to the provider, by more than the clock skew its expiry is checked with. A plain OAuth 2
+provider can neither be asked nor state when the person authenticated, so a session
 asking for a recent authentication refuses to send the person to one, recoverably, before they
 leave. A provider is asked nothing where the client asked nothing, so a person signed in at the
 provider is not made to prove it again on every authorization; [the design
@@ -590,9 +595,11 @@ would hide the dormant account an administrator is looking for. [The design
 FAQ](design-faq.md#is-a-persons-last-activity-one-date-or-two) holds the single date that lost.
 
 **The last authentication moves when a flow completes after a credential was proven, whatever the
-flow was for.** It is the moment the credential verified, so where the flow is an authorization it
-is the [`auth_time`](#when-the-person-authenticated) of the tokens that flow leads to. Nothing moves
-it before the completion, since [the state carries no
+flow was for.** It is the moment this server saw the credential proven, so where the flow is an
+authorization it is the [`auth_time`](#when-the-person-authenticated) of the tokens that flow leads
+to, but for a provider sign-in: the tokens state when the provider says the person authenticated
+there, which may be months ago, and the account the callback, when they were last present here.
+Nothing moves it before the completion, since [the state carries no
 identity](#the-state-authentication-is-not-a-session), so a sign-in that failed moves nothing, and
 neither does a password that verified before a second factor that did not. A person who
 re-authenticated to link a provider moves it although no grant was opened, so it can be newer than

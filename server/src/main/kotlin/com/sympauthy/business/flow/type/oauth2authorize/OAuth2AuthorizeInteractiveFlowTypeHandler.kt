@@ -207,7 +207,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandler(
         oauth2.invitationId?.let { invitationManager.consumeInvitation(invitationManager.findById(it), user) }
         val grant = grantManager.createAuthorizationCodeGrant(session, oauth2, userId, client.audience.id, consent.id)
         authorizationCodeManager.generateCode(oauth2, grant)
-        oauth2.authenticationDate?.let { userManager.markAuthenticated(userId, it) }
+        oauth2.credentialProvenDate?.let { userManager.markAuthenticated(userId, it) }
         auditManager.recordLogon(
             sessionId = session.id,
             userId = userId,

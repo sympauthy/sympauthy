@@ -4371,10 +4371,12 @@ There is no document per audience to list it in.
 ### Is a recent authentication asked of a third-party provider?
 
 **Decision:** Only where the client asked for one. An OpenID Connect provider is sent the client's
-`max_age`, `prompt=login` with `max_age=0`, and `prompt=select_account`; its callback is refused,
-recoverably, where its id token states no `auth_time` within the age asked for, and a plain OAuth 2
-provider is refused before the person is sent to it. Every provider sign-in is dated by the
-`auth_time` the provider's checked id token states, and by its callback where it states none.
+`max_age`, `max_age=0` for `prompt=login`, and `prompt=select_account`, with `auth_time` asked for
+as an essential claim; its callback is refused, recoverably, where its id token states no
+`auth_time` within the age asked for, counted from when the person was sent there, and a plain
+OAuth 2 provider is refused before the person is sent to it. Every provider sign-in's tokens are
+dated by the `auth_time` the provider's checked id token states, and by its callback where it states
+none; the account's last authentication is the callback.
 
 **Options considered:**
 
@@ -4383,6 +4385,9 @@ provider is refused before the person is sent to it. Every provider sign-in is d
 - **Forward what the client asked, and sign the person in whatever the provider answers** — the
   provider's own word taken for it.
 - **Date a provider sign-in by its callback, whatever the provider states**, as it was.
+- **Pass `prompt=login` on as it is**, beside or instead of `max_age=0`.
+- **Move the account's last authentication to the provider's `auth_time` too**, as it moves to a
+  token's `auth_time` for every other credential.
 
 **Rationale:**
 
@@ -4402,6 +4407,18 @@ person to it could only end in the refusal; refusing before they leave spares th
 The callback is when this server learned of a proof made elsewhere, not when it was made, and a
 provider answering from a session days old would have every token state a sign-in of a moment ago.
 A provider stating no `auth_time` leaves the callback as the best date there is.
+
+`prompt=login` is only a recommendation in §3.1.2.1, while a `max_age` binds the provider and has it
+state `auth_time`, so `max_age=0` asks the same with more force. Google documents `none`, `consent`
+and `select_account` alone and refuses a value it does not serve, so passing `login` on would leave
+the person on Google's error page rather than on a refusal they can recover from here; and Google
+states `auth_time` only where the `claims` parameter asks for it.
+
+An account's last authentication answers whether the person was present, which is what a dormant
+account is found by. A person signing in every day through a provider session three months old was
+present at every callback, and dating the account by the provider would have them read as dormant.
+The tokens state when the credential was proven, which is what a resource server asking for a
+recent authentication needs; the account states when the person was last here.
 
 ---
 
