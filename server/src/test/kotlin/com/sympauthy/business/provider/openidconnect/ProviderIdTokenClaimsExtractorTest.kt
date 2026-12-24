@@ -72,6 +72,26 @@ class ProviderIdTokenClaimsExtractorTest {
     }
 
     @Test
+    fun `extractClaims - Leave empty a string claim the token holds as a list or an object`() {
+        val claims = extractor.extractClaims(
+            "test-provider",
+            mapOf("sub" to "subject", "email" to listOf("ada@example.com"), "name" to mapOf("given" to "Ada"))
+        )
+
+        assertNull(claims.email)
+        assertNull(claims.name)
+    }
+
+    @Test
+    fun `extractClaims - Refuse a token whose subject is not a string`() {
+        val failure = assertThrows<BusinessException> {
+            extractor.extractClaims("test-provider", mapOf("sub" to listOf("subject")))
+        }
+
+        assertEquals("provider.user_info.missing_subject", failure.detailsId)
+    }
+
+    @Test
     fun `extractClaims - Read updated_at as seconds since the epoch`() {
         val claims = extractor.extractClaims("test-provider", mapOf("sub" to "subject", "updated_at" to 86_400L))
 

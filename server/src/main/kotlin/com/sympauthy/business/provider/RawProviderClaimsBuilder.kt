@@ -2,16 +2,11 @@ package com.sympauthy.business.provider
 
 import com.jayway.jsonpath.DocumentContext
 import com.jayway.jsonpath.JsonPath
-import com.jayway.jsonpath.PathNotFoundException
+import com.jayway.jsonpath.JsonPathException
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.provider.ProviderUserInfoPathKey.*
-import java.time.DateTimeException
-import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.DateTimeParseException
 
 class RawProviderClaimsBuilder {
     var subject: String? = null
@@ -74,46 +69,37 @@ class RawProviderClaimsBuilder {
     }
 
     /**
-     * Read the value at [path] in the provider's answer, `null` where the answer leaves the member out: OpenID
-     * Connect Core §5.3.2 has a provider omit a claim it does not return rather than send it as `null`.
+     * Read the value at [path] in the provider's answer, `null` where the answer leaves the member out, as OpenID
+     * Connect Core §5.3.2 has a provider do with a claim it does not return.
+     *
+     * A function the path ends with, such as `max()` or `first()`, fails on an answer holding no value it can
+     * compute from, with a `JsonPathException` or, for `first()` on an empty array, an `IndexOutOfBoundsException`:
+     * that answer holds no value either.
      */
     private fun read(document: DocumentContext, path: JsonPath): Any? {
         return try {
             document.read<Any?>(path)
-        } catch (_: PathNotFoundException) {
+        } catch (_: JsonPathException) {
+            null
+        } catch (_: IndexOutOfBoundsException) {
             null
         }
     }
 
     private fun readString(document: DocumentContext, path: JsonPath): String? {
-        return read(document, path)?.toString()
+        return providerClaimStringOrNull(read(document, path))
     }
 
     private fun readBoolean(document: DocumentContext, path: JsonPath): Boolean? {
-        return read(document, path) as? Boolean
+        return providerClaimBooleanOrNull(read(document, path))
     }
 
     private fun readDate(document: DocumentContext, path: JsonPath): LocalDate? {
-        return readString(document, path)
-            ?.let {
-                try {
-                    LocalDate.parse(it, DateTimeFormatter.ISO_DATE)
-                } catch (e: DateTimeParseException) {
-                    null
-                }
-            }
+        return providerClaimDateOrNull(read(document, path))
     }
 
-    /**
-     * Read `updated_at` as OpenID Connect Core §5.1 defines it, a JSON number of seconds since the epoch.
-     */
     private fun readUpdatedAt(document: DocumentContext, path: JsonPath): LocalDateTime? {
-        val epochSeconds = (read(document, path) as? Number)?.toLong() ?: return null
-        return try {
-            LocalDateTime.ofInstant(Instant.ofEpochSecond(epochSeconds), ZoneId.of("UTC"))
-        } catch (_: DateTimeException) {
-            null
-        }
+        return providerClaimEpochSecondsOrNull(read(document, path))
     }
 
     fun build(provider: EnabledProvider): RawProviderClaims {

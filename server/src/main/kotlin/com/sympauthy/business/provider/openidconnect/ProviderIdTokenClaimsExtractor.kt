@@ -29,15 +29,12 @@ import com.sympauthy.business.claim.OpenIdConnectClaimId.ZONEINFO
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.provider.RawProviderClaims
+import com.sympauthy.business.provider.providerClaimBooleanOrNull
+import com.sympauthy.business.provider.providerClaimDateOrNull
+import com.sympauthy.business.provider.providerClaimEpochSecondsOrNull
+import com.sympauthy.business.provider.providerClaimStringOrNull
 import jakarta.inject.Singleton
 import java.text.ParseException
-import java.time.DateTimeException
-import java.time.Instant
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.DateTimeParseException
 
 @Singleton
 class ProviderIdTokenClaimsExtractor {
@@ -67,7 +64,7 @@ class ProviderIdTokenClaimsExtractor {
      */
     @Suppress("UNCHECKED_CAST")
     fun extractClaims(providerId: String, idTokenClaims: Map<String, Any?>): RawProviderClaims {
-        val subject = idTokenClaims[SUB]?.toString()
+        val subject = providerClaimStringOrNull(idTokenClaims[SUB])
             ?: throw businessExceptionOf(
                 "provider.user_info.missing_subject",
                 "providerId" to providerId
@@ -77,45 +74,29 @@ class ProviderIdTokenClaimsExtractor {
 
         return RawProviderClaims(
             subject = subject,
-            name = idTokenClaims[NAME]?.toString(),
-            givenName = idTokenClaims[GIVEN_NAME]?.toString(),
-            familyName = idTokenClaims[FAMILY_NAME]?.toString(),
-            middleName = idTokenClaims[MIDDLE_NAME]?.toString(),
-            nickname = idTokenClaims[NICKNAME]?.toString(),
-            preferredUsername = idTokenClaims[PREFERRED_USERNAME]?.toString(),
-            profile = idTokenClaims[PROFILE]?.toString(),
-            picture = idTokenClaims[PICTURE]?.toString(),
-            website = idTokenClaims[WEBSITE]?.toString(),
-            email = idTokenClaims[EMAIL]?.toString(),
-            emailVerified = (idTokenClaims[EMAIL_VERIFIED] as? Boolean),
-            gender = idTokenClaims[GENDER]?.toString(),
-            birthdate = idTokenClaims[BIRTHDATE]?.toString()?.let { parseDateOrNull(it) },
-            zoneinfo = idTokenClaims[ZONEINFO]?.toString(),
-            locale = idTokenClaims[LOCALE]?.toString(),
-            phoneNumber = idTokenClaims[PHONE_NUMBER]?.toString(),
-            phoneNumberVerified = (idTokenClaims[PHONE_NUMBER_VERIFIED] as? Boolean),
-            streetAddress = addressClaims?.get(STREET_ADDRESS)?.toString(),
-            locality = addressClaims?.get(LOCALITY)?.toString(),
-            region = addressClaims?.get(REGION)?.toString(),
-            postalCode = addressClaims?.get(POSTAL_CODE)?.toString(),
-            country = addressClaims?.get(COUNTRY)?.toString(),
-            updatedAt = (idTokenClaims[UPDATED_AT] as? Number)?.toLong()?.let { parseDateTimeOrNull(it) }
+            name = providerClaimStringOrNull(idTokenClaims[NAME]),
+            givenName = providerClaimStringOrNull(idTokenClaims[GIVEN_NAME]),
+            familyName = providerClaimStringOrNull(idTokenClaims[FAMILY_NAME]),
+            middleName = providerClaimStringOrNull(idTokenClaims[MIDDLE_NAME]),
+            nickname = providerClaimStringOrNull(idTokenClaims[NICKNAME]),
+            preferredUsername = providerClaimStringOrNull(idTokenClaims[PREFERRED_USERNAME]),
+            profile = providerClaimStringOrNull(idTokenClaims[PROFILE]),
+            picture = providerClaimStringOrNull(idTokenClaims[PICTURE]),
+            website = providerClaimStringOrNull(idTokenClaims[WEBSITE]),
+            email = providerClaimStringOrNull(idTokenClaims[EMAIL]),
+            emailVerified = providerClaimBooleanOrNull(idTokenClaims[EMAIL_VERIFIED]),
+            gender = providerClaimStringOrNull(idTokenClaims[GENDER]),
+            birthdate = providerClaimDateOrNull(idTokenClaims[BIRTHDATE]),
+            zoneinfo = providerClaimStringOrNull(idTokenClaims[ZONEINFO]),
+            locale = providerClaimStringOrNull(idTokenClaims[LOCALE]),
+            phoneNumber = providerClaimStringOrNull(idTokenClaims[PHONE_NUMBER]),
+            phoneNumberVerified = providerClaimBooleanOrNull(idTokenClaims[PHONE_NUMBER_VERIFIED]),
+            streetAddress = providerClaimStringOrNull(addressClaims?.get(STREET_ADDRESS)),
+            locality = providerClaimStringOrNull(addressClaims?.get(LOCALITY)),
+            region = providerClaimStringOrNull(addressClaims?.get(REGION)),
+            postalCode = providerClaimStringOrNull(addressClaims?.get(POSTAL_CODE)),
+            country = providerClaimStringOrNull(addressClaims?.get(COUNTRY)),
+            updatedAt = providerClaimEpochSecondsOrNull(idTokenClaims[UPDATED_AT])
         )
-    }
-
-    private fun parseDateOrNull(value: String): LocalDate? {
-        return try {
-            LocalDate.parse(value, DateTimeFormatter.ISO_DATE)
-        } catch (e: DateTimeParseException) {
-            null
-        }
-    }
-
-    private fun parseDateTimeOrNull(epochSeconds: Long): LocalDateTime? {
-        return try {
-            LocalDateTime.ofInstant(Instant.ofEpochSecond(epochSeconds), ZoneId.of("UTC"))
-        } catch (_: DateTimeException) {
-            null
-        }
     }
 }

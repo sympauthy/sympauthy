@@ -2,9 +2,12 @@ package com.sympauthy.business.provider
 
 import com.jayway.jsonpath.JsonPath
 import com.sympauthy.business.exception.BusinessException
+import com.sympauthy.business.provider.ProviderUserInfoPathKey.EMAIL
 import com.sympauthy.business.provider.ProviderUserInfoPathKey.EMAIL_VERIFIED
 import com.sympauthy.business.provider.ProviderUserInfoPathKey.NAME
+import com.sympauthy.business.provider.ProviderUserInfoPathKey.NICKNAME
 import com.sympauthy.business.provider.ProviderUserInfoPathKey.PICTURE
+import com.sympauthy.business.provider.ProviderUserInfoPathKey.PROFILE
 import com.sympauthy.business.provider.ProviderUserInfoPathKey.STREET_ADDRESS
 import com.sympauthy.business.provider.ProviderUserInfoPathKey.SUB
 import com.sympauthy.business.provider.ProviderUserInfoPathKey.UPDATED_AT
@@ -81,6 +84,28 @@ class RawProviderClaimsBuilderTest {
         )
 
         assertNull(claims.emailVerified)
+    }
+
+    @Test
+    fun `withUserInfo - Leave empty a string claim the answer holds as a list or an object`() {
+        val claims = build(
+            userInfo = mapOf("id" to "42", "emails" to listOf("ada@example.com"), "profile" to mapOf("url" to "x")),
+            paths = mapOf(SUB to "$.id", EMAIL to "$.emails", PROFILE to "$.profile")
+        )
+
+        assertNull(claims.email)
+        assertNull(claims.profile)
+    }
+
+    @Test
+    fun `withUserInfo - Leave empty a claim a function finds no value to compute from`() {
+        val claims = build(
+            userInfo = mapOf("id" to "42", "names" to emptyList<String>(), "logins" to emptyList<String>()),
+            paths = mapOf(SUB to "$.id", NAME to "$.names.first()", NICKNAME to "$.logins.max()")
+        )
+
+        assertNull(claims.name)
+        assertNull(claims.nickname)
     }
 
     @Test
