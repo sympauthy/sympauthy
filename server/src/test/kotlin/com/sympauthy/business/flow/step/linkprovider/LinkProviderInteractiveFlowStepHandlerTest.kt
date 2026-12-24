@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import java.time.LocalDateTime
 import java.util.*
 
 @ExtendWith(MockKExtension::class)
@@ -104,7 +105,11 @@ class LinkProviderInteractiveFlowStepHandlerTest {
                 subject = "subject"
             )
         coEvery { providerManager.fetchProviderOrNull(session) } returns
-            InteractiveFlowSessionProvider(sessionId = session.id, providerId = "target-provider")
+            InteractiveFlowSessionProvider(
+                sessionId = session.id,
+                providerId = "target-provider",
+                redirectDate = LocalDateTime.now()
+            )
 
         assertEquals(
             listOf(

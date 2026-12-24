@@ -27,6 +27,7 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import java.time.Duration
 
 /**
  * Validates and extracts claims from ID tokens returned by OpenID Connect providers.
@@ -134,7 +135,7 @@ class ProviderIdTokenManager(
                         throw BadJWTException("JWT authorized party is not the client: $authorizedParty")
                     }
                 }
-            }
+            }.apply { maxClockSkew = CLOCK_SKEW.seconds.toInt() }
         }
     }
 
@@ -203,6 +204,12 @@ class ProviderIdTokenManager(
     }
 
     companion object {
+        /**
+         * How far a provider's clock may stand from this server's: the allowance an id token's expiry and issue time
+         * are checked with, and the one the moment it states the person authenticated at is read with.
+         */
+        val CLOCK_SKEW: Duration = Duration.ofSeconds(DefaultJWTClaimsVerifier.DEFAULT_MAX_CLOCK_SKEW_SECONDS.toLong())
+
         /**
          * The operation the fetch of a provider's key set is timed under.
          */

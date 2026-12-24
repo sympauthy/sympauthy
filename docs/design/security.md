@@ -471,17 +471,27 @@ FAQ](design-faq.md#does-a-token-state-auth_time-only-when-a-client-asked-for-it)
 minimum the specification would have allowed.
 
 **It is the moment the credential verified, and nothing else.** A password checked, a passkey
-unlocked, a third-party provider's callback resolved to the account, the account created at sign-up, or a code proving [a
-password reset](passwords.md#a-forgotten-password): the authorization
-records that moment, the grant its code opens copies it, and every token under that grant states
-it. It is recorded only where the credential resolved the session's own user: a credential answers
-for whatever account matches it, and a session whose user is already fixed is not stamped by one
-proving another account. The same condition marks [the place a request came
-from](security-context.md#what-is-kept-and-for-how-long) as one a credential was proven at. It is
-not the moment the code was exchanged and it is not `iat`, which is why it is recorded
-where the authorization is recorded rather than computed when a token is minted; [the design
-FAQ](design-faq.md#is-iat-the-recency-a-resource-server-should-read) holds what reading `iat`
-instead would cost.
+unlocked, a third-party provider's sign-in resolved to the account, dated as the paragraph after
+this one says, the account created at sign-up, or a code proving [a password
+reset](passwords.md#a-forgotten-password): the authorization records that moment, the grant its code
+opens copies it, and every token under that grant states it. It is recorded only where the
+credential resolved the session's own user: a credential answers for whatever account matches it,
+and a session whose user is already fixed is not stamped by one proving another account. The same
+condition marks [the place a request came from](security-context.md#what-is-kept-and-for-how-long)
+as one a credential was proven at. It is not the moment the code was exchanged and it is not `iat`,
+which is why it is recorded where the authorization is recorded rather than computed when a token is
+minted; [the design FAQ](design-faq.md#is-iat-the-recency-a-resource-server-should-read) holds what
+reading `iat` instead would cost.
+
+**A credential proven to a third-party provider is dated by the provider.** The person proves it
+there, not here, and the provider may answer from a session of its own without asking them anything,
+so the callback resolving to the account is when this server learned of the proof, not when it was
+made. The `auth_time` of an OpenID Connect provider's id token, once its signature is checked, is
+the moment recorded; a provider that states none, states one not after the epoch, or is not an
+OpenID Connect provider and has a token this server cannot check, is dated by its callback. A date
+the provider puts after the callback, which a clock running ahead writes, is recorded as the
+callback. The callback is kept beside it, as when this server saw the person, for [their last
+authentication](#when-a-person-was-last-active).
 
 **A second factor does not move it.** Passing one is a step that follows in the same session, so
 `auth_time` says when the credential was proven and whether a second factor followed is a question
@@ -501,14 +511,31 @@ mapper refuses such a grant when it is read back — so a date that reached the 
 every token under it out of service rather than travel on them unnoticed.
 
 **A client may ask for a recent authentication with `max_age`**, which the authorize endpoint reads
-with the meaning §3.1.2.1 gives it, refusing anything but a non-negative number of seconds. It is
-satisfied by construction: this server keeps no session between authorizations — see
-[the state authentication is not a session](#the-state-authentication-is-not-a-session) and
-[the interactive flow](interactive-flow.md#what-this-document-does-not-settle) — so every
-authorization signs the person in anew and the authentication a code represents is always younger
-than the flow that produced it. Should a session ever be kept, this is what would prepend the
-re-authentication gate; today there is nothing to prepend, and what a client observes is the
-`auth_time` §3.1.2.1 asks for, which every id token states whether or not one was asked for.
+with the meaning §3.1.2.1 gives it, refusing anything but a non-negative number of seconds, and
+keeps on the authorization. On this server's own pages it is satisfied by construction: this server
+keeps no session between authorizations — see [the state authentication is not a
+session](#the-state-authentication-is-not-a-session) and [the interactive
+flow](interactive-flow.md#what-this-document-does-not-settle) — so a credential proven there is
+always younger than the flow that asked for it. Should a session ever be kept, this is what would
+prepend the re-authentication gate; today there is nothing to prepend, and what a client observes is
+the `auth_time` §3.1.2.1 asks for, which every id token states whether or not one was asked for.
+[`prompt=login`](oauth2-authorization.md#what-a-request-becomes) asks the same of a provider as
+`max_age=0`.
+
+**A provider sign-in is held to it, since a provider keeps sessions of its own.** An OpenID Connect
+provider is sent the `max_age` the client sent, or `max_age=0` where the client sent `login`, and
+asked for `auth_time` as an essential claim: §3.1.2.1 has a provider honour a `max_age` and state
+`auth_time` for it, where it leaves `prompt=login` a recommendation that some providers refuse as a
+value they do not serve, and some state `auth_time` only where the `claims` parameter asks. Its
+callback is refused, recoverably, so the person may try again or sign in another way, where its id
+token states no `auth_time`, or one older than the age asked for, counted from when the person was
+sent to the provider, by more than the clock skew its expiry is checked with. A plain OAuth 2
+provider can neither be asked nor state when the person authenticated, so a session
+asking for a recent authentication refuses to send the person to one, recoverably, before they
+leave. A provider is asked nothing where the client asked nothing, so a person signed in at the
+provider is not made to prove it again on every authorization; [the design
+FAQ](design-faq.md#is-a-recent-authentication-asked-of-a-third-party-provider) argues the
+alternatives.
 
 **A surface may refuse an authentication that is too old**, with the challenge RFC 9470 §3 defines:
 a `401` carrying `error="insufficient_user_authentication", …, max_age="300"` on the challenge of
@@ -568,9 +595,11 @@ would hide the dormant account an administrator is looking for. [The design
 FAQ](design-faq.md#is-a-persons-last-activity-one-date-or-two) holds the single date that lost.
 
 **The last authentication moves when a flow completes after a credential was proven, whatever the
-flow was for.** It is the moment the credential verified, so where the flow is an authorization it
-is the [`auth_time`](#when-the-person-authenticated) of the tokens that flow leads to. Nothing moves
-it before the completion, since [the state carries no
+flow was for.** It is the moment this server saw the credential proven, so where the flow is an
+authorization it is the [`auth_time`](#when-the-person-authenticated) of the tokens that flow leads
+to, but for a provider sign-in: the tokens state when the provider says the person authenticated
+there, which may be months ago, and the account the callback, when they were last present here.
+Nothing moves it before the completion, since [the state carries no
 identity](#the-state-authentication-is-not-a-session), so a sign-in that failed moves nothing, and
 neither does a password that verified before a second factor that did not. A person who
 re-authenticated to link a provider moves it although no grant was opened, so it can be newer than

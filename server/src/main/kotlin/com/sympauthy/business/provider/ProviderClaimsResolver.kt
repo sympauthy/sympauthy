@@ -19,11 +19,13 @@ import jakarta.inject.Singleton
 import kotlinx.coroutines.CancellationException
 
 /**
- * Resolves [RawProviderClaims] from a provider's token response.
+ * Resolves the [ProviderAuthentication] a provider's token response vouches for.
  *
  * Claims are extracted from the first available source:
  * 1. The ID token, if present in the token response.
  * 2. The userinfo endpoint, if configured for the provider.
+ *
+ * When the person authenticated is read from the ID token alone, and only where its signature was checked.
  */
 @Singleton
 class ProviderClaimsResolver(
@@ -34,7 +36,7 @@ class ProviderClaimsResolver(
 ) {
 
     /**
-     * Resolve [RawProviderClaims] from the [tokens] the [provider] has just issued.
+     * Resolve the [ProviderAuthentication] the [tokens] the [provider] has just issued vouch for.
      *
      * If the token response contains an ID token, claims are extracted from it and the userinfo endpoint
      * is not called. Otherwise, the userinfo endpoint is used as a fallback.
@@ -51,20 +53,20 @@ class ProviderClaimsResolver(
      * answer in time or answers with an error status or with something that is not a JSON object.
      * Throws `provider.user_info.missing_subject` where neither names the person by a subject.
      */
-    suspend fun resolveClaims(
+    suspend fun resolveAuthentication(
         provider: EnabledProvider,
         tokens: ProviderOAuth2Tokens,
         expectedNonce: String? = null
-    ): RawProviderClaims {
-        return resolveIdTokenClaimsOrNull(provider, tokens, expectedNonce)
-            ?: resolveUserInfoClaims(provider, tokens)
+    ): ProviderAuthentication {
+        return resolveIdTokenAuthenticationOrNull(provider, tokens, expectedNonce)
+            ?: ProviderAuthentication(claims = resolveUserInfoClaims(provider, tokens), authenticationDate = null)
     }
 
-    private suspend fun resolveIdTokenClaimsOrNull(
+    private suspend fun resolveIdTokenAuthenticationOrNull(
         provider: EnabledProvider,
         tokens: ProviderOAuth2Tokens,
         expectedNonce: String?
-    ): RawProviderClaims? {
+    ): ProviderAuthentication? {
         val idTokenRaw = tokens.idToken ?: return null
         val openIdConnectConfig = provider.auth as? ProviderOpenIdConnectConfig
 
@@ -82,7 +84,12 @@ class ProviderClaimsResolver(
             providerIdTokenClaimsExtractor.decodeClaimsWithoutValidation(provider.id, idTokenRaw)
         }
 
-        return providerIdTokenClaimsExtractor.extractClaims(provider.id, idTokenClaims)
+        return ProviderAuthentication(
+            claims = providerIdTokenClaimsExtractor.extractClaims(provider.id, idTokenClaims),
+            authenticationDate = openIdConnectConfig?.let {
+                providerIdTokenClaimsExtractor.extractAuthenticationDateOrNull(idTokenClaims)
+            }
+        )
     }
 
     private suspend fun resolveUserInfoClaims(

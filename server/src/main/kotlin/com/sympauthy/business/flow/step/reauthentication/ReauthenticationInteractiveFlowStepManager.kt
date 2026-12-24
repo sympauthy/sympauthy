@@ -100,7 +100,8 @@ open class ReauthenticationInteractiveFlowStepManager(
      * Record that the end-user of [session] has just proven a primary credential of the account [reauthentication]
      * names — the password identified by [passwordId], the passkey identified by [passkeyId], or a provider already
      * linked to it where both are null — from the place [observedRequest] names, and return the session as it now
-     * stands.
+     * stands. [authenticationDate] is when a provider states the person authenticated there, null for a credential
+     * proven now.
      *
      * The caller must have checked that the credential resolves to that account: this records the proof, and
      * refuses nothing.
@@ -117,16 +118,18 @@ open class ReauthenticationInteractiveFlowStepManager(
         reauthentication: InteractiveFlowSessionStepReauthentication,
         passwordId: UUID?,
         observedRequest: ObservedRequest,
-        passkeyId: UUID? = null
+        passkeyId: UUID? = null,
+        authenticationDate: LocalDateTime? = null
     ): OnGoingInteractiveFlowSession {
         userSecurityContextManager.markProven(session.id, observedRequest)
-        return markPrimaryCredentialProven(session, reauthentication, passwordId, passkeyId)
+        return markPrimaryCredentialProven(session, reauthentication, passwordId, passkeyId, authenticationDate)
     }
 
     /**
      * Sign the account [reauthentication] names into [session] where it has no user yet, and record its primary
      * credential proven, by the passkey identified by [passkeyId] where one proved it — which passes the session's
-     * second factor too.
+     * second factor too. The account signed in is stamped as authenticated at [authenticationDate], or now where it is
+     * null.
      *
      * The writes are all or none: a session signed in with the proof unrecorded would hold the gate on its
      * sign-in step while the steps after it read the session as signed in.
@@ -141,14 +144,15 @@ open class ReauthenticationInteractiveFlowStepManager(
         session: OnGoingInteractiveFlowSession,
         reauthentication: InteractiveFlowSessionStepReauthentication,
         passwordId: UUID?,
-        passkeyId: UUID? = null
+        passkeyId: UUID? = null,
+        authenticationDate: LocalDateTime? = null
     ): OnGoingInteractiveFlowSession {
         if (session.userId != null && session.userId != reauthentication.userId) {
             throw internalBusinessExceptionOf("flow.reauthentication.session_user_mismatch")
         }
         val authenticated = if (session.userId == null) {
             sessionManager.setAuthenticatedUserId(session, reauthentication.userId)
-                .also { authorizationManager.setAuthenticationDate(it, passwordId, passkeyId) }
+                .also { authorizationManager.setAuthenticationDate(it, passwordId, passkeyId, authenticationDate) }
         } else {
             session
         }

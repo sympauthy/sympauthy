@@ -9,6 +9,7 @@ import com.sympauthy.business.oauth2.OAuth2ErrorCode
 import com.sympauthy.business.scope.granting.GrantedBy
 import com.sympauthy.data.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2AuthorizeEntity
 import jakarta.inject.Singleton
+import java.time.Duration
 
 /**
  * Handle the mapping from the [InteractiveFlowSessionTypeOAuth2AuthorizeEntity] to the [InteractiveFlowSessionTypeOAuth2Authorize]
@@ -40,7 +41,11 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeMapper {
             invitationId = entity.invitationId,
             requestError = requestError(entity.requestError),
             consentPrompted = entity.consentPrompted,
+            maxAge = entity.maxAge?.let(Duration::ofSeconds),
+            loginPrompted = entity.loginPrompted,
+            selectAccountPrompted = entity.selectAccountPrompted,
             authenticationDate = entity.authenticationDate,
+            credentialProvenDate = entity.credentialProvenDate,
             passwordId = entity.passwordId,
             passkeyId = entity.passkeyId,
             consentedScopes = entity.consentedScopes?.toList(),

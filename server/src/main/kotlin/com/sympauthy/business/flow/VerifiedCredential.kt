@@ -4,6 +4,7 @@ import com.sympauthy.business.provider.EnabledProvider
 import com.sympauthy.business.provider.ProviderUserInfo
 import com.sympauthy.business.provider.RawProviderClaims
 import com.sympauthy.business.user.User
+import java.time.LocalDateTime
 import java.util.UUID
 
 /**
@@ -34,10 +35,13 @@ sealed interface VerifiedCredential {
     /**
      * The identity [provider] vouched for on its callback: the subject and the claims it asserts, in [claims],
      * and [linkedUserInfo], the committed link of that subject to an account, or null where it is linked to none.
+     * [authenticationDate] is when the person authenticated at the provider, null where it states none this server
+     * can trust.
      */
     data class ProviderIdentity(
         val provider: EnabledProvider,
         val claims: RawProviderClaims,
-        val linkedUserInfo: ProviderUserInfo?
+        val linkedUserInfo: ProviderUserInfo?,
+        val authenticationDate: LocalDateTime? = null
     ) : VerifiedCredential
 }

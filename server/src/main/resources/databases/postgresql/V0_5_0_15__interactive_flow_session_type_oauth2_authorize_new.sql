@@ -18,8 +18,12 @@ CREATE TABLE interactive_flow_session_type_oauth2_authorize
     request_error             text,
 
     consent_prompted          boolean   NOT NULL DEFAULT false,
+    max_age                   bigint,
+    login_prompted            boolean   NOT NULL DEFAULT false,
+    select_account_prompted   boolean   NOT NULL DEFAULT false,
 
     authentication_date       timestamp,
+    credential_proven_date    timestamp,
     password_id               uuid,
     passkey_id                uuid,
 

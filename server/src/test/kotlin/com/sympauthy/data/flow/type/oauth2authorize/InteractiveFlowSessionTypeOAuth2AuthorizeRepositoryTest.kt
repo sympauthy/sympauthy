@@ -81,7 +81,7 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updateAuthenticationDate - Write the moment and the password proven`(database: Database) =
+    fun `updateAuthenticationDate - Write the moments and the password proven`(database: Database) =
         withFixture(database) {
             val records = repository<InteractiveFlowSessionTypeOAuth2AuthorizeRepository>()
             val session = newSession()
@@ -89,12 +89,16 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeRepositoryTest {
             saveRecord(session.id!!)
             saveRecord(other.id!!)
             val authenticationDate = BASE_DATE.plusMinutes(3)
+            val credentialProvenDate = BASE_DATE.plusMinutes(5)
             val passwordId = UUID.randomUUID()
             val passkeyId = UUID.randomUUID()
 
-            records.updateAuthenticationDate(session.id!!, authenticationDate, passwordId, passkeyId)
+            records.updateAuthenticationDate(
+                session.id!!, authenticationDate, credentialProvenDate, passwordId, passkeyId
+            )
 
             assertEquals(authenticationDate, records.findById(session.id!!)!!.authenticationDate)
+            assertEquals(credentialProvenDate, records.findById(session.id!!)!!.credentialProvenDate)
             assertEquals(passwordId, records.findById(session.id!!)!!.passwordId)
             assertEquals(passkeyId, records.findById(session.id!!)!!.passkeyId)
             assertNull(records.findById(other.id!!)!!.authenticationDate)
@@ -108,7 +112,7 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeRepositoryTest {
             val records = repository<InteractiveFlowSessionTypeOAuth2AuthorizeRepository>()
             val session = newSession()
             saveRecord(session.id!!)
-            records.updateAuthenticationDate(session.id!!, BASE_DATE, null, null)
+            records.updateAuthenticationDate(session.id!!, BASE_DATE, BASE_DATE, null, null)
             val passwordId = UUID.randomUUID()
 
             assertEquals(1, records.updatePasswordId(session.id!!, passwordId))

@@ -65,7 +65,10 @@ class ProvidersController(
                     "\n- `provider.not_linked`: the end-user is re-authenticating, and this provider is not linked " +
                     "to the user they must prove.\n" +
                     "- `flow.link_provider.wrong_provider`: the interactive flow session links a provider to the " +
-                    "user, and `providerId` is not the one it was started for."
+                    "user, and `providerId` is not the one it was started for.\n" +
+                    "- `provider.recent_authentication_unsupported`: the authorization request asks for a recent " +
+                    "authentication, with `max_age` or `prompt=login`, and the provider is an OAuth 2 one, which " +
+                    "cannot state when the end-user authenticated."
             ),
             ApiResponse(responseCode = "401", description = FLOW_QUERY_STATE_UNAUTHORIZED_DESCRIPTION)
         ],
@@ -112,6 +115,9 @@ class ProvidersController(
                     FLOW_STATE_BAD_REQUEST_DESCRIPTION +
                     "\n- `provider.not_linked`: the end-user is re-authenticating, and the identity the provider " +
                     "vouches for is not linked to the user they must prove.\n" +
+                    "- `provider.authentication_too_old`: the authorization request asks for a recent " +
+                    "authentication, with `max_age` or `prompt=login`, and the provider's id token states no " +
+                    "`auth_time`, or one older than it accepts.\n" +
                     "- `flow.link_provider.wrong_subject`: the interactive flow session links the identity the " +
                     "end-user signed in with to an existing user, and the provider vouches for another one.\n" +
                     "- `user.create_with_provider.subject_taken`: the identity the provider vouches for was linked " +

@@ -21,12 +21,14 @@ enum class Prompt {
     NONE,
 
     /**
-     * The end-user is to authenticate again, which every authorization has them do.
+     * The end-user is to authenticate again, which every authorization has them do. A provider they sign in through is
+     * asked to have them authenticate again too, and held to it.
      */
     LOGIN,
 
     /**
-     * The end-user is to choose an account, which every authorization lets them do by signing in to it.
+     * The end-user is to choose an account, which every authorization lets them do by signing in to it. A provider
+     * they sign in through is asked to let them choose too.
      */
     SELECT_ACCOUNT,
 
