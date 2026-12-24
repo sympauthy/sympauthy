@@ -2,7 +2,6 @@ package com.sympauthy.it.compliance
 
 import com.sympauthy.it.AbstractSympauthyIT
 import com.sympauthy.it.Database
-import com.sympauthy.testcontainers.Client
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.params.ParameterizedTest
@@ -44,12 +43,5 @@ class OfflineAccessComplianceIT : AbstractSympauthyIT() {
         }
     }
 
-    private fun confidentialClient() = Client.confidentialClient(clientId, CLIENT_SECRET)
-
     private fun scopesOf(scope: String?): Set<String> = scope?.split(" ")?.toSet().orEmpty()
-
-    private companion object {
-        const val CLIENT_SECRET = "confidential-flow-secret-value"
-        val REFRESH_ENABLED = mapOf("auth" to mapOf("token" to mapOf("refresh-enabled" to true)))
-    }
 }

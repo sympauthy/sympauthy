@@ -4,6 +4,7 @@ import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import io.opentelemetry.proto.collector.logs.v1.ExportLogsServiceRequest
 import io.opentelemetry.proto.common.v1.AnyValue
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.testcontainers.Testcontainers
 import java.io.InputStream
 import java.net.InetSocketAddress
@@ -35,6 +36,29 @@ class MockCollector : AutoCloseable {
     /** The audit log records taken so far, in the order they arrived. */
     val records: List<AuditLogRecord>
         get() = received.toList()
+
+    /**
+     * The records taken after the first [since] that [about] holds of, once there are as many as [expected] names,
+     * asserting that their event names are [expected] in any order. A record taken twice is counted once, since the
+     * export is at least once and a SIEM drops a duplicate by its `metadata.uid`.
+     *
+     * A record [expected] does not name fails the assertion only where it arrived before the last expected one, so a
+     * scenario proving a request records nothing makes it before a request whose record it expects.
+     */
+    fun awaitRecords(
+        expected: List<String>,
+        since: Int = 0,
+        about: (AuditLogRecord) -> Boolean = { true },
+    ): List<AuditLogRecord> {
+        var taken = emptyList<AuditLogRecord>()
+        val message = { "the records taken within $AWAIT_LIMIT: $taken" }
+        await(message) {
+            taken = records.drop(since).filter(about).distinctBy { it["metadata.uid"] }
+            taken.size >= expected.size
+        }
+        assertEquals(expected.sorted(), taken.map { it.eventName }.sorted(), message())
+        return taken
+    }
 
     /**
      * The configuration exporting every signal of the server to this collector, and polling the queue every second

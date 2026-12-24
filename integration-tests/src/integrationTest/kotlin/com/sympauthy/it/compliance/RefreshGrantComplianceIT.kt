@@ -2,7 +2,8 @@ package com.sympauthy.it.compliance
 
 import com.sympauthy.it.AbstractSympauthyIT
 import com.sympauthy.it.Database
-import com.sympauthy.testcontainers.Client
+import com.sympauthy.it.expectedAtHash
+import com.sympauthy.it.requireIdToken
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Tag
@@ -37,10 +38,7 @@ class RefreshGrantComplianceIT : AbstractSympauthyIT() {
     @ParameterizedTest(name = "the id_token binds the access token issued with it, at sign-in and at refresh, on {0}")
     @EnumSource(Database::class)
     fun idTokenBindsTheAccessTokenIssuedWithItAtSignInAndAtRefresh(database: Database) {
-        val refreshEnabled = mapOf("auth" to mapOf("token" to mapOf("refresh-enabled" to true)))
-        val confidentialClient = Client.confidentialClient(clientId, CLIENT_SECRET)
-
-        withContainer(database, refreshEnabled, confidentialClient, REFRESHABLE_SCOPES) { sympauthy, registry ->
+        withContainer(database, REFRESH_ENABLED, confidentialClient(), REFRESHABLE_SCOPES) { sympauthy, registry ->
             val tokens = signUpAndExchange(sympauthy, registry)
             val idToken = requireIdToken(tokens.idToken)
             val refreshToken = checkNotNull(tokens.refreshToken) { "refresh-enabled should yield a refresh token" }
@@ -69,9 +67,5 @@ class RefreshGrantComplianceIT : AbstractSympauthyIT() {
                 "the refreshed id_token must bind the access token issued with it, not the one it replaced",
             )
         }
-    }
-
-    private companion object {
-        const val CLIENT_SECRET = "confidential-flow-secret-value"
     }
 }

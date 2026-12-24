@@ -5,11 +5,11 @@ import com.sympauthy.api.client.api.ClientApi
 import com.sympauthy.api.client.api.FlowApi
 import com.sympauthy.api.client.api.OpenidApi
 import com.sympauthy.api.client.model.ClientCreateInvitationInputResource
-import com.sympauthy.api.client.model.SignUpInputResource
 import com.sympauthy.it.AbstractSympauthyIT
 import com.sympauthy.it.Database
+import com.sympauthy.it.assertError
+import com.sympauthy.it.signUpInput
 import com.sympauthy.testcontainers.SympauthyContainer
-import com.sympauthy.testcontainers.flow.Credentials
 import com.sympauthy.testcontainers.flow.InteractiveFlowRegistry
 import io.micronaut.http.client.exceptions.HttpClientResponseException
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -81,7 +81,7 @@ class InvitationClaimFeatureIT : AbstractSympauthyIT() {
         withContainer(database, extraConfig = addressConfig(), scopes = ADDRESS_SCOPES) { sympauthy, registry ->
             val token = invitationToken(sympauthy, creator, locked = true)
 
-            withApiClient(sympauthy, state = authorizeWithInvitation(sympauthy, registry, token)) { ctx ->
+            withApiClient(sympauthy, state = authorizationState(sympauthy, registry, invitation(token))) { ctx ->
                 val flowApi = ctx.getBean(FlowApi::class.java)
 
                 val email = emailOnTheSignUpStep(flowApi)
@@ -118,7 +118,7 @@ class InvitationClaimFeatureIT : AbstractSympauthyIT() {
             signUp(registry, INVITED)
             val token = invitationToken(sympauthy, Creator.CONFIGURATION, locked = true)
 
-            withApiClient(sympauthy, state = authorizeWithInvitation(sympauthy, registry, token)) { ctx ->
+            withApiClient(sympauthy, state = authorizationState(sympauthy, registry, invitation(token))) { ctx ->
                 val flowApi = ctx.getBean(FlowApi::class.java)
 
                 val redirect = flowApi.signUp(signUpInput(email = null)).block()?.redirectUrl
@@ -137,7 +137,7 @@ class InvitationClaimFeatureIT : AbstractSympauthyIT() {
         withContainer(database, extraConfig = addressConfig(), scopes = ADDRESS_SCOPES) { sympauthy, registry ->
             val token = invitationToken(sympauthy, creator, locked = false)
 
-            withApiClient(sympauthy, state = authorizeWithInvitation(sympauthy, registry, token)) { ctx ->
+            withApiClient(sympauthy, state = authorizationState(sympauthy, registry, invitation(token))) { ctx ->
                 val flowApi = ctx.getBean(FlowApi::class.java)
 
                 val email = emailOnTheSignUpStep(flowApi)
@@ -162,9 +162,11 @@ class InvitationClaimFeatureIT : AbstractSympauthyIT() {
     @ParameterizedTest(name = "a name an invitation proposes is suggested, and {1} is kept on {0}")
     @MethodSource("nameAnswersAcrossDatabases")
     fun nameAnInvitationProposesIsSuggestedAndTheAnswerIsKept(database: Database, answer: NameAnswer) {
-        withContainer(database, extraConfig = nameConfig(), scopes = NAME_SCOPES) { sympauthy, registry ->
+        withContainer(database, extraConfig = nameConfig(), scopes = PROFILE_SCOPES) { sympauthy, registry ->
             val token = sympauthy.getBootstrapInvitationToken(NAME_INVITATION_ID)
-            val state = authorizeWithInvitation(sympauthy, registry, token, "scope" to NAME_SCOPES.joinToString(" "))
+            val state = authorizationState(
+                sympauthy, registry, invitation(token) + ("scope" to PROFILE_SCOPES.joinToString(" ")),
+            )
 
             withApiClient(sympauthy, state = state) { ctx ->
                 val flowApi = ctx.getBean(FlowApi::class.java)
@@ -211,7 +213,7 @@ class InvitationClaimFeatureIT : AbstractSympauthyIT() {
     private fun createClientInvitation(sympauthy: SympauthyContainer, locked: Boolean): String =
         withApiClient(
             sympauthy,
-            token = clientCredentialsToken(sympauthy, APP_CLIENT_ID, APP_CLIENT_SECRET, "invitations:write"),
+            token = clientCredentialsToken(sympauthy, APP_CLIENT_ID, CLIENT_SECRET, "invitations:write"),
         ) { ctx ->
             ctx.getBean(ClientApi::class.java).createInvitation1(
                 ClientCreateInvitationInputResource(
@@ -221,27 +223,11 @@ class InvitationClaimFeatureIT : AbstractSympauthyIT() {
             ).block()?.body()?.token
         } ?: fail("the client should create the invitation")
 
-    /** The state an authorization request redeeming the invitation [token], with [params], is answered with. */
-    private fun authorizeWithInvitation(
-        sympauthy: SympauthyContainer,
-        registry: InteractiveFlowRegistry,
-        token: String,
-        vararg params: Pair<String, String>,
-    ): String = withFlowClient(sympauthy) { flow ->
-        internalState(flow.get(authorizeUrl(sympauthy, registry, mapOf("invitation_token" to token) + params)))
-    }
+    /** The parameter of an authorization request redeeming the invitation [token]. */
+    private fun invitation(token: String) = mapOf("invitation_token" to token)
 
     private fun emailOnTheSignUpStep(flowApi: FlowApi) =
         checkNotNull(flowApi.getSignUpConfiguration().block()?.password).identifierClaims.single { it.id == "email" }
-
-    /**
-     * The sign-up the generated resource carries: the password, and [email] where it is not null. The resource
-     * serializes as its map alone, so the password goes in it too.
-     */
-    private fun signUpInput(email: String?) = SignUpInputResource(password = DEFAULT_PASSWORD).apply {
-        put("password", DEFAULT_PASSWORD)
-        email?.let { put("email", it) }
-    }
 
     /** The code each refused property of [refusal] carries, by the path naming it. */
     private fun propertyErrorsOf(refusal: HttpClientResponseException): Map<String, String> {
@@ -256,8 +242,7 @@ class InvitationClaimFeatureIT : AbstractSympauthyIT() {
         registry: InteractiveFlowRegistry,
         email: String,
     ): Map<String, Any>? {
-        val signedIn = registry.newFlow().withSignInHandler { Credentials.of(email, DEFAULT_PASSWORD) }.run()
-        val tokens = exchange(sympauthy, registry, signedIn)
+        val tokens = signInAndExchange(sympauthy, registry, email)
         return withApiClient(sympauthy, token = tokens.accessToken) { ctx ->
             ctx.getBean(OpenidApi::class.java).getUserInfo().block()
         }
@@ -274,8 +259,8 @@ class InvitationClaimFeatureIT : AbstractSympauthyIT() {
     )
 
     /**
-     * A confidential client of the default audience holding `invitations:write`, two configured invitations
-     * pre-assigning [INVITED] to `email`, one locking it and one not, and the `email` scope for the flow's client,
+     * A confidential client of the default audience holding `invitations:write`, and two configured invitations
+     * pre-assigning [INVITED] to `email`, one locking it and one not. The flow's client asks for the `email` scope,
      * so that userinfo publishes the address back.
      *
      * `features.grant-unhandled-scopes` is what hands the client its invitation scope, there being no granting rule
@@ -284,10 +269,9 @@ class InvitationClaimFeatureIT : AbstractSympauthyIT() {
     private fun addressConfig(): Map<String, Any> = invitationsEnabled() and mapOf(
         "features" to mapOf("grant-unhandled-scopes" to true),
         "clients" to mapOf(
-            clientId to mapOf("allowed-scopes" to ADDRESS_SCOPES, "default-scopes" to ADDRESS_SCOPES),
             APP_CLIENT_ID to mapOf(
                 "public" to false,
-                "secret" to APP_CLIENT_SECRET,
+                "secret" to CLIENT_SECRET,
                 "audience" to "default",
                 "allowed-grant-types" to listOf("client_credentials"),
                 "allowed-scopes" to listOf("invitations:write"),
@@ -309,7 +293,7 @@ class InvitationClaimFeatureIT : AbstractSympauthyIT() {
 
     /**
      * A configured invitation pre-assigning [PROPOSED_NAME] to `given_name`, a claim the flow collects on consent to
-     * `profile` and does not require, and the scopes the authorization asks for. Without `profile`, the person
+     * `profile` and does not require. Without `profile` among the scopes the authorization asks for, the person
      * consents to no scope the name is collected on, and the invitation neither proposes nor writes it.
      */
     private fun nameConfig(): Map<String, Any> = invitationsEnabled() and mapOf(
@@ -326,9 +310,6 @@ class InvitationClaimFeatureIT : AbstractSympauthyIT() {
                 ),
             ),
         ),
-        "clients" to mapOf(
-            clientId to mapOf("allowed-scopes" to NAME_SCOPES, "default-scopes" to NAME_SCOPES),
-        ),
         "invitations" to mapOf(
             NAME_INVITATION_ID to mapOf(
                 "audience" to "default",
@@ -342,9 +323,6 @@ class InvitationClaimFeatureIT : AbstractSympauthyIT() {
         const val UNLOCKED_INVITATION_ID = "unlocked-address"
         const val NAME_INVITATION_ID = "proposed-name"
 
-        const val APP_CLIENT_ID = "app"
-        const val APP_CLIENT_SECRET = "invitation-claim-secret-value"
-
         /** The invited address, as the invitation spells it, and the same address in another case. */
         const val INVITED = "jane@enterprise.com"
         const val INVITED_SHOUTED = "Jane@Enterprise.com"
@@ -354,10 +332,7 @@ class InvitationClaimFeatureIT : AbstractSympauthyIT() {
         const val PROPOSED_NAME = "Jane"
         const val SUBMITTED_NAME = "Janet"
 
-        const val CONSENTED_TO_PROFILE = """SCOPE_IS_CONSENTED("profile")"""
-
         val ADDRESS_SCOPES = listOf("openid", "email")
-        val NAME_SCOPES = listOf("openid", "profile")
 
         @JvmStatic
         fun creatorsAcrossDatabases(): List<Arguments> =

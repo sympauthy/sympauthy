@@ -2,6 +2,7 @@ package com.sympauthy.it.feature
 
 import com.sympauthy.it.AbstractSympauthyIT
 import com.sympauthy.it.Database
+import com.sympauthy.it.credentials
 import com.sympauthy.testcontainers.Client
 import com.sympauthy.testcontainers.SympauthyContainer
 import com.sympauthy.testcontainers.flow.AuthorizationResult
@@ -45,22 +46,16 @@ class ProvisionalSignUpFeatureIT : AbstractSympauthyIT() {
     @ParameterizedTest(name = "a sign-up counts only once it completes on {0}")
     @EnumSource(Database::class)
     fun signUpCountsOnlyOnceItCompletes(database: Database) {
-        database.createFixture().use { fixture ->
-            InteractiveFlowRegistry.forClient(Client.publicClient(clientId))
-                .withScopes(*SCOPES.toTypedArray())
-                .use { first ->
-                    InteractiveFlowRegistry.forClient(Client.publicClient(RACING_CLIENT_ID))
-                        .withFlowId("racing")
-                        .withScopes(*SCOPES.toTypedArray())
-                        .use { racing ->
-                            container(
-                                fixture, twoClientSignUpConfig(first, racing), first, racing,
-                            ).use { sympauthy ->
-                                withStartedContainer(sympauthy) { raceForOneAddress(it, first, racing) }
-                            }
-                        }
-                }
-        }
+        withCustomContainer(
+            database,
+            listOf(
+                { registry(scopes = PROFILE_SCOPES) },
+                { registry(Client.publicClient(RACING_CLIENT_ID), PROFILE_SCOPES, "racing") },
+            ),
+            build = { fixture, (first, racing) ->
+                container(fixture, twoClientSignUpConfig(first, racing), first, racing)
+            },
+        ) { sympauthy, (first, racing) -> raceForOneAddress(sympauthy, first, racing) }
     }
 
     private fun raceForOneAddress(
@@ -75,9 +70,9 @@ class ProvisionalSignUpFeatureIT : AbstractSympauthyIT() {
             .withClaimsHandler { requested ->
                 racingSignUp = racing.newFlow()
                     .withSignUpHandler { credentials(EMAIL, RACING_PASSWORD) }
-                    .withClaimsHandler { nested -> nested.associate { it.id() to NAME } }
+                    .withClaimsHandler { nested -> nested.associate { it.id() to DEFAULT_NAME } }
                     .run()
-                requested.associate { it.id() to NAME }
+                requested.associate { it.id() to DEFAULT_NAME }
             }
 
         assertThrows<RuntimeException>("the first sign-up must not complete once the address is taken") {
@@ -106,23 +101,14 @@ class ProvisionalSignUpFeatureIT : AbstractSympauthyIT() {
     private fun twoClientSignUpConfig(
         first: InteractiveFlowRegistry,
         racing: InteractiveFlowRegistry,
-    ): Map<String, Any> = passwordAuthConfig() and mapOf(
+    ): Map<String, Any> = config(first, PROFILE_SCOPES) and config(racing, PROFILE_SCOPES) and mapOf(
         "claims" to mapOf("name" to mapOf("enabled" to true, "required" to true)),
-    ) and mapOf(
-        "clients" to mapOf(
-            first.clientId() to publicClientConfig(first, scopes = SCOPES),
-            racing.clientId() to publicClientConfig(racing, scopes = SCOPES),
-        ),
     )
 
     private companion object {
-
         const val RACING_CLIENT_ID = "racing-app"
         const val EMAIL = "provisional@example.com"
         const val FIRST_PASSWORD = "F1rstP@ssw0rd!!"
         const val RACING_PASSWORD = "S3condP@ssw0rd!"
-        const val NAME = "Ada Lovelace"
-
-        val SCOPES = listOf("openid", "profile")
     }
 }

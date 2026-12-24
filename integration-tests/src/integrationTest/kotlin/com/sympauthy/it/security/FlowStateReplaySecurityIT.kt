@@ -1,9 +1,12 @@
 package com.sympauthy.it.security
 
 import com.sympauthy.api.client.api.FlowApi
-import com.sympauthy.api.client.model.SignUpInputResource
 import com.sympauthy.it.AbstractSympauthyIT
 import com.sympauthy.it.Database
+import com.sympauthy.it.assertError
+import com.sympauthy.it.httpGet
+import com.sympauthy.it.queryParam
+import com.sympauthy.it.signUpInput
 import io.micronaut.http.client.exceptions.HttpClientResponseException
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -47,16 +50,12 @@ class FlowStateReplaySecurityIT : AbstractSympauthyIT() {
     @EnumSource(Database::class)
     fun stateOfACancelledFlowCannotBeReplayed(database: Database) {
         withContainer(database) { sympauthy, registry ->
-            val internalState = withFlowClient(sympauthy) { flow ->
-                internalState(flow.get(authorizeUrl(sympauthy, registry)))
-            }
-
-            withApiClient(sympauthy, state = internalState) { ctx ->
+            withApiClient(sympauthy, state = authorizationState(sympauthy, registry)) { ctx ->
                 val flowApi = ctx.getBean(FlowApi::class.java)
                 val cancelUrl = checkNotNull(flowApi.getSignInConfiguration().block()?.cancelUrl) {
                     "the sign-in step should offer a cancel_url"
                 }
-                assertEquals(303, withFlowClient(sympauthy) { it.get(cancelUrl) }.status)
+                assertEquals(303, httpGet(cancelUrl).statusCode())
 
                 val message = "replaying the state of a cancelled flow must be rejected as no longer ongoing"
                 val replay = assertThrows<HttpClientResponseException>(message) {
@@ -71,12 +70,9 @@ class FlowStateReplaySecurityIT : AbstractSympauthyIT() {
     @EnumSource(Database::class)
     fun stateOfACompletedFlowDoesNotHandItsCodeOutAgain(database: Database) {
         withContainer(database) { sympauthy, registry ->
-            val internalState = withFlowClient(sympauthy) { flow ->
-                internalState(flow.get(authorizeUrl(sympauthy, registry)))
-            }
             val errorPage = "${registry.frontendUrl()}/error"
 
-            withApiClient(sympauthy, state = internalState) { ctx ->
+            withApiClient(sympauthy, state = authorizationState(sympauthy, registry)) { ctx ->
                 val flowApi = ctx.getBean(FlowApi::class.java)
 
                 val clientRedirect = flowApi.signUp(signUpInput()).block()?.redirectUrl
@@ -97,11 +93,4 @@ class FlowStateReplaySecurityIT : AbstractSympauthyIT() {
             }
         }
     }
-
-    /**
-     * The sign-up [credentials] as the generated resource carries them. It is a map of the identifier claims
-     * beside a declared password, and serializes as the map alone, so the password goes in it too.
-     */
-    private fun signUpInput() = SignUpInputResource(password = credentials().getValue("password"))
-        .apply { putAll(credentials()) }
 }

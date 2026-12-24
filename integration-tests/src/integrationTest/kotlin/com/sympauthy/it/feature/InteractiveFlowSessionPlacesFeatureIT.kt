@@ -4,7 +4,10 @@ import com.sympauthy.api.client.api.AdminApi
 import com.sympauthy.api.client.model.AdminInteractiveFlowSessionSecurityContextResource
 import com.sympauthy.it.AbstractSympauthyIT
 import com.sympauthy.it.Database
-import com.sympauthy.it.DatabaseFixture
+import com.sympauthy.it.encode
+import com.sympauthy.it.httpGet
+import com.sympauthy.it.location
+import com.sympauthy.it.queryParam
 import com.sympauthy.testcontainers.SympauthyContainer
 import com.sympauthy.testcontainers.flow.Credentials
 import com.sympauthy.testcontainers.flow.FlowOutcome
@@ -38,11 +41,8 @@ class InteractiveFlowSessionPlacesFeatureIT : AbstractSympauthyIT() {
     @ParameterizedTest(name = "a session counts the place it is driven from and gives it up on {0}")
     @EnumSource(Database::class)
     fun sessionCountsThePlaceItIsDrivenFromAndGivesItUp(database: Database) {
-        withCustomContainer(
-            database,
-            build = { fixture, registry -> adminReadingContainer(fixture, registry) },
-        ) { sympauthy, registry ->
-            val adminToken = signUpFirstAdmin(sympauthy, registry, ADMIN_EMAIL)
+        withAdminContainer(database, "openid", "admin:interactive-flow-sessions:read") { sympauthy, registry ->
+            val adminToken = signUpFirstAdmin(sympauthy, registry)
 
             val signInPage = startAuthorization(sympauthy, registry)
             val state = queryParam(signInPage, "state") ?: fail("the redirect carried no state: $signInPage")
@@ -84,21 +84,7 @@ class InteractiveFlowSessionPlacesFeatureIT : AbstractSympauthyIT() {
     ): String {
         val authorize = httpGet(authorizeUrl(sympauthy, registry), headers = agent(AGENT))
         assertEquals(303, authorize.statusCode(), "authorize should redirect to the first step")
-        return authorize.headers().firstValue("Location").orElseGet { error("authorize 303 had no Location") }
-    }
-
-    /**
-     * The identifier of the one session still ongoing, which is the authorization just started: the admin's
-     * own sign-up completed before it.
-     */
-    private fun ongoingSessionId(sympauthy: SympauthyContainer, token: String): UUID {
-        val listed = withApiClient(sympauthy, token = token) { ctx ->
-            ctx.getBean(AdminApi::class.java)
-                .listInteractiveFlowSessions(filter = mutableMapOf("status" to "ongoing"))
-                .block()
-        } ?: fail("the listing should answer")
-        return listed.sessions.singleOrNull()?.id
-            ?: fail("exactly one session should be ongoing, were: ${listed.sessions.map { it.id }}")
+        return authorize.location ?: error("authorize 303 had no Location")
     }
 
     /** The places the session holds, as its own collection publishes them: most recently seen first. */
@@ -112,21 +98,7 @@ class InteractiveFlowSessionPlacesFeatureIT : AbstractSympauthyIT() {
 
     private fun agent(userAgent: String) = mapOf("User-Agent" to userAgent)
 
-    /**
-     * The admin-enabled container for [registry]: password auth, the first-admin bootstrap, and an admin
-     * client whose flow token is granted the scope the session listing is gated on.
-     */
-    private fun adminReadingContainer(
-        fixture: DatabaseFixture,
-        registry: InteractiveFlowRegistry,
-    ): SympauthyContainer = container(fixture, passwordAuthConfig(), registry)
-        .withAdmin()
-        .withAdminClient(registry, "openid", "admin:interactive-flow-sessions:read")
-
-
     private companion object {
-        const val ADMIN_EMAIL = "admin@example.com"
-
         /** The agent the raw requests claim, so all of them are one place. */
         const val AGENT = "integration-test/1.0"
     }

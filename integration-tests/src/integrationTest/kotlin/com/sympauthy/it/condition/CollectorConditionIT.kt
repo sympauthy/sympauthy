@@ -30,10 +30,10 @@ class CollectorConditionIT : AbstractConditionIT() {
             collector.isDown = true
             withCustomContainer(
                 database,
-                build = { fixture, registry ->
+                build = { fixture, (registry) ->
                     container(fixture, config(registry) and ADMIN_TURNED_OFF and collector.config(), registry)
                 },
-            ) { sympauthy, registry ->
+            ) { sympauthy, (registry) ->
                 signUp(registry)
                 signIn(sympauthy, registry, DEFAULT_EMAIL)
 
@@ -42,7 +42,7 @@ class CollectorConditionIT : AbstractConditionIT() {
                 assertEquals(emptyList<Any>(), collector.records, "a collector that is down takes nothing")
 
                 collector.isDown = false
-                awaitRecords(collector, listOf(CREATE_USER, UPDATE_USER, LOGON, LOGON))
+                collector.awaitRecords(listOf(CREATE_USER, UPDATE_USER, LOGON, LOGON))
                 awaitHealth(sympauthy) { it.indicator("collector").status == "UP" }
             }
         }

@@ -5,9 +5,7 @@ import com.sympauthy.api.client.model.AdminGrantSummaryResource
 import com.sympauthy.api.client.model.AdminRevokeGrantsInputResource
 import com.sympauthy.it.AbstractSympauthyIT
 import com.sympauthy.it.Database
-import com.sympauthy.testcontainers.Client
 import com.sympauthy.testcontainers.SympauthyContainer
-import com.sympauthy.testcontainers.flow.Credentials
 import com.sympauthy.testcontainers.flow.InteractiveFlowRegistry
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.fail
@@ -80,14 +78,15 @@ class GrantFeatureIT : AbstractSympauthyIT() {
     @ParameterizedTest(name = "an administrator revokes one grant of a person and leaves the other on {0}")
     @EnumSource(Database::class)
     fun administratorRevokesOneGrantOfAPersonAndLeavesTheOther(database: Database) {
-        withAdminAndApp(database) { sympauthy, admin, app ->
-            val adminToken = signUpFirstAdmin(sympauthy, admin, ADMIN_EMAIL)
+        withAdminAndApp(
+            database, "openid", "admin:grants:read", "admin:grants:write",
+            appConfig = REFRESH_ENABLED,
+            appScopes = REFRESHABLE_SCOPES,
+        ) { sympauthy, admin, app ->
+            val adminToken = signUpFirstAdmin(sympauthy, admin)
             val laptop = signUpAndExchange(sympauthy, app)
             val laptopGrant = listGrants(sympauthy, adminToken, mapOf("client" to app.clientId())).single()
-            val phone = exchange(
-                sympauthy, app,
-                app.newFlow().withSignInHandler { Credentials.of(DEFAULT_EMAIL, DEFAULT_PASSWORD) }.run(),
-            )
+            val phone = signInAndExchange(sympauthy, app)
 
             assertEquals(1, revokeGrant(sympauthy, adminToken, laptopGrant.grantId), "one grant should be revoked")
 
@@ -108,9 +107,7 @@ class GrantFeatureIT : AbstractSympauthyIT() {
         database: Database,
         block: (SympauthyContainer, InteractiveFlowRegistry, String, List<String>) -> Unit,
     ) {
-        val confidentialClient = Client.confidentialClient(clientId, CLIENT_SECRET)
-
-        withContainer(database, REFRESH_ENABLED, confidentialClient, REFRESHABLE_SCOPES) { sympauthy, registry ->
+        withContainer(database, REFRESH_ENABLED, confidentialClient(), REFRESHABLE_SCOPES) { sympauthy, registry ->
             val tokens = signUpAndExchange(sympauthy, registry)
             val refreshToken = checkNotNull(tokens.refreshToken) { "refresh-enabled should yield a refresh token" }
             val accessTokens = listOf(tokens.accessToken) +
@@ -123,29 +120,6 @@ class GrantFeatureIT : AbstractSympauthyIT() {
                 )
             }
             block(sympauthy, registry, refreshToken, accessTokens)
-        }
-    }
-
-    /**
-     * Starts a container holding the admin client of [admin] and the confidential client of [app], whose grants
-     * refresh, and runs [block] against it.
-     */
-    private fun withAdminAndApp(
-        database: Database,
-        block: (SympauthyContainer, InteractiveFlowRegistry, InteractiveFlowRegistry) -> Unit,
-    ) {
-        database.createFixture().use { fixture ->
-            InteractiveFlowRegistry.forClient(Client.publicClient(ADMIN_CLIENT_ID)).use { admin ->
-                InteractiveFlowRegistry.forClient(Client.confidentialClient(APP_CLIENT_ID, CLIENT_SECRET))
-                    .withFlowId(APP_FLOW_ID)
-                    .withScopes(*REFRESHABLE_SCOPES.toTypedArray())
-                    .use { app ->
-                        container(fixture, config(app) and REFRESH_ENABLED, admin, app)
-                            .withAdmin()
-                            .withAdminClient(admin, "openid", "admin:grants:read", "admin:grants:write")
-                            .use { sympauthy -> withStartedContainer(sympauthy) { block(it, admin, app) } }
-                    }
-            }
         }
     }
 
@@ -166,13 +140,6 @@ class GrantFeatureIT : AbstractSympauthyIT() {
         }?.grantsRevoked ?: fail("revoking grant $grantId should answer how many grants were revoked")
 
     private companion object {
-        const val CLIENT_SECRET = "grant-feature-secret-value"
-        const val ADMIN_CLIENT_ID = "admin-console"
-        const val ADMIN_EMAIL = "admin@example.com"
-        const val APP_CLIENT_ID = "app"
-        const val APP_FLOW_ID = "app-flow"
-        val REFRESH_ENABLED = mapOf("auth" to mapOf("token" to mapOf("refresh-enabled" to true)))
-
         @JvmStatic
         fun revokedTokensAcrossDatabases(): List<Arguments> =
             Database.entries.flatMap { database ->

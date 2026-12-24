@@ -17,7 +17,12 @@ import com.sympauthy.it.AuditLogRecord.Companion.REMOVE_PRIVILEGES
 import com.sympauthy.it.AuditLogRecord.Companion.UPDATE_USER
 import com.sympauthy.it.Database
 import com.sympauthy.it.MockCollector
-import com.sympauthy.testcontainers.Client
+import com.sympauthy.it.assertOAuthError
+import com.sympauthy.it.credentials
+import com.sympauthy.it.httpGet
+import com.sympauthy.it.httpPostForm
+import com.sympauthy.it.query
+import com.sympauthy.it.requireIdToken
 import com.sympauthy.testcontainers.SympauthyContainer
 import com.sympauthy.testcontainers.flow.Credentials
 import com.sympauthy.testcontainers.flow.InteractiveFlowRegistry
@@ -66,7 +71,7 @@ class AuditRecordFeatureIT : AbstractSympauthyIT() {
                     .run()
                 val userId = subjectOf(sympauthy, exchange(sympauthy, registry, signedUp).idToken)
 
-                val signUp = awaitRecords(collector, listOf(CREATE_USER, UPDATE_USER, ENABLE_MFA_FACTORS, LOGON))
+                val signUp = collector.awaitRecords(listOf(CREATE_USER, UPDATE_USER, ENABLE_MFA_FACTORS, LOGON))
                 assertEquals(1, signUp.map { it["metadata.correlation_uid"] }.distinct().size, "one change: $signUp")
                 signUp.forEach { assertEquals(userId, it["user.uid"], "every event names the account: $it") }
                 assertEquals(
@@ -85,7 +90,7 @@ class AuditRecordFeatureIT : AbstractSympauthyIT() {
                     requireIdToken(exchange(sympauthy, registry, signedIn).idToken),
                 )
 
-                val logon = awaitRecords(collector, listOf(LOGON), since).single()
+                val logon = collector.awaitRecords(listOf(LOGON), since).single()
                 assertEquals(true, logon["is_mfa"], "a second factor was proven")
                 assertEquals(userId, logon["user.uid"], "the Logon names the account")
                 assertEquals(userId, logon["actor.user.uid"], "the person made the request")
@@ -107,14 +112,14 @@ class AuditRecordFeatureIT : AbstractSympauthyIT() {
         MockCollector().use { collector ->
             withContainer(database, collector.config() and ADMIN_TURNED_OFF) { sympauthy, registry ->
                 val userId = subjectOf(sympauthy, signUpAndExchange(sympauthy, registry).idToken)
-                awaitRecords(collector, listOf(CREATE_USER, UPDATE_USER, LOGON))
+                collector.awaitRecords(listOf(CREATE_USER, UPDATE_USER, LOGON))
                 val since = collector.records.size
 
                 refuseSignIn(sympauthy, registry, DEFAULT_EMAIL, "not-the-password")
                 refuseSignIn(sympauthy, registry, "nobody@example.com", DEFAULT_PASSWORD)
                 signIn(sympauthy, registry, DEFAULT_EMAIL)
 
-                val logons = awaitRecords(collector, listOf(LOGON, LOGON), since)
+                val logons = collector.awaitRecords(listOf(LOGON, LOGON), since)
                 val failed = logons.single { it["status_id"] == 2L }
                 assertEquals("INVALID_CREDENTIALS", failed["status_detail"])
                 assertEquals(userId, failed["user.uid"], "the failed Logon names the account")
@@ -128,8 +133,8 @@ class AuditRecordFeatureIT : AbstractSympauthyIT() {
     @EnumSource(Database::class)
     fun revokedGrantIsRecordedAsALogoffNamingWhoRevokedIt(database: Database) {
         MockCollector().use { collector ->
-            withAdminAndApp(database, collector, REFRESHABLE_SCOPES) { sympauthy, admin, app ->
-                val adminToken = signUpFirstAdmin(sympauthy, admin, ADMIN_EMAIL)
+            withExportingAdminAndApp(database, collector, REFRESHABLE_SCOPES) { sympauthy, admin, app ->
+                val adminToken = signUpFirstAdmin(sympauthy, admin)
                 val adminId = SignedJWT.parse(adminToken).jwtClaimsSet.subject
                 val first = signUpAndExchange(sympauthy, app)
                 val userId = subjectOf(sympauthy, first.idToken)
@@ -137,15 +142,18 @@ class AuditRecordFeatureIT : AbstractSympauthyIT() {
 
                 revoke(sympauthy, checkNotNull(revoked.refreshToken), app)
                 val logout = httpGet(
-                    checkNotNull(discovery(sympauthy).endSessionEndpoint) +
-                        "?id_token_hint=" + encode(requireIdToken(loggedOut.idToken)) +
-                        "&post_logout_redirect_uri=" + encode(SIGNED_OUT_URI),
+                    checkNotNull(discovery(sympauthy).endSessionEndpoint) + "?" + query(
+                        mapOf(
+                            "id_token_hint" to requireIdToken(loggedOut.idToken),
+                            "post_logout_redirect_uri" to SIGNED_OUT_URI,
+                        ),
+                    ),
                 )
                 assertEquals(303, logout.statusCode(), "the logout should succeed, body=${logout.body()}")
                 val byAdmin = listOf(first, last).map { sidOf(sympauthy, it.idToken) }
                 revokeGrants(sympauthy, adminToken, byAdmin.map(UUID::fromString))
 
-                val logoffs = awaitRecords(collector, List(4) { LOGOFF }, about = { it.eventName == LOGOFF })
+                val logoffs = collector.awaitRecords(List(4) { LOGOFF }, about = { it.eventName == LOGOFF })
                     .associateBy { it["session.uid"] }
                 logoffs.values.forEach { assertEquals(userId, it["user.uid"], "a Logoff names the person: $it") }
                 listOf(revoked, loggedOut).map { sidOf(sympauthy, it.idToken) }.forEach { sid ->
@@ -170,14 +178,14 @@ class AuditRecordFeatureIT : AbstractSympauthyIT() {
     @EnumSource(Database::class)
     fun consentIsRecordedWhereItWidensAndWhereItIsRevoked(database: Database) {
         MockCollector().use { collector ->
-            withAdminAndApp(database, collector, CONSENTED_SCOPES) { sympauthy, admin, app ->
-                val adminToken = signUpFirstAdmin(sympauthy, admin, ADMIN_EMAIL)
+            withExportingAdminAndApp(database, collector, CONSENTED_SCOPES) { sympauthy, admin, app ->
+                val adminToken = signUpFirstAdmin(sympauthy, admin)
                 val adminId = SignedJWT.parse(adminToken).jwtClaimsSet.subject
                 val userId = subjectOf(sympauthy, signUpAndExchange(sympauthy, app).idToken)
                 val person: (AuditLogRecord) -> Boolean = { it["user.uid"] == userId }
 
-                val assigned = awaitRecords(
-                    collector, listOf(CREATE_USER, UPDATE_USER, ASSIGN_PRIVILEGES, LOGON), about = person,
+                val assigned = collector.awaitRecords(
+                    listOf(CREATE_USER, UPDATE_USER, ASSIGN_PRIVILEGES, LOGON), about = person,
                 ).single { it.eventName == ASSIGN_PRIVILEGES }
                 assertTrue(
                     (assigned["privileges"] as List<*>).contains("email"),
@@ -187,14 +195,14 @@ class AuditRecordFeatureIT : AbstractSympauthyIT() {
 
                 val since = collector.records.size
                 signInAndExchange(sympauthy, app)
-                awaitRecords(collector, listOf(LOGON), since, person)
+                collector.awaitRecords(listOf(LOGON), since, person)
 
                 val beforeRevocation = collector.records.size
                 withApiClient(sympauthy, token = adminToken) { ctx ->
                     ctx.getBean(AdminApi::class.java).revokeConsent(UUID.fromString(userId), AUDIENCE).block()
                 }
-                val removed = awaitRecords(
-                    collector, listOf(REMOVE_PRIVILEGES, LOGOFF, LOGOFF), beforeRevocation, person,
+                val removed = collector.awaitRecords(
+                    listOf(REMOVE_PRIVILEGES, LOGOFF, LOGOFF), beforeRevocation, person,
                 ).single { it.eventName == REMOVE_PRIVILEGES }
                 assertEquals(assigned["privileges"], removed["privileges"], "the scopes whose consent was revoked")
                 assertEquals(adminId, removed["actor.user.uid"], "the administrator revoked it: $removed")
@@ -206,11 +214,10 @@ class AuditRecordFeatureIT : AbstractSympauthyIT() {
     @EnumSource(Database::class)
     fun clientFailingToAuthenticateIsRecordedAndATokenRequestIsNot(database: Database) {
         MockCollector().use { collector ->
-            val client = Client.confidentialClient(clientId, CLIENT_SECRET)
-            val exported = collector.config() and ADMIN_TURNED_OFF and tokensIssued
-            withContainer(database, exported, client, REFRESHABLE_SCOPES) { sympauthy, registry ->
+            val exported = collector.config() and ADMIN_TURNED_OFF and REFRESH_ENABLED
+            withContainer(database, exported, confidentialClient(), REFRESHABLE_SCOPES) { sympauthy, registry ->
                 val tokens = signUpAndExchange(sympauthy, registry)
-                awaitRecords(collector, listOf(CREATE_USER, UPDATE_USER, LOGON))
+                collector.awaitRecords(listOf(CREATE_USER, UPDATE_USER, LOGON))
                 val since = collector.records.size
 
                 val signedIn = signInAndExchange(sympauthy, registry)
@@ -226,7 +233,7 @@ class AuditRecordFeatureIT : AbstractSympauthyIT() {
                 val wrongSecret = httpPostForm(tokenEndpoint, clientCredentials(clientId, "not-the-secret"))
                 assertOAuthError(wrongSecret, 401, "invalid_client", "a wrong secret is refused")
 
-                val logons = awaitRecords(collector, listOf(LOGON, LOGON), since)
+                val logons = collector.awaitRecords(listOf(LOGON, LOGON), since)
                 val failed = logons.single { it["status_id"] == 2L }
                 assertEquals("INVALID_CREDENTIALS", failed["status_detail"])
                 assertEquals(clientId, failed["user.uid"], "the failed Logon names the client")
@@ -245,19 +252,12 @@ class AuditRecordFeatureIT : AbstractSympauthyIT() {
         login: String,
         password: String,
     ) {
-        val state = withFlowClient(sympauthy) { internalState(it.get(authorizeUrl(sympauthy, registry))) }
-        withApiClient(sympauthy, state = state) { ctx ->
+        withApiClient(sympauthy, state = authorizationState(sympauthy, registry)) { ctx ->
             assertThrows<HttpClientResponseException>("the sign-in of $login should be refused") {
                 ctx.getBean(FlowApi::class.java).signIn(SignInInputResource(login = login, password = password)).block()
             }
         }
     }
-
-    /** Signs the person in with the default password through [registry]'s flow, and exchanges the code. */
-    private fun signInAndExchange(sympauthy: SympauthyContainer, registry: InteractiveFlowRegistry) = exchange(
-        sympauthy, registry,
-        registry.newFlow().withSignInHandler { Credentials.of(DEFAULT_EMAIL, DEFAULT_PASSWORD) }.run(),
-    )
 
     /** The `sid` of [idToken], the grant it was issued under. */
     private fun sidOf(sympauthy: SympauthyContainer, idToken: String?): String =
@@ -276,56 +276,24 @@ class AuditRecordFeatureIT : AbstractSympauthyIT() {
     )
 
     /**
-     * Starts a container exporting to [collector], holding the admin client of `admin` and the confidential client of
-     * `app`, whose grants refresh and whose authorization asks for [scopes], and runs [block] against it.
+     * [withAdminAndApp] exporting to [collector], where the app's grants refresh, its authorization asks for
+     * [scopes], and a person signed out through it is sent back to [SIGNED_OUT_URI].
      */
-    private fun withAdminAndApp(
+    private fun withExportingAdminAndApp(
         database: Database,
         collector: MockCollector,
         scopes: List<String>,
         block: (SympauthyContainer, InteractiveFlowRegistry, InteractiveFlowRegistry) -> Unit,
-    ) {
-        database.createFixture().use { fixture ->
-            InteractiveFlowRegistry.forClient(Client.publicClient(ADMIN_CLIENT_ID)).use { admin ->
-                InteractiveFlowRegistry.forClient(Client.confidentialClient(APP_CLIENT_ID, CLIENT_SECRET))
-                    .withFlowId(APP_FLOW_ID)
-                    .withScopes(*scopes.toTypedArray())
-                    .use { app ->
-                        val appConfig = mapOf(
-                            "auth" to mapOf("token" to mapOf("refresh-enabled" to true)),
-                            "clients" to mapOf(
-                                APP_CLIENT_ID to mapOf(
-                                    "allowed-scopes" to (REFRESHABLE_SCOPES + scopes).distinct(),
-                                    "allowed-post-logout-redirect-uris" to listOf(SIGNED_OUT_URI),
-                                ),
-                            ),
-                        )
-                        container(fixture, config(app) and appConfig and collector.config(), admin, app)
-                            .withAdmin()
-                            .withAdminClient(admin, "openid", "admin:grants:write", "admin:consent:write")
-                            .use { sympauthy -> withStartedContainer(sympauthy) { block(it, admin, app) } }
-                    }
-            }
-        }
-    }
-
-    private val tokensIssued = mapOf(
-        "auth" to mapOf("token" to mapOf("refresh-enabled" to true)),
-        "clients" to mapOf(
-            clientId to mapOf(
-                "allowed-grant-types" to listOf("authorization_code", "refresh_token", "client_credentials"),
-            ),
+    ) = withAdminAndApp(
+        database, "openid", "admin:grants:write", "admin:consent:write",
+        appConfig = REFRESH_ENABLED and collector.config() and mapOf(
+            "clients" to mapOf(APP_CLIENT_ID to mapOf("allowed-post-logout-redirect-uris" to listOf(SIGNED_OUT_URI))),
         ),
+        appScopes = scopes,
+        block = block,
     )
 
     private companion object {
-        const val ADMIN_CLIENT_ID = "admin-console"
-        const val ADMIN_EMAIL = "admin@example.com"
-        const val APP_CLIENT_ID = "app"
-        const val APP_FLOW_ID = "app-flow"
-        const val CLIENT_SECRET = "audit-record-secret-value"
-        const val SIGNED_OUT_URI = "https://app.example.com/signed-out"
-
         /** The audience every client but the administration's belongs to where none is named. */
         const val AUDIENCE = "default"
 

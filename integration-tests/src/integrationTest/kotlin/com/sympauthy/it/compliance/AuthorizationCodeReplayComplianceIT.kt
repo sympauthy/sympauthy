@@ -2,7 +2,6 @@ package com.sympauthy.it.compliance
 
 import com.sympauthy.it.AbstractSympauthyIT
 import com.sympauthy.it.Database
-import com.sympauthy.testcontainers.Client
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.params.ParameterizedTest
@@ -35,10 +34,7 @@ class AuthorizationCodeReplayComplianceIT : AbstractSympauthyIT() {
     @ParameterizedTest(name = "a used authorization code cannot be replayed on {0}")
     @EnumSource(Database::class)
     fun usedAuthorizationCodeCannotBeReplayed(database: Database) {
-        val refreshEnabled = mapOf("auth" to mapOf("token" to mapOf("refresh-enabled" to true)))
-        val confidentialClient = Client.confidentialClient(clientId, CLIENT_SECRET)
-
-        withContainer(database, refreshEnabled, confidentialClient, REFRESHABLE_SCOPES) { sympauthy, registry ->
+        withContainer(database, REFRESH_ENABLED, confidentialClient(), REFRESHABLE_SCOPES) { sympauthy, registry ->
             val result = signUp(registry)
             val tokens = exchange(sympauthy, registry, result)
             val accessToken = tokens.accessToken
@@ -76,9 +72,5 @@ class AuthorizationCodeReplayComplianceIT : AbstractSympauthyIT() {
                 "a replayed code must revoke the tokens every refresh descended from the first exchange issued",
             )
         }
-    }
-
-    private companion object {
-        const val CLIENT_SECRET = "authorization-code-replay-secret-value"
     }
 }

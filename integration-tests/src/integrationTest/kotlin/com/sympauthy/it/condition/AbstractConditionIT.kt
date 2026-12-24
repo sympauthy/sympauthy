@@ -2,6 +2,8 @@ package com.sympauthy.it.condition
 
 import com.nimbusds.jose.util.JSONObjectUtils
 import com.sympauthy.it.AbstractSympauthyIT
+import com.sympauthy.it.await
+import com.sympauthy.it.httpGet
 import com.sympauthy.testcontainers.SympauthyContainer
 import org.junit.jupiter.api.Assertions.assertEquals
 import java.time.Duration

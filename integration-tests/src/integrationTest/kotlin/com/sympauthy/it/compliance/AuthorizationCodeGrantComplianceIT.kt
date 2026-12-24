@@ -2,6 +2,8 @@ package com.sympauthy.it.compliance
 
 import com.sympauthy.it.AbstractSympauthyIT
 import com.sympauthy.it.Database
+import com.sympauthy.it.credentials
+import com.sympauthy.it.requireIdToken
 import com.sympauthy.testcontainers.Client
 import com.sympauthy.testcontainers.flow.FlowStep
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -42,16 +44,12 @@ class AuthorizationCodeGrantComplianceIT : AbstractSympauthyIT() {
             override fun client(clientId: String): Client = Client.publicClient(clientId)
         },
         CONFIDENTIAL("confidential") {
-            override fun client(clientId: String): Client = Client.confidentialClient(clientId, SECRET)
+            override fun client(clientId: String): Client = Client.confidentialClient(clientId, CLIENT_SECRET)
         };
 
         abstract fun client(clientId: String): Client
 
         override fun toString(): String = label
-
-        private companion object {
-            const val SECRET = "confidential-flow-secret-value"
-        }
     }
 
     @ParameterizedTest(name = "authorization code + PKCE yields a signed id_token for a {1} client on {0}")

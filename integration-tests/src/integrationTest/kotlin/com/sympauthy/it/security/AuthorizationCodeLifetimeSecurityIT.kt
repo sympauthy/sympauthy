@@ -2,7 +2,6 @@ package com.sympauthy.it.security
 
 import com.sympauthy.it.AbstractSympauthyIT
 import com.sympauthy.it.Database
-import com.sympauthy.testcontainers.Client
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.params.ParameterizedTest
@@ -52,9 +51,7 @@ class AuthorizationCodeLifetimeSecurityIT : AbstractSympauthyIT() {
     @ParameterizedTest(name = "a spent code presented past its lifetime revokes nothing on {0}")
     @EnumSource(Database::class)
     fun spentCodePresentedPastItsLifetimeRevokesNothing(database: Database) {
-        val confidentialClient = Client.confidentialClient(clientId, CLIENT_SECRET)
-
-        withContainer(database, SHORT_CODES, confidentialClient) { sympauthy, registry ->
+        withContainer(database, SHORT_CODES, confidentialClient()) { sympauthy, registry ->
             val result = signUp(registry)
             val accessToken = checkNotNull(exchange(sympauthy, registry, result).accessToken) {
                 "the first exchange should return an access token"
@@ -73,8 +70,6 @@ class AuthorizationCodeLifetimeSecurityIT : AbstractSympauthyIT() {
     }
 
     private companion object {
-        const val CLIENT_SECRET = "authorization-code-lifetime-secret-value"
-
         /** Long enough for a client to exchange a code it was just redirected with, on a slow runner too. */
         const val CODE_LIFETIME_SECONDS = 10L
 

@@ -3,7 +3,7 @@ package com.sympauthy.it.compliance
 import com.nimbusds.jwt.SignedJWT
 import com.sympauthy.it.AbstractSympauthyIT
 import com.sympauthy.it.Database
-import com.sympauthy.testcontainers.Client
+import com.sympauthy.it.requireIdToken
 import com.sympauthy.testcontainers.SympauthyContainer
 import com.sympauthy.testcontainers.flow.InteractiveFlowRegistry
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -106,11 +106,7 @@ class AuthenticationTimeComplianceIT : AbstractSympauthyIT() {
         return introspection.authTime
     }
 
-    private fun confidentialClient() = Client.confidentialClient(clientId, CLIENT_SECRET)
-
     private companion object {
         const val AUTH_TIME = "auth_time"
-        const val CLIENT_SECRET = "authentication-time-secret-value"
-        val REFRESH_ENABLED = mapOf("auth" to mapOf("token" to mapOf("refresh-enabled" to true)))
     }
 }

@@ -2,6 +2,7 @@ package com.sympauthy.it.feature
 
 import com.sympauthy.it.AbstractSympauthyIT
 import com.sympauthy.it.Database
+import com.sympauthy.it.credentials
 import com.sympauthy.testcontainers.flow.FlowStep
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -26,10 +27,10 @@ class SecondFactorBeforeClaimsFeatureIT : AbstractSympauthyIT() {
     @ParameterizedTest(name = "a sign-up is asked for the second factor before the claims on {0}")
     @EnumSource(Database::class)
     fun signUpIsAskedForTheSecondFactorBeforeTheClaims(database: Database) {
-        withContainer(database, extraConfig = secondFactorAndClaimConfig(), scopes = SCOPES) { _, registry ->
+        withContainer(database, extraConfig = secondFactorAndClaimConfig(), scopes = PROFILE_SCOPES) { _, registry ->
             val flow = registry.newFlow()
                 .withSignUpHandler { credentials() }
-                .withClaimsHandler { requested -> requested.associate { it.id() to NAME } }
+                .withClaimsHandler { requested -> requested.associate { it.id() to DEFAULT_NAME } }
             flow.run()
 
             val pages = flow.stepTypes()
@@ -44,22 +45,9 @@ class SecondFactorBeforeClaimsFeatureIT : AbstractSympauthyIT() {
         }
     }
 
-    /**
-     * TOTP enabled and required, `name` required, and the client allowed and defaulted to the `profile` scope that
-     * brings `name` onto the claims step. The base configuration allows the client `openid` alone and defaults it
-     * to the same, so both lists are overridden with the pair.
-     */
+    /** TOTP enabled and required, and a required `name`, which the `profile` scope brings onto the claims step. */
     private fun secondFactorAndClaimConfig(): Map<String, Any> = mapOf(
         "claims" to mapOf("name" to mapOf("enabled" to true, "required" to true)),
         "mfa" to mapOf("required" to true, "totp" to mapOf("enabled" to true)),
-        "clients" to mapOf(
-            clientId to mapOf("allowed-scopes" to SCOPES, "default-scopes" to SCOPES),
-        ),
     )
-
-    private companion object {
-        const val NAME = "Ada Lovelace"
-
-        val SCOPES = listOf("openid", "profile")
-    }
 }

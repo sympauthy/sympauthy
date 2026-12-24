@@ -254,8 +254,10 @@ redirect or a header. A well-formed request carrying an unusual value is not one
 **A rejected call is inspected inside the client block.** The response buffer is released when the
 context closes.
 
-**A helper a second scenario needs moves into `AbstractSympauthyIT`, or into a top-level file when
-it holds no state.**
+**A helper a second scenario needs moves into `AbstractSympauthyIT` when it reads a container or the
+configuration of one, and into a top-level file of its package when it reads neither.** Make a
+helper reading what one object holds, such as the records a mock collector took, a member of that
+object.
 
 **A wait that can be polled is polled.** A lifetime under test is configured to its shortest value.
 

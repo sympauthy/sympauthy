@@ -2,16 +2,17 @@ package com.sympauthy.it.feature
 
 import com.sympauthy.it.AbstractSympauthyIT
 import com.sympauthy.it.Database
+import com.sympauthy.it.SVG
+import com.sympauthy.it.await
+import com.sympauthy.it.httpGet
+import com.sympauthy.it.httpPost
+import com.sympauthy.it.withImageHost
 import com.sympauthy.testcontainers.SympauthyContainer
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
-import org.testcontainers.images.builder.Transferable
-import java.net.URI
-import java.net.http.HttpClient
-import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
@@ -36,7 +37,7 @@ class BrandingFeatureIT : AbstractSympauthyIT() {
     @ParameterizedTest(name = "answers the default brand with nothing configured on {0}")
     @EnumSource(Database::class)
     fun answersTheDefaultBrandWithNothingConfigured(database: Database) {
-        withBrandedContainer(database, emptyMap()) { sympauthy ->
+        withBrandedContainer(database) { sympauthy ->
             val stylesheet = get(sympauthy, "/branding/tokens.css").body()
             assertTrue("--primary:" in stylesheet, "the design system's tokens are in the native image")
             listOf("icon", "logo", "logo-dark").forEach { image ->
@@ -55,7 +56,7 @@ class BrandingFeatureIT : AbstractSympauthyIT() {
     @ParameterizedTest(name = "answers the configured file on {0}")
     @EnumSource(Database::class)
     fun answersTheConfiguredFile(database: Database) {
-        withBrandedContainer(database, uiConfig("logo" to LOGO_PATH)) { sympauthy ->
+        withBrandedContainer(database, "logo" to LOGO_PATH) { sympauthy ->
             assertEquals(SVG, get(sympauthy, "/branding/logo").body())
             assertEquals(SVG, get(sympauthy, "/branding/logo-dark").body(), "the logo stands in for the dark one")
         }
@@ -67,7 +68,7 @@ class BrandingFeatureIT : AbstractSympauthyIT() {
         val requests = AtomicInteger()
         val query = AtomicReference<String>()
         withImageHost(status = { requests.incrementAndGet(); 200 }, onRequest = { query.set(it.rawQuery) }) { url ->
-            withBrandedContainer(database, uiConfig("logo" to "$url?$SIGNED_QUERY")) { sympauthy ->
+            withBrandedContainer(database, "logo" to "$url?$SIGNED_QUERY") { sympauthy ->
                 val logo = awaitBody(sympauthy, "/branding/logo") { it == SVG }
                 assertEquals(SVG, logo)
                 repeat(3) { get(sympauthy, "/branding/logo") }
@@ -77,44 +78,12 @@ class BrandingFeatureIT : AbstractSympauthyIT() {
         }
     }
 
-    private fun uiConfig(vararg ui: Pair<String, Any>): Map<String, Any> = mapOf("ui" to mapOf(*ui))
-
-    private fun withBrandedContainer(
-        database: Database,
-        config: Map<String, Any>,
-        block: (SympauthyContainer) -> Unit,
-    ) = withCustomContainer(
-        database,
-        build = { fixture, registry ->
-            container(fixture, config(registry) and ADMIN_TURNED_OFF and config, registry)
-                .withCopyToContainer(Transferable.of(SVG), LOGO_PATH)
-        },
-        block = { sympauthy, _ -> block(sympauthy) },
-    )
-
-    /**
-     * Runs [block] with the address of a host on this machine, reachable from the containers started in it, which
-     * answers [SVG] under the status [status] gives, handing each request's address to [onRequest].
-     */
-    private fun withImageHost(status: () -> Int, onRequest: (URI) -> Unit = {}, block: (String) -> Unit) =
-        withHost("/logo.svg", { exchange ->
-            onRequest(exchange.requestURI)
-            val body = SVG.toByteArray()
-            exchange.sendResponseHeaders(status(), body.size.toLong())
-            exchange.responseBody.use { it.write(body) }
-        }, block)
-
     private fun get(sympauthy: SympauthyContainer, path: String): HttpResponse<String> =
         httpGet("${sympauthy.baseUrl}$path")
 
-    /**
-     * [path] asked for with [accept] as the only type accepted, which [get] cannot do: `httpGet` always adds its own.
-     */
+    /** [path] asked for with [accept] as the only type accepted. */
     private fun getAccepting(sympauthy: SympauthyContainer, path: String, accept: String): HttpResponse<String> =
-        HttpClient.newHttpClient().send(
-            HttpRequest.newBuilder(URI.create("${sympauthy.baseUrl}$path")).header("Accept", accept).GET().build(),
-            HttpResponse.BodyHandlers.ofString(),
-        )
+        httpGet("${sympauthy.baseUrl}$path", mapOf("Accept" to accept))
 
     /**
      * The body of [path] once [accepted] holds of it: an image is fetched after the server is up.
@@ -129,8 +98,6 @@ class BrandingFeatureIT : AbstractSympauthyIT() {
     }
 
     private companion object {
-        const val LOGO_PATH = "/branding/logo.svg"
         const val SIGNED_QUERY = "sig=abc+def/ghi="
-        const val SVG = """<svg xmlns="http://www.w3.org/2000/svg"><title>Acme</title></svg>"""
     }
 }

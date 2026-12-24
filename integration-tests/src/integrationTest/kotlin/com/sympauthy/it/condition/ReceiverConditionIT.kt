@@ -1,6 +1,8 @@
 package com.sympauthy.it.condition
 
 import com.sympauthy.it.Database
+import com.sympauthy.it.await
+import com.sympauthy.it.withHost
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
@@ -17,8 +19,9 @@ import java.util.concurrent.atomic.AtomicInteger
  * The scenario declares a receiver of the `authorization` callback answering `500`, references it from the client, and
  * signs a person up and in until its breaker opens: each authorization completes under the policy, and `/health`
  * lists the receiver by its id under `receivers`. The next authorization completes without the receiver hearing of it.
- * Once the receiver answers and the breaker has refused calls for its whole open duration, the next authorization is
- * its test call, and the receiver is reported up once its quiet period has passed.
+ * Once the receiver answers, authorizations go on completing without it until the breaker has refused calls for its
+ * whole open duration; the first after that is its test call, and the receiver is reported up once its quiet period
+ * has passed.
  *
  * Source: [#827](https://github.com/sympauthy/sympauthy/issues/827) and
  * [#842](https://github.com/sympauthy/sympauthy/issues/842), and `docs/design/logging.md`.
@@ -34,7 +37,7 @@ class ReceiverConditionIT : AbstractConditionIT() {
         withWebhook(calls, answering) { url ->
             withCustomContainer(
                 database,
-                build = { fixture, registry ->
+                build = { fixture, (registry) ->
                     val receiver = mapOf(
                         "receivers" to mapOf(
                             RECEIVER to mapOf("url" to url, "secret" to SECRET, "callbacks" to listOf("authorization")),
@@ -47,7 +50,7 @@ class ReceiverConditionIT : AbstractConditionIT() {
                         registry,
                     )
                 },
-            ) { sympauthy, registry ->
+            ) { sympauthy, (registry) ->
                 assertIndicator(health(sympauthy), "receivers", "UP", "feature")
 
                 signUp(registry)
@@ -66,10 +69,11 @@ class ReceiverConditionIT : AbstractConditionIT() {
                 assertEquals(FAILURE_THRESHOLD, calls.get(), "an open breaker does not call the receiver")
 
                 answering.set(true)
-                Thread.sleep(OPEN_DURATION.toMillis())
-
-                signIn(sympauthy, registry, DEFAULT_EMAIL)
-                assertEquals(FAILURE_THRESHOLD + 1, calls.get(), "the breaker lets its test call through")
+                await {
+                    signIn(sympauthy, registry, DEFAULT_EMAIL)
+                    calls.get() > FAILURE_THRESHOLD
+                }
+                assertEquals(FAILURE_THRESHOLD + 1, calls.get(), "the breaker lets one test call through")
                 awaitHealth(sympauthy) { it.indicator("receivers").status == "UP" }
             }
         }

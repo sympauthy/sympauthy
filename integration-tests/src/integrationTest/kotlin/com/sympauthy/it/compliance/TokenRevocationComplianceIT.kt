@@ -34,28 +34,18 @@ class TokenRevocationComplianceIT : AbstractSympauthyIT() {
     @ParameterizedTest(name = "a revoked access token introspects as inactive on {0}")
     @EnumSource(Database::class)
     fun revokedAccessTokenIntrospectsAsInactive(database: Database) {
-        val confidentialClient = mapOf(
-            "clients" to mapOf(
-                CONFIDENTIAL_CLIENT_ID to mapOf(
-                    "public" to false,
-                    "secret" to CONFIDENTIAL_CLIENT_SECRET,
-                    "allowed-grant-types" to listOf("client_credentials"),
-                ),
-            ),
-        )
-
-        withContainer(database, confidentialClient) { sympauthy, _ ->
-            val accessToken = clientCredentialsToken(sympauthy, CONFIDENTIAL_CLIENT_ID, CONFIDENTIAL_CLIENT_SECRET)
+        withContainer(database, client = confidentialClient()) { sympauthy, registry ->
+            val accessToken = clientCredentialsToken(sympauthy, registry)
 
             assertEquals(
-                true, introspect(sympauthy, accessToken, CONFIDENTIAL_CLIENT_ID, CONFIDENTIAL_CLIENT_SECRET).active,
+                true, introspect(sympauthy, accessToken, registry).active,
                 "the freshly issued token should introspect as active",
             )
 
-            revoke(sympauthy, accessToken, CONFIDENTIAL_CLIENT_ID, CONFIDENTIAL_CLIENT_SECRET)
+            revoke(sympauthy, accessToken, registry)
 
             assertEquals(
-                false, introspect(sympauthy, accessToken, CONFIDENTIAL_CLIENT_ID, CONFIDENTIAL_CLIENT_SECRET).active,
+                false, introspect(sympauthy, accessToken, registry).active,
                 "a revoked token must introspect as inactive",
             )
         }
@@ -64,17 +54,7 @@ class TokenRevocationComplianceIT : AbstractSympauthyIT() {
     @ParameterizedTest(name = "a public client revokes its refresh token on {0}")
     @EnumSource(Database::class)
     fun publicClientRevokesItsRefreshToken(database: Database) {
-        val refreshAllowed = mapOf(
-            "auth" to mapOf("token" to mapOf("refresh-enabled" to true)),
-            "clients" to mapOf(
-                clientId to mapOf(
-                    "allowed-grant-types" to listOf("authorization_code", "refresh_token"),
-                    "allowed-scopes" to REFRESHABLE_SCOPES,
-                ),
-            ),
-        )
-
-        withContainer(database, refreshAllowed, scopes = REFRESHABLE_SCOPES) { sympauthy, registry ->
+        withContainer(database, REFRESH_ENABLED, scopes = REFRESHABLE_SCOPES) { sympauthy, registry ->
             val tokens = signUpAndExchange(sympauthy, registry)
             val issued = checkNotNull(tokens.refreshToken) { "the refresh grant should yield a refresh token" }
 
@@ -89,10 +69,5 @@ class TokenRevocationComplianceIT : AbstractSympauthyIT() {
                 "a revoked refresh token must not be refreshed",
             )
         }
-    }
-
-    private companion object {
-        const val CONFIDENTIAL_CLIENT_ID = "confidential-client"
-        const val CONFIDENTIAL_CLIENT_SECRET = "confidential-client-secret-value"
     }
 }

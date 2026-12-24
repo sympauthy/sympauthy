@@ -4,11 +4,11 @@ import com.sympauthy.api.client.api.AdminApi
 import com.sympauthy.api.client.model.AdminInteractiveFlowSessionDebugInformationResource
 import com.sympauthy.it.AbstractSympauthyIT
 import com.sympauthy.it.Database
-import com.sympauthy.it.DatabaseFixture
+import com.sympauthy.it.httpGet
+import com.sympauthy.it.location
 import com.sympauthy.testcontainers.SympauthyContainer
 import com.sympauthy.testcontainers.flow.Credentials
 import com.sympauthy.testcontainers.flow.FlowOutcome
-import com.sympauthy.testcontainers.flow.InteractiveFlowRegistry
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.fail
 import org.junit.jupiter.api.Tag
@@ -34,16 +34,12 @@ class InteractiveFlowSessionDebugFeatureIT : AbstractSympauthyIT() {
     @ParameterizedTest(name = "an authorization publishes the date of its consent as a string on {0}")
     @EnumSource(Database::class)
     fun authorizationPublishesTheDateOfItsConsentAsAString(database: Database) {
-        withCustomContainer(
-            database,
-            build = { fixture, registry -> adminReadingContainer(fixture, registry) },
-        ) { sympauthy, registry ->
-            val adminToken = signUpFirstAdmin(sympauthy, registry, ADMIN_EMAIL)
+        withAdminContainer(database, "openid", "admin:interactive-flow-sessions:read") { sympauthy, registry ->
+            val adminToken = signUpFirstAdmin(sympauthy, registry)
 
             val authorize = httpGet(authorizeUrl(sympauthy, registry))
             assertEquals(303, authorize.statusCode(), "authorize should redirect to the first step")
-            val signInPage = authorize.headers().firstValue("Location")
-                .orElseGet { error("authorize 303 had no Location") }
+            val signInPage = authorize.location ?: error("authorize 303 had no Location")
             val sessionId = ongoingSessionId(sympauthy, adminToken)
 
             val result = registry.newFlow()
@@ -73,35 +69,5 @@ class InteractiveFlowSessionDebugFeatureIT : AbstractSympauthyIT() {
             ctx.getBean(AdminApi::class.java).getInteractiveFlowSession(sessionId).block()
         } ?: fail("session $sessionId should be readable")
         return detail.debug
-    }
-
-    /**
-     * The identifier of the one session still ongoing, which is the authorization just started: the admin's
-     * own sign-up completed before it.
-     */
-    private fun ongoingSessionId(sympauthy: SympauthyContainer, token: String): UUID {
-        val listed = withApiClient(sympauthy, token = token) { ctx ->
-            ctx.getBean(AdminApi::class.java)
-                .listInteractiveFlowSessions(filter = mutableMapOf("status" to "ongoing"))
-                .block()
-        } ?: fail("the listing should answer")
-        return listed.sessions.singleOrNull()?.id
-            ?: fail("exactly one session should be ongoing, were: ${listed.sessions.map { it.id }}")
-    }
-
-    /**
-     * The admin-enabled container for [registry]: password auth, the first-admin bootstrap, and an admin
-     * client whose flow token is granted the scope the session pages are gated on.
-     */
-    private fun adminReadingContainer(
-        fixture: DatabaseFixture,
-        registry: InteractiveFlowRegistry,
-    ): SympauthyContainer = container(fixture, passwordAuthConfig(), registry)
-        .withAdmin()
-        .withAdminClient(registry, "openid", "admin:interactive-flow-sessions:read")
-
-
-    private companion object {
-        const val ADMIN_EMAIL = "admin@example.com"
     }
 }

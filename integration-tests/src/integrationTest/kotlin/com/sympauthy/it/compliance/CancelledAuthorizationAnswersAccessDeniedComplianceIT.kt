@@ -3,6 +3,10 @@ package com.sympauthy.it.compliance
 import com.sympauthy.api.client.api.FlowApi
 import com.sympauthy.it.AbstractSympauthyIT
 import com.sympauthy.it.Database
+import com.sympauthy.it.httpGet
+import com.sympauthy.it.internalState
+import com.sympauthy.it.location
+import com.sympauthy.it.queryParam
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -35,17 +39,14 @@ class CancelledAuthorizationAnswersAccessDeniedComplianceIT : AbstractSympauthyI
     @EnumSource(Database::class)
     fun cancellingAnAuthorizationReturnsAccessDeniedWithNoCode(database: Database) {
         withContainer(database) { sympauthy, registry ->
-            val internalState = withFlowClient(sympauthy) { flow ->
-                val authorize = flow.get(authorizeUrl(sympauthy, registry))
-                assertEquals(303, authorize.status, "authorize should redirect to the first flow step")
-                internalState(authorize)
-            }
+            val authorize = httpGet(authorizeUrl(sympauthy, registry))
+            assertEquals(303, authorize.statusCode(), "authorize should redirect to the first flow step")
 
-            val cancelUrl = withApiClient(sympauthy, state = internalState) { ctx ->
+            val cancelUrl = withApiClient(sympauthy, state = internalState(authorize)) { ctx ->
                 ctx.getBean(FlowApi::class.java).getSignInConfiguration().block()?.cancelUrl
             } ?: error("the sign-in step should offer a cancel_url")
-            val leave = withFlowClient(sympauthy) { it.get(cancelUrl) }
-            assertEquals(303, leave.status, "leaving should redirect the browser")
+            val leave = httpGet(cancelUrl)
+            assertEquals(303, leave.statusCode(), "leaving should redirect the browser")
             val redirect = leave.location ?: error("leaving should name where the browser goes")
 
             assertTrue(
