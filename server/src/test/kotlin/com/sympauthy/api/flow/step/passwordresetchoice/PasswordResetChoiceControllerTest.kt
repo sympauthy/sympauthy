@@ -67,7 +67,7 @@ class PasswordResetChoiceControllerTest {
     private val redirectUri = URI.create("https://flow.example.com/reset/code?state=encoded-state")
 
     private inline fun <reified R : Any> givenTheStepAnswered() {
-        every { passwordResetManager.checkOffered(flow) } returns Unit
+        every { passwordResetManager.checkOffered(session, flow) } returns Unit
         coEvery {
             interactiveAuthFlowSessionControllerUtil
                 .fetchOnGoingSessionThenRunAndRedirect<R, R>(

@@ -451,9 +451,9 @@ redirect. The gate reads the step of a running session only.
 | The session stands on | Served beside it |
 | --- | --- |
 | sign-in, or a re-authentication | sign-up, where the step lets the person sign up; the reset's identifier route, where it lets them reset a password; a provider's authorize route |
-| sign-up | the reset's identifier route; a provider's authorize route |
+| sign-up | a provider's authorize route |
 | the reset's identifier step | nothing |
-| the reset's code step | its resend; sign-in, where it serves the step the reset stands in front of; sign-up; the reset's identifier route; a provider's authorize route |
+| the reset's code step | its resend; the sign-in the reset stands in front of; sign-up; the reset's identifier route; a provider's authorize route |
 | the reset's new password step | nothing |
 | the choice of a method to enroll | the enrollment of each method it offers and the session has not enrolled; the skip |
 | the TOTP enrollment | nothing |
@@ -466,16 +466,16 @@ redirect. The gate reads the step of a running session only.
 | the confirmation | nothing |
 | a provider link | nothing: its own route is a provider's authorize route |
 
-**Each pair is a link a page offers while its step is to be settled.** The sign-in page links to
-the sign-up, to the reset and to the providers, and the sign-up page to the reset and the providers;
-the reset's code page leads back to the identifier page, and from there to sign-in, the sign-up and
-the providers. A sign-in there still sets the account as long as no code was proven. A method choice
-links to the method it chose, and the claim validation page to the claims a person corrects while a
-code waits for them. Whether a sign-in lets the person sign up or reset a password is [the
-parameter its page carries](#the-engine), which a re-authentication's does not, so a person proving
-a named account is served neither. A provider's authorize route is one route whatever the provider,
-and which provider a session may be sent to is [the credential dispatch's
-to say](#a-credential-is-applied-beside-the-handler).
+**Each pair is a link a page offers while its step is to be settled.** The sign-in page links to the
+sign-up, to the reset and to the providers, and the sign-up page to the providers, and to the reset
+only where it was reached from the sign-in; the reset's code page leads back to the identifier page,
+and from there to sign-in, the sign-up and the providers. A sign-in there still sets the account as
+long as no code was proven. A method choice links to the method it chose, and the claim validation
+page to the claims a person corrects while a code waits for them. Whether a sign-in lets the person
+sign up or reset a password is [the parameter its page carries](#the-engine), which a
+re-authentication's does not, so a person proving a named account is served neither. A provider's
+authorize route is one route whatever the provider, and which provider a session may be sent to is
+[the credential dispatch's to say](#a-credential-is-applied-beside-the-handler).
 
 **The routes outside the gate answer whatever step the session stands on.** The session's
 [context](#what-frames-every-page) is not a step, nor is [leaving](#leaving-goes-through-this-server);

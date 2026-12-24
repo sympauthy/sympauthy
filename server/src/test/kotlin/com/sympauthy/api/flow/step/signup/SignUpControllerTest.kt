@@ -115,7 +115,7 @@ class SignUpControllerTest {
         coEvery { authorizationManager.isSignUpAllowed(session) } returns true
         every { signUpManager.passwordSignUpEnabled } returns passwordEnabled
         coEvery { providerManager.listEnabledProviders() } returns providers
-        every { passwordResetManager.isOffered(flow) } returns resetOffered
+        every { passwordResetManager.isOffered(session, flow) } returns resetOffered
         if (establishingStep == InteractiveFlowStep.SIGN_IN) {
             coEvery { pageUriMapper.getSignInRedirectUri(session, flow) } returns signInUri
         }

@@ -155,7 +155,9 @@ class SignInController(
             pageUriMapper.getSignUpRedirectUri(session, flow)?.toString()
         } else null
 
-        val resetPasswordRedirectUrl = if (signIn.passwordResetAllowed && passwordResetManager.isOffered(flow)) {
+        val resetPasswordRedirectUrl = if (
+            signIn.passwordResetAllowed && passwordResetManager.isOffered(session, flow)
+        ) {
             pageUriMapper.getResetPasswordRedirectUriOrNull(session, flow)?.toString()
         } else null
 

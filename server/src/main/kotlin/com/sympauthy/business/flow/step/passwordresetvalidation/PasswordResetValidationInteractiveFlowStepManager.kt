@@ -62,7 +62,8 @@ open class PasswordResetValidationInteractiveFlowStepManager(
      * Throws the recoverable `flow.password.reset.invalid_code` where [code] matches no code sent to that account
      * in [session], matches one that has expired, or where no code was sent at all — the identifier typed being
      * one no account holds, or one whose account may not be reset — so that the code page answers no more than
-     * the page before it. Throws the internal `flow.password.reset.disabled` where [flow] offers no reset.
+     * the page before it. Throws the internal `flow.password.reset.disabled` where [flow] offers [session] no
+     * reset.
      */
     suspend fun validateCode(
         session: OnGoingInteractiveFlowSession,
@@ -72,7 +73,7 @@ open class PasswordResetValidationInteractiveFlowStepManager(
     ): InteractiveFlowSession = authenticationMetrics.recordAttemptOfDeclaredKind(
         PASSWORD, null, RESET
     ) { declareKind ->
-        passwordResetManager.checkOffered(flow)
+        passwordResetManager.checkOffered(session, flow)
         val passwordReset = passwordResetManager.fetchCarriedPasswordResetOrNull(session)
         if (passwordReset == null || !session.acceptsAnyUser) {
             declareKind(null)

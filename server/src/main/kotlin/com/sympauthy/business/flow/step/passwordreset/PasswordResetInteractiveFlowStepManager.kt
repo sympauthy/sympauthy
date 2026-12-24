@@ -69,18 +69,22 @@ open class PasswordResetInteractiveFlowStepManager(
 ) {
 
     /**
-     * Whether [flow] offers a reset: it names its reset pages, this server can send mail, and the end-user can
-     * sign in with a password at all.
+     * Whether [flow] offers [session] a reset: it names its reset pages, this server can send mail, the end-user
+     * can sign in with a password at all, and [session] does not establish its account by signing up.
+     *
+     * A session establishing its account by signing up is one an invitation sends to the sign-up, and a reset
+     * would give it the existing account it proves — see `docs/design/interactive-flow.md`.
      */
-    fun isOffered(flow: InteractiveFlow): Boolean =
-        flow.resetPassword != null && messageSender.enabled && uncheckedAuthConfig.orThrow().passwordEnabled
+    fun isOffered(session: InteractiveFlowSession, flow: InteractiveFlow): Boolean =
+        session.establishingStepOrNull != InteractiveFlowStep.SIGN_UP &&
+            flow.resetPassword != null && messageSender.enabled && uncheckedAuthConfig.orThrow().passwordEnabled
 
     /**
-     * Throws the internal `flow.password.reset.disabled` unless [flow] [offers][isOffered] a reset: a reset step
-     * is reached only through a link the sign-in step gives where it does.
+     * Throws the internal `flow.password.reset.disabled` unless [flow] [offers][isOffered] [session] a reset: a
+     * reset step is reached only through a link the sign-in step gives where it does.
      */
-    fun checkOffered(flow: InteractiveFlow) {
-        if (!isOffered(flow)) {
+    fun checkOffered(session: InteractiveFlowSession, flow: InteractiveFlow) {
+        if (!isOffered(session, flow)) {
             throw internalBusinessExceptionOf("flow.password.reset.disabled")
         }
     }
@@ -89,7 +93,7 @@ open class PasswordResetInteractiveFlowStepManager(
      * Start resetting, in [session] of [flow], the password of whichever account holds [login], and return the
      * session with the reset's steps — [InteractiveFlowStep.PASSWORD_RESET], which this settles, then
      * [InteractiveFlowStep.PASSWORD_RESET_VALIDATION] and [InteractiveFlowStep.PASSWORD_RESET_CHOICE] — in front of
-     * the step the sign-in page is serving, the one the session carries to establish its account.
+     * the sign-in the session carries to establish its account.
      *
      * A code goes to the proven email address of that account where it is enabled and holds a password. Asked
      * again, for another identifier or the same one, the reset starts over: a code sent before proves only the
@@ -100,8 +104,9 @@ open class PasswordResetInteractiveFlowStepManager(
      * sent, so that a resend once the delay has passed goes to it.
      *
      * Throws the recoverable `flow.password.reset.missing_login` where [login] is blank, and the internal
-     * `flow.password.reset.disabled` where [flow] offers no reset. A session whose user is already established,
-     * or that carries no step establishing one, is answered unchanged: asking for a code does not apply there.
+     * `flow.password.reset.disabled` where [flow] offers [session] no reset. A session whose user is already
+     * established, or that carries no step establishing one, is answered unchanged: asking for a code does not
+     * apply there.
      *
      * The gate it inserts, the record of the reset, the code where there is one, and the mail commit together, as
      * [startReset] says. The providers a notice may name are listed before that transaction opens: listing one
@@ -113,7 +118,7 @@ open class PasswordResetInteractiveFlowStepManager(
         flow: InteractiveFlow,
         login: String?
     ): InteractiveFlowSession {
-        checkOffered(flow)
+        checkOffered(session, flow)
         return startReset(session, login, providerManager.listEnabledProviders())
     }
 
@@ -216,9 +221,9 @@ open class PasswordResetInteractiveFlowStepManager(
      * says nothing about the account. Where no delay is configured, another may be asked for once the code would
      * have expired.
      *
-     * Throws the internal `flow.password.reset.disabled` where [flow] offers no reset. Nothing is asked for again
-     * where [session] carries no reset, one whose code has proven the account already, or one whose user is
-     * established otherwise: the reset is resolved there, and a code would prove nothing.
+     * Throws the internal `flow.password.reset.disabled` where [flow] offers [session] no reset. Nothing is asked
+     * for again where [session] carries no reset, one whose code has proven the account already, or one whose user
+     * is established otherwise: the reset is resolved there, and a code would prove nothing.
      *
      * The providers a notice may name are listed before its transaction opens, for the reason [requestCode]
      * gives.
@@ -227,7 +232,7 @@ open class PasswordResetInteractiveFlowStepManager(
         session: OnGoingInteractiveFlowSession,
         flow: InteractiveFlow
     ): ResendResult {
-        checkOffered(flow)
+        checkOffered(session, flow)
         return restartReset(session, providerManager.listEnabledProviders())
     }
 
@@ -484,7 +489,7 @@ open class PasswordResetInteractiveFlowStepManager(
 
     companion object {
         /**
-         * The steps asking for a reset puts in front of the sign-in or the sign-up, in the order they run.
+         * The steps asking for a reset puts in front of the sign-in, in the order they run.
          */
         val RESET_STEPS = listOf(
             InteractiveFlowStep.PASSWORD_RESET,

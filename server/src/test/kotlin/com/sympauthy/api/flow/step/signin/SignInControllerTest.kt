@@ -120,7 +120,7 @@ class SignInControllerTest {
         every { collectableClaimResourceMapper.toResources(emptyList(), any()) } returns emptyList()
         coEvery { providerManager.listEnabledProviders() } returns emptyList()
         coEvery { authorizationManager.isSignUpOffered(session, flow) } returns false
-        every { passwordResetManager.isOffered(flow) } returns false
+        every { passwordResetManager.isOffered(session, flow) } returns false
 
         val result = getSignInConfiguration(signingIn)
 
@@ -137,7 +137,7 @@ class SignInControllerTest {
         coEvery { providerManager.listEnabledProviders() } returns emptyList()
         coEvery { authorizationManager.isSignUpOffered(session, flow) } returns true
         coEvery { pageUriMapper.getSignUpRedirectUri(session, flow) } returns signUpUri
-        every { passwordResetManager.isOffered(flow) } returns true
+        every { passwordResetManager.isOffered(session, flow) } returns true
         coEvery { pageUriMapper.getResetPasswordRedirectUriOrNull(session, flow) } returns resetUri
 
         val result = getSignInConfiguration(
@@ -156,7 +156,7 @@ class SignInControllerTest {
         every { signInManager.signInEnabled } returns false
         coEvery { providerManager.listEnabledProviders() } returns emptyList()
         coEvery { authorizationManager.isSignUpOffered(session, flow) } returns false
-        every { passwordResetManager.isOffered(flow) } returns false
+        every { passwordResetManager.isOffered(session, flow) } returns false
 
         val result = getSignInConfiguration(signingUp)
 
@@ -169,7 +169,7 @@ class SignInControllerTest {
         every { signInManager.signInEnabled } returns false
         coEvery { providerManager.listEnabledProviders() } returns emptyList()
         coEvery { authorizationManager.isSignUpOffered(session, flow) } returns false
-        every { passwordResetManager.isOffered(flow) } returns false
+        every { passwordResetManager.isOffered(session, flow) } returns false
 
         val result = getSignInConfiguration(signingIn)
 

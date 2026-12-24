@@ -139,7 +139,7 @@ class SignUpController(
         val signInRedirectUrl = if (session.establishingStepOrNull == InteractiveFlowStep.SIGN_IN) {
             pageUriMapper.getSignInRedirectUri(session, flow).toString()
         } else null
-        val resetPasswordRedirectUrl = if (passwordResetManager.isOffered(flow)) {
+        val resetPasswordRedirectUrl = if (passwordResetManager.isOffered(session, flow)) {
             pageUriMapper.getResetPasswordRedirectUriOrNull(session, flow)?.toString()
         } else null
         return SignUpFlowResource(

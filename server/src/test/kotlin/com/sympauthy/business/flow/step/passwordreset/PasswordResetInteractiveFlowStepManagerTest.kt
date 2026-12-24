@@ -208,7 +208,7 @@ class PasswordResetInteractiveFlowStepManagerTest {
 
     @Test
     fun `isOffered - Offered where the flow names its pages, mail is sent and passwords sign in`() {
-        assertTrue(manager.isOffered(flow))
+        assertTrue(manager.isOffered(session, flow))
     }
 
     @Test
@@ -221,14 +221,21 @@ class PasswordResetInteractiveFlowStepManagerTest {
             errorUri = flow.errorUri
         )
 
-        assertFalse(manager.isOffered(withoutReset))
+        assertFalse(manager.isOffered(session, withoutReset))
     }
 
     @Test
     fun `isOffered - Not offered where this server sends no mail`() {
         every { messageSender.enabled } returns false
 
-        assertFalse(manager.isOffered(flow))
+        assertFalse(manager.isOffered(session, flow))
+    }
+
+    @Test
+    fun `isOffered - Not offered to a session an invitation sends to the sign-up`() {
+        every { session.steps } returns listOf(InteractiveFlowStep.SIGN_UP, InteractiveFlowStep.CLAIMS)
+
+        assertFalse(manager.isOffered(session, flow))
     }
 
     @Test
@@ -277,25 +284,14 @@ class PasswordResetInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `requestCode - Put the reset's steps in front of the sign-up an invitation brought the end-user to`() =
-        runTest {
-            noProviderIsEnabled()
-            every { session.steps } returns listOf(
-                InteractiveFlowStep.SIGN_UP,
-                InteractiveFlowStep.CLAIMS,
-                InteractiveFlowStep.CLAIMS_VALIDATION
-            )
-            loginResolvesTo(null)
-            every { collectedClaimManager.getIdentifierCleanedValueOrNull("email", login) } returns null
-            coEvery {
-                sessionManager.insertStepsBefore(session, resetSteps, InteractiveFlowStep.SIGN_UP)
-            } returns gated
-            coEvery { manager.fetchPasswordResetOrNull(gated) } returns null
-            coEvery { manager.savePasswordReset(gated, login, null, any()) } returns reset(null)
-            reopenedStepIsCleared(gated)
+    fun `requestCode - Fail a session an invitation sends to the sign-up`() = runTest {
+        every { session.steps } returns listOf(InteractiveFlowStep.SIGN_UP, InteractiveFlowStep.CLAIMS)
 
-            assertSame(gated, manager.requestCode(session, flow, login))
-        }
+        val exception = assertThrows<BusinessException> { manager.requestCode(session, flow, login) }
+
+        assertEquals("flow.password.reset.disabled", exception.detailsId)
+        coVerify(exactly = 0) { sessionManager.insertStepsBefore(any(), any(), any()) }
+    }
 
     @Test
     fun `requestCode - Send nothing where the reset could not be recorded`() = runTest {

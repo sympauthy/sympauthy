@@ -151,8 +151,7 @@ enum class InteractiveFlowStep {
     /**
      * The end-user asks to reset a password they forgot rather than sign in with it, on the reset page
      * ([InteractiveFlowStepPage.ResetPassword]) the sign-in page links to. Settled once an identifier is submitted,
-     * which puts it, then [PASSWORD_RESET_VALIDATION] and [PASSWORD_RESET_CHOICE], in front of the step the sign-in
-     * page is serving ([SIGN_IN], or [SIGN_UP] where the sign-in page serves an invitation's sign-up): a gate the
+     * which puts it, then [PASSWORD_RESET_VALIDATION] and [PASSWORD_RESET_CHOICE], in front of [SIGN_IN]: a gate the
      * end-user's request adds, rather than something the session or the configuration implies.
      *
      * The three share the session's attached password reset record ([InteractiveFlowSessionStepPasswordReset]).
