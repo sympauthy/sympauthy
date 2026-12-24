@@ -15,6 +15,7 @@ import com.sympauthy.business.flow.PreparedTerminalEffect
 import com.sympauthy.business.flow.PreparedUndo
 import com.sympauthy.business.flow.establishingStepOrNull
 import com.sympauthy.business.flow.mfa.InteractiveFlowSessionMfaManager
+import com.sympauthy.business.flow.mfa.secondFactorProven
 import com.sympauthy.business.flow.step.linkprovider.LinkProviderInteractiveFlowStepManager
 import com.sympauthy.business.user.UserManager
 import jakarta.inject.Inject
@@ -129,7 +130,7 @@ class ReauthenticationInteractiveFlowStepHandler(
                     clientId = session.initiatingClientId,
                     grant = null,
                     authProtocol = AuditAuthProtocol.UNKNOWN,
-                    isMfa = session.mfaPassed,
+                    isMfa = session.secondFactorProven,
                     authFactor = AuditAuthFactor.WEBAUTHN.takeIf {
                         reauthentication.passkeyId != null || InteractiveFlowStep.PASSKEY_CHALLENGE in session.steps
                     }

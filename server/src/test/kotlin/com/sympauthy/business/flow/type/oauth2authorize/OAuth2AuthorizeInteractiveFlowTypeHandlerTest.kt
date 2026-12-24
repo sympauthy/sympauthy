@@ -98,6 +98,34 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     private val testClient = mockk<Client> { every { audience } returns testAudience }
     private val testUser = mockk<User>()
 
+    /**
+     * Stubs completing the authorization of [session] for [userId] up to its code: the account read, one scope granted,
+     * recorded as [oauth2AfterGranted], the consent saved, and the grant opened with its code generated. Returns the
+     * grant.
+     */
+    private fun stubCompletedAuthorization(
+        session: OnGoingInteractiveFlowSession,
+        userId: UUID,
+        oauth2AfterGranted: InteractiveFlowSessionTypeOAuth2Authorize
+    ): Grant {
+        val grantedScopeObjects = listOf(mockk<EnabledScope>())
+        coEvery { userManager.findById(userId) } returns testUser
+        val oauth2 = stubAudienceClaims(session, userId, emptyList())
+        coEvery {
+            scopeGrantingManager.grantScopes(session, oauth2, testClient, emptyList())
+        } returns grantScopesResultOf(grantedScopeObjects)
+        coEvery {
+            authorizationManager.setGrantedScopes(session, grantedScopeObjects, any())
+        } returns oauth2AfterGranted
+        coEvery { consentManager.saveConsent(testUser, testAudience, "client-id", any()) } returns mockk()
+        val grant = mockk<Grant>()
+        coEvery {
+            grantManager.createAuthorizationCodeGrant(session, oauth2AfterGranted, userId, testAudience.id)
+        } returns grant
+        coEvery { authorizationCodeManager.generateCode(oauth2AfterGranted, grant) } returns mockk()
+        return grant
+    }
+
     /** Stubs opening the grant of [userId] for the audience and generating the code of [session] under it. */
     private fun stubCodeIssuance(session: OnGoingInteractiveFlowSession, userId: UUID) {
         val grant = mockk<Grant>()
@@ -221,27 +249,12 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     fun `prepareTerminalEffect - Record the passkey that signed in on the Logon opening the grant`() = runTest {
         val userId = UUID.randomUUID()
         val passkeyId = UUID.randomUUID()
-        val grantedScopeObjects = listOf(mockk<EnabledScope>())
         val session = createOnGoingSession(userId = userId)
         val oauth2AfterGranted = oauth2Of(clientId = "client-id", grantedScopes = listOf("read"))
             .copy(passkeyId = passkeyId)
-
-        coEvery { userManager.findById(userId) } returns testUser
-        val oauth2 = stubAudienceClaims(session, userId, emptyList())
-        coEvery {
-            scopeGrantingManager.grantScopes(session, oauth2, testClient, emptyList())
-        } returns grantScopesResultOf(grantedScopeObjects)
-        coEvery {
-            authorizationManager.setGrantedScopes(session, grantedScopeObjects, any())
-        } returns oauth2AfterGranted
+        val grant = stubCompletedAuthorization(session, userId, oauth2AfterGranted)
         every { testUser.id } returns userId
         coEvery { passkeyManager.isStored(userId, passkeyId) } returns true
-        coEvery { consentManager.saveConsent(testUser, testAudience, "client-id", any()) } returns mockk()
-        val grant = mockk<Grant>()
-        coEvery {
-            grantManager.createAuthorizationCodeGrant(session, oauth2AfterGranted, userId, testAudience.id)
-        } returns grant
-        coEvery { authorizationCodeManager.generateCode(oauth2AfterGranted, grant) } returns mockk()
 
         val effect = assertInstanceOf(PreparedTerminalEffect.Apply::class.java, handler.prepareTerminalEffect(session))
         effect.apply()
@@ -252,31 +265,60 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     }
 
     @Test
+    fun `prepareTerminalEffect - Record a Logon proving a second factor where a method was enrolled`() = runTest {
+        val userId = UUID.randomUUID()
+        val session = createOnGoingSession(
+            userId = userId,
+            steps = listOf(
+                InteractiveFlowStep.SIGN_UP,
+                InteractiveFlowStep.MFA_ENROLLMENT,
+                InteractiveFlowStep.TOTP_ENROLLMENT
+            ),
+            mfaPassedDate = LocalDateTime.now()
+        )
+        val oauth2AfterGranted = oauth2Of(clientId = "client-id", grantedScopes = listOf("read"))
+        val grant = stubCompletedAuthorization(session, userId, oauth2AfterGranted)
+
+        val effect = assertInstanceOf(PreparedTerminalEffect.Apply::class.java, handler.prepareTerminalEffect(session))
+        effect.apply()
+
+        coVerify {
+            auditManager.recordLogon(session.id, userId, "client-id", grant, any(), isMfa = true, null)
+        }
+    }
+
+    @Test
+    fun `prepareTerminalEffect - Record a Logon proving no second factor where the enrollment was skipped`() =
+        runTest {
+            val userId = UUID.randomUUID()
+            val session = createOnGoingSession(
+                userId = userId,
+                steps = listOf(InteractiveFlowStep.SIGN_UP, InteractiveFlowStep.MFA_ENROLLMENT),
+                mfaPassedDate = LocalDateTime.now()
+            )
+            val oauth2AfterGranted = oauth2Of(clientId = "client-id", grantedScopes = listOf("read"))
+            val grant = stubCompletedAuthorization(session, userId, oauth2AfterGranted)
+
+            val effect = assertInstanceOf(
+                PreparedTerminalEffect.Apply::class.java,
+                handler.prepareTerminalEffect(session)
+            )
+            effect.apply()
+
+            coVerify {
+                auditManager.recordLogon(session.id, userId, "client-id", grant, any(), isMfa = false, null)
+            }
+        }
+
+    @Test
     fun `prepareTerminalEffect - Open the grant where the password it proved is still stored`() = runTest {
         val userId = UUID.randomUUID()
         val passwordId = UUID.randomUUID()
-        val grantedScopeObjects = listOf(mockk<EnabledScope>())
         val session = createOnGoingSession(userId = userId)
         val oauth2AfterGranted = oauth2Of(clientId = "client-id", grantedScopes = listOf("read"))
             .copy(passwordId = passwordId)
-
-        coEvery { userManager.findById(userId) } returns testUser
-        val oauth2 = stubAudienceClaims(session, userId, emptyList())
-        coEvery {
-            scopeGrantingManager.grantScopes(session, oauth2, testClient, emptyList())
-        } returns grantScopesResultOf(
-            grantedScopeObjects
-        )
-        coEvery {
-            authorizationManager.setGrantedScopes(session, grantedScopeObjects, any())
-        } returns oauth2AfterGranted
+        stubCompletedAuthorization(session, userId, oauth2AfterGranted)
         coEvery { passwordManager.isPasswordStored(testUser, passwordId) } returns true
-        coEvery { consentManager.saveConsent(testUser, testAudience, "client-id", any()) } returns mockk()
-        val grant = mockk<Grant>()
-        coEvery {
-            grantManager.createAuthorizationCodeGrant(session, oauth2AfterGranted, userId, testAudience.id)
-        } returns grant
-        coEvery { authorizationCodeManager.generateCode(oauth2AfterGranted, grant) } returns mockk()
 
         val effect = assertInstanceOf(PreparedTerminalEffect.Apply::class.java, handler.prepareTerminalEffect(session))
         effect.apply()
@@ -292,27 +334,10 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
         runTest {
             val userId = UUID.randomUUID()
             val authenticationDate = LocalDateTime.of(2026, 11, 5, 10, 0)
-            val grantedScopeObjects = listOf(mockk<EnabledScope>())
             val session = createOnGoingSession(userId = userId)
             val oauth2AfterGranted = oauth2Of(clientId = "client-id", grantedScopes = listOf("read"))
                 .copy(authenticationDate = authenticationDate)
-
-            coEvery { userManager.findById(userId) } returns testUser
-            val oauth2 = stubAudienceClaims(session, userId, emptyList())
-            coEvery {
-                scopeGrantingManager.grantScopes(session, oauth2, testClient, emptyList())
-            } returns grantScopesResultOf(
-                grantedScopeObjects
-            )
-            coEvery {
-            authorizationManager.setGrantedScopes(session, grantedScopeObjects, any())
-        } returns oauth2AfterGranted
-            coEvery { consentManager.saveConsent(testUser, testAudience, "client-id", any()) } returns mockk()
-            val grant = mockk<Grant>()
-            coEvery {
-                grantManager.createAuthorizationCodeGrant(session, oauth2AfterGranted, userId, testAudience.id)
-            } returns grant
-            coEvery { authorizationCodeManager.generateCode(oauth2AfterGranted, grant) } returns mockk()
+            stubCompletedAuthorization(session, userId, oauth2AfterGranted)
             coEvery { userManager.markAuthenticated(userId, authenticationDate) } just runs
 
             val effect = assertInstanceOf(
@@ -333,30 +358,16 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     fun `prepareTerminalEffect - Consume the invitation that brought the end-user here`() = runTest {
         val userId = UUID.randomUUID()
         val invitationId = UUID.randomUUID()
-        val grantedScopeObjects = listOf(mockk<EnabledScope>())
         val session = createOnGoingSession(userId = userId)
         val oauth2AfterGranted = oauth2Of(
             clientId = "client-id",
             grantedScopes = listOf("read"),
             invitationId = invitationId
         )
-
-        coEvery { userManager.findById(userId) } returns testUser
-        val oauth2 = stubAudienceClaims(session, userId, emptyList())
-        coEvery {
-            scopeGrantingManager.grantScopes(session, oauth2, testClient, emptyList())
-        } returns grantScopesResultOf(
-            grantedScopeObjects
-        )
-        coEvery {
-            authorizationManager.setGrantedScopes(session, grantedScopeObjects, any())
-        } returns oauth2AfterGranted
-        coEvery { consentManager.saveConsent(testUser, testAudience, "client-id", any()) } returns mockk()
+        stubCompletedAuthorization(session, userId, oauth2AfterGranted)
         val invitation = mockk<Invitation>()
         coEvery { invitationManager.findById(invitationId) } returns invitation
         coEvery { invitationManager.consumeInvitation(invitation, testUser) } returns mockk()
-
-        stubCodeIssuance(session, userId)
 
         val effect = assertInstanceOf(PreparedTerminalEffect.Apply::class.java, handler.prepareTerminalEffect(session))
         effect.apply()
@@ -609,14 +620,18 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
 
     private fun oauth2SessionMock() = mockk<OnGoingInteractiveFlowSession>()
 
-    private fun createOnGoingSession(userId: UUID?): OnGoingInteractiveFlowSession {
+    private fun createOnGoingSession(
+        userId: UUID?,
+        steps: List<InteractiveFlowStep> = listOf(
+            InteractiveFlowStep.SIGN_IN,
+            InteractiveFlowStep.CLAIMS,
+            InteractiveFlowStep.CLAIMS_VALIDATION
+        ),
+        mfaPassedDate: LocalDateTime? = null,
+    ): OnGoingInteractiveFlowSession {
         return OnGoingInteractiveFlowSession(
             id = UUID.randomUUID(),
-            steps = listOf(
-                InteractiveFlowStep.SIGN_IN,
-                InteractiveFlowStep.CLAIMS,
-                InteractiveFlowStep.CLAIMS_VALIDATION
-            ),
+            steps = steps,
             flowType = InteractiveFlowType.OAUTH2_AUTHORIZE,
             initiatingClientId = null,
             uiLocales = emptyList(),
@@ -626,7 +641,8 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
             passkeyUsable = null,
             handBack = null,
             sessionDate = LocalDateTime.now(),
-            userId = userId
+            userId = userId,
+            mfaPassedDate = mfaPassedDate
         )
     }
 

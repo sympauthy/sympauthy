@@ -11,6 +11,7 @@ import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.PreparedUndo
 import com.sympauthy.business.flow.mfa.CHALLENGE_STEPS
 import com.sympauthy.business.flow.mfa.challengeStep
+import com.sympauthy.business.flow.mfa.hasChallengeStep
 import com.sympauthy.business.flow.mfaPassedDateOrNull
 import com.sympauthy.business.flow.userIdOrNull
 import com.sympauthy.platform.wireName
@@ -45,7 +46,7 @@ class MfaChallengeInteractiveFlowStepHandler(
         session: OnGoingInteractiveFlowSession,
         walkContext: InteractiveFlowWalkContext
     ): InteractiveFlowStepPage? {
-        if (session.mfaPassed || session.steps.any { it in CHALLENGE_STEPS }) return null
+        if (session.mfaPassed || session.hasChallengeStep) return null
         if (!challengeManager.isChoiceOffered(session)) return null
         return InteractiveFlowStepPage.MfaSelectionForChallenge
     }
@@ -70,7 +71,7 @@ class MfaChallengeInteractiveFlowStepHandler(
      */
     override suspend fun prepareUndo(session: OnGoingInteractiveFlowSession): PreparedUndo {
         if (session.userId == null) return PreparedUndo.Pass
-        if (session.mfaPassed || session.steps.none { it in CHALLENGE_STEPS }) return PreparedUndo.Pass
+        if (session.mfaPassed || !session.hasChallengeStep) return PreparedUndo.Pass
         if (!challengeManager.isChoiceOffered(session)) return PreparedUndo.Pass
         return PreparedUndo.Apply { sessionManager.removeSteps(it, CHALLENGE_STEPS) }
     }

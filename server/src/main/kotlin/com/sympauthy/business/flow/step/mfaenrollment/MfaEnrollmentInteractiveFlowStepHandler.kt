@@ -9,9 +9,9 @@ import com.sympauthy.business.flow.InteractiveFlowStepPage
 import com.sympauthy.business.flow.InteractiveFlowWalkContext
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.PreparedUndo
-import com.sympauthy.business.flow.mfa.ENROLLMENT_STEPS
 import com.sympauthy.business.flow.mfa.InteractiveFlowSessionMfaManager
 import com.sympauthy.business.flow.mfa.enrollmentStep
+import com.sympauthy.business.flow.mfa.hasEnrollmentStep
 import com.sympauthy.business.flow.mfaPassedDateOrNull
 import com.sympauthy.business.flow.userIdOrNull
 import com.sympauthy.platform.wireName
@@ -48,7 +48,7 @@ class MfaEnrollmentInteractiveFlowStepHandler(
         session: OnGoingInteractiveFlowSession,
         walkContext: InteractiveFlowWalkContext
     ): InteractiveFlowStepPage? {
-        val enrolling = session.steps.any { it in ENROLLMENT_STEPS }
+        val enrolling = session.hasEnrollmentStep
         val presented = when {
             enrolling -> enrollmentManager.isOnSecondChoice(session)
             session.mfaPassed -> false
@@ -72,7 +72,7 @@ class MfaEnrollmentInteractiveFlowStepHandler(
      * would only be passed over again.
      */
     override suspend fun prepareUndo(session: OnGoingInteractiveFlowSession): PreparedUndo {
-        if (!session.mfaPassed || session.steps.any { it in ENROLLMENT_STEPS }) return PreparedUndo.Pass
+        if (!session.mfaPassed || session.hasEnrollmentStep) return PreparedUndo.Pass
         if (enrollmentManager.fetchFirstChoicePassedOverDateOrNull(session) != null) return PreparedUndo.Pass
         if (enrollmentManager.isNothingUsableOffered(session)) return PreparedUndo.Pass
         return PreparedUndo.Apply(sessionManager::unsetMfaPassed)
