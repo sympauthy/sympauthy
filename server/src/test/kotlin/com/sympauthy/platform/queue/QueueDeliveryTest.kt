@@ -306,7 +306,7 @@ class QueueDeliveryTest {
     }
 
     @Test
-    fun `pollOnce - Still claims when the backlog cannot be read`() = runTest {
+    fun `pollOnce - Still claim when the backlog cannot be read`() = runTest {
         coEvery { queueItemRepository.summarize() } throws IllegalStateException("unreachable")
         clockReads()
         coEvery { queueItemRepository.claimDue(DESTINATION, now, 50) } returns emptyList()

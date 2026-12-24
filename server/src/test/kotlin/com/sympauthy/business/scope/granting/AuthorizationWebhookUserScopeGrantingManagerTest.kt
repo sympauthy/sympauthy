@@ -132,7 +132,7 @@ class AuthorizationWebhookUserScopeGrantingManagerTest {
     }
 
     @Test
-    fun `applyAuthorizationWebhookScopeGranting - grant and denies scopes based on webhook response`() = runTest {
+    fun `applyAuthorizationWebhookScopeGranting - grant and deny scopes based on webhook response`() = runTest {
         val session = mockSession()
         val client = mockClient(receivers = listOf(receiver))
         coEvery { clientManager.findClientById("test-client") } returns client

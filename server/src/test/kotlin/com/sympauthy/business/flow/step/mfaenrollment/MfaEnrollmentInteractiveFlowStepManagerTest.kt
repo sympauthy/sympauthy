@@ -104,7 +104,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `getEnrollmentRoutingResult - optional and not standalone - offer TOTP enrollment with skip`() = runTest {
+    fun `getEnrollmentRoutingResult - Offer TOTP enrollment with skip where optional and not standalone`() = runTest {
         val manager = managerWith(optionalMfa)
         onFirstChoice()
         every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP)
@@ -115,7 +115,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `getEnrollmentRoutingResult - required - auto-redirect to TOTP enrollment`() = runTest {
+    fun `getEnrollmentRoutingResult - Auto-redirect to TOTP enrollment where required`() = runTest {
         val manager = managerWith(requiredMfa)
         onFirstChoice()
         every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP)
@@ -126,7 +126,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `getEnrollmentRoutingResult - required with both methods - offer both and no skip`() = runTest {
+    fun `getEnrollmentRoutingResult - Offer both methods and no skip where required with both enabled`() = runTest {
         val manager = managerWith(requiredBoth)
         onFirstChoice()
         every { session.passkeyUsable } returns null
@@ -138,7 +138,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `getEnrollmentRoutingResult - standalone - offer TOTP alone, even where passkeys are enabled`() = runTest {
+    fun `getEnrollmentRoutingResult - Offer TOTP alone when standalone, even where passkeys are enabled`() = runTest {
         val manager = managerWith(optionalMfa)
         onFirstChoice(InteractiveFlowType.MFA_ENROLLMENT)
         every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP, MfaMethodType.PASSKEY)
@@ -149,7 +149,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `getEnrollmentRoutingResult - second choice - offer the other method and a skip, even when required`() =
+    fun `getEnrollmentRoutingResult - Offer the other method and a skip on a second choice, even when required`() =
         runTest {
             val manager = managerWith(requiredBoth)
             enrolledInSession(InteractiveFlowStep.PASSKEY_ENROLLMENT)

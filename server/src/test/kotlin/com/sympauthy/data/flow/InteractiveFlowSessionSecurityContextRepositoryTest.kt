@@ -25,7 +25,7 @@ class InteractiveFlowSessionSecurityContextRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `observe - Open the place and round-trips the row`(database: Database) = withFixture(database) {
+    fun `observe - Open the place and round-trip the row`(database: Database) = withFixture(database) {
         val session = newSession()
 
         assertEquals(1, observe(session.id!!, userAgent = "Mozilla/5.0", city = "Lyon"))

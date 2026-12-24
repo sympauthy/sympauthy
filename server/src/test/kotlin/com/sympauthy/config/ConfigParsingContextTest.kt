@@ -47,7 +47,7 @@ class ConfigParsingContextTest {
     }
 
     @Test
-    fun `child and merge - Isolate and merge errors`() {
+    fun `merge - Add the errors a child collected apart from its parent`() {
         val parent = ConfigParsingContext()
         parent.addError(ConfigurationException("parent.key", "config.parent"))
 
@@ -62,7 +62,7 @@ class ConfigParsingContextTest {
     }
 
     @Test
-    fun `child hasErrors - Do not affect parent until merge`() {
+    fun `child - Leave the parent without errors until the child is merged`() {
         val parent = ConfigParsingContext()
         val child = parent.child()
         child.addError(ConfigurationException("child.key", "config.child"))

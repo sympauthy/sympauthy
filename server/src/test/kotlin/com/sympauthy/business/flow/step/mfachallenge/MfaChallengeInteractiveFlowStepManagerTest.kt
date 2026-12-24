@@ -46,7 +46,7 @@ class MfaChallengeInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `getChallengeRoutingResult - single enrolled method - auto-redirect to its challenge`() = runTest {
+    fun `getChallengeRoutingResult - Auto-redirect a single enrolled method to its challenge`() = runTest {
         coEvery { mfaManager.findEnrolledMethodTypes(userId) } returns listOf(MfaMethodType.PASSKEY)
         browserCanUsePasskey(true)
 
@@ -57,7 +57,7 @@ class MfaChallengeInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `getChallengeRoutingResult - several enrolled methods - offer a choice without skip`() = runTest {
+    fun `getChallengeRoutingResult - Offer a choice without skip among several enrolled methods`() = runTest {
         coEvery { mfaManager.findEnrolledMethodTypes(userId) } returns listOf(MfaMethodType.TOTP, MfaMethodType.PASSKEY)
         browserCanUsePasskey(true)
 

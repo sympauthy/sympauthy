@@ -160,40 +160,43 @@ class TokenControllerTest {
         }
 
     @Test
-    fun `getTokens - token-exchange uses resolveClient, not resolveClientAllowingPublic`() = runTest {
-        val request = mockRequest()
-        coEvery {
-            clientAuthenticationUtil.resolveClient(request, any(), any())
-        } throws oauth2ExceptionOf(INVALID_CLIENT, "authentication.wrong")
+    fun `getTokens - Resolve the client of token-exchange with resolveClient, not resolveClientAllowingPublic`() =
+        runTest {
+            val request = mockRequest()
+            coEvery {
+                clientAuthenticationUtil.resolveClient(request, any(), any())
+            } throws oauth2ExceptionOf(INVALID_CLIENT, "authentication.wrong")
 
-        assertThrows<OAuth2Exception> { getTokens(request, TOKEN_EXCHANGE) }
+            assertThrows<OAuth2Exception> { getTokens(request, TOKEN_EXCHANGE) }
 
-        coVerify(exactly = 0) { clientAuthenticationUtil.resolveClientAllowingPublic(any(), any(), any()) }
-    }
-
-    @Test
-    fun `getTokens - refresh_token uses resolveClientAllowingPublic, not resolveClient`() = runTest {
-        val request = mockRequest()
-        coEvery {
-            clientAuthenticationUtil.resolveClientAllowingPublic(request, any(), any())
-        } throws oauth2ExceptionOf(INVALID_CLIENT, "authentication.wrong")
-
-        assertThrows<OAuth2Exception> { getTokens(request, "refresh_token", refreshToken = "some-token") }
-
-        coVerify(exactly = 0) { clientAuthenticationUtil.resolveClient(any(), any(), any()) }
-    }
+            coVerify(exactly = 0) { clientAuthenticationUtil.resolveClientAllowingPublic(any(), any(), any()) }
+        }
 
     @Test
-    fun `getTokens - authorization_code uses resolveClientAllowingPublic, not resolveClient`() = runTest {
-        val request = mockRequest()
-        coEvery {
-            clientAuthenticationUtil.resolveClientAllowingPublic(request, any(), any())
-        } throws oauth2ExceptionOf(INVALID_CLIENT, "authentication.wrong")
+    fun `getTokens - Resolve the client of refresh_token with resolveClientAllowingPublic, not resolveClient`() =
+        runTest {
+            val request = mockRequest()
+            coEvery {
+                clientAuthenticationUtil.resolveClientAllowingPublic(request, any(), any())
+            } throws oauth2ExceptionOf(INVALID_CLIENT, "authentication.wrong")
 
-        assertThrows<OAuth2Exception> { getTokens(request, "authorization_code", code = "some-code") }
+            assertThrows<OAuth2Exception> { getTokens(request, "refresh_token", refreshToken = "some-token") }
 
-        coVerify(exactly = 0) { clientAuthenticationUtil.resolveClient(any(), any(), any()) }
-    }
+            coVerify(exactly = 0) { clientAuthenticationUtil.resolveClient(any(), any(), any()) }
+        }
+
+    @Test
+    fun `getTokens - Resolve the client of authorization_code with resolveClientAllowingPublic, not resolveClient`() =
+        runTest {
+            val request = mockRequest()
+            coEvery {
+                clientAuthenticationUtil.resolveClientAllowingPublic(request, any(), any())
+            } throws oauth2ExceptionOf(INVALID_CLIENT, "authentication.wrong")
+
+            assertThrows<OAuth2Exception> { getTokens(request, "authorization_code", code = "some-code") }
+
+            coVerify(exactly = 0) { clientAuthenticationUtil.resolveClient(any(), any(), any()) }
+        }
 
     @Test
     fun `getTokens - Bind the proof validation to the DPoP header, method and uri of the request`() = runTest {

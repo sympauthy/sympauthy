@@ -32,7 +32,7 @@ import java.util.*
 class ProvisionalAccountManagerRaceTest {
 
     /** The address both accounts are signing up with, and the value the key over it folds. */
-    private val email = "race@example.com"
+    private val email = "provisional-account-manager-race@example.com"
 
     private val providerId = "provider-provisional-account-manager-race"
     private val subject = "subject-provisional-account-manager-race"

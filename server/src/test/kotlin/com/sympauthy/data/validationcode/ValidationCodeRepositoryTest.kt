@@ -42,7 +42,7 @@ class ValidationCodeRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `insertUnlessCodeHeld - Store a code the session does not hold and round-trips the row`(
+    fun `insertUnlessCodeHeld - Store a code the session does not hold and round-trip the row`(
         database: Database
     ) = withFixture(database) {
         val codes = repository<ValidationCodeRepository>()

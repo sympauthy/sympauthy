@@ -229,7 +229,7 @@ class ConditionMonitorTest {
     }
 
     @Test
-    fun `admit - Never opens a condition with no breaker`() {
+    fun `admit - Never open a condition with no breaker`() {
         repeat(10) { breaker.fail(Condition.Mail, start) }
 
         breaker.admit(Condition.Mail, start)
@@ -269,7 +269,7 @@ class ConditionMonitorTest {
     }
 
     @Test
-    fun `isRefusing - Never refuses a condition with no breaker`() {
+    fun `isRefusing - Never refuse a condition with no breaker`() {
         repeat(10) { breaker.fail(Condition.Mail, start) }
 
         assertFalse(breaker.isRefusing(Condition.Mail, start))

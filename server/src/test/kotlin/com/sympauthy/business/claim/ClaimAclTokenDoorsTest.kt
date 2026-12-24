@@ -1,7 +1,9 @@
 package com.sympauthy.business.claim
 
-import com.sympauthy.business.audience.Audience
-import com.sympauthy.business.client.Client
+import com.sympauthy.business.claim.ClaimAclFixture.NOW
+import com.sympauthy.business.claim.ClaimAclFixture.claim
+import com.sympauthy.business.claim.ClaimAclFixture.consentedTo
+import com.sympauthy.business.claim.ClaimAclFixture.context
 import com.sympauthy.business.exception.BusinessException
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -9,7 +11,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import java.time.Duration
-import java.time.LocalDateTime
 import com.sympauthy.expression.AuthenticationIsYoungerThanFunction.Companion.FUNCTION_NAME as AUTHENTICATION_IS_YOUNGER_THAN
 import com.sympauthy.expression.ScopeIsConsentedFunction.Companion.FUNCTION_NAME as SCOPE_IS_CONSENTED
 import com.sympauthy.expression.ScopeIsGrantedFunction.Companion.FUNCTION_NAME as SCOPE_IS_GRANTED
@@ -17,38 +18,6 @@ import com.sympauthy.expression.ScopeIsGrantedFunction.Companion.FUNCTION_NAME a
 class ClaimAclTokenDoorsTest {
 
     private val manager = ClaimAclManager()
-
-    private val client = Client(
-        id = "client",
-        secret = null,
-        audience = Audience(id = "default", tokenAudience = "default"),
-        allowedGrantTypes = emptySet(),
-        authorizationFlow = null,
-        allowedScopes = null
-    )
-
-    private fun claim(acl: ClaimAcl) = PersonalClaim(
-        id = "phone_number",
-        verifiedId = null,
-        dataType = ClaimDataType.STRING,
-        group = null,
-        required = false,
-        allowedValues = null,
-        publishedIn = ClaimPublicationPlace.entries.toSet(),
-        publishedInWhenRequested = emptySet(),
-        acl = acl
-    )
-
-    private fun context(
-        consentedScopes: List<String> = emptyList(),
-        grantedScopes: List<String> = emptyList(),
-        authenticationDate: LocalDateTime? = NOW,
-        bound: Boolean = false,
-        client: Client = this.client
-    ) = ClaimAclContext(client, consentedScopes, grantedScopes, authenticationDate, bound)
-
-    private fun consentedTo(scope: String) =
-        ClaimAclExpression("$SCOPE_IS_CONSENTED(\"$scope\")", consentedScopes = setOf(scope))
 
     @Test
     fun `canBeReadByClient - Open the door in a context its expression is true for`() {
@@ -121,9 +90,5 @@ class ClaimAclTokenDoorsTest {
 
         assertEquals("expression.evaluate.invalid_return", exception.detailsId)
         assertFalse(exception.recoverable)
-    }
-
-    private companion object {
-        val NOW: LocalDateTime = LocalDateTime.of(2026, 6, 1, 12, 0, 0)
     }
 }

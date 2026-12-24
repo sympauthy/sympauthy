@@ -187,7 +187,7 @@ class TotpManagerTest {
         }
 
     @Test
-    fun `confirmEnrollment - Return null and does not update for invalid code`() = runTest {
+    fun `confirmEnrollment - Return null and do not update for invalid code`() = runTest {
         val currentStep = System.currentTimeMillis() / 1000 / TotpManager.TIME_STEP_SECONDS
         val invalidCode = manager.generateCode(RFC_SECRET, currentStep - 100)
         val enrollment = mockk<TotpEnrollment> { every { secret } returns RFC_SECRET }

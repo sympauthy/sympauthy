@@ -1,15 +1,16 @@
 package com.sympauthy.business.claim
 
-import com.sympauthy.business.audience.Audience
-import com.sympauthy.business.client.Client
+import com.sympauthy.business.claim.ClaimAclFixture.NOW
+import com.sympauthy.business.claim.ClaimAclFixture.claim
+import com.sympauthy.business.claim.ClaimAclFixture.client
+import com.sympauthy.business.claim.ClaimAclFixture.consentedTo
+import com.sympauthy.business.claim.ClaimAclFixture.context
 import com.sympauthy.business.scope.ConsentableUserScope
-import com.sympauthy.business.scope.EnabledScope
 import com.sympauthy.business.token.WwwAuthenticateChallenge
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.time.Duration
-import java.time.LocalDateTime
 import com.sympauthy.expression.AuthenticationIsYoungerThanFunction.Companion.FUNCTION_NAME as AUTHENTICATION_IS_YOUNGER_THAN
 import com.sympauthy.expression.ScopeIsConsentedFunction.Companion.FUNCTION_NAME as SCOPE_IS_CONSENTED
 import com.sympauthy.expression.ScopeIsGrantedFunction.Companion.FUNCTION_NAME as SCOPE_IS_GRANTED
@@ -18,40 +19,6 @@ import com.sympauthy.expression.TokenIsBoundFunction.Companion.FUNCTION_NAME as 
 class ClaimAclManagerTest {
 
     private val manager = ClaimAclManager()
-
-    private val client = client(allowedScopes = null)
-
-    private fun client(allowedScopes: Set<EnabledScope>?) = Client(
-        id = "client",
-        secret = null,
-        audience = Audience(id = "default", tokenAudience = "default"),
-        allowedGrantTypes = emptySet(),
-        authorizationFlow = null,
-        allowedScopes = allowedScopes
-    )
-
-    private fun claim(acl: ClaimAcl) = PersonalClaim(
-        id = "phone_number",
-        verifiedId = null,
-        dataType = ClaimDataType.STRING,
-        group = null,
-        required = false,
-        allowedValues = null,
-        publishedIn = ClaimPublicationPlace.entries.toSet(),
-        publishedInWhenRequested = emptySet(),
-        acl = acl
-    )
-
-    private fun context(
-        consentedScopes: List<String> = emptyList(),
-        grantedScopes: List<String> = emptyList(),
-        authenticationDate: LocalDateTime? = NOW,
-        bound: Boolean = false,
-        client: Client = this.client
-    ) = ClaimAclContext(client, consentedScopes, grantedScopes, authenticationDate, bound)
-
-    private fun consentedTo(scope: String) =
-        ClaimAclExpression("$SCOPE_IS_CONSENTED(\"$scope\")", consentedScopes = setOf(scope))
 
     @Test
     fun `getPersonWriteChallenges - Name the scope the person did not consent to`() {
@@ -200,9 +167,5 @@ class ClaimAclManagerTest {
         val challenges = manager.mergePersonWriteChallenges(listOf(listOf(challenge), listOf(challenge)))
 
         assertEquals(listOf(WwwAuthenticateChallenge.InsufficientScope(listOf("profile:write"))), challenges)
-    }
-
-    private companion object {
-        val NOW: LocalDateTime = LocalDateTime.of(2026, 6, 1, 12, 0, 0)
     }
 }

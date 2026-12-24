@@ -23,9 +23,7 @@ import java.time.LocalDateTime
 import java.util.*
 
 /**
- * Where an item is written, and when this instance is told to attempt it: the dates and the destinations nudged
- * are the manager's own arithmetic. When the nudge comes relative to the transaction writing the item is
- * [QueueManagerTransactionTest]'s.
+ * Where an item is written, and when this instance is told to attempt it.
  */
 @ExtendWith(MockKExtension::class)
 class QueueManagerTest {

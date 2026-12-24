@@ -9,12 +9,12 @@ import org.junit.jupiter.api.Test
 class CorsPreflightHeadersTest {
 
     @Test
-    fun `Mandatory headers are advertised when nothing is configured`() {
+    fun `mergeAllowedHeaders - Advertise the mandatory headers when nothing is configured`() {
         assertEquals("Content-Type, Authorization, DPoP", mergeAllowedHeaders(emptyList()))
     }
 
     @Test
-    fun `Configured headers are appended after the mandatory ones`() {
+    fun `mergeAllowedHeaders - Append the configured headers after the mandatory ones`() {
         assertEquals(
             "Content-Type, Authorization, DPoP, X-Requested-With, X-Trace-Id",
             mergeAllowedHeaders(listOf("X-Requested-With", "X-Trace-Id"))
@@ -22,7 +22,7 @@ class CorsPreflightHeadersTest {
     }
 
     @Test
-    fun `A configured header duplicating a mandatory one keeps the mandatory casing and position`() {
+    fun `mergeAllowedHeaders - Keep the mandatory casing and position for a configured duplicate`() {
         assertEquals(
             "Content-Type, Authorization, DPoP, X-Foo",
             mergeAllowedHeaders(listOf("content-type", "X-Foo"))
@@ -30,7 +30,7 @@ class CorsPreflightHeadersTest {
     }
 
     @Test
-    fun `Configured headers differing only by case are deduplicated`() {
+    fun `mergeAllowedHeaders - Deduplicate configured headers differing only by case`() {
         assertEquals(
             "Content-Type, Authorization, DPoP, X-Foo",
             mergeAllowedHeaders(listOf("X-Foo", "x-foo"))
@@ -38,7 +38,7 @@ class CorsPreflightHeadersTest {
     }
 
     @Test
-    fun `Blank configured headers are skipped`() {
+    fun `mergeAllowedHeaders - Skip blank configured headers`() {
         assertEquals(
             "Content-Type, Authorization, DPoP, X-Foo",
             mergeAllowedHeaders(listOf("   ", "X-Foo"))
@@ -46,14 +46,14 @@ class CorsPreflightHeadersTest {
     }
 
     @Test
-    fun `Enabled config exposes the merged value`() {
+    fun `allowedHeaders - Expose the merged value of an enabled config`() {
         val headers = CorsPreflightHeaders(EnabledCorsConfig(listOf("X-Requested-With")))
 
         assertEquals("Content-Type, Authorization, DPoP, X-Requested-With", headers.allowedHeaders)
     }
 
     @Test
-    fun `Invalid config falls back to the mandatory headers rather than breaking CORS`() {
+    fun `allowedHeaders - Fall back to the mandatory headers on an invalid config rather than breaking CORS`() {
         val headers = CorsPreflightHeaders(DisabledCorsConfig(emptyList()))
 
         assertEquals("Content-Type, Authorization, DPoP", headers.allowedHeaders)

@@ -56,7 +56,7 @@ class AuditRecordFeatureIT : AbstractSympauthyIT() {
 
     @ParameterizedTest(name = "a sign-up and a sign-in are each recorded as they complete on {0}")
     @EnumSource(Database::class)
-    fun signUpAndSignInAreEachRecordedAsTheyComplete(database: Database) {
+    fun signUpAndASignInAreEachRecordedAsTheyComplete(database: Database) {
         MockCollector().use { collector ->
             withContainer(database, collector.config() and ADMIN_TURNED_OFF and REQUIRED_TOTP) { sympauthy, registry ->
                 var secret = ""

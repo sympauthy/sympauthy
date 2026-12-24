@@ -23,7 +23,7 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `save - Carry the assigned key and round-trips the scope arrays`(database: Database) =
+    fun `save - Carry the assigned key and round-trip the scope arrays`(database: Database) =
         withFixture(database) {
             val records = repository<InteractiveFlowSessionTypeOAuth2AuthorizeRepository>()
             val session = newSession()

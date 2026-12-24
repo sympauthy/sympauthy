@@ -37,17 +37,17 @@ class SecurityContextConfigurationPropertiesTest {
     lateinit var geoHeaders: SecurityContextGeoHeadersConfigurationProperties
 
     @Test
-    fun `Bind the geo providers a file lists, in the order it wrote them`() {
+    fun `providers - Bind the geo providers a file lists, in the order it wrote them`() {
         assertEquals(listOf("gcp", "cloudflare"), geo.providers)
     }
 
     @Test
-    fun `Bind the one proxy a file names for the address`() {
+    fun `provider - Bind the one proxy a file names for the address`() {
         assertEquals("nginx", ip.provider)
     }
 
     @Test
-    fun `Bind the header a file named for one location field`() {
+    fun `city - Bind the header a file named for one location field`() {
         assertEquals("X-My-Proxy-City", geoHeaders.city)
     }
 }
