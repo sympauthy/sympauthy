@@ -8,6 +8,7 @@ import com.nimbusds.jose.util.DefaultResourceRetriever
 import com.nimbusds.jose.util.ResourceRetriever
 import com.nimbusds.jwt.JWTClaimsSet
 import com.nimbusds.jwt.SignedJWT
+import com.nimbusds.jwt.proc.BadJWTException
 import com.nimbusds.jwt.proc.DefaultJWTClaimsVerifier
 import com.nimbusds.jwt.proc.DefaultJWTProcessor
 import com.sympauthy.business.exception.businessExceptionOf
@@ -31,7 +32,7 @@ import java.net.URL
  * Validates and extracts claims from ID tokens returned by OpenID Connect providers.
  *
  * Verification includes signature validation against the provider's JWKS, and standard claim checks:
- * issuer, audience, expiration, nonce (if provided) and access token hash (if present).
+ * issuer, audience, authorized party (if present), expiration, nonce (if provided) and access token hash (if present).
  *
  * The check itself is local. Only the fetch of the provider's key set leaves the process, and it is reported to
  * the provider's condition as a call of its own, and traced as one: the JWT library makes it outside the HTTP
@@ -45,7 +46,7 @@ class ProviderIdTokenManager(
 
     /**
      * Verify [idTokenRaw] against [openIdConnectConfig] — its signature against the JWKS of the provider [providerId]
-     * names, then its issuer, audience and expiry — and return the claims it carries.
+     * names, then its issuer, audience, authorized party and expiry — and return the claims it carries.
      *
      * [expectedNonce] is matched against the token's `nonce` claim, and passing one also makes that claim
      * required rather than optional. [accessToken] is the one from the same token response, and is read only to
@@ -95,7 +96,12 @@ class ProviderIdTokenManager(
 
     /**
      * What verifies an id token of the provider [providerId] names: its signature against the key set
-     * [openIdConnectConfig] points at, its issuer, its audience and its expiry.
+     * [openIdConnectConfig] points at, its issuer, its audience, its authorized party and its expiry.
+     *
+     * The audience must name the client [openIdConnectConfig] holds and no other party (OIDC Core §3.1.3.7, item 3):
+     * the configuration trusts no party besides this server, and the JWT library accepts any audience naming the
+     * client among others. An `azp` the token carries must name that client too (item 5), which the library does
+     * not check.
      */
     private fun processorFor(
         providerId: String,
@@ -104,18 +110,31 @@ class ProviderIdTokenManager(
         val jwkSource = JWKSourceBuilder
             .create<SecurityContext>(openIdConnectConfig.jwksUri.toURL(), keySetRetriever(providerId))
             .build()
+        val clientId = openIdConnectConfig.clientId
         val exactMatchClaims = JWTClaimsSet.Builder()
             .issuer(openIdConnectConfig.issuer.toString())
             .build()
 
         return DefaultJWTProcessor<SecurityContext>().apply {
             jwsKeySelector = JWSVerificationKeySelector(SUPPORTED_ALGORITHMS, jwkSource)
-            jwtClaimsSetVerifier = DefaultJWTClaimsVerifier(
-                setOf(openIdConnectConfig.clientId),
+            jwtClaimsSetVerifier = object : DefaultJWTClaimsVerifier<SecurityContext>(
+                setOf(clientId),
                 exactMatchClaims,
                 setOf("sub", "iss", "aud", "exp", "iat"),
                 emptySet()
-            )
+            ) {
+                override fun verify(claimsSet: JWTClaimsSet, context: SecurityContext?) {
+                    super.verify(claimsSet, context)
+                    val otherAudiences = claimsSet.audience.filter { it != clientId }
+                    if (otherAudiences.isNotEmpty()) {
+                        throw BadJWTException("JWT audience names parties other than the client: $otherAudiences")
+                    }
+                    val authorizedParty = claimsSet.getClaim(AUTHORIZED_PARTY)
+                    if (authorizedParty != null && authorizedParty != clientId) {
+                        throw BadJWTException("JWT authorized party is not the client: $authorizedParty")
+                    }
+                }
+            }
         }
     }
 
@@ -188,6 +207,8 @@ class ProviderIdTokenManager(
          * The operation the fetch of a provider's key set is timed under.
          */
         private const val JWKS_OPERATION = "jwks"
+
+        private const val AUTHORIZED_PARTY = "azp"
 
         private val SUPPORTED_ALGORITHMS = setOf(
             JWSAlgorithm.RS256,
