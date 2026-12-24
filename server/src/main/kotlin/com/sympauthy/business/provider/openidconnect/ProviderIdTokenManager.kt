@@ -8,6 +8,7 @@ import com.nimbusds.jose.util.DefaultResourceRetriever
 import com.nimbusds.jose.util.ResourceRetriever
 import com.nimbusds.jwt.JWTClaimsSet
 import com.nimbusds.jwt.SignedJWT
+import com.nimbusds.jwt.proc.BadJWTException
 import com.nimbusds.jwt.proc.DefaultJWTClaimsVerifier
 import com.nimbusds.jwt.proc.DefaultJWTProcessor
 import com.sympauthy.business.exception.businessExceptionOf
@@ -96,6 +97,10 @@ class ProviderIdTokenManager(
     /**
      * What verifies an id token of the provider [providerId] names: its signature against the key set
      * [openIdConnectConfig] points at, its issuer, its audience and its expiry.
+     *
+     * The audience must name the client [openIdConnectConfig] holds and no other party (OIDC Core §3.1.3.7, item 3):
+     * the configuration trusts no party besides this server, and the JWT library accepts any audience naming the
+     * client among others.
      */
     private fun processorFor(
         providerId: String,
@@ -104,18 +109,26 @@ class ProviderIdTokenManager(
         val jwkSource = JWKSourceBuilder
             .create<SecurityContext>(openIdConnectConfig.jwksUri.toURL(), keySetRetriever(providerId))
             .build()
+        val clientId = openIdConnectConfig.clientId
         val exactMatchClaims = JWTClaimsSet.Builder()
             .issuer(openIdConnectConfig.issuer.toString())
             .build()
 
         return DefaultJWTProcessor<SecurityContext>().apply {
             jwsKeySelector = JWSVerificationKeySelector(SUPPORTED_ALGORITHMS, jwkSource)
-            jwtClaimsSetVerifier = DefaultJWTClaimsVerifier(
-                setOf(openIdConnectConfig.clientId),
+            jwtClaimsSetVerifier = object : DefaultJWTClaimsVerifier<SecurityContext>(
+                setOf(clientId),
                 exactMatchClaims,
                 setOf("sub", "iss", "aud", "exp", "iat"),
                 emptySet()
-            )
+            ) {
+                override fun verify(claimsSet: JWTClaimsSet, context: SecurityContext?) {
+                    super.verify(claimsSet, context)
+                    if (claimsSet.audience.any { it != clientId }) {
+                        throw BadJWTException("JWT audience names a party other than the client")
+                    }
+                }
+            }
         }
     }
 

@@ -92,19 +92,20 @@ class ProviderIdTokenManagerTest {
         }
 
     /**
-     * An id token signed with [signingKey], issued by [issuer] to the client [configWithKeySetAt] names, and
-     * carrying [nonce] where one is given.
+     * An id token signed with [signingKey], issued by [issuer] to [audience], and carrying [nonce] where one is
+     * given.
      */
     private fun signedIdToken(
         nonce: String? = null,
         issuer: String = "https://issuer.example.com",
+        audience: List<String> = listOf("client"),
         atHash: Any? = null
     ): String {
         val now = Date()
         val claims = JWTClaimsSet.Builder()
             .subject("someone")
             .issuer(issuer)
-            .audience("client")
+            .audience(audience)
             .issueTime(now)
             .expirationTime(Date(now.time + 60_000))
             .apply { nonce?.let { claim("nonce", it) } }
@@ -183,6 +184,20 @@ class ProviderIdTokenManagerTest {
         assertEquals("example", exception.values["providerId"])
         assertEquals(INTERNAL_SERVER_ERROR, exception.recommendedStatus)
     }
+
+    @Test
+    fun `validateAndExtractClaims - Raise a token naming another audience besides the client as internal`() =
+        withKeySet { config ->
+            val token = signedIdToken("nonce", audience = listOf("client", "another-party"))
+
+            val exception = assertThrows<BusinessException> {
+                manager.validateAndExtractClaims("example", config, token, accessToken, "nonce")
+            }
+
+            assertEquals("provider.openid_connect.invalid_id_token", exception.detailsId)
+            assertEquals("example", exception.values["providerId"])
+            assertEquals(INTERNAL_SERVER_ERROR, exception.recommendedStatus)
+        }
 
     @Test
     fun `validateAndExtractClaims - Raise a token whose at_hash is not the access token's as internal`() =
