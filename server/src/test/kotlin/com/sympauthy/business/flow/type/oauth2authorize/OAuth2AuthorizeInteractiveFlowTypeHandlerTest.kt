@@ -252,6 +252,44 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     }
 
     @Test
+    fun `prepareTerminalEffect - Record a Logon proving no second factor where the enrollment was skipped`() =
+        runTest {
+            val userId = UUID.randomUUID()
+            val grantedScopeObjects = listOf(mockk<EnabledScope>())
+            val session = createOnGoingSession(
+                userId = userId,
+                steps = listOf(InteractiveFlowStep.SIGN_UP, InteractiveFlowStep.MFA_ENROLLMENT),
+                mfaPassedDate = LocalDateTime.now()
+            )
+            val oauth2AfterGranted = oauth2Of(clientId = "client-id", grantedScopes = listOf("read"))
+
+            coEvery { userManager.findById(userId) } returns testUser
+            val oauth2 = stubAudienceClaims(session, userId, emptyList())
+            coEvery {
+                scopeGrantingManager.grantScopes(session, oauth2, testClient, emptyList())
+            } returns grantScopesResultOf(grantedScopeObjects)
+            coEvery {
+                authorizationManager.setGrantedScopes(session, grantedScopeObjects, any())
+            } returns oauth2AfterGranted
+            coEvery { consentManager.saveConsent(testUser, testAudience, "client-id", any()) } returns mockk()
+            val grant = mockk<Grant>()
+            coEvery {
+                grantManager.createAuthorizationCodeGrant(session, oauth2AfterGranted, userId, testAudience.id)
+            } returns grant
+            coEvery { authorizationCodeManager.generateCode(oauth2AfterGranted, grant) } returns mockk()
+
+            val effect = assertInstanceOf(
+                PreparedTerminalEffect.Apply::class.java,
+                handler.prepareTerminalEffect(session)
+            )
+            effect.apply()
+
+            coVerify {
+                auditManager.recordLogon(session.id, userId, "client-id", grant, any(), isMfa = false, null)
+            }
+        }
+
+    @Test
     fun `prepareTerminalEffect - Open the grant where the password it proved is still stored`() = runTest {
         val userId = UUID.randomUUID()
         val passwordId = UUID.randomUUID()
@@ -609,14 +647,18 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
 
     private fun oauth2SessionMock() = mockk<OnGoingInteractiveFlowSession>()
 
-    private fun createOnGoingSession(userId: UUID?): OnGoingInteractiveFlowSession {
+    private fun createOnGoingSession(
+        userId: UUID?,
+        steps: List<InteractiveFlowStep> = listOf(
+            InteractiveFlowStep.SIGN_IN,
+            InteractiveFlowStep.CLAIMS,
+            InteractiveFlowStep.CLAIMS_VALIDATION
+        ),
+        mfaPassedDate: LocalDateTime? = null,
+    ): OnGoingInteractiveFlowSession {
         return OnGoingInteractiveFlowSession(
             id = UUID.randomUUID(),
-            steps = listOf(
-                InteractiveFlowStep.SIGN_IN,
-                InteractiveFlowStep.CLAIMS,
-                InteractiveFlowStep.CLAIMS_VALIDATION
-            ),
+            steps = steps,
             flowType = InteractiveFlowType.OAUTH2_AUTHORIZE,
             initiatingClientId = null,
             uiLocales = emptyList(),
@@ -626,7 +668,8 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
             passkeyUsable = null,
             handBack = null,
             sessionDate = LocalDateTime.now(),
-            userId = userId
+            userId = userId,
+            mfaPassedDate = mfaPassedDate
         )
     }
 

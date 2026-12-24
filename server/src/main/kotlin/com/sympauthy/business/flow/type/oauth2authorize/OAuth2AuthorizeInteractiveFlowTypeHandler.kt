@@ -16,6 +16,7 @@ import com.sympauthy.business.flow.InteractiveFlowType
 import com.sympauthy.business.flow.InteractiveFlowTypeHandler
 import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.PreparedTerminalEffect
+import com.sympauthy.business.flow.mfa.secondFactorProven
 import com.sympauthy.business.grant.GrantManager
 import com.sympauthy.business.invitation.InvitationManager
 import com.sympauthy.business.mfa.PasskeyManager
@@ -204,7 +205,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandler(
             } else {
                 AuditAuthProtocol.OAUTH2
             },
-            isMfa = session.mfaPassed,
+            isMfa = session.secondFactorProven,
             authFactor = AuditAuthFactor.WEBAUTHN.takeIf {
                 oauth2.passkeyId != null || InteractiveFlowStep.PASSKEY_CHALLENGE in session.steps
             }

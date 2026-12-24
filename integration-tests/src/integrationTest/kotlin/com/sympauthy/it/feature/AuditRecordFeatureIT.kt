@@ -44,7 +44,8 @@ import java.util.UUID
  * Each scenario exports to a mock collector that keeps the records of that scope. A sign-up enrolling a second
  * factor is a Create, an Update naming the address, an Enable MFA Factors and a Logon, all of one change; a sign-in
  * with the password and a TOTP is one Logon with `is_mfa`, the account, the grant it opened as its `session` — the
- * `sid` of the id token — where the request came from, and the request's trace.
+ * `sid` of the id token — where the request came from, and the request's trace. A sign-up skipping an optional
+ * enrollment is a Logon whose `is_mfa` is false, as nothing proved a second factor.
  *
  * A wrong password for an account is a failed Logon naming it, with no actor; a sign-in for an identifier
  * no account has records nothing. A revocation through the revocation endpoint and a logout are each a Logoff naming
@@ -102,6 +103,22 @@ class AuditRecordFeatureIT : AbstractSympauthyIT() {
                     "the user agent: $logon",
                 )
                 assertTrue(TRACE_ID.matches(logon.traceId), "the Logon carries the request's trace: $logon")
+            }
+        }
+    }
+
+    @ParameterizedTest(name = "a sign-up skipping an optional enrollment is a Logon proving no second factor on {0}")
+    @EnumSource(Database::class)
+    fun signUpSkippingAnOptionalEnrollmentIsALogonProvingNoSecondFactor(database: Database) {
+        MockCollector().use { collector ->
+            withContainer(database, collector.config() and ADMIN_TURNED_OFF and OPTIONAL_TOTP) { sympauthy, registry ->
+                val userId = subjectOf(sympauthy, signUpAndExchange(sympauthy, registry).idToken)
+
+                val logon = collector.awaitRecords(listOf(CREATE_USER, UPDATE_USER, LOGON)).single {
+                    it.eventName == LOGON
+                }
+                assertEquals(userId, logon["user.uid"], "the Logon names the account")
+                assertEquals(false, logon["is_mfa"], "the enrollment skipped proved no second factor")
             }
         }
     }
@@ -304,5 +321,8 @@ class AuditRecordFeatureIT : AbstractSympauthyIT() {
 
         /** TOTP enabled and required, so a sign-up enrolls one and a sign-in is challenged for it. */
         val REQUIRED_TOTP = mapOf("mfa" to mapOf("required" to true, "totp" to mapOf("enabled" to true)))
+
+        /** TOTP enabled and not required, so a sign-up is offered an enrollment the flow driver skips. */
+        val OPTIONAL_TOTP = mapOf("mfa" to mapOf("required" to false, "totp" to mapOf("enabled" to true)))
     }
 }

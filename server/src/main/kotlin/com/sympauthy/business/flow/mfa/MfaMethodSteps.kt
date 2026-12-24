@@ -3,6 +3,7 @@ package com.sympauthy.business.flow.mfa
 import com.sympauthy.business.flow.InteractiveFlowSession
 import com.sympauthy.business.flow.InteractiveFlowStep
 import com.sympauthy.business.flow.InteractiveFlowStepPage
+import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.mfa.MfaMethodType
 
 /**
@@ -62,3 +63,11 @@ fun InteractiveFlowSession.canUse(type: MfaMethodType): Boolean = when (type) {
     MfaMethodType.TOTP -> true
     MfaMethodType.PASSKEY -> passkeyUsable != false
 }
+
+/**
+ * Whether [this] session proved a second factor: it passed its MFA step, and not by skipping the choice of a method to
+ * enroll or by passing it over, neither of which enrolls anything. A method enrolled from that choice is the method's
+ * step following it, so a session carrying the choice and none of those steps passed it without one.
+ */
+val OnGoingInteractiveFlowSession.secondFactorProven: Boolean
+    get() = mfaPassed && (InteractiveFlowStep.MFA_ENROLLMENT !in steps || steps.any { it in ENROLLMENT_STEPS })
