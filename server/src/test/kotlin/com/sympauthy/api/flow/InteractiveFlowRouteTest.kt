@@ -125,7 +125,7 @@ class InteractiveFlowRouteTest {
     }
 
     @Test
-    fun `servedOn - Serve no sign-in beside the reset code of an invitation the sign-up page serves`() {
+    fun `servedOn - Serve no sign-in beside the reset code of a session signing up`() {
         val served = served(
             resetCodeStep,
             session(
@@ -134,7 +134,7 @@ class InteractiveFlowRouteTest {
                 InteractiveFlowStep.PASSWORD_RESET_CHOICE,
                 InteractiveFlowStep.SIGN_UP
             ),
-            flow(signUpPage)
+            mockk()
         )
 
         assertEquals(

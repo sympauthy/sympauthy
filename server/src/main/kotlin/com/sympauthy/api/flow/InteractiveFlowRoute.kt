@@ -103,11 +103,11 @@ enum class InteractiveFlowRoute {
             )
 
             InteractiveFlowStep.PASSWORD_RESET -> setOf(PASSWORD_RESET)
-            // The reset stands in front of the step establishing the account, and the sign-in a code page leads
-            // back to is served only where that step is.
+            // The reset stands in front of the sign-in establishing the account, and the sign-in a code page leads
+            // back to is served only where the session carries it.
             InteractiveFlowStep.PASSWORD_RESET_VALIDATION -> setOfNotNull(
                 PASSWORD_RESET_VALIDATION,
-                SIGN_IN.takeIf { signInServesEstablishingStep(session, flow) },
+                SIGN_IN.takeIf { session.establishingStepOrNull == InteractiveFlowStep.SIGN_IN },
                 SIGN_UP,
                 PASSWORD_RESET,
                 PROVIDER_AUTHORIZE
@@ -147,19 +147,6 @@ enum class InteractiveFlowRoute {
             InteractiveFlowStep.CLAIMS -> setOf(CLAIMS)
             InteractiveFlowStep.CLAIMS_VALIDATION -> setOf(CLAIMS_VALIDATION, CLAIMS)
             InteractiveFlowStep.LINK_PROVIDER -> setOf(PROVIDER_AUTHORIZE)
-        }
-
-        /**
-         * Whether the sign-in page serves the step [session] carries to establish its account: the sign-in, or the
-         * sign-up where the configured [flow] declares no sign-up page.
-         */
-        private fun signInServesEstablishingStep(
-            session: OnGoingInteractiveFlowSession,
-            flow: InteractiveFlow
-        ): Boolean = when (session.establishingStepOrNull) {
-            InteractiveFlowStep.SIGN_IN -> true
-            InteractiveFlowStep.SIGN_UP -> flow.signUpStepUri == flow.signInUri
-            else -> false
         }
     }
 }

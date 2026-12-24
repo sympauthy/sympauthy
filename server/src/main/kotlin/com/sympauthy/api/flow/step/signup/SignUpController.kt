@@ -134,14 +134,12 @@ class SignUpController(
         val providers = providerManager.listEnabledProviders()
             .takeIf { it.isNotEmpty() }
             ?.let { providerResourceMapper.toResources(it, session) }
-        // The page links back to the sign-in step it was reached from, and to the reset offered beside it, where the
-        // session establishes its account by signing in rather than by the sign-up an invitation sends the end-user
-        // to: an invitation reaches no existing account.
-        val reachedFromSignIn = session.establishingStepOrNull == InteractiveFlowStep.SIGN_IN
-        val signInRedirectUrl = if (reachedFromSignIn) {
+        // The page links back to the sign-in step it was reached from, where the session establishes its account
+        // by signing in rather than by the sign-up an invitation sends the end-user to.
+        val signInRedirectUrl = if (session.establishingStepOrNull == InteractiveFlowStep.SIGN_IN) {
             pageUriMapper.getSignInRedirectUri(session, flow).toString()
         } else null
-        val resetPasswordRedirectUrl = if (reachedFromSignIn && passwordResetManager.isOffered(flow)) {
+        val resetPasswordRedirectUrl = if (passwordResetManager.isOffered(session, flow)) {
             pageUriMapper.getResetPasswordRedirectUriOrNull(session, flow)?.toString()
         } else null
         return SignUpFlowResource(

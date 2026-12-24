@@ -26,15 +26,15 @@ class PasswordResetChoiceInteractiveFlowStepManager(
      *
      * Throws the recoverable `flow.password.reset.missing_password` where [password] is blank, whatever
      * [PasswordManager.hashPassword] refuses it with otherwise, and the internal `flow.password.reset.disabled`
-     * where [flow] offers no reset. A session whose reset has no code proven yet is answered unchanged: choosing a
-     * password does not apply there.
+     * where [flow] offers [session] no reset. A session whose reset has no code proven yet is answered unchanged:
+     * choosing a password does not apply there.
      */
     suspend fun choosePassword(
         session: OnGoingInteractiveFlowSession,
         flow: InteractiveFlow,
         password: String?
     ): InteractiveFlowSession {
-        passwordResetManager.checkOffered(flow)
+        passwordResetManager.checkOffered(session, flow)
         val passwordReset = passwordResetManager.fetchPasswordResetOrNull(session)
         if (passwordReset?.codeProvenDate == null || passwordReset.userId != session.userId) return session
         val hashedPassword = passwordManager.hashPassword(

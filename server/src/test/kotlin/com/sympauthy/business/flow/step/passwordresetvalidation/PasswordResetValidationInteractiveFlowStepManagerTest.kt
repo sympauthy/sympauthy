@@ -92,7 +92,7 @@ class PasswordResetValidationInteractiveFlowStepManagerTest {
 
     @BeforeEach
     fun offerTheReset() {
-        justRun { passwordResetManager.checkOffered(flow) }
+        justRun { passwordResetManager.checkOffered(session, flow) }
     }
 
     private fun reset(userId: UUID? = this.userId) = InteractiveFlowSessionStepPasswordReset(

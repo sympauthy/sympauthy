@@ -78,7 +78,7 @@ class PasswordResetController(
             observedRequest = observedRequest,
             route = InteractiveFlowRoute.PASSWORD_RESET,
             run = { session, flow, current ->
-                passwordResetManager.checkOffered(flow)
+                passwordResetManager.checkOffered(session, flow)
                 ResetPasswordFlowResource(
                     identifierClaims = collectableClaimResourceMapper.toResources(
                         claimManager.listIdentifierClaims(), locale

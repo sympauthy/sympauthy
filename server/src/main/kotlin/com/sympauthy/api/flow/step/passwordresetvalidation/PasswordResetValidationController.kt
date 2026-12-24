@@ -74,7 +74,7 @@ class PasswordResetValidationController(
             observedRequest = observedRequest,
             route = InteractiveFlowRoute.PASSWORD_RESET_VALIDATION,
             run = { session, flow, current ->
-                passwordResetManager.checkOffered(flow)
+                passwordResetManager.checkOffered(session, flow)
                 passwordResetManager.fetchCarriedPasswordResetOrNull(session)
                     ?.let {
                         ResetPasswordValidationFlowResource(

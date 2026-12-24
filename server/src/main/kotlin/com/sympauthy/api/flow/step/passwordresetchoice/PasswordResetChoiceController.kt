@@ -76,7 +76,7 @@ class PasswordResetChoiceController(
             observedRequest = observedRequest,
             route = InteractiveFlowRoute.PASSWORD_RESET_CHOICE,
             run = { session, flow, current ->
-                passwordResetManager.checkOffered(flow)
+                passwordResetManager.checkOffered(session, flow)
                 passwordResetManager.fetchPasswordResetOrNull(session)
                     ?.let {
                         ResetPasswordChoiceFlowResource(
