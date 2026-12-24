@@ -4300,7 +4300,8 @@ consented to separately.
 session written already failed, and the browser is sent straight to the client's `redirect_uri` —
 as is every other refusal of a request carrying `none` whose `redirect_uri` was validated. `none`
 beside another value is refused with `invalid_request`. `login` and `select_account` are met by the
-sign-in or the sign-up every authorization goes through; `consent` shows [the consent
+sign-in or the sign-up every authorization goes through, and passed on to an OpenID Connect provider
+the person signs in through; `consent` shows [the consent
 page](consent.md#when-a-person-is-asked), and any value not understood is ignored. The discovery
 document lists `none`, `login`, `select_account`, `consent` and `create` under
 `prompt_values_supported`.
@@ -4366,6 +4367,41 @@ and depends on the configuration, so a client reading `create` there cannot tell
 for its own audience. Refusing it would fail that client for doing what the document told it, and an
 error page would never return the person to the client; the sign-in page still answers the request.
 There is no document per audience to list it in.
+
+### Is a recent authentication asked of a third-party provider?
+
+**Decision:** Only where the client asked for one. An OpenID Connect provider is sent the client's
+`max_age`, `prompt=login` with `max_age=0`, and `prompt=select_account`; its callback is refused,
+recoverably, where its id token states no `auth_time` within the age asked for, and a plain OAuth 2
+provider is refused before the person is sent to it. Every provider sign-in is dated by the
+`auth_time` the provider's checked id token states, and by its callback where it states none.
+
+**Options considered:**
+
+- **Always ask the provider to re-authenticate** — `prompt=login` on every redirect, so that every
+  authorization signs the person in anew through a provider too.
+- **Forward what the client asked, and sign the person in whatever the provider answers** — the
+  provider's own word taken for it.
+- **Date a provider sign-in by its callback, whatever the provider states**, as it was.
+
+**Rationale:**
+
+Asking every time would make a provider sign-in cost a password typed at the provider on every
+authorization, which is what a person picks a provider to avoid, to answer a question only a client
+sending `max_age` or `login` asks. Keycloak can pass the client's `prompt` and `max_age` on to the
+provider it brokers to, Auth0 lets a connection forward them, and Ory Kratos sends `prompt=login` on
+a forced re-authentication; none asks on every sign-in.
+
+A provider is free to ignore both parameters, and providers have been reported answering
+`prompt=login` from their own session regardless. Taking its answer on trust would leave a client
+that sent `max_age=0` with a token stating an authentication nobody made. OpenID Connect Core
+§3.1.2.1 has a provider sent `max_age` state `auth_time`, and §3.1.3.7 has the relying party check
+it, which is the check made here. A plain OAuth 2 provider states nothing to check, so sending the
+person to it could only end in the refusal; refusing before they leave spares them the round-trip.
+
+The callback is when this server learned of a proof made elsewhere, not when it was made, and a
+provider answering from a session days old would have every token state a sign-in of a moment ago.
+A provider stating no `auth_time` leaves the callback as the best date there is.
 
 ---
 

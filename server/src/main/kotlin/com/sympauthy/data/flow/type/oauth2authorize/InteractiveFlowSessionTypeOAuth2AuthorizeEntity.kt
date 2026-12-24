@@ -50,6 +50,16 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeEntity(
     val consentPrompted: Boolean = false,
 
     /**
+     * The `max_age` the authorize request carried, in seconds, or null where it carried none.
+     */
+    val maxAge: Long? = null,
+    /**
+     * Whether the authorize request carried `prompt=login`, and whether it carried `prompt=select_account`.
+     */
+    val loginPrompted: Boolean = false,
+    val selectAccountPrompted: Boolean = false,
+
+    /**
      * When the person proved a credential of the account this authorization is for, null until one has.
      * It is what every token this authorization produces states as `auth_time`; which credentials set it,
      * and why a second factor does not move it, is `docs/design/security.md`.

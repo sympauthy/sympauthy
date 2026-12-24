@@ -101,7 +101,13 @@ class ReauthenticationCredentialApplier(
                 }
                 providerClaimsManager.refreshUserInfo(linkedUserInfo, credential.claims)
                 // After the check above: until then the round-trip proves an account, not the one this gate names.
-                reauthenticationManager.markAccountProven(session, reauthentication, null, observedRequest)
+                reauthenticationManager.markAccountProven(
+                    session,
+                    reauthentication,
+                    passwordId = null,
+                    observedRequest = observedRequest,
+                    authenticationDate = credential.authenticationDate
+                )
             }
         }
     }

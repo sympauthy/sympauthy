@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
+import java.time.LocalDateTime
 import java.util.UUID
 
 @ExtendWith(MockKExtension::class)
@@ -133,6 +134,26 @@ class ReauthenticationCredentialApplierTest {
             assertSame(proven, result)
             coVerify { providerClaimsManager.refreshUserInfo(identity.linkedUserInfo!!, claims) }
         }
+
+    @Test
+    fun `apply - Record the proof of the named account at the moment the provider states`() = runTest {
+        val authenticatedAt = LocalDateTime.now().minusMinutes(3)
+        val identity = identityLinkedTo(accountId).copy(authenticationDate = authenticatedAt)
+        val proven = mockk<OnGoingInteractiveFlowSession>()
+        coEvery { reauthenticationManager.fetchReauthenticationOrNull(session) } returns reauthentication
+        coJustRun { providerClaimsManager.refreshUserInfo(identity.linkedUserInfo!!, claims) }
+        coEvery {
+            reauthenticationManager.markAccountProven(
+                session,
+                reauthentication,
+                passwordId = null,
+                observedRequest = observedRequest,
+                authenticationDate = authenticatedAt
+            )
+        } returns proven
+
+        assertSame(proven, applier.apply(session, identity, observedRequest, declareKind))
+    }
 
     @Test
     fun `apply - Refuse a provider identity linked to no account, proving and refreshing nothing`() = runTest {

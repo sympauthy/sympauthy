@@ -29,7 +29,8 @@ import jakarta.inject.Singleton
  * steps' alone.
  *
  * The moment the credential was proven is stamped on the session's authorization, the one flow carrying these
- * steps, as the `auth_time` of the tokens it leads to.
+ * steps, as the `auth_time` of the tokens it leads to: for a provider identity, the moment the provider states the
+ * person authenticated there, or the callback where it states none.
  */
 @Singleton
 class AccountEstablishingCredentialApplier(
@@ -119,8 +120,13 @@ class AccountEstablishingCredentialApplier(
         // Stamped before the flow advances: completing it is what folds the observation into the person's
         // record. The provider round-trip landed in their own browser, so this is their address.
         userSecurityContextManager.markProven(updatedSession.id, observedRequest)
-        // The callback resolving to the account is the moment the credential was proven.
-        authorizationManager.setAuthenticationDate(updatedSession, passwordId = null)
+        // The person proved a credential to the provider, not to this server: when they did is the provider's to state,
+        // and the callback resolving to the account stands for it where the provider states nothing.
+        authorizationManager.setAuthenticationDate(
+            updatedSession,
+            passwordId = null,
+            authenticationDate = identity.authenticationDate
+        )
         return updatedSession
     }
 }

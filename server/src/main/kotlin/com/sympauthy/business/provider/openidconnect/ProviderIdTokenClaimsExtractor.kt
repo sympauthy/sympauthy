@@ -2,6 +2,7 @@ package com.sympauthy.business.provider.openidconnect
 
 import com.nimbusds.jwt.SignedJWT
 import com.sympauthy.business.claim.OpenIdConnectClaimId.ADDRESS
+import com.sympauthy.business.claim.OpenIdConnectClaimId.AUTH_TIME
 import com.sympauthy.business.claim.OpenIdConnectClaimId.BIRTHDATE
 import com.sympauthy.business.claim.OpenIdConnectClaimId.COUNTRY
 import com.sympauthy.business.claim.OpenIdConnectClaimId.EMAIL
@@ -35,6 +36,7 @@ import com.sympauthy.business.provider.providerClaimEpochSecondsOrNull
 import com.sympauthy.business.provider.providerClaimStringOrNull
 import jakarta.inject.Singleton
 import java.text.ParseException
+import java.time.LocalDateTime
 
 @Singleton
 class ProviderIdTokenClaimsExtractor {
@@ -98,5 +100,14 @@ class ProviderIdTokenClaimsExtractor {
             country = providerClaimStringOrNull(addressClaims?.get(COUNTRY)),
             updatedAt = providerClaimEpochSecondsOrNull(idTokenClaims[UPDATED_AT])
         )
+    }
+
+    /**
+     * Return when the person authenticated at the provider, as the `auth_time` of [idTokenClaims] states it,
+     * OpenID Connect Core §2: a number of seconds since the epoch. Null where the claims carry none, or carry one
+     * that is not a number or names no representable moment.
+     */
+    fun extractAuthenticationDateOrNull(idTokenClaims: Map<String, Any?>): LocalDateTime? {
+        return providerClaimEpochSecondsOrNull(idTokenClaims[AUTH_TIME])
     }
 }

@@ -10,6 +10,7 @@ import io.micronaut.http.HttpStatus.INTERNAL_SERVER_ERROR
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import java.time.Duration
 import java.time.LocalDateTime
 import java.util.*
 
@@ -35,6 +36,9 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeMapperTest {
             codeChallenge = "challenge",
             codeChallengeMethod = CodeChallengeMethod.S256.value,
             invitationId = invitationId,
+            maxAge = 300,
+            loginPrompted = true,
+            selectAccountPrompted = true,
             consentedScopes = arrayOf("openid"),
             consentedAt = consentedAt,
             consentedBy = ConsentedBy.USER.name,
@@ -56,6 +60,9 @@ class InteractiveFlowSessionTypeOAuth2AuthorizeMapperTest {
         assertEquals("challenge", oauth2.codeChallenge)
         assertEquals(CodeChallengeMethod.S256, oauth2.codeChallengeMethod)
         assertEquals(invitationId, oauth2.invitationId)
+        assertEquals(Duration.ofSeconds(300), oauth2.maxAge)
+        assertTrue(oauth2.loginPrompted)
+        assertTrue(oauth2.selectAccountPrompted)
         assertEquals(listOf("openid"), oauth2.consentedScopes)
         assertEquals(consentedAt, oauth2.consentedAt)
         assertEquals(ConsentedBy.USER, oauth2.consentedBy)

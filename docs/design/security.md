@@ -471,17 +471,25 @@ FAQ](design-faq.md#does-a-token-state-auth_time-only-when-a-client-asked-for-it)
 minimum the specification would have allowed.
 
 **It is the moment the credential verified, and nothing else.** A password checked, a passkey
-unlocked, a third-party provider's callback resolved to the account, the account created at sign-up, or a code proving [a
-password reset](passwords.md#a-forgotten-password): the authorization
-records that moment, the grant its code opens copies it, and every token under that grant states
-it. It is recorded only where the credential resolved the session's own user: a credential answers
-for whatever account matches it, and a session whose user is already fixed is not stamped by one
-proving another account. The same condition marks [the place a request came
-from](security-context.md#what-is-kept-and-for-how-long) as one a credential was proven at. It is
-not the moment the code was exchanged and it is not `iat`, which is why it is recorded
-where the authorization is recorded rather than computed when a token is minted; [the design
-FAQ](design-faq.md#is-iat-the-recency-a-resource-server-should-read) holds what reading `iat`
-instead would cost.
+unlocked, a third-party provider's sign-in resolved to the account, dated as the paragraph after
+this one says, the account created at sign-up, or a code proving [a password
+reset](passwords.md#a-forgotten-password): the authorization records that moment, the grant its code
+opens copies it, and every token under that grant states it. It is recorded only where the
+credential resolved the session's own user: a credential answers for whatever account matches it,
+and a session whose user is already fixed is not stamped by one proving another account. The same
+condition marks [the place a request came from](security-context.md#what-is-kept-and-for-how-long)
+as one a credential was proven at. It is not the moment the code was exchanged and it is not `iat`,
+which is why it is recorded where the authorization is recorded rather than computed when a token is
+minted; [the design FAQ](design-faq.md#is-iat-the-recency-a-resource-server-should-read) holds what
+reading `iat` instead would cost.
+
+**A credential proven to a third-party provider is dated by the provider.** The person proves it
+there, not here, and the provider may answer from a session of its own without asking them
+anything, so the callback resolving to the account is when this server learned of the proof, not
+when it was made. The `auth_time` of an OpenID Connect provider's id token, once its signature is
+checked, is the moment recorded; a provider that states none, or one that is not an OpenID Connect
+provider and whose token this server cannot check, is dated by its callback. A date the provider
+puts after the callback, which a clock running ahead writes, is recorded as the callback.
 
 **A second factor does not move it.** Passing one is a step that follows in the same session, so
 `auth_time` says when the credential was proven and whether a second factor followed is a question
@@ -501,14 +509,28 @@ mapper refuses such a grant when it is read back — so a date that reached the 
 every token under it out of service rather than travel on them unnoticed.
 
 **A client may ask for a recent authentication with `max_age`**, which the authorize endpoint reads
-with the meaning §3.1.2.1 gives it, refusing anything but a non-negative number of seconds. It is
-satisfied by construction: this server keeps no session between authorizations — see
-[the state authentication is not a session](#the-state-authentication-is-not-a-session) and
-[the interactive flow](interactive-flow.md#what-this-document-does-not-settle) — so every
-authorization signs the person in anew and the authentication a code represents is always younger
-than the flow that produced it. Should a session ever be kept, this is what would prepend the
-re-authentication gate; today there is nothing to prepend, and what a client observes is the
-`auth_time` §3.1.2.1 asks for, which every id token states whether or not one was asked for.
+with the meaning §3.1.2.1 gives it, refusing anything but a non-negative number of seconds, and
+keeps on the authorization. On this server's own pages it is satisfied by construction: this server
+keeps no session between authorizations — see [the state authentication is not a
+session](#the-state-authentication-is-not-a-session) and [the interactive
+flow](interactive-flow.md#what-this-document-does-not-settle) — so a credential proven there is
+always younger than the flow that asked for it. Should a session ever be kept, this is what would
+prepend the re-authentication gate; today there is nothing to prepend, and what a client observes is
+the `auth_time` §3.1.2.1 asks for, which every id token states whether or not one was asked for.
+[`prompt=login`](oauth2-authorization.md#what-a-request-becomes) asks the same of a provider as
+`max_age=0`.
+
+**A provider sign-in is held to it, since a provider keeps sessions of its own.** An OpenID Connect
+provider is sent the `max_age` the client sent, or `max_age=0` with `prompt=login` where the client
+sent `login`, and §3.1.2.1 then has it state `auth_time`. Its callback is refused, recoverably, so
+the person may try again or sign in another way, where its id token states no `auth_time`, or one
+older than the age asked for by more than the minute of clock skew its expiry is checked with. A
+plain OAuth 2 provider can neither be asked nor state when the person authenticated, so a session
+asking for a recent authentication refuses to send the person to one, recoverably, before they
+leave. A provider is asked nothing where the client asked nothing, so a person signed in at the
+provider is not made to prove it again on every authorization; [the design
+FAQ](design-faq.md#is-a-recent-authentication-asked-of-a-third-party-provider) argues the
+alternatives.
 
 **A surface may refuse an authentication that is too old**, with the challenge RFC 9470 §3 defines:
 a `401` carrying `error="insufficient_user_authentication", …, max_age="300"` on the challenge of

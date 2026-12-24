@@ -51,6 +51,7 @@ import io.micronaut.transaction.annotation.Transactional
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.net.URI
+import java.time.Duration
 import java.time.LocalDateTime
 import java.util.*
 
@@ -206,7 +207,7 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
             uncheckedCodeChallengeMethod = authorizationRequest.codeChallengeMethod
         )
 
-        val maxAgeException = checkMaxAge(authorizationRequest.maxAge)
+        val (maxAge, maxAgeException) = parseMaxAge(authorizationRequest.maxAge)
 
         val promptValues = parsePromptValues(authorizationRequest.prompt)
         val promptException = checkPrompt(promptValues)
@@ -260,6 +261,9 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
             codeChallengeMethod = codeChallengeMethod,
             invitationId = invitation?.id,
             consentPrompted = consentPrompted,
+            maxAge = maxAge,
+            loginPrompted = Prompt.LOGIN.wireName in promptValues,
+            selectAccountPrompted = Prompt.SELECT_ACCOUNT.wireName in promptValues,
             uiLocales = parseUiLocales(authorizationRequest.uiLocales),
             error = refusal?.first,
             requestError = refusal?.second
@@ -395,28 +399,26 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
     }
 
     /**
-     * Return the refusal [uncheckedMaxAge] earns, or null where the client sent an acceptable value or none
-     * at all. It is answered rather than thrown because the authorize endpoint collects what it refuses and
-     * reports the first of them on the session it creates, the way every other parameter here is refused.
+     * Return the age [uncheckedMaxAge] names, null where the client sent none, beside the refusal it earns, null
+     * where it is acceptable. The refusal is answered rather than thrown because the authorize endpoint collects what
+     * it refuses and reports the first of them on the session it creates, the way every other parameter here is
+     * refused.
      *
      * `max_age` asks, per OpenID Connect Core §3.1.2.1, for an authentication no older than that many
      * seconds, so anything but a non-negative integer is malformed. A value sent with nothing after the `=`
      * is treated as not sent, which RFC 6749 §3.1 requires of every parameter of this endpoint.
-     *
-     * **An acceptable value is checked and not kept, deliberately**, for the reason `docs/design/security.md`
-     * gives.
      */
-    internal fun checkMaxAge(uncheckedMaxAge: String?): BusinessException? {
-        if (uncheckedMaxAge.isNullOrBlank()) return null
+    internal fun parseMaxAge(uncheckedMaxAge: String?): Pair<Duration?, BusinessException?> {
+        if (uncheckedMaxAge.isNullOrBlank()) return null to null
         val maxAge = uncheckedMaxAge.toLongOrNull()
         if (maxAge == null || maxAge < 0) {
-            return businessExceptionOf(
+            return null to businessExceptionOf(
                 detailsId = "authorize.max_age.invalid",
                 descriptionId = "description.authorize.max_age.invalid",
                 values = arrayOf("maxAge" to uncheckedMaxAge)
             )
         }
-        return null
+        return Duration.ofSeconds(maxAge) to null
     }
 
     /**
@@ -452,8 +454,8 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
      *
      * `none` asks that the end-user be signed in without being shown a page, and this server keeps no session
      * between authorizations to sign them in from, so every such request is refused with `login_required`.
-     * `login` and `select_account` are met by every authorization, which signs the end-user in, or up, anew; see
-     * `docs/design/oauth2-authorization.md`.
+     * `login` and `select_account` are met by every authorization, which signs the end-user in, or up, anew, and asks
+     * a provider they sign in through to do the same; see `docs/design/oauth2-authorization.md`.
      */
     internal fun checkLoginRequired(promptValues: Set<String>): BusinessException? {
         if (promptValues != setOf(Prompt.NONE.wireName)) return null
@@ -644,6 +646,9 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
         codeChallengeMethod: CodeChallengeMethod? = null,
         invitationId: UUID? = null,
         consentPrompted: Boolean = false,
+        maxAge: Duration? = null,
+        loginPrompted: Boolean = false,
+        selectAccountPrompted: Boolean = false,
         uiLocales: List<String> = emptyList(),
         error: BusinessException? = null,
         requestError: OAuth2ErrorCode? = null
@@ -686,6 +691,9 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
             invitationId = invitationId,
             requestError = requestError?.errorCode,
             consentPrompted = consentPrompted,
+            maxAge = maxAge?.seconds,
+            loginPrompted = loginPrompted,
+            selectAccountPrompted = selectAccountPrompted,
 
             consentedScopes = consentableScopes?.map(Scope::scope)?.toTypedArray(),
         )
@@ -751,11 +759,14 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
     }
 
     /**
-     * Record on this [session]'s OAuth2 record that the end-user has just proven a credential of the
+     * Record on this [session]'s OAuth2 record that the end-user has proven a credential of the
      * account the authorization is for — a password checked, a third-party provider's callback resolved
      * to that account, the account created at sign-up, or a code proving a password reset — and that the
      * credential was the password identified by [passwordId] or the passkey identified by [passkeyId], or neither where
      * both are null.
+     *
+     * [authenticationDate] is when it was proven, where that was elsewhere and earlier, as a provider's id token
+     * states; null records now. A date later than now, which a provider whose clock runs ahead writes, records now.
      *
      * The date it writes is what every token issued out of this authorization states as `auth_time`, so
      * **call it only where a credential has verified *and* resolved this session's user**, which is the
@@ -777,12 +788,14 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
     suspend fun setAuthenticationDate(
         session: OnGoingInteractiveFlowSession,
         passwordId: UUID?,
-        passkeyId: UUID? = null
+        passkeyId: UUID? = null,
+        authenticationDate: LocalDateTime? = null
     ) {
         checkAuthorization(session)
+        val now = LocalDateTime.now()
         val updated = oauth2Repository.updateAuthenticationDate(
             sessionId = session.id,
-            authenticationDate = LocalDateTime.now(),
+            authenticationDate = authenticationDate?.let { minOf(it, now) } ?: now,
             passwordId = passwordId,
             passkeyId = passkeyId
         )

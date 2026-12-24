@@ -7,6 +7,7 @@ import com.sympauthy.business.flow.InteractiveFlowSession
 import com.sympauthy.business.flow.InteractiveFlowType
 import com.sympauthy.business.oauth2.OAuth2ErrorCode
 import com.sympauthy.business.scope.granting.GrantedBy
+import java.time.Duration
 import java.time.LocalDateTime
 import java.util.*
 
@@ -98,9 +99,25 @@ data class InteractiveFlowSessionTypeOAuth2Authorize(
     val consentPrompted: Boolean = false,
 
     /**
+     * The `max_age` the request carried: the oldest authentication it accepts, OpenID Connect Core §3.1.2.1. Null
+     * where it carried none.
+     */
+    val maxAge: Duration? = null,
+
+    /**
+     * Whether the request carried `prompt=login`, which asks the end-user to authenticate again.
+     */
+    val loginPrompted: Boolean = false,
+
+    /**
+     * Whether the request carried `prompt=select_account`, which asks the end-user to choose an account.
+     */
+    val selectAccountPrompted: Boolean = false,
+
+    /**
      * When the end-user proved a credential of the account this authorization is for: a password checked,
-     * a third-party provider's callback resolved to the account, the account created at sign-up, or a code
-     * proving a password reset. Null until one has been proven.
+     * a third-party provider's sign-in resolved to the account, dated by the provider where it states when, the
+     * account created at sign-up, or a code proving a password reset. Null until one has been proven.
      *
      * Every token under the grant this authorization opens states it as `auth_time`; see
      * `docs/design/security.md`.
@@ -153,4 +170,13 @@ data class InteractiveFlowSessionTypeOAuth2Authorize(
      * How the grantable scopes were granted (auto or rule).
      */
     val grantedBy: GrantedBy? = null,
-)
+) {
+
+    /**
+     * The oldest authentication this request accepts from a credential proven elsewhere than on this server's own
+     * pages, a third-party provider's: none at all where it carried `prompt=login`, [maxAge] otherwise, and null where
+     * it asked for neither. See `docs/design/security.md`.
+     */
+    val authenticationMaxAge: Duration?
+        get() = if (loginPrompted) Duration.ZERO else maxAge
+}

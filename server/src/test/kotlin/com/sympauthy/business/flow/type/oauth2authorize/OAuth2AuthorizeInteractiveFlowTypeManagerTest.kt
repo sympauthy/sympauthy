@@ -274,38 +274,40 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `checkMaxAge - Accept a non-negative number of seconds`() {
-        assertNull(manager.checkMaxAge("300"))
+    fun `parseMaxAge - Accept a non-negative number of seconds`() {
+        assertEquals(Duration.ofSeconds(300) to null, manager.parseMaxAge("300"))
     }
 
     @Test
-    fun `checkMaxAge - Accept zero, which asks for an authentication of this moment`() {
-        assertNull(manager.checkMaxAge("0"))
+    fun `parseMaxAge - Accept zero, which asks for an authentication of this moment`() {
+        assertEquals(Duration.ZERO to null, manager.parseMaxAge("0"))
     }
 
     @Test
-    fun `checkMaxAge - Accept the parameter not being sent at all`() {
-        assertNull(manager.checkMaxAge(null))
+    fun `parseMaxAge - Accept the parameter not being sent at all`() {
+        assertEquals(null to null, manager.parseMaxAge(null))
     }
 
     @Test
-    fun `checkMaxAge - Treat a value sent empty as not sent`() {
-        assertNull(manager.checkMaxAge(""))
+    fun `parseMaxAge - Treat a value sent empty as not sent`() {
+        assertEquals(null to null, manager.parseMaxAge(""))
     }
 
     @Test
-    fun `checkMaxAge - Refuse a value that is not a number`() {
-        val error = manager.checkMaxAge("abc")
+    fun `parseMaxAge - Refuse a value that is not a number`() {
+        val (maxAge, error) = manager.parseMaxAge("abc")
 
+        assertNull(maxAge)
         assertNotNull(error)
         assertEquals("authorize.max_age.invalid", error!!.detailsId)
         assertEquals("abc", error.values["maxAge"])
     }
 
     @Test
-    fun `checkMaxAge - Refuse a negative number of seconds`() {
-        val error = manager.checkMaxAge("-1")
+    fun `parseMaxAge - Refuse a negative number of seconds`() {
+        val (maxAge, error) = manager.parseMaxAge("-1")
 
+        assertNull(maxAge)
         assertNotNull(error)
         assertEquals("authorize.max_age.invalid", error!!.detailsId)
     }
@@ -1501,6 +1503,24 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
+    fun `startAuthorizationWith - Keep login, select_account and max_age on the authorization`() = runTest {
+        startWithPrompt("login select_account", maxAge = "300")
+
+        assertEquals(Duration.ofSeconds(300), maxAgeSlot.captured)
+        assertTrue(loginPromptedSlot.captured)
+        assertTrue(selectAccountPromptedSlot.captured)
+    }
+
+    @Test
+    fun `startAuthorizationWith - Keep neither login nor select_account where prompt holds neither`() = runTest {
+        startWithPrompt("LOGIN")
+
+        assertNull(maxAgeSlot.captured)
+        assertFalse(loginPromptedSlot.captured)
+        assertFalse(selectAccountPromptedSlot.captured)
+    }
+
+    @Test
     fun `startAuthorizationWith - Answer silent where prompt holds none, alone or beside another value`() =
         runTest {
             assertTrue(startWithPrompt("none").third.silent)
@@ -1651,6 +1671,10 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
      * Start an authorization for a valid client, carrying [prompt], and capture the refusal and the OAuth2 error
      * it is started with, beside what the start answered.
      */
+    private val maxAgeSlot = slot<Duration?>()
+    private val loginPromptedSlot = slot<Boolean>()
+    private val selectAccountPromptedSlot = slot<Boolean>()
+
     private suspend fun startWithPrompt(
         prompt: String,
         codeChallenge: String? = "challenge",
@@ -1682,6 +1706,9 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
                 codeChallengeMethod = any(),
                 invitationId = any(),
                 consentPrompted = any(),
+                maxAge = captureNullable(maxAgeSlot),
+                loginPrompted = capture(loginPromptedSlot),
+                selectAccountPrompted = capture(selectAccountPromptedSlot),
                 uiLocales = any(),
                 error = captureNullable(errorSlot),
                 requestError = captureNullable(requestErrorSlot)
@@ -1808,6 +1835,38 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
 
         assertTrue(written.isCaptured)
         assertFalse(written.captured.isBefore(before.minus(TOLERANCE)))
+        assertFalse(written.captured.isAfter(LocalDateTime.now().plus(TOLERANCE)))
+    }
+
+    @Test
+    fun `setAuthenticationDate - Write the moment a provider states the credential was proven`() = runTest {
+        val sessionId = UUID.randomUUID()
+        val session = mockk<OnGoingInteractiveFlowSession> {
+            every { id } returns sessionId
+            every { flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
+        }
+        val provenAt = LocalDateTime.now().minusDays(3)
+        coEvery { oauth2Repository.updateAuthenticationDate(sessionId, provenAt, null, null) } returns 1
+
+        manager.setAuthenticationDate(session, passwordId = null, authenticationDate = provenAt)
+    }
+
+    @Test
+    fun `setAuthenticationDate - Write now in place of a moment a provider states in the future`() = runTest {
+        val sessionId = UUID.randomUUID()
+        val session = mockk<OnGoingInteractiveFlowSession> {
+            every { id } returns sessionId
+            every { flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
+        }
+        val written = slot<LocalDateTime>()
+        coEvery { oauth2Repository.updateAuthenticationDate(sessionId, capture(written), null, null) } returns 1
+
+        manager.setAuthenticationDate(
+            session,
+            passwordId = null,
+            authenticationDate = LocalDateTime.now().plusMinutes(5)
+        )
+
         assertFalse(written.captured.isAfter(LocalDateTime.now().plus(TOLERANCE)))
     }
 

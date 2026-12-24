@@ -114,4 +114,18 @@ class ProviderIdTokenClaimsExtractorTest {
 
         assertNull(claims.updatedAt)
     }
+
+    @Test
+    fun `extractAuthenticationDateOrNull - Read auth_time as seconds since the epoch`() {
+        assertEquals(
+            LocalDateTime.of(1970, 1, 2, 0, 0),
+            extractor.extractAuthenticationDateOrNull(mapOf("sub" to "subject", "auth_time" to 86_400L))
+        )
+    }
+
+    @Test
+    fun `extractAuthenticationDateOrNull - Read none where auth_time is absent or not a number`() {
+        assertNull(extractor.extractAuthenticationDateOrNull(mapOf("sub" to "subject")))
+        assertNull(extractor.extractAuthenticationDateOrNull(mapOf("sub" to "subject", "auth_time" to "yesterday")))
+    }
 }
