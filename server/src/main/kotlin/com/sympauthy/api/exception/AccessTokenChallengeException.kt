@@ -148,7 +148,8 @@ class AccessTokenChallengeException(
          *
          * An [InsufficientUserAuthentication] names `max_age` in whole seconds, the unit it is written in
          * everywhere it appears, so an age configured more finely than a second reaches the client rounded
-         * down. It names `max_age` alone of the two parameters RFC 9470 defines: this server publishes no
+         * down; one under a second is refused at startup, since it would round to the zero no authentication
+         * satisfies. It names `max_age` alone of the two parameters RFC 9470 defines: this server publishes no
          * vocabulary of authentication strengths, so it has no `acr_values` to ask for.
          */
         private fun errorParametersOf(challenge: WwwAuthenticateChallenge): List<Pair<String, String>> =

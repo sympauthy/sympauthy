@@ -14,6 +14,7 @@ import com.sympauthy.expression.ClaimAclExpressionTerms
 import com.sympauthy.expression.ClaimAclExpressions
 import com.sympauthy.expression.exception.InvalidRuleExpressionException
 import jakarta.inject.Singleton
+import java.time.Duration
 
 /**
  * Validates the expression each door of a parsed ACL is opened by, and builds final ACL models.
@@ -96,7 +97,7 @@ class ClaimAclValidator {
         terms.consentedScopes.forEach { validateConsentedScope(ctx, it, configKey, scopesById) }
         terms.grantedScopes.forEach { validateGrantedScope(ctx, it, configKey, scopesById) }
         // Every age is checked before any is acted on, so a file writing two bad ones is told about both.
-        val ages = terms.authenticationAges.map { validatePositiveDuration(ctx, configKey, it) }
+        val ages = terms.authenticationAges.map { validateAuthenticationAge(ctx, configKey, it) }
         if (null in ages) return null
         return ClaimAclExpression(
             expression = expression,
@@ -104,6 +105,26 @@ class ClaimAclValidator {
             authenticationAges = terms.opening.authenticationAges,
             asksForBoundToken = terms.opening.asksForBoundToken
         )
+    }
+
+    /**
+     * Return [age], or record why no authentication can satisfy it and return null: it is not positive, or it
+     * is under one second.
+     *
+     * A write the age refuses is challenged with it in whole seconds, so one under a second would ask the client
+     * for an authentication younger than zero seconds, which is no more satisfiable than an age of zero.
+     */
+    private fun validateAuthenticationAge(ctx: ConfigParsingContext, configKey: String, age: Duration): Duration? {
+        val positiveAge = validatePositiveDuration(ctx, configKey, age) ?: return null
+        if (positiveAge >= ONE_SECOND) return positiveAge
+        ctx.addError(
+            configExceptionOf(
+                configKey,
+                "config.claim.acl.sub_second_authentication_age",
+                "duration" to positiveAge.toString()
+            )
+        )
+        return null
     }
 
     private fun validateConsentedScope(
@@ -143,6 +164,8 @@ class ClaimAclValidator {
     }
 
     companion object {
+        private val ONE_SECOND = Duration.ofSeconds(1)
+
         const val COLLECTED_IN_FLOW_KEY = "collected-in-flow"
         const val READABLE_BY_PERSON_KEY = "readable-by-person"
         const val WRITABLE_BY_PERSON_KEY = "writable-by-person"
