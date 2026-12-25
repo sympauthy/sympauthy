@@ -108,6 +108,7 @@ class LinkProviderInteractiveFlowStepHandlerTest {
             InteractiveFlowSessionProvider(
                 sessionId = session.id,
                 providerId = "target-provider",
+                providerCodeVerifier = "verifier",
                 redirectDate = LocalDateTime.now()
             )
 

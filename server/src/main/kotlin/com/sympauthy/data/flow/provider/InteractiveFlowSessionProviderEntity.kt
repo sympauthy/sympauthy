@@ -13,5 +13,6 @@ data class InteractiveFlowSessionProviderEntity(
     val sessionId: UUID,
     val providerId: String,
     val providerNonceJsonWebTokenId: UUID? = null,
+    val providerCodeVerifier: String,
     val redirectDate: LocalDateTime,
 )

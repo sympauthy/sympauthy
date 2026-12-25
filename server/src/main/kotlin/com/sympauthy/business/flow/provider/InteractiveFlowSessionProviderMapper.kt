@@ -17,6 +17,7 @@ class InteractiveFlowSessionProviderMapper {
             sessionId = entity.sessionId,
             providerId = entity.providerId,
             providerNonceJsonWebTokenId = entity.providerNonceJsonWebTokenId,
+            providerCodeVerifier = entity.providerCodeVerifier,
             redirectDate = entity.redirectDate,
         )
     }
