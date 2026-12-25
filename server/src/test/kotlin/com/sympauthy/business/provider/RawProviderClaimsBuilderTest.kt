@@ -117,4 +117,15 @@ class RawProviderClaimsBuilderTest {
         assertEquals("provider.user_info.missing_subject", failure.detailsId)
         assertEquals("test-provider", failure.values["providerId"])
     }
+
+    @Test
+    fun `build - Refuse an answer whose subject is blank`() {
+        listOf("", " ").forEach { subject ->
+            val failure = assertThrows<BusinessException> {
+                build(userInfo = mapOf("id" to subject), paths = mapOf(SUB to "$.id"))
+            }
+
+            assertEquals("provider.user_info.missing_subject", failure.detailsId)
+        }
+    }
 }

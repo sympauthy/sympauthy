@@ -34,6 +34,7 @@ import com.sympauthy.business.provider.providerClaimBooleanOrNull
 import com.sympauthy.business.provider.providerClaimDateOrNull
 import com.sympauthy.business.provider.providerClaimEpochSecondsOrNull
 import com.sympauthy.business.provider.providerClaimStringOrNull
+import com.sympauthy.business.provider.providerClaimSubjectOrNull
 import jakarta.inject.Singleton
 import java.text.ParseException
 import java.time.LocalDateTime
@@ -67,7 +68,7 @@ class ProviderIdTokenClaimsExtractor {
      */
     @Suppress("UNCHECKED_CAST")
     fun extractClaims(providerId: String, idTokenClaims: Map<String, Any?>): RawProviderClaims {
-        val subject = providerClaimStringOrNull(idTokenClaims[SUB])
+        val subject = providerClaimSubjectOrNull(idTokenClaims[SUB])
             ?: throw businessExceptionOf(
                 "provider.user_info.missing_subject",
                 "providerId" to providerId

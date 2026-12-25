@@ -40,7 +40,7 @@ class RawProviderClaimsBuilder {
         path: JsonPath
     ): RawProviderClaimsBuilder {
         when (pathKey) {
-            SUB -> subject = readString(document, path)
+            SUB -> subject = providerClaimSubjectOrNull(read(document, path))
             NAME -> name = readString(document, path)
             GIVEN_NAME -> givenName = readString(document, path)
             FAMILY_NAME -> familyName = readString(document, path)

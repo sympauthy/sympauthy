@@ -92,6 +92,17 @@ class ProviderIdTokenClaimsExtractorTest {
     }
 
     @Test
+    fun `extractClaims - Refuse a token whose subject is blank`() {
+        listOf("", " ").forEach { subject ->
+            val failure = assertThrows<BusinessException> {
+                extractor.extractClaims("test-provider", mapOf("sub" to subject))
+            }
+
+            assertEquals("provider.user_info.missing_subject", failure.detailsId)
+        }
+    }
+
+    @Test
     fun `extractClaims - Read updated_at as seconds since the epoch`() {
         val claims = extractor.extractClaims("test-provider", mapOf("sub" to "subject", "updated_at" to 86_400L))
 

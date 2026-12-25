@@ -100,6 +100,12 @@ fun providerClaimStringOrNull(value: Any?): String? = when (value) {
 }
 
 /**
+ * Read the subject a provider answered with, as [providerClaimStringOrNull] reads a string, `null` for a blank one.
+ * A subject identifies the person the provider answers about, and a blank one names everyone answered that way alike.
+ */
+fun providerClaimSubjectOrNull(value: Any?): String? = providerClaimStringOrNull(value)?.takeIf { it.isNotBlank() }
+
+/**
  * Read a claim [value] a provider answered with as a boolean, `null` for anything but a JSON boolean.
  */
 fun providerClaimBooleanOrNull(value: Any?): Boolean? = value as? Boolean
