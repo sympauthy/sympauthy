@@ -101,6 +101,17 @@ class RawProviderClaimsBuilderTest {
     }
 
     @Test
+    fun `withUserInfo - Leave empty a string claim the answer holds with a NUL character`() {
+        val claims = build(
+            userInfo = mapOf("id" to "42", "name" to "Ada\u0000Lovelace", "email" to "ada@example.com\u0000"),
+            paths = mapOf(SUB to "$.id", NAME to "$.name", EMAIL to "$.email")
+        )
+
+        assertNull(claims.name)
+        assertNull(claims.email)
+    }
+
+    @Test
     fun `withUserInfo - Leave empty a claim a function finds no value to compute from`() {
         val claims = build(
             userInfo = mapOf("id" to "42", "names" to emptyList<String>(), "logins" to emptyList<String>()),
@@ -127,6 +138,16 @@ class RawProviderClaimsBuilderTest {
     fun `build - Refuse an answer whose subject holds nothing visible`(subject: String) {
         val failure = assertThrows<BusinessException> {
             build(userInfo = mapOf("id" to subject), paths = mapOf(SUB to "$.id"))
+        }
+
+        assertEquals("provider.user_info.missing_subject", failure.detailsId)
+        assertEquals("test-provider", failure.values["providerId"])
+    }
+
+    @Test
+    fun `build - Refuse an answer whose subject holds a NUL character beside a visible one`() {
+        val failure = assertThrows<BusinessException> {
+            build(userInfo = mapOf("id" to "a\u0000b"), paths = mapOf(SUB to "$.id"))
         }
 
         assertEquals("provider.user_info.missing_subject", failure.detailsId)

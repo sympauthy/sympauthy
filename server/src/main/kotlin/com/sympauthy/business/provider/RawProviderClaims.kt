@@ -96,12 +96,17 @@ data class RawProviderClaims(
  * Read a claim [value] a provider answered with as a string: a string as it is, a number or a boolean as its text,
  * and `null` for anything else. A list or an object has no text a claim could hold, and the text the JVM gives it
  * would name every person whose answer has the same shape alike.
+ *
+ * A string holding a NUL character is `null` too: PostgreSQL refuses one in every `text` column a claim is stored in,
+ * so no claim could hold it.
  */
 fun providerClaimStringOrNull(value: Any?): String? = when (value) {
-    is String -> value
+    is String -> value.takeUnless { NUL in it }
     is Number, is Boolean -> value.toString()
     else -> null
 }
+
+private const val NUL = '\u0000'
 
 /**
  * Whether [text] can be the subject of a provider's answer: it holds a character that is neither whitespace, a control

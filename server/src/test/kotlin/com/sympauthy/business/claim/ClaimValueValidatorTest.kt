@@ -122,6 +122,23 @@ class ClaimValueValidatorTest {
     }
 
     @Test
+    fun `validateAndCleanValueForClaim - Throw for a string holding a NUL character`() {
+        val claim = mockStringClaim()
+        val failure = assertThrowsLocalizedException("user.claim_value_validator.invalid_character") {
+            validator.validateAndCleanValueForClaim(claim, "Ada\u0000Lovelace")
+        }
+        assertTrue(failure.recoverable)
+    }
+
+    @Test
+    fun `validateAndCleanValueForClaim - Throw for a NUL character before the claim's type is checked`() {
+        // An address that is otherwise well formed: the type would accept it, and the column would not.
+        assertThrowsLocalizedException("user.claim_value_validator.invalid_character") {
+            validator.validateAndCleanValueForClaim(mockClaimOfType(EMAIL), "ada@example.com\u0000")
+        }
+    }
+
+    @Test
     fun `validateAndCleanValueForClaim - Throw for a value larger than the claim's max size`() {
         // {"theme":"dark"} is 16 bytes once serialized.
         val exception = assertThrowsLocalizedException("user.claim_value_validator.too_large") {

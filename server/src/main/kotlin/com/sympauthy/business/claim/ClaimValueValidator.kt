@@ -35,6 +35,7 @@ class ClaimValueValidator(
 
     companion object {
         private val E164_PATTERN = Regex("^\\+[0-9]{1,15}$")
+        private const val NUL = '\u0000'
     }
 
     /**
@@ -48,9 +49,10 @@ class ClaimValueValidator(
      * other claim is submitted as a string, and one submitted as anything else throws
      * `user.claim_value_validator.invalid_type`. A [JSON] claim is submitted as an object, and one submitted
      * as a string is refused as not being one — the text of a document included — once a blank one has
-     * cleared it the way it clears every other claim. A value outside [Claim.allowedValues] throws
-     * `user.claim_value_validator.invalid_value`, and one larger than [Claim.maxSize] throws
-     * `user.claim_value_validator.too_large`.
+     * cleared it the way it clears every other claim. A string holding a NUL character throws
+     * `user.claim_value_validator.invalid_character`, whatever the claim's type. A value outside
+     * [Claim.allowedValues] throws `user.claim_value_validator.invalid_value`, and one larger than
+     * [Claim.maxSize] throws `user.claim_value_validator.too_large`.
      *
      * The allowed values are compared against the cleaned value rather than the submitted one, because the
      * representations one of those two arrives in are one value and only the cleaned one is comparable to
@@ -113,11 +115,21 @@ class ClaimValueValidator(
      * stored padded, and a phone number or a time zone refused for a reason that names the wrong thing. It
      * settles that a `string` claim cannot hold a deliberately padded value, which nothing asks for and which
      * would want a type saying so rather than this one keeping the padding by omission.
+     *
+     * A value holding a NUL character throws `user.claim_value_validator.invalid_character` before its type
+     * is looked at: PostgreSQL refuses one in the `text` column every value is stored in, so no claim of any
+     * type could hold it.
      */
     internal fun validateAndCleanStringForClaim(claim: EnabledClaim, value: String): Optional<Any> {
         val trimmedValue = value.trim()
         if (trimmedValue.isEmpty()) {
             return Optional.empty()
+        }
+        if (NUL in trimmedValue) {
+            throw recoverableBusinessExceptionOf(
+                "user.claim_value_validator.invalid_character",
+                "description.user.claim_value_validator.invalid_character"
+            )
         }
         return when (claim.dataType) {
             BOOLEAN -> validateAndCleanBooleanForClaim(trimmedValue)
