@@ -452,16 +452,17 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
         }
 
     @Test
-    fun `prepareTerminalEffect - Consume the invitation that brought the end-user here`() = runTest {
+    fun `prepareTerminalEffect - Consume the invitation where the session signed up the account`() = runTest {
         val userId = UUID.randomUUID()
         val invitationId = UUID.randomUUID()
-        val session = createOnGoingSession(userId = userId, signedUp = true)
+        val session = createOnGoingSession(userId = userId)
         val oauth2AfterGranted = oauth2Of(
             clientId = "client-id",
             grantedScopes = listOf("read"),
             invitationId = invitationId
         )
         stubCompletedAuthorization(session, userId, oauth2AfterGranted)
+        coEvery { authorizationManager.canInvitationReachAccount(session) } returns true
         val invitation = mockk<Invitation>()
         coEvery { invitationManager.findById(invitationId) } returns invitation
         coEvery { invitationManager.consumeInvitation(invitation, testUser) } returns mockk()
@@ -477,13 +478,14 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
         runTest {
             val userId = UUID.randomUUID()
             val invitationId = UUID.randomUUID()
-            val session = createOnGoingSession(userId = userId, signedUp = false)
+            val session = createOnGoingSession(userId = userId)
             val oauth2AfterGranted = oauth2Of(
                 clientId = "client-id",
                 grantedScopes = listOf("read"),
                 invitationId = invitationId
             )
             stubCompletedAuthorization(session, userId, oauth2AfterGranted)
+            coEvery { authorizationManager.canInvitationReachAccount(session) } returns false
 
             val effect = assertInstanceOf(
                 PreparedTerminalEffect.Apply::class.java,
@@ -752,7 +754,6 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
             InteractiveFlowStep.CLAIMS_VALIDATION
         ),
         mfaPassedDate: LocalDateTime? = null,
-        signedUp: Boolean = false,
     ): OnGoingInteractiveFlowSession {
         return OnGoingInteractiveFlowSession(
             id = UUID.randomUUID(),
@@ -767,7 +768,6 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
             handBack = null,
             sessionDate = LocalDateTime.now(),
             userId = userId,
-            signedUp = signedUp,
             mfaPassedDate = mfaPassedDate
         )
     }

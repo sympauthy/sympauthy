@@ -517,9 +517,9 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
      * them, and the ones it proposes that the person has not answered yet, each with the value they are offered,
      * as [InvitationManager.getProposedClaims] answers them.
      *
-     * Both reach only the account the session signs up, the one the invitation's values are written to, so the
-     * answer is [SessionInvitationClaims.NONE] on a session holding another account, and on one no invitation is
-     * bound to.
+     * Both reach only an account [canInvitationReachAccount] answers true for, the one the invitation's values are
+     * written to, so the answer is [SessionInvitationClaims.NONE] on a session holding another account, and on one
+     * no invitation is bound to.
      *
      * A claim is locked while no account is on the [session] yet, and once the account is the one this session
      * signed up and holds the locked value. A claim is proposed while no account is on the [session] yet, and once
@@ -531,8 +531,8 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
         oauth2: InteractiveFlowSessionTypeOAuth2Authorize,
         claims: List<EnabledClaim>
     ): SessionInvitationClaims {
+        if (!canInvitationReachAccount(session)) return SessionInvitationClaims.NONE
         val userId = session.userId
-        if (userId != null && !session.signedUp) return SessionInvitationClaims.NONE
         val invitationId = oauth2.invitationId ?: return SessionInvitationClaims.NONE
         val invitation = invitationManager.findById(invitationId)
         val claimIds = claims.map { it.id }.toSet()
@@ -550,6 +550,17 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
             },
             proposedClaims = proposedClaims.filter { it.claim.id !in heldClaims }
         )
+    }
+
+    /**
+     * Return true if an invitation bound to the [session] reaches the account the [session] holds: the one this
+     * session signed up, or none yet.
+     *
+     * An invitation's values are written to, and the invitation spent on, an account that comes to exist, never
+     * one a person signed in to; `docs/design/provisional-user.md` holds the rule.
+     */
+    suspend fun canInvitationReachAccount(session: OnGoingInteractiveFlowSession): Boolean {
+        return session.userId == null || session.signedUp
     }
 
     /**
