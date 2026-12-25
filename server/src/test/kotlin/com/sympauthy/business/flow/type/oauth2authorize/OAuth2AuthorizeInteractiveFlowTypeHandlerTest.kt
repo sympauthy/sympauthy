@@ -452,7 +452,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
         }
 
     @Test
-    fun `prepareTerminalEffect - Consume the invitation that brought the end-user here`() = runTest {
+    fun `prepareTerminalEffect - Consume the invitation where the session signed up the account`() = runTest {
         val userId = UUID.randomUUID()
         val invitationId = UUID.randomUUID()
         val session = createOnGoingSession(userId = userId)
@@ -462,6 +462,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
             invitationId = invitationId
         )
         stubCompletedAuthorization(session, userId, oauth2AfterGranted)
+        coEvery { authorizationManager.canInvitationReachAccount(session) } returns true
         val invitation = mockk<Invitation>()
         coEvery { invitationManager.findById(invitationId) } returns invitation
         coEvery { invitationManager.consumeInvitation(invitation, testUser) } returns mockk()
@@ -471,6 +472,30 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
 
         coVerify { invitationManager.consumeInvitation(invitation, testUser) }
     }
+
+    @Test
+    fun `prepareTerminalEffect - Leave the invitation pending where the session signed in to an existing account`() =
+        runTest {
+            val userId = UUID.randomUUID()
+            val invitationId = UUID.randomUUID()
+            val session = createOnGoingSession(userId = userId)
+            val oauth2AfterGranted = oauth2Of(
+                clientId = "client-id",
+                grantedScopes = listOf("read"),
+                invitationId = invitationId
+            )
+            stubCompletedAuthorization(session, userId, oauth2AfterGranted)
+            coEvery { authorizationManager.canInvitationReachAccount(session) } returns false
+
+            val effect = assertInstanceOf(
+                PreparedTerminalEffect.Apply::class.java,
+                handler.prepareTerminalEffect(session)
+            )
+            effect.apply()
+
+            coVerify(exactly = 0) { invitationManager.consumeInvitation(any(), any()) }
+            coVerify { grantManager.createAuthorizationCodeGrant(session, oauth2AfterGranted, userId, any(), any()) }
+        }
 
     @Test
     fun `prepareTerminalEffect - Fail when no scope granted and access without scope is disallowed`() = runTest {

@@ -2340,6 +2340,21 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
+    fun `canInvitationReachAccount - Reach the account while none is on the session`() = runTest {
+        assertTrue(manager.canInvitationReachAccount(session(userId = null)))
+    }
+
+    @Test
+    fun `canInvitationReachAccount - Reach the account this session signed up`() = runTest {
+        assertTrue(manager.canInvitationReachAccount(session(userId = UUID.randomUUID(), signedUp = true)))
+    }
+
+    @Test
+    fun `canInvitationReachAccount - Leave an existing account the session signed in to`() = runTest {
+        assertFalse(manager.canInvitationReachAccount(session(userId = UUID.randomUUID(), signedUp = false)))
+    }
+
+    @Test
     fun `fetchReadableOAuth2OrNull - Return the record of an authorization`() = runTest {
         val session = authorizationSessionWithId()
         val entity = mockk<InteractiveFlowSessionTypeOAuth2AuthorizeEntity>()
