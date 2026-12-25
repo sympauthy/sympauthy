@@ -1,5 +1,6 @@
 package com.sympauthy.business.provider
 
+import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.data.provider.ProviderUserInfoEntity
 import com.sympauthy.data.provider.ProviderUserInfoEntityId
 import jakarta.inject.Singleton
@@ -21,7 +22,16 @@ class ProviderUserInfoMapper {
         )
     }
 
+    /**
+     * Read the claims a provider link stores into [RawProviderClaims].
+     *
+     * Throws `mapper.provider_user_info.invalid_property` where the row's subject is not one [isProviderSubject]
+     * accepts.
+     */
     fun toRawProviderUserInfo(entity: ProviderUserInfoEntity): RawProviderClaims {
+        if (!isProviderSubject(entity.subject)) {
+            throw internalBusinessExceptionOf("mapper.provider_user_info.invalid_property", "property" to "subject")
+        }
         return RawProviderClaims(
             subject = entity.subject,
             name = entity.name,
