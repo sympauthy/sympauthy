@@ -14,6 +14,8 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.text.ParseException
 import java.time.LocalDateTime
 
@@ -89,6 +91,18 @@ class ProviderIdTokenClaimsExtractorTest {
         }
 
         assertEquals("provider.user_info.missing_subject", failure.detailsId)
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, failure.recommendedStatus)
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["", " ", "\t\n", "\u200B", "\uFEFF", "\u0000"])
+    fun `extractClaims - Refuse a token whose subject holds nothing visible`(subject: String) {
+        val failure = assertThrows<BusinessException> {
+            extractor.extractClaims("test-provider", mapOf("sub" to subject))
+        }
+
+        assertEquals("provider.user_info.missing_subject", failure.detailsId)
+        assertEquals("test-provider", failure.values["providerId"])
     }
 
     @Test

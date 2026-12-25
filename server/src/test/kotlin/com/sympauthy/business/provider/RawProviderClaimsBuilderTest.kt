@@ -12,10 +12,13 @@ import com.sympauthy.business.provider.ProviderUserInfoPathKey.STREET_ADDRESS
 import com.sympauthy.business.provider.ProviderUserInfoPathKey.SUB
 import com.sympauthy.business.provider.ProviderUserInfoPathKey.UPDATED_AT
 import com.sympauthy.business.provider.config.ProviderOAuth2Config
+import io.micronaut.http.HttpStatus
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.net.URI
 import java.time.LocalDateTime
 
@@ -112,6 +115,29 @@ class RawProviderClaimsBuilderTest {
     fun `build - Refuse an answer that leaves out the subject`() {
         val failure = assertThrows<BusinessException> {
             build(userInfo = mapOf("name" to "Ada"), paths = mapOf(SUB to "$.id", NAME to "$.name"))
+        }
+
+        assertEquals("provider.user_info.missing_subject", failure.detailsId)
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, failure.recommendedStatus)
+        assertEquals("test-provider", failure.values["providerId"])
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["", " ", "\t\n", "\u200B", "\uFEFF", "\u0000"])
+    fun `build - Refuse an answer whose subject holds nothing visible`(subject: String) {
+        val failure = assertThrows<BusinessException> {
+            build(userInfo = mapOf("id" to subject), paths = mapOf(SUB to "$.id"))
+        }
+
+        assertEquals("provider.user_info.missing_subject", failure.detailsId)
+        assertEquals("test-provider", failure.values["providerId"])
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [true, false])
+    fun `build - Refuse an answer whose subject is a boolean`(subject: Boolean) {
+        val failure = assertThrows<BusinessException> {
+            build(userInfo = mapOf("id" to subject), paths = mapOf(SUB to "$.id"))
         }
 
         assertEquals("provider.user_info.missing_subject", failure.detailsId)

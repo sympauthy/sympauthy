@@ -3,7 +3,7 @@ package com.sympauthy.business.provider
 import com.jayway.jsonpath.DocumentContext
 import com.jayway.jsonpath.JsonPath
 import com.jayway.jsonpath.JsonPathException
-import com.sympauthy.business.exception.businessExceptionOf
+import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.provider.ProviderUserInfoPathKey.*
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -40,7 +40,7 @@ class RawProviderClaimsBuilder {
         path: JsonPath
     ): RawProviderClaimsBuilder {
         when (pathKey) {
-            SUB -> subject = readString(document, path)
+            SUB -> subject = readSubject(document, path)
             NAME -> name = readString(document, path)
             GIVEN_NAME -> givenName = readString(document, path)
             FAMILY_NAME -> familyName = readString(document, path)
@@ -86,6 +86,10 @@ class RawProviderClaimsBuilder {
         }
     }
 
+    private fun readSubject(document: DocumentContext, path: JsonPath): String? {
+        return providerClaimSubjectOrNull(read(document, path))
+    }
+
     private fun readString(document: DocumentContext, path: JsonPath): String? {
         return providerClaimStringOrNull(read(document, path))
     }
@@ -104,9 +108,9 @@ class RawProviderClaimsBuilder {
 
     fun build(provider: EnabledProvider): RawProviderClaims {
         return RawProviderClaims(
-            subject = subject ?: throw businessExceptionOf(
+            subject = subject ?: throw internalBusinessExceptionOf(
                 "provider.user_info.missing_subject",
-                values = arrayOf("providerId" to provider.id)
+                "providerId" to provider.id
             ),
             name = name,
             givenName = givenName,

@@ -27,13 +27,13 @@ import com.sympauthy.business.claim.OpenIdConnectClaimId.SUB
 import com.sympauthy.business.claim.OpenIdConnectClaimId.UPDATED_AT
 import com.sympauthy.business.claim.OpenIdConnectClaimId.WEBSITE
 import com.sympauthy.business.claim.OpenIdConnectClaimId.ZONEINFO
-import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.exception.internalBusinessExceptionOf
 import com.sympauthy.business.provider.RawProviderClaims
 import com.sympauthy.business.provider.providerClaimBooleanOrNull
 import com.sympauthy.business.provider.providerClaimDateOrNull
 import com.sympauthy.business.provider.providerClaimEpochSecondsOrNull
 import com.sympauthy.business.provider.providerClaimStringOrNull
+import com.sympauthy.business.provider.providerClaimSubjectOrNull
 import jakarta.inject.Singleton
 import java.text.ParseException
 import java.time.LocalDateTime
@@ -64,11 +64,14 @@ class ProviderIdTokenClaimsExtractor {
     /**
      * Map the claims of an ID token the provider [providerId] issued to [RawProviderClaims], a claim set to `null`
      * read as one the token does not carry.
+     *
+     * Throws `provider.user_info.missing_subject` where `sub` is absent, or holds nothing [providerClaimSubjectOrNull]
+     * reads as a subject.
      */
     @Suppress("UNCHECKED_CAST")
     fun extractClaims(providerId: String, idTokenClaims: Map<String, Any?>): RawProviderClaims {
-        val subject = providerClaimStringOrNull(idTokenClaims[SUB])
-            ?: throw businessExceptionOf(
+        val subject = providerClaimSubjectOrNull(idTokenClaims[SUB])
+            ?: throw internalBusinessExceptionOf(
                 "provider.user_info.missing_subject",
                 "providerId" to providerId
             )

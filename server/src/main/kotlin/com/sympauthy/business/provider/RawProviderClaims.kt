@@ -52,6 +52,10 @@ data class RawProviderClaims(
 
     val updatedAt: LocalDateTime? = null
 ) {
+    init {
+        require(isProviderSubject(subject)) { "A provider's subject holds a visible character." }
+    }
+
     /**
      * Return the value of the given [claim] as a string, or null if not available.
      * Returns null for custom claims that have no OpenID Connect equivalent.
@@ -97,6 +101,25 @@ fun providerClaimStringOrNull(value: Any?): String? = when (value) {
     is String -> value
     is Number, is Boolean -> value.toString()
     else -> null
+}
+
+/**
+ * Whether [text] can be the subject of a provider's answer: it holds a character that is neither whitespace, a control
+ * character nor a format character such as a zero-width space. A subject identifies the person the provider answers
+ * about, and one with nothing visible in it names everyone answered that way alike.
+ */
+fun isProviderSubject(text: String): Boolean = text.any {
+    !it.isWhitespace() && !it.isISOControl() && it.category != CharCategory.FORMAT
+}
+
+/**
+ * Read the subject a provider answered with: a string or a number as [providerClaimStringOrNull] reads it, and `null`
+ * for anything else and for text that [isProviderSubject] refuses. A boolean is no subject: its two values name
+ * everyone answered with either alike.
+ */
+fun providerClaimSubjectOrNull(value: Any?): String? {
+    if (value is Boolean) return null
+    return providerClaimStringOrNull(value)?.takeIf(::isProviderSubject)
 }
 
 /**
