@@ -3,6 +3,16 @@
   "extends": [
     "config:recommended"
   ],
+  "platformAutomerge": false,
+  "automergeStrategy": "squash",
+  "minimumReleaseAge": "3 days",
+  "packageRules": [
+    {
+      "description": "Merge non-major updates once the Test workflow passes; major updates wait for a review.",
+      "matchUpdateTypes": ["minor", "patch", "pin", "digest", "lockFileMaintenance"],
+      "automerge": true
+    }
+  ],
   "customManagers": [
     {
       "customType": "regex",
