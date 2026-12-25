@@ -156,6 +156,33 @@ class AdvancedConfigValidatorTest {
     }
 
     @Test
+    fun `validate - Reject a header named for the address that carries a list the caller starts`() {
+        val ctx = ConfigParsingContext()
+
+        val config = validator.validate(ctx, parsedConfig(ipHeader = "x-forwarded-for"))
+
+        assertNull(config)
+        assertEquals(
+            listOf(
+                "advanced.security-context.ip.header" to
+                    "config.advanced.security_context.client_ip_override_is_a_list"
+            ),
+            ctx.errors.map { it.key to it.messageId }
+        )
+        assertEquals(mapOf("header" to "x-forwarded-for"), ctx.errors.single().values)
+    }
+
+    @Test
+    fun `validate - Keep a single-value header named for the address`() {
+        val ctx = ConfigParsingContext()
+
+        val config = validator.validate(ctx, parsedConfig(ipHeader = "X-Real-IP"))
+
+        assertNotNull(config)
+        assertEquals("X-Real-IP", config!!.securityContext.ip.header)
+    }
+
+    @Test
     fun `validate - Reject a header named for a location field that no request could carry`() {
         val ctx = ConfigParsingContext()
 

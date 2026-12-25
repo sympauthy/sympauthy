@@ -3021,6 +3021,35 @@ which is why the number of distinct places one session may hold is bounded, why 
 out to make room is the one seen least recently rather than the one just observed, and why a proven
 place is the last to go. [The security context](security-context.md) holds them.
 
+### Is a header carrying a list refused for the address, or read at a position?
+
+**Decision:** Refused. `advanced.security-context.ip.header` naming `X-Forwarded-For`, `Forwarded`
+or `X-Forwarded`, in any case, takes readiness down, and the message points at a single-value header
+or an `ip.provider` profile.
+
+**Options considered:**
+
+- **Refuse it at startup** — the operator learns before a single address is recorded.
+- **Read the Nth entry from the right** — the general answer to where the client is behind N
+  proxies.
+- **Read the rightmost entry** — well defined, and needing no count.
+- **Accept it and document it** — the header read as it stands, as any other named header is.
+
+**Rationale:**
+
+The second option needs an N, which is a hop count or a proxy allow-list. The server deliberately
+holds neither: [the topology is the deployment's to
+close](security-context.md#what-is-believed-and-on-whose-word), with a firewall rather than in YAML,
+and introducing a count here would reopen that rather than harden the override. If it is ever
+reopened, this entry is where the argument goes.
+
+The third reads the last proxy, never the client, so it is well defined and useless. The fourth
+records the whole list as one address, which never matches another observation, and a later change
+reading its first element would record an address the caller chose — a caller-controlled input to
+the access decision the security context feeds. [A value that cannot apply where it was
+written](../standards/config-layer-code-standard.md#the-artifacts-of-a-configuration-domain) is
+refused, not ignored.
+
 ---
 
 ## Logging

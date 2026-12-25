@@ -167,7 +167,17 @@ class AdvancedConfigValidator {
         parsed: ParsedSecurityContextIpConfig
     ): SecurityContextIpConfig? {
         val subCtx = ctx.child()
-        validateHeaderName(subCtx, "$SECURITY_CONTEXT_IP_KEY.header", parsed.header)
+        val headerKey = "$SECURITY_CONTEXT_IP_KEY.header"
+        validateHeaderName(subCtx, headerKey, parsed.header)
+        if (!subCtx.hasErrors && parsed.header != null && LIST_HEADERS.any { it.equals(parsed.header, true) }) {
+            subCtx.addError(
+                configExceptionOf(
+                    headerKey,
+                    "config.advanced.security_context.client_ip_override_is_a_list",
+                    "header" to parsed.header
+                )
+            )
+        }
         ctx.merge(subCtx)
         if (subCtx.hasErrors) {
             return null
@@ -455,5 +465,11 @@ class AdvancedConfigValidator {
          * The shape of an HTTP field name, which RFC 9110 section 5.1 defines as a token.
          */
         private val HEADER_NAME = Regex("[!#\u0024%&'*+\\-.^_`|~0-9A-Za-z]+")
+
+        /**
+         * The headers each hop appends to rather than replaces, so their first entry is whatever the caller
+         * sent. Read as they stand, they cannot name the client's address.
+         */
+        private val LIST_HEADERS = listOf("X-Forwarded-For", "Forwarded", "X-Forwarded")
     }
 }
