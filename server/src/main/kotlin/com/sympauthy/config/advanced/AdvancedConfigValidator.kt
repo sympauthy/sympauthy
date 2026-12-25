@@ -440,11 +440,12 @@ class AdvancedConfigValidator {
         parsed: ParsedValidationCodeConfig
     ): ValidationCodeConfig? {
         validatePositiveDuration(ctx, "$VALIDATION_CODE_KEY.expiration", parsed.expiration)
-        if (parsed.length != null && parsed.length <= 0) {
+        if (parsed.length != null && parsed.length !in 1..MAX_VALIDATION_CODE_LENGTH) {
             ctx.addError(
                 configExceptionOf(
                     "$VALIDATION_CODE_KEY.length",
-                    "config.advanced.validation_code.invalid_length"
+                    "config.advanced.validation_code.invalid_length",
+                    "max" to MAX_VALIDATION_CODE_LENGTH
                 )
             )
         }
@@ -461,6 +462,11 @@ class AdvancedConfigValidator {
     private fun isPowerOf2(var0: Int): Boolean = (var0 and var0 - 1) == 0
 
     companion object {
+        /**
+         * The longest validation code a person is asked to type, digit by digit, from a mail.
+         */
+        internal const val MAX_VALIDATION_CODE_LENGTH = 10
+
         /**
          * The shape of an HTTP field name, which RFC 9110 section 5.1 defines as a token.
          */

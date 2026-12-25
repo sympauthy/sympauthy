@@ -490,6 +490,39 @@ class AdvancedConfigValidatorTest {
         )
     }
 
+    @Test
+    fun `validate - Keep a validation code length from one to the maximum`() {
+        listOf(1, AdvancedConfigValidator.MAX_VALIDATION_CODE_LENGTH).forEach { length ->
+            val ctx = ConfigParsingContext()
+
+            val config = validator.validate(ctx, parsedConfig(validationCodeLength = length))
+
+            assertNotNull(config, "length $length")
+            assertEquals(length, config!!.validationCode.length, "length $length")
+        }
+    }
+
+    @Test
+    fun `validate - Refuse a validation code length below one or above the maximum`() {
+        listOf(0, -1, AdvancedConfigValidator.MAX_VALIDATION_CODE_LENGTH + 1, 6_000_000).forEach { length ->
+            val ctx = ConfigParsingContext()
+
+            val config = validator.validate(ctx, parsedConfig(validationCodeLength = length))
+
+            assertNull(config, "length $length")
+            assertEquals(
+                listOf("advanced.validation-code.length" to "config.advanced.validation_code.invalid_length"),
+                ctx.errors.map { it.key to it.messageId },
+                "length $length"
+            )
+            assertEquals(
+                mapOf("max" to AdvancedConfigValidator.MAX_VALIDATION_CODE_LENGTH),
+                ctx.errors.single().values,
+                "length $length"
+            )
+        }
+    }
+
     private fun parsedConfig(
         pagination: ParsedPaginationConfig = ParsedPaginationConfig(20, 100),
         autoDetect: Boolean = false,
@@ -501,6 +534,7 @@ class AdvancedConfigValidatorTest {
         invitationDefaultExpiration: Duration = Duration.ofDays(7),
         invitationMaxExpiration: Duration = Duration.ofDays(30),
         validationCodeExpiration: Duration = Duration.ofMinutes(10),
+        validationCodeLength: Int = 6,
         clientEventsTimeout: Duration = Duration.ofSeconds(5),
         queue: ParsedQueueConfig = shippedQueue,
         databaseCircuitBreaker: ParsedCircuitBreakerConfig = shippedCircuitBreaker(DATABASE_CIRCUIT_BREAKER_KEY),
@@ -531,7 +565,7 @@ class AdvancedConfigValidatorTest {
             ),
             validationCode = ParsedValidationCodeConfig(
                 expiration = validationCodeExpiration,
-                length = 6,
+                length = validationCodeLength,
                 resendDelay = Duration.ofMinutes(1)
             ),
             webhookTimeout = Duration.ofSeconds(5),
