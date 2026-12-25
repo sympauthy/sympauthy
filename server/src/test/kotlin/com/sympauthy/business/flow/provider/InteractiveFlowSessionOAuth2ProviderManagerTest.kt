@@ -208,6 +208,11 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
 
     private val redirectUri = URI.create("https://auth.example.com/api/v1/flow/providers/test-provider/callback")
 
+    /** The verifier of RFC 7636 Appendix B, whose S256 challenge is [codeChallenge]. */
+    private val codeVerifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+
+    private val codeChallenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+
     private val email = "user@example.com"
 
     private val foldedEmail = "user@example.com"
@@ -327,7 +332,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
             tokenUri = URI.create("https://provider.example.com/token")
         )
         return assertThrows<BusinessException> {
-            manager.fetchTokens(createProvider(), auth, "code", redirectUri)
+            manager.fetchTokens(createProvider(), auth, "code", redirectUri, codeVerifier)
         }
     }
 
@@ -451,6 +456,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
     ): RawProviderClaims {
         val sessionProvider = mockk<InteractiveFlowSessionProvider> {
             every { providerId } returns provider.id
+            every { providerCodeVerifier } returns codeVerifier
             if (maxAge != null) every { redirectDate } returns sentAt
         }
         val tokens = mockk<ProviderOAuth2Tokens>()
@@ -458,7 +464,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
         coEvery { providerManager.fetchProviderOrNull(session) } returns sessionProvider
         every { providerConfigManager.isDeclared(provider.id) } returns true
         coEvery { providerConfigManager.findByIdAndCheckEnabled(provider.id) } returns provider
-        coEvery { manager.fetchTokens(provider, provider.auth, "code", redirectUri) } returns tokens
+        coEvery { manager.fetchTokens(provider, provider.auth, "code", redirectUri, codeVerifier) } returns tokens
         coEvery { providerManager.buildProviderNonceOrNull(sessionProvider) } returns null
         coEvery { providerClaimsResolver.resolveAuthentication(provider, tokens, null) } returns
             ProviderAuthentication(rawUserInfo, authenticationDate)
@@ -521,7 +527,18 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
     ): Map<String, String> {
         coEvery { providerConfigManager.findByIdAndCheckEnabled(provider.id) } returns provider
         coEvery { sessionManager.encodeState(session) } returns "state"
-        coEvery { providerManager.setProvider(session, provider.id, generateNonce = true) } returns "nonce"
+        val sent = InteractiveFlowSessionProvider(
+            sessionId = UUID.randomUUID(),
+            providerId = provider.id,
+            providerCodeVerifier = codeVerifier,
+            redirectDate = LocalDateTime.now()
+        )
+        if (provider.auth is ProviderOpenIdConnectConfig) {
+            coEvery { providerManager.setProvider(session, provider.id, generateNonce = true) } returns sent
+            coEvery { providerManager.buildProviderNonceOrNull(sent) } returns "nonce"
+        } else {
+            coEvery { providerManager.setProvider(session, provider.id) } returns sent
+        }
         val uri = manager.authorizeWithProvider(
             session, currentOf(InteractiveFlowStep.SIGN_IN), provider.id, redirectUri
         )
@@ -575,6 +592,44 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
         }
 
     @Test
+    fun `authorizeWithProvider - Send an OpenID Connect provider the challenge of the verifier the session keeps`() =
+        runTest {
+            val session = signingIn()
+            servingAuthorization(session)
+
+            val query = authorizeQuery(session, createOpenIdConnectProvider())
+
+            assertEquals(codeChallenge, query["code_challenge"])
+            assertEquals("S256", query["code_challenge_method"])
+            assertEquals("nonce", query["nonce"])
+        }
+
+    @Test
+    fun `authorizeWithProvider - Send an OAuth 2 provider the challenge of the verifier the session keeps`() =
+        runTest {
+            val session = signingIn()
+            servingAuthorization(session)
+            val provider = EnabledProvider(
+                id = "test-provider",
+                name = "Test Provider",
+                userInfo = mockk<ProviderUserInfoConfig>(),
+                auth = ProviderOAuth2Config(
+                    clientId = "client-id",
+                    clientSecret = "client-secret",
+                    scopes = null,
+                    authorizationUri = URI.create("https://provider.example.com/authorize"),
+                    tokenUri = URI.create("https://provider.example.com/token")
+                )
+            )
+
+            val query = authorizeQuery(session, provider)
+
+            assertEquals(codeChallenge, query["code_challenge"])
+            assertEquals("S256", query["code_challenge_method"])
+            assertNull(query["nonce"])
+        }
+
+    @Test
     fun `authorizeWithProvider - Ask nothing of a provider for a session serving no authorization`() = runTest {
         val session = signingIn()
         coEvery { authorizationManager.fetchServedOAuth2OrNull(session) } returns null
@@ -621,9 +676,52 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
 
             assertEquals("flow.web_oauth2_provider.not_started", exception.detailsId)
             assertFalse(exception.recoverable)
-            coVerify(exactly = 0) { manager.fetchTokens(any(), any(), any(), any()) }
+            coVerify(exactly = 0) { manager.fetchTokens(any(), any(), any(), any(), any()) }
             coVerify(exactly = 0) { sessionManager.setAuthenticatedUserId(any(), any(), any()) }
         }
+
+    @Test
+    fun `signInOrSignUpUsingProvider - Refuse an error reported on a session never sent to a provider`() = runTest {
+        val session = signingIn()
+        coEvery { providerManager.fetchProviderOrNull(session) } returns null
+        every { providerConfigManager.isDeclared("test-provider") } returns true
+
+        val exception = assertThrows<BusinessException> {
+            manager.signInOrSignUpUsingProvider(
+                session, currentOf(InteractiveFlowStep.SIGN_IN), "test-provider", redirectUri,
+                authorizeCode = null, observedRequest = observedRequestOf(), providerError = "access_denied"
+            )
+        }
+
+        assertEquals("flow.web_oauth2_provider.not_started", exception.detailsId)
+    }
+
+    @Test
+    fun `signInOrSignUpUsingProvider - Refuse an OpenID Connect callback on a record holding no nonce`() = runTest {
+        val provider = createOpenIdConnectProvider()
+        val session = signingIn()
+        val sessionProvider = InteractiveFlowSessionProvider(
+            sessionId = UUID.randomUUID(),
+            providerId = provider.id,
+            providerCodeVerifier = codeVerifier,
+            redirectDate = LocalDateTime.now()
+        )
+        coEvery { providerManager.fetchProviderOrNull(session) } returns sessionProvider
+        coEvery { providerManager.buildProviderNonceOrNull(sessionProvider) } returns null
+        every { providerConfigManager.isDeclared(provider.id) } returns true
+        coEvery { providerConfigManager.findByIdAndCheckEnabled(provider.id) } returns provider
+
+        val exception = assertThrows<BusinessException> {
+            manager.signInOrSignUpUsingProvider(
+                session, currentOf(InteractiveFlowStep.SIGN_IN), provider.id, redirectUri,
+                authorizeCode = "code", observedRequest = observedRequestOf()
+            )
+        }
+
+        assertEquals("flow.web_oauth2_provider.missing_nonce", exception.detailsId)
+        assertFalse(exception.recoverable)
+        coVerify(exactly = 0) { manager.fetchTokens(any(), any(), any(), any(), any()) }
+    }
 
     @Test
     fun `signInOrSignUpUsingProvider - Refuse an authentication older than the authorization accepts`() = runTest {

@@ -19,6 +19,7 @@ class InteractiveFlowSessionProviderMapperTest {
             sessionId = sessionId,
             providerId = "provider",
             providerNonceJsonWebTokenId = nonceJti,
+            providerCodeVerifier = "verifier",
             redirectDate = redirectDate,
         )
 
@@ -27,6 +28,7 @@ class InteractiveFlowSessionProviderMapperTest {
         assertEquals(sessionId, provider.sessionId)
         assertEquals("provider", provider.providerId)
         assertEquals(nonceJti, provider.providerNonceJsonWebTokenId)
+        assertEquals("verifier", provider.providerCodeVerifier)
         assertEquals(redirectDate, provider.redirectDate)
     }
 
@@ -37,6 +39,7 @@ class InteractiveFlowSessionProviderMapperTest {
             sessionId = sessionId,
             providerId = "provider",
             providerNonceJsonWebTokenId = null,
+            providerCodeVerifier = "verifier",
             redirectDate = LocalDateTime.now(),
         )
 

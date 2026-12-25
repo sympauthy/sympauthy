@@ -4533,6 +4533,36 @@ cancels.
 
 ---
 
+## A sign-in through a provider
+
+### Is PKCE sent to every third-party provider?
+
+**Decision:** Every provider, OAuth 2 and OpenID Connect alike, is sent an `S256` challenge, and its
+code is redeemed with the verifier the session's provider record keeps. No setting turns it off.
+
+**Options considered:**
+
+- **A setting per provider, on by default**, for a provider that refuses the parameters — what
+  [#188](https://github.com/sympauthy/sympauthy/issues/188) proposed, and the switch Keycloak offers
+  on each identity provider it brokers to.
+- **PKCE for a plain OAuth 2 provider alone**, leaving an OpenID Connect one bound by its nonce.
+- **PKCE on every provider, with no setting.**
+
+**Rationale:**
+
+RFC 6749 §3.1 has an authorization server ignore a parameter it does not recognise, and RFC 7636 §5
+relies on it: a provider serving no PKCE answers the challenge as if it had not been sent, and a
+verifier it is then sent at its token endpoint is ignored the same way. A setting would therefore
+buy nothing for a provider that follows the specification, and would let a deployment remove the one
+binding a plain OAuth 2 provider's code has to the session that asked for it. A provider found to
+refuse the parameters is what would reopen it.
+
+The nonce binds an OpenID Connect provider's code only once it has been redeemed, and only where
+the provider repeats it in its id token; PKCE has the provider itself refuse a code redeemed by
+another session, before any token is issued. Sending both costs one query parameter.
+
+---
+
 ## Attaching a provider at sign-in
 
 ### Is a provider sign-in asserting an existing account's identifier merged into it?

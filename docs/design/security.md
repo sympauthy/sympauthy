@@ -46,6 +46,15 @@ a page in a browser that would put the prompt in front of the person. [The desig
 FAQ](design-faq.md#is-a-client-that-fails-to-authenticate-answered-400-or-401) holds the rules that
 lost to it.
 
+**A code a third-party provider issues is bound to the flow session that asked for it, as this
+server binds its own.** Every provider is sent a PKCE challenge whose verifier only the session's
+provider record holds, and an OpenID Connect provider a nonce besides, which its id token must
+repeat. A callback is answered only for a session sent to that very provider, before its code is
+redeemed, so a code issued for another person's sign-in is refused rather than signed in as theirs.
+No setting turns PKCE off: a provider that does not serve it ignores the challenge, as RFC 7636 §5
+has it — [the design FAQ](design-faq.md#is-pkce-sent-to-every-third-party-provider) argues the
+setting that lost.
+
 **Discovery is public**, deliberately and by specification. It lists endpoints that answer for
 themselves and a key set that is public by definition.
 

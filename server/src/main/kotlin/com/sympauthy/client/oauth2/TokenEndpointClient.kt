@@ -21,7 +21,8 @@ class TokenEndpointClient(
         val body = mutableMapOf(
             "grant_type" to "authorization_code",
             "code" to request.authorizeCode,
-            "redirect_uri" to request.redirectUri
+            "redirect_uri" to request.redirectUri,
+            "code_verifier" to request.codeVerifier
         )
 
         val httpRequest = HttpRequest

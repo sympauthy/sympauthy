@@ -1,5 +1,6 @@
 package com.sympauthy.business.flow.provider
 
+import com.sympauthy.business.authorization.CodeChallengeMethod
 import com.sympauthy.business.authorization.Prompt
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.exception.internalBusinessExceptionOf
@@ -89,6 +90,9 @@ open class InteractiveFlowSessionOAuth2ProviderManager(
      * recoverable `provider.recent_authentication_unsupported`. `prompt=select_account` is passed on to an OpenID
      * Connect provider as well, and refuses nothing.
      *
+     * Every provider is sent a PKCE challenge, RFC 7636 §4.3, whose verifier the session's provider record keeps for
+     * the code to be redeemed with, and an OpenID Connect provider a nonce besides.
+     *
      * The very same [redirectUri] must later be given to [signInOrSignUpUsingProvider], since RFC 6749
      * section 4.1.3 requires the token request to repeat the redirect uri of the authorization request.
      */
@@ -104,13 +108,14 @@ open class InteractiveFlowSessionOAuth2ProviderManager(
         val state = sessionManager.encodeState(session)
         return when (val auth = provider.auth) {
             is ProviderOpenIdConnectConfig -> {
-                val nonce = providerManager.setProvider(session, providerId, generateNonce = true)!!
+                val sent = providerManager.setProvider(session, providerId, generateNonce = true)
                 ProviderOpenIdConnectAuthorizationRedirect(
                     openIdConnect = auth,
                     responseType = "code",
                     redirectUri = redirectUri,
                     state = state,
-                    nonce = nonce,
+                    codeChallenge = CodeChallengeMethod.S256.challengeOf(sent.providerCodeVerifier),
+                    nonce = providerManager.buildProviderNonceOrNull(sent)!!,
                     // `login` is asked as the `max_age=0` it amounts to: OpenID Connect Core §3.1.2.1 has a provider
                     // honour a `max_age` and state `auth_time` for it, where it leaves `prompt=login` a SHOULD, and
                     // some providers refuse `login` as a value they do not serve.
@@ -129,12 +134,13 @@ open class InteractiveFlowSessionOAuth2ProviderManager(
                         "providerId" to providerId
                     )
                 }
-                providerManager.setProvider(session, providerId)
+                val sent = providerManager.setProvider(session, providerId)
                 ProviderOAuth2AuthorizationRedirect(
                     oauth2 = auth,
                     responseType = "code",
                     redirectUri = redirectUri,
-                    state = state
+                    state = state,
+                    codeChallenge = CodeChallengeMethod.S256.challengeOf(sent.providerCodeVerifier)
                 ).build()
             }
         }
@@ -193,6 +199,23 @@ open class InteractiveFlowSessionOAuth2ProviderManager(
         providerError: String?,
         providerErrorDescription: String?
     ): VerifiedCredential.ProviderIdentity {
+        // The callback is found by its state alone, so it is answered only for a session sent to this very provider:
+        // one never sent anywhere holds no verifier nor nonce to bind a code to, and would take a code issued for
+        // another person's sign-in as its own. Checked first, so not even an error is recorded for a provider the
+        // session never went to.
+        val sessionProvider = providerManager.fetchProviderOrNull(session)
+            ?: throw businessExceptionOf(
+                "flow.web_oauth2_provider.not_started",
+                "providerId" to (providerId ?: "")
+            )
+        if (sessionProvider.providerId != providerId) {
+            throw businessExceptionOf(
+                "flow.web_oauth2_provider.provider_mismatch",
+                "expectedProviderId" to sessionProvider.providerId,
+                "actualProviderId" to (providerId ?: "")
+            )
+        }
+
         // Check if the provider returned an error instead of a code.
         if (!providerError.isNullOrBlank()) {
             throw businessExceptionOf(
@@ -209,26 +232,18 @@ open class InteractiveFlowSessionOAuth2ProviderManager(
             throw businessExceptionOf("flow.web_oauth2_provider.missing_code")
         }
 
-        // The callback is found by its state alone, so it is refused before its code is redeemed unless the session
-        // was sent to this very provider: a session never sent anywhere holds no nonce to compare the ID token's
-        // against, and would take a code issued for another person's sign-in as its own.
-        val sessionProvider = providerManager.fetchProviderOrNull(session)
-            ?: throw businessExceptionOf(
-                "flow.web_oauth2_provider.not_started",
-                "providerId" to (providerId ?: "")
-            )
-        if (sessionProvider.providerId != providerId) {
-            throw businessExceptionOf(
-                "flow.web_oauth2_provider.provider_mismatch",
-                "expectedProviderId" to sessionProvider.providerId,
-                "actualProviderId" to (providerId ?: "")
-            )
-        }
-
         val provider = providerConfigManager.findByIdAndCheckEnabled(providerId)
 
-        val tokens = fetchTokens(provider, provider.auth, authorizeCode, redirectUri)
+        // An OpenID Connect provider is always sent a nonce, so a record holding none was written while this provider
+        // was configured otherwise, and its ID token would be compared to nothing.
         val expectedNonce = providerManager.buildProviderNonceOrNull(sessionProvider)
+        if (provider.auth is ProviderOpenIdConnectConfig && expectedNonce == null) {
+            throw businessExceptionOf("flow.web_oauth2_provider.missing_nonce", "providerId" to provider.id)
+        }
+
+        val tokens = fetchTokens(
+            provider, provider.auth, authorizeCode, redirectUri, sessionProvider.providerCodeVerifier
+        )
         val authentication = providerClaimsResolver.resolveAuthentication(provider, tokens, expectedNonce)
         authorizationManager.fetchServedOAuth2OrNull(session)?.authenticationMaxAge?.let {
             checkRecentEnough(provider, authentication, it, sentAt = sessionProvider.redirectDate)
@@ -271,7 +286,8 @@ open class InteractiveFlowSessionOAuth2ProviderManager(
 
     /**
      * Exchange the [authorizeCode] the [provider] sent back to [redirectUri] at its token endpoint, which [auth]
-     * names, for the tokens it issues.
+     * names, for the tokens it issues, proving it with the PKCE [codeVerifier] the authorization request's challenge
+     * was derived from.
      *
      * Throws `provider.token.code_refused` where the provider answers `invalid_grant`, the error it refuses an
      * authorization code with, `provider.token.request_refused` where it answers any other error of RFC 6749
@@ -283,7 +299,8 @@ open class InteractiveFlowSessionOAuth2ProviderManager(
         provider: Provider,
         auth: ProviderAuthConfig,
         authorizeCode: String,
-        redirectUri: URI
+        redirectUri: URI,
+        codeVerifier: String
     ): ProviderOAuth2Tokens {
         val oauth2Config = when (auth) {
             is ProviderOAuth2Config -> auth
@@ -298,7 +315,8 @@ open class InteractiveFlowSessionOAuth2ProviderManager(
         val request = ProviderOAuth2TokenRequest(
             oauth2 = oauth2Config,
             authorizeCode = authorizeCode,
-            redirectUri = redirectUri
+            redirectUri = redirectUri,
+            codeVerifier = codeVerifier
         )
         val response = try {
             remoteCallMonitor.observe(Condition.Provider(provider.id), "token", Throwable::remoteOutcome) {

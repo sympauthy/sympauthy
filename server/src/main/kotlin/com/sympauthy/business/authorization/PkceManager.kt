@@ -2,8 +2,6 @@ package com.sympauthy.business.authorization
 
 import com.sympauthy.business.exception.businessExceptionOf
 import jakarta.inject.Singleton
-import java.security.MessageDigest
-import java.util.*
 
 /**
  * Handles PKCE (Proof Key for Code Exchange, RFC 7636) verification during token exchange.
@@ -30,20 +28,10 @@ class PkceManager {
             )
         }
 
-        val computedChallenge = when (codeChallengeMethod) {
-            CodeChallengeMethod.S256 -> computeS256Challenge(codeVerifier)
-        }
-
-        if (computedChallenge != codeChallenge) {
+        if (codeChallengeMethod.challengeOf(codeVerifier) != codeChallenge) {
             throw businessExceptionOf(
                 detailsId = "token.pkce.invalid_code_verifier"
             )
         }
-    }
-
-    internal fun computeS256Challenge(codeVerifier: String): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        val hash = digest.digest(codeVerifier.toByteArray(Charsets.US_ASCII))
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(hash)
     }
 }

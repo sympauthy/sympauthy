@@ -1,5 +1,6 @@
 package com.sympauthy.business.flow.provider
 
+import com.sympauthy.business.authorization.CodeChallengeMethod
 import com.sympauthy.business.flow.InteractiveFlowSession
 import java.time.LocalDateTime
 import java.util.*
@@ -30,6 +31,12 @@ data class InteractiveFlowSessionProvider(
      * [com.sympauthy.business.flow.provider.InteractiveFlowSessionProviderManager.buildProviderNonceOrNull].
      */
     val providerNonceJsonWebTokenId: UUID? = null,
+
+    /**
+     * The PKCE code verifier the challenge sent to the provider in the authorization request was derived from, under
+     * [CodeChallengeMethod.S256], and which redeeming the code the provider sends back proves.
+     */
+    val providerCodeVerifier: String,
 
     /**
      * When the user was last sent to the provider: what the age of the authentication the provider states is
