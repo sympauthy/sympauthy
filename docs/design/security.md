@@ -497,10 +497,9 @@ there, not here, and the provider may answer from a session of its own without a
 so the callback resolving to the account is when this server learned of the proof, not when it was
 made. The `auth_time` of an OpenID Connect provider's id token, once its signature is checked, is
 the moment recorded; a provider that states none, states one not after the epoch, or is not an
-OpenID Connect provider, is dated by its callback. A date
-the provider puts after the callback, which a clock running ahead writes, is recorded as the
-callback. The callback is kept beside it, as when this server saw the person, for [their last
-authentication](#when-a-person-was-last-active).
+OpenID Connect provider, is dated by its callback. A date the provider puts after the callback,
+which a clock running ahead writes, is recorded as the callback. The callback is kept beside it, as
+when this server saw the person, for [their last authentication](#when-a-person-was-last-active).
 
 **A second factor does not move it.** Passing one is a step that follows in the same session, so
 `auth_time` says when the credential was proven and whether a second factor followed is a question
