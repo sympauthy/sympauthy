@@ -161,8 +161,9 @@ transaction](interactive-flow.md#the-engine) opens, because the pipeline asks th
 authorization webhook where one is configured and that transaction holds the promotion's locks.
 Inside it, the effect records the granted scopes and [the consent the client acts
 under](consent.md#who-shares-a-consent) — what the person accepted on the consent step included —
-consumes the invitation where one brought the person here, opens the grant every token of the
-authorization will be issued under, resting on that consent, and generates the authorization code naming that grant — so a session never
+consumes the invitation where one brought the person here and the session signed up their account,
+opens the grant every token of the authorization will be issued under, resting on that consent, and
+generates the authorization code naming that grant — so a session never
 completes without a code, and a code never outlives a completion that failed. It then moves the
 person's [last authentication](security.md#when-a-person-was-last-active) to the moment their
 credential was proven. Where no scope was granted and the deployment does not allow access to a

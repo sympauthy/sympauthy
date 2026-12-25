@@ -161,9 +161,10 @@ class OAuth2AuthorizeInteractiveFlowTypeHandler(
      * The grant every token of this authorization will be issued under is opened here, once the scopes and the
      * consent it rests on are decided, and the authorization code is generated after it, naming it.
      *
-     * The invitation, if one brought the end-user here, is consumed here too rather than at sign-up, for the
-     * reason `docs/design/provisional-user.md` gives: of two sign-ups holding one invitation, the first to
-     * complete takes it and the second is refused.
+     * The invitation, if one brought the end-user here and the session signed up the account, is consumed here
+     * too rather than at sign-up, for the reason `docs/design/provisional-user.md` gives: of two sign-ups holding
+     * one invitation, the first to complete takes it and the second is refused. A session that signed in to an
+     * existing account leaves it pending, since an invitation is spent on an account that comes to exist.
      *
      * The person's last authentication moves last, to the moment their credential was proven, which is the
      * `auth_time` of the tokens the code leads to, and the sign-in is recorded as a Logon opening the grant.
@@ -204,7 +205,9 @@ class OAuth2AuthorizeInteractiveFlowTypeHandler(
             ConsentedBy.AUTO
         }
         val oauth2 = authorizationManager.setConsentedBy(session, grantedOAuth2, consentedBy)
-        oauth2.invitationId?.let { invitationManager.consumeInvitation(invitationManager.findById(it), user) }
+        oauth2.invitationId?.takeIf { session.signedUp }?.let {
+            invitationManager.consumeInvitation(invitationManager.findById(it), user)
+        }
         val grant = grantManager.createAuthorizationCodeGrant(session, oauth2, userId, client.audience.id, consent.id)
         authorizationCodeManager.generateCode(oauth2, grant)
         oauth2.credentialProvenDate?.let { userManager.markAuthenticated(userId, it) }
