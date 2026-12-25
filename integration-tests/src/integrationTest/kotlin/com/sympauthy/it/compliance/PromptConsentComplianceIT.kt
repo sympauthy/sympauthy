@@ -2,14 +2,10 @@ package com.sympauthy.it.compliance
 
 import com.sympauthy.it.AbstractSympauthyIT
 import com.sympauthy.it.Database
-import com.sympauthy.it.acceptingConsent
-import com.sympauthy.it.credentials
-import com.sympauthy.testcontainers.SympauthyContainer
-import com.sympauthy.testcontainers.flow.Credentials
-import com.sympauthy.testcontainers.flow.FlowOutcome
+import com.sympauthy.it.signInAcceptingConsent
+import com.sympauthy.it.signUpAcceptingConsent
 import com.sympauthy.testcontainers.flow.InteractiveFlowRegistry
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
@@ -18,8 +14,8 @@ import org.junit.jupiter.params.provider.EnumSource
  * Compliance scenario — **an authorization request carrying `prompt=consent` asks the person for consent, whatever
  * they consented to before and whatever their audience decides.**
  *
- * - A person accepts `email` on the page for a third-party client. Its next request carries `prompt=consent`, and
- *   the page asks for `email` again.
+ * - A person accepts `email` on the page for a third-party client, and its next request shows them no page. The one
+ *   after carries `prompt=consent`, and the page asks for `email` again.
  * - A person signs up through a first-party client of an `automatic` audience, and is shown no page. Its next request
  *   carries `prompt=consent`, and the page asks for `email`.
  *
@@ -37,15 +33,19 @@ class PromptConsentComplianceIT : AbstractSympauthyIT() {
             database,
             listOf({ registry(scopes = EMAIL_SCOPES) }),
             build = { fixture, (registry) ->
-                container(fixture, config(registry, EMAIL_SCOPES) and thirdParty(registry), registry)
+                container(fixture, config(registry, EMAIL_SCOPES, kind = "third-party"), registry)
             },
-        ) { sympauthy, (registry) ->
+        ) { _, (registry) ->
             val askedOnSignUp = mutableListOf<String>()
-            registry.newFlow().withSignUpHandler { credentials() }.acceptingConsent(askedOnSignUp).run()
-            assertEquals(listOf("email"), askedOnSignUp, "the third-party client should be asked on the sign-up")
+            signUpAcceptingConsent(registry, askedOnSignUp)
+            assertEquals(listOf("email"), askedOnSignUp, "the person should be asked for the third-party client")
+
+            val askedOnSignIn = mutableListOf<String>()
+            signInAcceptingConsent(registry, askedOnSignIn)
+            assertEquals(emptyList<String>(), askedOnSignIn, "without prompt=consent the scope accepted is not asked")
 
             assertEquals(
-                listOf("email"), askedOnPromptConsent(sympauthy, registry),
+                listOf("email"), askedOnPromptConsent(registry),
                 "prompt=consent should ask for the scope accepted before",
             )
         }
@@ -54,14 +54,13 @@ class PromptConsentComplianceIT : AbstractSympauthyIT() {
     @ParameterizedTest(name = "prompt=consent asks under an audience whose consent is automatic on {0}")
     @EnumSource(Database::class)
     fun promptConsentAsksUnderAnAudienceWhoseConsentIsAutomatic(database: Database) {
-        withContainer(database, FIRST_PARTY_CONSENT_AUTOMATIC, scopes = EMAIL_SCOPES) { sympauthy, registry ->
+        withContainer(database, FIRST_PARTY_CONSENT_AUTOMATIC, scopes = EMAIL_SCOPES) { _, registry ->
             val askedOnSignUp = mutableListOf<String>()
-            val signedUp = registry.newFlow().withSignUpHandler { credentials() }.acceptingConsent(askedOnSignUp).run()
-            assertNotNull(signedUp.code(), "the sign-up should hand the client a code")
+            signUpAcceptingConsent(registry, askedOnSignUp)
             assertEquals(emptyList<String>(), askedOnSignUp, "the audience consents automatically on the sign-up")
 
             assertEquals(
-                listOf("email"), askedOnPromptConsent(sympauthy, registry),
+                listOf("email"), askedOnPromptConsent(registry),
                 "prompt=consent should ask whatever the audience decides",
             )
         }
@@ -71,20 +70,6 @@ class PromptConsentComplianceIT : AbstractSympauthyIT() {
      * The scopes the consent page asks for on an authorization request of [registry]'s client carrying
      * `prompt=consent`, the person signing in and accepting them.
      */
-    private fun askedOnPromptConsent(sympauthy: SympauthyContainer, registry: InteractiveFlowRegistry): List<String> {
-        val asked = mutableListOf<String>()
-        val result = runAuthorization(
-            sympauthy, registry,
-            mapOf("scope" to EMAIL_SCOPES.joinToString(" "), "prompt" to "consent"),
-            registry.newFlow()
-                .withSignInHandler { Credentials.of(DEFAULT_EMAIL, DEFAULT_PASSWORD) }
-                .acceptingConsent(asked),
-        )
-        assertEquals(FlowOutcome.SUCCESS, result.outcome(), "accepting should complete the authorization")
-        return asked
-    }
-
-    private companion object {
-        val EMAIL_SCOPES = listOf("openid", "email")
-    }
+    private fun askedOnPromptConsent(registry: InteractiveFlowRegistry): List<String> =
+        mutableListOf<String>().also { signInAcceptingConsent(registry, it, mapOf("prompt" to "consent")) }
 }

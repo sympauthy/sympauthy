@@ -13,6 +13,7 @@ import com.nimbusds.jwt.proc.DefaultJWTProcessor
 import com.sympauthy.api.client.api.AdminApi
 import com.sympauthy.api.client.api.Oauth2Api
 import com.sympauthy.api.client.api.OpeniddiscoveryApi
+import com.sympauthy.api.client.model.AdminConsentResource
 import com.sympauthy.api.client.model.GetTokensRequestGrantType
 import com.sympauthy.api.client.model.IntrospectionResource
 import com.sympauthy.api.client.model.OpenIdConfigurationResource
@@ -23,8 +24,6 @@ import com.sympauthy.testcontainers.Client
 import com.sympauthy.testcontainers.SympauthyContainer
 import com.sympauthy.testcontainers.flow.AuthorizationResult
 import com.sympauthy.testcontainers.flow.Credentials
-import com.sympauthy.testcontainers.flow.FlowResult
-import com.sympauthy.testcontainers.flow.InteractiveFlow
 import com.sympauthy.testcontainers.flow.InteractiveFlowRegistry
 import io.micronaut.context.ApplicationContext
 import io.micronaut.http.client.exceptions.HttpClientResponseException
@@ -88,30 +87,30 @@ abstract class AbstractSympauthyIT {
 
     /**
      * Password auth with an email identifier, plus the client of [registry] — wired to the mock frontend's callback
-     * and flow id, and allowed and defaulted to [scopes]. The client is public or confidential according to
-     * [InteractiveFlowRegistry.client], and allowed every grant its kind can use: a confidential client also
-     * carries its secret and the `client_credentials` grant. Only the `flows.<id>` definition is contributed by
-     * `withFlows`.
+     * and flow id, allowed and defaulted to [scopes], and of [kind]: `first-party` or `third-party`. The client is
+     * public or confidential according to [InteractiveFlowRegistry.client], and allowed every grant its kind can use:
+     * a confidential client also carries its secret and the `client_credentials` grant. Only the `flows.<id>`
+     * definition is contributed by `withFlows`.
      *
      * Composing two of them with [and] declares both clients.
      */
-    protected fun config(registry: InteractiveFlowRegistry, scopes: List<String> = listOf("openid")): Map<String, Any> {
+    protected fun config(
+        registry: InteractiveFlowRegistry,
+        scopes: List<String> = listOf("openid"),
+        kind: String = "first-party",
+    ): Map<String, Any> {
         val clientConfig = if (registry.client().isPublic) {
-            publicClientConfig(registry, scopes)
+            publicClientConfig(registry, scopes, kind)
         } else {
-            confidentialClientConfig(registry, scopes)
+            confidentialClientConfig(registry, scopes, kind)
         }
         return passwordAuthConfig() and mapOf("clients" to mapOf(registry.clientId() to clientConfig))
     }
 
-    /** The client of [registry] declared third-party, acting under a consent of its own rather than its audience's. */
-    protected fun thirdParty(registry: InteractiveFlowRegistry): Map<String, Any> =
-        mapOf("clients" to mapOf(registry.clientId() to mapOf("kind" to "third-party")))
-
-    /** A public client owning [registry]'s flow, allowed and defaulted to [scopes]. */
-    private fun publicClientConfig(registry: InteractiveFlowRegistry, scopes: List<String>): Map<String, Any> =
+    /** A public client of [kind] owning [registry]'s flow, allowed and defaulted to [scopes]. */
+    private fun publicClientConfig(registry: InteractiveFlowRegistry, scopes: List<String>, kind: String) =
         mapOf(
-            "kind" to "first-party",
+            "kind" to kind,
             "public" to true,
             "authorizationFlow" to registry.flowId(),
             "allowed-grant-types" to listOf("authorization_code", "refresh_token"),
@@ -121,12 +120,12 @@ abstract class AbstractSympauthyIT {
         )
 
     /**
-     * A confidential client owning [registry]'s flow and authenticating with its secret, allowed and defaulted to
-     * [scopes].
+     * A confidential client of [kind] owning [registry]'s flow and authenticating with its secret, allowed and
+     * defaulted to [scopes].
      */
-    private fun confidentialClientConfig(registry: InteractiveFlowRegistry, scopes: List<String>): Map<String, Any> =
+    private fun confidentialClientConfig(registry: InteractiveFlowRegistry, scopes: List<String>, kind: String) =
         mapOf(
-            "kind" to "first-party",
+            "kind" to kind,
             "public" to false,
             "secret" to requireSecret(registry),
             "authorizationFlow" to registry.flowId(),
@@ -143,8 +142,9 @@ abstract class AbstractSympauthyIT {
 
     /**
      * A mock frontend for [client], whose authorize request asks for [scopes], serving the flow [flowId] — or the
-     * library's `default`, where it is null. Two registries of one container serving `default` declare the same
-     * flow's pages, and the one passed last serves both.
+     * library's `default`, where it is null. Two registries of one container cannot both serve `default`: they
+     * declare the same flow's pages, and a run through one of them breaks, so a scenario with several gives each but
+     * one a [flowId].
      */
     protected fun registry(
         client: Client = Client.publicClient(clientId),
@@ -397,20 +397,22 @@ abstract class AbstractSympauthyIT {
     ): String = internalState(httpGet(authorizeUrl(sympauthy, registry, params)))
 
     /**
-     * Runs [flow] on the authorization request [authorizeUrl] builds with [params], picked up from the page that
-     * request opens on, and answers how it ended. Its code cannot be exchanged, since nobody holds the verifier of
-     * its challenge.
+     * Revokes, as the administrator holding [adminToken], the one active consent of [userId] that [which] picks out,
+     * failing with every consent listed when none or several do.
      */
-    protected fun runAuthorization(
+    protected fun revokeConsent(
         sympauthy: SympauthyContainer,
-        registry: InteractiveFlowRegistry,
-        params: Map<String, String>,
-        flow: InteractiveFlow,
-    ): FlowResult {
-        val page = checkNotNull(httpGet(authorizeUrl(sympauthy, registry, params)).location) {
-            "the authorization request should open on a page"
+        adminToken: String,
+        userId: UUID,
+        which: (AdminConsentResource) -> Boolean,
+    ) {
+        withApiClient(sympauthy, token = adminToken) { ctx ->
+            val adminApi = ctx.getBean(AdminApi::class.java)
+            val consents = adminApi.listConsents(userId, filter = mutableMapOf()).block()?.consents.orEmpty()
+            val consent = consents.singleOrNull { it.revokedAt == null && which(it) }
+                ?: fail("one active consent of $userId should be picked out among $consents")
+            adminApi.revokeConsent(userId, consent.consentId).block()
         }
-        return flow.driveFrom(page, registry.redirectUri()).drive()
     }
 
     /** The URL of [registry]'s flow page named [page], as the flow declares it to the server. */
@@ -740,6 +742,9 @@ abstract class AbstractSympauthyIT {
 
         /** The scopes a scenario asks for to have the claims of `profile` collected and published. */
         val PROFILE_SCOPES: List<String> = listOf("openid", "profile")
+
+        /** The scopes a scenario asks for to have the `email` scope consented to. */
+        val EMAIL_SCOPES: List<String> = listOf("openid", "email")
 
         /** A deployment issuing refresh tokens, to a client asking for [REFRESHABLE_SCOPES]. */
         val REFRESH_ENABLED: Map<String, Any> = mapOf("auth" to mapOf("token" to mapOf("refresh-enabled" to true)))

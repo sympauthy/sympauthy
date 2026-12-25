@@ -3,8 +3,11 @@ package com.sympauthy.it
 import com.sympauthy.api.client.model.SignUpInputResource
 import com.sympauthy.it.AbstractSympauthyIT.Companion.DEFAULT_EMAIL
 import com.sympauthy.it.AbstractSympauthyIT.Companion.DEFAULT_PASSWORD
+import com.sympauthy.testcontainers.flow.AuthorizationResult
 import com.sympauthy.testcontainers.flow.ConsentDecision
+import com.sympauthy.testcontainers.flow.Credentials
 import com.sympauthy.testcontainers.flow.InteractiveFlow
+import com.sympauthy.testcontainers.flow.InteractiveFlowRegistry
 import java.net.http.HttpResponse
 
 /**
@@ -32,6 +35,30 @@ fun InteractiveFlow.acceptingConsent(asked: MutableList<String> = mutableListOf(
         asked += page.scopes()
         ConsentDecision.ACCEPT
     }
+
+/**
+ * Signs the default person up through [registry]'s flow, accepting every consent page and adding its scopes to
+ * [asked].
+ */
+fun signUpAcceptingConsent(registry: InteractiveFlowRegistry, asked: MutableList<String>): AuthorizationResult =
+    registry.newFlow()
+        .withSignUpHandler { credentials() }
+        .acceptingConsent(asked)
+        .run()
+
+/**
+ * Signs the default person in through [registry]'s flow, on an authorization request carrying each of [params]
+ * beside the ones the flow computes, accepting every consent page and adding its scopes to [asked].
+ */
+fun signInAcceptingConsent(
+    registry: InteractiveFlowRegistry,
+    asked: MutableList<String>,
+    params: Map<String, String> = emptyMap(),
+): AuthorizationResult = params.entries
+    .fold(registry.newFlow()) { flow, (name, value) -> flow.withAuthorizationParam(name, value) }
+    .withSignInHandler { Credentials.of(DEFAULT_EMAIL, DEFAULT_PASSWORD) }
+    .acceptingConsent(asked)
+    .run()
 
 /** [idToken], or a failure saying the grant it came from should have carried one. */
 fun requireIdToken(idToken: String?): String =

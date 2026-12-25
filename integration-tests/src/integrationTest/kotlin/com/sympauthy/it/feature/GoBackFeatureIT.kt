@@ -160,10 +160,7 @@ class GoBackFeatureIT : AbstractSympauthyIT() {
 
     private fun pathOf(url: String): String = URI.create(url).let { "${it.host}:${it.port}${it.path}" }
 
-    /**
-     * TOTP enabled and not required, so a sign-up is offered an enrollment it may skip, and a required `name` the
-     * client's `profile` scope brings onto the claims step.
-     */
+    /** [NAME_REQUIRED], and TOTP enabled and not required, so a sign-up is offered an enrollment it may skip. */
     private fun backConfig(): Map<String, Any> = NAME_REQUIRED and mapOf(
         "mfa" to mapOf("required" to false, "totp" to mapOf("enabled" to true)),
     )
