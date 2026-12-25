@@ -1,5 +1,6 @@
 package com.sympauthy.business.provider
 
+import com.jayway.jsonpath.JsonPath
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.provider.config.ProviderOAuth2Config
 import com.sympauthy.business.provider.config.ProviderOpenIdConnectConfig
@@ -24,11 +25,11 @@ import io.mockk.verify
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
+import java.net.URI
 import java.time.LocalDateTime
 
 @ExtendWith(MockKExtension::class)
@@ -150,17 +151,27 @@ class ProviderClaimsResolverTest {
     }
 
     @Test
-    fun `resolveAuthentication - Date no authentication by an id token it could not check`() = runTest {
-        val idTokenClaims = mapOf<String, Any?>("sub" to "subject", "auth_time" to 1_000L)
-        val claims = RawProviderClaims(subject = "subject")
-        every {
-            providerIdTokenClaimsExtractor.decodeClaimsWithoutValidation("test-provider", "id-token")
-        } returns idTokenClaims
-        every { providerIdTokenClaimsExtractor.extractClaims("test-provider", idTokenClaims) } returns claims
+    fun `resolveAuthentication - Read an OAuth2 provider's user info and not the id token it answered with`() =
+        runTest {
+            val oauth2Provider = EnabledProvider(
+                id = "test-provider",
+                name = "Test Provider",
+                userInfo = ProviderUserInfoConfig(
+                    uri = URI("https://provider.example/user"),
+                    paths = mapOf(ProviderUserInfoPathKey.SUB to JsonPath.compile("$.id"))
+                ),
+                auth = mockk<ProviderOAuth2Config>()
+            )
+            coEvery {
+                remoteCallMonitor.observe<Map<*, *>>(any(), any(), any(), any(), any())
+            } coAnswers { arg<suspend () -> Map<*, *>>(4).invoke() }
+            coEvery {
+                userInfoEndpointClient.fetchUserInfo(any(), any())
+            } returns mapOf("id" to "user-info-id", "sub" to "id-token-sub")
 
-        val authentication = resolver.resolveAuthentication(provider, tokens.copy(idToken = "id-token"))
+            val authentication = resolver.resolveAuthentication(oauth2Provider, tokens.copy(idToken = "id-token"))
 
-        assertNull(authentication.authenticationDate)
-        verify(exactly = 0) { providerIdTokenClaimsExtractor.extractAuthenticationDateOrNull(any()) }
-    }
+            assertEquals(ProviderAuthentication(RawProviderClaims(subject = "user-info-id"), null), authentication)
+            verify(exactly = 0) { providerIdTokenClaimsExtractor.extractClaims(any(), any()) }
+        }
 }

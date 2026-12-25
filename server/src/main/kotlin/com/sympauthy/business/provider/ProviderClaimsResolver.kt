@@ -21,11 +21,12 @@ import kotlinx.coroutines.CancellationException
 /**
  * Resolves the [ProviderAuthentication] a provider's token response vouches for.
  *
- * Claims are extracted from the first available source:
- * 1. The ID token, if present in the token response.
- * 2. The userinfo endpoint, if configured for the provider.
+ * An OpenID Connect provider's answer is read from the ID token when its token response carries one, and from its
+ * userinfo endpoint otherwise. An OAuth2 provider's is read from its userinfo endpoint alone, through the paths the
+ * deployment configured, whatever else its token response carries: nothing tells this server how to check an ID
+ * token such a provider issues, nor that its claims name the person as those paths do.
  *
- * When the person authenticated is read from the ID token alone, and only where its signature was checked.
+ * When the person authenticated is read from the ID token alone.
  */
 @Singleton
 class ProviderClaimsResolver(
@@ -38,17 +39,16 @@ class ProviderClaimsResolver(
     /**
      * Resolve the [ProviderAuthentication] the [tokens] the [provider] has just issued vouch for.
      *
-     * If the token response contains an ID token, claims are extracted from it and the userinfo endpoint
-     * is not called. Otherwise, the userinfo endpoint is used as a fallback.
+     * Where the [provider] is an OpenID Connect one and the token response contains an ID token, claims are
+     * extracted from it and the userinfo endpoint is not called. Otherwise, the userinfo endpoint is.
      *
      * [expectedNonce] is matched against the ID token's `nonce` claim, so it is read on the first of those two
-     * paths only — a provider that answered without an ID token has nothing to match it against.
+     * paths only — a provider whose ID token is not read has nothing to match it against.
      *
-     * Throws `provider.openid_connect.invalid_id_token` where the ID token cannot be read: one failing its
-     * validation for an OpenID Connect provider, or one that is not a JWS for any other.
-     * Throws `provider.openid_connect.invalid_nonce` where a valid ID token does not carry [expectedNonce], and
+     * Throws `provider.openid_connect.invalid_id_token` where an OpenID Connect provider's ID token fails its
+     * validation, `provider.openid_connect.invalid_nonce` where a valid one does not carry [expectedNonce], and
      * `provider.openid_connect.invalid_at_hash` where its `at_hash` is not that of the access token beside it.
-     * Throws `provider.user_info.not_configured` where the provider answered without an ID token and has no
+     * Throws `provider.user_info.not_configured` where the ID token is not read and the provider has no
      * userinfo endpoint, and `provider.user_info.failed` where the userinfo endpoint cannot be reached, does not
      * answer in time or answers with an error status or with something that is not a JSON object.
      * Throws `provider.user_info.missing_subject` where neither names the person by a subject.
@@ -67,28 +67,20 @@ class ProviderClaimsResolver(
         tokens: ProviderOAuth2Tokens,
         expectedNonce: String?
     ): ProviderAuthentication? {
+        val openIdConnectConfig = provider.auth as? ProviderOpenIdConnectConfig ?: return null
         val idTokenRaw = tokens.idToken ?: return null
-        val openIdConnectConfig = provider.auth as? ProviderOpenIdConnectConfig
 
-        val idTokenClaims = if (openIdConnectConfig != null) {
-            providerIdTokenManager.validateAndExtractClaims(
-                providerId = provider.id,
-                openIdConnectConfig = openIdConnectConfig,
-                idTokenRaw = idTokenRaw,
-                accessToken = tokens.accessToken,
-                expectedNonce = expectedNonce
-            )
-        } else {
-            // For OAuth2 providers that unexpectedly return an ID token,
-            // we still extract claims but skip signature validation.
-            providerIdTokenClaimsExtractor.decodeClaimsWithoutValidation(provider.id, idTokenRaw)
-        }
+        val idTokenClaims = providerIdTokenManager.validateAndExtractClaims(
+            providerId = provider.id,
+            openIdConnectConfig = openIdConnectConfig,
+            idTokenRaw = idTokenRaw,
+            accessToken = tokens.accessToken,
+            expectedNonce = expectedNonce
+        )
 
         return ProviderAuthentication(
             claims = providerIdTokenClaimsExtractor.extractClaims(provider.id, idTokenClaims),
-            authenticationDate = openIdConnectConfig?.let {
-                providerIdTokenClaimsExtractor.extractAuthenticationDateOrNull(idTokenClaims)
-            }
+            authenticationDate = providerIdTokenClaimsExtractor.extractAuthenticationDateOrNull(idTokenClaims)
         )
     }
 

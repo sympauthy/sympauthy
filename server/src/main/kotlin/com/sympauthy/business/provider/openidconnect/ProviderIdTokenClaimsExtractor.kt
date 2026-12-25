@@ -1,6 +1,5 @@
 package com.sympauthy.business.provider.openidconnect
 
-import com.nimbusds.jwt.SignedJWT
 import com.sympauthy.business.claim.OpenIdConnectClaimId.ADDRESS
 import com.sympauthy.business.claim.OpenIdConnectClaimId.AUTH_TIME
 import com.sympauthy.business.claim.OpenIdConnectClaimId.BIRTHDATE
@@ -35,31 +34,11 @@ import com.sympauthy.business.provider.providerClaimEpochSecondsOrNull
 import com.sympauthy.business.provider.providerClaimStringOrNull
 import com.sympauthy.business.provider.providerClaimSubjectOrNull
 import jakarta.inject.Singleton
-import java.text.ParseException
 import java.time.LocalDateTime
 import java.time.ZoneOffset
 
 @Singleton
 class ProviderIdTokenClaimsExtractor {
-
-    /**
-     * Decode the payload of an ID token JWT without verifying its signature.
-     * Used when an OAuth2 provider unexpectedly returns an ID token but we have no JWKS to validate against.
-     *
-     * Throws `provider.openid_connect.invalid_id_token` naming [providerId] where [idTokenRaw] is not a JWS
-     * carrying a JSON object, as an opaque, an encrypted or an unsecured token is not.
-     */
-    fun decodeClaimsWithoutValidation(providerId: String, idTokenRaw: String): Map<String, Any?> {
-        return try {
-            SignedJWT.parse(idTokenRaw).jwtClaimsSet.claims
-        } catch (e: ParseException) {
-            throw internalBusinessExceptionOf(
-                "provider.openid_connect.invalid_id_token", e,
-                "providerId" to providerId,
-                "reason" to (e.message ?: "unknown")
-            )
-        }
-    }
 
     /**
      * Map the claims of an ID token the provider [providerId] issued to [RawProviderClaims], a claim set to `null`

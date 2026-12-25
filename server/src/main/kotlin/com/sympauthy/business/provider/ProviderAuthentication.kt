@@ -10,8 +10,7 @@ data class ProviderAuthentication(
     val claims: RawProviderClaims,
     /**
      * When the person last authenticated at the provider, as the `auth_time` of an id token whose signature this
-     * server checked states it, OpenID Connect Core §2. Null where the provider states none, or states it in a token
-     * this server could not check.
+     * server checked states it, OpenID Connect Core §2. Null where the provider states none.
      */
     val authenticationDate: LocalDateTime?
 )
