@@ -65,13 +65,13 @@ class InteractiveFlowSessionProviderManager(
 
     /**
      * Reconstruct the full provider nonce JWT from the [provider] record's stored jti.
-     * Returns null if there is no [provider] record or it carries no nonce jti.
+     * Returns null if the [provider] record carries no nonce jti.
      *
      * Takes the already-fetched record (rather than re-fetching by session) so a caller that also needs the
      * provider record for other checks fetches it once.
      */
-    suspend fun buildProviderNonceOrNull(provider: InteractiveFlowSessionProvider?): String? {
-        val jti = provider?.providerNonceJsonWebTokenId ?: return null
+    suspend fun buildProviderNonceOrNull(provider: InteractiveFlowSessionProvider): String? {
+        val jti = provider.providerNonceJsonWebTokenId ?: return null
         return buildProviderNonce(provider.sessionId, jti)
     }
 

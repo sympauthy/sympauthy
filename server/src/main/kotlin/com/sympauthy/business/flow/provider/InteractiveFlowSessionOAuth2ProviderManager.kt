@@ -209,14 +209,18 @@ open class InteractiveFlowSessionOAuth2ProviderManager(
             throw businessExceptionOf("flow.web_oauth2_provider.missing_code")
         }
 
-        // Verify the provider ID in the callback matches the one stored during the authorization redirect.
-        // Fetch the provider record once and reuse it for the nonce reconstruction below.
+        // The callback is found by its state alone, so it is refused before its code is redeemed unless the session
+        // was sent to this very provider: a session never sent anywhere holds no nonce to compare the ID token's
+        // against, and would take a code issued for another person's sign-in as its own.
         val sessionProvider = providerManager.fetchProviderOrNull(session)
-        val storedProviderId = sessionProvider?.providerId
-        if (storedProviderId != null && storedProviderId != providerId) {
+            ?: throw businessExceptionOf(
+                "flow.web_oauth2_provider.not_started",
+                "providerId" to (providerId ?: "")
+            )
+        if (sessionProvider.providerId != providerId) {
             throw businessExceptionOf(
                 "flow.web_oauth2_provider.provider_mismatch",
-                "expectedProviderId" to storedProviderId,
+                "expectedProviderId" to sessionProvider.providerId,
                 "actualProviderId" to (providerId ?: "")
             )
         }
@@ -227,7 +231,7 @@ open class InteractiveFlowSessionOAuth2ProviderManager(
         val expectedNonce = providerManager.buildProviderNonceOrNull(sessionProvider)
         val authentication = providerClaimsResolver.resolveAuthentication(provider, tokens, expectedNonce)
         authorizationManager.fetchServedOAuth2OrNull(session)?.authenticationMaxAge?.let {
-            checkRecentEnough(provider, authentication, it, sentAt = sessionProvider?.redirectDate)
+            checkRecentEnough(provider, authentication, it, sentAt = sessionProvider.redirectDate)
         }
 
         return VerifiedCredential.ProviderIdentity(
@@ -244,7 +248,7 @@ open class InteractiveFlowSessionOAuth2ProviderManager(
     /**
      * Throw the recoverable `provider.authentication_too_old` naming [provider] where [authentication] states no
      * date, or one older than [maxAge] allows by more than [CLOCK_SKEW], counted back from [sentAt], when the person
-     * was sent to the provider, or from now where that is not known.
+     * was sent to the provider.
      *
      * The age is compared as a duration, so a `max_age` no date can be counted back by still accepts every one.
      */
@@ -252,10 +256,10 @@ open class InteractiveFlowSessionOAuth2ProviderManager(
         provider: Provider,
         authentication: ProviderAuthentication,
         maxAge: Duration,
-        sentAt: LocalDateTime?
+        sentAt: LocalDateTime
     ) {
         val authenticationDate = authentication.authenticationDate
-        val age = authenticationDate?.let { Duration.between(it, sentAt ?: LocalDateTime.now()).minus(CLOCK_SKEW) }
+        val age = authenticationDate?.let { Duration.between(it, sentAt).minus(CLOCK_SKEW) }
         if (age == null || age > maxAge) {
             throw recoverableBusinessExceptionOf(
                 detailsId = "provider.authentication_too_old",

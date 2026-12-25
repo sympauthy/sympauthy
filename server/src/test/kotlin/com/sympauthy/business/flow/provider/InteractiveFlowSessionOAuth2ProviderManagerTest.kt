@@ -605,6 +605,27 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
         }
 
     @Test
+    fun `signInOrSignUpUsingProvider - Refuse a callback on a session never sent to a provider, redeeming nothing`() =
+        runTest {
+            val provider = createOpenIdConnectProvider()
+            val session = signingIn()
+            coEvery { providerManager.fetchProviderOrNull(session) } returns null
+            every { providerConfigManager.isDeclared(provider.id) } returns true
+
+            val exception = assertThrows<BusinessException> {
+                manager.signInOrSignUpUsingProvider(
+                    session, currentOf(InteractiveFlowStep.SIGN_IN), provider.id, redirectUri,
+                    authorizeCode = "code", observedRequest = observedRequestOf()
+                )
+            }
+
+            assertEquals("flow.web_oauth2_provider.not_started", exception.detailsId)
+            assertFalse(exception.recoverable)
+            coVerify(exactly = 0) { manager.fetchTokens(any(), any(), any(), any()) }
+            coVerify(exactly = 0) { sessionManager.setAuthenticatedUserId(any(), any(), any()) }
+        }
+
+    @Test
     fun `signInOrSignUpUsingProvider - Refuse an authentication older than the authorization accepts`() = runTest {
         val provider = createProvider()
         val session = signingIn()
