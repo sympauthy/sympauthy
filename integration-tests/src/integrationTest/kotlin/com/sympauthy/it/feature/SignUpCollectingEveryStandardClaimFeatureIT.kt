@@ -44,7 +44,7 @@ class SignUpCollectingEveryStandardClaimFeatureIT : AbstractSympauthyIT() {
             build = { fixture, (registry) ->
                 container(fixture, passwordAndAllClaimsConfig(), registry)
                     .withAdmin()
-                    .withFirstPartyAdminClient(registry, "profile", "email", "phone", "address", "admin:users:read")
+                    .withAdminClient(registry, "profile", "email", "phone", "address", "admin:users:read")
             },
         ) { sympauthy, (registry) ->
             val invitationToken = sympauthy.getBootstrapInvitationToken("first-admin")

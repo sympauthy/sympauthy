@@ -44,7 +44,7 @@ class InteractiveFlowSessionDebugFeatureIT : AbstractSympauthyIT() {
 
             val result = registry.newFlow()
                 .withSignInHandler { Credentials.of(ADMIN_EMAIL, DEFAULT_PASSWORD) }
-                .driveFrom(signInPage, registry.redirectUri(), registry.redirectUri())
+                .driveFrom(signInPage, registry.redirectUri())
                 .drive()
             assertEquals(FlowOutcome.SUCCESS, result.outcome(), "the flow should complete")
 

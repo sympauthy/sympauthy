@@ -23,6 +23,8 @@ import com.sympauthy.testcontainers.Client
 import com.sympauthy.testcontainers.SympauthyContainer
 import com.sympauthy.testcontainers.flow.AuthorizationResult
 import com.sympauthy.testcontainers.flow.Credentials
+import com.sympauthy.testcontainers.flow.FlowResult
+import com.sympauthy.testcontainers.flow.InteractiveFlow
 import com.sympauthy.testcontainers.flow.InteractiveFlowRegistry
 import io.micronaut.context.ApplicationContext
 import io.micronaut.http.client.exceptions.HttpClientResponseException
@@ -102,6 +104,10 @@ abstract class AbstractSympauthyIT {
         return passwordAuthConfig() and mapOf("clients" to mapOf(registry.clientId() to clientConfig))
     }
 
+    /** The client of [registry] declared third-party, acting under a consent of its own rather than its audience's. */
+    protected fun thirdParty(registry: InteractiveFlowRegistry): Map<String, Any> =
+        mapOf("clients" to mapOf(registry.clientId() to mapOf("kind" to "third-party")))
+
     /** A public client owning [registry]'s flow, allowed and defaulted to [scopes]. */
     private fun publicClientConfig(registry: InteractiveFlowRegistry, scopes: List<String>): Map<String, Any> =
         mapOf(
@@ -130,16 +136,6 @@ abstract class AbstractSympauthyIT {
             "allowed-redirect-uris" to listOf(registry.redirectUri()),
         )
 
-    /**
-     * The admin client of [registry], granted [adminScopes], declared first-party: `withAdminClient` states no kind for
-     * the client it declares, and the server refuses a client stating none.
-     */
-    protected fun SympauthyContainer.withFirstPartyAdminClient(
-        registry: InteractiveFlowRegistry,
-        vararg adminScopes: String,
-    ): SympauthyContainer = withAdminClient(registry, *adminScopes)
-        .withConfig(mapOf("clients" to mapOf(registry.clientId() to mapOf("kind" to "first-party"))))
-
     /** The confidential client [clientId], authenticating with [CLIENT_SECRET]. */
     protected fun confidentialClient(): Client = Client.confidentialClient(clientId, CLIENT_SECRET)
 
@@ -147,7 +143,8 @@ abstract class AbstractSympauthyIT {
 
     /**
      * A mock frontend for [client], whose authorize request asks for [scopes], serving the flow [flowId] — or the
-     * one the library names after the client, where it is null.
+     * library's `default`, where it is null. Two registries of one container serving `default` declare the same
+     * flow's pages, and the one passed last serves both.
      */
     protected fun registry(
         client: Client = Client.publicClient(clientId),
@@ -231,7 +228,7 @@ abstract class AbstractSympauthyIT {
     ) = withCustomContainer(
         database,
         build = { fixture, (admin) ->
-            container(fixture, passwordAuthConfig(), admin).withAdmin().withFirstPartyAdminClient(admin, *adminScopes)
+            container(fixture, passwordAuthConfig(), admin).withAdmin().withAdminClient(admin, *adminScopes)
         },
     ) { sympauthy, (admin) -> block(sympauthy, admin) }
 
@@ -255,7 +252,7 @@ abstract class AbstractSympauthyIT {
         build = { fixture, (admin, app) ->
             container(fixture, config(app, appScopes) and appConfig, admin, app)
                 .withAdmin()
-                .withFirstPartyAdminClient(admin, *adminScopes)
+                .withAdminClient(admin, *adminScopes)
         },
     ) { sympauthy, (admin, app) -> block(sympauthy, admin, app) }
 
@@ -398,6 +395,23 @@ abstract class AbstractSympauthyIT {
         registry: InteractiveFlowRegistry,
         params: Map<String, String> = emptyMap(),
     ): String = internalState(httpGet(authorizeUrl(sympauthy, registry, params)))
+
+    /**
+     * Runs [flow] on the authorization request [authorizeUrl] builds with [params], picked up from the page that
+     * request opens on, and answers how it ended. Its code cannot be exchanged, since nobody holds the verifier of
+     * its challenge.
+     */
+    protected fun runAuthorization(
+        sympauthy: SympauthyContainer,
+        registry: InteractiveFlowRegistry,
+        params: Map<String, String>,
+        flow: InteractiveFlow,
+    ): FlowResult {
+        val page = checkNotNull(httpGet(authorizeUrl(sympauthy, registry, params)).location) {
+            "the authorization request should open on a page"
+        }
+        return flow.driveFrom(page, registry.redirectUri()).drive()
+    }
 
     /** The URL of [registry]'s flow page named [page], as the flow declares it to the server. */
     protected fun pageUrl(registry: InteractiveFlowRegistry, page: String): String =
@@ -729,6 +743,14 @@ abstract class AbstractSympauthyIT {
 
         /** A deployment issuing refresh tokens, to a client asking for [REFRESHABLE_SCOPES]. */
         val REFRESH_ENABLED: Map<String, Any> = mapOf("auth" to mapOf("token" to mapOf("refresh-enabled" to true)))
+
+        /** A deployment whose `default` audience consents the scopes its first-party clients ask without a page. */
+        val FIRST_PARTY_CONSENT_AUTOMATIC: Map<String, Any> =
+            mapOf("audiences" to mapOf("default" to mapOf("first-party-consent" to "automatic")))
+
+        /** A deployment whose `default` audience asks a person on the consent page for its first-party clients. */
+        val FIRST_PARTY_CONSENT_PROMPTED: Map<String, Any> =
+            mapOf("audiences" to mapOf("default" to mapOf("first-party-consent" to "prompted")))
 
         /**
          * A deployment whose configuration is otherwise whole, so that `/health` says what the server's dependencies
