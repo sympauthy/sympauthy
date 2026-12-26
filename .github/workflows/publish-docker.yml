@@ -23,6 +23,12 @@ on:
         description: Labels to stamp on the image beside the ones generated from the repository, one key=value per line.
         type: string
         default: ''
+      push:
+        description: >-
+          Push the image to the registry. When false, nothing is pushed where it can be pulled: the image
+          is uploaded as the artifact docker-image-<platform>, for a later job to push.
+        type: boolean
+        default: true
 
 jobs:
   publish:
@@ -79,7 +85,8 @@ jobs:
         name: Build & Push docker image (${{ inputs.platform }})
         uses: docker/build-push-action@v7
         with:
-          push: true
+          push: ${{ inputs.push }}
+          outputs: ${{ !inputs.push && 'type=docker,dest=/tmp/docker-image.tar' || '' }}
           provenance: false
           context: .github/docker
           file: .github/docker/Dockerfile
@@ -88,3 +95,11 @@ jobs:
             DEBIAN_VERSION=${{ steps.debian.outputs.version }}
           tags: ${{ inputs.image }}:${{ inputs.tag }}
           labels: ${{ steps.meta.outputs.labels }}
+
+      - name: Upload the image unpushed
+        if: ${{ !inputs.push }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: docker-image-${{ inputs.platform }}
+          path: /tmp/docker-image.tar
+          if-no-files-found: error

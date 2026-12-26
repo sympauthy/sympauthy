@@ -114,6 +114,10 @@ mechanics above.
 
 **The public documentation.** It is written in another repository, and nothing here governs it.
 
+**The release notes in `docs/release-notes/`.** A notes file is written by a person and by the
+release rather than to this standard; [releasing](../design/releasing.md#a-versions-notes) says what
+one holds.
+
 **Diagrams.** No document draws one, and no format is set for the first that does.
 
 **Checking.** Nothing verifies a link, a glob or an anchor; each is kept true by whoever moves what

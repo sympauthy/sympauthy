@@ -13,9 +13,10 @@ compiled to a GraalVM native image.
 [`docs/design/`](docs/design/index.md) describes each part of the server, and
 [`docs/standards/`](docs/standards/index.md) holds the rules a change is held to. Read the document
 governing a change before the code it governs, and put a new design decision there before or
-alongside its code. The standards are symlinked into `.claude/rules/`, each loaded when a file it
-governs is read, so a rule one of them states is not restated here — it would be a second copy, and
-the copy that drifts.
+alongside its code. `docs/release-notes/` is neither half: a version's notes, written by a person
+and by the release ([`docs/design/releasing.md`](docs/design/releasing.md)). The standards are
+symlinked into `.claude/rules/`, each loaded when a file it governs is read, so a rule one of them
+states is not restated here — it would be a second copy, and the copy that drifts.
 
 **A bug fix is not a design decision.** It brings the code back to what `docs/` or a specification
 already says, so it adds no design FAQ entry and no sentence to a design document. What it weighed

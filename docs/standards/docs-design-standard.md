@@ -13,7 +13,7 @@ what each covers. What holds of every document in `docs/` is [the documentation
 standard](docs-standard.md), and this is read on top of it; [the standards
 standard](docs-standards-standard.md) holds the other half, the rules a change is held to.
 
-This standard reaches an agent reading anything under `docs/design/`, including the two documents
+This standard reaches an agent reading anything under `docs/design/`, including the documents
 there that are not design documentation; the closing section names them.
 
 ## What a design document answers
@@ -103,6 +103,9 @@ mechanics and the rule that a document is edited in place; a rule stated there i
 entry carries, and that is the authority.
 
 **[Running locally](../design/running-locally.md).** It is a getting-started guide rather than a
+document describing a part of the server, and nothing here governs one.
+
+**[Releasing](../design/releasing.md).** It is the procedure for releasing the project rather than a
 document describing a part of the server, and nothing here governs one.
 
 **[Technology](../design/technology.md)'s catalogue.** Its entries are named things — a framework, a

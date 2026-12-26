@@ -1,103 +1,213 @@
-# Release workflow — triggered manually on `main` or `release/X.Y` branches.
-# Frontend ref is auto-detected: main→main, release/X.Y→release/X.Y.
+# Release — started by hand on `main`, it releases the server and, for each version given, sympauthy-flow
+# and sympauthy-admin. docs/design/releasing.md says how to start one, what it checks and writes, and
+# how to start a failed one again or finish it by hand; .github/scripts/release.py holds the steps
+# that are more than a command.
 #
-# On main (e.g. version 0.5.0):
-#   1. Runs tests, builds native binaries (4 platforms) and Docker images
-#   2. Publishes Docker to ghcr.io/sympauthy/sympauthy:0.5.0 + :latest
-#   3. Creates GitHub release v0.5.0 with binaries
-#   4. Triggers release on sympauthy-flow and sympauthy-admin (tag + release branch)
-#   5. Creates release/0.5 branch with version bumped to 0.5.1
-#   6. Bumps main to 0.6.0
-#
-# On release/X.Y (e.g. version 0.5.1):
-#   1. Runs tests, builds native binaries (4 platforms) and Docker images
-#   2. Publishes Docker to ghcr.io/sympauthy/sympauthy:0.5.1 (no :latest update)
-#   3. Creates GitHub release v0.5.1 with binaries
-#   4. Triggers release on sympauthy-flow and sympauthy-admin (tag only)
-#   5. Bumps release branch to 0.5.2
+#   1. check    — refuses the release before anything is written, reporting every check that fails.
+#   2. prepare  — brings each repository released to its version, writes its notes, and pushes the
+#                 release commit to its main.
+#   3. builds   — tests and builds the release commits, the image included, pushing nothing.
+#   4. publish  — tags, publishes the GitHub release, pushes the image, then moves each repository
+#                 released to its next patch, in that order.
 
 name: Release
 
 on:
   workflow_dispatch:
+    inputs:
+      server-version:
+        description: Version of the server, X.Y.Z
+        type: string
+        required: true
+      flow-version:
+        description: Version of sympauthy-flow, X.Y.Z; blank releases nothing there and embeds its latest version
+        type: string
+        default: ''
+      admin-version:
+        description: Version of sympauthy-admin, X.Y.Z; blank releases nothing there and embeds its latest version
+        type: string
+        default: ''
+
+# A release started while another runs waits for it to end, and its checks then read what that one
+# left on main.
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 permissions:
   contents: write
   packages: write
 
 jobs:
-  validate_branch:
-    name: Validate branch
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check branch name
-        run: |
-          BRANCH="${{ github.ref_name }}"
-          if [[ "$BRANCH" == "main" || "$BRANCH" =~ ^release/[0-9]+\.[0-9]+$ ]]; then
-            echo "Valid branch: $BRANCH"
-          else
-            echo "::error::Release workflow must be triggered on 'main' or 'release/X.Y' branch. Current branch: $BRANCH"
-            exit 1
-          fi
-
-  read_version:
-    name: Read version
+  check:
+    name: Check the release
     runs-on: ubuntu-latest
     outputs:
-      version: ${{ steps.extract.outputs.version }}
-      major: ${{ steps.extract.outputs.major }}
-      minor: ${{ steps.extract.outputs.minor }}
-      patch: ${{ steps.extract.outputs.patch }}
-      tag: ${{ steps.extract.outputs.tag }}
-      branch_type: ${{ steps.extract.outputs.branch_type }}
-      release_branch: ${{ steps.extract.outputs.release_branch }}
-      frontend_ref: ${{ steps.extract.outputs.frontend_ref }}
+      server_version: ${{ steps.check.outputs.server_version }}
+      server_previous: ${{ steps.check.outputs.server_previous }}
+      server_sha: ${{ steps.check.outputs.server_sha }}
+      flow_released: ${{ steps.check.outputs.flow_released }}
+      flow_version: ${{ steps.check.outputs.flow_version }}
+      flow_previous: ${{ steps.check.outputs.flow_previous }}
+      flow_sha: ${{ steps.check.outputs.flow_sha }}
+      admin_released: ${{ steps.check.outputs.admin_released }}
+      admin_version: ${{ steps.check.outputs.admin_version }}
+      admin_previous: ${{ steps.check.outputs.admin_previous }}
+      admin_sha: ${{ steps.check.outputs.admin_sha }}
     steps:
+      # main as it stands now, not the commit the run was started on: a run that waited for another
+      # one checks, and releases, what that one left.
       - uses: actions/checkout@v7
+        with:
+          ref: main
 
-      - name: Extract version and compute release metadata
-        id: extract
+      # A token per repository, so a failure names the repository the App cannot write to. The check
+      # below reports it with the others rather than stopping here.
+      - name: Create the App's token for sympauthy-flow
+        id: flow_token
+        if: inputs.flow-version != ''
+        continue-on-error: true
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          owner: sympauthy
+          repositories: sympauthy-flow
+          permission-contents: write
+
+      - name: Create the App's token for sympauthy-admin
+        id: admin_token
+        if: inputs.admin-version != ''
+        continue-on-error: true
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          owner: sympauthy
+          repositories: sympauthy-admin
+          permission-contents: write
+
+      - name: Check the versions, the notes and the App
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ github.ref }}
+          SERVER_VERSION: ${{ inputs.server-version }}
+          FLOW_VERSION: ${{ inputs.flow-version }}
+          ADMIN_VERSION: ${{ inputs.admin-version }}
+          APP_ID_SET: ${{ vars.RELEASE_APP_ID != '' }}
+          FLOW_TOKEN: ${{ steps.flow_token.outcome }}
+          ADMIN_TOKEN: ${{ steps.admin_token.outcome }}
         run: |
-          VERSION=$(grep -oP 'version = "\K[0-9]+\.[0-9]+\.[0-9]+' build.gradle.kts)
-          if [[ -z "$VERSION" ]]; then
-            echo "::error::Could not extract version from build.gradle.kts"
-            exit 1
+          python3 .github/scripts/release.py check \
+            --ref "$REF" --server-dir . \
+            --server-version "$SERVER_VERSION" --flow-version "$FLOW_VERSION" --admin-version "$ADMIN_VERSION" \
+            --app-id-set "$APP_ID_SET" --flow-token "$FLOW_TOKEN" --admin-token "$ADMIN_TOKEN"
+
+  prepare:
+    name: Write the release commits
+    needs: [ check ]
+    runs-on: ubuntu-latest
+    outputs:
+      server_sha: ${{ steps.commit.outputs.server_sha }}
+      flow_sha: ${{ steps.commit.outputs.flow_sha || needs.check.outputs.flow_sha }}
+      admin_sha: ${{ steps.commit.outputs.admin_sha || needs.check.outputs.admin_sha }}
+    steps:
+      # The whole history and its tags: the notes list what was merged since the previous version's tag.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.check.outputs.server_sha }}
+          fetch-depth: 0
+          path: sympauthy
+
+      - name: Create the App's token
+        id: app_token
+        if: needs.check.outputs.flow_released == 'true' || needs.check.outputs.admin_released == 'true'
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          owner: sympauthy
+          repositories: |
+            ${{ needs.check.outputs.flow_released == 'true' && 'sympauthy-flow' || '' }}
+            ${{ needs.check.outputs.admin_released == 'true' && 'sympauthy-admin' || '' }}
+          permission-contents: write
+
+      - uses: actions/checkout@v7
+        if: needs.check.outputs.flow_released == 'true'
+        with:
+          repository: sympauthy/sympauthy-flow
+          ref: ${{ needs.check.outputs.flow_sha }}
+          fetch-depth: 0
+          token: ${{ steps.app_token.outputs.token }}
+          path: sympauthy-flow
+
+      - uses: actions/checkout@v7
+        if: needs.check.outputs.admin_released == 'true'
+        with:
+          repository: sympauthy/sympauthy-admin
+          ref: ${{ needs.check.outputs.admin_sha }}
+          fetch-depth: 0
+          token: ${{ steps.app_token.outputs.token }}
+          path: sympauthy-admin
+
+      # The release commit carries the version and the notes the tag will name, and is pushed onto the
+      # commit the check read: a main that moved since refuses it, and the run stops before building.
+      # Where neither changes — a run started again — no commit is made, and the commit read is the
+      # one released.
+      - name: Bring each repository to its version and write its notes
+        id: commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SERVER_VERSION: ${{ needs.check.outputs.server_version }}
+          SERVER_PREVIOUS: ${{ needs.check.outputs.server_previous }}
+          FLOW_RELEASED: ${{ needs.check.outputs.flow_released }}
+          FLOW_VERSION: ${{ needs.check.outputs.flow_version }}
+          FLOW_PREVIOUS: ${{ needs.check.outputs.flow_previous }}
+          ADMIN_RELEASED: ${{ needs.check.outputs.admin_released }}
+          ADMIN_VERSION: ${{ needs.check.outputs.admin_version }}
+          ADMIN_PREVIOUS: ${{ needs.check.outputs.admin_previous }}
+        run: |
+          mkdir notes
+          release() {
+            local key="$1" repository="$2" version="$3" previous="$4"
+            python3 sympauthy/.github/scripts/release.py prepare \
+              --repository "$repository" --dir "$repository" --version "$version" --previous "$previous"
+            (
+              cd "$repository"
+              git config user.name "github-actions[bot]"
+              git config user.email "github-actions[bot]@users.noreply.github.com"
+              git add -A
+              if ! git diff --cached --quiet; then
+                git commit -m "Release ${version}"
+                git push origin HEAD:refs/heads/main
+              fi
+              echo "${key}_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+            )
+            cp "${repository}/docs/release-notes/${version}.md" "notes/${repository}.md"
+          }
+          release server sympauthy "$SERVER_VERSION" "$SERVER_PREVIOUS"
+          if [[ "$FLOW_RELEASED" == "true" ]]; then
+            release flow sympauthy-flow "$FLOW_VERSION" "$FLOW_PREVIOUS"
+          fi
+          if [[ "$ADMIN_RELEASED" == "true" ]]; then
+            release admin sympauthy-admin "$ADMIN_VERSION" "$ADMIN_PREVIOUS"
           fi
 
-          IFS='.' read -r MAJOR MINOR PATCH <<< "$VERSION"
-
-          BRANCH="${{ github.ref_name }}"
-          if [[ "$BRANCH" == "main" ]]; then
-            BRANCH_TYPE="main"
-          else
-            BRANCH_TYPE="release"
-          fi
-
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
-          echo "major=$MAJOR" >> $GITHUB_OUTPUT
-          echo "minor=$MINOR" >> $GITHUB_OUTPUT
-          echo "patch=$PATCH" >> $GITHUB_OUTPUT
-          echo "tag=v$VERSION" >> $GITHUB_OUTPUT
-          echo "branch_type=$BRANCH_TYPE" >> $GITHUB_OUTPUT
-          echo "release_branch=release/$MAJOR.$MINOR" >> $GITHUB_OUTPUT
-
-          if [[ "$BRANCH_TYPE" == "main" ]]; then
-            echo "frontend_ref=main" >> $GITHUB_OUTPUT
-          else
-            echo "frontend_ref=release/$MAJOR.$MINOR" >> $GITHUB_OUTPUT
-          fi
-
-          echo "Version: $VERSION"
-          echo "Tag: v$VERSION"
-          echo "Branch type: $BRANCH_TYPE"
-          echo "Release branch: release/$MAJOR.$MINOR"
+      - name: Upload the notes
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-notes
+          path: notes
 
   test:
     name: Run tests
-    needs: [ validate_branch, read_version ]
+    needs: [ prepare ]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.server_sha }}
 
       - name: Setup Java
         uses: ./.github/actions/setup_java
@@ -108,25 +218,25 @@ jobs:
   # Sibling of `test` rather than downstream of it: the spec is cheap to build and must not sit on the
   # critical path of the native builds.
   build_openapi:
-    needs: [ validate_branch, read_version ]
+    needs: [ prepare ]
     uses: ./.github/workflows/build-openapi.yml
     with:
-      ref: ${{ github.ref_name }}
+      ref: ${{ needs.prepare.outputs.server_sha }}
 
   build_flow:
-    needs: [ read_version, test ]
+    needs: [ prepare, test ]
     uses: ./.github/workflows/build-flow.yml
     with:
-      ref: ${{ needs.read_version.outputs.frontend_ref }}
+      ref: ${{ needs.prepare.outputs.flow_sha }}
 
   build_admin:
-    needs: [ read_version, test ]
+    needs: [ prepare, test ]
     uses: ./.github/workflows/build-admin.yml
     with:
-      ref: ${{ needs.read_version.outputs.frontend_ref }}
+      ref: ${{ needs.prepare.outputs.admin_sha }}
 
   build_binary:
-    needs: [ test, build_flow, build_admin ]
+    needs: [ prepare, test, build_flow, build_admin ]
     strategy:
       fail-fast: false
       matrix:
@@ -151,20 +261,22 @@ jobs:
     with:
       runner: ${{ matrix.runner }}
       platform: ${{ matrix.platform }}
+      ref: ${{ needs.prepare.outputs.server_sha }}
       small_runner: ${{ matrix.small_runner }}
 
-  # Publication gate: publish_docker and publish_release depend on this job, so a failing integration
-  # run blocks the release (image, binaries and version bump). Reuses the linux-x64 binary built above.
+  # Reuses the linux-x64 binary built above.
   integration_test:
     name: Integration tests
-    needs: [ read_version, build_binary ]
+    needs: [ prepare, build_binary ]
     uses: ./.github/workflows/integration-test.yml
     with:
-      ref: ${{ github.ref_name }}
+      ref: ${{ needs.prepare.outputs.server_sha }}
       binary-artifact: sympauthy-linux-x64
 
-  publish_docker:
-    needs: [ read_version, build_binary, integration_test ]
+  # Built here and pushed by `publish`: an image is pulled the moment it is pushed, and is never taken
+  # back.
+  build_docker:
+    needs: [ check, prepare, build_binary ]
     strategy:
       fail-fast: false
       matrix:
@@ -173,16 +285,105 @@ jobs:
           - platform: linux-arm64
     uses: ./.github/workflows/publish-docker.yml
     with:
-      ref: ${{ github.ref_name }}
+      ref: ${{ needs.prepare.outputs.server_sha }}
       image: ghcr.io/sympauthy/sympauthy
-      tag: ${{ needs.read_version.outputs.version }}-${{ matrix.platform }}
+      tag: ${{ needs.check.outputs.server_version }}-${{ matrix.platform }}
       platform: ${{ matrix.platform }}
+      push: false
 
-  publish_docker_manifest:
-    name: Create multi-arch Docker manifest
-    needs: [ read_version, publish_docker ]
+  # The only job that writes what an operator installs, once every build and test above has passed.
+  # Its steps run in the order docs/design/releasing.md gives, which is also the order a run that
+  # fails here is finished by hand in.
+  publish:
+    name: Publish the release
+    needs: [ check, prepare, test, build_openapi, build_binary, integration_test, build_docker ]
     runs-on: ubuntu-latest
+    env:
+      SERVER_VERSION: ${{ needs.check.outputs.server_version }}
+      FLOW_RELEASED: ${{ needs.check.outputs.flow_released }}
+      FLOW_VERSION: ${{ needs.check.outputs.flow_version }}
+      ADMIN_RELEASED: ${{ needs.check.outputs.admin_released }}
+      ADMIN_VERSION: ${{ needs.check.outputs.admin_version }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.server_sha }}
+
+      # Created here rather than reused: an App's token lasts an hour, less than the builds take.
+      - name: Create the App's token
+        id: app_token
+        if: needs.check.outputs.flow_released == 'true' || needs.check.outputs.admin_released == 'true'
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          owner: sympauthy
+          repositories: |
+            ${{ needs.check.outputs.flow_released == 'true' && 'sympauthy-flow' || '' }}
+            ${{ needs.check.outputs.admin_released == 'true' && 'sympauthy-admin' || '' }}
+          permission-contents: write
+
+      - name: Tag each release commit
+        env:
+          SERVER_SHA: ${{ needs.prepare.outputs.server_sha }}
+          FLOW_SHA: ${{ needs.prepare.outputs.flow_sha }}
+          ADMIN_SHA: ${{ needs.prepare.outputs.admin_sha }}
+          GH_TOKEN: ${{ github.token }}
+          APP_TOKEN: ${{ steps.app_token.outputs.token }}
+        run: |
+          gh api "repos/sympauthy/sympauthy/git/refs" \
+            -f "ref=refs/tags/v${SERVER_VERSION}" -f "sha=${SERVER_SHA}"
+          if [[ "$FLOW_RELEASED" == "true" ]]; then
+            GH_TOKEN="$APP_TOKEN" gh api "repos/sympauthy/sympauthy-flow/git/refs" \
+              -f "ref=refs/tags/v${FLOW_VERSION}" -f "sha=${FLOW_SHA}"
+          fi
+          if [[ "$ADMIN_RELEASED" == "true" ]]; then
+            GH_TOKEN="$APP_TOKEN" gh api "repos/sympauthy/sympauthy-admin/git/refs" \
+              -f "ref=refs/tags/v${ADMIN_VERSION}" -f "sha=${ADMIN_SHA}"
+          fi
+
+      - name: Download the binaries and the OpenAPI document
+        uses: actions/download-artifact@v8
+        with:
+          path: binaries
+          pattern: sympauthy-*
+          merge-multiple: true
+
+      - name: Download the notes
+        uses: actions/download-artifact@v8
+        with:
+          name: release-notes
+          path: notes
+
+      - name: Collect the release's files
+        run: |
+          mkdir -p release-assets
+          find binaries -maxdepth 1 -type f -name 'sympauthy-*' -exec cp {} release-assets/ \;
+          # The OpenAPI spec rides in on the `sympauthy-*` glob above (artifact: sympauthy-openapi).
+          test -f release-assets/sympauthy-openapi.yml
+          ls -la release-assets/
+
+      # Publishing it is what marks the version released and freezes its migrations, so it comes
+      # before the image: no image is pulled of a version whose migrations are still open.
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 .github/scripts/release.py body --notes-dir notes --output release-body.md \
+            --server-version "$SERVER_VERSION" \
+            --flow-version "$FLOW_VERSION" --flow-released "$FLOW_RELEASED" \
+            --admin-version "$ADMIN_VERSION" --admin-released "$ADMIN_RELEASED"
+          gh release create "v${SERVER_VERSION}" --verify-tag \
+            --title "SympAuthy ${SERVER_VERSION}" \
+            --notes-file release-body.md \
+            release-assets/*
+
+      - name: Download the images
+        uses: actions/download-artifact@v8
+        with:
+          path: images
+          pattern: docker-image-*
+
       - uses: docker/setup-buildx-action@v4
 
       - name: Login to GitHub Container Registry
@@ -192,161 +393,47 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Create and push versioned manifest
+      # Every release is cut from main, so the latest one is always the newest version.
+      - name: Push the image
         run: |
-          VERSION="${{ needs.read_version.outputs.version }}"
-          docker buildx imagetools create -t ghcr.io/sympauthy/sympauthy:${VERSION} \
-            ghcr.io/sympauthy/sympauthy:${VERSION}-linux-x64 \
-            ghcr.io/sympauthy/sympauthy:${VERSION}-linux-arm64
-
-      - name: Create and push latest manifest
-        if: needs.read_version.outputs.branch_type == 'main'
-        run: |
-          VERSION="${{ needs.read_version.outputs.version }}"
-          docker buildx imagetools create -t ghcr.io/sympauthy/sympauthy:latest \
-            ghcr.io/sympauthy/sympauthy:${VERSION}-linux-x64 \
-            ghcr.io/sympauthy/sympauthy:${VERSION}-linux-arm64
-
-  publish_release:
-    name: Publish GitHub release
-    needs: [ read_version, build_binary, integration_test, build_openapi ]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Download all binary artifacts
-        uses: actions/download-artifact@v8
-        with:
-          path: binaries
-          pattern: sympauthy-*
-          merge-multiple: true
-
-      - name: Collect binary files
-        run: |
-          mkdir -p release-assets
-          find binaries -maxdepth 1 -type f -name 'sympauthy-*' -exec cp {} release-assets/ \;
-          # The OpenAPI spec rides in on the `sympauthy-*` glob above (artifact: sympauthy-openapi).
-          test -f release-assets/sympauthy-openapi.yml
-          ls -la release-assets/
-
-      - name: Create GitHub release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          VERSION="${{ needs.read_version.outputs.version }}"
-          TAG="${{ needs.read_version.outputs.tag }}"
-
-          gh release create "$TAG" \
-            --title "SympAuthy ${VERSION}" \
-            --notes "$(cat <<EOF
-          ## Binaries
-
-          | File | Platform |
-          |------|----------|
-          | sympauthy-linux-x64 | Linux x86_64 |
-          | sympauthy-linux-arm64 | Linux ARM64 |
-          | sympauthy-macos-x64 | macOS Intel |
-          | sympauthy-macos-arm64 | macOS Apple Silicon |
-
-          ## API
-
-          | File | Description |
-          |------|-------------|
-          | sympauthy-openapi.yml | OpenAPI 3.0 contract of the SympAuthy HTTP API |
-
-          Server URLs keep the \`{rootUrl}\` placeholder; substitute the root URL of your deployment.
-          A running instance also serves its contract at \`/openapi.yml\`.
-
-          ## Docker
-
-          \`\`\`bash
-          docker pull ghcr.io/sympauthy/sympauthy:${VERSION}
-          \`\`\`
-
-          The image is distroless and the server runs as uid 65532: a configuration file or a
-          database file mounted into it has to be readable — and writable, for an H2 file
-          datasource — by that user.
-          EOF
-          )" \
-            --target "${{ github.ref_name }}" \
-            release-assets/*
-
-  release_frontend_repos:
-    name: Trigger frontend releases
-    needs: [ read_version, publish_release ]
-    runs-on: ubuntu-latest
-    steps:
-      - name: Trigger release on sympauthy-flow and sympauthy-admin
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VERSION: ${{ needs.read_version.outputs.version }}
-          FRONTEND_REF: ${{ needs.read_version.outputs.frontend_ref }}
-          CREATE_RELEASE_BRANCH: ${{ needs.read_version.outputs.branch_type == 'main' }}
-        run: |
-          for REPO in sympauthy-flow sympauthy-admin; do
-            echo "Triggering release on sympauthy/${REPO}"
-            gh workflow run release.yml \
-              --repo "sympauthy/${REPO}" \
-              --ref "${FRONTEND_REF}" \
-              -f "version=${VERSION}" \
-              -f "ref=${FRONTEND_REF}" \
-              -f "create_release_branch=${CREATE_RELEASE_BRANCH}"
+          IMAGE=ghcr.io/sympauthy/sympauthy
+          for PLATFORM in linux-x64 linux-arm64; do
+            docker load --input "images/docker-image-${PLATFORM}/docker-image.tar"
+            docker push "${IMAGE}:${SERVER_VERSION}-${PLATFORM}"
+          done
+          for TAG in "${SERVER_VERSION}" latest; do
+            docker buildx imagetools create -t "${IMAGE}:${TAG}" \
+              "${IMAGE}:${SERVER_VERSION}-linux-x64" \
+              "${IMAGE}:${SERVER_VERSION}-linux-arm64"
           done
 
-  version_bump:
-    name: Bump version
-    needs: [ read_version, publish_docker_manifest, publish_release, release_frontend_repos ]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.ref_name }}
-
-      - name: Configure git
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-
-      - name: Bump version on main
-        if: needs.read_version.outputs.branch_type == 'main'
+      # On main as it stands now, and only where it still declares the version released: a version
+      # raised by hand meanwhile is left as it is. The commit starts no test run.
+      - name: Move each repository released to its next patch
         env:
-          VERSION: ${{ needs.read_version.outputs.version }}
-          MAJOR: ${{ needs.read_version.outputs.major }}
-          MINOR: ${{ needs.read_version.outputs.minor }}
-          PATCH: ${{ needs.read_version.outputs.patch }}
-          RELEASE_BRANCH: ${{ needs.read_version.outputs.release_branch }}
+          GH_TOKEN: ${{ github.token }}
+          APP_TOKEN: ${{ steps.app_token.outputs.token }}
         run: |
-          # Create release branch from current commit
-          git checkout -b "$RELEASE_BRANCH"
-
-          # Bump to next patch on release branch
-          NEXT_PATCH=$((PATCH + 1))
-          RELEASE_NEXT_VERSION="${MAJOR}.${MINOR}.${NEXT_PATCH}"
-          sed -i "s/version = \"${VERSION}\"/version = \"${RELEASE_NEXT_VERSION}\"/" build.gradle.kts
-          git add build.gradle.kts
-          git commit -m "Bump version to ${RELEASE_NEXT_VERSION} [skip ci]"
-          git push -u origin "$RELEASE_BRANCH"
-
-          # Switch back to main and bump to next minor
-          git checkout "${{ github.ref_name }}"
-          NEXT_MINOR=$((MINOR + 1))
-          MAIN_NEXT_VERSION="${MAJOR}.${NEXT_MINOR}.0"
-          sed -i "s/version = \"${VERSION}\"/version = \"${MAIN_NEXT_VERSION}\"/" build.gradle.kts
-          git add build.gradle.kts
-          git commit -m "Bump version to ${MAIN_NEXT_VERSION} [skip ci]"
-          git push
-
-      - name: Bump version on release branch
-        if: needs.read_version.outputs.branch_type == 'release'
-        env:
-          VERSION: ${{ needs.read_version.outputs.version }}
-          MAJOR: ${{ needs.read_version.outputs.major }}
-          MINOR: ${{ needs.read_version.outputs.minor }}
-          PATCH: ${{ needs.read_version.outputs.patch }}
-        run: |
-          NEXT_PATCH=$((PATCH + 1))
-          NEXT_VERSION="${MAJOR}.${MINOR}.${NEXT_PATCH}"
-          sed -i "s/version = \"${VERSION}\"/version = \"${NEXT_VERSION}\"/" build.gradle.kts
-          git add build.gradle.kts
-          git commit -m "Bump version to ${NEXT_VERSION} [skip ci]"
-          git push
+          next_patch() {
+            local repository="$1" version="$2" token="$3"
+            git clone --depth 1 "https://x-access-token:${token}@github.com/sympauthy/${repository}.git" "next/${repository}"
+            python3 .github/scripts/release.py next-patch \
+              --repository "$repository" --dir "next/${repository}" --version "$version"
+            (
+              cd "next/${repository}"
+              git config user.name "github-actions[bot]"
+              git config user.email "github-actions[bot]@users.noreply.github.com"
+              git add -A
+              if ! git diff --cached --quiet; then
+                git commit -m "Move to the version after ${version} [skip ci]"
+                git push origin HEAD:refs/heads/main
+              fi
+            )
+          }
+          next_patch sympauthy "$SERVER_VERSION" "$GH_TOKEN"
+          if [[ "$FLOW_RELEASED" == "true" ]]; then
+            next_patch sympauthy-flow "$FLOW_VERSION" "$APP_TOKEN"
+          fi
+          if [[ "$ADMIN_RELEASED" == "true" ]]; then
+            next_patch sympauthy-admin "$ADMIN_VERSION" "$APP_TOKEN"
+          fi
