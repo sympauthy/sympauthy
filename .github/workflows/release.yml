@@ -173,17 +173,7 @@ jobs:
             local key="$1" repository="$2" version="$3" previous="$4"
             python3 sympauthy/.github/scripts/release.py prepare \
               --repository "$repository" --dir "$repository" --version "$version" --previous "$previous"
-            (
-              cd "$repository"
-              git config user.name "github-actions[bot]"
-              git config user.email "github-actions[bot]@users.noreply.github.com"
-              git add -A
-              if ! git diff --cached --quiet; then
-                git commit -m "Release ${version}"
-                git push origin HEAD:refs/heads/main
-              fi
-              echo "${key}_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-            )
+            echo "${key}_sha=$(git -C "$repository" rev-parse HEAD)" >> "$GITHUB_OUTPUT"
             cp "${repository}/docs/release-notes/${version}.md" "notes/${repository}.md"
           }
           release server sympauthy "$SERVER_VERSION" "$SERVER_PREVIOUS"
@@ -419,16 +409,6 @@ jobs:
             git clone --depth 1 "https://x-access-token:${token}@github.com/sympauthy/${repository}.git" "next/${repository}"
             python3 .github/scripts/release.py next-patch \
               --repository "$repository" --dir "next/${repository}" --version "$version"
-            (
-              cd "next/${repository}"
-              git config user.name "github-actions[bot]"
-              git config user.email "github-actions[bot]@users.noreply.github.com"
-              git add -A
-              if ! git diff --cached --quiet; then
-                git commit -m "Move to the version after ${version} [skip ci]"
-                git push origin HEAD:refs/heads/main
-              fi
-            )
           }
           next_patch sympauthy "$SERVER_VERSION" "$GH_TOKEN"
           if [[ "$FLOW_RELEASED" == "true" ]]; then

@@ -54,7 +54,24 @@ def format_version(version: Tuple[int, int, int]) -> str:
 
 
 def run(*command: str, cwd: Optional[Path] = None, check: bool = True) -> subprocess.CompletedProcess:
-    return subprocess.run(command, cwd=cwd, check=check, capture_output=True, text=True)
+    result = subprocess.run(command, cwd=cwd, capture_output=True, text=True)
+    if check and result.returncode != 0:
+        print(result.stdout, result.stderr, sep="\n", file=sys.stderr)
+        result.check_returncode()
+    return result
+
+
+def commit_and_push(directory: Path, message: str) -> None:
+    """Commits what changed in the checkout at [directory] and pushes it onto main, committing nothing
+    when nothing changed. main having moved since the checkout refuses the push, which stops the run."""
+    run("git", "add", "-A", cwd=directory)
+    if run("git", "diff", "--cached", "--quiet", cwd=directory, check=False).returncode == 0:
+        print(f"{directory}: nothing to commit.")
+        return
+    identity = ("-c", "user.name=github-actions[bot]", "-c", "user.email=github-actions[bot]@users.noreply.github.com")
+    run("git", *identity, "commit", "-m", message, cwd=directory)
+    run("git", "push", "origin", "HEAD:refs/heads/main", cwd=directory)
+    print(f"{directory}: pushed '{message}' to main.")
 
 
 def gh_json(*arguments: str) -> object:
@@ -148,14 +165,20 @@ def check(arguments) -> None:
     requested = {"server": arguments.server_version, "flow": arguments.flow_version, "admin": arguments.admin_version}
     token_outcomes = {"flow": arguments.flow_token, "admin": arguments.admin_token}
 
+    server_versions: Dict[Tuple[int, int, int], str] = {}
     for key, repository in REPOSITORIES.items():
         refs = remote_refs(repository)
         versions = released_versions(refs)
+        if key == "server":
+            server_versions = versions
         latest = max(versions) if versions else None
         value = (requested[key] or "").strip()
 
         if not value:
-            # Only the flow and the admin console may be left blank; the workflow requires the server's.
+            # GitHub's required input lets a value of spaces through, so the server's is refused here.
+            if key == "server":
+                failures.append(f"{repository}: no version was given for it, and its version is required.")
+                continue
             outputs[f"{key}_released"] = "false"
             if latest is None:
                 failures.append(f"{repository}: it is not released by this run and has no version to embed.")
@@ -204,7 +227,9 @@ def check(arguments) -> None:
         if has_github_release(f"v{server_version}"):
             failures.append(f"sympauthy: it already has a GitHub release for v{server_version}.")
         declared = code_version("sympauthy", server_directory)
-        if declared != server_version:
+        # A version already released keeps its migrations as they were applied, so they name it rightly
+        # whatever is released next; only an unreleased version's migrations would ship under another.
+        if declared != server_version and parse_version(declared) not in server_versions:
             for migration in migrations_named(server_directory, declared):
                 failures.append(
                     f"sympauthy: the code declares {declared} and {migration} is named with it, so it cannot be "
@@ -252,6 +277,9 @@ def merged_pull_requests(repository: str, directory: Path, previous: str) -> Lis
         data = gh_json("api", "graphql", "-f", f"query={query}")["data"]["repository"]
         for index in range(len(batch)):
             commit = data[f"c{index}"]
+            # GitHub answers null for a commit it does not hold, which belongs to no pull request.
+            if not commit:
+                continue
             for pull_request in commit["associatedPullRequests"]["nodes"]:
                 if (pull_request.get("mergeCommit") or {}).get("oid") == commit["oid"]:
                     pull_requests[pull_request["number"]] = pull_request
@@ -326,15 +354,24 @@ def generated_sections(pull_requests: List[dict]) -> List[str]:
     return lines
 
 
-def written_by_hand(text: str) -> str:
-    """What a person wrote in a notes file: all of it but the sections a run generated."""
+def written_by_hand(path: Path) -> str:
+    """What a person wrote in the notes file at [path]: all of it but the sections a run generated.
+
+    A marker left without the other is refused: what follows it cannot be told apart from what a
+    person wrote, and reading it as theirs would generate the sections a second time."""
     pattern = re.compile(re.escape(BEGIN_MARKER) + r".*?" + re.escape(END_MARKER) + r"\n?", re.DOTALL)
-    return pattern.sub("", text).strip()
+    written = pattern.sub("", path.read_text())
+    if BEGIN_MARKER in written or END_MARKER in written:
+        raise SystemExit(
+            f"{path}: a marker setting the generated sections apart was edited or removed without the "
+            "other. Restore it, or remove both with the sections between them, and start the run again."
+        )
+    return written.strip()
 
 
 def write_notes(repository: str, directory: Path, version: str, previous: str) -> Path:
     path = directory / NOTES_DIR / f"{version}.md"
-    written = written_by_hand(path.read_text()) if path.is_file() else ""
+    written = written_by_hand(path) if path.is_file() else ""
 
     generated: List[str] = []
     if previous:
@@ -351,16 +388,19 @@ def write_notes(repository: str, directory: Path, version: str, previous: str) -
 
 
 def prepare(arguments) -> None:
-    """Brings a repository being released to its version, and writes its notes for it."""
+    """Brings a repository being released to its version, writes its notes for it, and pushes both to
+    main as the release commit."""
     directory = Path(arguments.dir)
     changed = set_code_version(arguments.repository, directory, arguments.version)
     print(f"{arguments.repository}: version {'brought to' if changed else 'already'} {arguments.version}.")
     path = write_notes(arguments.repository, directory, arguments.version, arguments.previous)
     print(path.read_text())
+    commit_and_push(directory, f"Release {arguments.version}")
 
 
 def next_patch(arguments) -> None:
-    """Moves a repository released to its next patch, where main still declares the version released."""
+    """Moves a repository released to its next patch and pushes it to main, where main still declares
+    the version released."""
     directory = Path(arguments.dir)
     declared = code_version(arguments.repository, directory)
     if declared != arguments.version:
@@ -370,19 +410,41 @@ def next_patch(arguments) -> None:
     following = format_version((major, minor, patch + 1))
     set_code_version(arguments.repository, directory, following)
     print(f"{arguments.repository}: version moved to {following}.")
+    commit_and_push(directory, f"Move to the version after {arguments.version} [skip ci]")
 
 
 # --- The GitHub release ----------------------------------------------------------------------------
 
 
+FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
+
+
+def with_fences(text: str) -> List[Tuple[str, bool]]:
+    """Each line of the Markdown [text], with whether it is part of a fenced code block, fences
+    included. A fence opens with three backticks or tildes, indented or not, and closes on a line of
+    at least as many of the same character."""
+    lines: List[Tuple[str, bool]] = []
+    fence: Optional[str] = None
+    for line in text.splitlines():
+        match = FENCE.match(line)
+        if fence is None:
+            if match:
+                fence = match.group(1)
+            lines.append((line, fence is not None))
+            continue
+        lines.append((line, True))
+        if match and line.strip() == match.group(1) and match.group(1)[0] == fence[0] \
+                and len(match.group(1)) >= len(fence):
+            fence = None
+    return lines
+
+
 def demoted(text: str) -> str:
     """The notes with every heading one level deeper, to sit under the repository's own heading."""
-    lines, fenced = [], False
-    for line in text.splitlines():
-        if line.startswith("```"):
-            fenced = not fenced
-        lines.append("#" + line if not fenced and re.match(r"^#{1,5} ", line) else line)
-    return "\n".join(lines)
+    return "\n".join(
+        "#" + line if not fenced and re.match(r"^#{1,5} ", line) else line
+        for line, fenced in with_fences(text)
+    )
 
 
 ASSETS = """## Binaries
@@ -436,9 +498,14 @@ def body(arguments) -> None:
 
 
 def written_body(path: Path) -> str:
-    """A notes file as it reads, without the markers setting the generated sections apart."""
-    text = "\n".join(line for line in path.read_text().splitlines() if line not in (BEGIN_MARKER, END_MARKER))
-    return re.sub(r"\n{3,}", "\n\n", text).strip()
+    """A notes file as it reads, without the markers setting the generated sections apart, nor the
+    blank line a marker leaves doubled."""
+    lines: List[str] = []
+    for line, fenced in with_fences(path.read_text()):
+        if not fenced and (line in (BEGIN_MARKER, END_MARKER) or not line.strip() and lines and not lines[-1].strip()):
+            continue
+        lines.append(line)
+    return "\n".join(lines).strip()
 
 
 def main() -> None:

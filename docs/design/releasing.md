@@ -58,8 +58,8 @@ queue: a third started meanwhile cancels the one waiting.
 - that a repository left blank has a version to embed;
 - that a repository being released for the first time, with no version before it, has its notes
   file written on `main`;
-- that, when the server's version requested differs from the one its code declares, no migration is
-  named with the version the code declares;
+- that, when the server's version requested differs from the one its code declares and that one is
+  not released, no migration is named with the version the code declares;
 - that, for `sympauthy-flow` and `sympauthy-admin` when they are released, [the GitHub
   App](#the-github-app) gives a token that writes to the repository.
 
@@ -128,7 +128,8 @@ standard](../standards/database-standard.md#migrations)), which is the version t
 when it is written. After 0.5.0 the code declares 0.5.1, so a migration written next is named 0.5.1;
 released as 0.6.0, it would ship under a version it does not belong to. The run never renames a
 migration, so it refuses a server version other than the code's once a migration carries the
-code's. Without such a migration, it brings the code to the version requested.
+code's, unless the code's is already released and its migrations frozen under it. Without such a
+migration, it brings the code to the version requested.
 
 ## A version's notes
 
@@ -175,6 +176,9 @@ version has notes holding only what a person wrote, and otherwise a line saying 
 with the same versions.** The checks still pass, since no tag was pushed. The versions already
 match, so no new commit is made for them, and the generated sections are replaced rather than added
 twice.
+
+**Start a new run; do not re-run the failed one's jobs.** A job run again reuses what the checks
+read when the run began, so once a release commit is on `main`, its push is refused every time.
 
 **A run started again with other versions leaves the abandoned version's notes file on `main`.**
 Remove it in a pull request; the version in the code is brought to the new one by the run.
