@@ -13,6 +13,8 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.time.Duration
 
 class AdvancedConfigValidatorTest {
@@ -153,6 +155,34 @@ class AdvancedConfigValidatorTest {
             ctx.errors.map { it.key to it.messageId }
         )
         assertEquals(mapOf("header" to "X Forwarded For"), ctx.errors.single().values)
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["X-Forwarded-For", "x-forwarded-for", "Forwarded", "X-Forwarded"])
+    fun `validate - Reject a header named for the address that carries a list the caller starts`(header: String) {
+        val ctx = ConfigParsingContext()
+
+        val config = validator.validate(ctx, parsedConfig(ipHeader = header))
+
+        assertNull(config)
+        assertEquals(
+            listOf(
+                "advanced.security-context.ip.header" to
+                    "config.advanced.security_context.client_ip_override_is_a_list"
+            ),
+            ctx.errors.map { it.key to it.messageId }
+        )
+        assertEquals(mapOf("header" to header), ctx.errors.single().values)
+    }
+
+    @Test
+    fun `validate - Keep a single-value header named for the address`() {
+        val ctx = ConfigParsingContext()
+
+        val config = validator.validate(ctx, parsedConfig(ipHeader = "X-Real-IP"))
+
+        assertNotNull(config)
+        assertEquals("X-Real-IP", config!!.securityContext.ip.header)
     }
 
     @Test

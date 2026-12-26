@@ -152,6 +152,13 @@ naming a header is saying the value is in it, as it stands; a deployment needing
 a packed header names the edge that knows how. A name no request could carry — one holding a space
 or a colon — is refused at startup rather than silently matching nothing.
 
+**The address is never read from a header carrying a list.** `X-Forwarded-For`, `Forwarded` and
+`X-Forwarded` are appended to by each hop, so their first entry is whatever the caller sent: read as
+they stand they record the whole list, and read from the front an address the caller chose. Naming
+one for the address is refused at startup, pointing at a single-value header or a proxy, rather than
+[read at a
+position](design-faq.md#is-a-header-carrying-a-list-refused-for-the-address-or-read-at-a-position).
+
 **A configuration that did not parse is believed about nothing.** `SecurityContextUtil` narrows
 `AdvancedConfig` to its enabled shape rather than throwing, and one that did not produce that shape
 falls back to the socket peer — which is where a deployment that configured nothing lands anyway. A

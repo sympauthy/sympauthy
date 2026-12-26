@@ -19,7 +19,8 @@ interface SecurityContextIpConfigurationProperties {
     val provider: String?
 
     /**
-     * A header holding the address, read as it stands, which wins over [provider].
+     * A header holding the address, read as it stands, which wins over [provider]. A header each hop
+     * appends to, such as `X-Forwarded-For`, is refused, since its first entry is the caller's.
      */
     @get:Nullable
     val header: String?
