@@ -26,6 +26,17 @@ class ProviderIdTokenClaimsExtractorTest {
     }
 
     @Test
+    fun `extractClaims - Leave empty a string claim the token holds with a NUL character`() {
+        val claims = extractor.extractClaims(
+            "test-provider",
+            mapOf("sub" to "subject", "name" to "Ada\u0000Lovelace", "address" to mapOf("locality" to "\u0000London"))
+        )
+
+        assertNull(claims.name)
+        assertNull(claims.locality)
+    }
+
+    @Test
     fun `extractClaims - Refuse a token whose subject is not a string`() {
         val failure = assertThrows<BusinessException> {
             extractor.extractClaims("test-provider", mapOf("sub" to listOf("subject")))
@@ -40,6 +51,16 @@ class ProviderIdTokenClaimsExtractorTest {
     fun `extractClaims - Refuse a token whose subject holds nothing visible`(subject: String) {
         val failure = assertThrows<BusinessException> {
             extractor.extractClaims("test-provider", mapOf("sub" to subject))
+        }
+
+        assertEquals("provider.user_info.missing_subject", failure.detailsId)
+        assertEquals("test-provider", failure.values["providerId"])
+    }
+
+    @Test
+    fun `extractClaims - Refuse a token whose subject holds a NUL character beside a visible one`() {
+        val failure = assertThrows<BusinessException> {
+            extractor.extractClaims("test-provider", mapOf("sub" to "a\u0000b"))
         }
 
         assertEquals("provider.user_info.missing_subject", failure.detailsId)

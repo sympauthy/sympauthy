@@ -2,6 +2,7 @@ package com.sympauthy.business.provider
 
 import com.sympauthy.business.claim.EnabledClaim
 import com.sympauthy.business.claim.OpenIdConnectClaimId
+import com.sympauthy.business.claim.isClaimValueText
 import java.time.DateTimeException
 import java.time.Instant
 import java.time.LocalDate
@@ -96,9 +97,11 @@ data class RawProviderClaims(
  * Read a claim [value] a provider answered with as a string: a string as it is, a number or a boolean as its text,
  * and `null` for anything else. A list or an object has no text a claim could hold, and the text the JVM gives it
  * would name every person whose answer has the same shape alike.
+ *
+ * A string [isClaimValueText] refuses is `null` too.
  */
 fun providerClaimStringOrNull(value: Any?): String? = when (value) {
-    is String -> value
+    is String -> value.takeIf(::isClaimValueText)
     is Number, is Boolean -> value.toString()
     else -> null
 }
