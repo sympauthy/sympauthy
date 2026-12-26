@@ -471,7 +471,8 @@ cannot read or resolve, and `ClaimsConfigValidator` the values the rest of the c
 **An ACL expression is read when the configuration is, and what it names is held to the
 configuration beside it.** A scope or a duration is written as a literal, so the scope consent is
 asked for must be an enabled consentable one, the scope a rule is asked to have granted a grantable
-or a client one, and the age of an authentication more than zero; `ClaimAclValidator` holds each
+or a client one, and the age of an authentication more than zero — one second or more on the
+person's write door, whose refusal announces it in whole seconds. `ClaimAclValidator` holds each
 refusal, naming the key the expression was written under. Each door is held to it on the resolved
 ACL — a claim's own key over its template's — which is also where [the kind](#kinds) reads it.
 

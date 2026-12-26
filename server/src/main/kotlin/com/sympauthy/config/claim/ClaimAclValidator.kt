@@ -14,6 +14,7 @@ import com.sympauthy.expression.ClaimAclExpressionTerms
 import com.sympauthy.expression.ClaimAclExpressions
 import com.sympauthy.expression.exception.InvalidRuleExpressionException
 import jakarta.inject.Singleton
+import java.time.Duration
 
 /**
  * Validates the expression each door of a parsed ACL is opened by, and builds final ACL models.
@@ -57,11 +58,12 @@ class ClaimAclValidator {
             written: String?,
             inherited: ClaimAclExpression?,
             key: String,
-            read: (String) -> ClaimAclExpressionTerms = ClaimAclExpressions::validateTokenExpression
+            read: (String) -> ClaimAclExpressionTerms = ClaimAclExpressions::validateTokenExpression,
+            challenged: Boolean = false
         ) = if (written == null) {
             inherited
         } else {
-            validateDoor(ctx, written, "$configKeyPrefix.acl.$key", scopesById, read)
+            validateDoor(ctx, written, "$configKeyPrefix.acl.$key", scopesById, read, challenged)
         }
         val template = parsed.template
         return ClaimAcl(
@@ -72,7 +74,13 @@ class ClaimAclValidator {
                 ClaimAclExpressions::validateFlowExpression
             ),
             readableByPerson = door(parsed.readableByPerson, template.readableByPerson, READABLE_BY_PERSON_KEY),
-            writableByPerson = door(parsed.writableByPerson, template.writableByPerson, WRITABLE_BY_PERSON_KEY),
+            // The one door whose refusal is challenged with the ages it opens on, as docs/design/claims.md holds.
+            writableByPerson = door(
+                parsed.writableByPerson,
+                template.writableByPerson,
+                WRITABLE_BY_PERSON_KEY,
+                challenged = true
+            ),
             readableByClient = door(parsed.readableByClient, template.readableByClient, READABLE_BY_CLIENT_KEY),
             writableByClient = door(parsed.writableByClient, template.writableByClient, WRITABLE_BY_CLIENT_KEY)
         )
@@ -83,7 +91,8 @@ class ClaimAclValidator {
         expression: String,
         configKey: String,
         scopesById: Map<String, Scope>,
-        read: (String) -> ClaimAclExpressionTerms
+        read: (String) -> ClaimAclExpressionTerms,
+        challenged: Boolean
     ): ClaimAclExpression? {
         val terms = try {
             read(expression)
@@ -97,13 +106,33 @@ class ClaimAclValidator {
         terms.grantedScopes.forEach { validateGrantedScope(ctx, it, configKey, scopesById) }
         // Every age is checked before any is acted on, so a file writing two bad ones is told about both.
         val ages = terms.authenticationAges.map { validatePositiveDuration(ctx, configKey, it) }
-        if (null in ages) return null
+        val challengedAges = if (challenged) {
+            terms.opening.authenticationAges.map { validateChallengedAge(ctx, configKey, it) }
+        } else {
+            emptyList()
+        }
+        if (null in ages || false in challengedAges) return null
         return ClaimAclExpression(
             expression = expression,
             consentedScopes = terms.opening.consentedScopes,
             authenticationAges = terms.opening.authenticationAges,
             asksForBoundToken = terms.opening.asksForBoundToken
         )
+    }
+
+    /**
+     * Return false, recording why, where [age] is positive and under one second; true otherwise, an age that is
+     * not positive being refused already.
+     *
+     * A write the age refuses is challenged with it in whole seconds, so one under a second would be announced
+     * to the client as an age of zero, which no authentication is younger than.
+     */
+    private fun validateChallengedAge(ctx: ConfigParsingContext, configKey: String, age: Duration): Boolean {
+        if (!age.isPositive || age >= ONE_SECOND) return true
+        ctx.addError(
+            configExceptionOf(configKey, "config.claim.acl.sub_second_authentication_age", "duration" to age.toString())
+        )
+        return false
     }
 
     private fun validateConsentedScope(
@@ -143,6 +172,8 @@ class ClaimAclValidator {
     }
 
     companion object {
+        private val ONE_SECOND = Duration.ofSeconds(1)
+
         const val COLLECTED_IN_FLOW_KEY = "collected-in-flow"
         const val READABLE_BY_PERSON_KEY = "readable-by-person"
         const val WRITABLE_BY_PERSON_KEY = "writable-by-person"
