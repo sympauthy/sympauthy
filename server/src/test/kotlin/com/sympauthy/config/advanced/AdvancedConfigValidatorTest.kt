@@ -271,7 +271,8 @@ class AdvancedConfigValidatorTest {
             parsedConfig(
                 invitationDefaultExpiration = Duration.ZERO,
                 invitationMaxExpiration = Duration.ZERO,
-                validationCodeExpiration = Duration.ZERO
+                validationCodeExpiration = Duration.ZERO,
+                validationCodeResendDelay = Duration.ZERO
             )
         )
 
@@ -280,7 +281,8 @@ class AdvancedConfigValidatorTest {
             listOf(
                 "advanced.invitation.default-expiration",
                 "advanced.invitation.max-expiration",
-                "advanced.validation-code.expiration"
+                "advanced.validation-code.expiration",
+                "advanced.validation-code.resend-delay"
             ),
             ctx.errors.filter { it.messageId == "config.duration.not_positive" }.map { it.key }
         )
@@ -516,7 +518,7 @@ class AdvancedConfigValidatorTest {
                 "length $length"
             )
             assertEquals(
-                mapOf("max" to AdvancedConfigValidator.MAX_VALIDATION_CODE_LENGTH),
+                mapOf("min" to 1, "max" to AdvancedConfigValidator.MAX_VALIDATION_CODE_LENGTH),
                 ctx.errors.single().values,
                 "length $length"
             )
@@ -535,6 +537,7 @@ class AdvancedConfigValidatorTest {
         invitationMaxExpiration: Duration = Duration.ofDays(30),
         validationCodeExpiration: Duration = Duration.ofMinutes(10),
         validationCodeLength: Int = 6,
+        validationCodeResendDelay: Duration? = Duration.ofMinutes(1),
         clientEventsTimeout: Duration = Duration.ofSeconds(5),
         queue: ParsedQueueConfig = shippedQueue,
         databaseCircuitBreaker: ParsedCircuitBreakerConfig = shippedCircuitBreaker(DATABASE_CIRCUIT_BREAKER_KEY),
@@ -566,7 +569,7 @@ class AdvancedConfigValidatorTest {
             validationCode = ParsedValidationCodeConfig(
                 expiration = validationCodeExpiration,
                 length = validationCodeLength,
-                resendDelay = Duration.ofMinutes(1)
+                resendDelay = validationCodeResendDelay
             ),
             webhookTimeout = Duration.ofSeconds(5),
             clientEventsTimeout = clientEventsTimeout,

@@ -16,6 +16,7 @@ import com.sympauthy.config.advanced.SecurityContextGeoHeadersConfigurationPrope
 import com.sympauthy.config.advanced.SecurityContextIpConfigurationProperties.Companion.SECURITY_CONTEXT_IP_KEY
 import com.sympauthy.config.advanced.ValidationCodeConfigurationProperties.Companion.VALIDATION_CODE_KEY
 import com.sympauthy.config.exception.configExceptionOf
+import com.sympauthy.config.validateIntInRange
 import com.sympauthy.config.validatePositiveDuration
 import com.sympauthy.platform.configName
 import jakarta.inject.Singleton
@@ -350,17 +351,14 @@ class AdvancedConfigValidator {
             )
         }
 
-        if (costParameter != null && parsed.parallelizationParameter != null) {
-            val max = Int.MAX_VALUE / (128 * costParameter * 8)
-            if (parsed.parallelizationParameter !in 1..max) {
-                subCtx.addError(
-                    configExceptionOf(
-                        "$configKeyPrefix.parallelization-parameter",
-                        "config.advanced.hash.invalid_parallelization_parameter",
-                        "max" to max
-                    )
-                )
-            }
+        if (costParameter != null) {
+            validateIntInRange(
+                subCtx,
+                "$configKeyPrefix.parallelization-parameter",
+                "config.advanced.hash.invalid_parallelization_parameter",
+                parsed.parallelizationParameter,
+                1..Int.MAX_VALUE / (128 * costParameter * 8)
+            )
         }
 
         if (parsed.saltLength != null && (parsed.saltLength <= 0 || parsed.saltLength % 8 != 0)) {
@@ -440,15 +438,14 @@ class AdvancedConfigValidator {
         parsed: ParsedValidationCodeConfig
     ): ValidationCodeConfig? {
         validatePositiveDuration(ctx, "$VALIDATION_CODE_KEY.expiration", parsed.expiration)
-        if (parsed.length != null && parsed.length !in 1..MAX_VALIDATION_CODE_LENGTH) {
-            ctx.addError(
-                configExceptionOf(
-                    "$VALIDATION_CODE_KEY.length",
-                    "config.advanced.validation_code.invalid_length",
-                    "max" to MAX_VALIDATION_CODE_LENGTH
-                )
-            )
-        }
+        validatePositiveDuration(ctx, "$VALIDATION_CODE_KEY.resend-delay", parsed.resendDelay)
+        validateIntInRange(
+            ctx,
+            "$VALIDATION_CODE_KEY.length",
+            "config.advanced.validation_code.invalid_length",
+            parsed.length,
+            1..MAX_VALIDATION_CODE_LENGTH
+        )
         if (ctx.hasErrors || parsed.expiration == null || parsed.length == null) {
             return null
         }
@@ -463,7 +460,8 @@ class AdvancedConfigValidator {
 
     companion object {
         /**
-         * The longest validation code a person is asked to type, digit by digit, from a mail.
+         * The longest validation code a person can type, digit by digit, from the mail or the text message it is sent
+         * in. The length to choose is the one `application-default.yml` ships.
          */
         internal const val MAX_VALIDATION_CODE_LENGTH = 10
 
