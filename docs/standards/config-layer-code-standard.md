@@ -70,6 +70,14 @@ return an intermediate type whose fields are all nullable.
 **The validator only decides.** Check ranges, consistency between two values, and whether a
 referenced audience or scope exists, recording each error rather than throwing it.
 
+**A range the code holds a value to refuses what cannot work, never what is unwise.** A bound is
+where the value stops being one the server can serve or a person can use — a computation that would
+overflow, a code no one can type — and a value merely weaker than advised is the operator's to
+choose. The advice is the line the `default` environment ships, as [a default
+is](#where-a-default-lives): a bound tighter than what can work would be a default the code gives
+and no operator can change. A whole number held to a range is refused through `validateIntInRange`,
+whose error names both ends.
+
 **A duration that must be positive is refused unless it is greater than zero, through
 `validatePositiveDuration`.** An expiration, a retention, a maximum age, an interval, a delay: zero
 reads as no duration and means the opposite — what the key bounds ending as soon as it began, or

@@ -271,7 +271,8 @@ class AdvancedConfigValidatorTest {
             parsedConfig(
                 invitationDefaultExpiration = Duration.ZERO,
                 invitationMaxExpiration = Duration.ZERO,
-                validationCodeExpiration = Duration.ZERO
+                validationCodeExpiration = Duration.ZERO,
+                validationCodeResendDelay = Duration.ZERO
             )
         )
 
@@ -280,7 +281,8 @@ class AdvancedConfigValidatorTest {
             listOf(
                 "advanced.invitation.default-expiration",
                 "advanced.invitation.max-expiration",
-                "advanced.validation-code.expiration"
+                "advanced.validation-code.expiration",
+                "advanced.validation-code.resend-delay"
             ),
             ctx.errors.filter { it.messageId == "config.duration.not_positive" }.map { it.key }
         )
@@ -490,6 +492,39 @@ class AdvancedConfigValidatorTest {
         )
     }
 
+    @Test
+    fun `validate - Keep a validation code length from one to the maximum`() {
+        listOf(1, AdvancedConfigValidator.MAX_VALIDATION_CODE_LENGTH).forEach { length ->
+            val ctx = ConfigParsingContext()
+
+            val config = validator.validate(ctx, parsedConfig(validationCodeLength = length))
+
+            assertNotNull(config, "length $length")
+            assertEquals(length, config!!.validationCode.length, "length $length")
+        }
+    }
+
+    @Test
+    fun `validate - Refuse a validation code length below one or above the maximum`() {
+        listOf(0, -1, AdvancedConfigValidator.MAX_VALIDATION_CODE_LENGTH + 1, 6_000_000).forEach { length ->
+            val ctx = ConfigParsingContext()
+
+            val config = validator.validate(ctx, parsedConfig(validationCodeLength = length))
+
+            assertNull(config, "length $length")
+            assertEquals(
+                listOf("advanced.validation-code.length" to "config.advanced.validation_code.invalid_length"),
+                ctx.errors.map { it.key to it.messageId },
+                "length $length"
+            )
+            assertEquals(
+                mapOf("min" to 1, "max" to AdvancedConfigValidator.MAX_VALIDATION_CODE_LENGTH),
+                ctx.errors.single().values,
+                "length $length"
+            )
+        }
+    }
+
     private fun parsedConfig(
         pagination: ParsedPaginationConfig = ParsedPaginationConfig(20, 100),
         autoDetect: Boolean = false,
@@ -501,6 +536,8 @@ class AdvancedConfigValidatorTest {
         invitationDefaultExpiration: Duration = Duration.ofDays(7),
         invitationMaxExpiration: Duration = Duration.ofDays(30),
         validationCodeExpiration: Duration = Duration.ofMinutes(10),
+        validationCodeLength: Int = 6,
+        validationCodeResendDelay: Duration? = Duration.ofMinutes(1),
         clientEventsTimeout: Duration = Duration.ofSeconds(5),
         queue: ParsedQueueConfig = shippedQueue,
         databaseCircuitBreaker: ParsedCircuitBreakerConfig = shippedCircuitBreaker(DATABASE_CIRCUIT_BREAKER_KEY),
@@ -531,8 +568,8 @@ class AdvancedConfigValidatorTest {
             ),
             validationCode = ParsedValidationCodeConfig(
                 expiration = validationCodeExpiration,
-                length = 6,
-                resendDelay = Duration.ofMinutes(1)
+                length = validationCodeLength,
+                resendDelay = validationCodeResendDelay
             ),
             webhookTimeout = Duration.ofSeconds(5),
             clientEventsTimeout = clientEventsTimeout,
