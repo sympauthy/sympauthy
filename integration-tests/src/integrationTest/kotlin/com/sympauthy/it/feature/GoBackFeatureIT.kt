@@ -1,6 +1,7 @@
 package com.sympauthy.it.feature
 
 import com.sympauthy.api.client.api.FlowApi
+import com.sympauthy.api.client.model.ConsentInputResource
 import com.sympauthy.it.AbstractSympauthyIT
 import com.sympauthy.it.Database
 import com.sympauthy.it.httpGet
@@ -22,7 +23,7 @@ import java.net.http.HttpResponse
  * Feature scenario — **a person goes back to the page before in a flow, and what they did there is undone on
  * the session.**
  *
- * Under TOTP enabled and not required, and a required `name` the `profile` scope brings onto the claims step:
+ * Under a required `name` the `profile` scope brings onto the claims step, and TOTP enabled and not required:
  *
  * - A person signs up, and the enrollment offered after it carries a `back_url`. Posting it sends them to the
  *   sign-in, which serves its page and offers no way back, and the same address signs up again.
@@ -30,8 +31,14 @@ import java.net.http.HttpResponse
  *   enrollment offer again. Posting the same `back_url` a second time, as a double click would, undoes nothing
  *   more: it is answered with the enrollment offer, and the account signed up still holds the session.
  *
+ * Under the same `name`, no second factor and a `prompted` audience:
+ *
+ * - A person signs up and accepts `profile` on the consent page. The `back_url` of the claims step sends them to
+ *   the consent page again, which asks for `profile` again: the acceptance was taken back.
+ *
  * Source: [sympauthy#822](https://github.com/sympauthy/sympauthy/issues/822) — letting a person go back to the
- * page before in a flow, undoing on the session what that page did.
+ * page before in a flow, undoing on the session what that page did; and
+ * [sympauthy#906](https://github.com/sympauthy/sympauthy/issues/906) for the consent page.
  */
 @Tag("feature")
 class GoBackFeatureIT : AbstractSympauthyIT() {
@@ -105,6 +112,38 @@ class GoBackFeatureIT : AbstractSympauthyIT() {
         }
     }
 
+    @ParameterizedTest(name = "going back from the claims asks for consent again on {0}")
+    @EnumSource(Database::class)
+    fun goingBackFromTheClaimsAsksForConsentAgain(database: Database) {
+        val config = NAME_REQUIRED and FIRST_PARTY_CONSENT_PROMPTED
+        withContainer(database, extraConfig = config, scopes = PROFILE_SCOPES) { sympauthy, registry ->
+            withApiClient(sympauthy, state = internalState(authorize(sympauthy, registry))) { ctx ->
+                val flowApi = ctx.getBean(FlowApi::class.java)
+                val consentPage = pageUrl(registry, "consent")
+                val signedUp = flowApi.signUp(signUpInput()).block()?.redirectUrl
+                assertEquals(pathOf(consentPage), signedUp?.let(::pathOf))
+                val asked = checkNotNull(flowApi.getConsent().block()?.scopes)
+                assertEquals(listOf("profile"), asked)
+
+                val claimsPage = flowApi.acceptConsent(ConsentInputResource(asked)).block()?.redirectUrl
+                assertEquals(pathOf(registry.frontendUrl() + "/collect-claims"), claimsPage?.let(::pathOf))
+                val backUrl = checkNotNull(flowApi.getCollectableClaims().block()?.backUrl) {
+                    "the claims step after the consent should offer a way back"
+                }
+                assertEquals(
+                    pathOf(consentPage),
+                    flowApi.goBack(pageOf(backUrl)).block()?.redirectUrl?.let(::pathOf),
+                    "going back should lead to the consent page",
+                )
+                assertEquals(
+                    asked,
+                    flowApi.getConsent().block()?.scopes,
+                    "the scopes accepted should be asked again once gone back",
+                )
+            }
+        }
+    }
+
     /**
      * The answer to an authorization request asking for [PROFILE_SCOPES]: a redirect to the sign-in, carrying the
      * state.
@@ -121,12 +160,14 @@ class GoBackFeatureIT : AbstractSympauthyIT() {
 
     private fun pathOf(url: String): String = URI.create(url).let { "${it.host}:${it.port}${it.path}" }
 
-    /**
-     * TOTP enabled and not required, so a sign-up is offered an enrollment it may skip, and a required `name` the
-     * client's `profile` scope brings onto the claims step.
-     */
-    private fun backConfig(): Map<String, Any> = mapOf(
-        "claims" to mapOf("name" to mapOf("enabled" to true, "required" to true)),
+    /** [NAME_REQUIRED], and TOTP enabled and not required, so a sign-up is offered an enrollment it may skip. */
+    private fun backConfig(): Map<String, Any> = NAME_REQUIRED and mapOf(
         "mfa" to mapOf("required" to false, "totp" to mapOf("enabled" to true)),
     )
+
+    private companion object {
+        /** A required `name`, which the client's `profile` scope brings onto the claims step. */
+        val NAME_REQUIRED: Map<String, Any> =
+            mapOf("claims" to mapOf("name" to mapOf("enabled" to true, "required" to true)))
+    }
 }

@@ -24,7 +24,7 @@ asm = "9.10.1"
 # Integration tests (integration-tests module). testcontainers, nimbus-jose-jwt and slf4j are
 # intentionally unversioned: the module imports the Micronaut Platform BOM so those stay in sync with
 # the server. Only testcontainers-sympauthy and opentelemetry-proto (absent from the BOM) are pinned here.
-testcontainers-sympauthy = "0.8.0"
+testcontainers-sympauthy = "0.10.1"
 opentelemetry-proto = "1.12.0-alpha"
 # Docker base image. Read by CI rather than by Gradle: .github/actions/read_debian_version hands it
 # to .github/docker/Dockerfile, which names the distroless image built on this Debian release.

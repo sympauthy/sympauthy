@@ -62,9 +62,7 @@ class ClientMfaEnrollmentFeatureIT : AbstractSympauthyIT() {
                     ConfirmDecision.CONFIRM
                 }
                 .withTotpEnrollmentHandler { data -> Totp.code(data.secret()) }
-            // One page serves every outcome, so the driver is given it as both terminals; the parameters say
-            // which outcome it was.
-            val result = flow.driveFrom(enrollment.redirectUrl, returnUri, returnUri).drive()
+            val result = flow.driveFrom(enrollment.redirectUrl, returnUri).drive()
 
             assertEquals(FlowOutcome.SUCCESS, result.outcome(), "approving confirm + enrolling TOTP should complete")
             assertTrue(

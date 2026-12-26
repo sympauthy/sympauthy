@@ -46,7 +46,7 @@ class PromptCreateSignInFeatureIT : AbstractSympauthyIT() {
 
             val result = registry.newFlow()
                 .withSignInHandler { Credentials.of(DEFAULT_EMAIL, DEFAULT_PASSWORD) }
-                .driveFrom(signInUrl, registry.redirectUri(), registry.redirectUri())
+                .driveFrom(signInUrl, registry.redirectUri())
                 .drive()
             assertEquals(FlowOutcome.SUCCESS, result.outcome(), "signing in from the sign-up page should complete")
             assertNotNull(result.terminalParam("code"), "completing should hand the client a code")
