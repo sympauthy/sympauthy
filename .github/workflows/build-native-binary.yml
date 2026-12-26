@@ -11,6 +11,11 @@ on:
         description: "Platform identifier (linux-x64, linux-arm64, macos-x64, macos-arm64, windows-x64)"
         type: string
         required: true
+      ref:
+        description: Git reference of the commit to build. Empty builds the commit the run started on.
+        type: string
+        required: false
+        default: ''
       small_runner:
         description: >-
           The runner cannot hold a native-image build at its defaults. Trades the binary's run-time
@@ -30,6 +35,8 @@ jobs:
     timeout-minutes: ${{ inputs.small_runner && 90 || 60 }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
 
       - name: Create sympauthy-flow directory into resources
         shell: bash

@@ -22,11 +22,15 @@ that holds of both](standards/docs-standard.md).
 
 - **[How the system works](design/index.md)**, in `design/` — a document per part of the server:
   what it does, what implements it, and why it was settled that way. [The design
-  FAQ](design/design-faq.md) and [running locally](design/running-locally.md) live there too, held
-  to the mechanics and to nothing else.
+  FAQ](design/design-faq.md), [running locally](design/running-locally.md) and
+  [releasing](design/releasing.md) live there too, held to the mechanics and to nothing else.
 - **[How the code is written](standards/index.md)**, in `standards/` — the rules a change is held
   to, one subject per document, each named `<subject>-standard.md`. A standard reaches an agent
   when a file it governs is read, through the symlink in `.claude/rules/`.
+
+`release-notes/` is neither half. It holds a file per version released, written by a person and by
+the release rather than to either standard; [releasing](design/releasing.md#a-versions-notes) says
+what one holds.
 
 ## Goals
 

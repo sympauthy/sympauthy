@@ -74,14 +74,17 @@ to change it, and why it was settled that way. The rules a change is held to are
 
 ## Neither a design document nor a rule
 
-Two documents here describe no part of the server, and [the design documentation
-standard](../standards/docs-design-standard.md) governs neither. Each says what shapes it
+The documents below describe no part of the server, and [the design documentation
+standard](../standards/docs-design-standard.md) governs none of them. Each says what shapes it
 instead.
 
 - **[Design FAQ](design-faq.md)** — decisions taken once, with the options that lost. Its own
   preamble says what belongs in it and what an entry carries.
 - **[Running locally](running-locally.md)** — setting the project up, running it on the JVM and as a
   native image, and running both test suites.
+- **[Releasing](releasing.md)** — the versions the project supports, how one run releases the server
+  with the flow and the admin console, how a version's notes are prepared, and what to do with a run
+  that fails.
 
 ---
 
