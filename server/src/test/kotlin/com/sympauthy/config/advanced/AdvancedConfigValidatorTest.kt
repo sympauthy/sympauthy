@@ -13,6 +13,8 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import java.time.Duration
 
 class AdvancedConfigValidatorTest {
@@ -155,11 +157,12 @@ class AdvancedConfigValidatorTest {
         assertEquals(mapOf("header" to "X Forwarded For"), ctx.errors.single().values)
     }
 
-    @Test
-    fun `validate - Reject a header named for the address that carries a list the caller starts`() {
+    @ParameterizedTest
+    @ValueSource(strings = ["X-Forwarded-For", "x-forwarded-for", "Forwarded", "X-Forwarded"])
+    fun `validate - Reject a header named for the address that carries a list the caller starts`(header: String) {
         val ctx = ConfigParsingContext()
 
-        val config = validator.validate(ctx, parsedConfig(ipHeader = "x-forwarded-for"))
+        val config = validator.validate(ctx, parsedConfig(ipHeader = header))
 
         assertNull(config)
         assertEquals(
@@ -169,7 +172,7 @@ class AdvancedConfigValidatorTest {
             ),
             ctx.errors.map { it.key to it.messageId }
         )
-        assertEquals(mapOf("header" to "x-forwarded-for"), ctx.errors.single().values)
+        assertEquals(mapOf("header" to header), ctx.errors.single().values)
     }
 
     @Test

@@ -169,7 +169,7 @@ class AdvancedConfigValidator {
         val subCtx = ctx.child()
         val headerKey = "$SECURITY_CONTEXT_IP_KEY.header"
         validateHeaderName(subCtx, headerKey, parsed.header)
-        if (!subCtx.hasErrors && parsed.header != null && LIST_HEADERS.any { it.equals(parsed.header, true) }) {
+        if (!subCtx.hasErrors && parsed.header != null && parsed.header in LIST_HEADERS) {
             subCtx.addError(
                 configExceptionOf(
                     headerKey,
@@ -470,6 +470,7 @@ class AdvancedConfigValidator {
          * The headers each hop appends to rather than replaces, so their first entry is whatever the caller
          * sent. Read as they stand, they cannot name the client's address.
          */
-        private val LIST_HEADERS = listOf("X-Forwarded-For", "Forwarded", "X-Forwarded")
+        private val LIST_HEADERS =
+            sortedSetOf(String.CASE_INSENSITIVE_ORDER, "X-Forwarded-For", "Forwarded", "X-Forwarded")
     }
 }
