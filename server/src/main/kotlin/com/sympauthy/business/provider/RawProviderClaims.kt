@@ -2,6 +2,7 @@ package com.sympauthy.business.provider
 
 import com.sympauthy.business.claim.EnabledClaim
 import com.sympauthy.business.claim.OpenIdConnectClaimId
+import com.sympauthy.business.claim.isClaimValueText
 import java.time.DateTimeException
 import java.time.Instant
 import java.time.LocalDate
@@ -97,16 +98,13 @@ data class RawProviderClaims(
  * and `null` for anything else. A list or an object has no text a claim could hold, and the text the JVM gives it
  * would name every person whose answer has the same shape alike.
  *
- * A string holding a NUL character is `null` too: PostgreSQL refuses one in every `text` column a claim is stored in,
- * so no claim could hold it.
+ * A string [isClaimValueText] refuses is `null` too.
  */
 fun providerClaimStringOrNull(value: Any?): String? = when (value) {
-    is String -> value.takeUnless { NUL in it }
+    is String -> value.takeIf(::isClaimValueText)
     is Number, is Boolean -> value.toString()
     else -> null
 }
-
-private const val NUL = '\u0000'
 
 /**
  * Whether [text] can be the subject of a provider's answer: it holds a character that is neither whitespace, a control

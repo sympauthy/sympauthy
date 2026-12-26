@@ -35,7 +35,6 @@ class ClaimValueValidator(
 
     companion object {
         private val E164_PATTERN = Regex("^\\+[0-9]{1,15}$")
-        private const val NUL = '\u0000'
     }
 
     /**
@@ -49,7 +48,7 @@ class ClaimValueValidator(
      * other claim is submitted as a string, and one submitted as anything else throws
      * `user.claim_value_validator.invalid_type`. A [JSON] claim is submitted as an object, and one submitted
      * as a string is refused as not being one — the text of a document included — once a blank one has
-     * cleared it the way it clears every other claim. A string holding a NUL character throws
+     * cleared it the way it clears every other claim. A string [isClaimValueText] refuses throws
      * `user.claim_value_validator.invalid_character`, whatever the claim's type. A value outside
      * [Claim.allowedValues] throws `user.claim_value_validator.invalid_value`, and one larger than
      * [Claim.maxSize] throws `user.claim_value_validator.too_large`.
@@ -116,16 +115,15 @@ class ClaimValueValidator(
      * settles that a `string` claim cannot hold a deliberately padded value, which nothing asks for and which
      * would want a type saying so rather than this one keeping the padding by omission.
      *
-     * A value holding a NUL character throws `user.claim_value_validator.invalid_character` before its type
-     * is looked at: PostgreSQL refuses one in the `text` column every value is stored in, so no claim of any
-     * type could hold it.
+     * A value [isClaimValueText] refuses throws `user.claim_value_validator.invalid_character` before its
+     * type is looked at, since no claim of any type holds it.
      */
     internal fun validateAndCleanStringForClaim(claim: EnabledClaim, value: String): Optional<Any> {
         val trimmedValue = value.trim()
         if (trimmedValue.isEmpty()) {
             return Optional.empty()
         }
-        if (NUL in trimmedValue) {
+        if (!isClaimValueText(trimmedValue)) {
             throw recoverableBusinessExceptionOf(
                 "user.claim_value_validator.invalid_character",
                 "description.user.claim_value_validator.invalid_character"
@@ -316,6 +314,15 @@ class ClaimValueValidator(
         return Optional.of(value)
     }
 }
+
+/**
+ * Whether [text] can be held by a claim: it holds no NUL character.
+ *
+ * A provider link stores the claims a provider answered with in PostgreSQL `text` columns, which refuse a NUL,
+ * so a provider's claim holding one cannot be kept. A value submitted for a claim is held to the same rule, so that
+ * what a claim may hold does not depend on where its value came from.
+ */
+fun isClaimValueText(text: String): Boolean = '\u0000' !in text
 
 /**
  * This decimal as a [Long], or null where it carries a fraction or does not fit in one.

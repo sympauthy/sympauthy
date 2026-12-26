@@ -132,7 +132,7 @@ class ClaimValueValidatorTest {
 
     @Test
     fun `validateAndCleanValueForClaim - Throw for a NUL character before the claim's type is checked`() {
-        // An address that is otherwise well formed: the type would accept it, and the column would not.
+        // An address that is otherwise well formed, so the type alone would accept it.
         assertThrowsLocalizedException("user.claim_value_validator.invalid_character") {
             validator.validateAndCleanValueForClaim(mockClaimOfType(EMAIL), "ada@example.com\u0000")
         }

@@ -97,6 +97,8 @@ const val RETURN_URL_DESCRIPTION = "The browser is sent back to `return_uri` how
 const val CLAIM_VALUE_BAD_REQUEST_DESCRIPTION =
     "- `user.claim_value_validator.invalid_boolean`: a value is not `true` or `false` for a claim of type " +
         "`boolean`.\n" +
+        "- `user.claim_value_validator.invalid_character`: a value holds a NUL character, which no claim " +
+        "holds.\n" +
         "- `user.claim_value_validator.invalid_date`: a value is not a date written `YYYY-MM-DD` for a claim " +
         "of type `date`.\n" +
         "- `user.claim_value_validator.invalid_email`: a value is not an email address for a claim of type " +
