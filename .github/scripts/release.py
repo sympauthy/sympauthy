@@ -460,7 +460,7 @@ ASSETS = """## Binaries
 
 | File | Description |
 |------|-------------|
-| sympauthy-openapi.yml | OpenAPI 3.0 contract of the SympAuthy HTTP API |
+| [sympauthy-openapi.yml](https://github.com/sympauthy/sympauthy/releases/download/v{version}/sympauthy-openapi.yml) | OpenAPI 3.0 contract of the SympAuthy HTTP API |
 
 Server URLs keep the `{{rootUrl}}` placeholder; substitute the root URL of your deployment.
 A running instance also serves its contract at `/openapi.yml`.

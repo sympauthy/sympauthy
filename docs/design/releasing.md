@@ -112,7 +112,7 @@ pulled of a version whose migrations are still open.
 **The GitHub release `vX.Y.Z` is titled `SympAuthy X.Y.Z`, and is the release of all three
 repositories.** It carries the server's notes; for `sympauthy-flow` and `sympauthy-admin`, the
 version the server embeds, and their notes when this run released it; the native binaries with
-their platforms; the OpenAPI document; and the Docker image's `docker pull` line.
+their platforms; the OpenAPI document, with a link to it; and the Docker image's `docker pull` line.
 
 ### The version in the code is always the next one to release
 
