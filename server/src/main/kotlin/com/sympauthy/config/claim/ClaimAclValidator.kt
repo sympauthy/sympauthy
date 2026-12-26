@@ -58,11 +58,12 @@ class ClaimAclValidator {
             written: String?,
             inherited: ClaimAclExpression?,
             key: String,
-            read: (String) -> ClaimAclExpressionTerms = ClaimAclExpressions::validateTokenExpression
+            read: (String) -> ClaimAclExpressionTerms = ClaimAclExpressions::validateTokenExpression,
+            challenged: Boolean = false
         ) = if (written == null) {
             inherited
         } else {
-            validateDoor(ctx, written, "$configKeyPrefix.acl.$key", scopesById, read)
+            validateDoor(ctx, written, "$configKeyPrefix.acl.$key", scopesById, read, challenged)
         }
         val template = parsed.template
         return ClaimAcl(
@@ -73,7 +74,13 @@ class ClaimAclValidator {
                 ClaimAclExpressions::validateFlowExpression
             ),
             readableByPerson = door(parsed.readableByPerson, template.readableByPerson, READABLE_BY_PERSON_KEY),
-            writableByPerson = door(parsed.writableByPerson, template.writableByPerson, WRITABLE_BY_PERSON_KEY),
+            // The one door whose refusal is challenged with the ages it opens on, as docs/design/claims.md holds.
+            writableByPerson = door(
+                parsed.writableByPerson,
+                template.writableByPerson,
+                WRITABLE_BY_PERSON_KEY,
+                challenged = true
+            ),
             readableByClient = door(parsed.readableByClient, template.readableByClient, READABLE_BY_CLIENT_KEY),
             writableByClient = door(parsed.writableByClient, template.writableByClient, WRITABLE_BY_CLIENT_KEY)
         )
@@ -84,7 +91,8 @@ class ClaimAclValidator {
         expression: String,
         configKey: String,
         scopesById: Map<String, Scope>,
-        read: (String) -> ClaimAclExpressionTerms
+        read: (String) -> ClaimAclExpressionTerms,
+        challenged: Boolean
     ): ClaimAclExpression? {
         val terms = try {
             read(expression)
@@ -97,8 +105,13 @@ class ClaimAclValidator {
         terms.consentedScopes.forEach { validateConsentedScope(ctx, it, configKey, scopesById) }
         terms.grantedScopes.forEach { validateGrantedScope(ctx, it, configKey, scopesById) }
         // Every age is checked before any is acted on, so a file writing two bad ones is told about both.
-        val ages = terms.authenticationAges.map { validateAuthenticationAge(ctx, configKey, it) }
-        if (null in ages) return null
+        val ages = terms.authenticationAges.map { validatePositiveDuration(ctx, configKey, it) }
+        val challengedAges = if (challenged) {
+            terms.opening.authenticationAges.map { validateChallengedAge(ctx, configKey, it) }
+        } else {
+            emptyList()
+        }
+        if (null in ages || false in challengedAges) return null
         return ClaimAclExpression(
             expression = expression,
             consentedScopes = terms.opening.consentedScopes,
@@ -108,23 +121,18 @@ class ClaimAclValidator {
     }
 
     /**
-     * Return [age], or record why no authentication can satisfy it and return null: it is not positive, or it
-     * is under one second.
+     * Return false, recording why, where [age] is positive and under one second; true otherwise, an age that is
+     * not positive being refused already.
      *
-     * A write the age refuses is challenged with it in whole seconds, so one under a second would ask the client
-     * for an authentication younger than zero seconds, which is no more satisfiable than an age of zero.
+     * A write the age refuses is challenged with it in whole seconds, so one under a second would be announced
+     * to the client as an age of zero, which no authentication is younger than.
      */
-    private fun validateAuthenticationAge(ctx: ConfigParsingContext, configKey: String, age: Duration): Duration? {
-        val positiveAge = validatePositiveDuration(ctx, configKey, age) ?: return null
-        if (positiveAge >= ONE_SECOND) return positiveAge
+    private fun validateChallengedAge(ctx: ConfigParsingContext, configKey: String, age: Duration): Boolean {
+        if (!age.isPositive || age >= ONE_SECOND) return true
         ctx.addError(
-            configExceptionOf(
-                configKey,
-                "config.claim.acl.sub_second_authentication_age",
-                "duration" to positiveAge.toString()
-            )
+            configExceptionOf(configKey, "config.claim.acl.sub_second_authentication_age", "duration" to age.toString())
         )
-        return null
+        return false
     }
 
     private fun validateConsentedScope(

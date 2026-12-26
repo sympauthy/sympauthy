@@ -195,6 +195,39 @@ class ClaimAclValidatorTest {
     }
 
     @Test
+    fun `validateAcl - Accept an authentication age under one second where no refusal is challenged with it`() {
+        val subSecondAge = """AUTHENTICATION_IS_YOUNGER_THAN("500ms")"""
+        assertEquals(
+            emptyList<Pair<String, String>>(),
+            errorsOf(
+                parsedAcl(
+                    readableByPerson = subSecondAge,
+                    writableByPerson = """$subSecondAge = false || SCOPE_IS_CONSENTED("profile")""",
+                    readableByClient = subSecondAge,
+                    writableByClient = subSecondAge
+                )
+            )
+        )
+    }
+
+    @Test
+    fun `validateTemplateAcl - Refuse an authentication age under one second under the template's key`() {
+        val ctx = ConfigParsingContext()
+
+        validator.validateTemplateAcl(
+            ctx,
+            parsedAcl(writableByPerson = """AUTHENTICATION_IS_YOUNGER_THAN("500ms")"""),
+            "templates.claims.test",
+            scopesById
+        )
+
+        assertEquals(
+            listOf("templates.claims.test.acl.writable-by-person" to "config.claim.acl.sub_second_authentication_age"),
+            ctx.errors.map { it.key to it.messageId }
+        )
+    }
+
+    @Test
     fun `validateAcl - Accept an authentication age of one second`() {
         val ctx = ConfigParsingContext()
 
