@@ -345,33 +345,44 @@ class AdvancedConfigValidator {
             )
         }
 
-        if (parsed.blockSize != null && parsed.blockSize <= 0) {
-            subCtx.addError(
-                configExceptionOf("$configKeyPrefix.block-size", "config.advanced.hash.invalid_block_size")
-            )
-        }
+        val blockSize = validateIntInRange(
+            subCtx,
+            "$configKeyPrefix.block-size",
+            "config.advanced.hash.invalid_block_size",
+            parsed.blockSize,
+            1..MAX_HASH_BLOCK_SIZE
+        )
 
-        if (costParameter != null) {
+        if (blockSize != null) {
             validateIntInRange(
                 subCtx,
                 "$configKeyPrefix.parallelization-parameter",
                 "config.advanced.hash.invalid_parallelization_parameter",
                 parsed.parallelizationParameter,
-                1..Int.MAX_VALUE / (128 * costParameter * 8)
+                1..Int.MAX_VALUE / (128 * blockSize * 8)
             )
         }
 
-        if (parsed.saltLength != null && (parsed.saltLength <= 0 || parsed.saltLength % 8 != 0)) {
+        if (parsed.saltLength != null &&
+            (parsed.saltLength !in Byte.SIZE_BITS..MAX_HASH_SALT_LENGTH || parsed.saltLength % Byte.SIZE_BITS != 0)
+        ) {
             subCtx.addError(
-                configExceptionOf("$configKeyPrefix.salt-length", "config.advanced.hash.invalid_salt_length")
+                configExceptionOf(
+                    "$configKeyPrefix.salt-length",
+                    "config.advanced.hash.invalid_salt_length",
+                    "min" to Byte.SIZE_BITS,
+                    "max" to MAX_HASH_SALT_LENGTH
+                )
             )
         }
 
-        if (parsed.keyLength != null && parsed.keyLength <= 0) {
-            subCtx.addError(
-                configExceptionOf("$configKeyPrefix.key-length", "config.advanced.hash.invalid_key_length")
-            )
-        }
+        validateIntInRange(
+            subCtx,
+            "$configKeyPrefix.key-length",
+            "config.advanced.hash.invalid_key_length",
+            parsed.keyLength,
+            1..MAX_HASH_KEY_LENGTH
+        )
 
         ctx.merge(subCtx)
         if (subCtx.hasErrors || parsed.costParameter == null || parsed.blockSize == null ||
@@ -383,7 +394,7 @@ class AdvancedConfigValidator {
             costParameter = parsed.costParameter,
             blockSize = parsed.blockSize,
             parallelizationParameter = parsed.parallelizationParameter,
-            saltLengthInBytes = parsed.saltLength / 8,
+            saltLengthInBytes = parsed.saltLength / Byte.SIZE_BITS,
             keyLengthInBytes = parsed.keyLength
         )
     }
@@ -394,14 +405,13 @@ class AdvancedConfigValidator {
     ): InvitationAdvancedConfig? {
         val subCtx = ctx.child()
 
-        if (parsed.tokenLength != null && parsed.tokenLength <= 0) {
-            subCtx.addError(
-                configExceptionOf(
-                    "$INVITATION_KEY.token-length",
-                    "config.advanced.invitation.invalid_token_length"
-                )
-            )
-        }
+        validateIntInRange(
+            subCtx,
+            "$INVITATION_KEY.token-length",
+            "config.advanced.invitation.invalid_token_length",
+            parsed.tokenLength,
+            1..MAX_INVITATION_TOKEN_LENGTH
+        )
 
         validatePositiveDuration(subCtx, "$INVITATION_KEY.default-expiration", parsed.defaultExpiration)
         validatePositiveDuration(subCtx, "$INVITATION_KEY.max-expiration", parsed.maxExpiration)
@@ -464,6 +474,32 @@ class AdvancedConfigValidator {
          * in. The length to choose is the one `application-default.yml` ships.
          */
         internal const val MAX_VALIDATION_CODE_LENGTH = 10
+
+        /**
+         * The longest invitation token, in bytes, whose link still reaches the authorization endpoint. Its base64url
+         * form is about 1,366 characters of the `invitation_token` parameter, which leaves the rest of the 4,096-byte
+         * request line the server accepts to the other parameters of the authorization request.
+         */
+        internal const val MAX_INVITATION_TOKEN_LENGTH = 1024
+
+        /**
+         * The largest block size scrypt can hash with. BouncyCastle splits the memory a hash takes into chunks it sizes
+         * from the cost parameter and the block size, and with any cost parameter above 2, a block size past this one
+         * leaves a chunk too small for the two blocks it writes at a time, so every hash throws.
+         */
+        internal const val MAX_HASH_BLOCK_SIZE = 512
+
+        /**
+         * The longest key, in bytes, scrypt is asked to derive. Far past any length that makes a hash harder to
+         * reverse, a longer key only makes every hash slower to compute and every row holding one larger to store.
+         */
+        internal const val MAX_HASH_KEY_LENGTH = 1024
+
+        /**
+         * The longest salt, in bits, generated for a hash. Far past any length that makes a hash harder to reverse, a
+         * longer salt only makes every hash slower to compute and every row holding one larger to store.
+         */
+        internal const val MAX_HASH_SALT_LENGTH = 8192
 
         /**
          * The shape of an HTTP field name, which RFC 9110 section 5.1 defines as a token.
