@@ -464,8 +464,20 @@ class AdvancedConfigValidatorTest {
     }
 
     @Test
-    fun `validate - Refuse a salt length that is not greater than zero`() {
-        listOf(0, -8).forEach { saltLength ->
+    fun `validate - Keep a salt length from 8 bits to the maximum`() {
+        listOf(8, AdvancedConfigValidator.MAX_HASH_SALT_LENGTH).forEach { saltLength ->
+            val ctx = ConfigParsingContext()
+
+            val config = validator.validate(ctx, parsedConfig(saltLength = saltLength))
+
+            assertNotNull(config, "salt length $saltLength")
+            assertEquals(saltLength / 8, config!!.hashConfig.saltLengthInBytes, "salt length $saltLength")
+        }
+    }
+
+    @Test
+    fun `validate - Refuse a salt length below 8 bits or above the maximum`() {
+        listOf(0, -8, AdvancedConfigValidator.MAX_HASH_SALT_LENGTH + 8, 6_000_000).forEach { saltLength ->
             val ctx = ConfigParsingContext()
 
             val config = validator.validate(ctx, parsedConfig(saltLength = saltLength))
@@ -474,6 +486,11 @@ class AdvancedConfigValidatorTest {
             assertEquals(
                 listOf("advanced.hash.salt-length" to "config.advanced.hash.invalid_salt_length"),
                 ctx.errors.map { it.key to it.messageId },
+                "salt length $saltLength"
+            )
+            assertEquals(
+                mapOf("min" to 8, "max" to AdvancedConfigValidator.MAX_HASH_SALT_LENGTH),
+                ctx.errors.single().values,
                 "salt length $saltLength"
             )
         }
@@ -490,6 +507,78 @@ class AdvancedConfigValidatorTest {
             listOf("advanced.invitation.hash.salt-length" to "config.advanced.hash.invalid_salt_length"),
             ctx.errors.map { it.key to it.messageId }
         )
+    }
+
+    @Test
+    fun `validate - Keep a key length from one byte to the maximum`() {
+        listOf(1, AdvancedConfigValidator.MAX_HASH_KEY_LENGTH).forEach { keyLength ->
+            val ctx = ConfigParsingContext()
+
+            val config = validator.validate(ctx, parsedConfig(keyLength = keyLength, invitationKeyLength = keyLength))
+
+            assertNotNull(config, "key length $keyLength")
+            assertEquals(keyLength, config!!.hashConfig.keyLengthInBytes, "key length $keyLength")
+            assertEquals(keyLength, config.invitationConfig.hashConfig.keyLengthInBytes, "key length $keyLength")
+        }
+    }
+
+    @Test
+    fun `validate - Refuse a key length below one byte or above the maximum`() {
+        listOf(0, -1, AdvancedConfigValidator.MAX_HASH_KEY_LENGTH + 1, 6_000_000).forEach { keyLength ->
+            val ctx = ConfigParsingContext()
+
+            val config = validator.validate(ctx, parsedConfig(keyLength = keyLength, invitationKeyLength = keyLength))
+
+            assertNull(config, "key length $keyLength")
+            assertEquals(
+                listOf(
+                    "advanced.hash.key-length" to "config.advanced.hash.invalid_key_length",
+                    "advanced.invitation.hash.key-length" to "config.advanced.hash.invalid_key_length"
+                ),
+                ctx.errors.map { it.key to it.messageId },
+                "key length $keyLength"
+            )
+            ctx.errors.forEach {
+                assertEquals(
+                    mapOf("min" to 1, "max" to AdvancedConfigValidator.MAX_HASH_KEY_LENGTH),
+                    it.values,
+                    "key length $keyLength"
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `validate - Keep an invitation token length from one byte to the maximum`() {
+        listOf(1, AdvancedConfigValidator.MAX_INVITATION_TOKEN_LENGTH).forEach { tokenLength ->
+            val ctx = ConfigParsingContext()
+
+            val config = validator.validate(ctx, parsedConfig(invitationTokenLength = tokenLength))
+
+            assertNotNull(config, "token length $tokenLength")
+            assertEquals(tokenLength, config!!.invitationConfig.tokenLengthInBytes, "token length $tokenLength")
+        }
+    }
+
+    @Test
+    fun `validate - Refuse an invitation token length below one byte or above the maximum`() {
+        listOf(0, -1, AdvancedConfigValidator.MAX_INVITATION_TOKEN_LENGTH + 1, 4000).forEach { tokenLength ->
+            val ctx = ConfigParsingContext()
+
+            val config = validator.validate(ctx, parsedConfig(invitationTokenLength = tokenLength))
+
+            assertNull(config, "token length $tokenLength")
+            assertEquals(
+                listOf("advanced.invitation.token-length" to "config.advanced.invitation.invalid_token_length"),
+                ctx.errors.map { it.key to it.messageId },
+                "token length $tokenLength"
+            )
+            assertEquals(
+                mapOf("min" to 1, "max" to AdvancedConfigValidator.MAX_INVITATION_TOKEN_LENGTH),
+                ctx.errors.single().values,
+                "token length $tokenLength"
+            )
+        }
     }
 
     @Test
@@ -543,6 +632,9 @@ class AdvancedConfigValidatorTest {
         databaseCircuitBreaker: ParsedCircuitBreakerConfig = shippedCircuitBreaker(DATABASE_CIRCUIT_BREAKER_KEY),
         saltLength: Int = 256,
         invitationSaltLength: Int = 256,
+        keyLength: Int = 32,
+        invitationKeyLength: Int = 32,
+        invitationTokenLength: Int = 32,
         publicJwtAlgorithm: JwtAlgorithm = JwtAlgorithm.ES256,
         accessJwtAlgorithm: JwtAlgorithm = JwtAlgorithm.ES256,
         privateJwtAlgorithm: JwtAlgorithm = JwtAlgorithm.HS256
@@ -552,7 +644,7 @@ class AdvancedConfigValidatorTest {
             blockSize = 8,
             parallelizationParameter = 1,
             saltLength = saltLength,
-            keyLength = 32
+            keyLength = keyLength
         )
         return ParsedAdvancedConfig(
             keysGenerationStrategy = ConfiguredImplementation(CryptoKeysGenerationStrategy::class, "auto-increment"),
@@ -561,10 +653,10 @@ class AdvancedConfigValidatorTest {
             privateJwtAlgorithm = privateJwtAlgorithm,
             hash = hash,
             invitation = ParsedInvitationConfig(
-                tokenLength = 32,
+                tokenLength = invitationTokenLength,
                 defaultExpiration = invitationDefaultExpiration,
                 maxExpiration = invitationMaxExpiration,
-                hash = hash.copy(saltLength = invitationSaltLength)
+                hash = hash.copy(saltLength = invitationSaltLength, keyLength = invitationKeyLength)
             ),
             validationCode = ParsedValidationCodeConfig(
                 expiration = validationCodeExpiration,

@@ -361,17 +361,26 @@ class AdvancedConfigValidator {
             )
         }
 
-        if (parsed.saltLength != null && (parsed.saltLength <= 0 || parsed.saltLength % 8 != 0)) {
+        if (parsed.saltLength != null &&
+            (parsed.saltLength !in Byte.SIZE_BITS..MAX_HASH_SALT_LENGTH || parsed.saltLength % Byte.SIZE_BITS != 0)
+        ) {
             subCtx.addError(
-                configExceptionOf("$configKeyPrefix.salt-length", "config.advanced.hash.invalid_salt_length")
+                configExceptionOf(
+                    "$configKeyPrefix.salt-length",
+                    "config.advanced.hash.invalid_salt_length",
+                    "min" to Byte.SIZE_BITS,
+                    "max" to MAX_HASH_SALT_LENGTH
+                )
             )
         }
 
-        if (parsed.keyLength != null && parsed.keyLength <= 0) {
-            subCtx.addError(
-                configExceptionOf("$configKeyPrefix.key-length", "config.advanced.hash.invalid_key_length")
-            )
-        }
+        validateIntInRange(
+            subCtx,
+            "$configKeyPrefix.key-length",
+            "config.advanced.hash.invalid_key_length",
+            parsed.keyLength,
+            1..MAX_HASH_KEY_LENGTH
+        )
 
         ctx.merge(subCtx)
         if (subCtx.hasErrors || parsed.costParameter == null || parsed.blockSize == null ||
@@ -394,14 +403,13 @@ class AdvancedConfigValidator {
     ): InvitationAdvancedConfig? {
         val subCtx = ctx.child()
 
-        if (parsed.tokenLength != null && parsed.tokenLength <= 0) {
-            subCtx.addError(
-                configExceptionOf(
-                    "$INVITATION_KEY.token-length",
-                    "config.advanced.invitation.invalid_token_length"
-                )
-            )
-        }
+        validateIntInRange(
+            subCtx,
+            "$INVITATION_KEY.token-length",
+            "config.advanced.invitation.invalid_token_length",
+            parsed.tokenLength,
+            1..MAX_INVITATION_TOKEN_LENGTH
+        )
 
         validatePositiveDuration(subCtx, "$INVITATION_KEY.default-expiration", parsed.defaultExpiration)
         validatePositiveDuration(subCtx, "$INVITATION_KEY.max-expiration", parsed.maxExpiration)
@@ -464,6 +472,25 @@ class AdvancedConfigValidator {
          * in. The length to choose is the one `application-default.yml` ships.
          */
         internal const val MAX_VALIDATION_CODE_LENGTH = 10
+
+        /**
+         * The longest invitation token, in bytes, whose link still reaches the authorization endpoint. Its base64url
+         * form is about 1,366 characters of the `invitation_token` parameter, which leaves the rest of the 4,096-byte
+         * request line the server accepts to the other parameters of the authorization request.
+         */
+        internal const val MAX_INVITATION_TOKEN_LENGTH = 1024
+
+        /**
+         * The longest key, in bytes, scrypt is asked to derive. Far past any length that makes a hash harder to
+         * reverse, a longer key only makes every hash slower to compute and every row holding one larger to store.
+         */
+        internal const val MAX_HASH_KEY_LENGTH = 1024
+
+        /**
+         * The longest salt, in bits, generated for a hash. Far past any length that makes a hash harder to reverse, a
+         * longer salt only makes every hash slower to compute and every row holding one larger to store.
+         */
+        internal const val MAX_HASH_SALT_LENGTH = 8192
 
         /**
          * The shape of an HTTP field name, which RFC 9110 section 5.1 defines as a token.
