@@ -85,7 +85,7 @@ open class AuthorizeController(
                 `in` = QUERY,
                 description = "Opaque value this server returns unchanged as `state` when it sends the browser " +
                     "back to `redirect_uri`, OAuth 2.1 §4.1.1. When absent, the browser is sent back without " +
-                    "one.",
+                    "one. A value holding a NUL character fails the authorization request, and is not sent back.",
                 schema = Schema(
                     type = "string"
                 )
@@ -95,7 +95,7 @@ open class AuthorizeController(
                 `in` = QUERY,
                 description = "Value this server copies unchanged into the `nonce` claim of the id token issued " +
                     "for the authorization code, OpenID Connect Core 1.0 §3.1.2.1. When absent, the id token " +
-                    "carries no `nonce`.",
+                    "carries no `nonce`. A value holding a NUL character fails the authorization request.",
                 schema = Schema(
                     type = "string"
                 )
@@ -113,7 +113,8 @@ open class AuthorizeController(
             Parameter(
                 name = "code_challenge",
                 `in` = QUERY,
-                description = "PKCE code challenge, RFC 7636 §4.3. When absent, the authorization request fails.",
+                description = "PKCE code challenge, RFC 7636 §4.3. When absent, or holding a NUL character, the " +
+                    "authorization request fails.",
                 schema = Schema(
                     type = "string"
                 )
@@ -234,8 +235,8 @@ open class AuthorizeController(
                     "sent to the error page of the flow instead of `redirect_uri`. The error page leads to " +
                     "`redirect_uri` only when the end-user leaves it, and never where `client_id` or " +
                     "`redirect_uri` was refused. Where `prompt` holds `none`, the browser is sent to " +
-                    "`redirect_uri` with `error` and `state` instead of the error page, unless `client_id` or " +
-                    "`redirect_uri` was refused."
+                    "`redirect_uri` with `error`, and `state` unless it was the parameter refused, instead of " +
+                    "the error page, unless `client_id` or `redirect_uri` was refused."
             ),
             ApiResponse(
                 responseCode = "400",

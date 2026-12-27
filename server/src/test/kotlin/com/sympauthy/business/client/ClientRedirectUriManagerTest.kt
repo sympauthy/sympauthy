@@ -161,6 +161,11 @@ class ClientRedirectUriManagerTest {
     }
 
     @Test
+    fun `parseRequestedRedirectState - Keep a value holding a NUL character, since it is only sent back`() {
+        assertEquals("a\u0000b", manager.parseRequestedRedirectState("a\u0000b"))
+    }
+
+    @Test
     fun `parseRequestedReturnUri - Answer the client return URI when the request names none`() {
         val client = returnClient()
 

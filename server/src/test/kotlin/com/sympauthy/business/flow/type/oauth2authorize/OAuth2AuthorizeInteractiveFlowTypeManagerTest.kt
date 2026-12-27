@@ -260,17 +260,16 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `parseStorableParameter - Answer the value as sent, a blank one and none included`() {
-        assertEquals("xyz" to null, manager.parseStorableParameter("state", "xyz"))
-        assertEquals("" to null, manager.parseStorableParameter("state", ""))
-        assertEquals(null to null, manager.parseStorableParameter("state", null))
+    fun `checkStorableParameter - Accept any value, a blank one and none included`() {
+        assertNull(manager.checkStorableParameter("state", "xyz"))
+        assertNull(manager.checkStorableParameter("state", ""))
+        assertNull(manager.checkStorableParameter("state", null))
     }
 
     @Test
-    fun `parseStorableParameter - Refuse a value holding a NUL character, answering it as null`() {
-        val (value, error) = manager.parseStorableParameter("nonce", "a\u0000b")
+    fun `checkStorableParameter - Refuse a value holding a NUL character`() {
+        val error = manager.checkStorableParameter("nonce", "a\u0000b")
 
-        assertNull(value)
         assertEquals("authorize.parameter.invalid_character", error?.detailsId)
         assertEquals("nonce", error?.values?.get("parameter"))
     }
@@ -1162,55 +1161,109 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     @Test
     fun `startAuthorizationWith - Refuse a state holding a NUL character ahead of PKCE, storing no state`() =
         runTest {
-            val client = mockk<Client> {
-                every { authorizationFlow } returns null
-                every { supportsGrantType(any()) } returns true
-            }
-            setupDefaultFlow()
-            setupValidClient(client)
-            val stateSlot = slot<String?>()
-            val errorSlot = slot<BusinessException?>()
-            val requestErrorSlot = slot<OAuth2ErrorCode?>()
-            coEvery {
-                manager.startOAuth2Session(
-                    client = any(),
-                    clientState = captureNullable(stateSlot),
-                    clientNonce = any(),
-                    flow = any(),
-                    scopes = any(),
-                    redirectUri = any(),
-                    codeChallenge = any(),
-                    codeChallengeMethod = any(),
-                    invitationId = any(),
-                    error = captureNullable(errorSlot),
-                    requestError = captureNullable(requestErrorSlot)
-                )
-            } returns mockk()
+            val started = startWithStorableParameters(state = "a\u0000b", codeChallenge = null)
 
-            manager.startAuthorizationWith(
-                UncheckedAuthorizationRequest(
-                    clientId = "client",
-                    redirectUri = "https://example.com/callback",
-                    scopes = null,
-                    state = "a\u0000b",
-                    nonce = null,
-                    codeChallenge = null,
-                    codeChallengeMethod = null,
-                    invitationToken = null,
-                    maxAge = null,
-                    claims = null,
-                    uiLocales = null,
-                    prompt = null,
-                    requestObject = null,
-                    requestObjectUri = null
-                )
-            )
-
-            assertNull(stateSlot.captured)
-            assertEquals("authorize.parameter.invalid_character", errorSlot.captured?.detailsId)
-            assertEquals("state", errorSlot.captured?.values?.get("parameter"))
-            assertEquals(OAuth2ErrorCode.INVALID_REQUEST, requestErrorSlot.captured)
+            assertNull(started.state)
+            assertEquals("authorize.parameter.invalid_character", started.error?.detailsId)
+            assertEquals("state", started.error?.values?.get("parameter"))
+            assertEquals(OAuth2ErrorCode.INVALID_REQUEST, started.requestError)
         }
+
+    @Test
+    fun `startAuthorizationWith - Refuse a nonce holding a NUL character ahead of PKCE, storing no nonce`() =
+        runTest {
+            val started = startWithStorableParameters(state = "s", nonce = "a\u0000b", codeChallenge = null)
+
+            assertEquals("s", started.state)
+            assertNull(started.nonce)
+            assertEquals("authorize.parameter.invalid_character", started.error?.detailsId)
+            assertEquals("nonce", started.error?.values?.get("parameter"))
+            assertEquals(OAuth2ErrorCode.INVALID_REQUEST, started.requestError)
+        }
+
+    @Test
+    fun `startAuthorizationWith - Refuse a code_challenge holding a NUL character, storing no challenge`() =
+        runTest {
+            val started = startWithStorableParameters(state = "s", nonce = "n", codeChallenge = "a\u0000b")
+
+            assertEquals("s", started.state)
+            assertEquals("n", started.nonce)
+            assertNull(started.codeChallenge)
+            assertEquals("authorize.parameter.invalid_character", started.error?.detailsId)
+            assertEquals("code_challenge", started.error?.values?.get("parameter"))
+            assertEquals(OAuth2ErrorCode.INVALID_REQUEST, started.requestError)
+        }
+
+    /**
+     * What [startAuthorizationWith][OAuth2AuthorizeInteractiveFlowTypeManager.startAuthorizationWith] hands to the
+     * session it starts for a request of a valid client carrying [state], [nonce] and [codeChallenge].
+     */
+    private data class StartedWith(
+        val state: String?,
+        val nonce: String?,
+        val codeChallenge: String?,
+        val error: BusinessException?,
+        val requestError: OAuth2ErrorCode?
+    )
+
+    private suspend fun startWithStorableParameters(
+        state: String?,
+        nonce: String? = null,
+        codeChallenge: String?
+    ): StartedWith {
+        val client = mockk<Client> {
+            every { authorizationFlow } returns null
+            every { supportsGrantType(any()) } returns true
+        }
+        setupDefaultFlow()
+        setupValidClient(client)
+        val stateSlot = slot<String?>()
+        val nonceSlot = slot<String?>()
+        val challengeSlot = slot<String?>()
+        val errorSlot = slot<BusinessException?>()
+        val requestErrorSlot = slot<OAuth2ErrorCode?>()
+        coEvery {
+            manager.startOAuth2Session(
+                client = any(),
+                clientState = captureNullable(stateSlot),
+                clientNonce = captureNullable(nonceSlot),
+                flow = any(),
+                scopes = any(),
+                redirectUri = any(),
+                codeChallenge = captureNullable(challengeSlot),
+                codeChallengeMethod = any(),
+                invitationId = any(),
+                error = captureNullable(errorSlot),
+                requestError = captureNullable(requestErrorSlot)
+            )
+        } returns mockk()
+
+        manager.startAuthorizationWith(
+            UncheckedAuthorizationRequest(
+                clientId = "client",
+                redirectUri = "https://example.com/callback",
+                scopes = null,
+                state = state,
+                nonce = nonce,
+                codeChallenge = codeChallenge,
+                codeChallengeMethod = null,
+                invitationToken = null,
+                maxAge = null,
+                claims = null,
+                uiLocales = null,
+                prompt = null,
+                requestObject = null,
+                requestObjectUri = null
+            )
+        )
+        return StartedWith(
+            state = stateSlot.captured,
+            nonce = nonceSlot.captured,
+            codeChallenge = challengeSlot.captured,
+            error = errorSlot.captured,
+            requestError = requestErrorSlot.captured
+        )
+    }
 
     @Test
     fun `startAuthorizationWith - Store code_challenge and S256 on valid PKCE request`() = runTest {

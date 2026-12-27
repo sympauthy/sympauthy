@@ -34,7 +34,7 @@ answers that lost.
 
 **A refused request carrying `prompt=none` is sent back to the client, not to the error page.** The
 error page is a page, which `none` forbids, so the browser goes straight to the `redirect_uri` with
-the error and the client's `state`, as leaving that failed session would send it. The session is
+what leaving that failed session would send, the error and the client's `state`. The session is
 still written and counted among those started; only where the browser goes changes. A request whose
 client or `redirect_uri` was refused still goes to the error page, `none` or not: RFC 6749 §4.1.2.1
 forbids redirecting to a URI that was not validated, so there is nowhere else to answer it. A
@@ -180,8 +180,10 @@ URLs, and would send the client a code it has already exchanged.
 **Leaving answers the client through the protocol.** The client has a request waiting, and RFC 6749
 §4.1.2.1 has it told the outcome on its callback, so a person [leaving the
 flow](interactive-flow.md#leaving-goes-through-this-server) is handed back to the redirect URI
-with an error, the client's `state` echoed, and no code. Leaving a session still running answers
-`access_denied`: a person declining is the client's to know.
+with an error, the client's `state` echoed, and no code. A `state` the authorize endpoint refused is
+not echoed: one holding a NUL character cannot be stored, and RFC 6749 Appendix A.5 admits none in
+a `state`. Leaving a session still running answers `access_denied`: a person declining is the
+client's to know.
 
 **Leaving a failed authorization answers the error the authorize endpoint decided when it refused
 the request.** That endpoint knows which parameter it refused, so it records the error the

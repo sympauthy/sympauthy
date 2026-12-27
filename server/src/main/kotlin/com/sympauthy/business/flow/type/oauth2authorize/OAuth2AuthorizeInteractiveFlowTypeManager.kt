@@ -197,8 +197,9 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
             null to null
         }
 
-        val (state, stateException) = parseStorableParameter("state", authorizationRequest.state)
-        val (nonce, nonceException) = parseStorableParameter("nonce", authorizationRequest.nonce)
+        // A refused value is not stored, since the session's record could not hold it.
+        val stateException = checkStorableParameter("state", authorizationRequest.state)
+        val nonceException = checkStorableParameter("nonce", authorizationRequest.nonce)
 
         val (requestedClaims, requestedClaimsException) = try {
             requestedClaimsManager.parseRequestedClaims(authorizationRequest.claims) to null
@@ -257,8 +258,8 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
 
         val session = startOAuth2Session(
             client = client,
-            clientState = state,
-            clientNonce = nonce,
+            clientState = authorizationRequest.state.takeIf { stateException == null },
+            clientNonce = authorizationRequest.nonce.takeIf { nonceException == null },
             flow = flow,
             scopes = scopes,
             requestedClaims = requestedClaims,
@@ -385,14 +386,12 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
     }
 
     /**
-     * Return [uncheckedValue], what the client sent for [parameter] to be handed back unchanged, beside the refusal it
-     * earns, null where it is acceptable. A value that [cannot be stored][isStorableText] is refused with
-     * `authorize.parameter.invalid_character` and answered as null, since the session's record could not hold it; any
-     * other is answered as sent.
+     * Return the refusal of [uncheckedValue], what the client sent for [parameter], or null where it is absent or
+     * acceptable: `authorize.parameter.invalid_character` where it [cannot be stored][isStorableText].
      */
-    internal fun parseStorableParameter(parameter: String, uncheckedValue: String?): Pair<String?, BusinessException?> {
-        if (uncheckedValue == null || isStorableText(uncheckedValue)) return uncheckedValue to null
-        return null to invalidCharacterExceptionOf(parameter)
+    internal fun checkStorableParameter(parameter: String, uncheckedValue: String?): BusinessException? {
+        if (uncheckedValue == null || isStorableText(uncheckedValue)) return null
+        return invalidCharacterExceptionOf(parameter)
     }
 
     private fun invalidCharacterExceptionOf(parameter: String) = businessExceptionOf(
