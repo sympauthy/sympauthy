@@ -250,6 +250,32 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
+    fun `parseCodeChallenge - Return error when code_challenge holds a NUL character`() {
+        val (challenge, method, error) = manager.parseCodeChallenge("test\u0000challenge", "S256")
+
+        assertNull(challenge)
+        assertNull(method)
+        assertEquals("authorize.parameter.invalid_character", error?.detailsId)
+        assertEquals("code_challenge", error?.values?.get("parameter"))
+    }
+
+    @Test
+    fun `parseStorableParameter - Answer the value as sent, a blank one and none included`() {
+        assertEquals("xyz" to null, manager.parseStorableParameter("state", "xyz"))
+        assertEquals("" to null, manager.parseStorableParameter("state", ""))
+        assertEquals(null to null, manager.parseStorableParameter("state", null))
+    }
+
+    @Test
+    fun `parseStorableParameter - Refuse a value holding a NUL character, answering it as null`() {
+        val (value, error) = manager.parseStorableParameter("nonce", "a\u0000b")
+
+        assertNull(value)
+        assertEquals("authorize.parameter.invalid_character", error?.detailsId)
+        assertEquals("nonce", error?.values?.get("parameter"))
+    }
+
+    @Test
     fun `checkRequestObject - Accept a request carrying no request object`() {
         assertNull(manager.checkRequestObject(null, null))
     }
@@ -1132,6 +1158,59 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
 
         assertEquals("authorize.pkce.missing_code_challenge", errorSlot.captured?.detailsId)
     }
+
+    @Test
+    fun `startAuthorizationWith - Refuse a state holding a NUL character ahead of PKCE, storing no state`() =
+        runTest {
+            val client = mockk<Client> {
+                every { authorizationFlow } returns null
+                every { supportsGrantType(any()) } returns true
+            }
+            setupDefaultFlow()
+            setupValidClient(client)
+            val stateSlot = slot<String?>()
+            val errorSlot = slot<BusinessException?>()
+            val requestErrorSlot = slot<OAuth2ErrorCode?>()
+            coEvery {
+                manager.startOAuth2Session(
+                    client = any(),
+                    clientState = captureNullable(stateSlot),
+                    clientNonce = any(),
+                    flow = any(),
+                    scopes = any(),
+                    redirectUri = any(),
+                    codeChallenge = any(),
+                    codeChallengeMethod = any(),
+                    invitationId = any(),
+                    error = captureNullable(errorSlot),
+                    requestError = captureNullable(requestErrorSlot)
+                )
+            } returns mockk()
+
+            manager.startAuthorizationWith(
+                UncheckedAuthorizationRequest(
+                    clientId = "client",
+                    redirectUri = "https://example.com/callback",
+                    scopes = null,
+                    state = "a\u0000b",
+                    nonce = null,
+                    codeChallenge = null,
+                    codeChallengeMethod = null,
+                    invitationToken = null,
+                    maxAge = null,
+                    claims = null,
+                    uiLocales = null,
+                    prompt = null,
+                    requestObject = null,
+                    requestObjectUri = null
+                )
+            )
+
+            assertNull(stateSlot.captured)
+            assertEquals("authorize.parameter.invalid_character", errorSlot.captured?.detailsId)
+            assertEquals("state", errorSlot.captured?.values?.get("parameter"))
+            assertEquals(OAuth2ErrorCode.INVALID_REQUEST, requestErrorSlot.captured)
+        }
 
     @Test
     fun `startAuthorizationWith - Store code_challenge and S256 on valid PKCE request`() = runTest {

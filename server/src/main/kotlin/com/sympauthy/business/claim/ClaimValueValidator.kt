@@ -3,6 +3,7 @@ package com.sympauthy.business.claim
 import com.sympauthy.business.claim.ClaimDataType.*
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
+import com.sympauthy.platform.isStorableText
 import com.sympauthy.platform.wireName
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
@@ -316,13 +317,13 @@ class ClaimValueValidator(
 }
 
 /**
- * Whether [text] can be held by a claim: it holds no NUL character.
+ * Whether [text] can be held by a claim: it [can be stored][isStorableText].
  *
- * A provider link stores the claims a provider answered with in PostgreSQL `text` columns, which refuse a NUL,
- * so a provider's claim holding one cannot be kept. A value submitted for a claim is held to the same rule, so that
- * what a claim may hold does not depend on where its value came from.
+ * A provider link stores the claims a provider answered with in PostgreSQL `text` columns, so a provider's claim
+ * that cannot be stored cannot be kept. A value submitted for a claim is held to the same rule, so that what a claim
+ * may hold does not depend on where its value came from.
  */
-fun isClaimValueText(text: String): Boolean = '\u0000' !in text
+fun isClaimValueText(text: String): Boolean = isStorableText(text)
 
 /**
  * This decimal as a [Long], or null where it carries a fraction or does not fit in one.

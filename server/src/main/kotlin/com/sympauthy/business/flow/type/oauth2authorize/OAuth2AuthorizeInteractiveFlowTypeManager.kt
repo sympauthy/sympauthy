@@ -41,6 +41,7 @@ import com.sympauthy.config.auth.AuthConfig
 import com.sympauthy.config.auth.orThrow
 import com.sympauthy.data.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2AuthorizeEntity
 import com.sympauthy.data.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2AuthorizeRepository
+import com.sympauthy.platform.isStorableText
 import com.sympauthy.platform.parseLanguageTagOrNull
 import com.sympauthy.platform.telemetry.FlowMetrics
 import com.sympauthy.platform.telemetry.Outcome
@@ -196,6 +197,9 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
             null to null
         }
 
+        val (state, stateException) = parseStorableParameter("state", authorizationRequest.state)
+        val (nonce, nonceException) = parseStorableParameter("nonce", authorizationRequest.nonce)
+
         val (requestedClaims, requestedClaimsException) = try {
             requestedClaimsManager.parseRequestedClaims(authorizationRequest.claims) to null
         } catch (e: BusinessException) {
@@ -240,6 +244,8 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
             requestObjectException to requestObjectError,
             scopeException to OAuth2ErrorCode.INVALID_SCOPE,
             redirectUriException to OAuth2ErrorCode.INVALID_REQUEST,
+            stateException to OAuth2ErrorCode.INVALID_REQUEST,
+            nonceException to OAuth2ErrorCode.INVALID_REQUEST,
             pkceException to OAuth2ErrorCode.INVALID_REQUEST,
             invitationException to OAuth2ErrorCode.INVALID_REQUEST,
             maxAgeException to OAuth2ErrorCode.INVALID_REQUEST,
@@ -251,8 +257,8 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
 
         val session = startOAuth2Session(
             client = client,
-            clientState = authorizationRequest.state,
-            clientNonce = authorizationRequest.nonce,
+            clientState = state,
+            clientNonce = nonce,
             flow = flow,
             scopes = scopes,
             requestedClaims = requestedClaims,
@@ -343,6 +349,7 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
      * - If `code_challenge` is present with no method, defaults to `S256`.
      * - If the method is provided but not recognized, returns an error.
      * - If `code_challenge` is missing, returns an error (PKCE is required for all clients per OAuth 2.1).
+     * - If `code_challenge` [cannot be stored][isStorableText], returns `authorize.parameter.invalid_character`.
      */
     internal fun parseCodeChallenge(
         uncheckedCodeChallenge: String?,
@@ -355,6 +362,10 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
                     descriptionId = "description.authorize.pkce.missing_code_challenge"
                 )
             )
+        }
+
+        if (!isStorableText(uncheckedCodeChallenge)) {
+            return Triple(null, null, invalidCharacterExceptionOf("code_challenge"))
         }
 
         val method = if (uncheckedCodeChallengeMethod.isNullOrBlank()) {
@@ -372,6 +383,23 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
 
         return Triple(uncheckedCodeChallenge, method, null)
     }
+
+    /**
+     * Return [uncheckedValue], what the client sent for [parameter] to be handed back unchanged, beside the refusal it
+     * earns, null where it is acceptable. A value that [cannot be stored][isStorableText] is refused with
+     * `authorize.parameter.invalid_character` and answered as null, since the session's record could not hold it; any
+     * other is answered as sent.
+     */
+    internal fun parseStorableParameter(parameter: String, uncheckedValue: String?): Pair<String?, BusinessException?> {
+        if (uncheckedValue == null || isStorableText(uncheckedValue)) return uncheckedValue to null
+        return null to invalidCharacterExceptionOf(parameter)
+    }
+
+    private fun invalidCharacterExceptionOf(parameter: String) = businessExceptionOf(
+        detailsId = "authorize.parameter.invalid_character",
+        descriptionId = "description.authorize.parameter.invalid_character",
+        values = arrayOf("parameter" to parameter)
+    )
 
     /**
      * Return the refusal of an authorization request carrying a request object, in [uncheckedRequest] or behind

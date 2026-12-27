@@ -13,12 +13,12 @@ user](provisional-user.md).
 
 **Every authorization request becomes a session, a refused one too.** The client and whether it may
 use the authorization code grant, the flow it is configured with, a request object, the scopes, the
-redirect URI, the PKCE challenge, an invitation, `max_age`, the `claims` parameter and `prompt` are
-each checked, and the first refusal in that order is recorded on a session created already failed.
-The person is sent to the error page, which reads the refusal off that session like any other
-failure, unless the request carried `prompt=none`, as below, and an operator finds it among the
-sessions with the rest. The OAuth2 record is written for it too, holding whatever was known, so the
-session carries the error that explains it.
+redirect URI, `state`, `nonce`, the PKCE challenge, an invitation, `max_age`, the `claims` parameter
+and `prompt` are each checked, and the first refusal in that order is recorded on a session created
+already failed. The person is sent to the error page, which reads the refusal off that session like
+any other failure, unless the request carried `prompt=none`, as below, and an operator finds it
+among the sessions with the rest. The OAuth2 record is written for it too, holding whatever was
+known, so the session carries the error that explains it.
 
 **`prompt=none` is answered `login_required`, since nobody can be signed in without a page.** A
 client sends it to learn, from a hidden iframe or a background redirect, whether the person can be

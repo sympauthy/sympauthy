@@ -195,11 +195,12 @@ FAQ](design-faq.md#is-post_logout_redirect_uri-required) holds the pages that lo
 
 **A refused logout is answered, never redirected, and revokes nothing.** A missing or foreign id
 token, a client the configuration no longer declares, a `client_id` other than the one the id token
-names, a URL the client does not list and a `state` longer than the 512 characters a `return_state`
-is held to are each a `400` with `invalid_request`. A redirect to a URL this server could not check
-is the open redirect the list exists to prevent, and one too long for the client's server to accept
-would strand the person once the grant is gone. A grant that is no longer live, or already
-collected, leaves nothing to revoke, and the person is sent to the client's page all the same.
+names, a URL the client does not list and a `state` a `return_state` would be refused for — longer
+than 512 characters, or holding a NUL — are each a `400` with `invalid_request`. A redirect to a
+URL this server could not check is the open redirect the list exists to prevent, and one too long
+for the client's server to accept would strand the person once the grant is gone. A grant that is
+no longer live, or already collected, leaves nothing to revoke, and the person is sent to the
+client's page all the same.
 
 ## How a client is told a grant was revoked
 

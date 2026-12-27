@@ -3,6 +3,7 @@ package com.sympauthy.business.client
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
+import com.sympauthy.platform.isStorableText
 import io.micronaut.http.HttpStatus.BAD_REQUEST
 import jakarta.inject.Singleton
 import java.net.URI
@@ -182,10 +183,12 @@ class ClientRedirectUriManager {
      * to it, or null where it is null or blank.
      *
      * Throws a recoverable [BusinessException] `client.return_state.too_long` where it is longer than
-     * [RETURN_STATE_MAX_LENGTH] characters.
+     * [RETURN_STATE_MAX_LENGTH] characters, and `client.return_state.invalid_character` where it
+     * [cannot be stored][isStorableText].
      *
      * The value is carried in the query of the redirect returning the end-user, and an address too long for the
-     * client's own server or proxy to accept would strand the end-user on the way back.
+     * client's own server or proxy to accept would strand the end-user on the way back. It is stored with the
+     * interactive flow session it returns from until then.
      */
     fun parseRequestedReturnState(uncheckedReturnState: String?): String? {
         val returnState = uncheckedReturnState?.takeIf { it.isNotBlank() } ?: return null
@@ -194,6 +197,12 @@ class ClientRedirectUriManager {
                 "client.return_state.too_long",
                 "description.client.return_state.too_long",
                 "maxLength" to RETURN_STATE_MAX_LENGTH.toString()
+            )
+        }
+        if (!isStorableText(returnState)) {
+            throw recoverableBusinessExceptionOf(
+                "client.return_state.invalid_character",
+                "description.client.return_state.invalid_character"
             )
         }
         return returnState

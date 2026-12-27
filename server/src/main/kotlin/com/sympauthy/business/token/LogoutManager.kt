@@ -52,6 +52,7 @@ class LogoutManager(
      * - one of the refusals of [ClientRedirectUriManager.parseRequestedPostLogoutRedirectUri].
      * - `client.return_state.too_long` where [uncheckedState] is longer than
      *   [ClientRedirectUriManager.RETURN_STATE_MAX_LENGTH] characters, for the reason a `return_state` is.
+     * - `client.return_state.invalid_character` where it holds a NUL character, as a `return_state` may not.
      */
     suspend fun revokeGrantByIdTokenHint(
         uncheckedIdTokenHint: String?,
