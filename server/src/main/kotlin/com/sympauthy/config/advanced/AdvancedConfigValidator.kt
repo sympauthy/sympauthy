@@ -345,19 +345,21 @@ class AdvancedConfigValidator {
             )
         }
 
-        if (parsed.blockSize != null && parsed.blockSize <= 0) {
-            subCtx.addError(
-                configExceptionOf("$configKeyPrefix.block-size", "config.advanced.hash.invalid_block_size")
-            )
-        }
+        val blockSize = validateIntInRange(
+            subCtx,
+            "$configKeyPrefix.block-size",
+            "config.advanced.hash.invalid_block_size",
+            parsed.blockSize,
+            1..MAX_HASH_BLOCK_SIZE
+        )
 
-        if (costParameter != null) {
+        if (blockSize != null) {
             validateIntInRange(
                 subCtx,
                 "$configKeyPrefix.parallelization-parameter",
                 "config.advanced.hash.invalid_parallelization_parameter",
                 parsed.parallelizationParameter,
-                1..Int.MAX_VALUE / (128 * costParameter * 8)
+                1..Int.MAX_VALUE / (128 * blockSize * 8)
             )
         }
 
@@ -392,7 +394,7 @@ class AdvancedConfigValidator {
             costParameter = parsed.costParameter,
             blockSize = parsed.blockSize,
             parallelizationParameter = parsed.parallelizationParameter,
-            saltLengthInBytes = parsed.saltLength / 8,
+            saltLengthInBytes = parsed.saltLength / Byte.SIZE_BITS,
             keyLengthInBytes = parsed.keyLength
         )
     }
@@ -479,6 +481,13 @@ class AdvancedConfigValidator {
          * request line the server accepts to the other parameters of the authorization request.
          */
         internal const val MAX_INVITATION_TOKEN_LENGTH = 1024
+
+        /**
+         * The largest block size scrypt can hash with. BouncyCastle splits the memory a hash takes into chunks it sizes
+         * from the cost parameter and the block size, and with any cost parameter above 2, a block size past this one
+         * leaves a chunk too small for the two blocks it writes at a time, so every hash throws.
+         */
+        internal const val MAX_HASH_BLOCK_SIZE = 512
 
         /**
          * The longest key, in bytes, scrypt is asked to derive. Far past any length that makes a hash harder to

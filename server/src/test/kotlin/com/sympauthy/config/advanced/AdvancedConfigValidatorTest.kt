@@ -582,6 +582,87 @@ class AdvancedConfigValidatorTest {
     }
 
     @Test
+    fun `validate - Keep a block size from one to the maximum`() {
+        listOf(1, AdvancedConfigValidator.MAX_HASH_BLOCK_SIZE).forEach { blockSize ->
+            val ctx = ConfigParsingContext()
+
+            val config = validator.validate(ctx, parsedConfig(blockSize = blockSize))
+
+            assertNotNull(config, "block size $blockSize")
+            assertEquals(blockSize, config!!.hashConfig.blockSize, "block size $blockSize")
+        }
+    }
+
+    @Test
+    fun `validate - Refuse a block size below one or above the maximum, and leave the parallelization unchecked`() {
+        listOf(0, -1, AdvancedConfigValidator.MAX_HASH_BLOCK_SIZE + 1, 8000).forEach { blockSize ->
+            val ctx = ConfigParsingContext()
+
+            val config = validator.validate(ctx, parsedConfig(blockSize = blockSize))
+
+            assertNull(config, "block size $blockSize")
+            assertEquals(
+                listOf(
+                    "advanced.hash.block-size" to "config.advanced.hash.invalid_block_size",
+                    "advanced.invitation.hash.block-size" to "config.advanced.hash.invalid_block_size"
+                ),
+                ctx.errors.map { it.key to it.messageId },
+                "block size $blockSize"
+            )
+            ctx.errors.forEach {
+                assertEquals(
+                    mapOf("min" to 1, "max" to AdvancedConfigValidator.MAX_HASH_BLOCK_SIZE),
+                    it.values,
+                    "block size $blockSize"
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `validate - Keep a parallelization parameter up to the most scrypt accepts with the block size`() {
+        listOf(1, 128, Int.MAX_VALUE / (128 * 8 * 8)).forEach { parallelizationParameter ->
+            val ctx = ConfigParsingContext()
+
+            val config = validator.validate(
+                ctx,
+                parsedConfig(blockSize = 8, parallelizationParameter = parallelizationParameter)
+            )
+
+            assertNotNull(config, "parallelization parameter $parallelizationParameter")
+            assertEquals(
+                parallelizationParameter,
+                config!!.hashConfig.parallelizationParameter,
+                "parallelization parameter $parallelizationParameter"
+            )
+        }
+    }
+
+    @Test
+    fun `validate - Refuse a parallelization parameter past the most scrypt accepts with the block size`() {
+        val ctx = ConfigParsingContext()
+
+        val config = validator.validate(
+            ctx,
+            parsedConfig(blockSize = 512, parallelizationParameter = Int.MAX_VALUE / (128 * 512 * 8) + 1)
+        )
+
+        assertNull(config)
+        assertEquals(
+            listOf(
+                "advanced.hash.parallelization-parameter" to
+                    "config.advanced.hash.invalid_parallelization_parameter",
+                "advanced.invitation.hash.parallelization-parameter" to
+                    "config.advanced.hash.invalid_parallelization_parameter"
+            ),
+            ctx.errors.map { it.key to it.messageId }
+        )
+        ctx.errors.forEach {
+            assertEquals(mapOf("min" to 1, "max" to Int.MAX_VALUE / (128 * 512 * 8)), it.values, it.key)
+        }
+    }
+
+    @Test
     fun `validate - Keep a validation code length from one to the maximum`() {
         listOf(1, AdvancedConfigValidator.MAX_VALIDATION_CODE_LENGTH).forEach { length ->
             val ctx = ConfigParsingContext()
@@ -634,6 +715,8 @@ class AdvancedConfigValidatorTest {
         invitationSaltLength: Int = 256,
         keyLength: Int = 32,
         invitationKeyLength: Int = 32,
+        blockSize: Int = 8,
+        parallelizationParameter: Int = 1,
         invitationTokenLength: Int = 32,
         publicJwtAlgorithm: JwtAlgorithm = JwtAlgorithm.ES256,
         accessJwtAlgorithm: JwtAlgorithm = JwtAlgorithm.ES256,
@@ -641,8 +724,8 @@ class AdvancedConfigValidatorTest {
     ): ParsedAdvancedConfig {
         val hash = ParsedHashConfig(
             costParameter = 16_384,
-            blockSize = 8,
-            parallelizationParameter = 1,
+            blockSize = blockSize,
+            parallelizationParameter = parallelizationParameter,
             saltLength = saltLength,
             keyLength = keyLength
         )
