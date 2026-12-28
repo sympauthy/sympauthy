@@ -3,6 +3,7 @@ package com.sympauthy.platform.database
 import com.sympauthy.platform.health.DatabaseCallMonitor
 import io.micronaut.context.event.BeanCreatedEvent
 import io.micronaut.context.event.BeanCreatedEventListener
+import io.r2dbc.proxy.callback.ProxyConfigHolder
 import io.r2dbc.spi.Connection
 import io.r2dbc.spi.ConnectionFactory
 import io.r2dbc.spi.ConnectionFactoryMetadata
@@ -18,13 +19,18 @@ import org.reactivestreams.Publisher
  *
  * A connection that cannot be obtained is reported whatever the driver says went wrong, a refused password
  * included: the server cannot work without the database either way.
+ *
+ * A statement on those connections holding a text the database cannot store is refused before it is sent, by
+ * [StorableTextBindParameterConverter].
  */
 class MonitoredConnectionFactory(
     private val delegate: ConnectionFactory,
     private val databaseCallMonitor: DatabaseCallMonitor
 ) : ConnectionFactory, Wrapped<ConnectionFactory> {
 
-    private val proxied = databaseCallMonitor.proxy(delegate)
+    private val proxied = databaseCallMonitor.proxy(delegate).also {
+        (it as ProxyConfigHolder).proxyConfig.refuseUnstorableText()
+    }
 
     override fun create(): Publisher<out Connection> = databaseCallMonitor.connect(proxied)
 

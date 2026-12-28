@@ -84,7 +84,7 @@ class LogoutManager(
             clientRedirectUriManager.parseRequestedPostLogoutRedirectUri(client, uncheckedPostLogoutRedirectUri)
         }
         val state = withRefusalAs(INVALID_REQUEST) {
-            clientRedirectUriManager.parseRequestedRedirectState(uncheckedState)
+            clientRedirectUriManager.parseRequestedReturnState(uncheckedState)
         }
 
         grantManager.findByIdOrNull(grantId)?.let {

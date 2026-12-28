@@ -152,20 +152,6 @@ class ClientRedirectUriManagerTest {
     }
 
     @Test
-    fun `parseRequestedReturnState - Refuse a value holding a NUL character`() {
-        val exception = assertThrows<BusinessException> {
-            manager.parseRequestedReturnState("a\u0000b")
-        }
-        assertEquals("client.return_state.invalid_character", exception.detailsId)
-        assertTrue(exception.recoverable)
-    }
-
-    @Test
-    fun `parseRequestedRedirectState - Keep a value holding a NUL character, since it is only sent back`() {
-        assertEquals("a\u0000b", manager.parseRequestedRedirectState("a\u0000b"))
-    }
-
-    @Test
     fun `parseRequestedReturnUri - Answer the client return URI when the request names none`() {
         val client = returnClient()
 

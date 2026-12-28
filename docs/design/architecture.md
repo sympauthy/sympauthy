@@ -222,6 +222,16 @@ each](../standards/testing-standard.md): a repository test starts a real databas
 and an integration test boots the server against every dialect. The repository tests are where a
 spelling is caught, and starting a PostgreSQL for them is why `test` needs Docker.
 
+**A text one of them cannot store is refused before any of them is sent it.** PostgreSQL refuses a
+NUL character in every text value, where H2 stores it, so `platform.database` checks every statement
+and every value bound to it on its way to the driver, and refuses one holding a NUL. The value came
+from outside the server, so the request carrying it is answered `400 value.invalid_character`, on
+either database, from whichever path it took to a query. Two answers stay ahead of it: the authorize
+endpoint refuses its own parameters, because RFC 6749 hands that refusal back through the client's
+redirect URI, and a claim refuses a value per property, or reads a provider's as absent. [The design
+FAQ](design-faq.md#where-is-a-value-the-database-cannot-store-refused) holds where else it could have
+been refused.
+
 ## Project layout
 
 ```

@@ -27,6 +27,7 @@ import com.sympauthy.business.token.WwwAuthenticateChallenge.InvalidToken
 import com.sympauthy.config.exception.InvalidConfigException
 import com.sympauthy.exception.LocalizedErrorMapper
 import com.sympauthy.exception.LocalizedException
+import com.sympauthy.platform.database.UnstorableTextException
 import com.sympauthy.platform.health.Condition
 import com.sympauthy.platform.health.ConditionMonitor
 import com.sympauthy.platform.health.RefusedCallException
@@ -163,6 +164,22 @@ class LocalizedExceptionHandlerTest {
 
         assertEquals(TEMPORARILY_UNAVAILABLE, oAuth2Exception.captured.errorCode)
         assertEquals("1", response.header(HttpHeaders.RETRY_AFTER))
+    }
+
+    @Test
+    fun `handle - Answer a text the database could not store, however wrapped, with value_invalid_character`() {
+        stubStatus(HttpStatus.BAD_REQUEST)
+        val answered = slot<LocalizedException>()
+        every { errorResourceMapper.toResource(capture(answered), any()) } returns mockk()
+        val failure = IllegalStateException("query failed", UnstorableTextException())
+
+        val response = handler.handle(request(), internalServerError(failure), failure)
+
+        assertEquals(HttpStatus.BAD_REQUEST, response.status)
+        assertEquals("value.invalid_character", answered.captured.detailsId)
+        assertEquals("description.value.invalid_character", answered.captured.descriptionId)
+        assertTrue(answered.captured.recoverable)
+        assertEquals(emptyList<ILoggingEvent>(), written.list)
     }
 
     @Test

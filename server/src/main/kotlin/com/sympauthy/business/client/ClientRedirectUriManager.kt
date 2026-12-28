@@ -3,7 +3,6 @@ package com.sympauthy.business.client
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
-import com.sympauthy.platform.isStorableText
 import io.micronaut.http.HttpStatus.BAD_REQUEST
 import jakarta.inject.Singleton
 import java.net.URI
@@ -179,39 +178,22 @@ class ClientRedirectUriManager {
     }
 
     /**
-     * Returns [uncheckedState], the value a client asks to have sent back in the query of the redirect returning the
-     * end-user to it, or null where it is null or blank.
+     * Returns [uncheckedReturnState], the value a client asks to have sent back with the end-user on returning
+     * to it, or null where it is null or blank.
      *
      * Throws a recoverable [BusinessException] `client.return_state.too_long` where it is longer than
-     * [RETURN_STATE_MAX_LENGTH] characters: an address too long for the client's own server or proxy to accept would
-     * strand the end-user on the way back.
+     * [RETURN_STATE_MAX_LENGTH] characters.
+     *
+     * The value is carried in the query of the redirect returning the end-user, and an address too long for the
+     * client's own server or proxy to accept would strand the end-user on the way back.
      */
-    fun parseRequestedRedirectState(uncheckedState: String?): String? {
-        val state = uncheckedState?.takeIf { it.isNotBlank() } ?: return null
-        if (state.length > RETURN_STATE_MAX_LENGTH) {
+    fun parseRequestedReturnState(uncheckedReturnState: String?): String? {
+        val returnState = uncheckedReturnState?.takeIf { it.isNotBlank() } ?: return null
+        if (returnState.length > RETURN_STATE_MAX_LENGTH) {
             throw recoverableBusinessExceptionOf(
                 "client.return_state.too_long",
                 "description.client.return_state.too_long",
                 "maxLength" to RETURN_STATE_MAX_LENGTH.toString()
-            )
-        }
-        return state
-    }
-
-    /**
-     * Returns [uncheckedReturnState], the value a client asks to have sent back with the end-user on returning
-     * from an interactive flow session, as [parseRequestedRedirectState] reads it.
-     *
-     * Throws what [parseRequestedRedirectState] throws, and a recoverable [BusinessException]
-     * `client.return_state.invalid_character` where it [cannot be stored][isStorableText]: it is stored with the
-     * session until the end-user is sent back.
-     */
-    fun parseRequestedReturnState(uncheckedReturnState: String?): String? {
-        val returnState = parseRequestedRedirectState(uncheckedReturnState) ?: return null
-        if (!isStorableText(returnState)) {
-            throw recoverableBusinessExceptionOf(
-                "client.return_state.invalid_character",
-                "description.client.return_state.invalid_character"
             )
         }
         return returnState

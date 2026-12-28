@@ -4,6 +4,7 @@ import com.sympauthy.api.exception.AccessTokenChallengeException
 import com.sympauthy.api.exception.LocalizedHttpException
 import com.sympauthy.api.exception.TemporarilyUnavailableException
 import com.sympauthy.api.exception.databaseRefusalOrNull
+import com.sympauthy.api.exception.recoverableHttpExceptionOf
 import com.sympauthy.api.exception.toOAuth2Exception
 import com.sympauthy.api.oauth2.IntrospectionController.Companion.OAUTH2_INTROSPECTION_ENDPOINT
 import com.sympauthy.api.oauth2.RevokeController.Companion.OAUTH2_REVOKE_ENDPOINT
@@ -17,6 +18,7 @@ import com.sympauthy.business.oauth2.OAuth2ErrorCode.TEMPORARILY_UNAVAILABLE
 import com.sympauthy.config.exception.InvalidConfigException
 import com.sympauthy.exception.LocalizedErrorMapper
 import com.sympauthy.exception.LocalizedException
+import com.sympauthy.platform.database.unstorableTextOrNull
 import com.sympauthy.platform.health.ConditionMonitor
 import com.sympauthy.platform.log.loggerForClass
 import com.sympauthy.platform.orDefault
@@ -66,6 +68,10 @@ class LocalizedExceptionHandler(
      * framework: the request was cut where it first needed the database, and nothing it did before that call is
      * what it is answered for.
      *
+     * A [failure] caused by a statement holding a text the database cannot store is answered, whatever form it
+     * reached here in, as a recoverable `value.invalid_character`: the text came from outside the server, and the
+     * statement was refused before it was sent.
+     *
      * Every `5xx` is logged and not only the uncoded one: a failure telling the caller the server broke
      * says nothing else on the wire, so the row, the column and the cause reach nobody unless they reach
      * the log. A `4xx` is the caller's to read and is not logged.
@@ -83,6 +89,9 @@ class LocalizedExceptionHandler(
         val databaseRefusal = failure.databaseRefusalOrNull()
         val answered = when {
             databaseRefusal != null -> TemporarilyUnavailableException(databaseRefusal)
+            failure.unstorableTextOrNull() != null -> recoverableHttpExceptionOf(
+                HttpStatus.BAD_REQUEST, "value.invalid_character", "description.value.invalid_character"
+            )
             exception is AccessTokenChallengeException && !acceptsAccessToken(request) -> exception.withoutChallenge()
             else -> exception
         }

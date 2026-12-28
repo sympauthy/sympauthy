@@ -36,6 +36,11 @@ is built with `platformExceptionOf` and answered as an
 [internal](#the-question-that-tells-the-business-failures-apart) business failure is, since
 `platform` imports no `business` exception to throw one.
 
+**A statement refused for a text the database cannot store is the one refusal `platform` raises.**
+It is the caller's, so it is no `PlatformException`: `UnstorableTextException` carries no code, and
+`api` answers it, wherever it was wrapped, as a recoverable `value.invalid_character`, as it answers
+a call the database's breaker refused with `temporarily_unavailable`.
+
 **A configuration found invalid is met as `InvalidConfigException`, never as a
 `ConfigurationException`.** The second refuses one key of the file while the server reads it, and
 the verdict at startup already wrote every one of them; the first is what a request requiring that
