@@ -238,10 +238,11 @@ grant](../design/grants.md#what-an-administrator-sees-of-a-grant) describes.
 **A factory validates the file in front of it.** Fetching a discovery document, probing a database
 and resolving DNS belong to the manager that owns the runtime relationship.
 
-**A local image is the one file besides the configuration this layer reads.** `ui.logo` and the keys
-beside it may name a file, and one that is missing, unreadable, over the limit or of another type
-takes readiness down: waiting will not change a local file, so an operator hears it in the signal
-they already watch. An image at a URL stays [the manager's to
+**A local image, and the certificate and the key the server answers HTTPS with, are the files
+besides the configuration this layer reads.** `ui.logo` and the keys beside it, and
+`server.ssl.certificate-path` and `server.ssl.key-path`, may name a file, and one that is missing,
+unreadable or does not hold what its key names takes readiness down at startup: an operator hears it
+in the signal they already watch. An image at a URL stays [the manager's to
 fetch](../design/branding.md#an-image-host-being-down-does-not-take-sign-ins-down).
 
 **A key under `config.` says the file is wrong, and a key under the feature's own prefix says the
@@ -249,7 +250,10 @@ world is.** Two codes, because only one of them is fixed by editing YAML.
 
 ## What this standard does not cover
 
-**Reloading.** Configuration is read once, at startup, and changing it is a restart.
+**Reloading.** Configuration is read once, at startup, and changing it is a restart. The certificate
+and the key are the exception: the files the paths name are read again on a period, through this
+layer's parser and validator, because cert-manager renews them under a running server, as
+[SSL](../design/ssl.md#a-renewed-certificate-is-served-without-a-restart) says.
 
 **A key set outside the file.** `System.env` and `System.properties` share a namespace with the
 whole machine, and the surface this project describes is a YAML file. The keys that bind to nothing

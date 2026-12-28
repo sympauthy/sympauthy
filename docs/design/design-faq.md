@@ -3052,6 +3052,117 @@ refused, not ignored.
 
 ---
 
+## HTTPS at the server
+
+### Is plain HTTP kept answering beside HTTPS?
+
+**Decision:** No. Once a certificate path or a key path is written, the server answers HTTPS alone,
+on `micronaut.server.port`.
+
+**Options considered:**
+
+- **HTTPS alone, on the port the deployment already writes.**
+- **Plain HTTP kept on `micronaut.server.port`, and HTTPS on a second port.**
+
+**Rationale:**
+
+A deployment that configured TLS did so to close the clear-text path, and a second port left
+answering plain HTTP keeps it open for whoever forgot to turn it off. HTTPS on a port of its own
+would also need a key and a default of its own, where keeping it on the port a deployment already
+writes changes only the scheme its proxy and its probes use. Micronaut itself answers HTTPS alone
+once TLS is on; plain HTTP beside it, and the switch that would allow it, are left open.
+
+### Does a deployment configure TLS with Micronaut's own keys?
+
+**Decision:** No. SympAuthy's own `server.ssl.certificate-path` and `server.ssl.key-path`, read by a
+configuration domain, and Micronaut's `micronaut.server.ssl` keys left undocumented.
+
+**Options considered:**
+
+- **Micronaut's keys, written by the deployment.**
+- **SympAuthy's keys, named `server.tls.certificate` and `server.tls.key`.**
+- **SympAuthy's keys, named after Micronaut's: `ssl`, `certificate-path`, `key-path`.**
+
+**Rationale:**
+
+The configuration standard leaves the keys a framework owns unchecked, so a missing file named
+under Micronaut's keys would not be reported with the other errors: Micronaut reads the files when
+the listener binds and ends the process on a missing one, before readiness can say anything. It also
+moves HTTPS to `micronaut.server.ssl.port`, 8443 by default. Keys of the server's own go through its
+configuration like any other, and following Micronaut's spelling keeps them where an operator who
+knows Micronaut looks.
+
+### What does the server answer while its certificate cannot be served?
+
+**Decision:** HTTPS, with a certificate it signs itself at startup, while readiness is down.
+
+**Options considered:**
+
+- **Exiting.**
+- **Answering nothing.**
+- **Answering plain HTTP.**
+- **Answering HTTPS with a self-signed certificate.**
+
+**Rationale:**
+
+Every other configuration error takes readiness down rather than ending the process, and a process
+that exits is restarted in a loop with nothing answering its probes. Answering nothing has
+liveness restart the server for the same result. Plain HTTP would send in the clear what the
+deployment configured TLS to protect. A self-signed certificate keeps the probes answered — a
+Kubernetes probe over HTTPS does not check the certificate — while a proxy that checks it sends no
+traffic, and the operator reads every error at once in the startup log.
+
+### Are the certificate files read again while the configuration is refused?
+
+**Decision:** No. A refused configuration, whatever it is refused for, serves what was read at
+startup until a restart.
+
+**Options considered:**
+
+- **Reading the files again regardless, so that corrected files recover without a restart.**
+- **Reading them again only while the configuration is valid.**
+
+**Rationale:**
+
+The reload is work the server repeats, and the configuration standard has such work ask readiness
+before it runs. A refused configuration is fixed by a restart everywhere else, and a server that
+recovered from one kind of refusal on its own while staying unready for every other would be one
+more state for an operator to tell apart.
+
+### Are the certificate files watched, or read on a period?
+
+**Decision:** Read on a period, `server.ssl.refresh-interval`, an hour unless the deployment
+changes it.
+
+**Options considered:**
+
+- **A watcher on the files.**
+- **A period.**
+
+**Rationale:**
+
+A Kubernetes Secret is updated by swapping the `..data` link of the directory it is mounted in, so
+the files the server names never change themselves, and a watcher looking for a change to them sees
+none. A period sees every way a file is replaced. An hour is what Keycloak reloads on, and
+cert-manager renews a certificate a third of its lifetime before it expires.
+
+### Are the TLS versions and cipher suites configurable?
+
+**Decision:** No. TLS 1.3 with the suites RFC 8446 §9.1 names, and TLS 1.2 with the four RFC 9325
+§4.2 recommends.
+
+**Options considered:**
+
+- **A configurable list, defaulting to those.**
+- **A fixed list.**
+
+**Rationale:**
+
+RFC 9325 is what BCP 195 holds a TLS server to, and a configurable list would let a deployment go
+below it. The four TLS 1.2 suites cover a certificate with an RSA key and one with an ECDSA key,
+which are the keys the server accepts. The FAPI 2.0 Security Profile constrains the same choice in
+its §5.2, and whether the server conforms to it is decided with the rest of that profile.
+
 ## Logging
 
 ### Is an ERROR written per failure, or per change of state?

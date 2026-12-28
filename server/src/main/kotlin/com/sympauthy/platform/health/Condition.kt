@@ -144,4 +144,19 @@ sealed class Condition {
         override val name get() = imageName
         override val subject get() = "The host of image '$imageName'"
     }
+
+    /**
+     * The certificate files the server reads again on a period. Its failures are the reloads that failed a check,
+     * each of which left the certificate read before in service.
+     */
+    data object Certificate : Condition() {
+        override val name = "certificate"
+        override val subject = "The certificate"
+        override val failingMessage =
+            "The certificate files failed their checks on a reload, and the certificate read before them is still " +
+                "served"
+
+        override fun describeFailures(count: Long, lost: Map<String, Long>): String =
+            "failed ${pluralize(count, "reload")}"
+    }
 }

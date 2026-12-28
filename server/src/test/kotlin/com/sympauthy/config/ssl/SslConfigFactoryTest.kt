@@ -1,0 +1,216 @@
+package com.sympauthy.config.ssl
+
+import com.sympauthy.config.ConfigParser
+import com.sympauthy.config.WrittenConfigurationKeys
+import com.sympauthy.config.exception.ConfigurationException
+import com.sympauthy.platform.ssl.TestCertificates.certificateOf
+import com.sympauthy.platform.ssl.TestCertificates.certificatePem
+import com.sympauthy.platform.ssl.TestCertificates.ecKeyPair
+import com.sympauthy.platform.ssl.TestCertificates.ed25519KeyPair
+import com.sympauthy.platform.ssl.TestCertificates.pkcs8Pem
+import com.sympauthy.platform.ssl.TestCertificates.rsaKeyPair
+import com.sympauthy.platform.ssl.TestCertificates.traditionalPem
+import com.sympauthy.platform.ssl.isKeyOf
+import io.mockk.every
+import io.mockk.mockk
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertInstanceOf
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
+import java.nio.file.Path
+import java.security.KeyPair
+import java.security.PrivateKey
+import java.time.Duration
+
+class SslConfigFactoryTest {
+
+    @TempDir
+    lateinit var directory: Path
+
+    private fun provide(
+        certificatePath: String? = null,
+        keyPath: String? = null,
+        refreshInterval: String? = "1h",
+        deploymentKeys: Set<String> = emptySet()
+    ): SslConfig {
+        val written = mockk<WrittenConfigurationKeys> {
+            every { underDeploymentFiles("server.ssl.") } returns deploymentKeys
+        }
+        val properties = mockk<SslConfigurationProperties> {
+            every { this@mockk.certificatePath } returns certificatePath
+            every { this@mockk.keyPath } returns keyPath
+            every { this@mockk.refreshInterval } returns refreshInterval
+        }
+        return SslConfigFactory(SslConfigParser(ConfigParser()), SslConfigValidator(), written)
+            .provideSslConfig(properties)
+    }
+
+    private fun SslConfig.errors(): List<Pair<String, String>> =
+        assertInstanceOf(DisabledSslConfig::class.java, this).configurationErrors!!
+            .filterIsInstance<ConfigurationException>()
+            .map { it.key to it.messageId }
+
+    private fun file(name: String, content: String): String =
+        Files.writeString(directory.resolve(name), content).toString()
+
+    /**
+     * The paths of a certificate for a new key pair, and of [encode]'s encoding of its key.
+     */
+    private fun pair(
+        keyPair: KeyPair = rsaKeyPair(),
+        encode: (PrivateKey) -> String = { traditionalPem(it) }
+    ): Pair<String, String> =
+        file("tls.crt", certificatePem(certificateOf(keyPair))) to file("tls.key", encode(keyPair.private))
+
+    @Test
+    fun `provideSslConfig - Leave HTTPS off with neither path written, the shipped interval accepted`() {
+        val config = assertInstanceOf(EnabledSslConfig::class.java, provide())
+
+        assertNull(config.https)
+        assertFalse(config.isHttps)
+    }
+
+    @Test
+    fun `provideSslConfig - Serve an RSA key in PKCS#1 or PKCS#8, and an ECDSA key in SEC 1 or PKCS#8`() {
+        listOf(rsaKeyPair(), ecKeyPair(), ecKeyPair("secp384r1"), ecKeyPair("secp521r1")).forEach { keyPair ->
+            listOf<(PrivateKey) -> String>({ traditionalPem(it) }, { pkcs8Pem(it) }).forEach { encode ->
+                val (certificatePath, keyPath) = pair(keyPair, encode)
+
+                val https = assertInstanceOf(
+                    EnabledSslConfig::class.java, provide(certificatePath, keyPath, "10s")
+                ).https!!
+
+                assertEquals(certificatePath, https.certificatePath)
+                assertEquals(keyPath, https.keyPath)
+                assertEquals(Duration.ofSeconds(10), https.refreshInterval)
+                assertTrue(https.certificatePair.key.isKeyOf(https.certificatePair.certificate))
+                assertEquals(keyPair.public, https.certificatePair.certificate.publicKey)
+            }
+        }
+    }
+
+    @Test
+    fun `provideSslConfig - Refuse a path written without the other, HTTPS still on`() {
+        val (certificatePath, keyPath) = pair()
+
+        val certificateAlone = provide(certificatePath = certificatePath)
+        val keyAlone = provide(keyPath = keyPath)
+
+        assertEquals(listOf("server.ssl.key-path" to "config.missing"), certificateAlone.errors())
+        assertEquals(listOf("server.ssl.certificate-path" to "config.missing"), keyAlone.errors())
+        assertTrue(certificateAlone.isHttps)
+        assertTrue(keyAlone.isHttps)
+        assertNull(certificateAlone.certificatePair)
+        assertNull(keyAlone.certificatePair)
+    }
+
+    @Test
+    fun `provideSslConfig - Refuse an absent refresh interval while HTTPS is on`() {
+        val (certificatePath, keyPath) = pair()
+
+        val config = provide(certificatePath, keyPath, refreshInterval = null)
+
+        assertEquals(listOf("server.ssl.refresh-interval" to "config.missing"), config.errors())
+    }
+
+    @Test
+    fun `provideSslConfig - Serve the configured pair while the refresh interval is refused`() {
+        val (certificatePath, keyPath) = pair()
+
+        val config = provide(certificatePath, keyPath, refreshInterval = "0s")
+
+        assertEquals(listOf("server.ssl.refresh-interval" to "config.duration.not_positive"), config.errors())
+        assertTrue(config.isHttps)
+        assertNotNull(config.certificatePair)
+    }
+
+    @Test
+    fun `provideSslConfig - Refuse a refresh interval the deployment wrote while HTTPS is off`() {
+        val config = provide(deploymentKeys = setOf("server.ssl.refreshInterval"))
+
+        assertEquals(listOf("server.ssl.refreshInterval" to "config.server.ssl.refresh_interval.unnecessary"),
+            config.errors())
+        assertFalse(config.isHttps)
+    }
+
+    @Test
+    fun `provideSslConfig - Refuse a missing file, and a path that is not a file, against its key`() {
+        val (certificatePath, keyPath) = pair()
+        val missing = directory.resolve("missing.pem").toString()
+
+        assertEquals(listOf("server.ssl.certificate-path" to "config.server.ssl.not_found"),
+            provide(missing, keyPath).errors())
+        assertEquals(listOf("server.ssl.key-path" to "config.server.ssl.not_found"),
+            provide(certificatePath, missing).errors())
+        assertEquals(listOf("server.ssl.certificate-path" to "config.server.ssl.unreadable"),
+            provide(directory.toString(), keyPath).errors())
+        assertEquals(listOf("server.ssl.key-path" to "config.server.ssl.unreadable"),
+            provide(certificatePath, directory.toString()).errors())
+    }
+
+    @Test
+    fun `provideSslConfig - Refuse a certificate file holding no certificate`() {
+        val (_, keyPath) = pair()
+
+        val config = provide(keyPath, keyPath)
+
+        assertEquals(listOf("server.ssl.certificate-path" to "config.server.ssl.invalid_certificate"), config.errors())
+        assertNull(config.certificatePair)
+    }
+
+    @Test
+    fun `provideSslConfig - Refuse a key that is Ed25519, encrypted, RSA under 2048 bits or on another curve`() {
+        listOf<Pair<KeyPair, (PrivateKey) -> String>>(
+            ed25519KeyPair() to { pkcs8Pem(it) },
+            rsaKeyPair() to { traditionalPem(it, encrypted = true) },
+            rsaKeyPair(1024) to { pkcs8Pem(it) },
+            ecKeyPair("secp256k1") to { traditionalPem(it) }
+        ).forEach { (keyPair, encode) ->
+            val certificatePath = file("tls.crt", certificatePem(certificateOf(rsaKeyPair())))
+            val keyPath = file("tls.key", encode(keyPair.private))
+
+            assertEquals(listOf("server.ssl.key-path" to "config.server.ssl.invalid_key"),
+                provide(certificatePath, keyPath).errors())
+        }
+    }
+
+    @Test
+    fun `provideSslConfig - Refuse a key file holding two keys, or none`() {
+        val keyPair = rsaKeyPair()
+        val certificatePath = file("tls.crt", certificatePem(certificateOf(keyPair)))
+        val twoKeys = file("two.key", pkcs8Pem(keyPair.private) + pkcs8Pem(rsaKeyPair().private))
+        val noKey = file("none.key", certificatePem(certificateOf(keyPair)))
+
+        assertEquals(listOf("server.ssl.key-path" to "config.server.ssl.invalid_key"),
+            provide(certificatePath, twoKeys).errors())
+        assertEquals(listOf("server.ssl.key-path" to "config.server.ssl.invalid_key"),
+            provide(certificatePath, noKey).errors())
+    }
+
+    @Test
+    fun `provideSslConfig - Refuse the key of another certificate`() {
+        val certificatePath = file("tls.crt", certificatePem(certificateOf(rsaKeyPair())))
+        val keyPath = file("tls.key", pkcs8Pem(rsaKeyPair().private))
+
+        assertEquals(listOf("server.ssl.key-path" to "config.server.ssl.key_mismatch"),
+            provide(certificatePath, keyPath).errors())
+    }
+
+    @Test
+    fun `provideSslConfig - Report both files refused at once`() {
+        val missing = directory.resolve("missing.pem").toString()
+
+        assertEquals(
+            listOf(
+                "server.ssl.certificate-path" to "config.server.ssl.not_found",
+                "server.ssl.key-path" to "config.server.ssl.not_found"
+            ),
+            provide(missing, missing).errors()
+        )
+    }
+}

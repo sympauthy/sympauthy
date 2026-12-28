@@ -336,3 +336,9 @@ features:
 
 ui:
   display-name: SympAuthy
+
+server:
+  ssl:
+    # An hour, as Keycloak reloads its certificate: cert-manager renews a certificate days before it expires, so a
+    # renewal is in service long before the certificate it replaces runs out.
+    refresh-interval: 1h
