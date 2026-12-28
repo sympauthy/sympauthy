@@ -20,21 +20,24 @@ class SslConfigValidator {
     /**
      * Check [parsed], and return the pair its files hold where both passed every check, whatever else was refused.
      *
-     * [deploymentSslKeys] are the keys the deployment wrote under `server.ssl` in its own files: the refresh
-     * interval the `default` environment ships is accepted while HTTPS is off.
+     * [deploymentSslKeys] are the keys the deployment wrote under `server.ssl` in its own files. Where TLS does not
+     * end at the server, each of the certificate's keys among them is refused as unnecessary, and with nothing
+     * else: the files are not read, and the refresh interval the `default` environment ships is accepted.
      */
     fun validate(
         ctx: ConfigParsingContext,
         parsed: ParsedSslConfig,
         deploymentSslKeys: Set<String>
     ): CertificatePair? {
-        validatePositiveDuration(ctx, REFRESH_INTERVAL_KEY, parsed.refreshInterval)
-        if (!parsed.isHttps) {
-            deploymentSslKeys.filter { hyphenated(it) == REFRESH_INTERVAL_KEY }.forEach { key ->
-                ctx.addError(configExceptionOf(key, "config.server.ssl.refresh_interval.unnecessary"))
+        if (parsed.termination != TlsTermination.SERVER) {
+            deploymentSslKeys.forEach { key ->
+                UNNECESSARY_UNLESS_AT_SERVER[hyphenated(key)]?.let { messageId ->
+                    ctx.addError(configExceptionOf(key, messageId))
+                }
             }
             return null
         }
+        validatePositiveDuration(ctx, REFRESH_INTERVAL_KEY, parsed.refreshInterval)
         return validateFiles(ctx, parsed.certificatePath, parsed.keyPath, parsed.files)
     }
 
@@ -88,5 +91,14 @@ class SslConfigValidator {
 
     private companion object {
         const val MIN_RSA_BITS = 2048
+
+        /**
+         * The certificate's keys, each with the code it is refused under where TLS does not end at the server.
+         */
+        val UNNECESSARY_UNLESS_AT_SERVER = mapOf(
+            CERTIFICATE_PATH_KEY to "config.server.ssl.certificate_path.unnecessary",
+            KEY_PATH_KEY to "config.server.ssl.key_path.unnecessary",
+            REFRESH_INTERVAL_KEY to "config.server.ssl.refresh_interval.unnecessary"
+        )
     }
 }

@@ -11,5 +11,6 @@ interface UrlsConfigurationProperties {
 
     companion object {
         const val URLS_KEY = "urls"
+        const val ROOT_KEY = "$URLS_KEY.root"
     }
 }

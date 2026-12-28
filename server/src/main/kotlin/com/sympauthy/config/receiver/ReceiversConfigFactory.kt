@@ -4,7 +4,7 @@ import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.auth.AuthConfig
 import com.sympauthy.config.auth.EnabledAuthConfig
 import com.sympauthy.config.urls.UrlsConfig
-import com.sympauthy.config.urls.getOrNull
+import com.sympauthy.config.urls.rootOrNull
 import io.micronaut.context.annotation.Factory
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
@@ -21,9 +21,9 @@ class ReceiversConfigFactory(
     fun provideReceivers(
         propertiesList: List<ReceiverConfigurationProperties>
     ): ReceiversConfig {
-        // A receiver's URL may be written against the deployment's root URL, which cannot be resolved from a
-        // configuration that did not build.
-        val rootUri = uncheckedUrlsConfig.getOrNull()?.root ?: return DisabledReceiversConfig(emptyList())
+        // A receiver's URL may be written against the deployment's root URL, which cannot be resolved where the root
+        // could not be read.
+        val rootUri = uncheckedUrlsConfig.rootOrNull() ?: return DisabledReceiversConfig(emptyList())
 
         val ctx = ConfigParsingContext()
         val parsed = receiversParser.parse(ctx, propertiesList, rootUri)

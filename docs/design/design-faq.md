@@ -3052,25 +3052,126 @@ refused, not ignored.
 
 ---
 
-## HTTPS at the server
+## Where TLS ends, and HTTPS at the server
+
+### How does a deployment say where TLS ends?
+
+**Decision:** One key, `server.ssl.termination`, naming the server, a proxy or nowhere. Plain HTTP
+is answered under a proxy and nowhere, and an `http` root URL or issuer accepted only nowhere.
+
+**Options considered:**
+
+- **Plain HTTP wherever no certificate is written**, as the server answered before the key.
+- **A local host keeping `http` without a key.**
+- **No way to accept `http` at all.**
+- **One boolean turning on plain HTTP and `http` URLs together.**
+- **Two keys, one for plain HTTP and one for `http` URLs.**
+- **One key naming where TLS ends.**
+
+**Rationale:**
+
+Plain HTTP wherever no certificate is written has every deployment end TLS at a proxy without
+choosing to, which RFC 9700 §4.13 accepts only while nothing but the proxy reaches the server, and
+lets a deployment hand out `http` protocol URLs on its public host without a word; Keycloak's
+production mode refuses plain HTTP unless `http-enabled` is set. A local host exempted by its name
+guesses what a key can say, and a setup on one machine writes the key once. Refusing `http` outright
+leaves no way to run Docker Compose on one machine or the Testcontainers module, which reach the
+server at `http://localhost`. One boolean would be turned on by every deployment behind a proxy to
+answer plain HTTP, and would accept an `http` public URL with it, losing the refusal where it
+matters. Two keys have a setup on one machine write both, and leave where TLS ends something the
+startup log cannot name as one value. One key with three values separates the proxy, which answers
+plain HTTP and hands out `https`, from nowhere, which does neither.
+
+### Is where TLS ends shipped as a default?
+
+**Decision:** No. Every deployment writes `server.ssl.termination`, and one that writes none is
+refused with `config.missing`, its server answering and checked as under `server` meanwhile.
+
+**Options considered:**
+
+- **`server` shipped in the `default` environment.**
+- **No value shipped.**
+
+**Rationale:**
+
+Where TLS ends is a fact of the deployment's network, and the server cannot know it. A shipped
+`server` would have every deployment behind a proxy that forgot the key answer HTTPS with no
+certificate, and every setup on one machine refuse its `http` root, each for a value nobody chose;
+refusing the absent key says what is missing in the one signal an operator watches. A server reading
+a missing key as `server` until it is written answers nothing in the clear meanwhile.
+
+### Does writing a certificate turn HTTPS on?
+
+**Decision:** No. `server.ssl.termination` alone chooses the scheme: the certificate's keys are
+required where TLS ends at the server, and refused as unnecessary elsewhere.
+
+**Options considered:**
+
+- **The certificate's keys turning HTTPS on under any value.**
+- **The certificate's keys ignored where TLS does not end at the server.**
+- **The certificate's keys refused where TLS does not end at the server.**
+
+**Rationale:**
+
+Keys turning HTTPS on would put a second place in the configuration saying where TLS ends, and the
+two could disagree: a deployment writing `proxy` beside a certificate would be answered in HTTPS by
+a server it told to answer plain HTTP. A key ignored is a setting accepted in silence that takes no
+effect, which [the configuration
+standard](../standards/config-layer-code-standard.md#the-artifacts-of-a-configuration-domain)
+refuses. Refused, each key gets that one code: the files it names are not read, since nothing would
+serve them.
+
+### Is the issuer held to the scheme and host of `urls.root`?
+
+**Decision:** No. Each is refused as `http` on its own, and neither has to share the other's scheme
+or host.
+
+**Options considered:**
+
+- **The issuer sharing its scheme and host with `urls.root`.**
+- **Each checked on its own.**
+
+**Rationale:**
+
+The two are independent today, and a deployment may issue under one host while serving its
+endpoints from another. Nothing in where TLS ends needs them tied, so tying them would refuse
+configurations that work for a reason this does not have.
+
+### Is an issuer that is no URL accepted?
+
+**Decision:** No. An issuer is an `http` or `https` URL naming a host, as `urls.root` is, and one
+that is not is refused with `config.invalid_url`.
+
+**Options considered:**
+
+- **Any string, as the issuer was accepted before.**
+- **A URL, refused otherwise.**
+
+**Rationale:**
+
+OpenID Connect Core §2 makes the issuer a URL, so `sympauthy` or `ftp://auth.example.com` is an
+issuer no relying party can use, and checking an issuer's scheme needs it to be one. The issuer is
+kept as written, since it is what a token carries and a relying party compares.
 
 ### Is plain HTTP kept answering beside HTTPS?
 
-**Decision:** No. Once a certificate path or a key path is written, the server answers HTTPS alone,
-on `micronaut.server.port`.
+**Decision:** No. Where TLS ends at the server, the server answers HTTPS alone, on
+`micronaut.server.port`.
 
 **Options considered:**
 
 - **HTTPS alone, on the port the deployment already writes.**
 - **Plain HTTP kept on `micronaut.server.port`, and HTTPS on a second port.**
+- **HTTPS on a port of its own, 8443 as Micronaut and Keycloak default to, and plain HTTP off.**
 
 **Rationale:**
 
-A deployment that configured TLS did so to close the clear-text path, and a second port left
-answering plain HTTP keeps it open for whoever forgot to turn it off. HTTPS on a port of its own
-would also need a key and a default of its own, where keeping it on the port a deployment already
-writes changes only the scheme its proxy and its probes use. Micronaut itself answers HTTPS alone
-once TLS is on; plain HTTP beside it, and the switch that would allow it, are left open.
+A deployment that has TLS end at the server does so to close the clear-text path, and a second port
+left answering plain HTTP keeps it open for whoever forgot to turn it off; `server.ssl.termination`
+names one place where TLS ends, and plain HTTP beside HTTPS would name two. HTTPS on a port of its
+own would move every image, probe and upstream with the scheme, where keeping it on the port a
+deployment already writes changes only the scheme its proxy and its probes use. Micronaut itself
+answers HTTPS alone once TLS is on; redirecting plain HTTP to HTTPS is left open.
 
 ### Does a deployment configure TLS with Micronaut's own keys?
 
@@ -3094,7 +3195,8 @@ knows Micronaut looks.
 
 ### What does the server answer while its certificate cannot be served?
 
-**Decision:** HTTPS, with a certificate it signs itself at startup, while readiness is down.
+**Decision:** HTTPS, with a certificate it signs itself at startup, while readiness is down —
+whether a file is refused or, where TLS ends at the server, neither path is written.
 
 **Options considered:**
 
@@ -3108,7 +3210,7 @@ knows Micronaut looks.
 Every other configuration error takes readiness down rather than ending the process, and a process
 that exits is restarted in a loop with nothing answering its probes. Answering nothing has
 liveness restart the server for the same result. Plain HTTP would send in the clear what the
-deployment configured TLS to protect. A self-signed certificate keeps the probes answered — a
+deployment said ends TLS at the server. A self-signed certificate keeps the probes answered — a
 Kubernetes probe over HTTPS does not check the certificate — while a proxy that checks it sends no
 traffic, and the operator reads every error at once in the startup log.
 

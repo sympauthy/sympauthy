@@ -22,9 +22,10 @@ class SslConfigFactory(
         val parsed = sslParser.parse(ctx, properties)
         val pair = sslValidator.validate(ctx, parsed, writtenConfigurationKeys.underDeploymentFiles("$SSL_KEY."))
         return when {
-            ctx.hasErrors -> DisabledSslConfig(ctx.errors, isHttps = parsed.isHttps, certificatePair = pair)
-            !parsed.isHttps -> EnabledSslConfig(https = null)
+            ctx.hasErrors -> DisabledSslConfig(ctx.errors, termination = parsed.termination, certificatePair = pair)
+            parsed.termination != TlsTermination.SERVER -> EnabledSslConfig(parsed.termination, https = null)
             else -> EnabledSslConfig(
+                parsed.termination,
                 HttpsConfig(
                     certificatePath = parsed.certificatePath!!,
                     keyPath = parsed.keyPath!!,

@@ -21,8 +21,8 @@ The server reads a YAML file named by `MICRONAUT_CONFIG_FILES`, and layers it ov
 selected by `MICRONAUT_ENVIRONMENTS`. For development, put yours in `config/application.yml` —
 git ignores every YAML file in that directory, and none is shipped there.
 
-A development configuration needs four things: a datasource, an issuer, at least one client, and the
-page addresses of a flow. This is enough to sign in end to end:
+A development configuration needs a datasource, an issuer, at least one client, the page addresses
+of a flow, and to say that nobody reaches the server over TLS. This is enough to sign in end to end:
 
 ```yaml
 r2dbc:
@@ -35,6 +35,10 @@ auth:
 
 urls:
   root: http://localhost:8080
+
+server:
+  ssl:
+    termination: none
 
 templates:
   clients:
@@ -61,6 +65,10 @@ flows:
     validate-claims: http://localhost:5173/claims/validate
     error: http://localhost:5173/error
 ```
+
+**`server.ssl.termination: none` is what lets the server answer plain HTTP at `http://localhost`.**
+Without it the server answers HTTPS, from a certificate the file does not name, and refuses an
+`http` root and issuer — see [SSL](ssl.md#the-configuration-says-where-tls-ends).
 
 **The flow addresses point at the sign-in pages, which are a separate application.** They do not
 have to be running for the server to start, but a flow cannot be completed without them.

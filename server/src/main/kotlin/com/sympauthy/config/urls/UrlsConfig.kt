@@ -21,14 +21,31 @@ data class EnabledUrlsConfig(
     val isRootLocal: Boolean = root.hasLocalHost()
 }
 
+/**
+ * A configuration refused, holding the [root] where it was read and then refused, as an `http` root is where TLS ends
+ * at the server or at a proxy.
+ */
 class DisabledUrlsConfig(
-    configurationErrors: List<ConfigurationException>
+    configurationErrors: List<ConfigurationException>,
+    val root: URI? = null
 ) : UrlsConfig(configurationErrors)
 
 fun UrlsConfig.getOrNull(): EnabledUrlsConfig? {
     return when (this) {
         is EnabledUrlsConfig -> this
         is DisabledUrlsConfig -> null
+    }
+}
+
+/**
+ * The root as it was read, whether or not it was refused, or null where it could not be read: what a URL written
+ * against the root is resolved against while the configuration is checked, so that an error of its own is reported
+ * beside the root's.
+ */
+fun UrlsConfig.rootOrNull(): URI? {
+    return when (this) {
+        is EnabledUrlsConfig -> root
+        is DisabledUrlsConfig -> root
     }
 }
 

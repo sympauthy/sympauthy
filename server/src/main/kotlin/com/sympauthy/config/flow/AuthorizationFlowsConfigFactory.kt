@@ -4,7 +4,7 @@ import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.mfa.EnabledMfaConfig
 import com.sympauthy.config.mfa.MfaConfig
 import com.sympauthy.config.urls.UrlsConfig
-import com.sympauthy.config.urls.getOrNull
+import com.sympauthy.config.urls.rootOrNull
 import io.micronaut.context.annotation.Factory
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
@@ -21,7 +21,7 @@ class AuthorizationFlowsConfigFactory(
     fun provideAuthorizationFlows(
         propertiesList: List<AuthorizationFlowConfigurationProperties>
     ): AuthorizationFlowsConfig {
-        val rootUri = uncheckedUrlsConfig.getOrNull()?.root
+        val rootUri = uncheckedUrlsConfig.rootOrNull()
             ?: return DisabledAuthorizationFlowsConfig(emptyList())
 
         val ctx = ConfigParsingContext()

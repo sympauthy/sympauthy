@@ -3,16 +3,25 @@ package com.sympauthy.config.auth
 import com.sympauthy.config.ConfigParser
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.auth.AuthConfigurationProperties.Companion.AUTH_KEY
+import com.sympauthy.config.auth.AuthConfigurationProperties.Companion.ISSUER_KEY
 import com.sympauthy.config.auth.AuthorizationCodeConfigurationProperties.Companion.AUTHORIZATION_CODE_KEY
 import com.sympauthy.config.auth.ByPasswordConfigurationProperties.Companion.BY_PASSWORD_KEY
 import com.sympauthy.config.auth.GrantConfigurationProperties.Companion.GRANT_KEY
 import com.sympauthy.config.auth.InteractiveFlowConfigurationProperties.Companion.INTERACTIVE_FLOW_KEY
 import com.sympauthy.config.auth.TokenConfigurationProperties.Companion.TOKEN_KEY
 import jakarta.inject.Singleton
+import java.net.URI
 import java.time.Duration
 
 data class ParsedAuthConfig(
+    /**
+     * The issuer as written, which is what a token carries.
+     */
     val issuer: String?,
+    /**
+     * The issuer read as a URL, null where it is no `http` or `https` URL naming a host.
+     */
+    val issuerUri: URI?,
     val accessExpiration: Duration?,
     val idExpiration: Duration?,
     val refreshEnabled: Boolean?,
@@ -42,7 +51,10 @@ class AuthConfigParser(
         byPasswordProperties: ByPasswordConfigurationProperties?
     ): ParsedAuthConfig {
         val issuer = ctx.parse {
-            parser.getStringOrThrow(properties, "$AUTH_KEY.issuer", AuthConfigurationProperties::issuer)
+            parser.getStringOrThrow(properties, ISSUER_KEY, AuthConfigurationProperties::issuer)
+        }
+        val issuerUri = issuer?.let {
+            ctx.parse { parser.getAbsoluteUriOrThrow(properties, ISSUER_KEY, AuthConfigurationProperties::issuer) }
         }
 
         val accessExpiration = ctx.parse {
@@ -137,6 +149,7 @@ class AuthConfigParser(
 
         return ParsedAuthConfig(
             issuer = issuer,
+            issuerUri = issuerUri,
             accessExpiration = accessExpiration,
             idExpiration = idExpiration,
             refreshEnabled = refreshEnabled,

@@ -1,7 +1,11 @@
 package com.sympauthy.platform.ssl
 
+import com.sympauthy.config.exception.configExceptionOf
+import com.sympauthy.config.ssl.DisabledSslConfig
 import com.sympauthy.config.ssl.EnabledSslConfig
 import com.sympauthy.config.ssl.HttpsConfig
+import com.sympauthy.config.ssl.SslConfig
+import com.sympauthy.config.ssl.TlsTermination
 import io.micronaut.http.netty.NettySslContextBuilder
 import io.micronaut.http.server.HttpServerConfiguration
 import io.mockk.every
@@ -16,16 +20,17 @@ import java.util.Optional
 
 class ConfiguredServerSslBuilderTest {
 
-    private fun builder(https: HttpsConfig?, port: Int? = null) = ConfiguredServerSslBuilder(
-        EnabledSslConfig(https),
-        mockk<HttpServerConfiguration> { every { this@mockk.port } returns Optional.ofNullable(port) }
-    )
+    private fun builder(config: SslConfig = EnabledSslConfig(TlsTermination.SERVER, https()), port: Int? = null) =
+        ConfiguredServerSslBuilder(
+            config,
+            mockk<HttpServerConfiguration> { every { this@mockk.port } returns Optional.ofNullable(port) }
+        )
 
     private fun https() = HttpsConfig("tls.crt", "tls.key", Duration.ofHours(1), CertificatePair.selfSigned())
 
     @Test
     fun `getSslConfiguration - Answer HTTPS on the server's own port, with the certificate the provider publishes`() {
-        val configuration = builder(https(), port = 9443).sslConfiguration
+        val configuration = builder(port = 9443).sslConfiguration
 
         assertTrue(configuration.isEnabled)
         assertEquals(9443, configuration.port)
@@ -34,17 +39,30 @@ class ConfiguredServerSslBuilderTest {
 
     @Test
     fun `getSslConfiguration - Answer HTTPS on the default port where none is configured`() {
-        assertEquals(HttpServerConfiguration.DEFAULT_PORT, builder(https()).sslConfiguration.port)
+        assertEquals(HttpServerConfiguration.DEFAULT_PORT, builder().sslConfiguration.port)
     }
 
     @Test
-    fun `getSslConfiguration - Leave HTTPS off where no path is written`() {
-        assertFalse(builder(https = null).sslConfiguration.isEnabled)
+    fun `getSslConfiguration - Answer HTTPS where TLS ends at the server and the configuration is refused`() {
+        val refused = DisabledSslConfig(
+            listOf(configExceptionOf("server.ssl.certificate-path", "config.missing")),
+            termination = TlsTermination.SERVER,
+            certificatePair = null
+        )
+
+        assertTrue(builder(refused).sslConfiguration.isEnabled)
+    }
+
+    @Test
+    fun `getSslConfiguration - Leave HTTPS off where TLS ends at a proxy or nowhere`() {
+        listOf(TlsTermination.PROXY, TlsTermination.NONE).forEach { termination ->
+            assertFalse(builder(EnabledSslConfig(termination, https = null)).sslConfiguration.isEnabled)
+        }
     }
 
     @Test
     fun `getSslConfiguration - Build a context the JDK engine accepts, offering only the versions and suites fixed`() {
-        val configuration = builder(https()).sslConfiguration
+        val configuration = builder().sslConfiguration
         val context = NettySslContextBuilder(true)
             .openssl(false)
             .keyStore(CertificatePair.selfSigned().toKeyStore())

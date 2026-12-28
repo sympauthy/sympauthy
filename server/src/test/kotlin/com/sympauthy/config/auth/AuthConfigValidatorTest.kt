@@ -12,10 +12,12 @@ import com.sympauthy.business.password.PasswordRule
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.claim.EnabledClaimsConfig
 import com.sympauthy.config.exception.configExceptionOf
+import com.sympauthy.config.ssl.TlsTermination
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
+import java.net.URI
 import java.time.Duration
 
 class AuthConfigValidatorTest {
@@ -58,6 +60,7 @@ class AuthConfigValidatorTest {
 
     private fun parsedAuth(
         identifierClaims: List<String>,
+        issuer: String = "https://auth.example.com",
         accessExpiration: Duration = Duration.ofMinutes(5),
         idExpiration: Duration? = Duration.ofMinutes(5),
         refreshEnabled: Boolean? = false,
@@ -69,7 +72,8 @@ class AuthConfigValidatorTest {
         byPasswordMinLength: Int? = 15,
         byPasswordMaxLength: Int? = null
     ) = ParsedAuthConfig(
-        issuer = "https://auth.example.com",
+        issuer = issuer,
+        issuerUri = URI(issuer),
         accessExpiration = accessExpiration,
         idExpiration = idExpiration,
         refreshEnabled = refreshEnabled,
@@ -87,7 +91,9 @@ class AuthConfigValidatorTest {
 
     private fun validate(identifierClaims: List<String>, vararg claims: Claim): ConfigParsingContext {
         val ctx = ConfigParsingContext()
-        validator.validate(ctx, parsedAuth(identifierClaims), EnabledClaimsConfig(claims.toList()), emptySet())
+        validator.validate(
+            ctx, parsedAuth(identifierClaims), EnabledClaimsConfig(claims.toList()), emptySet(), TlsTermination.SERVER
+        )
         return ctx
     }
 
@@ -106,7 +112,8 @@ class AuthConfigValidatorTest {
                 byPasswordMaxLength = maxLength
             ),
             EnabledClaimsConfig(listOf(claim("email", ClaimDataType.EMAIL))),
-            emptySet()
+            emptySet(),
+            TlsTermination.SERVER
         )
         return ctx to validated?.byPassword?.passwordRules
     }
@@ -126,7 +133,8 @@ class AuthConfigValidatorTest {
                 byPasswordEnabled = false
             ),
             EnabledClaimsConfig(emptyList()),
-            deploymentTokenKeys
+            deploymentTokenKeys,
+            TlsTermination.SERVER
         )
         return ctx to validated?.token?.refreshExpiration
     }
@@ -224,7 +232,8 @@ class AuthConfigValidatorTest {
                 grantExpiration = Duration.ZERO
             ),
             EnabledClaimsConfig(emptyList()),
-            emptySet()
+            emptySet(),
+            TlsTermination.SERVER
         )
 
         assertNull(validated)
@@ -332,7 +341,8 @@ class AuthConfigValidatorTest {
             ctx,
             parsedAuth(listOf("email"), accessExpiration = Duration.ofMinutes(7), idExpiration = null),
             EnabledClaimsConfig(listOf(claim("email", ClaimDataType.EMAIL))),
-            emptySet()
+            emptySet(),
+            TlsTermination.SERVER
         )
 
         assertEquals(emptyList<String>(), ctx.errors.map { it.messageId })
@@ -348,7 +358,8 @@ class AuthConfigValidatorTest {
             ctx,
             parsedAuth(emptyList(), accessExpiration = Duration.ZERO, idExpiration = null),
             EnabledClaimsConfig(emptyList()),
-            emptySet()
+            emptySet(),
+            TlsTermination.SERVER
         )
 
         assertEquals(
@@ -364,7 +375,8 @@ class AuthConfigValidatorTest {
             ctx,
             parsedAuth(listOf("email"), grantExpiration = Duration.ofHours(1)),
             EnabledClaimsConfig(listOf(claim("email", ClaimDataType.EMAIL))),
-            emptySet()
+            emptySet(),
+            TlsTermination.SERVER
         )
 
         assertEquals(emptyList<String>(), ctx.errors.map { it.messageId })
@@ -414,5 +426,46 @@ class AuthConfigValidatorTest {
         )
 
         assertFalse(ctx.hasErrors)
+    }
+
+    @Test
+    fun `validate - Refuse an http issuer unless TLS ends nowhere`() {
+        TlsTermination.entries.forEach { termination ->
+            val ctx = ConfigParsingContext()
+
+            validator.validate(
+                ctx,
+                parsedAuth(emptyList(), issuer = "http://localhost:8080", byPasswordEnabled = false),
+                EnabledClaimsConfig(emptyList()),
+                emptySet(),
+                termination
+            )
+
+            val expected = if (termination == TlsTermination.NONE) {
+                emptyList()
+            } else {
+                listOf(
+                    Triple("auth.issuer", "config.auth.issuer_not_https", mapOf("issuer" to "http://localhost:8080"))
+                )
+            }
+            assertEquals(expected, ctx.errors.map { Triple(it.key, it.messageId, it.values) }, "under $termination")
+        }
+    }
+
+    @Test
+    fun `validate - Accept an https issuer wherever TLS ends`() {
+        TlsTermination.entries.forEach { termination ->
+            val ctx = ConfigParsingContext()
+
+            validator.validate(
+                ctx,
+                parsedAuth(emptyList(), byPasswordEnabled = false),
+                EnabledClaimsConfig(emptyList()),
+                emptySet(),
+                termination
+            )
+
+            assertEquals(emptyList<String>(), ctx.errors.map { it.messageId }, "under $termination")
+        }
     }
 }

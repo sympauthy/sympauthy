@@ -15,5 +15,6 @@ interface AuthConfigurationProperties {
 
     companion object {
         const val AUTH_KEY = "auth"
+        const val ISSUER_KEY = "$AUTH_KEY.issuer"
     }
 }

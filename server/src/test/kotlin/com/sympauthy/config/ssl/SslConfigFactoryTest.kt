@@ -38,12 +38,14 @@ class SslConfigFactoryTest {
         certificatePath: String? = null,
         keyPath: String? = null,
         refreshInterval: String? = "1h",
-        deploymentKeys: Set<String> = emptySet()
+        deploymentKeys: Set<String> = emptySet(),
+        termination: String? = "server"
     ): SslConfig {
         val written = mockk<WrittenConfigurationKeys> {
             every { underDeploymentFiles("server.ssl.") } returns deploymentKeys
         }
         val properties = mockk<SslConfigurationProperties> {
+            every { this@mockk.termination } returns termination
             every { this@mockk.certificatePath } returns certificatePath
             every { this@mockk.keyPath } returns keyPath
             every { this@mockk.refreshInterval } returns refreshInterval
@@ -70,11 +72,105 @@ class SslConfigFactoryTest {
         file("tls.crt", certificatePem(certificateOf(keyPair))) to file("tls.key", encode(keyPair.private))
 
     @Test
-    fun `provideSslConfig - Leave HTTPS off with neither path written, the shipped interval accepted`() {
-        val config = assertInstanceOf(EnabledSslConfig::class.java, provide())
+    fun `provideSslConfig - Answer plain HTTP where TLS ends at a proxy or nowhere, the shipped interval accepted`() {
+        listOf("proxy" to TlsTermination.PROXY, "none" to TlsTermination.NONE).forEach { (written, termination) ->
+            val config = assertInstanceOf(EnabledSslConfig::class.java, provide(termination = written))
 
-        assertNull(config.https)
-        assertFalse(config.isHttps)
+            assertEquals(termination, config.termination)
+            assertNull(config.https)
+            assertFalse(config.isHttps)
+        }
+    }
+
+    @Test
+    fun `provideSslConfig - Refuse only each certificate key written where TLS ends at a proxy or nowhere`() {
+        val missing = directory.resolve("missing.pem").toString()
+        listOf("proxy", "none").forEach { termination ->
+            val config = provide(
+                certificatePath = missing,
+                keyPath = missing,
+                refreshInterval = "0s",
+                deploymentKeys = setOf(
+                    "server.ssl.certificatePath", "server.ssl.key-path", "server.ssl.refresh-interval"
+                ),
+                termination = termination
+            )
+
+            assertEquals(
+                listOf(
+                    "server.ssl.certificatePath" to "config.server.ssl.certificate_path.unnecessary",
+                    "server.ssl.key-path" to "config.server.ssl.key_path.unnecessary",
+                    "server.ssl.refresh-interval" to "config.server.ssl.refresh_interval.unnecessary"
+                ),
+                config.errors(),
+                termination
+            )
+            assertFalse(config.isHttps)
+            assertNull(config.certificatePair)
+        }
+    }
+
+    @Test
+    fun `provideSslConfig - Refuse a lone certificate path where TLS ends at a proxy, without reading it`() {
+        val config = provide(
+            certificatePath = directory.resolve("missing.pem").toString(),
+            deploymentKeys = setOf("server.ssl.certificate-path"),
+            termination = "proxy"
+        )
+
+        assertEquals(
+            listOf("server.ssl.certificate-path" to "config.server.ssl.certificate_path.unnecessary"),
+            config.errors()
+        )
+    }
+
+    @Test
+    fun `provideSslConfig - Require both paths where TLS ends at the server, a refresh interval written or not`() {
+        listOf(emptySet(), setOf("server.ssl.refresh-interval")).forEach { deploymentKeys ->
+            val config = provide(refreshInterval = "30m", deploymentKeys = deploymentKeys)
+
+            assertEquals(
+                listOf(
+                    "server.ssl.certificate-path" to "config.missing",
+                    "server.ssl.key-path" to "config.missing"
+                ),
+                config.errors()
+            )
+            assertTrue(config.isHttps)
+            assertNull(config.certificatePair)
+        }
+    }
+
+    @Test
+    fun `provideSslConfig - Require the refresh interval beside both paths where no default is shipped`() {
+        val config = provide(refreshInterval = null)
+
+        assertEquals(
+            listOf(
+                "server.ssl.certificate-path" to "config.missing",
+                "server.ssl.key-path" to "config.missing",
+                "server.ssl.refresh-interval" to "config.missing"
+            ),
+            config.errors()
+        )
+    }
+
+    @Test
+    fun `provideSslConfig - Read a refused or missing termination as TLS ending at the server`() {
+        listOf("nowhere" to "config.invalid_enum_value", null to "config.missing").forEach { (written, messageId) ->
+            val config = provide(termination = written)
+
+            assertEquals(
+                listOf(
+                    "server.ssl.termination" to messageId,
+                    "server.ssl.certificate-path" to "config.missing",
+                    "server.ssl.key-path" to "config.missing"
+                ),
+                config.errors()
+            )
+            assertEquals(TlsTermination.SERVER, config.termination)
+            assertTrue(config.isHttps)
+        }
     }
 
     @Test
@@ -129,15 +225,6 @@ class SslConfigFactoryTest {
         assertEquals(listOf("server.ssl.refresh-interval" to "config.duration.not_positive"), config.errors())
         assertTrue(config.isHttps)
         assertNotNull(config.certificatePair)
-    }
-
-    @Test
-    fun `provideSslConfig - Refuse a refresh interval the deployment wrote while HTTPS is off`() {
-        val config = provide(deploymentKeys = setOf("server.ssl.refreshInterval"))
-
-        assertEquals(listOf("server.ssl.refreshInterval" to "config.server.ssl.refresh_interval.unnecessary"),
-            config.errors())
-        assertFalse(config.isHttps)
     }
 
     @Test

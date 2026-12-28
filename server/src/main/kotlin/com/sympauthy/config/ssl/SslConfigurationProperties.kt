@@ -8,6 +8,12 @@ import io.micronaut.core.annotation.Nullable
 interface SslConfigurationProperties {
 
     /**
+     * Where TLS ends: at the server, at a proxy, or nowhere.
+     */
+    @get:Nullable
+    val termination: String?
+
+    /**
      * The path of a PEM file holding the certificate, followed by the intermediate certificates of its chain.
      */
     @get:Nullable
@@ -24,6 +30,7 @@ interface SslConfigurationProperties {
 
     companion object {
         const val SSL_KEY = "server.ssl"
+        const val TERMINATION_KEY = "$SSL_KEY.termination"
         const val CERTIFICATE_PATH_KEY = "$SSL_KEY.certificate-path"
         const val KEY_PATH_KEY = "$SSL_KEY.key-path"
         const val REFRESH_INTERVAL_KEY = "$SSL_KEY.refresh-interval"

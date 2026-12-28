@@ -31,6 +31,8 @@ import com.sympauthy.config.mfa.orThrow
 import com.sympauthy.config.scope.ScopeTemplatesConfig
 import com.sympauthy.config.scope.orNull
 import com.sympauthy.config.scope.orThrow
+import com.sympauthy.config.ssl.SslConfig
+import com.sympauthy.config.ssl.TlsTermination
 import com.sympauthy.config.urls.EnabledUrlsConfig
 import com.sympauthy.config.urls.UrlsConfig
 import com.sympauthy.config.urls.getOrNull
@@ -68,6 +70,7 @@ class ApplicationReadinessStatusPrinter(
     @Inject private val uncheckedAuthConfig: AuthConfig,
     @Inject private val uncheckedMfaConfig: MfaConfig,
     @Inject private val uncheckedUrlsConfig: UrlsConfig,
+    @Inject private val uncheckedSslConfig: SslConfig,
     @Inject private val claimTemplatesConfig: ClaimTemplatesConfig,
     @Inject private val scopeTemplatesConfig: ScopeTemplatesConfig,
     @Inject private val clientTemplatesConfig: kotlinx.coroutines.flow.Flow<ClientTemplatesConfig>,
@@ -109,6 +112,12 @@ class ApplicationReadinessStatusPrinter(
         logger.info { "SympAuthy v$version is ready and has found the following elements in its configuration:" }
         val authConfig = uncheckedAuthConfig.orThrow()
         logger.info { "- Issuer: ${authConfig.issuer}" }
+        val terminationLabel = when (uncheckedSslConfig.termination) {
+            TlsTermination.SERVER -> "at the server"
+            TlsTermination.PROXY -> "at a proxy"
+            TlsTermination.NONE -> "nowhere"
+        }
+        logger.info { "- TLS ends $terminationLabel." }
 
         val byPasswordLabel = if (authConfig.byPassword.enabled) "enabled" else "disabled"
         logger.info { "- Authentication by password: $byPasswordLabel." }
