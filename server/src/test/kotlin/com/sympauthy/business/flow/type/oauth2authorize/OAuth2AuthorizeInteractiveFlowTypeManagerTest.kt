@@ -162,6 +162,17 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
+    fun `getTemporarilyUnavailableRedirectUriOrNull - Send no state holding a NUL character back`() = runTest {
+        stubRedirectUri("https://client.example/callback")
+
+        val uri = manager.getTemporarilyUnavailableRedirectUriOrNull(
+            unavailableRequest(clientId = "client", redirectUri = "https://client.example/callback", state = "a\u0000b")
+        )
+
+        assertEquals(URI("https://client.example/callback?error=temporarily_unavailable"), uri)
+    }
+
+    @Test
     fun `getTemporarilyUnavailableRedirectUriOrNull - Answer null for an unknown client`() = runTest {
         coEvery { clientManager.parseRequestedClient("unknown") } throws businessExceptionOf("client.unknown")
 

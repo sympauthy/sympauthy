@@ -94,7 +94,8 @@ and a repeated one dropped, and a `prompt` holding no value is not sent.
 **A request the database's circuit breaker cuts becomes no session**, since the session cannot be
 written. Once its client and `redirect_uri` are validated, which needs only the configuration, it is
 sent back to the client with `error=temporarily_unavailable` and its `state`, as RFC 6749 §4.1.2.1
-sends an error back, and the person sees no error page; otherwise it is answered `503`, as
+sends an error back — a `state` holding a NUL character left out, as from every error — and the
+person sees no error page; otherwise it is answered `503`, as
 [logging](logging.md#a-request-that-needs-the-database-while-it-is-not-called) says of every request
 needing the database. Either is counted among the sessions started, as a request refused before a
 person sees a page.

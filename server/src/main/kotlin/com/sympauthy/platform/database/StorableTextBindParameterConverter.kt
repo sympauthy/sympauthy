@@ -30,13 +30,15 @@ object StorableTextBindParameterConverter : BindParameterConverter {
     }
 
     /**
-     * Whether [value] holds no text the database cannot store, looking into the parameter and the array it may be
-     * bound as.
+     * Whether [value] holds no text the database cannot store, looking into the parameter, the array, the collection
+     * and the map it may be bound as.
      */
     private fun isStorable(value: Any?): Boolean = when (value) {
-        is String -> isStorableText(value)
+        is CharSequence -> isStorableText(value.toString())
         is Parameter -> isStorable(value.value)
         is Array<*> -> value.all(::isStorable)
+        is Iterable<*> -> value.all(::isStorable)
+        is Map<*, *> -> value.all { (key, entry) -> isStorable(key) && isStorable(entry) }
         else -> true
     }
 }

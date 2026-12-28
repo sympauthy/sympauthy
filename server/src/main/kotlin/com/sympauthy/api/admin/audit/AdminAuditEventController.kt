@@ -11,6 +11,7 @@ import com.sympauthy.api.SIZE_PARAMETER_DESCRIPTION
 import com.sympauthy.api.SORT_PARAMETER_DESCRIPTION
 import com.sympauthy.api.TemporarilyUnavailableResponse
 import com.sympauthy.api.UNAUTHORIZED_RESPONSE_DESCRIPTION
+import com.sympauthy.api.VALUE_INVALID_CHARACTER_BAD_REQUEST_DESCRIPTION
 import com.sympauthy.api.admin.AdminCollectionCapabilitiesResource
 import com.sympauthy.api.admin.AdminCollectionCapabilitiesResourceMapper
 import com.sympauthy.api.collectionCriteriaOf
@@ -68,7 +69,11 @@ class AdminAuditEventController(
         ],
         responses = [
             ApiResponse(responseCode = "200", description = "Paginated list of security events."),
-            ApiResponse(responseCode = "400", description = COLLECTION_BAD_REQUEST_DESCRIPTION),
+            ApiResponse(
+                responseCode = "400",
+                description = COLLECTION_BAD_REQUEST_DESCRIPTION + "\n" +
+                    VALUE_INVALID_CHARACTER_BAD_REQUEST_DESCRIPTION
+            ),
             ApiResponse(responseCode = "401", description = UNAUTHORIZED_RESPONSE_DESCRIPTION),
             ApiResponse(
                 responseCode = "403",

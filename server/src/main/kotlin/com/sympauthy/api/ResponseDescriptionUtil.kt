@@ -50,6 +50,13 @@ const val PARAMETER_MALFORMED_BAD_REQUEST_DESCRIPTION =
     "- `parameter.malformed`: a parameter cannot be read as its type."
 
 /**
+ * The line of the `400` an operation answers with when a value it stores or searches by holds a character the
+ * database cannot store.
+ */
+const val VALUE_INVALID_CHARACTER_BAD_REQUEST_DESCRIPTION =
+    "- `value.invalid_character`: a value holds a NUL character, which this server cannot store."
+
+/**
  * The lines of the `400` an operation taking a JSON body answers with when the body cannot be read.
  */
 const val BODY_BAD_REQUEST_DESCRIPTION =
@@ -81,7 +88,8 @@ const val RETURN_URI_BAD_REQUEST_DESCRIPTION =
         "- `client.return_uri.invalid`: `return_uri` cannot be read as a URL.\n" +
         "- `client.return_uri.not_allowed`: `return_uri` is neither the client's `clients.<id>.return-uri` nor " +
         "one of its `clients.<id>.allowed-return-uris`.\n" +
-        "- `client.return_state.too_long`: `return_state` is longer than 512 characters."
+        "- `client.return_state.too_long`: `return_state` is longer than 512 characters.\n" +
+        VALUE_INVALID_CHARACTER_BAD_REQUEST_DESCRIPTION
 
 /**
  * What an operation starting an interactive flow session a client returns from says of that return.

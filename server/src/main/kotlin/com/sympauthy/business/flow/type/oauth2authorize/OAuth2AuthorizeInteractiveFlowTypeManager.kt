@@ -322,6 +322,9 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
      * RFC 6749 §4.1.2.1 sends an error back to a client. Return null where its client or its `redirect_uri` is not
      * one this server validates, since the error cannot be sent there.
      *
+     * A `state` [checkStorableParameter] refuses is left out, as it is from every error the authorize endpoint sends
+     * back.
+     *
      * Neither check needs the database: the clients and their redirect URIs are the configuration's.
      */
     suspend fun getTemporarilyUnavailableRedirectUriOrNull(authorizationRequest: UncheckedAuthorizationRequest): URI? {
@@ -333,7 +336,9 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
         }
         val builder = UriBuilder.of(redirectUri)
             .queryParam("error", OAuth2ErrorCode.TEMPORARILY_UNAVAILABLE.errorCode)
-        authorizationRequest.state?.let { builder.queryParam("state", it) }
+        authorizationRequest.state
+            ?.takeIf { checkStorableParameter("state", it) == null }
+            ?.let { builder.queryParam("state", it) }
         return builder.build()
     }
 

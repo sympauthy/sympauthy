@@ -1,5 +1,6 @@
 package com.sympauthy.platform.health
 
+import com.sympauthy.platform.causeOfTypeOrNull
 import java.time.Duration
 
 /**
@@ -28,5 +29,4 @@ class RefusedCallException(
  * The refusal of a call that caused this failure, wherever it was wrapped on its way up, or null where no breaker
  * refused anything.
  */
-fun Throwable.refusedCallOrNull(): RefusedCallException? =
-    generateSequence(this) { it.cause }.filterIsInstance<RefusedCallException>().firstOrNull()
+fun Throwable.refusedCallOrNull(): RefusedCallException? = causeOfTypeOrNull()

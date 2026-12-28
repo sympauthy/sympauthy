@@ -8,6 +8,8 @@ import io.micronaut.data.exceptions.EntityExistsException
 import io.r2dbc.spi.R2dbcDataIntegrityViolationException
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.util.*
@@ -102,5 +104,22 @@ class ExceptionUtilTest {
         cycling.initCause(IllegalStateException("second", cycling))
 
         assertFalse(cycling.isRowAlreadyThere())
+    }
+
+    @Test
+    fun `causeOfTypeOrNull - Answer the failure of that type however deep it was wrapped`() {
+        val refusal = IllegalArgumentException("refused")
+
+        val failure = IllegalStateException("outer", RuntimeException("inner", refusal))
+
+        assertSame(refusal, failure.causeOfTypeOrNull<IllegalArgumentException>())
+    }
+
+    @Test
+    fun `causeOfTypeOrNull - Stop walking a chain that has no end`() {
+        val cycling = IllegalStateException("first")
+        cycling.initCause(IllegalStateException("second", cycling))
+
+        assertNull(cycling.causeOfTypeOrNull<IllegalArgumentException>())
     }
 }

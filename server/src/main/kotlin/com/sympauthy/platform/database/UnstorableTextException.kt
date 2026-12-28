@@ -1,5 +1,7 @@
 package com.sympauthy.platform.database
 
+import com.sympauthy.platform.causeOfTypeOrNull
+
 /**
  * A statement refused before it was sent, because its text or a value bound to it holds a character
  * [the database cannot store][com.sympauthy.platform.isStorableText].
@@ -13,5 +15,4 @@ class UnstorableTextException : RuntimeException("A statement holds a NUL charac
  * The refusal of a statement holding a text the database cannot store that caused this failure, wherever it was
  * wrapped on its way up, or null where there was none.
  */
-fun Throwable.unstorableTextOrNull(): UnstorableTextException? =
-    generateSequence(this) { it.cause }.filterIsInstance<UnstorableTextException>().firstOrNull()
+fun Throwable.unstorableTextOrNull(): UnstorableTextException? = causeOfTypeOrNull()
