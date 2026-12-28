@@ -19,10 +19,12 @@ import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeFalse
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.PosixFilePermissions
 import java.security.KeyPair
 import java.security.PrivateKey
 import java.time.Duration
@@ -199,6 +201,40 @@ class SslConfigFactoryTest {
 
         assertEquals(listOf("server.ssl.key-path" to "config.server.ssl.key_mismatch"),
             provide(certificatePath, keyPath).errors())
+    }
+
+    @Test
+    fun `provideSslConfig - Refuse a chain whose certificate is not followed by the one that issued it, or repeats`() {
+        val keyPair = rsaKeyPair()
+        val leaf = certificateOf(keyPair, subject = "CN=localhost", issuer = "CN=Intermediate")
+        val root = certificateOf(rsaKeyPair(), subject = "CN=Root")
+        val intermediate = certificateOf(rsaKeyPair(), subject = "CN=Intermediate", issuer = "CN=Root")
+        val keyPath = file("tls.key", pkcs8Pem(keyPair.private))
+
+        listOf(listOf(leaf, root, intermediate), listOf(leaf, intermediate, intermediate)).forEach { chain ->
+            val certificatePath = file("tls.crt", certificatePem(*chain.toTypedArray()))
+
+            assertEquals(listOf("server.ssl.certificate-path" to "config.server.ssl.invalid_certificate"),
+                provide(certificatePath, keyPath).errors())
+        }
+        val ordered = file("tls.crt", certificatePem(leaf, intermediate, root))
+        assertInstanceOf(EnabledSslConfig::class.java, provide(ordered, keyPath))
+    }
+
+    @Test
+    fun `provideSslConfig - Refuse a file under a directory that cannot be entered as unreadable`() {
+        val (certificatePath, keyPath) = pair()
+        val closed = Files.createDirectory(directory.resolve("closed"))
+        val hidden = Files.copy(Path.of(keyPath), closed.resolve("tls.key")).toString()
+        Files.setPosixFilePermissions(closed, emptySet())
+        try {
+            assumeFalse(Files.isReadable(closed), "the test runs as a user every directory is open to")
+
+            assertEquals(listOf("server.ssl.key-path" to "config.server.ssl.unreadable"),
+                provide(certificatePath, hidden).errors())
+        } finally {
+            Files.setPosixFilePermissions(closed, PosixFilePermissions.fromString("rwx------"))
+        }
     }
 
     @Test

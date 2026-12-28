@@ -196,6 +196,23 @@ class ServerCertificateProviderTest {
     }
 
     @Test
+    fun `reload - Keep the pair served and degrade the certificate where the chain is out of order`() = runTest {
+        val pair = writePair(1)
+        val https = https(pair)
+        val provider = provider(EnabledSslConfig(https))
+        val keyPair = rsaKeyPair()
+        val leaf = certificateOf(keyPair, 2, subject = "CN=localhost", issuer = "CN=Intermediate")
+        Files.writeString(certificatePath, certificatePem(leaf, certificateOf(rsaKeyPair(), 3, subject = "CN=Root")))
+        Files.writeString(keyPath, pkcs8Pem(keyPair.private))
+
+        provider.reload(https)
+
+        assertEquals(pair.certificate, provider.publishedCertificate())
+        assertSame(pair, provider.served)
+        assertTrue(conditionMonitor.isDegraded(Condition.Certificate))
+    }
+
+    @Test
     fun `reload - Start the quiet period once a matching pair is back`() = runTest {
         val https = https(writePair(1))
         val provider = provider(EnabledSslConfig(https))

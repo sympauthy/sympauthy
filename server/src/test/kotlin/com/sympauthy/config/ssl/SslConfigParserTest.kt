@@ -82,7 +82,7 @@ class SslConfigParserTest {
         val ctx = ConfigParsingContext()
 
         val files = parser.parseFiles(ctx, certificatePath, keyPath)
-        val pair = SslConfigValidator().validateFiles(ctx, keyPath, files)
+        val pair = SslConfigValidator().validateFiles(ctx, certificatePath, keyPath, files)
 
         assertFalse(ctx.hasErrors, ctx.errors.toString())
         assertEquals(renewed, pair!!.certificate)

@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
+import java.math.BigInteger
 
 class PemTest {
 
@@ -40,22 +41,22 @@ class PemTest {
     }
 
     @Test
-    fun `decodePemPrivateKeys - Decode an RSA key in PKCS#1 and in PKCS#8 alike`() {
+    fun `decodePemPrivateKeysOrNull - Decode an RSA key in PKCS#1 and in PKCS#8 alike`() {
         val key = rsaKeyPair().private
 
         assertEquals(listOf(PemPrivateKey.Rsa(key as java.security.interfaces.RSAPrivateCrtKey)),
-            decodePemPrivateKeys(traditionalPem(key).toByteArray()))
-        assertEquals(listOf(PemPrivateKey.Rsa(key)), decodePemPrivateKeys(pkcs8Pem(key).toByteArray()))
+            decodePemPrivateKeysOrNull(traditionalPem(key).toByteArray()))
+        assertEquals(listOf(PemPrivateKey.Rsa(key)), decodePemPrivateKeysOrNull(pkcs8Pem(key).toByteArray()))
     }
 
     @Test
-    fun `decodePemPrivateKeys - Decode an ECDSA key in SEC 1 and in PKCS#8 with its curve`() {
+    fun `decodePemPrivateKeysOrNull - Decode an ECDSA key in SEC 1 and in PKCS#8 with its curve`() {
         listOf("secp256r1" to NamedCurve.P_256, "secp384r1" to NamedCurve.P_384, "secp521r1" to NamedCurve.P_521)
             .forEach { (curve, named) ->
                 val key = ecKeyPair(curve).private
                 listOf(traditionalPem(key), pkcs8Pem(key)).forEach { encoded ->
                     val decoded = assertInstanceOf(
-                        PemPrivateKey.Ec::class.java, decodePemPrivateKeys(encoded.toByteArray())!!.single()
+                        PemPrivateKey.Ec::class.java, decodePemPrivateKeysOrNull(encoded.toByteArray())!!.single()
                     )
                     assertEquals(named, decoded.curve)
                     assertEquals((key as java.security.interfaces.ECPrivateKey).s, decoded.key.s)
@@ -64,72 +65,84 @@ class PemTest {
     }
 
     @Test
-    fun `decodePemPrivateKeys - Ignore the EC PARAMETERS block openssl ecparam writes beside the key`() {
+    fun `decodePemPrivateKeysOrNull - Ignore the EC PARAMETERS block openssl ecparam writes beside the key`() {
         val key = ecKeyPair().private
         val parameters = pem(PemObject("EC PARAMETERS", SECObjectIdentifiers.secp256r1.encoded))
 
-        val keys = decodePemPrivateKeys((parameters + traditionalPem(key)).toByteArray())
+        val keys = decodePemPrivateKeysOrNull((parameters + traditionalPem(key)).toByteArray())
 
         assertEquals(1, keys!!.size)
         assertInstanceOf(PemPrivateKey.Ec::class.java, keys.single())
     }
 
     @Test
-    fun `decodePemPrivateKeys - Ignore a certificate beside the key`() {
+    fun `decodePemPrivateKeysOrNull - Ignore a certificate beside the key`() {
         val keyPair = rsaKeyPair()
         val content = certificatePem(certificateOf(keyPair)) + pkcs8Pem(keyPair.private)
 
         assertEquals(listOf(PemPrivateKey.Rsa(keyPair.private as java.security.interfaces.RSAPrivateCrtKey)),
-            decodePemPrivateKeys(content.toByteArray()))
+            decodePemPrivateKeysOrNull(content.toByteArray()))
     }
 
     @Test
-    fun `decodePemPrivateKeys - Decode every key a file holds`() {
+    fun `decodePemPrivateKeysOrNull - Decode every key a file holds`() {
         val content = pkcs8Pem(rsaKeyPair().private) + pkcs8Pem(rsaKeyPair().private)
 
-        assertEquals(2, decodePemPrivateKeys(content.toByteArray())!!.size)
+        assertEquals(2, decodePemPrivateKeysOrNull(content.toByteArray())!!.size)
     }
 
     @Test
-    fun `decodePemPrivateKeys - Read an Ed25519 key as unsupported`() {
+    fun `decodePemPrivateKeysOrNull - Read an Ed25519 key as unsupported`() {
         assertEquals(listOf(PemPrivateKey.Unsupported),
-            decodePemPrivateKeys(pkcs8Pem(ed25519KeyPair().private).toByteArray()))
+            decodePemPrivateKeysOrNull(pkcs8Pem(ed25519KeyPair().private).toByteArray()))
     }
 
     @Test
-    fun `decodePemPrivateKeys - Read a key on secp256k1 as unsupported`() {
+    fun `decodePemPrivateKeysOrNull - Read a key on secp256k1 as unsupported`() {
         val key = ecKeyPair("secp256k1").private
 
-        assertEquals(listOf(PemPrivateKey.Unsupported), decodePemPrivateKeys(pkcs8Pem(key).toByteArray()))
-        assertEquals(listOf(PemPrivateKey.Unsupported), decodePemPrivateKeys(traditionalPem(key).toByteArray()))
+        assertEquals(listOf(PemPrivateKey.Unsupported), decodePemPrivateKeysOrNull(pkcs8Pem(key).toByteArray()))
+        assertEquals(listOf(PemPrivateKey.Unsupported), decodePemPrivateKeysOrNull(traditionalPem(key).toByteArray()))
     }
 
     @Test
-    fun `decodePemPrivateKeys - Read a key encrypted in PKCS#8 or under a Proc-Type header as encrypted`() {
+    fun `decodePemPrivateKeysOrNull - Read a key encrypted in PKCS#8 or under a Proc-Type header as encrypted`() {
         val key = rsaKeyPair().private
         val pkcs8 = pem(PemObject("ENCRYPTED PRIVATE KEY", byteArrayOf(1, 2, 3)))
 
-        assertEquals(listOf(PemPrivateKey.Encrypted), decodePemPrivateKeys(pkcs8.toByteArray()))
+        assertEquals(listOf(PemPrivateKey.Encrypted), decodePemPrivateKeysOrNull(pkcs8.toByteArray()))
         assertEquals(listOf(PemPrivateKey.Encrypted),
-            decodePemPrivateKeys(traditionalPem(key, encrypted = true).toByteArray()))
+            decodePemPrivateKeysOrNull(traditionalPem(key, encrypted = true).toByteArray()))
     }
 
     @Test
-    fun `decodePemPrivateKeys - Read a key block that does not decode as unsupported`() {
+    fun `decodePemPrivateKeysOrNull - Read a key block that does not decode as unsupported`() {
         val content = pem(PemObject("PRIVATE KEY", byteArrayOf(1, 2, 3))).toByteArray()
 
-        assertEquals(listOf(PemPrivateKey.Unsupported), decodePemPrivateKeys(content))
+        assertEquals(listOf(PemPrivateKey.Unsupported), decodePemPrivateKeysOrNull(content))
     }
 
     @Test
-    fun `decodePemPrivateKeys - Return null for a block that opens and never ends`() {
+    fun `decodePemPrivateKeysOrNull - Return null for a block that opens and never ends`() {
         val content = "-----BEGIN PRIVATE KEY-----\nAAAA\n".toByteArray()
 
-        assertNull(decodePemPrivateKeys(content))
+        assertNull(decodePemPrivateKeysOrNull(content))
     }
 
     @Test
-    fun `decodePemPrivateKeys - Decode no key from a file holding no PEM`() {
-        assertEquals(emptyList<Any>(), decodePemPrivateKeys("not a key".toByteArray()))
+    fun `decodePemPrivateKeysOrNull - Decode no key from a file holding no PEM`() {
+        assertEquals(emptyList<Any>(), decodePemPrivateKeysOrNull("not a key".toByteArray()))
+    }
+
+    @Test
+    fun `decodePemPrivateKeysOrNull - Read an RSA key without its CRT parameters as unsupported`() {
+        val key = rsaKeyPair().private as java.security.interfaces.RSAPrivateCrtKey
+        val withoutCrt = org.bouncycastle.asn1.pkcs.RSAPrivateKey(
+            key.modulus, BigInteger.ZERO, key.privateExponent,
+            BigInteger.ZERO, BigInteger.ZERO, BigInteger.ZERO, BigInteger.ZERO, BigInteger.ZERO
+        )
+        val content = pem(PemObject("RSA PRIVATE KEY", withoutCrt.encoded)).toByteArray()
+
+        assertEquals(listOf(PemPrivateKey.Unsupported), decodePemPrivateKeysOrNull(content))
     }
 }

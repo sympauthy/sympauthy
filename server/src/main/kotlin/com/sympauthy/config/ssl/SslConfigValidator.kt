@@ -3,6 +3,7 @@ package com.sympauthy.config.ssl
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.ConfigurationKeySegment.Companion.hyphenated
 import com.sympauthy.config.exception.configExceptionOf
+import com.sympauthy.config.ssl.SslConfigurationProperties.Companion.CERTIFICATE_PATH_KEY
 import com.sympauthy.config.ssl.SslConfigurationProperties.Companion.KEY_PATH_KEY
 import com.sympauthy.config.ssl.SslConfigurationProperties.Companion.REFRESH_INTERVAL_KEY
 import com.sympauthy.config.validatePositiveDuration
@@ -10,6 +11,7 @@ import com.sympauthy.platform.ssl.CertificatePair
 import com.sympauthy.platform.ssl.PemPrivateKey
 import com.sympauthy.platform.ssl.isKeyOf
 import jakarta.inject.Singleton
+import java.security.KeyStoreException
 import java.security.PrivateKey
 
 @Singleton
@@ -33,17 +35,22 @@ class SslConfigValidator {
             }
             return null
         }
-        return validateFiles(ctx, parsed.keyPath, parsed.files)
+        return validateFiles(ctx, parsed.certificatePath, parsed.keyPath, parsed.files)
     }
 
     /**
      * The pair [files] holds, or null where either was refused while being read, or is refused here into [ctx]:
-     * a key file holding other than one unencrypted private key the server serves TLS with, or a key that is not
-     * the certificate's. [keyPath] is the path the key was read from, named in the error.
-     *
-     * A reload checks the files it read again with this, so it refuses what the startup refuses.
+     * a key file holding other than one unencrypted private key the server serves TLS with, a key that is not the
+     * certificate's, or a chain the TLS engine cannot hold — one where a certificate is not followed by the one
+     * that issued it, or holds one twice. [certificatePath] and [keyPath] are the paths the files were read from,
+     * named in the errors.
      */
-    fun validateFiles(ctx: ConfigParsingContext, keyPath: String?, files: ParsedSslFiles): CertificatePair? {
+    fun validateFiles(
+        ctx: ConfigParsingContext,
+        certificatePath: String?,
+        keyPath: String?,
+        files: ParsedSslFiles
+    ): CertificatePair? {
         val keys = files.keys ?: return null
         val key = keys.singleOrNull()?.servableKeyOrNull()
         if (key == null) {
@@ -55,7 +62,18 @@ class SslConfigValidator {
             ctx.addError(configExceptionOf(KEY_PATH_KEY, "config.server.ssl.key_mismatch", "path" to keyPath.orEmpty()))
             return null
         }
-        return CertificatePair(chain, key)
+        val pair = CertificatePair(chain, key)
+        try {
+            pair.toKeyStore()
+        } catch (_: KeyStoreException) {
+            ctx.addError(
+                configExceptionOf(
+                    CERTIFICATE_PATH_KEY, "config.server.ssl.invalid_certificate", "path" to certificatePath.orEmpty()
+                )
+            )
+            return null
+        }
+        return pair
     }
 
     /**

@@ -39,6 +39,10 @@ pass a check of the file and then fail every handshake, so it is refused. A key 
 algorithm is refused too, Ed25519 included: under TLS passthrough a browser is the TLS client, and
 no browser accepts an Ed25519 certificate.
 
+**The certificate file holds the chain in order**: each certificate followed by the one that issued
+it, and none of them twice, as the TLS engine holds it. A chain in another order is refused, since
+it would pass every other check and then fail when the server put it in service.
+
 **The key file holds one private key.** Any other block beside it — the `EC PARAMETERS` block
 `openssl ecparam` writes, a certificate — is ignored, and a file holding two private keys is refused,
 since nothing says which to serve.

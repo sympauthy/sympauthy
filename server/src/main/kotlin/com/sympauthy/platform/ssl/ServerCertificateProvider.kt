@@ -136,17 +136,22 @@ class ServerCertificateProvider(
         val ctx = ConfigParsingContext()
         val pair = withContext(Dispatchers.IO) {
             val files = sslParser.parseFiles(ctx, https.certificatePath, https.keyPath)
-            sslValidator.validateFiles(ctx, https.keyPath, files)
+            sslValidator.validateFiles(ctx, https.certificatePath, https.keyPath, files)
         }
         if (pair == null) {
             conditionMonitor.reportFailure(Condition.Certificate, CertificateReloadException(describe(ctx)))
             return
         }
-        conditionMonitor.reportSuccess(Condition.Certificate)
         val previous = served
-        if (previous != null && pair.isSameAs(previous)) return
-        served = pair
+        if (previous != null && pair.isSameAs(previous)) {
+            conditionMonitor.reportSuccess(Condition.Certificate)
+            return
+        }
+        // Published before it is recorded as served and reported a success, so that a pair failing to publish is
+        // read again at the next reload rather than taken for the one served.
         keyStores.onNext(pair.toKeyStore())
+        served = pair
+        conditionMonitor.reportSuccess(Condition.Certificate)
         if (previous == null || pair.certificate.serialNumber != previous.certificate.serialNumber) {
             logger.debug {
                 "Certificate: serving the certificate of serial number " +

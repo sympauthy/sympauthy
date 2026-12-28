@@ -8,7 +8,7 @@ import com.sympauthy.config.ssl.SslConfigurationProperties.Companion.KEY_PATH_KE
 import com.sympauthy.config.ssl.SslConfigurationProperties.Companion.REFRESH_INTERVAL_KEY
 import com.sympauthy.platform.ssl.PemPrivateKey
 import com.sympauthy.platform.ssl.decodePemCertificates
-import com.sympauthy.platform.ssl.decodePemPrivateKeys
+import com.sympauthy.platform.ssl.decodePemPrivateKeysOrNull
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.io.IOException
@@ -79,8 +79,6 @@ class SslConfigParser internal constructor(
      * What the files at [certificatePath] and [keyPath] hold, each refused into [ctx] against its key where it is
      * missing, cannot be read or holds no PEM of what its key names. A path that is null is not read.
      *
-     * The files are read again with this on every reload, so a reload refuses what the startup refuses.
-     *
      * The two files are read as one pair: the certificate is read again after the key, and both are read again
      * where it changed in between, up to [MAX_PAIR_READS] times. A Kubernetes Secret is replaced by swapping the
      * directory both files are reached through, so a swap landing between the two reads would otherwise pair the
@@ -137,7 +135,7 @@ class SslConfigParser internal constructor(
     }
 
     private fun parsePrivateKeys(path: String, content: ByteArray): List<PemPrivateKey> =
-        decodePemPrivateKeys(content)
+        decodePemPrivateKeysOrNull(content)
             ?: throw configExceptionOf(KEY_PATH_KEY, "config.server.ssl.invalid_key", "path" to path)
 
     /**
@@ -152,7 +150,9 @@ class SslConfigParser internal constructor(
         } catch (_: InvalidPathException) {
             throw configExceptionOf(key, "config.server.ssl.not_found", "path" to path)
         }
-        if (!Files.exists(file)) {
+        // notExists rather than !exists: a path whose existence cannot be told, under a directory this user cannot
+        // enter, is one that cannot be read rather than one that is missing.
+        if (Files.notExists(file)) {
             throw configExceptionOf(key, "config.server.ssl.not_found", "path" to path)
         }
         if (!Files.isRegularFile(file)) {

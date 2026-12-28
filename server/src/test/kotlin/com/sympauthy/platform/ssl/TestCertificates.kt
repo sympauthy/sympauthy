@@ -54,19 +54,24 @@ object TestCertificates {
     fun ed25519KeyPair(): KeyPair = KeyPairGenerator.getInstance("Ed25519").generateKeyPair()
 
     /**
-     * A certificate for [keyPair]'s public key, of serial number [serial], signed by [keyPair] itself.
+     * A certificate for [keyPair]'s public key, of serial number [serial], naming [subject] and [issuer], signed by
+     * [keyPair] itself.
      */
-    fun certificateOf(keyPair: KeyPair, serial: Long = 1): X509Certificate {
+    fun certificateOf(
+        keyPair: KeyPair,
+        serial: Long = 1,
+        subject: String = "CN=localhost",
+        issuer: String = subject
+    ): X509Certificate {
         val isRsa = keyPair.private.algorithm == "RSA"
         val signatureAlgorithm = AlgorithmIdentifier(
             if (isRsa) PKCSObjectIdentifiers.sha256WithRSAEncryption else X9ObjectIdentifiers.ecdsa_with_SHA256
         )
-        val name = X500Name("CN=localhost")
         val now = Instant.now()
         val tbs = V3TBSCertificateGenerator().apply {
             setSerialNumber(ASN1Integer(BigInteger.valueOf(serial)))
-            setIssuer(name)
-            setSubject(name)
+            setIssuer(X500Name(issuer))
+            setSubject(X500Name(subject))
             setStartDate(Time(Date.from(now.minusSeconds(60))))
             setEndDate(Time(Date.from(now.plusSeconds(3600))))
             setSubjectPublicKeyInfo(SubjectPublicKeyInfo.getInstance(keyPair.public.encoded))

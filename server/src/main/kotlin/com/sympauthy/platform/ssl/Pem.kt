@@ -43,7 +43,7 @@ fun decodePemCertificates(content: ByteArray): List<X509Certificate> {
  * and PKCS#8 for either. A block of another type, such as the `EC PARAMETERS` block `openssl ecparam` writes or a
  * certificate, is ignored. Null where [content] is not PEM that decodes.
  */
-fun decodePemPrivateKeys(content: ByteArray): List<PemPrivateKey>? {
+fun decodePemPrivateKeysOrNull(content: ByteArray): List<PemPrivateKey>? {
     val blocks = readPemBlocksOrNull(content) ?: return null
     return blocks.mapNotNull { block ->
         when (block.type) {
@@ -110,8 +110,11 @@ private fun decodeKeyInfo(info: () -> PrivateKeyInfo): PemPrivateKey = try {
     val spec = PKCS8EncodedKeySpec(keyInfo.encoded)
     val algorithm = keyInfo.privateKeyAlgorithm
     when (algorithm.algorithm) {
+        // A key without its CRT parameters decodes to another type, and is not one a key file holds.
         PKCSObjectIdentifiers.rsaEncryption ->
-            PemPrivateKey.Rsa(KeyFactory.getInstance("RSA").generatePrivate(spec) as RSAPrivateCrtKey)
+            (KeyFactory.getInstance("RSA").generatePrivate(spec) as? RSAPrivateCrtKey)
+                ?.let(PemPrivateKey::Rsa)
+                ?: PemPrivateKey.Unsupported
 
         X9ObjectIdentifiers.id_ecPublicKey -> (algorithm.parameters as? ASN1ObjectIdentifier)
             ?.let(NamedCurve::ofOrNull)

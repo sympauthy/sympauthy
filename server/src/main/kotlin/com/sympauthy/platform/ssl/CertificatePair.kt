@@ -51,7 +51,8 @@ class CertificatePair(
      * Whether this pair holds the same certificates and the same key as [other].
      */
     fun isSameAs(other: CertificatePair): Boolean =
-        chain.map { it.encoded.toList() } == other.chain.map { it.encoded.toList() } &&
+        chain.size == other.chain.size &&
+            chain.zip(other.chain).all { (mine, theirs) -> mine.encoded.contentEquals(theirs.encoded) } &&
             key.encoded.contentEquals(other.key.encoded)
 
     companion object {
@@ -111,18 +112,18 @@ class CertificatePair(
  * Whether this key is the private key of [certificate]: whether what it signs, [certificate]'s public key verifies.
  */
 fun PrivateKey.isKeyOf(certificate: X509Certificate): Boolean {
-    val algorithm = when {
+    val signatureAlgorithm = when {
         this is RSAKey && certificate.publicKey is RSAKey -> "SHA256withRSA"
         algorithm == "EC" && certificate.publicKey.algorithm == "EC" -> "SHA256withECDSA"
         else -> return false
     }
     return try {
-        val signed = Signature.getInstance(algorithm).run {
+        val signed = Signature.getInstance(signatureAlgorithm).run {
             initSign(this@isKeyOf)
             update(PAIRING_PROBE)
             sign()
         }
-        Signature.getInstance(algorithm).run {
+        Signature.getInstance(signatureAlgorithm).run {
             initVerify(certificate.publicKey)
             update(PAIRING_PROBE)
             verify(signed)
