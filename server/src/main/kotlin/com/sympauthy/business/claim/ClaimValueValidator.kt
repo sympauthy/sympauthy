@@ -3,6 +3,7 @@ package com.sympauthy.business.claim
 import com.sympauthy.business.claim.ClaimDataType.*
 import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
+import com.sympauthy.platform.isStorableText
 import com.sympauthy.platform.wireName
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
@@ -48,7 +49,7 @@ class ClaimValueValidator(
      * other claim is submitted as a string, and one submitted as anything else throws
      * `user.claim_value_validator.invalid_type`. A [JSON] claim is submitted as an object, and one submitted
      * as a string is refused as not being one — the text of a document included — once a blank one has
-     * cleared it the way it clears every other claim. A string [isClaimValueText] refuses throws
+     * cleared it the way it clears every other claim. A string that [cannot be stored][isStorableText] throws
      * `user.claim_value_validator.invalid_character`, whatever the claim's type. A value outside
      * [Claim.allowedValues] throws `user.claim_value_validator.invalid_value`, and one larger than
      * [Claim.maxSize] throws `user.claim_value_validator.too_large`.
@@ -115,15 +116,15 @@ class ClaimValueValidator(
      * settles that a `string` claim cannot hold a deliberately padded value, which nothing asks for and which
      * would want a type saying so rather than this one keeping the padding by omission.
      *
-     * A value [isClaimValueText] refuses throws `user.claim_value_validator.invalid_character` before its
-     * type is looked at, since no claim of any type holds it.
+     * A value that [cannot be stored][isStorableText] throws `user.claim_value_validator.invalid_character`
+     * before its type is looked at, since no claim of any type holds it, whether submitted or answered by a provider.
      */
     internal fun validateAndCleanStringForClaim(claim: EnabledClaim, value: String): Optional<Any> {
         val trimmedValue = value.trim()
         if (trimmedValue.isEmpty()) {
             return Optional.empty()
         }
-        if (!isClaimValueText(trimmedValue)) {
+        if (!isStorableText(trimmedValue)) {
             throw recoverableBusinessExceptionOf(
                 "user.claim_value_validator.invalid_character",
                 "description.user.claim_value_validator.invalid_character"
@@ -314,15 +315,6 @@ class ClaimValueValidator(
         return Optional.of(value)
     }
 }
-
-/**
- * Whether [text] can be held by a claim: it holds no NUL character.
- *
- * A provider link stores the claims a provider answered with in PostgreSQL `text` columns, which refuse a NUL,
- * so a provider's claim holding one cannot be kept. A value submitted for a claim is held to the same rule, so that
- * what a claim may hold does not depend on where its value came from.
- */
-fun isClaimValueText(text: String): Boolean = '\u0000' !in text
 
 /**
  * This decimal as a [Long], or null where it carries a fraction or does not fit in one.

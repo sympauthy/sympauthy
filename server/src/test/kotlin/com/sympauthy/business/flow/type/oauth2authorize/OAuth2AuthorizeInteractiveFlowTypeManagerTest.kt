@@ -162,6 +162,17 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
+    fun `getTemporarilyUnavailableRedirectUriOrNull - Send no state holding a NUL character back`() = runTest {
+        stubRedirectUri("https://client.example/callback")
+
+        val uri = manager.getTemporarilyUnavailableRedirectUriOrNull(
+            unavailableRequest(clientId = "client", redirectUri = "https://client.example/callback", state = "a\u0000b")
+        )
+
+        assertEquals(URI("https://client.example/callback?error=temporarily_unavailable"), uri)
+    }
+
+    @Test
     fun `getTemporarilyUnavailableRedirectUriOrNull - Answer null for an unknown client`() = runTest {
         coEvery { clientManager.parseRequestedClient("unknown") } throws businessExceptionOf("client.unknown")
 
@@ -247,6 +258,31 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
         assertNull(method)
         assertNotNull(error)
         assertEquals("authorize.pkce.missing_code_challenge", error!!.detailsId)
+    }
+
+    @Test
+    fun `parseCodeChallenge - Return error when code_challenge holds a NUL character`() {
+        val (challenge, method, error) = manager.parseCodeChallenge("test\u0000challenge", "S256")
+
+        assertNull(challenge)
+        assertNull(method)
+        assertEquals("authorize.parameter.invalid_character", error?.detailsId)
+        assertEquals("code_challenge", error?.values?.get("parameter"))
+    }
+
+    @Test
+    fun `checkStorableParameter - Accept any value, a blank one and none included`() {
+        assertNull(manager.checkStorableParameter("state", "xyz"))
+        assertNull(manager.checkStorableParameter("state", ""))
+        assertNull(manager.checkStorableParameter("state", null))
+    }
+
+    @Test
+    fun `checkStorableParameter - Refuse a value holding a NUL character`() {
+        val error = manager.checkStorableParameter("nonce", "a\u0000b")
+
+        assertEquals("authorize.parameter.invalid_character", error?.detailsId)
+        assertEquals("nonce", error?.values?.get("parameter"))
     }
 
     @Test
@@ -1131,6 +1167,113 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
         )
 
         assertEquals("authorize.pkce.missing_code_challenge", errorSlot.captured?.detailsId)
+    }
+
+    @Test
+    fun `startAuthorizationWith - Refuse a state holding a NUL character ahead of PKCE, storing no state`() =
+        runTest {
+            val started = startWithStorableParameters(state = "a\u0000b", codeChallenge = null)
+
+            assertNull(started.state)
+            assertEquals("authorize.parameter.invalid_character", started.error?.detailsId)
+            assertEquals("state", started.error?.values?.get("parameter"))
+            assertEquals(OAuth2ErrorCode.INVALID_REQUEST, started.requestError)
+        }
+
+    @Test
+    fun `startAuthorizationWith - Refuse a nonce holding a NUL character ahead of PKCE, storing no nonce`() =
+        runTest {
+            val started = startWithStorableParameters(state = "s", nonce = "a\u0000b", codeChallenge = null)
+
+            assertEquals("s", started.state)
+            assertNull(started.nonce)
+            assertEquals("authorize.parameter.invalid_character", started.error?.detailsId)
+            assertEquals("nonce", started.error?.values?.get("parameter"))
+            assertEquals(OAuth2ErrorCode.INVALID_REQUEST, started.requestError)
+        }
+
+    @Test
+    fun `startAuthorizationWith - Refuse a code_challenge holding a NUL character, storing no challenge`() =
+        runTest {
+            val started = startWithStorableParameters(state = "s", nonce = "n", codeChallenge = "a\u0000b")
+
+            assertEquals("s", started.state)
+            assertEquals("n", started.nonce)
+            assertNull(started.codeChallenge)
+            assertEquals("authorize.parameter.invalid_character", started.error?.detailsId)
+            assertEquals("code_challenge", started.error?.values?.get("parameter"))
+            assertEquals(OAuth2ErrorCode.INVALID_REQUEST, started.requestError)
+        }
+
+    /**
+     * What [startAuthorizationWith][OAuth2AuthorizeInteractiveFlowTypeManager.startAuthorizationWith] hands to the
+     * session it starts for a request of a valid client carrying [state], [nonce] and [codeChallenge].
+     */
+    private data class StartedWith(
+        val state: String?,
+        val nonce: String?,
+        val codeChallenge: String?,
+        val error: BusinessException?,
+        val requestError: OAuth2ErrorCode?
+    )
+
+    private suspend fun startWithStorableParameters(
+        state: String?,
+        nonce: String? = null,
+        codeChallenge: String?
+    ): StartedWith {
+        val client = mockk<Client> {
+            every { authorizationFlow } returns null
+            every { supportsGrantType(any()) } returns true
+        }
+        setupDefaultFlow()
+        setupValidClient(client)
+        val stateSlot = slot<String?>()
+        val nonceSlot = slot<String?>()
+        val challengeSlot = slot<String?>()
+        val errorSlot = slot<BusinessException?>()
+        val requestErrorSlot = slot<OAuth2ErrorCode?>()
+        coEvery {
+            manager.startOAuth2Session(
+                client = any(),
+                clientState = captureNullable(stateSlot),
+                clientNonce = captureNullable(nonceSlot),
+                flow = any(),
+                scopes = any(),
+                redirectUri = any(),
+                codeChallenge = captureNullable(challengeSlot),
+                codeChallengeMethod = any(),
+                invitationId = any(),
+                error = captureNullable(errorSlot),
+                requestError = captureNullable(requestErrorSlot)
+            )
+        } returns mockk()
+
+        manager.startAuthorizationWith(
+            UncheckedAuthorizationRequest(
+                clientId = "client",
+                redirectUri = "https://example.com/callback",
+                scopes = null,
+                state = state,
+                nonce = nonce,
+                codeChallenge = codeChallenge,
+                codeChallengeMethod = null,
+                invitationToken = null,
+                maxAge = null,
+                claims = null,
+                uiLocales = null,
+                prompt = null,
+                requestObject = null,
+                requestObjectUri = null
+            )
+        )
+        return StartedWith(
+            state = stateSlot.captured,
+            nonce = nonceSlot.captured,
+            codeChallenge = challengeSlot.captured,
+            error = errorSlot.captured,
+            requestError = requestErrorSlot.captured
+        )
     }
 
     @Test

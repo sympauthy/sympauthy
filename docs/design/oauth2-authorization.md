@@ -13,12 +13,12 @@ user](provisional-user.md).
 
 **Every authorization request becomes a session, a refused one too.** The client and whether it may
 use the authorization code grant, the flow it is configured with, a request object, the scopes, the
-redirect URI, the PKCE challenge, an invitation, `max_age`, the `claims` parameter and `prompt` are
-each checked, and the first refusal in that order is recorded on a session created already failed.
-The person is sent to the error page, which reads the refusal off that session like any other
-failure, unless the request carried `prompt=none`, as below, and an operator finds it among the
-sessions with the rest. The OAuth2 record is written for it too, holding whatever was known, so the
-session carries the error that explains it.
+redirect URI, `state`, `nonce`, the PKCE challenge, an invitation, `max_age`, the `claims` parameter
+and `prompt` are each checked, and the first refusal in that order is recorded on a session created
+already failed. The person is sent to the error page, which reads the refusal off that session like
+any other failure, unless the request carried `prompt=none`, as below, and an operator finds it
+among the sessions with the rest. The OAuth2 record is written for it too, holding whatever was
+known, so the session carries the error that explains it.
 
 **`prompt=none` is answered `login_required`, since nobody can be signed in without a page.** A
 client sends it to learn, from a hidden iframe or a background redirect, whether the person can be
@@ -34,7 +34,7 @@ answers that lost.
 
 **A refused request carrying `prompt=none` is sent back to the client, not to the error page.** The
 error page is a page, which `none` forbids, so the browser goes straight to the `redirect_uri` with
-the error and the client's `state`, as leaving that failed session would send it. The session is
+what leaving that failed session would send, the error and the client's `state`. The session is
 still written and counted among those started; only where the browser goes changes. A request whose
 client or `redirect_uri` was refused still goes to the error page, `none` or not: RFC 6749 §4.1.2.1
 forbids redirecting to a URI that was not validated, so there is nowhere else to answer it. A
@@ -94,7 +94,8 @@ and a repeated one dropped, and a `prompt` holding no value is not sent.
 **A request the database's circuit breaker cuts becomes no session**, since the session cannot be
 written. Once its client and `redirect_uri` are validated, which needs only the configuration, it is
 sent back to the client with `error=temporarily_unavailable` and its `state`, as RFC 6749 §4.1.2.1
-sends an error back, and the person sees no error page; otherwise it is answered `503`, as
+sends an error back — a `state` holding a NUL character left out, as from every error — and the
+person sees no error page; otherwise it is answered `503`, as
 [logging](logging.md#a-request-that-needs-the-database-while-it-is-not-called) says of every request
 needing the database. Either is counted among the sessions started, as a request refused before a
 person sees a page.
@@ -180,8 +181,10 @@ URLs, and would send the client a code it has already exchanged.
 **Leaving answers the client through the protocol.** The client has a request waiting, and RFC 6749
 §4.1.2.1 has it told the outcome on its callback, so a person [leaving the
 flow](interactive-flow.md#leaving-goes-through-this-server) is handed back to the redirect URI
-with an error, the client's `state` echoed, and no code. Leaving a session still running answers
-`access_denied`: a person declining is the client's to know.
+with an error, the client's `state` echoed, and no code. A `state` the authorize endpoint refused is
+not echoed: one holding a NUL character cannot be stored, and RFC 6749 Appendix A.5 admits none in
+a `state`. Leaving a session still running answers `access_denied`: a person declining is the
+client's to know.
 
 **Leaving a failed authorization answers the error the authorize endpoint decided when it refused
 the request.** That endpoint knows which parameter it refused, so it records the error the

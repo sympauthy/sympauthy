@@ -19,3 +19,9 @@ fun pluralize(count: Long, singular: String, plural: String = "${singular}s"): S
  */
 fun pluralize(count: Int, singular: String, plural: String = "${singular}s"): String =
     pluralize(count.toLong(), singular, plural)
+
+/**
+ * Whether [text] can be written to a PostgreSQL `text` column: it holds no NUL character, which PostgreSQL refuses
+ * in every `text` value, a bound parameter included.
+ */
+fun isStorableText(text: String): Boolean = '\u0000' !in text

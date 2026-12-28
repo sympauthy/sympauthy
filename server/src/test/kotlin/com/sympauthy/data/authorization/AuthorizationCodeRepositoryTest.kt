@@ -3,11 +3,13 @@ package com.sympauthy.data.authorization
 import com.sympauthy.data.BASE_DATE
 import com.sympauthy.data.Database
 import com.sympauthy.data.withFixture
+import com.sympauthy.platform.database.unstorableTextOrNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.params.ParameterizedTest
@@ -45,6 +47,17 @@ class AuthorizationCodeRepositoryTest {
             newGrant(newUser(), sessionId = sessionId)
 
             assertNull(codes.findBySessionId(sessionId))
+        }
+
+    @ParameterizedTest
+    @EnumSource(Database::class)
+    fun `findByCode - Refuse a code holding a NUL character before it is sent`(database: Database) =
+        withFixture(database) {
+            val codes = repository<AuthorizationCodeRepository>()
+
+            val failure = runCatching { codes.findByCode("a\u0000b") }.exceptionOrNull()
+
+            assertNotNull(failure?.unstorableTextOrNull())
         }
 
     @ParameterizedTest

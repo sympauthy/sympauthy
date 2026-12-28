@@ -36,6 +36,7 @@ import com.sympauthy.business.securitycontext.UserSecurityContextManager
 import com.sympauthy.business.securitycontext.edge.observedRequestOf
 import com.sympauthy.business.user.User
 import com.sympauthy.business.user.UserManager
+import com.sympauthy.platform.database.UnstorableTextException
 import com.sympauthy.platform.exception.platformExceptionOf
 import com.sympauthy.platform.health.Condition
 import com.sympauthy.platform.health.RefusedCallException
@@ -1093,6 +1094,18 @@ class InteractiveAuthFlowSessionControllerUtilTest {
             val session = mockk<OnGoingInteractiveFlowSession>()
             val refusal = RefusedCallException(Condition.Database, Duration.ofSeconds(10))
             val error = internalBusinessExceptionOf("manager.failed", refusal)
+
+            val thrown = assertThrows<BusinessException> { util.handleException(session, error) }
+
+            assertSame(error, thrown)
+            coVerify(exactly = 0) { sessionManager.markAsFailedIfNotRecoverable(any(), any()) }
+        }
+
+    @Test
+    fun `handleException - Rethrow a failure a text the database cannot store caused, leaving the session`() =
+        runTest {
+            val session = mockk<OnGoingInteractiveFlowSession>()
+            val error = internalBusinessExceptionOf("manager.failed", UnstorableTextException())
 
             val thrown = assertThrows<BusinessException> { util.handleException(session, error) }
 

@@ -5309,6 +5309,38 @@ is written.
 
 ---
 
+## A value the database cannot store
+
+### Where is a value the database cannot store refused?
+
+**Decision:** On its way to the driver: every statement, and every value bound to it, is checked
+by the bind parameter converter of the r2dbc-proxy every connection already passes through, and one
+holding a NUL character is refused before it is sent. The request it came from is answered
+`400 value.invalid_character`.
+
+**Options considered:**
+
+- **A check per parameter**, where each value is read.
+- **At the edge of the request**: a filter over the query, the form and the path, and a JSON
+  deserializer for the strings of a body.
+- **After the database refused it**, mapping PostgreSQL's SQLSTATE to a `400`.
+- **On its way to the driver.**
+
+**Rationale:**
+
+A check per parameter has to be written again for every parameter that reaches a query, and the one
+nobody wrote is a `500`; the ones written found a search, a token request's code and a flow's return
+state only after the fact. The edge sees every value a caller sends, but it has to read a body the
+framework has not read yet, and it refuses values that never reach the database — the `state` of a
+logout is only sent back — so a logout would be refused and its grant left live, and the authorize
+endpoint, whose refusal RFC 6749 hands back through the redirect URI, would need an exemption.
+Mapping PostgreSQL's refusal leaves H2 storing what PostgreSQL refuses, so a caller is answered
+differently by the two dialects. The driver sees exactly the values that are stored or compared,
+on both dialects, whichever repository and whichever caller sent them. A value the server read from
+a provider rather than from the caller is answered the same way, as a request that cannot be served.
+
+---
+
 ## Code layout
 
 ### Is the code sliced by feature, or by layer and then by concept?

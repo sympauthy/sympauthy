@@ -5,10 +5,12 @@ import com.sympauthy.data.Database
 import com.sympauthy.data.RepositoryFixture
 import com.sympauthy.data.bean
 import com.sympauthy.data.withFixture
+import com.sympauthy.platform.database.unstorableTextOrNull
 import io.micronaut.json.JsonMapper
 import io.micronaut.json.tree.JsonNode
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.params.ParameterizedTest
@@ -230,6 +232,22 @@ class AuditEventRepositoryTest {
             )
 
             assertEquals(listOf(quoted.id), page.content.map(AuditEventEntity::id))
+        }
+
+    @ParameterizedTest
+    @EnumSource(Database::class)
+    fun `findPage - Refuse a search holding a NUL character before it is sent`(database: Database) =
+        withFixture(database) {
+            val events = repository<AuditEventRepository>()
+
+            val failure = runCatching {
+                events.findPage(
+                    AuditEventCriteria(search = AuditEventSearch("a\u0000b", emptyList(), "a\u0000b")),
+                    newestFirst = false, page = 0, size = 10
+                )
+            }.exceptionOrNull()
+
+            assertNotNull(failure?.unstorableTextOrNull())
         }
 
     @ParameterizedTest

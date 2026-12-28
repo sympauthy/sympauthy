@@ -64,7 +64,7 @@ change to this table before it is a class.
 | `platform.health` | `config`, `platform.log`, `platform.telemetry`, `platform.server`, the root of `platform`, the R2DBC SPI and r2dbc-proxy, OpenTelemetry, the Micronaut framework, the JDK | `data`, and what knows authentication |
 | `platform.log` | `platform.health`, logback, SLF4J, the JDK | `data`, and what knows authentication |
 | `platform.telemetry` | `platform.health`, `SecurityContextUtil` of `api`, logback, SLF4J, the R2DBC SPI and r2dbc-proxy, OpenTelemetry, Netty, the Micronaut framework, the JDK | `data`, and the rest of what knows authentication |
-| `platform.database` | `config`, the rest of `platform`, Micronaut Data, the R2DBC SPI and drivers, Flyway, the JDBC drivers, the Micronaut framework, the JDK | `data`, and what knows authentication |
+| `platform.database` | `config`, the rest of `platform`, Micronaut Data, the R2DBC SPI and drivers, r2dbc-proxy, Flyway, the JDBC drivers, the Micronaut framework, the JDK | `data`, and what knows authentication |
 | `platform.cors` | `config`, the surface prefixes of `api`, the flow model of `business.flow`, the Micronaut framework, the JDK | `data`, and the rest of what knows authentication |
 | the rest of `platform` | `config`, `exception`, the rest of `platform`, the Micronaut framework, the JDK | what knows authentication |
 

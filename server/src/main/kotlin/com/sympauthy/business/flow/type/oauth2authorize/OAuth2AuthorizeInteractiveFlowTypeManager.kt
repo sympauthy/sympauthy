@@ -41,6 +41,7 @@ import com.sympauthy.config.auth.AuthConfig
 import com.sympauthy.config.auth.orThrow
 import com.sympauthy.data.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2AuthorizeEntity
 import com.sympauthy.data.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2AuthorizeRepository
+import com.sympauthy.platform.isStorableText
 import com.sympauthy.platform.parseLanguageTagOrNull
 import com.sympauthy.platform.telemetry.FlowMetrics
 import com.sympauthy.platform.telemetry.Outcome
@@ -196,6 +197,10 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
             null to null
         }
 
+        // A refused value is not stored, since the session's record could not hold it.
+        val stateException = checkStorableParameter("state", authorizationRequest.state)
+        val nonceException = checkStorableParameter("nonce", authorizationRequest.nonce)
+
         val (requestedClaims, requestedClaimsException) = try {
             requestedClaimsManager.parseRequestedClaims(authorizationRequest.claims) to null
         } catch (e: BusinessException) {
@@ -240,6 +245,8 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
             requestObjectException to requestObjectError,
             scopeException to OAuth2ErrorCode.INVALID_SCOPE,
             redirectUriException to OAuth2ErrorCode.INVALID_REQUEST,
+            stateException to OAuth2ErrorCode.INVALID_REQUEST,
+            nonceException to OAuth2ErrorCode.INVALID_REQUEST,
             pkceException to OAuth2ErrorCode.INVALID_REQUEST,
             invitationException to OAuth2ErrorCode.INVALID_REQUEST,
             maxAgeException to OAuth2ErrorCode.INVALID_REQUEST,
@@ -251,8 +258,8 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
 
         val session = startOAuth2Session(
             client = client,
-            clientState = authorizationRequest.state,
-            clientNonce = authorizationRequest.nonce,
+            clientState = authorizationRequest.state.takeIf { stateException == null },
+            clientNonce = authorizationRequest.nonce.takeIf { nonceException == null },
             flow = flow,
             scopes = scopes,
             requestedClaims = requestedClaims,
@@ -315,6 +322,9 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
      * RFC 6749 §4.1.2.1 sends an error back to a client. Return null where its client or its `redirect_uri` is not
      * one this server validates, since the error cannot be sent there.
      *
+     * A `state` [checkStorableParameter] refuses is left out, as it is from every error the authorize endpoint sends
+     * back.
+     *
      * Neither check needs the database: the clients and their redirect URIs are the configuration's.
      */
     suspend fun getTemporarilyUnavailableRedirectUriOrNull(authorizationRequest: UncheckedAuthorizationRequest): URI? {
@@ -326,7 +336,9 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
         }
         val builder = UriBuilder.of(redirectUri)
             .queryParam("error", OAuth2ErrorCode.TEMPORARILY_UNAVAILABLE.errorCode)
-        authorizationRequest.state?.let { builder.queryParam("state", it) }
+        authorizationRequest.state
+            ?.takeIf { checkStorableParameter("state", it) == null }
+            ?.let { builder.queryParam("state", it) }
         return builder.build()
     }
 
@@ -343,6 +355,7 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
      * - If `code_challenge` is present with no method, defaults to `S256`.
      * - If the method is provided but not recognized, returns an error.
      * - If `code_challenge` is missing, returns an error (PKCE is required for all clients per OAuth 2.1).
+     * - If `code_challenge` [cannot be stored][isStorableText], returns `authorize.parameter.invalid_character`.
      */
     internal fun parseCodeChallenge(
         uncheckedCodeChallenge: String?,
@@ -355,6 +368,10 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
                     descriptionId = "description.authorize.pkce.missing_code_challenge"
                 )
             )
+        }
+
+        if (!isStorableText(uncheckedCodeChallenge)) {
+            return Triple(null, null, invalidCharacterExceptionOf("code_challenge"))
         }
 
         val method = if (uncheckedCodeChallengeMethod.isNullOrBlank()) {
@@ -372,6 +389,21 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
 
         return Triple(uncheckedCodeChallenge, method, null)
     }
+
+    /**
+     * Return the refusal of [uncheckedValue], what the client sent for [parameter], or null where it is absent or
+     * acceptable: `authorize.parameter.invalid_character` where it [cannot be stored][isStorableText].
+     */
+    internal fun checkStorableParameter(parameter: String, uncheckedValue: String?): BusinessException? {
+        if (uncheckedValue == null || isStorableText(uncheckedValue)) return null
+        return invalidCharacterExceptionOf(parameter)
+    }
+
+    private fun invalidCharacterExceptionOf(parameter: String) = businessExceptionOf(
+        detailsId = "authorize.parameter.invalid_character",
+        descriptionId = "description.authorize.parameter.invalid_character",
+        values = arrayOf("parameter" to parameter)
+    )
 
     /**
      * Return the refusal of an authorization request carrying a request object, in [uncheckedRequest] or behind

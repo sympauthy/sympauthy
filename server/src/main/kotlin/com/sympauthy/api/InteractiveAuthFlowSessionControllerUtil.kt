@@ -29,6 +29,7 @@ import com.sympauthy.business.securitycontext.ObservedRequest
 import com.sympauthy.business.securitycontext.UserSecurityContextManager
 import com.sympauthy.business.user.User
 import com.sympauthy.exception.LocalizedException
+import com.sympauthy.platform.database.unstorableTextOrNull
 import com.sympauthy.platform.telemetry.CustomSpanTracer
 import com.sympauthy.platform.telemetry.Outcome
 import io.micronaut.http.HttpStatus
@@ -709,7 +710,9 @@ class InteractiveAuthFlowSessionControllerUtil(
      *
      * If the exception is recoverable, it is thrown to be handled by the caller, and so is one caused by a call the
      * database's circuit breaker refused: the request is answered `temporarily_unavailable`, and the session stays
-     * where the work before that call left it, for the step to be sent again.
+     * where the work before that call left it, for the step to be sent again. So is one caused by a statement holding a
+     * text the database cannot store: the request is answered `value.invalid_character`, for the end-user to send
+     * something else.
      * If the exception is not recoverable and the session is ongoing, the session is marked as failed
      * with the specific error.
      *
@@ -728,7 +731,10 @@ class InteractiveAuthFlowSessionControllerUtil(
         if (exception == null) {
             return session
         }
-        if (exception.recoverable || exception.databaseRefusalOrNull() != null) {
+        if (exception.recoverable ||
+            exception.databaseRefusalOrNull() != null ||
+            exception.unstorableTextOrNull() != null
+        ) {
             throw exception
         }
         // A concurrent-modification conflict means another request advanced this shared session. If that

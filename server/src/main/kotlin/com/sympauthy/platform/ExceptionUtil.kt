@@ -41,10 +41,20 @@ fun Exception.getKeyAndLocalizedMessage(messageSource: MessageSource): Pair<Stri
  * a transaction interceptor and a coroutine bridge — either of which may wrap it, and a wrapped one a
  * manager did not recognise would silently lose the translation.
  */
-internal fun Throwable.isRowAlreadyThere(): Boolean =
-    generateSequence(this, Throwable::cause)
-        .take(CAUSE_DEPTH)
-        .any { it is EntityExistsException }
+internal fun Throwable.isRowAlreadyThere(): Boolean = causeChain().any { it is EntityExistsException }
+
+/**
+ * The first failure of type [T] in this failure's chain of causes, itself included, or null where there is none.
+ *
+ * The chain is walked rather than the type matched, because a failure reaches its reader wrapped by whatever it
+ * crossed on its way up.
+ */
+inline fun <reified T : Throwable> Throwable.causeOfTypeOrNull(): T? = causeChain().filterIsInstance<T>().firstOrNull()
+
+/**
+ * This failure and its causes, outermost first, as far as [CAUSE_DEPTH] of them.
+ */
+fun Throwable.causeChain(): Sequence<Throwable> = generateSequence(this, Throwable::cause).take(CAUSE_DEPTH)
 
 /** Bounded, so an exception whose cause is itself cannot hold the walk open. */
 private const val CAUSE_DEPTH = 10
