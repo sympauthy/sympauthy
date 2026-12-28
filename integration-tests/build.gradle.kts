@@ -58,6 +58,8 @@ dependencies {
     testImplementation(libs.nimbus.jose.jwt)
     // Decode the OTLP export requests the mock collector receives.
     testImplementation(libs.opentelemetry.proto)
+    // Issue the authority and the certificates a scenario mounts into the container, as cert-manager would.
+    testImplementation(libs.bouncycastle.bcprov)
 
     testRuntimeOnly(libs.junit.platform.launcher)
     testRuntimeOnly(libs.slf4j.simple)

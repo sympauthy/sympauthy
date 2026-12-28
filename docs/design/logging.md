@@ -57,7 +57,9 @@ provider, a [receiver](receivers.md) — the console's own queue, whose dropping
 server failing to say what it was asked to, and the collector its telemetry is exported to, whose
 refusing an export is the same failure on the other channel. So is the host of an image a
 deployment configured, though no request waits on it, because a sign-in page showing the wrong brand
-is the server not fully working. The declaration of the conditions is the authority on which exist;
+is the server not fully working. So are the certificate files the server reads again while it runs,
+though nothing is sent anywhere: a renewal it cannot read is one it will not serve. The declaration
+of the conditions is the authority on which exist;
 what the collector's condition counts is
 [telemetry](telemetry.md#when-the-collector-does-not-answer)'s.
 
@@ -100,12 +102,20 @@ corrected file is what fixes it. A request meeting it is answered `config.invali
 nothing, since the verdict at startup already said it once. A provider or an image host that
 answered with something unusable is the same case: [one ERROR, and a restart](#what-implements-it).
 
+**The certificate files are the exception to both.** Their paths are configuration, read once; the
+files they name are read again on a period, and what a reload reads, usable or not, is the state of
+a dependency a later reload can find fixed, as cert-manager fixes it at its next write. A restart
+would only read the same files again, so a reload that fails is a failure of `certificate`, and
+the certificate read before it stays served — [SSL](ssl.md#a-reload-that-fails-keeps-the-certificate-served)
+says what a reload checks.
+
 ### What `/health` publishes
 
 **Each dependency is an indicator of its own, named as its condition**: `database`, `mail`,
-`console`, `collector`, `providers`, `receivers` and `brand-images`. `database` and `console`
-always appear, and every other once the configuration declares a dependency of its kind — a mail
-server, an exported telemetry, a provider, a receiver, an image fetched from a host.
+`console`, `collector`, `providers`, `receivers`, `brand-images` and `certificate`. `database` and
+`console` always appear, and every other once the configuration declares a dependency of its kind —
+a mail server, an exported telemetry, a provider, a receiver, an image fetched from a host, a
+certificate served from the files it names.
 Each reports `UP` until its dependency fails, whether or not it has been called.
 
 **Each indicator publishes what its dependency's outage does to serving**, under `impact`, fixed by
@@ -113,7 +123,7 @@ the server rather than by the deployment:
 
 | Indicator | `impact` | What its outage does |
 | --- | --- | --- |
-| `collector`, `console` | `none` | nothing: requests are served as before |
+| `collector`, `console`, `certificate` | `none` | nothing: requests are served as before |
 | `providers`, `receivers`, `mail`, `brand-images` | `feature` | the feature that uses it fails |
 | `database` | `requests` | requests are cut |
 

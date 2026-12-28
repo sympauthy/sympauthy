@@ -148,7 +148,8 @@ class ConditionHealthIndicatorsTest {
             CollectorHealthIndicator(conditionMonitor, emptyList()),
             ProvidersHealthIndicator(conditionMonitor, emptyList()),
             ReceiversHealthIndicator(conditionMonitor, emptyList()),
-            BrandImagesHealthIndicator(conditionMonitor, emptyList())
+            BrandImagesHealthIndicator(conditionMonitor, emptyList()),
+            CertificateHealthIndicator(conditionMonitor, emptyList())
         )
 
         Condition::class.sealedSubclasses.forEach { kind ->

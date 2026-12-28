@@ -208,3 +208,15 @@ class BrandImagesHealthIndicator(
     internal override fun publishes(condition: Condition) = condition is Condition.BrandImage
     override fun detailsOf(degraded: List<DegradedCondition>) = namedDetailsOf(degraded)
 }
+
+/**
+ * The certificate the server answers HTTPS with, read again on a period.
+ */
+@Singleton
+class CertificateHealthIndicator(
+    conditionMonitor: ConditionMonitor,
+    declarers: List<ConditionDeclarer>
+) : ConditionHealthIndicator(conditionMonitor, declarers, "certificate", Impact.NONE) {
+    internal override fun publishes(condition: Condition) = condition is Condition.Certificate
+    override fun detailsOf(degraded: List<DegradedCondition>) = singleDetailsOf(degraded)
+}

@@ -66,6 +66,7 @@ change to this table before it is a class.
 | `platform.telemetry` | `platform.health`, `SecurityContextUtil` of `api`, logback, SLF4J, the R2DBC SPI and r2dbc-proxy, OpenTelemetry, Netty, the Micronaut framework, the JDK | `data`, and the rest of what knows authentication |
 | `platform.database` | `config`, the rest of `platform`, Micronaut Data, the R2DBC SPI and drivers, r2dbc-proxy, Flyway, the JDBC drivers, the Micronaut framework, the JDK | `data`, and what knows authentication |
 | `platform.cors` | `config`, the surface prefixes of `api`, the flow model of `business.flow`, the Micronaut framework, the JDK | `data`, and the rest of what knows authentication |
+| `platform.ssl` | `config`, `platform.health`, `platform.log`, `platform.server`, the root of `platform`, Bouncy Castle, Netty, RxJava, the Micronaut framework, the JDK | `data`, and what knows authentication |
 | the rest of `platform` | `config`, `exception`, the rest of `platform`, the Micronaut framework, the JDK | what knows authentication |
 
 **No package of `platform` imports `business`, `api`, `security`, `client`, `expression` or
@@ -108,6 +109,10 @@ goes out without depending on how it is composed, drawn or delivered.
 
 **`platform.health` imports `config` for two things: the verdict on the configuration** its
 readiness indicator publishes, **and the values its circuit breakers open on.**
+
+**`platform.ssl` calls the parser and the validator of `config.ssl` outside its factory**, to read
+the certificate and the key again on a period. A reload refuses what the startup refuses because it
+runs the same code, rather than a copy of it that could drift.
 
 **`platform.queue` imports `platform.server` for the scope its delivery runs in.** What it attempts
 in the background has to stop when the server does, and `BackgroundScope` is the one scope the

@@ -20,6 +20,7 @@ import com.sympauthy.config.receiver.ReceiversConfig
 import com.sympauthy.config.scope.ScopeGrantingRulesConfig
 import com.sympauthy.config.scope.ScopeTemplatesConfig
 import com.sympauthy.config.scope.ScopesConfig
+import com.sympauthy.config.ssl.SslConfig
 import com.sympauthy.config.ui.UIConfig
 import com.sympauthy.config.urls.UrlsConfig
 import jakarta.inject.Inject
@@ -58,6 +59,7 @@ class ConfigReadiness(
     @Inject private val rulesConfig: Flow<ScopeGrantingRulesConfig>,
     @Inject private val scopeTemplatesConfig: ScopeTemplatesConfig,
     @Inject private val scopesConfig: ScopesConfig,
+    @Inject private val sslConfig: SslConfig,
     @Inject private val uiConfig: UIConfig,
     @Inject private val urlsConfig: UrlsConfig,
     @Inject private val providersConfig: ProvidersConfig,
@@ -82,6 +84,7 @@ class ConfigReadiness(
         mfaConfig,
         scopeTemplatesConfig,
         scopesConfig,
+        sslConfig,
         uiConfig,
         urlsConfig,
         providersConfig,
