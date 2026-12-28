@@ -9,9 +9,9 @@ import jakarta.inject.Singleton
 import java.util.Optional
 
 /**
- * What the HTTP server's listener is built from: HTTPS on `micronaut.server.port` wherever a path key of
- * `server.ssl` is written, with the certificate [ServerCertificateProvider] publishes, and plain HTTP on that port
- * otherwise.
+ * What the HTTP server's listener is built from: HTTPS on `micronaut.server.port` wherever TLS ends at the server,
+ * as `server.ssl.termination` says, with the certificate [ServerCertificateProvider] publishes, and plain HTTP on
+ * that port otherwise.
  *
  * It replaces what Micronaut builds from its own `micronaut.server.ssl` keys, which would move HTTPS to another
  * port and read the files only when the listener binds, before readiness can say anything about them.

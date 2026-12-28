@@ -6,6 +6,7 @@ import com.sympauthy.config.exception.configExceptionOf
 import com.sympauthy.config.ssl.SslConfigurationProperties.Companion.CERTIFICATE_PATH_KEY
 import com.sympauthy.config.ssl.SslConfigurationProperties.Companion.KEY_PATH_KEY
 import com.sympauthy.config.ssl.SslConfigurationProperties.Companion.REFRESH_INTERVAL_KEY
+import com.sympauthy.config.ssl.SslConfigurationProperties.Companion.TERMINATION_KEY
 import com.sympauthy.platform.ssl.PemPrivateKey
 import com.sympauthy.platform.ssl.decodePemCertificates
 import com.sympauthy.platform.ssl.decodePemPrivateKeysOrNull
@@ -20,9 +21,9 @@ import java.time.Duration
 
 data class ParsedSslConfig(
     /**
-     * Whether either path key is written, which is what turns HTTPS on, whether or not the rest is refused.
+     * Where TLS ends, null where `server.ssl.termination` was refused.
      */
-    val isHttps: Boolean,
+    val termination: TlsTermination?,
     val certificatePath: String?,
     val keyPath: String?,
     val refreshInterval: Duration?,
@@ -51,16 +52,22 @@ class SslConfigParser internal constructor(
     @Inject
     constructor(parser: ConfigParser) : this(parser, Files::readAllBytes)
 
+    /**
+     * Read where TLS ends, and the certificate's keys and files where it ends at the server, which is where a
+     * refused `server.ssl.termination` is read as ending. Elsewhere, the certificate's keys are not read: they are
+     * refused as written, by the validator.
+     */
     fun parse(
         ctx: ConfigParsingContext,
         properties: SslConfigurationProperties
     ): ParsedSslConfig {
-        val isHttps = properties.certificatePath != null || properties.keyPath != null
-        if (!isHttps) {
-            val refreshInterval = ctx.parse {
-                parser.getDuration(properties, REFRESH_INTERVAL_KEY, SslConfigurationProperties::refreshInterval)
-            }
-            return ParsedSslConfig(false, null, null, refreshInterval, ParsedSslFiles(null, null))
+        val termination = ctx.parse {
+            parser.getEnumOrThrow<SslConfigurationProperties, TlsTermination>(
+                properties, TERMINATION_KEY, SslConfigurationProperties::termination
+            )
+        }
+        if ((termination ?: TlsTermination.SERVER) != TlsTermination.SERVER) {
+            return ParsedSslConfig(termination, null, null, null, ParsedSslFiles(null, null))
         }
         val certificatePath = ctx.parse {
             parser.getStringOrThrow(properties, CERTIFICATE_PATH_KEY, SslConfigurationProperties::certificatePath)
@@ -72,7 +79,7 @@ class SslConfigParser internal constructor(
             parser.getDurationOrThrow(properties, REFRESH_INTERVAL_KEY, SslConfigurationProperties::refreshInterval)
         }
         val files = parseFiles(ctx, certificatePath, keyPath)
-        return ParsedSslConfig(true, certificatePath, keyPath, refreshInterval, files)
+        return ParsedSslConfig(termination, certificatePath, keyPath, refreshInterval, files)
     }
 
     /**

@@ -4,6 +4,7 @@ import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.WrittenConfigurationKeys
 import com.sympauthy.config.auth.TokenConfigurationProperties.Companion.TOKEN_KEY
 import com.sympauthy.config.claim.ClaimsConfig
+import com.sympauthy.config.ssl.SslConfig
 import io.micronaut.context.annotation.Factory
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
@@ -23,7 +24,8 @@ class AuthConfigFactory(
         interactiveFlowProperties: InteractiveFlowConfigurationProperties?,
         grantProperties: GrantConfigurationProperties?,
         byPasswordProperties: ByPasswordConfigurationProperties?,
-        uncheckedClaimsConfig: ClaimsConfig
+        uncheckedClaimsConfig: ClaimsConfig,
+        uncheckedSslConfig: SslConfig
     ): AuthConfig {
         val ctx = ConfigParsingContext()
         val parsed = authParser.parse(
@@ -31,7 +33,8 @@ class AuthConfigFactory(
             grantProperties, byPasswordProperties
         )
         val config = authValidator.validate(
-            ctx, parsed, uncheckedClaimsConfig, writtenConfigurationKeys.underDeploymentFiles("$TOKEN_KEY.")
+            ctx, parsed, uncheckedClaimsConfig, writtenConfigurationKeys.underDeploymentFiles("$TOKEN_KEY."),
+            uncheckedSslConfig.termination
         )
         return config ?: DisabledAuthConfig(ctx.errors)
     }

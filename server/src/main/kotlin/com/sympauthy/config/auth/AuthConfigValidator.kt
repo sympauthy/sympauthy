@@ -5,6 +5,7 @@ import com.sympauthy.business.password.PasswordRule
 import com.sympauthy.config.ConfigParsingContext
 import com.sympauthy.config.ConfigurationKeySegment.Companion.hyphenated
 import com.sympauthy.config.auth.AuthConfigurationProperties.Companion.AUTH_KEY
+import com.sympauthy.config.auth.AuthConfigurationProperties.Companion.ISSUER_KEY
 import com.sympauthy.config.auth.AuthorizationCodeConfigurationProperties.Companion.AUTHORIZATION_CODE_KEY
 import com.sympauthy.config.auth.ByPasswordConfigurationProperties.Companion.BY_PASSWORD_KEY
 import com.sympauthy.config.auth.GrantConfigurationProperties.Companion.GRANT_KEY
@@ -13,6 +14,7 @@ import com.sympauthy.config.auth.TokenConfigurationProperties.Companion.TOKEN_KE
 import com.sympauthy.config.claim.ClaimsConfig
 import com.sympauthy.config.claim.EnabledClaimsConfig
 import com.sympauthy.config.exception.configExceptionOf
+import com.sympauthy.config.ssl.TlsTermination
 import com.sympauthy.config.validatePositiveDuration
 import com.sympauthy.platform.wireName
 import jakarta.inject.Singleton
@@ -21,6 +23,9 @@ import jakarta.inject.Singleton
 class AuthConfigValidator {
 
     /**
+     * An issuer that is not `https` is refused under `config.auth.issuer_not_https`, unless TLS ends nowhere, as
+     * [termination] says.
+     *
      * [deploymentTokenKeys] are the keys the deployment's own files wrote under `auth.token`, which is what
      * `refresh-expiration` is refused by while refresh is off: the `default` environment ships a lifetime there,
      * and a deployment cannot remove that line.
@@ -29,8 +34,13 @@ class AuthConfigValidator {
         ctx: ConfigParsingContext,
         parsed: ParsedAuthConfig,
         uncheckedClaimsConfig: ClaimsConfig,
-        deploymentTokenKeys: Set<String>
+        deploymentTokenKeys: Set<String>,
+        termination: TlsTermination
     ): EnabledAuthConfig? {
+        if (termination != TlsTermination.NONE && parsed.issuerUri != null && parsed.issuerUri.scheme != HTTPS) {
+            ctx.addError(configExceptionOf(ISSUER_KEY, "config.auth.issuer_not_https", "issuer" to parsed.issuer!!))
+        }
+
         // Validate identifier claims exist, are enabled, and are of a type an identifier can be compared in.
         val enabledClaimsConfig = uncheckedClaimsConfig as? EnabledClaimsConfig
         if (enabledClaimsConfig != null) {
@@ -169,5 +179,9 @@ class AuthConfigValidator {
             minLength?.let(PasswordRule::MinLength),
             maxLength?.let(PasswordRule::MaxLength)
         )
+    }
+
+    private companion object {
+        const val HTTPS = "https"
     }
 }

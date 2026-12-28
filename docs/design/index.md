@@ -43,9 +43,10 @@ to change it, and why it was settled that way. The rules a change is held to are
 - **[Passkeys](passkeys.md)** — the credential a person's device keeps: where an account enrolls
   one beside TOTP, how it signs a person in and passes the second factor at once, what a ceremony
   with one is held to, and what removing one revokes.
-- **[SSL](ssl.md)** — HTTPS answered by the server itself: the certificate and key a deployment
-  mounts as PEM files, what it answers while they cannot be served, how a renewed certificate is
-  picked up without a restart or a lost connection, and the TLS versions and suites it accepts.
+- **[SSL](ssl.md)** — where TLS ends and the scheme the server answers because of it, the `https`
+  a root URL and an issuer are held to, the certificate and key a deployment mounts as PEM files,
+  what it answers while they cannot be served, how a renewed certificate is picked up without a
+  restart or a lost connection, and the TLS versions and suites it accepts.
 - **[The security context](security-context.md)** — the address, the user agent and the location a
   request is believed to carry: which proxy a deployment names, what naming one promises and what it
   does not, and how long a place somebody signs in from is kept.

@@ -126,6 +126,11 @@ default anywhere.** A client's `kind` and an audience's `first-party-consent` ar
 value the server supplied would take that decision in silence for every entry an operator forgot.
 The parser reads them as required, refusing an absent one with `config.missing`.
 
+**A key naming a fact of the deployment the server cannot know is required, and has no default
+anywhere.** `server.ssl.termination` is one: where TLS ends is the deployment's network, and a
+shipped value would be the server guessing it for every deployment that forgot. The parser reads it
+as required, as it reads the keys above.
+
 ## The model
 
 **Every domain is a sealed type with an enabled variant and a disabled one.** The enabled variant

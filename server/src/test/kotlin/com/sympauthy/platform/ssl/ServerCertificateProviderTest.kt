@@ -12,6 +12,7 @@ import com.sympauthy.config.ssl.HttpsConfig
 import com.sympauthy.config.ssl.SslConfig
 import com.sympauthy.config.ssl.SslConfigParser
 import com.sympauthy.config.ssl.SslConfigValidator
+import com.sympauthy.config.ssl.TlsTermination
 import com.sympauthy.platform.health.Condition
 import com.sympauthy.platform.health.ConditionMonitor
 import com.sympauthy.platform.server.BackgroundScope
@@ -106,7 +107,7 @@ class ServerCertificateProviderTest {
     fun `getKeyStore - Publish the pair read at startup, at once`() {
         val pair = writePair(1)
 
-        val provider = provider(EnabledSslConfig(https(pair)))
+        val provider = provider(EnabledSslConfig(TlsTermination.SERVER, https(pair)))
 
         assertEquals(pair.certificate, provider.publishedCertificate())
     }
@@ -116,7 +117,7 @@ class ServerCertificateProviderTest {
         val pair = writePair(1)
         val config = DisabledSslConfig(
             listOf(configExceptionOf("server.ssl.refresh-interval", "config.duration.not_positive")),
-            isHttps = true,
+            termination = TlsTermination.SERVER,
             certificatePair = pair
         )
 
@@ -127,7 +128,7 @@ class ServerCertificateProviderTest {
     fun `getKeyStore - Publish a self-signed certificate where HTTPS is on and the files were refused`() {
         val config = DisabledSslConfig(
             listOf(configExceptionOf("server.ssl.key-path", "config.missing")),
-            isHttps = true,
+            termination = TlsTermination.SERVER,
             certificatePair = null
         )
 
@@ -138,7 +139,7 @@ class ServerCertificateProviderTest {
 
     @Test
     fun `getKeyStore - Serve nothing where HTTPS is off`() {
-        val provider = provider(EnabledSslConfig(https = null))
+        val provider = provider(EnabledSslConfig(TlsTermination.PROXY, https = null))
 
         assertNull(provider.served)
     }
@@ -147,18 +148,21 @@ class ServerCertificateProviderTest {
     fun `listDeclared - Declare the certificate while the configured one is served, not a self-signed one`() = runTest {
         val pair = writePair(1)
         val selfSigned = DisabledSslConfig(
-            listOf(configExceptionOf("server.ssl.key-path", "config.missing")), isHttps = true, certificatePair = null
+            listOf(configExceptionOf("server.ssl.key-path", "config.missing")),
+            termination = TlsTermination.SERVER,
+            certificatePair = null
         )
+        val configured = EnabledSslConfig(TlsTermination.SERVER, https(pair))
 
-        assertEquals(listOf(Condition.Certificate), provider(EnabledSslConfig(https(pair))).listDeclared())
+        assertEquals(listOf(Condition.Certificate), provider(configured).listDeclared())
         assertEquals(emptyList<Condition>(), provider(selfSigned).listDeclared())
-        assertEquals(emptyList<Condition>(), provider(EnabledSslConfig(https = null)).listDeclared())
+        assertEquals(emptyList<Condition>(), provider(EnabledSslConfig(TlsTermination.PROXY, null)).listDeclared())
     }
 
     @Test
     fun `reload - Serve a renewed pair, and write its serial number at DEBUG`() = runTest {
         val https = https(writePair(1))
-        val provider = provider(EnabledSslConfig(https))
+        val provider = provider(EnabledSslConfig(TlsTermination.SERVER, https))
         val renewed = writePair(0x2A)
 
         provider.reload(https)
@@ -172,7 +176,7 @@ class ServerCertificateProviderTest {
     @Test
     fun `reload - Publish nothing and write nothing where the files hold the pair served`() = runTest {
         val https = https(writePair(1))
-        val provider = provider(EnabledSslConfig(https))
+        val provider = provider(EnabledSslConfig(TlsTermination.SERVER, https))
         val served = Flowable.fromPublisher(provider.getKeyStore()).blockingFirst()
 
         provider.reload(https)
@@ -185,7 +189,7 @@ class ServerCertificateProviderTest {
     fun `reload - Keep the pair served and degrade the certificate where the key is not the certificate's`() = runTest {
         val pair = writePair(1)
         val https = https(pair)
-        val provider = provider(EnabledSslConfig(https))
+        val provider = provider(EnabledSslConfig(TlsTermination.SERVER, https))
         Files.writeString(keyPath, pkcs8Pem(rsaKeyPair().private))
 
         provider.reload(https)
@@ -199,7 +203,7 @@ class ServerCertificateProviderTest {
     fun `reload - Keep the pair served and degrade the certificate where the chain is out of order`() = runTest {
         val pair = writePair(1)
         val https = https(pair)
-        val provider = provider(EnabledSslConfig(https))
+        val provider = provider(EnabledSslConfig(TlsTermination.SERVER, https))
         val keyPair = rsaKeyPair()
         val leaf = certificateOf(keyPair, 2, subject = "CN=localhost", issuer = "CN=Intermediate")
         Files.writeString(certificatePath, certificatePem(leaf, certificateOf(rsaKeyPair(), 3, subject = "CN=Root")))
@@ -215,7 +219,7 @@ class ServerCertificateProviderTest {
     @Test
     fun `reload - Start the quiet period once a matching pair is back`() = runTest {
         val https = https(writePair(1))
-        val provider = provider(EnabledSslConfig(https))
+        val provider = provider(EnabledSslConfig(TlsTermination.SERVER, https))
         Files.delete(keyPath)
         provider.reload(https)
         val renewed = writePair(2)
@@ -231,7 +235,7 @@ class ServerCertificateProviderTest {
     fun `reloadUntilStopped - Read nothing again while the configuration is refused`() = runTest {
         val pair = writePair(1)
         coEvery { configReadiness.getConfigurationErrors() } returns listOf(Exception())
-        val provider = provider(EnabledSslConfig(https(pair)))
+        val provider = provider(EnabledSslConfig(TlsTermination.SERVER, https(pair)))
         writePair(2)
 
         provider.reloadUntilStopped()

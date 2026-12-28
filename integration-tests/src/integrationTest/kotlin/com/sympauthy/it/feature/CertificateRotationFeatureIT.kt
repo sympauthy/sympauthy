@@ -6,6 +6,7 @@ import com.github.dockerjava.api.model.VolumesFrom
 import com.nimbusds.jose.util.JSONObjectUtils
 import com.sympauthy.it.AbstractSympauthyIT
 import com.sympauthy.it.Database
+import com.sympauthy.it.SympauthyImage
 import com.sympauthy.it.await
 import com.sympauthy.testcontainers.SympauthyContainer
 import org.bouncycastle.asn1.ASN1Encodable
@@ -96,7 +97,7 @@ class CertificateRotationFeatureIT : AbstractSympauthyIT() {
         withCustomContainer(
             database,
             build = { fixture, (registry) ->
-                container(fixture, config(registry) and ADMIN_TURNED_OFF and TLS, registry)
+                container(fixture, config(registry) and ADMIN_TURNED_OFF and TLS, registry, sympauthy = HttpsIssuer())
                     .withCreateContainerCmdModifier { command ->
                         command.hostConfig!!.withVolumesFrom(VolumesFrom(secret.containerId, AccessMode.ro))
                     }
@@ -128,6 +129,13 @@ class CertificateRotationFeatureIT : AbstractSympauthyIT() {
             val certificate = JSONObjectUtils.getJSONObject(details, "certificate")
             assertEquals("UP", certificate["status"], "no renewal was read as a failure")
         }
+
+    /**
+     * A container whose root and issuer are its address in `https`, which TLS ending at the server requires.
+     */
+    private class HttpsIssuer : SympauthyContainer(SympauthyImage.resolve()) {
+        override fun getIssuerUrl(): String = baseUrl.replaceFirst("http://", "https://")
+    }
 
     /**
      * An authority issuing certificates for `localhost`, as an issuer of cert-manager's does, each to a key of its
@@ -336,6 +344,7 @@ class CertificateRotationFeatureIT : AbstractSympauthyIT() {
         val TLS: Map<String, Any> = mapOf(
             "server" to mapOf(
                 "ssl" to mapOf(
+                    "termination" to "server",
                     "certificate-path" to "$MOUNT_PATH/tls.crt",
                     "key-path" to "$MOUNT_PATH/tls.key",
                     "refresh-interval" to "1s",

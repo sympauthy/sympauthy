@@ -1,6 +1,7 @@
 package com.sympauthy.config.urls
 
 import com.sympauthy.config.ConfigParsingContext
+import com.sympauthy.config.ssl.SslConfig
 import io.micronaut.context.annotation.Factory
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
@@ -13,11 +14,12 @@ class UrlsConfigFactory(
 
     @Singleton
     fun provideUrlsConfig(
-        properties: UrlsConfigurationProperties
+        properties: UrlsConfigurationProperties,
+        uncheckedSslConfig: SslConfig
     ): UrlsConfig {
         val ctx = ConfigParsingContext()
         val parsed = urlsParser.parse(ctx, properties)
-        urlsValidator.validate(ctx, parsed)
+        urlsValidator.validate(ctx, parsed, uncheckedSslConfig.termination)
         return if (ctx.hasErrors) DisabledUrlsConfig(ctx.errors)
         else EnabledUrlsConfig(root = parsed.root!!)
     }

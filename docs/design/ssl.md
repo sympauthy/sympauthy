@@ -1,29 +1,94 @@
 # SSL
 
-Whether the server answers HTTPS itself, the certificate it answers with, and how a renewed
-certificate reaches it while it runs. [Cryptography](cryptography.md) leaves where TLS ends to the
-deployment; this is what a deployment gets when it chooses for TLS to end at the server rather than
-at its proxy. [RFC 9700 §4.13](https://www.rfc-editor.org/rfc/rfc9700.html#section-4.13) requires
-the link from a proxy that ends TLS to the authorization server to be protected against
-eavesdropping, injection and replay, and in Kubernetes that link crosses the cluster network: with
-TLS at the server, a proxy re-encrypts to it, checking its certificate, or passes TLS through
-untouched.
+Where TLS ends, whether the server answers HTTPS itself, the certificate it answers with, and how a
+renewed certificate reaches it while it runs. TLS ends at the server, at the deployment's proxy, or
+nowhere, and the configuration says which. [RFC 9700
+§4.13](https://www.rfc-editor.org/rfc/rfc9700.html#section-4.13) requires the link from a proxy that
+ends TLS to the authorization server to be protected against eavesdropping, injection and replay,
+and in Kubernetes that link crosses the cluster network: with TLS at the server, a proxy re-encrypts
+to it, checking its certificate, or passes TLS through untouched.
 
 The keys are spelled `ssl` after Micronaut's own, and the protocol they turn on is TLS.
 
-## HTTPS replaces plain HTTP on the server's port
+## The configuration says where TLS ends
 
-**Once a certificate path or a key path is written, the server answers HTTPS, and only HTTPS, on
-`micronaut.server.port`.** A request in plain HTTP on that port gets no HTTP answer. A deployment
-turning TLS on changes the scheme its proxy and its probes use, and nothing else: the port it already
-writes is the one it is answered on. Plain HTTP left answering beside HTTPS would keep open the
-clear-text path the deployment configured TLS to close — see [the design
+**`server.ssl.termination` names where TLS ends, and three values cover every deployment.**
+`server` is a server answering HTTPS itself; `proxy` is a server behind a proxy that ends TLS and
+forwards plain HTTP; `none` is a server nobody reaches over TLS, run on a developer's machine, in
+Docker Compose on one machine or by the Testcontainers module. A deployment ending TLS at its proxy
+writes that down, so the startup log can name it and no deployment answers plain HTTP without having
+chosen to — see [the design FAQ](design-faq.md#how-does-a-deployment-say-where-tls-ends).
+
+**Every deployment writes it, and no value is shipped.** Where TLS ends is a fact of the
+deployment's network that the server cannot know, so a shipped value would be the server guessing it
+for every deployment that forgot — see [the design
+FAQ](design-faq.md#is-where-tls-ends-shipped-as-a-default). A deployment that writes none is refused
+with `config.missing`.
+
+**The key alone chooses the scheme.** The certificate's keys only supply what `server` serves; they
+turn nothing on — see [the design FAQ](design-faq.md#does-writing-a-certificate-turn-https-on).
+
+**A refused `server.ssl.termination`, missing or holding another word, is read as `server`.** The
+server answers, and its other keys are checked, as under `server`: it is the value that answers
+nothing in the clear, as Keycloak's production mode refuses plain HTTP unless `http-enabled` is set.
+
+**The ready banner names it**: TLS ends at the server, at a proxy, or nowhere. An operator reading
+the startup log knows which without opening the configuration.
+
+## The server answers one scheme, on its port
+
+**Under `server`, the server answers HTTPS, and only HTTPS, on `micronaut.server.port`; under
+`proxy` and `none`, plain HTTP on that port.** A request in plain HTTP to a server answering HTTPS
+gets no HTTP answer. The port is the one deployments write today, 8080 by default, so the image, the
+probes and a proxy's upstream keep it whichever scheme is answered, and only the scheme changes.
+Plain HTTP is never answered beside HTTPS: the key names one place where TLS ends — see [the design
 FAQ](design-faq.md#is-plain-http-kept-answering-beside-https).
-
-**Without either path written, the server answers plain HTTP on that port, as it always has.**
 
 **The URLs the server hands out do not change.** Every one is built from `urls.root`, never from the
 request, so whether a request reached the server over TLS changes none of them.
+
+## The certificate's keys follow where TLS ends
+
+**Under `server`, `server.ssl.certificate-path` and `server.ssl.key-path` are required, and so is
+`server.ssl.refresh-interval`.** A path missing is refused with `config.missing`, as is the interval
+where a deployment runs without the `default` environment that ships it. An interval the deployment
+writes is checked whether or not a path is written, since it is the one the certificate will be read
+again by.
+
+**Under `proxy` and `none`, each of the three a deployment writes in its own files is refused as
+unnecessary**, against the key written: `config.server.ssl.certificate_path.unnecessary`,
+`config.server.ssl.key_path.unnecessary` and `config.server.ssl.refresh_interval.unnecessary`. Plain
+HTTP is answered whatever they name, so that code is the only one each of them gets: the files are
+not read, and no key beside them is reported missing. The interval the `default` environment ships
+is accepted, as [a line it ships always
+is](../standards/config-layer-code-standard.md#the-artifacts-of-a-configuration-domain).
+
+## An `http` root URL or issuer is accepted only when TLS ends nowhere
+
+**Under `server` and `proxy`, `urls.root` must be an `https` URL, and so must `auth.issuer`.**
+[OAuth 2.1 §1.5](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1#section-1.5) has
+protocol URLs not use the `http` scheme, and [OpenID Connect Core
+§16.17](https://openid.net/specs/openid-connect-core-1_0.html#TLSRequirements) requires TLS wherever
+tokens or credentials travel, so the refusal holds whatever the host: there is no exemption for a
+local one. An `http` root is refused with `config.urls.root_not_https`, an `http` issuer with
+`config.auth.issuer_not_https`, each naming the value refused.
+
+**Under `none`, both may be `http` or `https`.** A setup on one machine reaches the server at
+`http://localhost`, and the deployment has said nobody reaches it over TLS. That departs from OAuth
+2.1 §1.5 and [OpenID Connect Core
+§2](https://openid.net/specs/openid-connect-core-1_0.html#IDToken), which ask for `https`, and is
+the value written for a setup on one machine or a test: no client in production reaches a server
+without TLS.
+
+**An issuer is an `http` or `https` URL naming a host, whatever the value**, as `urls.root` is. One
+that is no such URL, such as `sympauthy` or `ftp://auth.example.com`, is refused with
+`config.invalid_url`, and only that: OpenID Connect Core §2 makes the issuer a URL, and its scheme
+cannot be checked otherwise. The issuer is kept as written, which is what a token carries.
+
+**The issuer and `urls.root` stay independent.** Neither has to share the other's scheme or host.
+
+**A receiver declaring `shared-signals` still refuses an `http` root or issuer under `none`.** That
+refusal is [Shared Signals'](shared-signals.md) own, and holds whatever TLS ends at.
 
 ## The certificate and its key are PEM files
 
@@ -58,12 +123,13 @@ the listener binds, and end the process on a missing one before readiness could 
 that is not the certificate's is a configuration error.** It is reported with the configuration's
 other errors and takes readiness down, as [every configuration error
 does](../standards/config-layer-code-standard.md#configuration-errors-take-readiness-down). So is
-a path written without the other: neither file serves TLS alone.
+a path missing, the other written or not: neither file serves TLS alone.
 
-**While the server cannot serve the configured pair, it answers HTTPS with a certificate it signed
-itself at startup.** A Kubernetes probe over HTTPS does not check the certificate, so it reaches
-`/health` and reads the server unready; a proxy that checks it sends the server no traffic; and the
-operator reads every error in the startup log at once. Plain HTTP is not answered in its place,
+**While TLS ends at the server and the server cannot serve the configured pair, it answers HTTPS
+with a certificate it signed itself at startup**, whether a path is refused or neither is written.
+A Kubernetes probe over HTTPS does not check the certificate, so it reaches `/health` and reads the
+server unready; a proxy that checks it sends the server no traffic; and the operator reads every
+error in the startup log at once. Plain HTTP is not answered in its place,
 since that would send in the clear what the deployment configured TLS to protect — see [the design
 FAQ](design-faq.md#what-does-the-server-answer-while-its-certificate-cannot-be-served).
 
@@ -131,8 +197,9 @@ FAQ](design-faq.md#are-the-tls-versions-and-cipher-suites-configurable).
 ## What implements it
 
 **`ConfiguredServerSslBuilder` is what the listener is built from**, in `platform.ssl`: it replaces
-what Micronaut builds from its own keys, puts HTTPS on `micronaut.server.port` wherever a path is
-written, fixes the versions and the suites, and names the certificate provider the listener reads.
+what Micronaut builds from its own keys, puts HTTPS on `micronaut.server.port` wherever TLS ends at
+the server, fixes the versions and the suites, and names the certificate provider the listener
+reads.
 
 **`ServerCertificateProvider` is that provider.** It publishes the pair read at startup, or a
 self-signed one, and the listener builds the context of every new connection from what it last
@@ -140,17 +207,25 @@ published. It runs the reload, through `SslConfigParser.parseFiles` and
 `SslConfigValidator.validateFiles` — the parser and the validator of the `server.ssl` domain — so the
 checks a reload runs are the startup's own.
 
-**`SslConfig` is the one domain whose disabled variant carries values.** It says whether HTTPS is
-on and which pair passed its checks, whatever else was refused, since the listener needs both while
-the configuration is refused.
+**`SslConfig` is the one domain whose disabled variant carries values.** It says where TLS ends,
+`server` while the key is refused, and which pair passed its checks, whatever else was refused,
+since the listener needs both while the configuration is refused. The factories of `urls` and
+`auth` hand where TLS ends to their validators, which refuse an `http` root or issuer by it.
 
 **The PEM is decoded by `Pem.kt`, and the keys built by the JDK's key factories**, so that the key
 checked is the key the TLS engine signs with.
 
 ## What this document does not settle
 
-**Plain HTTP beside HTTPS**, on another port or redirecting to HTTPS, and a switch refusing plain
-HTTP by default, are open.
+**Redirecting plain HTTP to HTTPS** is open.
+
+**Refusing `http` on the other URLs the configuration holds** — a flow's pages, a client's redirect
+URIs, a receiver's endpoints — is open.
+
+**An allow-list of the proxies that may send plain HTTP**, such as Hydra's
+`serve.tls.allow_termination_from`, is not offered: [the security
+context](security-context.md#what-is-believed-and-on-whose-word) rejects a list of addresses in the
+configuration, and closing the server's port to everything but the proxy is the deployment's job.
 
 **A port of its own for `/health`** is not offered.
 

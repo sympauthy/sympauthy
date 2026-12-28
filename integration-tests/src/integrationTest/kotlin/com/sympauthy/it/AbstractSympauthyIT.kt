@@ -155,16 +155,17 @@ abstract class AbstractSympauthyIT {
         .let { registry -> flowId?.let(registry::withFlowId) ?: registry }
 
     /**
-     * A configured, not-yet-started container backed by [fixture], running [config] and serving the mock
-     * frontend of each of [registries] — one `withFlows` apiece, so a scenario driving two clients passes
-     * both and each resolves its own pages.
+     * A configured, not-yet-started [sympauthy] backed by [fixture], running [config] over [TLS_ENDS_NOWHERE] and
+     * serving the mock frontend of each of [registries] — one `withFlows` apiece, so a scenario driving two clients
+     * passes both and each resolves its own pages.
      */
     protected fun container(
         fixture: DatabaseFixture,
         config: Map<String, Any>,
         vararg registries: InteractiveFlowRegistry,
+        sympauthy: SympauthyContainer = SympauthyContainer(SympauthyImage.resolve()),
     ): SympauthyContainer = registries.fold(
-        fixture.applyTo(SympauthyContainer(SympauthyImage.resolve()).withConfig(config)),
+        fixture.applyTo(sympauthy.withConfig(TLS_ENDS_NOWHERE and config)),
     ) { container, registry -> container.withFlows(registry) }
 
     /**
@@ -764,6 +765,12 @@ abstract class AbstractSympauthyIT {
         val ADMIN_TURNED_OFF: Map<String, Any> = mapOf(
             "admin" to mapOf("enabled" to false, "integrated-ui" to false, "audience" to "none"),
         )
+
+        /**
+         * A deployment nobody reaches over TLS: the container is reached at `http://localhost`, which is its root and
+         * its issuer.
+         */
+        val TLS_ENDS_NOWHERE: Map<String, Any> = mapOf("server" to mapOf("ssl" to mapOf("termination" to "none")))
 
         /** The media type of a JSON Web Key Set, RFC 7517 §8.5. */
         private const val JWK_SET_MEDIA_TYPE = "application/jwk-set+json"

@@ -149,8 +149,8 @@ the list above holds RS256 and the larger variants; which the server keeps is op
 **How a client authenticates beyond a secret.** `private_key_jwt` and mutual TLS are not offered,
 and which algorithms either would accept is decided with them.
 
-**Encryption.** No token is encrypted, and where TLS ends is the deployment's: at its proxy, or at
-the server, as [SSL](ssl.md) describes.
+**Encryption.** No token is encrypted, and where TLS ends is the deployment's to say: at the server,
+at its proxy, or nowhere, as [SSL](ssl.md#the-configuration-says-where-tls-ends) describes.
 
 ---
 

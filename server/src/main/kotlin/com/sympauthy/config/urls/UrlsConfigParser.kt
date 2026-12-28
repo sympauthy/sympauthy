@@ -2,7 +2,7 @@ package com.sympauthy.config.urls
 
 import com.sympauthy.config.ConfigParser
 import com.sympauthy.config.ConfigParsingContext
-import com.sympauthy.config.urls.UrlsConfigurationProperties.Companion.URLS_KEY
+import com.sympauthy.config.urls.UrlsConfigurationProperties.Companion.ROOT_KEY
 import jakarta.inject.Singleton
 import java.net.URI
 
@@ -19,7 +19,7 @@ class UrlsConfigParser(
         properties: UrlsConfigurationProperties
     ): ParsedUrlsConfig {
         val root = ctx.parse {
-            parser.getAbsoluteUriOrThrow(properties, "$URLS_KEY.root", UrlsConfigurationProperties::root)
+            parser.getAbsoluteUriOrThrow(properties, ROOT_KEY, UrlsConfigurationProperties::root)
         }
         return ParsedUrlsConfig(root = root)
     }

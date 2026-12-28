@@ -17,6 +17,10 @@ auth:
 urls:
   root: http://localhost:18080
 
+server:
+  ssl:
+    termination: none
+
 admin:
   enabled: true
   integrated-ui: true

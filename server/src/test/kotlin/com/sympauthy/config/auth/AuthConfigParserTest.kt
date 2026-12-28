@@ -87,8 +87,44 @@ class AuthConfigParserTest {
         )
     }
 
+    @Test
+    fun `parse - Read the issuer as written, and as a URL`() {
+        val ctx = ConfigParsingContext()
+
+        val parsed = parse(ctx, issuer = "http://localhost:8080")
+
+        assertEquals("http://localhost:8080", parsed.issuer)
+        assertEquals("http", parsed.issuerUri?.scheme)
+        assertEquals("localhost", parsed.issuerUri?.host)
+        assertEquals(emptyList<Pair<String, String>>(), ctx.errors.map { it.key to it.messageId })
+    }
+
+    @Test
+    fun `parse - Refuse an issuer that is no http or https URL naming a host`() {
+        listOf("sympauthy", "ftp://auth.example.com", "https:///realms").forEach { issuer ->
+            val ctx = ConfigParsingContext()
+
+            assertNull(parse(ctx, issuer = issuer).issuerUri)
+            assertEquals(
+                listOf("auth.issuer" to "config.invalid_url"),
+                ctx.errors.map { it.key to it.messageId },
+                issuer
+            )
+        }
+    }
+
+    @Test
+    fun `parse - Report a missing issuer once`() {
+        val ctx = ConfigParsingContext()
+
+        parse(ctx, issuer = null)
+
+        assertEquals(listOf("auth.issuer" to "config.missing"), ctx.errors.map { it.key to it.messageId })
+    }
+
     private fun parse(
         ctx: ConfigParsingContext,
+        issuer: String? = "https://auth.example.com",
         byPasswordEnabled: String? = "false",
         dpopRequired: String? = "false",
         minLength: String? = "15",
@@ -96,7 +132,7 @@ class AuthConfigParserTest {
     ) = parser.parse(
         ctx = ctx,
         properties = object : AuthConfigurationProperties {
-            override val issuer = "https://auth.example.com"
+            override val issuer = issuer
             override val identifierClaims: List<String>? = null
             override val userMergingEnabled = "false"
         },
