@@ -3,15 +3,15 @@ package com.sympauthy.config.ssl
 import com.sympauthy.config.Config
 import com.sympauthy.config.exception.ConfigurationException
 import com.sympauthy.platform.ssl.CertificatePair
+import java.net.URI
 import java.time.Duration
 
 /**
  * Where TLS ends, whether the server answers HTTPS on its port because of it, and the certificate it answers with.
  *
- * Unlike every other domain, the disabled variant carries values of its own: the listener and the checks of
- * `urls.root` and `auth.issuer` need where TLS ends, and the server answers HTTPS with the configured certificate
- * wherever both files passed their checks, whatever else the configuration was refused for. `docs/design/ssl.md`
- * says why.
+ * Unlike every other domain, the disabled variant carries values of its own: where TLS ends is known whatever
+ * else the configuration was refused for, and the server answers HTTPS with the configured certificate wherever both
+ * files passed their checks. `docs/design/ssl.md` says why.
  */
 sealed class SslConfig(
     configurationErrors: List<ConfigurationException>? = null
@@ -50,7 +50,16 @@ enum class TlsTermination {
     /**
      * Nobody reaches the server over TLS, as on a developer's machine or in a test.
      */
-    NONE
+    NONE;
+
+    /**
+     * Whether a protocol URL, [uri], is refused: one that is not `https`, unless TLS ends nowhere.
+     */
+    fun refuses(uri: URI): Boolean = this != NONE && uri.scheme != HTTPS
+
+    private companion object {
+        const val HTTPS = "https"
+    }
 }
 
 /**

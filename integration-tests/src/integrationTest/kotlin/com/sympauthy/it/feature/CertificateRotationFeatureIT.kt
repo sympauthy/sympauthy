@@ -97,7 +97,10 @@ class CertificateRotationFeatureIT : AbstractSympauthyIT() {
         withCustomContainer(
             database,
             build = { fixture, (registry) ->
-                container(fixture, config(registry) and ADMIN_TURNED_OFF and TLS, registry, sympauthy = HttpsIssuer())
+                container(
+                    fixture, config(registry) and ADMIN_TURNED_OFF and TLS, registry,
+                    sympauthy = HttpsIssuerContainer()
+                )
                     .withCreateContainerCmdModifier { command ->
                         command.hostConfig!!.withVolumesFrom(VolumesFrom(secret.containerId, AccessMode.ro))
                     }
@@ -133,7 +136,7 @@ class CertificateRotationFeatureIT : AbstractSympauthyIT() {
     /**
      * A container whose root and issuer are its address in `https`, which TLS ending at the server requires.
      */
-    private class HttpsIssuer : SympauthyContainer(SympauthyImage.resolve()) {
+    private class HttpsIssuerContainer : SympauthyContainer(SympauthyImage.resolve()) {
         override fun getIssuerUrl(): String = baseUrl.replaceFirst("http://", "https://")
     }
 

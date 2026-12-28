@@ -19,12 +19,8 @@ class UrlsConfigValidator {
         termination: TlsTermination
     ) {
         val root = parsed.root ?: return
-        if (termination != TlsTermination.NONE && root.scheme != HTTPS) {
+        if (termination.refuses(root)) {
             ctx.addError(configExceptionOf(ROOT_KEY, "config.urls.root_not_https", "root" to root.toString()))
         }
-    }
-
-    private companion object {
-        const val HTTPS = "https"
     }
 }

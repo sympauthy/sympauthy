@@ -55,10 +55,10 @@ where a deployment runs without the `default` environment that ships it. An inte
 writes is checked whether or not a path is written, since it is the one the certificate will be read
 again by.
 
-**Under `proxy` and `none`, each of the three a deployment writes in its own files is refused as
-unnecessary**, against the key written: `config.server.ssl.certificate_path.unnecessary`,
-`config.server.ssl.key_path.unnecessary` and `config.server.ssl.refresh_interval.unnecessary`. Plain
-HTTP is answered whatever they name, so that code is the only one each of them gets: the files are
+**Under `proxy` and `none`, each of the certificate's keys a deployment writes in its own files is
+refused as unnecessary**, against the key written, under a code of its own such as
+`config.server.ssl.certificate_path.unnecessary`. Plain HTTP is answered whatever they name, so that
+code is the only one each of them gets: the files are
 not read, and no key beside them is reported missing. The interval the `default` environment ships
 is accepted, as [a line it ships always
 is](../standards/config-layer-code-standard.md#the-artifacts-of-a-configuration-domain).
@@ -83,9 +83,12 @@ without TLS.
 **An issuer is an `http` or `https` URL naming a host, whatever the value**, as `urls.root` is. One
 that is no such URL, such as `sympauthy` or `ftp://auth.example.com`, is refused with
 `config.invalid_url`, and only that: OpenID Connect Core §2 makes the issuer a URL, and its scheme
-cannot be checked otherwise. The issuer is kept as written, which is what a token carries.
+cannot be checked otherwise — see [the design
+FAQ](design-faq.md#is-an-issuer-that-is-no-url-accepted). The issuer is kept as written, which is
+what a token carries.
 
-**The issuer and `urls.root` stay independent.** Neither has to share the other's scheme or host.
+**The issuer and `urls.root` stay independent.** Neither has to share the other's scheme or host —
+see [the design FAQ](design-faq.md#is-the-issuer-held-to-the-scheme-and-host-of-urlsroot).
 
 **A receiver declaring `shared-signals` still refuses an `http` root or issuer under `none`.** That
 refusal is [Shared Signals'](shared-signals.md) own, and holds whatever TLS ends at.

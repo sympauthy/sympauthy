@@ -14,7 +14,7 @@ import com.sympauthy.config.receiver.ReceiversConfig
 import com.sympauthy.config.scope.ScopesConfig
 import com.sympauthy.config.scope.orNull
 import com.sympauthy.config.urls.UrlsConfig
-import com.sympauthy.config.urls.getOrNull
+import com.sympauthy.config.urls.rootOrNull
 import io.micronaut.context.annotation.Factory
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
@@ -44,7 +44,7 @@ class ClientsConfigFactory(
             val audiencesConfig = uncheckedAudiencesConfig as? EnabledAudiencesConfig
             val scopesConfig = uncheckedScopesConfig.orNull()
             val flowsConfig = uncheckedFlowsConfig as? EnabledAuthorizationFlowsConfig
-            val rootUri = uncheckedUrlsConfig.getOrNull()?.root
+            val rootUri = uncheckedUrlsConfig.rootOrNull()
             val receiversConfig = uncheckedReceiversConfig as? EnabledReceiversConfig
             if (templatesConfig == null || audiencesConfig == null || scopesConfig == null ||
                 flowsConfig == null || rootUri == null || receiversConfig == null

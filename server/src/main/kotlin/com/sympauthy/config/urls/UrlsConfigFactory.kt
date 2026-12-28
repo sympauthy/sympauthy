@@ -20,7 +20,7 @@ class UrlsConfigFactory(
         val ctx = ConfigParsingContext()
         val parsed = urlsParser.parse(ctx, properties)
         urlsValidator.validate(ctx, parsed, uncheckedSslConfig.termination)
-        return if (ctx.hasErrors) DisabledUrlsConfig(ctx.errors)
+        return if (ctx.hasErrors) DisabledUrlsConfig(ctx.errors, root = parsed.root)
         else EnabledUrlsConfig(root = parsed.root!!)
     }
 }

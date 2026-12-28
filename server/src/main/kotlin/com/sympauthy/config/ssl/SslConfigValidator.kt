@@ -29,7 +29,7 @@ class SslConfigValidator {
         parsed: ParsedSslConfig,
         deploymentSslKeys: Set<String>
     ): CertificatePair? {
-        if ((parsed.termination ?: TlsTermination.SERVER) != TlsTermination.SERVER) {
+        if (parsed.termination != TlsTermination.SERVER) {
             deploymentSslKeys.forEach { key ->
                 UNNECESSARY_UNLESS_AT_SERVER[hyphenated(key)]?.let { messageId ->
                     ctx.addError(configExceptionOf(key, messageId))

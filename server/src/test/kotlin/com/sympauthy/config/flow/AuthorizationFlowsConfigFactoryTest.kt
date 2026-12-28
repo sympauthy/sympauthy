@@ -4,6 +4,7 @@ import com.sympauthy.business.flow.AuthorizationFlow.Companion.DEFAULT_WEB_AUTHO
 import com.sympauthy.business.flow.InteractiveFlow
 import com.sympauthy.config.ConfigParser
 import com.sympauthy.config.exception.ConfigurationException
+import com.sympauthy.config.exception.configExceptionOf
 import com.sympauthy.config.mfa.EnabledMfaConfig
 import com.sympauthy.config.mfa.MfaConfig
 import com.sympauthy.config.mfa.PasskeyConfig
@@ -112,6 +113,22 @@ class AuthorizationFlowsConfigFactoryTest {
         val result = factory.provideAuthorizationFlows(emptyList())
 
         assertInstanceOf(DisabledAuthorizationFlowsConfig::class.java, result)
+    }
+
+    @Test
+    fun `provideAuthorizationFlows - Check the flows against a root read and then refused`() {
+        val refusedRoot = DisabledUrlsConfig(
+            listOf(configExceptionOf("urls.root", "config.urls.root_not_https", "root" to "http://auth.example.com")),
+            root = URI.create("http://auth.example.com")
+        )
+        val factory = factory(refusedRoot, passkeysFor("example.com"))
+        val properties = withPasskeyPages(webFlowProperties(id = "custom", root = "https://pages.example.com")).apply {
+            mfaPasskeyChallenge = null
+        }
+
+        val errors = errorsOf(factory.provideAuthorizationFlows(listOf(properties)))
+
+        assertEquals(listOf("flows.custom.mfa-passkey-challenge"), errors.map { it.key })
     }
 
     @Test

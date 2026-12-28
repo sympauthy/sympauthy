@@ -427,6 +427,7 @@ class AuthConfigValidatorTest {
 
         assertFalse(ctx.hasErrors)
     }
+
     @Test
     fun `validate - Refuse an http issuer unless TLS ends nowhere`() {
         TlsTermination.entries.forEach { termination ->

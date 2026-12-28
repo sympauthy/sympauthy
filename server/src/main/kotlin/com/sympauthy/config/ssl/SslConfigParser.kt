@@ -21,9 +21,9 @@ import java.time.Duration
 
 data class ParsedSslConfig(
     /**
-     * Where TLS ends, null where `server.ssl.termination` was refused.
+     * Where TLS ends, [TlsTermination.SERVER] where `server.ssl.termination` was refused.
      */
-    val termination: TlsTermination?,
+    val termination: TlsTermination,
     val certificatePath: String?,
     val keyPath: String?,
     val refreshInterval: Duration?,
@@ -65,8 +65,8 @@ class SslConfigParser internal constructor(
             parser.getEnumOrThrow<SslConfigurationProperties, TlsTermination>(
                 properties, TERMINATION_KEY, SslConfigurationProperties::termination
             )
-        }
-        if ((termination ?: TlsTermination.SERVER) != TlsTermination.SERVER) {
+        } ?: TlsTermination.SERVER
+        if (termination != TlsTermination.SERVER) {
             return ParsedSslConfig(termination, null, null, null, ParsedSslFiles(null, null))
         }
         val certificatePath = ctx.parse {

@@ -113,6 +113,9 @@ class ConfigParser {
             text.toAbsoluteUri()
         } catch (_: UriSyntaxException) {
             null
+        } catch (_: IllegalArgumentException) {
+            // UriBuilder reads a port that is no number, or a stray %, with the JDK's own parsers.
+            null
         }
         return uri ?: throw configExceptionOf(key, "config.invalid_url")
     }

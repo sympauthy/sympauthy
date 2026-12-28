@@ -37,7 +37,7 @@ class AuthConfigValidator {
         deploymentTokenKeys: Set<String>,
         termination: TlsTermination
     ): EnabledAuthConfig? {
-        if (termination != TlsTermination.NONE && parsed.issuerUri != null && parsed.issuerUri.scheme != HTTPS) {
+        if (parsed.issuerUri != null && termination.refuses(parsed.issuerUri)) {
             ctx.addError(configExceptionOf(ISSUER_KEY, "config.auth.issuer_not_https", "issuer" to parsed.issuer!!))
         }
 
@@ -179,9 +179,5 @@ class AuthConfigValidator {
             minLength?.let(PasswordRule::MinLength),
             maxLength?.let(PasswordRule::MaxLength)
         )
-    }
-
-    private companion object {
-        const val HTTPS = "https"
     }
 }
