@@ -2,6 +2,7 @@ package com.sympauthy.config
 
 import io.micronaut.context.env.Environment
 import io.micronaut.context.env.EnvironmentPropertySource
+import io.micronaut.context.env.KubernetesEnvironmentPropertySource
 import io.micronaut.context.env.PropertySource
 import io.micronaut.context.env.SystemPropertiesPropertySource
 import jakarta.inject.Inject
@@ -18,7 +19,8 @@ import jakarta.inject.Singleton
  * deployment's.
  *
  * The environment's own two sources, `System.env` and `System.properties`, are left out, as that
- * standard leaves a key set outside the file uncovered.
+ * standard leaves a key set outside the file uncovered. Micronaut reads `System.env` through a
+ * source of another type once it deduces the `k8s` environment, which is left out as well.
  */
 @Singleton
 class WrittenConfigurationKeys(
@@ -26,7 +28,11 @@ class WrittenConfigurationKeys(
 ) {
     val sources: List<PropertySource>
         get() = environment.propertySources
-            .filterNot { it is SystemPropertiesPropertySource || it is EnvironmentPropertySource }
+            .filterNot {
+                it is SystemPropertiesPropertySource ||
+                    it is EnvironmentPropertySource ||
+                    it is KubernetesEnvironmentPropertySource
+            }
 
     /**
      * Every key written under [prefix], which includes its trailing separator, so that `claims.` does
