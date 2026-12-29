@@ -70,6 +70,19 @@ so confirm it with `gh pr view <n> --json state`, delete the remote branch with
 `git push origin --delete <branch>`, remove the worktree and its branch, and pull `main` in the main
 clone.
 
+## Documentation
+
+**A change an operator or an integrator can observe is documented in
+`sympauthy/sympauthy.github.io`, on the branch of the version it ships in: `sympauthy/X.Y.Z`**, named
+like the issue's milestone. The site's `main` documents the released version and is deployed on
+every push, so a documentation pull request for a change not yet released targets that branch —
+created from the site's `main` when it does not exist yet — and its documentation issue goes in the
+milestone of the same name there. Only a correction to what is already released targets `main`.
+
+**Once a release is published, its branch is merged into the site's `main`**, by a merge commit, so
+the pages of the version go live with it. [Publishing](https://github.com/sympauthy/sympauthy.github.io/blob/main/docs/design/publishing.md)
+says how each step is done.
+
 ## Architecture — `docs/design/architecture.md`, `docs/standards/code-organization-standard.md`
 
 - **`api`** — HTTP boundary, a package per surface: `oauth2`, `openid`, `client`, `user`, `flow`,
