@@ -1,6 +1,8 @@
 package com.sympauthy.config
 
 import io.micronaut.context.ApplicationContext
+import io.micronaut.context.env.Environment
+import io.micronaut.context.env.KubernetesEnvironmentPropertySource
 import io.micronaut.context.env.PropertySource
 import io.micronaut.context.env.yaml.YamlPropertySourceLoader
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -128,6 +130,22 @@ class WrittenConfigurationKeysTest {
         )
 
         assertEquals(setOf("claims.email.type"), keysUnder("claims.", source))
+    }
+
+    /**
+     * Every machine running the tests sets `PATH` at least, so the source holds a variable to leave out.
+     */
+    @Test
+    fun `under - Leave out the environment variables Micronaut reads on Kubernetes`() {
+        val builder = ApplicationContext.builder().deduceEnvironment(false).environments(Environment.KUBERNETES)
+        builder.build().use { context ->
+            context.environment.start()
+            val variables = context.environment.propertySources.single { it is KubernetesEnvironmentPropertySource }
+            val keys = WrittenConfigurationKeys(context.environment).under("")
+
+            assertTrue(variables.any())
+            assertTrue(variables.none { it in keys })
+        }
     }
 
     @Test
