@@ -1,0 +1,56 @@
+[
+  {
+    "name": "org.flywaydb.core.internal.exception.sqlExceptions.FlywaySqlServerUntrustedCertificateSqlException",
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [
+          "java.sql.SQLException",
+          "javax.sql.DataSource"
+        ]
+      },
+      {
+        "name": "isFlywaySpecificVersionOf",
+        "parameterTypes": [
+          "java.sql.SQLException"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.flywaydb.core.internal.exception.sqlExceptions.FlywaySqlNoIntegratedAuthException",
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [
+          "java.sql.SQLException",
+          "javax.sql.DataSource"
+        ]
+      },
+      {
+        "name": "isFlywaySpecificVersionOf",
+        "parameterTypes": [
+          "java.sql.SQLException"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "org.flywaydb.core.internal.exception.sqlExceptions.FlywaySqlNoDriversForInteractiveAuthException",
+    "methods": [
+      {
+        "name": "<init>",
+        "parameterTypes": [
+          "java.sql.SQLException",
+          "javax.sql.DataSource"
+        ]
+      },
+      {
+        "name": "isFlywaySpecificVersionOf",
+        "parameterTypes": [
+          "java.sql.SQLException"
+        ]
+      }
+    ]
+  }
+]
