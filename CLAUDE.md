@@ -56,6 +56,11 @@ export GITHUB_ACTOR=$(gh api user --jq .login) GITHUB_TOKEN=$(gh auth token)
 
 Full setup is `docs/design/running-locally.md`.
 
+## Issues
+
+**A milestone is named by the version it releases, in full: `X.Y.Z`**, the tag `vX.Y.Z` without its
+`v` — `0.6.0`, never `0.6`. `Future` holds what no release is planned for yet; it is not a version.
+
 ## Pull requests
 
 **A pull request is merged by squash, and leaves no branch behind**: `gh pr merge <n> --squash
