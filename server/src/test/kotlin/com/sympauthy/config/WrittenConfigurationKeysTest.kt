@@ -16,7 +16,7 @@ import java.nio.file.Path
  * No bean is instantiated for these: an environment is built and started, which is what reads a property
  * source, and nothing is asked of a database. One built for an `under` case reads only the source the case
  * names; one built for an `underDeploymentFiles` case reads the files the `default` environment ships beside
- * it, and no `config` directory but the one the case names.
+ * it, and no `config` directory but [directory], which holds only the files the case writes.
  */
 class WrittenConfigurationKeysTest {
 
@@ -27,28 +27,26 @@ class WrittenConfigurationKeysTest {
         val builder = ApplicationContext.builder().deduceEnvironment(false).propertySources(source)
         return builder.build().use { context ->
             context.environment.start()
-            WrittenConfigurationKeys(context.environment).under(prefix)
+            WrittenConfigurationKeys(context.environment, directory).under(prefix)
         }
     }
 
     /**
      * Run [block] over the keys of an environment running `default` and [environments], reading [source] and the
-     * files in [configDirectory] the way Micronaut reads a `config` directory beside the server.
+     * files in [directory] the way Micronaut reads a `config` directory beside the server.
      */
     private fun <T> withDefaultEnvironment(
         source: PropertySource? = null,
-        configDirectory: Path? = null,
         environments: List<String> = emptyList(),
         block: (WrittenConfigurationKeys) -> T
     ): T {
-        val locations = listOfNotNull("classpath:/", configDirectory?.let { "file:$it/" })
         val builder = ApplicationContext.builder().deduceEnvironment(false)
             .environments("default", *environments.toTypedArray())
-            .overrideConfigLocations(*locations.toTypedArray())
+            .overrideConfigLocations("classpath:/", "file:$directory/")
         source?.let { builder.propertySources(it) }
         return builder.build().use { context ->
             context.environment.start()
-            block(WrittenConfigurationKeys(context.environment))
+            block(WrittenConfigurationKeys(context.environment, directory))
         }
     }
 
@@ -160,11 +158,40 @@ class WrittenConfigurationKeysTest {
     fun `underDeploymentFiles - Return a key a deployment wrote in a config directory, named as a shipped file is`() {
         Files.writeString(directory.resolve("application-prod.yml"), "auth:\n  token:\n    refresh-expiration: 7d\n")
 
-        val keys = withDefaultEnvironment(configDirectory = directory, environments = listOf("prod")) {
+        val keys = withDefaultEnvironment(environments = listOf("prod")) {
             it.underDeploymentFiles("auth.token.")
         }
 
         assertEquals(setOf("auth.token.refresh-expiration"), keys)
+    }
+
+    @Test
+    fun `under - Return a key a deployment wrote in a config directory, in a file named as a shipped one`() {
+        Files.writeString(directory.resolve("application-default.yml"), "auth:\n  bogus-key: x\n")
+
+        val keys = withDefaultEnvironment { it.under("auth.") }
+
+        assertTrue("auth.bogus-key" in keys)
+    }
+
+    @Test
+    fun `underDeploymentFiles - Return a key a deployment wrote in a config directory named as a shipped file`() {
+        Files.writeString(directory.resolve("application.yml"), "auth:\n  token:\n    refresh-expiration: 7d\n")
+
+        val keys = withDefaultEnvironment { it.underDeploymentFiles("auth.token.") }
+
+        assertEquals(setOf("auth.token.refresh-expiration"), keys)
+    }
+
+    @Test
+    fun `sources - Name a file of the config directory named as a shipped one by its path`() {
+        Files.writeString(directory.resolve("application-default.yml"), "auth:\n  bogus-key: x\n")
+
+        val locations = withDefaultEnvironment { keys ->
+            keys.sources.filter { "auth.bogus-key" in it }.map { it.origin.location() }
+        }
+
+        assertEquals(listOf("file:${directory.resolve("application-default.yml")}"), locations)
     }
 
     /**

@@ -1,12 +1,16 @@
 package com.sympauthy.config
 
+import io.micronaut.context.env.ActiveEnvironment
 import io.micronaut.context.env.Environment
 import io.micronaut.context.env.EnvironmentPropertySource
 import io.micronaut.context.env.KubernetesEnvironmentPropertySource
 import io.micronaut.context.env.PropertySource
 import io.micronaut.context.env.SystemPropertiesPropertySource
+import io.micronaut.core.io.file.DefaultFileSystemResourceLoader
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
+import java.nio.file.Files
+import java.nio.file.Path
 
 /**
  * The keys written in the files the environment read, as those files spell them: the ones the server
@@ -24,15 +28,54 @@ import jakarta.inject.Singleton
  */
 @Singleton
 class WrittenConfigurationKeys(
-    @Inject private val environment: Environment
+    private val environment: Environment,
+    private val configDirectory: Path
 ) {
+
+    /**
+     * Read [environment] with the `config` directory Micronaut reads by default, relative to the working
+     * directory, since the server never overrides the locations Micronaut reads its files from.
+     */
+    @Inject
+    constructor(environment: Environment) : this(environment, Path.of(CONFIG_DIRECTORY))
+
     val sources: List<PropertySource>
         get() = environment.propertySources
             .filterNot {
                 it is SystemPropertiesPropertySource ||
                     it is EnvironmentPropertySource ||
                     it is KubernetesEnvironmentPropertySource
+            } + shadowedSources
+
+    /**
+     * The files of [configDirectory] the environment no longer lists, each named by its path.
+     *
+     * Micronaut names a file it finds in one of its config locations after the environment alone, and
+     * keeps one source per name, the one it read last: the classpath is read after the `config`
+     * directory, so a file a deployment wrote there under the name of one the server ships is applied,
+     * then replaced in the list by the shipped one. It is read again here, and given a `file:` origin so
+     * that it is not taken for the file it shares a name with.
+     */
+    private val shadowedSources: List<PropertySource> by lazy {
+        if (!Files.isDirectory(configDirectory)) return@lazy emptyList()
+        val shippedNames = environment.propertySources.filter(::isShipped).mapTo(mutableSetOf()) { it.name }
+        val resourceLoader = DefaultFileSystemResourceLoader(configDirectory)
+        environment.propertySourceLoaders
+            .flatMap { loader ->
+                listOfNotNull(loader.load(Environment.DEFAULT_NAME, resourceLoader).orElse(null)) +
+                    environment.activeNames.mapIndexedNotNull { priority, name ->
+                        loader.loadEnv(Environment.DEFAULT_NAME, resourceLoader, ActiveEnvironment.of(name, priority))
+                            .orElse(null)
+                    }
             }
+            .filter { it.name in shippedNames }
+            .map { source ->
+                val origin = PropertySource.Origin.of("file:${configDirectory.resolve(source.origin.location())}")
+                object : PropertySource by source {
+                    override fun getOrigin() = origin
+                }
+            }
+    }
 
     /**
      * Every key written under [prefix], which includes its trailing separator, so that `claims.` does
@@ -55,7 +98,8 @@ class WrittenConfigurationKeys(
      * A file the server ships is one whose origin is a bare file name its own classpath holds. Micronaut gives a
      * file it finds in one of its config locations only its name for an origin, whether it found it on the
      * classpath or in a `config` directory beside the server, and a file a deployment names through
-     * `micronaut.config.files` a `file:` origin, however the deployment spelt the path.
+     * `micronaut.config.files` a `file:` origin, however the deployment spelt the path. A file of the `config`
+     * directory named as a shipped one is given a `file:` origin by [sources].
      */
     fun underDeploymentFiles(prefix: String): Set<String> = keysUnder(sources.filterNot(::isShipped), prefix)
 
@@ -70,6 +114,8 @@ class WrittenConfigurationKeys(
         .mapTo(mutableSetOf()) { INDEX.replace(it, "") }
 
     private companion object {
+
+        const val CONFIG_DIRECTORY = "config"
 
         val INDEX = Regex("""\[\d+]$""")
     }
