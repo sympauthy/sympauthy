@@ -20,8 +20,10 @@ import io.mockk.mockk
 import io.mockk.slot
 import io.opentelemetry.api.OpenTelemetry
 import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.slf4j.LoggerFactory
@@ -39,6 +41,21 @@ class UserSecurityContextCleanerTest {
     private val jobMetrics = JobMetrics(OpenTelemetry.noop())
 
     private val contextRepository = mockk<UserSecurityContextRepository>(relaxed = true)
+
+    private val written = ListAppender<ILoggingEvent>()
+
+    private val logger = LoggerFactory.getLogger(UserSecurityContextCleaner::class.java) as Logger
+
+    @BeforeEach
+    fun attach() {
+        written.start()
+        logger.addAppender(written)
+    }
+
+    @AfterEach
+    fun detach() {
+        logger.detachAppender(written)
+    }
 
     @Test
     fun `clean - Delete what was last seen before the retention`() = runTest {
@@ -78,24 +95,15 @@ class UserSecurityContextCleanerTest {
         coVerify(exactly = 0) { contextRepository.claimExpired(any(), any()) }
     }
 
-    /**
-     * Configuration is read once, so a run after the first that did not parse has nothing new to say, and a
-     * line written every fifteen minutes buries what else the log holds.
-     */
     @Test
     fun `clean - Say once that it did not run, not at every run`() = runTest {
         val cleaner = UserSecurityContextCleaner(contextRepository, DisabledAdvancedConfig(emptyList()), jobMetrics)
-        val written = ListAppender<ILoggingEvent>().apply { start() }
-        val logger = LoggerFactory.getLogger(UserSecurityContextCleaner::class.java) as Logger
-        logger.addAppender(written)
-        try {
-            cleaner.clean()
-            cleaner.clean()
-        } finally {
-            logger.detachAppender(written)
-        }
 
-        assertEquals(1, written.list.count { it.level == Level.WARN })
+        cleaner.clean()
+        cleaner.clean()
+
+        val warning = written.list.single { it.level == Level.WARN }
+        assertTrue(warning.formattedMessage.startsWith("Not deleting expired security contexts"))
     }
 
     @Test
