@@ -206,9 +206,9 @@ operator gets one signal.
 
 **Work started at startup asks readiness before it runs, and so does what it then repeats.** A
 credential minted at startup, a queue polled from then on: each asks `ConfigReadiness` first, and
-says in the log that it did not run — once, and not at every repeat, since configuration is read once
-and the answer does not change — because silence is indistinguishable from having had nothing to
-do. The signal is for the server to obey and not
+says in the log that it did not run — [once](logging-standard.md#a-call-site), and not at every
+repeat, since configuration is read once and the answer does not change — because silence is
+indistinguishable from having had nothing to do. The signal is for the server to obey and not
 only to publish. Serving a request is a different matter — there, the configuration a request needs
 throws where it is read.
 

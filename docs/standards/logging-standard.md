@@ -56,6 +56,19 @@ call whether its level is enabled or not, and the server's `Logger` takes nothin
 logger.debug { "Skipping ${job.leaseName}: another instance holds its lease." }
 ```
 
+**A warning a repeated job would write at every run is written through a `LatchedWarning` held
+beside the logger**, so a run meeting the state the first one reported writes nothing. Call
+`clear()` once the state no longer holds, so its return is said again; a state lasting until a
+restart, as configuration does, never clears it.
+
+```kotlin
+private val skippedWarning = LatchedWarning(logger)
+if (retention == null) {
+    skippedWarning.warn { "Not deleting expired security contexts: the configuration did not parse." }
+    return 0
+}
+```
+
 **A throwable is passed as the throwable, never interpolated into the message.** The stack trace is
 the writer's to format.
 

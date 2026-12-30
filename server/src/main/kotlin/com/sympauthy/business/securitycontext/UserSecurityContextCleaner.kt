@@ -5,13 +5,13 @@ import com.sympauthy.config.advanced.EnabledAdvancedConfig
 import com.sympauthy.data.securitycontext.UserSecurityContextEntity
 import com.sympauthy.data.securitycontext.UserSecurityContextRepository
 import com.sympauthy.platform.lock.LeasedJob.CLEAN_EXPIRED_USER_SECURITY_CONTEXTS
+import com.sympauthy.platform.log.LatchedWarning
 import com.sympauthy.platform.log.loggerForClass
 import com.sympauthy.platform.telemetry.JobMetrics
 import io.micronaut.transaction.annotation.Transactional
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.time.LocalDateTime
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Deletes the places nobody has signed in from for longer than the deployment keeps them.
@@ -32,8 +32,8 @@ open class UserSecurityContextCleaner(
 
     private val logger = loggerForClass()
 
-    /** Whether the skip was said already: configuration is read once, so the next run would only repeat it. */
-    private val skipSaid = AtomicBoolean(false)
+    /** Never cleared: configuration is read once, so a run after the first that skipped would only repeat it. */
+    private val skippedWarning = LatchedWarning(logger)
 
     /**
      * Delete what has expired and answer how many rows went, recorded under [CLEAN_EXPIRED_USER_SECURITY_CONTEXTS].
@@ -54,11 +54,9 @@ open class UserSecurityContextCleaner(
             // Said rather than passed over in silence: this is the one job whose not running keeps personal
             // data past the point an operator asked for it to go, and silence there is indistinguishable
             // from a table that had nothing to delete.
-            if (skipSaid.compareAndSet(false, true)) {
-                logger.warn {
-                    "Not deleting expired security contexts: the configuration did not parse, so no retention " +
-                        "says what expired means. Readiness reports which keys are at fault."
-                }
+            skippedWarning.warn {
+                "Not deleting expired security contexts: the configuration did not parse, so no retention " +
+                    "says what expired means. Readiness reports which keys are at fault."
             }
             return 0
         }
