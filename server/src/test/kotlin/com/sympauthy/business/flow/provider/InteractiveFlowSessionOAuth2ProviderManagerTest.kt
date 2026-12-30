@@ -411,7 +411,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
     }
 
     @Test
-    fun `authorizeWithProvider - Re-authentication rejects a provider not linked to the session user`() = runTest {
+    fun `authorizeWithProvider - Reject on a re-authentication a provider not linked to the session user`() = runTest {
         val userId = UUID.randomUUID()
         val provider = createProvider()
         val session = mockk<OnGoingInteractiveFlowSession> { every { this@mockk.userId } returns userId }
@@ -842,7 +842,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
 
     @Test
     @Suppress("MaxLineLength")
-    fun `signInOrSignUpUsingProvider - Re-authentication proves the linked provider account without establishing identity`() =
+    fun `signInOrSignUpUsingProvider - Prove the linked provider account on a re-authentication without establishing identity`() =
         runTest {
             val userId = UUID.randomUUID()
             val provider = createProvider()
@@ -869,7 +869,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
 
     @Test
     @Suppress("MaxLineLength")
-    fun `signInOrSignUpUsingProvider - Re-authentication in front of a sign-in answers the session the proof signed in`() =
+    fun `signInOrSignUpUsingProvider - Answer the session the proof signed in on a re-authentication in front of a sign-in`() =
         runTest {
             val accountId = UUID.randomUUID()
             val provider = createProvider()
@@ -900,7 +900,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
 
     @Test
     @Suppress("MaxLineLength")
-    fun `signInOrSignUpUsingProvider - Re-authentication in front of a sign-in rejects an identity linked to no account`() =
+    fun `signInOrSignUpUsingProvider - Reject an identity linked to no account on a re-authentication in front of a sign-in`() =
         runTest {
             val provider = createProvider()
             val session = mockk<OnGoingInteractiveFlowSession> { every { userId } returns null }
@@ -923,7 +923,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
         }
 
     @Test
-    fun `signInOrSignUpUsingProvider - Re-authentication rejects a provider account linked to a different user`() =
+    fun `signInOrSignUpUsingProvider - Reject on a re-authentication a provider account linked to a different user`() =
         runTest {
             val userId = UUID.randomUUID()
             val provider = createProvider()
@@ -1174,7 +1174,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
         }
 
     @Test
-    fun `signInOrSignUpUsingProvider - Link bound to a subject refuses another identity at the provider`() =
+    fun `signInOrSignUpUsingProvider - Refuse another identity at the provider on a link bound to a subject`() =
         runTest {
             val userId = UUID.randomUUID()
             val provider = createProvider()
@@ -1204,7 +1204,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
         }
 
     @Test
-    fun `signInOrSignUpUsingProvider - Link bound to a subject links that identity`() = runTest {
+    fun `signInOrSignUpUsingProvider - Link that identity on a link bound to a subject`() = runTest {
         val userId = UUID.randomUUID()
         val provider = createProvider()
         val session = mockk<OnGoingInteractiveFlowSession> { every { this@mockk.userId } returns userId }
@@ -1228,7 +1228,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
     }
 
     @Test
-    fun `signInOrSignUpUsingProvider - Link is idempotent when the subject is already linked to this user`() =
+    fun `signInOrSignUpUsingProvider - Link nothing again when the subject is already linked to this user`() =
         runTest {
             val userId = UUID.randomUUID()
             val provider = createProvider()
@@ -1251,7 +1251,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
         }
 
     @Test
-    fun `signInOrSignUpUsingProvider - Link hard-fails when the subject is linked to another account`() = runTest {
+    fun `signInOrSignUpUsingProvider - Fail the link hard when the subject is linked to another account`() = runTest {
         val userId = UUID.randomUUID()
         val provider = createProvider()
         val session = mockk<OnGoingInteractiveFlowSession> { every { this@mockk.userId } returns userId }
@@ -1274,7 +1274,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
     }
 
     @Test
-    fun `signInOrSignUpUsingProvider - Link hard-fails when an identifier value is owned by another account`() =
+    fun `signInOrSignUpUsingProvider - Fail the link hard when an identifier value is owned by another account`() =
         runTest {
             val userId = UUID.randomUUID()
             val provider = createProvider()
@@ -1307,7 +1307,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
         }
 
     @Test
-    fun `signInOrSignUpUsingProvider - Link compares the spelling the claim cleans the asserted value to`() =
+    fun `signInOrSignUpUsingProvider - Compare on a link the spelling the claim cleans the asserted value to`() =
         runTest {
             val userId = UUID.randomUUID()
             val provider = createProvider()
@@ -1344,7 +1344,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
         }
 
     @Test
-    fun `signInOrSignUpUsingProvider - Link asks the conflict against the session's own account`() =
+    fun `signInOrSignUpUsingProvider - Ask on a link the conflict against the session's own account`() =
         runTest {
             val userId = UUID.randomUUID()
             val provider = createProvider()
@@ -1376,7 +1376,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
         }
 
     @Test
-    fun `signInOrSignUpUsingProvider - Link checks the identifier claims the provider does assert`() =
+    fun `signInOrSignUpUsingProvider - Check on a link the identifier claims the provider does assert`() =
         runTest {
             val userId = UUID.randomUUID()
             val provider = createProvider()
@@ -1412,7 +1412,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
         }
 
     @Test
-    fun `signInOrSignUpUsingProvider - Link hard-fails when another account took the subject under the lock`() =
+    fun `signInOrSignUpUsingProvider - Fail the link hard when another account took the subject under the lock`() =
         runTest {
             val userId = UUID.randomUUID()
             val provider = createProvider()
@@ -1437,7 +1437,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
         }
 
     @Test
-    fun `signInOrSignUpUsingProvider - Link refreshes when this account took the subject under the lock`() =
+    fun `signInOrSignUpUsingProvider - Refresh the link when this account took the subject under the lock`() =
         runTest {
             val userId = UUID.randomUUID()
             val provider = createProvider()
@@ -1462,7 +1462,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
         }
 
     @Test
-    fun `signInOrSignUpUsingProvider - Link holds the identifier values its conflict check compares`() =
+    fun `signInOrSignUpUsingProvider - Hold on a link the identifier values its conflict check compares`() =
         runTest {
             val userId = UUID.randomUUID()
             val provider = createProvider()
@@ -1487,7 +1487,7 @@ class InteractiveFlowSessionOAuth2ProviderManagerTest {
         }
 
     @Test
-    fun `signInOrSignUpUsingProvider - Link holds no identifier value when the provider asserts none`() =
+    fun `signInOrSignUpUsingProvider - Hold on a link no identifier value when the provider asserts none`() =
         runTest {
             val userId = UUID.randomUUID()
             val provider = createProvider()

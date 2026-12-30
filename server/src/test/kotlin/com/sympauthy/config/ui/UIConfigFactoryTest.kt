@@ -66,7 +66,7 @@ class UIConfigFactoryTest {
         Files.write(directory.resolve(name), content).toString()
 
     @Test
-    fun `provideUIConfig - With nothing configured has no name, no image and the default theme`() {
+    fun `provideUIConfig - Give no name, no image and the default theme when nothing is configured`() {
         val config = provide().enabled()
 
         assertNull(config.displayName)

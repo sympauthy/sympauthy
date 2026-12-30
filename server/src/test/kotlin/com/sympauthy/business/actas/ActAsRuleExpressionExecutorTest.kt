@@ -20,7 +20,7 @@ class ActAsRuleExpressionExecutorTest {
     private val executor = ActAsRuleExpressionExecutor()
 
     @Test
-    fun `getConfiguration - CLIENT resolves client_id and audience`() = runTest {
+    fun `getConfiguration - Resolve client_id and audience under CLIENT`() = runTest {
         val client = mockk<Client> {
             every { id } returns "discord-bot"
             every { audience } returns mockk { every { id } returns "admin" }
@@ -32,7 +32,7 @@ class ActAsRuleExpressionExecutorTest {
     }
 
     @Test
-    fun `getConfiguration - CLAIM_IS_VERIFIED reads the verified flag`() = runTest {
+    fun `getConfiguration - Read the verified flag under CLAIM_IS_VERIFIED`() = runTest {
         val client = mockk<Client>(relaxed = true)
         val claims = listOf(
             collectedClaim("discord_id", value = "123", verified = true),

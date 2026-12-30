@@ -162,7 +162,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
         }
 
     @Test
-    fun `isOnSecondChoice - false once the second choice is skipped`() = runTest {
+    fun `isOnSecondChoice - Be false once the second choice is skipped`() = runTest {
         val manager = managerWith(requiredBoth)
         enrolledInSession(InteractiveFlowStep.TOTP_ENROLLMENT, skipped = true)
         every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP, MfaMethodType.PASSKEY)
@@ -171,7 +171,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `isOnSecondChoice - false where one method alone is enabled, without reading anything`() = runTest {
+    fun `isOnSecondChoice - Be false where one method alone is enabled, without reading anything`() = runTest {
         val manager = managerWith(optionalMfa)
         every { session.mfaPassed } returns true
         every { session.flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
@@ -189,7 +189,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `isOnSecondChoice - false while no method was enrolled`() = runTest {
+    fun `isOnSecondChoice - Be false while no method was enrolled`() = runTest {
         val manager = managerWith(requiredBoth)
         every { session.mfaPassed } returns false
 
@@ -197,14 +197,14 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `isEnrollmentSkippable - false when MFA is required`() = runTest {
+    fun `isEnrollmentSkippable - Be false when MFA is required`() = runTest {
         val manager = managerWith(requiredMfa)
 
         assertFalse(manager.isEnrollmentSkippable(session))
     }
 
     @Test
-    fun `isEnrollmentSkippable - false for a standalone enrollment`() = runTest {
+    fun `isEnrollmentSkippable - Be false for a standalone enrollment`() = runTest {
         val manager = managerWith(optionalMfa)
         every { session.flowType } returns InteractiveFlowType.MFA_ENROLLMENT
 
@@ -212,7 +212,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `isEnrollmentSkippable - true when optional and not standalone`() = runTest {
+    fun `isEnrollmentSkippable - Be true when optional and not standalone`() = runTest {
         val manager = managerWith(optionalMfa)
         every { session.flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
 
@@ -220,7 +220,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `isSelectionPresented - true under a required enrollment offering two methods`() = runTest {
+    fun `isSelectionPresented - Be true under a required enrollment offering two methods`() = runTest {
         val manager = managerWith(requiredBoth)
         every { session.flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
         every { session.passkeyUsable } returns null
@@ -412,7 +412,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
         }
 
     @Test
-    fun `isNothingUsableOffered - true where the choice offers only methods the browser cannot use`() {
+    fun `isNothingUsableOffered - Be true where the choice offers only methods the browser cannot use`() {
         val manager = managerWith(passkeyOnly.copy(required = false))
         every { session.flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
         every { session.passkeyUsable } returns false
@@ -422,7 +422,7 @@ class MfaEnrollmentInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `isNothingUsableOffered - false where the browser can use a method the choice offers`() {
+    fun `isNothingUsableOffered - Be false where the browser can use a method the choice offers`() {
         val manager = managerWith(optionalMfa)
         every { session.flowType } returns InteractiveFlowType.OAUTH2_AUTHORIZE
         every { mfaManager.getEnabledMethodTypes() } returns listOf(MfaMethodType.TOTP)

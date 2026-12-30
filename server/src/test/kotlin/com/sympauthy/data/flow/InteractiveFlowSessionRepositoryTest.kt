@@ -89,7 +89,7 @@ class InteractiveFlowSessionRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updateSteps - A stale expected version affects no rows and leaves the row untouched`(
+    fun `updateSteps - Affect no rows and leave the row untouched at a stale expected version`(
         database: Database
     ) = withFixture(database) {
         val sessions = repository<InteractiveFlowSessionRepository>()
@@ -129,7 +129,7 @@ class InteractiveFlowSessionRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updateError - The derived write binds and round-trips the json values`(database: Database) =
+    fun `updateError - Bind and round-trip the json values through the derived write`(database: Database) =
         withFixture(database) {
             val sessions = repository<InteractiveFlowSessionRepository>()
             val session = newSession()
@@ -232,7 +232,7 @@ class InteractiveFlowSessionRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `updateMfaPassedDate - A stale expected version never mutates the row`(database: Database) =
+    fun `updateMfaPassedDate - Never mutate the row at a stale expected version`(database: Database) =
         withFixture(database) {
             val sessions = repository<InteractiveFlowSessionRepository>()
             val id = newSession().id!!

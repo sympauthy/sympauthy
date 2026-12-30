@@ -238,7 +238,7 @@ class ScopeTemplatesConfigFactoryTest {
     }
 
     @Test
-    fun `provideScopeTemplates - All fields are nullable`() {
+    fun `provideScopeTemplates - Leave unset every field a template does not write`() {
         val templates = listOf(
             scopeTemplateProperties(id = "minimal")
         )

@@ -109,7 +109,7 @@ class MfaChallengeInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `isChoiceOffered - Offered where the account holds several methods`() = runTest {
+    fun `isChoiceOffered - Offer the choice where the account holds several methods`() = runTest {
         coEvery { mfaManager.findEnrolledMethodTypes(userId) } returns listOf(MfaMethodType.TOTP, MfaMethodType.PASSKEY)
         sessionOfUser()
         browserCanUsePasskey(true)
@@ -118,7 +118,7 @@ class MfaChallengeInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `isChoiceOffered - Not offered where the account holds a single method`() = runTest {
+    fun `isChoiceOffered - Offer no choice where the account holds a single method`() = runTest {
         coEvery { mfaManager.findEnrolledMethodTypes(userId) } returns listOf(MfaMethodType.TOTP)
         sessionOfUser()
 
@@ -126,7 +126,7 @@ class MfaChallengeInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `isChoiceOffered - Not offered where the browser can use one of the methods the account holds`() = runTest {
+    fun `isChoiceOffered - Offer no choice where the browser can use one of the methods the account holds`() = runTest {
         coEvery { mfaManager.findEnrolledMethodTypes(userId) } returns listOf(MfaMethodType.TOTP, MfaMethodType.PASSKEY)
         sessionOfUser()
         browserCanUsePasskey(false)
@@ -135,7 +135,7 @@ class MfaChallengeInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `isChoiceOffered - Offered where the account holds none, so that nothing passes a challenge for nothing`() =
+    fun `isChoiceOffered - Offer the choice where the account holds none, so nothing passes a challenge for nothing`() =
         runTest {
             coEvery { mfaManager.findEnrolledMethodTypes(userId) } returns emptyList()
             sessionOfUser()
@@ -144,7 +144,7 @@ class MfaChallengeInteractiveFlowStepManagerTest {
         }
 
     @Test
-    fun `isChoiceOffered - Offered where the session holds no account`() = runTest {
+    fun `isChoiceOffered - Offer the choice where the session holds no account`() = runTest {
         every { session.userId } returns null
 
         assertTrue(manager.isChoiceOffered(session))

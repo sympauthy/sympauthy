@@ -84,7 +84,7 @@ class BrandStylesheetRendererTest {
     private val pinnedDarkBlock = "\n[data-theme=\"dark\"]"
 
     @Test
-    fun `render - With nothing configured writes every token`() {
+    fun `render - Write every token with nothing configured`() {
         val css = render()
 
         val light = css.block(lightBlock)
@@ -178,7 +178,7 @@ class BrandStylesheetRendererTest {
     }
 
     @Test
-    fun `render - Every role a deployment may colour names a token of the design system this server ships`() {
+    fun `render - Name a token of the design system this server ships for every role a deployment may colour`() {
         val css = render(resourceResolver = ResourceResolver())
         val light = css.block(lightBlock)
         val dark = css.block(systemDarkBlock)

@@ -124,7 +124,7 @@ class InteractiveFlowStepPageUriMapperTest {
     }
 
     @Test
-    fun `toRedirectUri - SignUp falls back to signInUri when the flow has no sign-up page`() = runTest {
+    fun `toRedirectUri - Fall back to signInUri for SignUp when the flow has no sign-up page`() = runTest {
         val signInUri = URI.create("https://www.example.com/sign-in")
         val session = mockk<OnGoingInteractiveFlowSession>()
         val flow = mockk<InteractiveFlow> {
@@ -156,7 +156,7 @@ class InteractiveFlowStepPageUriMapperTest {
     }
 
     @Test
-    fun `toRedirectUri - ResetPassword maps to the reset page of the flow with state appended`() = runTest {
+    fun `toRedirectUri - Map ResetPassword to the reset page of the flow with state appended`() = runTest {
         val uri = URI.create("https://www.example.com/reset-password")
         val session = mockk<OnGoingInteractiveFlowSession>()
         val flow = mockk<InteractiveFlow> {
@@ -174,7 +174,7 @@ class InteractiveFlowStepPageUriMapperTest {
     }
 
     @Test
-    fun `toRedirectUri - ResetPassword throws when the flow offers no password reset`() = runTest {
+    fun `toRedirectUri - Throw for ResetPassword when the flow offers no password reset`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
         val flow = mockk<InteractiveFlow> { every { resetPassword } returns null }
 
@@ -217,7 +217,7 @@ class InteractiveFlowStepPageUriMapperTest {
         }
 
     @Test
-    fun `toRedirectUri - AlreadyCompleted maps to errorUri with state appended`() = runTest {
+    fun `toRedirectUri - Map AlreadyCompleted to errorUri with state appended`() = runTest {
         val uri = URI.create("https://www.example.com/error")
         val session = mockk<CompletedInteractiveFlowSession>()
         val flow = mockk<InteractiveFlow> { every { errorUri } returns uri }

@@ -13,24 +13,24 @@ class RequestedClaimsTest {
     )
 
     @Test
-    fun `namesIn - The id_token member for the id token`() {
+    fun `namesIn - Name the id_token member for the id token`() {
         assertEquals(setOf("loyalty_tier"), requested.namesIn(ClaimPublicationPlace.ID_TOKEN))
     }
 
     @Test
-    fun `namesIn - The userinfo member for userinfo`() {
+    fun `namesIn - Name the userinfo member for userinfo`() {
         assertEquals(setOf("shoe_size"), requested.namesIn(ClaimPublicationPlace.USERINFO))
     }
 
     @Test
-    fun `namesIn - Empty for every place no request can name`() {
+    fun `namesIn - Name nothing for every place no request can name`() {
         ClaimPublicationPlace.entries
             .filterNot(ClaimPublicationPlace::nameableInAClaimsRequest)
             .forEach { assertEquals(emptySet<String>(), requested.namesIn(it), "place $it") }
     }
 
     @Test
-    fun `namesIn - Empty for every place when nothing was requested`() {
+    fun `namesIn - Name nothing for every place when nothing was requested`() {
         ClaimPublicationPlace.entries.forEach {
             assertEquals(emptySet<String>(), RequestedClaims.NONE.namesIn(it), "place $it")
         }

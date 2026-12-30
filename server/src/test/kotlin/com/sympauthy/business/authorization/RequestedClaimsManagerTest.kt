@@ -29,17 +29,17 @@ class RequestedClaimsManagerTest {
     )
 
     @Test
-    fun `parseRequestedClaims - Nothing requested when the parameter is absent`() {
+    fun `parseRequestedClaims - Request nothing when the parameter is absent`() {
         assertEquals(RequestedClaims.NONE, manager.parseRequestedClaims(null))
     }
 
     @Test
-    fun `parseRequestedClaims - Nothing requested when the parameter is blank`() {
+    fun `parseRequestedClaims - Request nothing when the parameter is blank`() {
         assertEquals(RequestedClaims.NONE, manager.parseRequestedClaims("  "))
     }
 
     @Test
-    fun `parseRequestedClaims - The names of each member, per channel`() {
+    fun `parseRequestedClaims - Read the names of each member, per channel`() {
         val requested = manager.parseRequestedClaims(
             """{"id_token":{"loyalty_tier":null},"userinfo":{"shoe_size":null}}"""
         )
@@ -48,7 +48,7 @@ class RequestedClaimsManagerTest {
     }
 
     @Test
-    fun `parseRequestedClaims - One claim named in both channels`() {
+    fun `parseRequestedClaims - Read one claim named in both channels`() {
         val requested = manager.parseRequestedClaims(
             """{"id_token":{"loyalty_tier":null},"userinfo":{"loyalty_tier":null}}"""
         )
@@ -57,25 +57,25 @@ class RequestedClaimsManagerTest {
     }
 
     @Test
-    fun `parseRequestedClaims - Nothing requested in a member the parameter leaves out`() {
+    fun `parseRequestedClaims - Request nothing in a member the parameter leaves out`() {
         val requested = manager.parseRequestedClaims("""{"id_token":{"loyalty_tier":null}}""")
         assertEquals(emptySet<String>(), requested.userInfoClaimIds)
     }
 
     @Test
-    fun `parseRequestedClaims - Nothing requested in a member written as null`() {
+    fun `parseRequestedClaims - Request nothing in a member written as null`() {
         val requested = manager.parseRequestedClaims("""{"id_token":null,"userinfo":null}""")
         assertEquals(RequestedClaims.NONE, requested)
     }
 
     @Test
-    fun `parseRequestedClaims - Nothing requested by an empty member`() {
+    fun `parseRequestedClaims - Request nothing by an empty member`() {
         val requested = manager.parseRequestedClaims("""{"id_token":{},"userinfo":{}}""")
         assertEquals(RequestedClaims.NONE, requested)
     }
 
     @Test
-    fun `parseRequestedClaims - A name matching no configured claim is dropped`() {
+    fun `parseRequestedClaims - Drop a name matching no configured claim`() {
         val requested = manager.parseRequestedClaims(
             """{"id_token":{"loyalty_tier":null,"not_a_claim":null}}"""
         )
@@ -83,13 +83,13 @@ class RequestedClaimsManagerTest {
     }
 
     @Test
-    fun `parseRequestedClaims - A name matching a disabled claim is dropped`() {
+    fun `parseRequestedClaims - Drop a name matching a disabled claim`() {
         val requested = manager.parseRequestedClaims("""{"id_token":{"turned_off":null}}""")
         assertEquals(emptySet<String>(), requested.idTokenClaimIds)
     }
 
     @Test
-    fun `parseRequestedClaims - The essential, value and values members are ignored`() {
+    fun `parseRequestedClaims - Ignore the essential, value and values members`() {
         val requested = manager.parseRequestedClaims(
             """{"id_token":{"loyalty_tier":{"essential":true,"value":"gold","values":["gold","silver"]}}}"""
         )
@@ -97,7 +97,7 @@ class RequestedClaimsManagerTest {
     }
 
     @Test
-    fun `parseRequestedClaims - A member the specification does not define is ignored`() {
+    fun `parseRequestedClaims - Ignore a member the specification does not define`() {
         val requested = manager.parseRequestedClaims(
             """{"id_token":{"loyalty_tier":null},"access_token":{"shoe_size":null}}"""
         )

@@ -81,7 +81,7 @@ class ConsentRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
-    fun `findActiveByAudienceIdAndClientIdIsNull - Walking pages of one yields every consent exactly once`(
+    fun `findActiveByAudienceIdAndClientIdIsNull - Yield every consent exactly once walking pages of one`(
         database: Database
     ) =
         withFixture(database) {

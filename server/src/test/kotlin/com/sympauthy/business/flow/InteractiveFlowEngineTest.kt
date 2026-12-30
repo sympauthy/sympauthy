@@ -53,7 +53,7 @@ class InteractiveFlowEngineTest {
     )
 
     @Test
-    fun `advance - Failed session maps to Error`() = runTest {
+    fun `advance - Map a failed session to Error`() = runTest {
         val session = failedSession()
 
         val result = engine.advance(session)
@@ -89,7 +89,7 @@ class InteractiveFlowEngineTest {
     }
 
     @Test
-    fun `advance - Cancelled session maps to Cancel`() = runTest {
+    fun `advance - Map a cancelled session to Cancel`() = runTest {
         val session = cancelledSession()
 
         val result = engine.advance(session)
@@ -99,7 +99,7 @@ class InteractiveFlowEngineTest {
     }
 
     @Test
-    fun `advance - A step that still needs its page yields it`() = runTest {
+    fun `advance - Yield the page a step still needs`() = runTest {
         val session = onGoingSession(listOf(InteractiveFlowStep.SIGN_IN))
         val handler = mockk<InteractiveFlowStepHandler>()
         every { handlerRegistry.getForStep(InteractiveFlowStep.SIGN_IN) } returns handler
@@ -130,7 +130,7 @@ class InteractiveFlowEngineTest {
     }
 
     @Test
-    fun `advance - All steps resolved applies the terminal effect and completes the session`() = runTest {
+    fun `advance - Apply the terminal effect and complete the session once every step is resolved`() = runTest {
         val session = onGoingSession(listOf(InteractiveFlowStep.SIGN_IN))
         val marked = onGoingSession(listOf(InteractiveFlowStep.SIGN_IN))
         val completed = completedSession()
@@ -153,7 +153,7 @@ class InteractiveFlowEngineTest {
     }
 
     @Test
-    fun `advance - A failing terminal effect fails the session and maps to Error`() = runTest {
+    fun `advance - Fail the session on a failing terminal effect and map it to Error`() = runTest {
         val session = onGoingSession(listOf(InteractiveFlowStep.SIGN_IN))
         val marked = onGoingSession(listOf(InteractiveFlowStep.SIGN_IN))
         val error = mockk<BusinessException>()
@@ -457,7 +457,7 @@ class InteractiveFlowEngineTest {
     }
 
     @Test
-    fun `advance - A terminal effect the type refuses fails the session and applies no step's`() = runTest {
+    fun `advance - Fail the session on a terminal effect the type refuses and apply no step's`() = runTest {
         val userId = UUID.randomUUID()
         val session = onGoingSession(listOf(InteractiveFlowStep.SIGN_IN), userId = userId)
         val marked = onGoingSession(listOf(InteractiveFlowStep.SIGN_IN), userId = userId)
@@ -483,7 +483,7 @@ class InteractiveFlowEngineTest {
     }
 
     @Test
-    fun `advance - A terminal effect a step refuses fails the session before the type's is prepared`() = runTest {
+    fun `advance - Fail the session on a terminal effect a step refuses before the type's is prepared`() = runTest {
         val session = onGoingSession(listOf(InteractiveFlowStep.SIGN_IN))
         val marked = onGoingSession(listOf(InteractiveFlowStep.SIGN_IN))
         val error = mockk<BusinessException>()
@@ -758,7 +758,7 @@ class InteractiveFlowEngineTest {
         }
 
     @Test
-    fun `advance - A refused terminal effect neither promotes nor completes the session`() = runTest {
+    fun `advance - Neither promote nor complete the session on a refused terminal effect`() = runTest {
         val userId = UUID.randomUUID()
         val session = onGoingSession(listOf(InteractiveFlowStep.SIGN_IN), userId = userId)
         val marked = onGoingSession(listOf(InteractiveFlowStep.SIGN_IN), userId = userId)
@@ -800,7 +800,7 @@ class InteractiveFlowEngineTest {
     }
 
     @Test
-    fun `advance - A session that moved while its effects were prepared applies none of them`() = runTest {
+    fun `advance - Apply none of the effects of a session that moved while they were prepared`() = runTest {
         val session = onGoingSession(listOf(InteractiveFlowStep.SIGN_IN))
         val marked = onGoingSession(listOf(InteractiveFlowStep.SIGN_IN))
         val handler = mockk<InteractiveFlowStepHandler>()
@@ -824,7 +824,7 @@ class InteractiveFlowEngineTest {
     }
 
     @Test
-    fun `advance - A terminal effect refused by a later step applies none prepared before it`() = runTest {
+    fun `advance - Apply no terminal effect prepared before one a later step refuses`() = runTest {
         val steps = listOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.MFA_CHALLENGE)
         val session = onGoingSession(steps)
         val afterFirst = onGoingSession(steps)
