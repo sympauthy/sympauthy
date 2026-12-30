@@ -377,6 +377,20 @@ class InvitationManagerTest {
         }
 
     @Test
+    fun `getInvitationDisabledOrNull - Refuse for good where an invitation is already bound`() {
+        val refusal = manager.getInvitationDisabledOrNull(audience(AUDIENCE, invitationEnabled = false), false)
+
+        assertEquals("invitation.disabled", refusal?.detailsId)
+        assertEquals(AUDIENCE, refusal?.values?.get("audience"))
+        assertFalse(refusal!!.recoverable)
+    }
+
+    @Test
+    fun `getInvitationDisabledOrNull - Answer nothing where the audience enables invitations`() {
+        assertNull(manager.getInvitationDisabledOrNull(audience(AUDIENCE), false))
+    }
+
+    @Test
     fun `validateToken - Return invitation when valid`() = runTest {
         val invitation = createInvitation(audienceId = "default")
         mockTokenLookup("validToken", invitation)

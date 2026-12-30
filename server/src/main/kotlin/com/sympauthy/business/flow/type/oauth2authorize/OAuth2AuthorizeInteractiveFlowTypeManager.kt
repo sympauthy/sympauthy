@@ -558,8 +558,9 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
      * the account is the one this session signed up, until it holds a row for the claim, with a value or without
      * one: the person has answered the proposal then.
      *
-     * Throws a non-recoverable `invitation.disabled` where the invitation reaches the account and the audience no
-     * longer enables invitations, as [checkInvitationEnabled] does.
+     * The claims are answered whether or not the audience still enables invitations: a provider's sign-in reads the
+     * locks before it knows whether it signs up an account at all, and what refuses the invitation is
+     * [getInvitationRefusalOrNull], where it is about to reach one.
      */
     suspend fun listInvitationClaims(
         session: OnGoingInteractiveFlowSession,
@@ -569,7 +570,6 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
         if (!canInvitationReachAccount(session)) return SessionInvitationClaims.NONE
         val userId = session.userId
         val invitationId = oauth2.invitationId ?: return SessionInvitationClaims.NONE
-        checkInvitationEnabled(oauth2)
         val invitation = invitationManager.findById(invitationId)
         val claimIds = claims.map { it.id }.toSet()
         val lockedClaims = invitationManager.getLockedClaims(invitation).filter { it.claim.id in claimIds }
@@ -600,30 +600,49 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
     }
 
     /**
-     * Check that the audience of the client that initiated the [oauth2] request still enables invitations, where an
-     * invitation is bound to it.
+     * Return the refusal of the invitation the [oauth2] request of the [session] binds: a non-recoverable
+     * `invitation.disabled` where it [reaches the account][canInvitationReachAccount] the [session] holds and the
+     * audience of the client that initiated the request no longer enables invitations, or null where none is bound,
+     * it reaches no account of this session, or it may still be redeemed.
      *
-     * Throws a non-recoverable `invitation.disabled` where it does not. A request carrying the invitation now would be
-     * refused the same way, and nothing the person sends on a step enables invitations again, so the session is
-     * failed rather than the invitation redeemed.
+     * A request carrying the invitation now would be refused the same way, and nothing the person sends on a step
+     * enables invitations again, so the session is failed rather than the invitation redeemed.
      */
-    suspend fun checkInvitationEnabled(oauth2: InteractiveFlowSessionTypeOAuth2Authorize) {
-        if (oauth2.invitationId == null) return
-        invitationManager.checkInvitationEnabled(getClient(oauth2).audience, recoverable = false)
+    suspend fun getInvitationRefusalOrNull(
+        session: OnGoingInteractiveFlowSession,
+        oauth2: InteractiveFlowSessionTypeOAuth2Authorize
+    ): BusinessException? {
+        if (oauth2.invitationId == null || !canInvitationReachAccount(session)) return null
+        return getInvitationRefusalOrNull(getClient(oauth2).audience, oauth2)
     }
 
     /**
-     * Return true if sign-up is allowed for the audience of the client that initiated the [session].
+     * Throw the refusal [getInvitationRefusalOrNull] answers for the [oauth2] request of the [session], where it
+     * answers one.
+     */
+    suspend fun checkInvitationEnabled(
+        session: OnGoingInteractiveFlowSession,
+        oauth2: InteractiveFlowSessionTypeOAuth2Authorize
+    ) {
+        getInvitationRefusalOrNull(session, oauth2)?.let { throw it }
+    }
+
+    private fun getInvitationRefusalOrNull(
+        audience: Audience,
+        oauth2: InteractiveFlowSessionTypeOAuth2Authorize
+    ): BusinessException? {
+        if (oauth2.invitationId == null) return null
+        return invitationManager.getInvitationDisabledOrNull(audience, recoverable = false)
+    }
+
+    /**
+     * Return true if sign-up is allowed for the audience of the client that initiated the [oauth2] request.
      *
      * Sign-up is allowed when the audience enables open registration, or when it enables invitation-based
-     * registration and an invitation is bound to the session. Non-throwing counterpart of [checkSignUpAllowed].
+     * registration and an invitation is bound to the request. Non-throwing counterpart of [checkSignUpAllowed].
      */
-    suspend fun isSignUpAllowed(
-        session: OnGoingInteractiveFlowSession
-    ): Boolean {
-        val oauth2 = fetchOAuth2(session)
-        val audience = clientManager.findClientById(oauth2.clientId).audience
-        return isSignUpAllowed(audience, oauth2)
+    suspend fun isSignUpAllowed(oauth2: InteractiveFlowSessionTypeOAuth2Authorize): Boolean {
+        return isSignUpAllowed(getClient(oauth2).audience, oauth2)
     }
 
     private fun isSignUpAllowed(audience: Audience, oauth2: InteractiveFlowSessionTypeOAuth2Authorize): Boolean {
@@ -632,11 +651,17 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
 
     /**
      * Return true if the end-user in [session] is offered the sign-up page of [flow]: [sign-up is
-     * allowed][isSignUpAllowed] for them, and that page offers a way to sign up — [flow] declares one, and signing up
-     * with a password or with a provider is enabled.
+     * allowed][isSignUpAllowed] for them, the invitation the session binds, if any, is not
+     * [refused][getInvitationRefusalOrNull], and that page offers a way to sign up — [flow] declares one, and signing
+     * up with a password or with a provider is enabled.
+     *
+     * An invitation refused is not offered the page, since opening it fails the session.
      */
     suspend fun isSignUpOffered(session: OnGoingInteractiveFlowSession, flow: InteractiveFlow): Boolean {
-        return isSignUpAllowed(session) && isSignUpPageOffering(flow)
+        val oauth2 = fetchOAuth2(session)
+        return isSignUpAllowed(oauth2) &&
+            getInvitationRefusalOrNull(session, oauth2) == null &&
+            isSignUpPageOffering(flow)
     }
 
     /**
@@ -644,7 +669,8 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
      * request.
      *
      * Throws a non-recoverable `invitation.disabled`, whatever [recoverable] is, where an invitation is bound to the
-     * request and the audience no longer enables invitations, as [checkInvitationEnabled] does.
+     * request and the audience no longer enables invitations, as [getInvitationRefusalOrNull] answers it. An account
+     * is about to be created, so the invitation reaches it.
      *
      * Throws a [BusinessException] if:
      * - Both `signUpEnabled` and `invitationEnabled` are false on the audience.
@@ -665,8 +691,8 @@ open class OAuth2AuthorizeInteractiveFlowTypeManager(
         oauth2: InteractiveFlowSessionTypeOAuth2Authorize,
         recoverable: Boolean
     ) {
-        checkInvitationEnabled(oauth2)
         val audience = clientManager.findClientById(oauth2.clientId).audience
+        getInvitationRefusalOrNull(audience, oauth2)?.let { throw it }
         if (isSignUpAllowed(audience, oauth2)) {
             return
         }

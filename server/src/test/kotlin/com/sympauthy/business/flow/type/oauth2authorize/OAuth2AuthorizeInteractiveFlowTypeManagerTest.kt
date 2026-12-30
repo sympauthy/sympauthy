@@ -110,6 +110,8 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     @InjectMockKs
     lateinit var manager: OAuth2AuthorizeInteractiveFlowTypeManager
 
+    private val invitationDisabled = businessExceptionOf("invitation.disabled")
+
     @Test
     fun `recordTemporarilyUnavailable - Count the request as started and refused with temporarily_unavailable`() =
         runTest {
@@ -2164,40 +2166,63 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
             every { this@mockk.audience } returns audience
         }
         coEvery { clientManager.findClientById(clientId) } returns client
-        when {
-            invitationId == null -> Unit
-            invitationEnabled -> justRun { invitationManager.checkInvitationEnabled(audience, recoverable = false) }
-            else -> every {
-                invitationManager.checkInvitationEnabled(audience, recoverable = false)
-            } throws businessExceptionOf("invitation.disabled")
+        if (invitationId != null) {
+            every {
+                invitationManager.getInvitationDisabledOrNull(audience, recoverable = false)
+            } returns invitationDisabled.takeUnless { invitationEnabled }
         }
         return oauth2With(clientId = clientId, invitationId = invitationId)
     }
 
     @Test
-    fun `checkInvitationEnabled - Pass a request no invitation is bound to`() = runTest {
+    fun `getInvitationRefusalOrNull - Answer nothing for a request no invitation is bound to`() = runTest {
         val oauth2 = oauth2With(invitationId = null)
 
-        manager.checkInvitationEnabled(oauth2)
-
-        verify(exactly = 0) { invitationManager.checkInvitationEnabled(any(), any()) }
+        assertNull(manager.getInvitationRefusalOrNull(mockk(), oauth2))
+        verify(exactly = 0) { invitationManager.getInvitationDisabledOrNull(any(), any()) }
     }
 
     @Test
-    fun `checkInvitationEnabled - Pass an invitation its audience enables`() = runTest {
+    fun `getInvitationRefusalOrNull - Answer nothing for an invitation its audience enables`() = runTest {
         val oauth2 = oauth2AndClient(invitationId = UUID.randomUUID(), invitationEnabled = true)
 
-        manager.checkInvitationEnabled(oauth2)
+        assertNull(manager.getInvitationRefusalOrNull(session(userId = null), oauth2))
     }
 
     @Test
-    fun `checkInvitationEnabled - Refuse for good an invitation its audience no longer enables`() = runTest {
+    fun `getInvitationRefusalOrNull - Refuse for good an invitation its audience no longer enables`() = runTest {
         val oauth2 = oauth2AndClient(invitationId = UUID.randomUUID(), invitationEnabled = false)
 
-        val exception = assertThrows<BusinessException> { manager.checkInvitationEnabled(oauth2) }
+        assertSame(invitationDisabled, manager.getInvitationRefusalOrNull(session(userId = null), oauth2))
+    }
 
-        assertEquals("invitation.disabled", exception.detailsId)
-        verify { invitationManager.checkInvitationEnabled(any(), recoverable = false) }
+    @Test
+    fun `getInvitationRefusalOrNull - Answer nothing on a session that signed in to an existing account`() =
+        runTest {
+            val oauth2 = oauth2With(invitationId = UUID.randomUUID())
+
+            assertNull(manager.getInvitationRefusalOrNull(session(userId = UUID.randomUUID()), oauth2))
+            verify(exactly = 0) { invitationManager.getInvitationDisabledOrNull(any(), any()) }
+        }
+
+    @Test
+    fun `checkInvitationEnabled - Throw the refusal of the invitation`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        val oauth2 = oauth2With(invitationId = UUID.randomUUID())
+        coEvery { manager.getInvitationRefusalOrNull(session, oauth2) } returns invitationDisabled
+
+        val exception = assertThrows<BusinessException> { manager.checkInvitationEnabled(session, oauth2) }
+
+        assertSame(invitationDisabled, exception)
+    }
+
+    @Test
+    fun `checkInvitationEnabled - Pass an invitation that is not refused`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        val oauth2 = oauth2With(invitationId = UUID.randomUUID())
+        coEvery { manager.getInvitationRefusalOrNull(session, oauth2) } returns null
+
+        manager.checkInvitationEnabled(session, oauth2)
     }
 
     @Test
@@ -2254,8 +2279,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
             val exception = assertThrows<BusinessException> {
                 manager.checkSignUpAllowed(oauth2, recoverable = true)
             }
-            assertEquals("invitation.disabled", exception.detailsId)
-            assertFalse(exception.recoverable)
+            assertSame(invitationDisabled, exception)
         }
 
     @Test
@@ -2270,7 +2294,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
             val exception = assertThrows<BusinessException> {
                 manager.checkSignUpAllowed(oauth2, recoverable = true)
             }
-            assertEquals("invitation.disabled", exception.detailsId)
+            assertSame(invitationDisabled, exception)
         }
 
     @Test
@@ -2304,7 +2328,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     @Test
     fun `isSignUpOffered - Offer the sign-up page where signing up with a password is enabled`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
-        coEvery { manager.isSignUpAllowed(session) } returns true
+        signUpAllowedFor(session, allowed = true)
         every { defaultFlow.signUpUri } returns URI("https://auth.example.com/sign-up")
         every { uncheckedAuthConfig.passwordEnabled } returns true
 
@@ -2314,7 +2338,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     @Test
     fun `isSignUpOffered - Offer the sign-up page where only a provider is enabled`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
-        coEvery { manager.isSignUpAllowed(session) } returns true
+        signUpAllowedFor(session, allowed = true)
         every { defaultFlow.signUpUri } returns URI("https://auth.example.com/sign-up")
         every { uncheckedAuthConfig.passwordEnabled } returns false
         coEvery { providerManager.listEnabledProviders() } returns listOf(mockk<EnabledProvider>())
@@ -2325,7 +2349,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     @Test
     fun `isSignUpOffered - Offer no sign-up page where neither a password nor a provider is enabled`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
-        coEvery { manager.isSignUpAllowed(session) } returns true
+        signUpAllowedFor(session, allowed = true)
         every { defaultFlow.signUpUri } returns URI("https://auth.example.com/sign-up")
         every { uncheckedAuthConfig.passwordEnabled } returns false
         coEvery { providerManager.listEnabledProviders() } returns emptyList()
@@ -2336,7 +2360,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     @Test
     fun `isSignUpOffered - Offer no sign-up page where the flow declares none`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
-        coEvery { manager.isSignUpAllowed(session) } returns true
+        signUpAllowedFor(session, allowed = true)
         every { defaultFlow.signUpUri } returns null
 
         assertFalse(manager.isSignUpOffered(session, defaultFlow))
@@ -2345,9 +2369,32 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     @Test
     fun `isSignUpOffered - Offer no sign-up page where the end-user may not sign up`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
-        coEvery { manager.isSignUpAllowed(session) } returns false
+        signUpAllowedFor(session, allowed = false)
 
         assertFalse(manager.isSignUpOffered(session, defaultFlow))
+    }
+
+    @Test
+    fun `isSignUpOffered - Offer no sign-up page where the invitation of the session is refused`() = runTest {
+        val session = mockk<OnGoingInteractiveFlowSession>()
+        signUpAllowedFor(session, allowed = true, invitationRefusal = invitationDisabled)
+
+        assertFalse(manager.isSignUpOffered(session, defaultFlow))
+    }
+
+    /**
+     * Stubs the authorization of [session] as one [allowed] to sign up and, where it is, its invitation as
+     * [invitationRefusal] answers it.
+     */
+    private fun signUpAllowedFor(
+        session: OnGoingInteractiveFlowSession,
+        allowed: Boolean,
+        invitationRefusal: BusinessException? = null
+    ) {
+        val oauth2 = oauth2With()
+        coEvery { manager.fetchOAuth2(session) } returns oauth2
+        coEvery { manager.isSignUpAllowed(oauth2) } returns allowed
+        if (allowed) coEvery { manager.getInvitationRefusalOrNull(session, oauth2) } returns invitationRefusal
     }
 
     private fun oauth2With(
@@ -2388,11 +2435,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
         coEvery { invitationManager.findById(invitationId) } returns invitation
         every { invitationManager.getLockedClaims(invitation) } returns lockedClaims
         every { invitationManager.getProposedClaims(invitation) } returns proposedClaims
-        val oauth2 = mockk<InteractiveFlowSessionTypeOAuth2Authorize> {
-            every { this@mockk.invitationId } returns invitationId
-        }
-        coJustRun { manager.checkInvitationEnabled(oauth2) }
-        return oauth2
+        return mockk { every { this@mockk.invitationId } returns invitationId }
     }
 
     /** A session holding the account [userId], or none; whether it signed that account up is read only then. */
@@ -2535,17 +2578,14 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
         }
 
     @Test
-    fun `listInvitationClaims - Refuse an invitation its audience no longer enables`() = runTest {
+    fun `listLockedClaims - Lock the claims of the invitation without asking whether it is refused`() = runTest {
         val session = session(userId = null)
-        val oauth2 = oauth2With(invitationId = UUID.randomUUID())
-        coEvery { manager.checkInvitationEnabled(oauth2) } throws businessExceptionOf("invitation.disabled")
+        val email = claimOf("email")
+        val lockedEmail = LockedClaim(claim = email, value = "jane@enterprise.com")
+        invitedLockingEmail(session, lockedEmail)
 
-        val exception = assertThrows<BusinessException> {
-            manager.listInvitationClaims(session, oauth2, listOf(claimOf("email")))
-        }
-
-        assertEquals("invitation.disabled", exception.detailsId)
-        coVerify(exactly = 0) { invitationManager.findById(any()) }
+        assertEquals(listOf(lockedEmail), manager.listLockedClaims(session, listOf(email)))
+        coVerify(exactly = 0) { manager.getInvitationRefusalOrNull(any(), any()) }
     }
 
     @Test

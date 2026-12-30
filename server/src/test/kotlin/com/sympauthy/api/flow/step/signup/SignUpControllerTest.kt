@@ -119,8 +119,8 @@ class SignUpControllerTest {
             establishingStep, InteractiveFlowStep.CLAIMS, InteractiveFlowStep.CLAIMS_VALIDATION
         )
         coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
-        coJustRun { authorizationManager.checkInvitationEnabled(oauth2) }
-        coEvery { authorizationManager.isSignUpAllowed(session) } returns true
+        coJustRun { authorizationManager.checkInvitationEnabled(session, oauth2) }
+        coEvery { authorizationManager.isSignUpAllowed(oauth2) } returns true
         every { signUpManager.passwordSignUpEnabled } returns passwordEnabled
         coEvery { providerManager.listEnabledProviders() } returns providers
         every { passwordResetManager.isOffered(session, flow) } returns resetOffered
@@ -151,7 +151,7 @@ class SignUpControllerTest {
             givenTheSignUpStepIsRun()
             coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
             coEvery {
-                authorizationManager.checkInvitationEnabled(oauth2)
+                authorizationManager.checkInvitationEnabled(session, oauth2)
             } throws businessExceptionOf("invitation.disabled")
 
             val exception = assertThrows<BusinessException> {

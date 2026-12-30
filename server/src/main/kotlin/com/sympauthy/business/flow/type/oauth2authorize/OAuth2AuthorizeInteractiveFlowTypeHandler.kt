@@ -101,6 +101,9 @@ class OAuth2AuthorizeInteractiveFlowTypeHandler(
     /**
      * Grant the requested scopes for the ongoing [session], and return the writes recording the authorization.
      *
+     * Returns [PreparedTerminalEffect.Fail] where the invitation the completion would consume is refused, as
+     * [OAuth2AuthorizeInteractiveFlowTypeManager.getInvitationRefusalOrNull] answers it.
+     *
      * If the allowAccessToClientWithoutScope flag is false and no scope has been granted, returns
      * [PreparedTerminalEffect.Fail] so the engine fails the session and the end-user is not allowed to continue
      * to the client.
@@ -119,6 +122,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandler(
         // consent recorded after it is the one it acts under, and neither resolves it again.
         val oauth2 = authorizationManager.fetchOAuth2(session)
         val client = authorizationManager.getClient(oauth2)
+        authorizationManager.getInvitationRefusalOrNull(session, oauth2)?.let { return PreparedTerminalEffect.Fail(it) }
         val audienceClaims = collectedClaimManager.findByUserIdAndAudience(userId, client.audience.id)
 
         // Grant only grantable scopes through the granting pipeline
@@ -170,9 +174,6 @@ class OAuth2AuthorizeInteractiveFlowTypeHandler(
      * The person's last authentication moves last, to the moment their credential was proven, which is the
      * `auth_time` of the tokens the code leads to, and the sign-in is recorded as a Logon opening the grant.
      *
-     * Throws the non-recoverable `invitation.disabled` where the invitation it would consume is of an audience that no
-     * longer enables invitations, as [OAuth2AuthorizeInteractiveFlowTypeManager.checkInvitationEnabled] does.
-     *
      * Throws the non-recoverable `flow.authorization_flow.complete.password_replaced` where the password the session
      * proved has been replaced since, by a reset in another session, and
      * `flow.authorization_flow.complete.passkey_removed` where the passkey it proved has been removed since. See
@@ -211,7 +212,6 @@ class OAuth2AuthorizeInteractiveFlowTypeHandler(
         val oauth2 = authorizationManager.setConsentedBy(session, grantedOAuth2, consentedBy)
         val invitationId = oauth2.invitationId
         if (invitationId != null && authorizationManager.canInvitationReachAccount(session)) {
-            authorizationManager.checkInvitationEnabled(oauth2)
             invitationManager.consumeInvitation(invitationManager.findById(invitationId), user)
         }
         val grant = grantManager.createAuthorizationCodeGrant(session, oauth2, userId, client.audience.id, consent.id)
