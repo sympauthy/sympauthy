@@ -13,6 +13,8 @@ import com.sympauthy.api.flow.SimpleFlowResource
 import com.sympauthy.business.claim.ClaimManager
 import com.sympauthy.business.claim.CollectedClaimUpdate
 import com.sympauthy.business.claim.EnabledClaim
+import com.sympauthy.business.exception.BusinessException
+import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.flow.InteractiveFlow
 import com.sympauthy.business.flow.InteractiveFlowCurrentStep
 import com.sympauthy.business.flow.InteractiveFlowSession
@@ -33,6 +35,7 @@ import com.sympauthy.business.securitycontext.edge.observedRequestOf
 import com.sympauthy.security.StateAuthentication
 import io.micronaut.http.HttpRequest
 import io.mockk.coEvery
+import io.mockk.coJustRun
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.impl.annotations.MockK
@@ -43,6 +46,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.extension.ExtendWith
 import java.net.URI
 import java.util.Optional
@@ -96,6 +100,8 @@ class SignUpControllerTest {
     private val current = InteractiveFlowCurrentStep(InteractiveFlowStep.SIGN_IN, SIGN_IN_ANY_ACCOUNT, session)
     private val httpRequest = mockk<HttpRequest<*>> { every { locale } returns Optional.empty() }
 
+    private val oauth2 = mockk<InteractiveFlowSessionTypeOAuth2Authorize>()
+
     private val signInUri = URI.create("https://flow.example.com/sign-in?state=encoded-state")
 
     /**
@@ -112,7 +118,9 @@ class SignUpControllerTest {
         every { session.steps } returns listOf(
             establishingStep, InteractiveFlowStep.CLAIMS, InteractiveFlowStep.CLAIMS_VALIDATION
         )
-        coEvery { authorizationManager.isSignUpAllowed(session) } returns true
+        coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
+        coJustRun { authorizationManager.checkInvitationEnabled(session, oauth2) }
+        coEvery { authorizationManager.isSignUpAllowed(oauth2) } returns true
         every { signUpManager.passwordSignUpEnabled } returns passwordEnabled
         coEvery { providerManager.listEnabledProviders() } returns providers
         every { passwordResetManager.isOffered(session, flow) } returns resetOffered
@@ -120,6 +128,10 @@ class SignUpControllerTest {
             coEvery { pageUriMapper.getSignInRedirectUri(session, flow) } returns signInUri
         }
         coEvery { pageUriMapper.getCancelUriOrNull(session, "encoded-state") } returns null
+        givenTheSignUpStepIsRun()
+    }
+
+    private fun givenTheSignUpStepIsRun() {
         coEvery {
             interactiveAuthFlowSessionControllerUtil
                 .fetchOnGoingSessionThenRunAndRedirect<SignUpFlowResource, SignUpFlowResource>(
@@ -134,11 +146,28 @@ class SignUpControllerTest {
     }
 
     @Test
+    fun `getSignUpConfiguration - Refuse an invitation its audience no longer enables before reading the sign-up`() =
+        runTest {
+            givenTheSignUpStepIsRun()
+            coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
+            coEvery {
+                authorizationManager.checkInvitationEnabled(session, oauth2)
+            } throws businessExceptionOf("invitation.disabled")
+
+            val exception = assertThrows<BusinessException> {
+                controller.getSignUpConfiguration(
+                    StateAuthentication("encoded-state"), observedRequestOf(), httpRequest
+                )
+            }
+
+            assertEquals("invitation.disabled", exception.detailsId)
+            coVerify(exactly = 0) { authorizationManager.isSignUpAllowed(any()) }
+        }
+
+    @Test
     fun `getSignUpConfiguration - Publish the password rules beside the identifier claims`() = runTest {
         givenTheSignUpStep(passwordEnabled = true)
-        val oauth2 = mockk<InteractiveFlowSessionTypeOAuth2Authorize>()
         every { claimManager.listIdentifierClaims() } returns emptyList()
-        coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
         coEvery { authorizationManager.listInvitationClaims(session, oauth2, emptyList()) } returns
             SessionInvitationClaims.NONE
         every {

@@ -8,6 +8,7 @@ import com.sympauthy.business.claim.ClaimValueValidator
 import com.sympauthy.business.claim.CollectedClaimManager
 import com.sympauthy.business.claim.CollectedClaimUpdate
 import com.sympauthy.business.claim.EnabledClaim
+import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.user.User
@@ -18,6 +19,7 @@ import com.sympauthy.config.advanced.orThrow
 import com.sympauthy.data.invitation.InvitationEntity
 import com.sympauthy.data.invitation.InvitationRepository
 import com.sympauthy.platform.log.loggerForClass
+import io.micronaut.http.HttpStatus.BAD_REQUEST
 import io.micronaut.transaction.annotation.Transactional
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
@@ -275,13 +277,29 @@ open class InvitationManager(
      * Throws a recoverable `invitation.disabled` where it does not.
      */
     private fun checkInvitationEnabled(audience: Audience) {
-        if (!audience.invitationEnabled) {
-            throw recoverableBusinessExceptionOf(
-                detailsId = "invitation.disabled",
-                descriptionId = "description.invitation.disabled",
-                "audience" to audience.id
-            )
-        }
+        getInvitationDisabledOrNull(audience, recoverable = true)?.let { throw it }
+    }
+
+    /**
+     * Return the `invitation.disabled` an invitation of [audience] is refused with where [audience] does not enable
+     * invitations, carrying [recoverable], or null where it does.
+     *
+     * Pass `true` where the caller can send something else, and `false` where an invitation is already bound to an
+     * interactive flow session: nothing the person sends on a step makes it usable again, so the session is failed
+     * instead.
+     *
+     * The exception is built with the constructor rather than a factory because the flag is a parameter here, and
+     * no factory takes it as one.
+     */
+    internal fun getInvitationDisabledOrNull(audience: Audience, recoverable: Boolean): BusinessException? {
+        if (audience.invitationEnabled) return null
+        return BusinessException(
+            recoverable = recoverable,
+            detailsId = "invitation.disabled",
+            descriptionId = "description.invitation.disabled",
+            values = mapOf("audience" to audience.id),
+            recommendedStatus = BAD_REQUEST
+        )
     }
 
     /**

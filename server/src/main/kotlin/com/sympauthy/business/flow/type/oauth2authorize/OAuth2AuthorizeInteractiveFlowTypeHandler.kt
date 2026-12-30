@@ -101,6 +101,9 @@ class OAuth2AuthorizeInteractiveFlowTypeHandler(
     /**
      * Grant the requested scopes for the ongoing [session], and return the writes recording the authorization.
      *
+     * Returns [PreparedTerminalEffect.Fail] where the invitation the completion would consume is refused, as
+     * [OAuth2AuthorizeInteractiveFlowTypeManager.getInvitationRefusalOrNull] answers it.
+     *
      * If the allowAccessToClientWithoutScope flag is false and no scope has been granted, returns
      * [PreparedTerminalEffect.Fail] so the engine fails the session and the end-user is not allowed to continue
      * to the client.
@@ -119,6 +122,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandler(
         // consent recorded after it is the one it acts under, and neither resolves it again.
         val oauth2 = authorizationManager.fetchOAuth2(session)
         val client = authorizationManager.getClient(oauth2)
+        authorizationManager.getInvitationRefusalOrNull(session, oauth2)?.let { return PreparedTerminalEffect.Fail(it) }
         val audienceClaims = collectedClaimManager.findByUserIdAndAudience(userId, client.audience.id)
 
         // Grant only grantable scopes through the granting pipeline

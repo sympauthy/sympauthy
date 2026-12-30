@@ -24,7 +24,8 @@ data class Audience(
     val signUpEnabled: Boolean = true,
     /**
      * Whether invitation-based registration is enabled for this audience.
-     * When true, invitations can be created and used to register.
+     * When true, invitations can be created and used to register. When false, an invitation an interactive flow
+     * session bound while it was true is refused at its next use rather than redeemed.
      */
     val invitationEnabled: Boolean = false,
     /**

@@ -13,6 +13,7 @@ import com.sympauthy.business.consent.Consent
 import com.sympauthy.business.consent.ConsentManager
 import com.sympauthy.business.consent.ConsentedBy
 import com.sympauthy.business.exception.BusinessException
+import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.flow.CompletedInteractiveFlowSession
 import com.sympauthy.business.flow.DebugInformation
 import com.sympauthy.business.flow.InteractiveFlowStep
@@ -50,6 +51,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertInstanceOf
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -474,6 +476,22 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
     }
 
     @Test
+    fun `prepareTerminalEffect - Fail the session before granting anything over an invitation it refuses`() = runTest {
+        val userId = UUID.randomUUID()
+        val session = createOnGoingSession(userId = userId)
+        val oauth2 = oauth2Of(clientId = "client-id", invitationId = UUID.randomUUID())
+        val refusal = businessExceptionOf("invitation.disabled")
+        coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
+        coEvery { authorizationManager.getClient(oauth2) } returns testClient
+        coEvery { authorizationManager.getInvitationRefusalOrNull(session, oauth2) } returns refusal
+
+        val effect = assertInstanceOf(PreparedTerminalEffect.Fail::class.java, handler.prepareTerminalEffect(session))
+
+        assertSame(refusal, effect.error)
+        coVerify(exactly = 0) { scopeGrantingManager.grantScopes(any(), any(), any(), any()) }
+    }
+
+    @Test
     fun `prepareTerminalEffect - Leave the invitation pending where the session signed in to an existing account`() =
         runTest {
             val userId = UUID.randomUUID()
@@ -700,6 +718,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
         val oauth2 = oauth2Of(clientId = "client-id", consentedScopes = consentedScopes)
         coEvery { authorizationManager.fetchOAuth2(session) } returns oauth2
         coEvery { authorizationManager.getClient(oauth2) } returns testClient
+        coEvery { authorizationManager.getInvitationRefusalOrNull(session, oauth2) } returns null
         coEvery { collectedClaimManager.findByUserIdAndAudience(userId, testAudience.id) } returns audienceClaims
         return oauth2
     }

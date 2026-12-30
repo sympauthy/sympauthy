@@ -27,6 +27,7 @@ import com.sympauthy.business.flow.OnGoingInteractiveFlowSession
 import com.sympauthy.business.flow.establishingStepOrNull
 import com.sympauthy.business.flow.step.passwordreset.PasswordResetInteractiveFlowStepManager
 import com.sympauthy.business.flow.step.signup.SignUpInteractiveFlowStepManager
+import com.sympauthy.business.flow.type.oauth2authorize.InteractiveFlowSessionTypeOAuth2Authorize
 import com.sympauthy.business.flow.type.oauth2authorize.OAuth2AuthorizeInteractiveFlowTypeManager
 import com.sympauthy.business.password.NormalizedPassword
 import com.sympauthy.business.password.PasswordManager
@@ -95,10 +96,14 @@ class SignUpController(
             observedRequest = observedRequest,
             route = InteractiveFlowRoute.SIGN_UP,
             run = { session, flow, _ ->
+                val oauth2 = authorizationManager.fetchOAuth2(session)
+                // An invitation its audience no longer enables fails the session before anything else is answered:
+                // where sign-up is off, the step the session stands on is this page.
+                authorizationManager.checkInvitationEnabled(session, oauth2)
                 // A sign-up the audience of the client does not allow is not offered, and the end-user is
                 // redirected to the step the session stands on.
-                if (authorizationManager.isSignUpAllowed(session)) {
-                    buildSignUpConfiguration(session, flow, locale, authentication.stateOrNull)
+                if (authorizationManager.isSignUpAllowed(oauth2)) {
+                    buildSignUpConfiguration(session, oauth2, flow, locale, authentication.stateOrNull)
                 } else {
                     null
                 }
@@ -110,6 +115,7 @@ class SignUpController(
 
     private suspend fun buildSignUpConfiguration(
         session: OnGoingInteractiveFlowSession,
+        oauth2: InteractiveFlowSessionTypeOAuth2Authorize,
         flow: InteractiveFlow,
         locale: Locale,
         state: String?
@@ -118,7 +124,7 @@ class SignUpController(
             val identifierClaims = claimManager.listIdentifierClaims()
             val invitationClaims = authorizationManager.listInvitationClaims(
                 session = session,
-                oauth2 = authorizationManager.fetchOAuth2(session),
+                oauth2 = oauth2,
                 claims = identifierClaims
             )
             PasswordResource(
