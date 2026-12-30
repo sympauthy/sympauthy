@@ -24,6 +24,8 @@ interface CollectedClaimRepository : CoroutineCrudRepository<CollectedClaimEntit
     @Query("SELECT MAX(c.collection_date) FROM collected_claims c WHERE c.user_id = :userId")
     suspend fun findMaxCollectionDateByUserId(userId: UUID): LocalDateTime?
 
+    suspend fun findMaxCollectionDateByUserIdAndClaimInList(userId: UUID, claim: List<String>): LocalDateTime?
+
     /**
      * Set verified on a collected [claim] for a given user (identified by [userId]) where it still holds [value],
      * date the verification [verificationDate], and answer how many rows that verified. If the verified is already

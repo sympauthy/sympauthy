@@ -103,7 +103,9 @@ class UserClaimControllerTest {
         coEvery {
             consentAwareCollectedClaimManager.findByUserIdAndReadableByPerson(userId, AUDIENCE, doors)
         } returns collectedClaims
-        coEvery { generatedClaimsManager.computeValuesReadableByPerson(user, doors) } returns generatedClaimValues
+        coEvery {
+            generatedClaimsManager.computeValuesReadableByPerson(user, client.audience, doors)
+        } returns generatedClaimValues
         every { claimMapper.toResource(collectedClaims, generatedClaimValues) } returns resource
 
         val result = controller.getClaims(authentication())
@@ -221,7 +223,9 @@ class UserClaimControllerTest {
                 user, AUDIENCE, updates, doors, AuditCause.PersonThroughClient(userId, "client")
             )
         } returns collectedClaims
-        coEvery { generatedClaimsManager.computeValuesReadableByPerson(user, doors) } returns generatedClaimValues
+        coEvery {
+            generatedClaimsManager.computeValuesReadableByPerson(user, client.audience, doors)
+        } returns generatedClaimValues
         every { claimMapper.toResource(collectedClaims, generatedClaimValues) } returns resource
 
         val result = controller.updateClaims(authentication(writes = true), body)
@@ -247,7 +251,9 @@ class UserClaimControllerTest {
                 user, AUDIENCE, updates, doors, AuditCause.Client("client")
             )
         } returns collectedClaims
-        coEvery { generatedClaimsManager.computeValuesReadableByPerson(user, doors) } returns generatedClaimValues
+        coEvery {
+            generatedClaimsManager.computeValuesReadableByPerson(user, client.audience, doors)
+        } returns generatedClaimValues
         every { claimMapper.toResource(collectedClaims, generatedClaimValues) } returns resource
 
         val result = controller.updateClaims(authentication(writes = true, actorGrantId = UUID.randomUUID()), body)

@@ -108,7 +108,9 @@ class ClientUserClaimControllerTest {
         coEvery {
             consentAwareCollectedClaimManager.findByUserIdAndReadableByClient(userId, AUDIENCE, doors)
         } returns collectedClaims
-        coEvery { generatedClaimsManager.computeValuesReadableByClient(user, doors) } returns generatedClaimValues
+        coEvery {
+            generatedClaimsManager.computeValuesReadableByClient(user, audience, doors)
+        } returns generatedClaimValues
         every { claimMapper.toResource(userId, collectedClaims, generatedClaimValues) } returns resource
 
         val result = controller.getUserClaims(authentication(bearerToken()), userId)
@@ -224,7 +226,9 @@ class ClientUserClaimControllerTest {
                 user, audience, updates, doors, AuditCause.Client("client")
             )
         } returns collectedClaims
-        coEvery { generatedClaimsManager.computeValuesReadableByClient(user, doors) } returns generatedClaimValues
+        coEvery {
+            generatedClaimsManager.computeValuesReadableByClient(user, audience, doors)
+        } returns generatedClaimValues
         every { claimMapper.toResource(userId, collectedClaims, generatedClaimValues) } returns resource
 
         val result = controller.updateUserClaims(authentication(bearerToken()), userId, body)

@@ -72,7 +72,7 @@ class OpenIdUserInfoController(
         // is long over, and every access token issued under its grant answers the request it made.
         // The account is not resolved here as other surfaces do: this is a protocol endpoint, whose
         // specification names the answer to a token that does not resolve, and the validated token is it.
-        return userInfoMapper.toResource(authentication.userId, claims, grant.requestedClaims)
+        return userInfoMapper.toResource(authentication.userId, client.audience, claims, grant.requestedClaims)
     }
 
     companion object {

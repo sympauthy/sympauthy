@@ -1,5 +1,6 @@
 package com.sympauthy.business.claim
 
+import com.sympauthy.business.audience.Audience
 import com.sympauthy.business.user.User
 import com.sympauthy.data.claim.CollectedClaimRepository
 import jakarta.inject.Singleton
@@ -22,25 +23,36 @@ class GeneratedClaimsManager(
 ) {
 
     /**
-     * Compute values for all enabled generated claims for the given [user].
+     * Compute values for all enabled generated claims for the given [user], across every audience: `updated_at`
+     * is dated by every claim collected from that user, whichever audience it is restricted to.
      */
     suspend fun computeValues(user: User): Map<String, Any?> = computeValues(user.id, { true }) {
-        computeUpdatedAt(user.id)
+        collectedClaimRepository.findMaxCollectionDateByUserId(user.id)?.epochSecond
     }
 
     /**
-     * Compute values for the enabled generated claims of the [user] that a client may read through [doors]:
-     * those whose client read door is open, which is the door every claim a client reads is asked of.
+     * Compute values for the enabled generated claims of the [user] that a client of the [audience] may read
+     * through [doors]: those whose client read door is open, which is the door every claim a client reads is
+     * asked of. `updated_at` is the [audience]'s, as [computeUpdatedAt] says.
      */
-    suspend fun computeValuesReadableByClient(user: User, doors: ClaimAclTokenDoors): Map<String, Any?> =
-        computeValues(user.id, doors::canBeReadByClient) { computeUpdatedAt(user.id) }
+    suspend fun computeValuesReadableByClient(
+        user: User,
+        audience: Audience,
+        doors: ClaimAclTokenDoors
+    ): Map<String, Any?> =
+        computeValues(user.id, doors::canBeReadByClient) { computeUpdatedAt(user.id, audience) }
 
     /**
      * Compute values for the enabled generated claims of the [user] that the person may read through their own
-     * access token, through [doors]: those whose person read door is open.
+     * access token, issued for the [audience], through [doors]: those whose person read door is open.
+     * `updated_at` is the [audience]'s, as [computeUpdatedAt] says.
      */
-    suspend fun computeValuesReadableByPerson(user: User, doors: ClaimAclTokenDoors): Map<String, Any?> =
-        computeValues(user.id, doors::canBeReadByPerson) { computeUpdatedAt(user.id) }
+    suspend fun computeValuesReadableByPerson(
+        user: User,
+        audience: Audience,
+        doors: ClaimAclTokenDoors
+    ): Map<String, Any?> =
+        computeValues(user.id, doors::canBeReadByPerson) { computeUpdatedAt(user.id, audience) }
 
     /**
      * Compute values for all enabled generated claims of the [user], reading `updated_at`
@@ -78,15 +90,23 @@ class GeneratedClaimsManager(
     fun computeSubject(userId: UUID): String = userId.toString()
 
     /**
-     * Compute the value of the `updated_at` claim for the user [userId].
-     * Returns the timestamp (as Unix epoch seconds) of the most recent claim collection, or null if no claims
-     * have been collected.
+     * Compute the value of the `updated_at` claim for the user [userId], as answered to the [audience].
+     * Returns the timestamp (as Unix epoch seconds) of the most recent collection of a claim the [audience] has,
+     * or null if none has been collected.
      *
-     * It takes an identifier rather than a user: its caller outside this manager is `/userinfo`, a protocol
-     * endpoint, which answers from the validated token without resolving the account it names.
+     * Only the claims the [audience] has date it: a claim restricted to another audience leaves this server
+     * only to that one, as `docs/design/claims.md` says, and so does the time it was written. A row whose
+     * claim the configuration no longer enables is left out too, since no audience is answered its value.
+     *
+     * It takes an identifier rather than a user: `/userinfo` is a protocol endpoint, which answers from the
+     * validated token without resolving the account it names.
      */
-    suspend fun computeUpdatedAt(userId: UUID): Long? =
-        collectedClaimRepository.findMaxCollectionDateByUserId(userId)?.epochSecond
+    suspend fun computeUpdatedAt(userId: UUID, audience: Audience): Long? {
+        val claimIds = claimManager.listEnabledClaims()
+            .filter { it.belongsToAudience(audience.id) }
+            .map(Claim::id)
+        return collectedClaimRepository.findMaxCollectionDateByUserIdAndClaimInList(userId, claimIds)?.epochSecond
+    }
 
     private val LocalDateTime.epochSecond: Long get() = toInstant(ZoneOffset.UTC).epochSecond
 }
