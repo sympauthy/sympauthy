@@ -233,26 +233,13 @@ jobs:
         include:
           - platform: linux-x64
             runner: ubuntu-latest
-            small_runner: false
           - platform: linux-arm64
             runner: ubuntu-24.04-arm
-            small_runner: false
-          - platform: macos-x64
-            runner: macos-15-intel
-            small_runner: false
-          # The free arm64 macOS runner has 3 cores and ~7.5GB, which native-image spends over half of
-          # every stage garbage collecting before it exhausts the heap outright. The reusable workflow
-          # says what it trades away to fit a machine that size; the binary it produces is less
-          # optimised than its siblings.
-          - platform: macos-arm64
-            runner: macos-latest
-            small_runner: true
     uses: ./.github/workflows/build-native-binary.yml
     with:
       runner: ${{ matrix.runner }}
       platform: ${{ matrix.platform }}
       ref: ${{ needs.prepare.outputs.server_sha }}
-      small_runner: ${{ matrix.small_runner }}
 
   # Reuses the linux-x64 binary built above.
   integration_test:

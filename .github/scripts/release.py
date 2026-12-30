@@ -453,8 +453,6 @@ ASSETS = """## Binaries
 |------|----------|
 | sympauthy-linux-x64 | Linux x86_64 |
 | sympauthy-linux-arm64 | Linux ARM64 |
-| sympauthy-macos-x64 | macOS Intel |
-| sympauthy-macos-arm64 | macOS Apple Silicon |
 
 ## API
 

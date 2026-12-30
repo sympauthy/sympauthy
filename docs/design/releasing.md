@@ -90,10 +90,10 @@ none; the release runs the server's tests itself.
 **The release commits are built and tested before anything else is written**, because a tag and an
 image are what an operator installs, and neither can be taken back once pulled. The server is built
 with the flow and the admin console of their release commits, or of their latest version's tag where
-none is being released: the server's unit tests, the native binaries for Linux and macOS on x64 and
-arm64, the integration tests against the Linux x64 binary, the OpenAPI document, and the Docker
-image for amd64 and arm64, which is kept as an artifact of the run and pushed nowhere. Any of them
-failing stops the release.
+none is being released: the server's unit tests, the native binaries for Linux on x64 and arm64,
+the integration tests against the Linux x64 binary, the OpenAPI document, and the Docker image for
+amd64 and arm64 built from those binaries, which is kept as an artifact of the run and pushed
+nowhere. Any of them failing stops the release.
 
 ### Publishing
 
@@ -231,6 +231,13 @@ of the checks the run reports** before writing anything.
 
 **Support after 1.0.** Which versions are patched once there is a 1.0 is not decided, and nothing
 here keeps a release branch for it.
+
+**A macOS binary.** A release ships native binaries for Linux alone, the ones its Docker image is
+built from. GitHub's free arm64 macOS runner is too small for a native-image build, which spends
+most of its time collecting garbage until it is aborted, and the nightly had already stopped
+building macOS on it; without arm64, a macOS binary would serve Intel Macs alone. One would come
+back on a runner large enough to build it, a paid one, which the project does not pay for today. On
+macOS, SympAuthy runs from the Docker image.
 
 **A protected `main`.** No repository protects `main` today, so the run pushes to it directly. A
 rule protecting it would have to let the run's token and the App through.
