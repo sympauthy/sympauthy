@@ -10,6 +10,7 @@ import jakarta.inject.Singleton
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
 import org.bouncycastle.crypto.generators.SCrypt
+import java.nio.CharBuffer
 import java.util.concurrent.ExecutorService
 
 /**
@@ -40,7 +41,7 @@ class PasswordHashGenerator(
                 authenticationMetrics.measureHash(operation) {
                     val config = uncheckedAdvancedConfig.orThrow().hashConfig
                     SCrypt.generate(
-                        password.value.toByteArray(Charsets.UTF_16),
+                        encode(password),
                         salt,
                         config.costParameter,
                         config.blockSize,
@@ -50,6 +51,18 @@ class PasswordHashGenerator(
                 }
             }
         }
+
+    /**
+     * Encode [password] in UTF-16, big-endian behind a byte order mark, the bytes every stored hash was taken over.
+     *
+     * The encoder throws on a surrogate that is not half of a pair, where `String.toByteArray` would put U+FFFD in its
+     * place and let every password differing from it only there match one hash. [NormalizedPassword.of] refuses
+     * such a password, so a throw here is a password that skipped it.
+     */
+    private fun encode(password: NormalizedPassword): ByteArray {
+        val buffer = Charsets.UTF_16.newEncoder().encode(CharBuffer.wrap(password.value))
+        return ByteArray(buffer.remaining()).also(buffer::get)
+    }
 
     companion object {
         /** A hash of a password being set. */

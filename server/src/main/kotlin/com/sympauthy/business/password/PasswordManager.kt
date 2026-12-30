@@ -77,8 +77,9 @@ class PasswordManager(
      *
      * Throws the recoverable [missingDetailsId], described by [missingDescriptionId], where [password] is absent or
      * blank: each step choosing a password refuses one under a code of its own. Throws the recoverable
-     * `flow.password.unassigned_code_point` or `flow.password.too_many_combining_marks` where
-     * [NormalizedPassword.of] refuses it, and whatever [validatePassword] refuses its normal form with otherwise.
+     * `flow.password.unpaired_surrogate`, `flow.password.unassigned_code_point` or
+     * `flow.password.too_many_combining_marks` where [NormalizedPassword.of] refuses it, and whatever
+     * [validatePassword] refuses its normal form with otherwise.
      * Every refusal comes before any salt is drawn, so a password refused costs no hash.
      */
     suspend fun hashPassword(
@@ -93,6 +94,11 @@ class PasswordManager(
         }
         val normalizedPassword = when (val normalization = NormalizedPassword.of(password)) {
             is PasswordNormalization.Normalized -> normalization.password
+            PasswordNormalization.Refused.UNPAIRED_SURROGATE -> throw recoverableBusinessExceptionOf(
+                detailsId = "flow.password.unpaired_surrogate",
+                descriptionId = "description.flow.password.unpaired_surrogate"
+            )
+
             PasswordNormalization.Refused.UNASSIGNED_CODE_POINT -> throw recoverableBusinessExceptionOf(
                 detailsId = "flow.password.unassigned_code_point",
                 descriptionId = "description.flow.password.unassigned_code_point"

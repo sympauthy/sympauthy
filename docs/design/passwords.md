@@ -29,6 +29,13 @@ superscript `²` with `2` — which a person may have chosen as distinct. NIST n
 [RFC 8265](https://www.rfc-editor.org/rfc/rfc8265#section-4.2)'s OpaqueString profile for
 passwords.
 
+**A password holding a surrogate that is not half of a pair is refused where it is chosen**, with
+`flow.password.unpaired_surrogate` at sign-up and at the reset's choice step alike, and the person
+stays on the step. Such a string is no Unicode text, so it has no normal form, and a JDK encoder
+left to its default puts U+FFFD in its place: hashed through one, every password differing from it
+only there would match one stored hash. No keyboard produces one; it reaches the server only as a
+JSON escape such as `\ud800`.
+
 **A password holding a code point the server's Unicode version leaves unassigned is refused where
 it is chosen**, with `flow.password.unassigned_code_point` at sign-up and at the reset's choice step
 alike, and the person stays on the step. The normalisation NIST names is UAX #15's [process for
@@ -47,9 +54,9 @@ as its sender chose. Thirty is the limit UAX #15 sets on [a stream-safe
 text](https://www.unicode.org/reports/tr15/#Stream_Safe_Text_Format), and no writing system stacks
 that many on one letter.
 
-**At sign-in, a password refused for either reason matches nothing, whatever the account stores**,
-and is answered `flow.password.sign_in.invalid`, as [every other miss
-is](telemetry.md#what-an-authorization-server-counts): the normalisation stops before there is
+**At sign-in, a password refused for any of these reasons matches nothing, whatever the account
+stores**, and is answered `flow.password.sign_in.invalid`, as [every other
+miss is](telemetry.md#what-an-authorization-server-counts): the normalisation stops before there is
 anything to hash.
 
 ## What a chosen password is held to
@@ -91,8 +98,8 @@ sign it in. Refusing whitespace alone departs from NIST, which says a verifier s
 space character, for that reason. A blank password is blank in either form, so the check reads the
 one typed.
 
-**The password's own checks run in one order at both steps**: a blank password, an unassigned code
-point, too many combining marks in a row, and the length rules.
+**The password's own checks run in one order at both steps**: a blank password, an unpaired
+surrogate, an unassigned code point, too many combining marks in a row, and the length rules.
 
 **A sign-up breaking several refusals is answered with the first of them**, in this order: an
 identifier value its claim refuses, a sign-up the audience does not allow, a missing identifier
