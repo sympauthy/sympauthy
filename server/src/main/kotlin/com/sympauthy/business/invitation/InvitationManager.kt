@@ -8,6 +8,7 @@ import com.sympauthy.business.claim.ClaimValueValidator
 import com.sympauthy.business.claim.CollectedClaimManager
 import com.sympauthy.business.claim.CollectedClaimUpdate
 import com.sympauthy.business.claim.EnabledClaim
+import com.sympauthy.business.exception.BusinessException
 import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.exception.recoverableBusinessExceptionOf
 import com.sympauthy.business.user.User
@@ -18,6 +19,7 @@ import com.sympauthy.config.advanced.orThrow
 import com.sympauthy.data.invitation.InvitationEntity
 import com.sympauthy.data.invitation.InvitationRepository
 import com.sympauthy.platform.log.loggerForClass
+import io.micronaut.http.HttpStatus.BAD_REQUEST
 import io.micronaut.transaction.annotation.Transactional
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
@@ -79,7 +81,7 @@ open class InvitationManager(
         createdBy: InvitationActor,
         doors: ClaimAclTokenDoors? = null
     ): Pair<Invitation, String> {
-        checkInvitationEnabled(audience)
+        checkInvitationEnabled(audience, recoverable = true)
         val validatedClaims = validateAndCleanClaims(claims, audience.id, doors)
         val validatedLockedClaims = validateLockedClaims(lockedClaims, validatedClaims)
 
@@ -272,14 +274,21 @@ open class InvitationManager(
     /**
      * Check that [audience] enables invitations.
      *
-     * Throws a recoverable `invitation.disabled` where it does not.
+     * Throws `invitation.disabled` where it does not, carrying [recoverable]. Pass `true` where the caller can send
+     * something else, and `false` where an invitation is already bound to an interactive flow session: nothing the
+     * person sends on a step makes it usable again, so the session is failed instead.
+     *
+     * The exception is built with the constructor rather than a factory because the flag is a parameter here, and
+     * no factory takes it as one.
      */
-    private fun checkInvitationEnabled(audience: Audience) {
+    internal fun checkInvitationEnabled(audience: Audience, recoverable: Boolean) {
         if (!audience.invitationEnabled) {
-            throw recoverableBusinessExceptionOf(
+            throw BusinessException(
+                recoverable = recoverable,
                 detailsId = "invitation.disabled",
                 descriptionId = "description.invitation.disabled",
-                "audience" to audience.id
+                values = mapOf("audience" to audience.id),
+                recommendedStatus = BAD_REQUEST
             )
         }
     }
@@ -290,7 +299,7 @@ open class InvitationManager(
      * pending, not expired, and is for that [audience].
      */
     suspend fun validateToken(rawToken: String, audience: Audience): Invitation {
-        checkInvitationEnabled(audience)
+        checkInvitationEnabled(audience, recoverable = true)
         val invitation = findByRawTokenOrNull(rawToken)
             ?: throw recoverableBusinessExceptionOf(
                 detailsId = "invitation.invalid_token",

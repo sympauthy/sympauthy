@@ -13,6 +13,7 @@ import com.sympauthy.business.consent.Consent
 import com.sympauthy.business.consent.ConsentManager
 import com.sympauthy.business.consent.ConsentedBy
 import com.sympauthy.business.exception.BusinessException
+import com.sympauthy.business.exception.businessExceptionOf
 import com.sympauthy.business.flow.CompletedInteractiveFlowSession
 import com.sympauthy.business.flow.DebugInformation
 import com.sympauthy.business.flow.InteractiveFlowStep
@@ -35,6 +36,7 @@ import com.sympauthy.business.user.User
 import com.sympauthy.business.user.UserManager
 import com.sympauthy.config.features.EnabledFeaturesConfig
 import io.mockk.coEvery
+import io.mockk.coJustRun
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.every
@@ -463,6 +465,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
         )
         stubCompletedAuthorization(session, userId, oauth2AfterGranted)
         coEvery { authorizationManager.canInvitationReachAccount(session) } returns true
+        coJustRun { authorizationManager.checkInvitationEnabled(oauth2AfterGranted) }
         val invitation = mockk<Invitation>()
         coEvery { invitationManager.findById(invitationId) } returns invitation
         coEvery { invitationManager.consumeInvitation(invitation, testUser) } returns mockk()
@@ -471,6 +474,42 @@ class OAuth2AuthorizeInteractiveFlowTypeHandlerTest {
         effect.apply()
 
         coVerify { invitationManager.consumeInvitation(invitation, testUser) }
+    }
+
+    @Test
+    fun `prepareTerminalEffect - Refuse to consume an invitation its audience no longer enables`() = runTest {
+        val userId = UUID.randomUUID()
+        val session = createOnGoingSession(userId = userId)
+        val oauth2AfterGranted = oauth2Of(
+            clientId = "client-id",
+            grantedScopes = listOf("read"),
+            invitationId = UUID.randomUUID()
+        )
+        val grantedScopeObjects = listOf(mockk<EnabledScope>())
+        coEvery { userManager.findById(userId) } returns testUser
+        val oauth2 = stubAudienceClaims(session, userId, emptyList())
+        coEvery {
+            scopeGrantingManager.grantScopes(session, oauth2, testClient, emptyList())
+        } returns grantScopesResultOf(grantedScopeObjects)
+        coEvery {
+            authorizationManager.setGrantedScopes(session, grantedScopeObjects, any())
+        } returns oauth2AfterGranted
+        coEvery { consentManager.saveConsent(testUser, testClient, any(), any()) } returns testConsent
+        coEvery { consentStepManager.fetchConsentOrNull(session) } returns null
+        coEvery {
+            authorizationManager.setConsentedBy(session, oauth2AfterGranted, ConsentedBy.AUTO)
+        } returns oauth2AfterGranted
+        coEvery { authorizationManager.canInvitationReachAccount(session) } returns true
+        coEvery {
+            authorizationManager.checkInvitationEnabled(oauth2AfterGranted)
+        } throws businessExceptionOf("invitation.disabled")
+
+        val effect = assertInstanceOf(PreparedTerminalEffect.Apply::class.java, handler.prepareTerminalEffect(session))
+        val exception = assertThrows<BusinessException> { effect.apply() }
+
+        assertEquals("invitation.disabled", exception.detailsId)
+        coVerify(exactly = 0) { invitationManager.consumeInvitation(any(), any()) }
+        coVerify(exactly = 0) { grantManager.createAuthorizationCodeGrant(any(), any(), any(), any(), any()) }
     }
 
     @Test

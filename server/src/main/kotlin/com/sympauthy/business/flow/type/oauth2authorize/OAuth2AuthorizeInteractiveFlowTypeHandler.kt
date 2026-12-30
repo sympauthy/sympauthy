@@ -170,6 +170,9 @@ class OAuth2AuthorizeInteractiveFlowTypeHandler(
      * The person's last authentication moves last, to the moment their credential was proven, which is the
      * `auth_time` of the tokens the code leads to, and the sign-in is recorded as a Logon opening the grant.
      *
+     * Throws the non-recoverable `invitation.disabled` where the invitation it would consume is of an audience that no
+     * longer enables invitations, as [OAuth2AuthorizeInteractiveFlowTypeManager.checkInvitationEnabled] does.
+     *
      * Throws the non-recoverable `flow.authorization_flow.complete.password_replaced` where the password the session
      * proved has been replaced since, by a reset in another session, and
      * `flow.authorization_flow.complete.passkey_removed` where the passkey it proved has been removed since. See
@@ -208,6 +211,7 @@ class OAuth2AuthorizeInteractiveFlowTypeHandler(
         val oauth2 = authorizationManager.setConsentedBy(session, grantedOAuth2, consentedBy)
         val invitationId = oauth2.invitationId
         if (invitationId != null && authorizationManager.canInvitationReachAccount(session)) {
+            authorizationManager.checkInvitationEnabled(oauth2)
             invitationManager.consumeInvitation(invitationManager.findById(invitationId), user)
         }
         val grant = grantManager.createAuthorizationCodeGrant(session, oauth2, userId, client.audience.id, consent.id)
