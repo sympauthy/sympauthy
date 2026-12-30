@@ -53,12 +53,19 @@ class WrittenConfigurationKeys(
      * Micronaut names a file it finds in one of its config locations after the environment alone, and
      * keeps one source per name, the one it read last: the classpath is read after the `config`
      * directory, so a file a deployment wrote there under the name of one the server ships is applied,
-     * then replaced in the list by the shipped one. It is read again here, and given a `file:` origin so
-     * that it is not taken for the file it shares a name with.
+     * then replaced in the list by the shipped one. It is read again here, and given a `file:` origin naming
+     * its absolute path, so that it is not taken for the file it shares a name with.
+     *
+     * A file the deployment also names through `micronaut.config.files` is listed already, under the path it
+     * was named by, and is not read a second time.
      */
     private val shadowedSources: List<PropertySource> by lazy {
         if (!Files.isDirectory(configDirectory)) return@lazy emptyList()
         val shippedNames = environment.propertySources.filter(::isShipped).mapTo(mutableSetOf()) { it.name }
+        val listedPaths = environment.propertySources
+            .map { it.origin.location() }
+            .filter { it.startsWith(FILE_PREFIX) }
+            .mapTo(mutableSetOf()) { Path.of(it.removePrefix(FILE_PREFIX)).toAbsolutePath().normalize() }
         val resourceLoader = DefaultFileSystemResourceLoader(configDirectory)
         environment.propertySourceLoaders
             .flatMap { loader ->
@@ -69,8 +76,10 @@ class WrittenConfigurationKeys(
                     }
             }
             .filter { it.name in shippedNames }
-            .map { source ->
-                val origin = PropertySource.Origin.of("file:${configDirectory.resolve(source.origin.location())}")
+            .map { source -> source to configDirectory.resolve(source.origin.location()).toAbsolutePath().normalize() }
+            .filter { (_, path) -> path !in listedPaths }
+            .map { (source, path) ->
+                val origin = PropertySource.Origin.of("$FILE_PREFIX$path")
                 object : PropertySource by source {
                     override fun getOrigin() = origin
                 }
@@ -116,6 +125,8 @@ class WrittenConfigurationKeys(
     private companion object {
 
         const val CONFIG_DIRECTORY = "config"
+
+        const val FILE_PREFIX = "file:"
 
         val INDEX = Regex("""\[\d+]$""")
     }

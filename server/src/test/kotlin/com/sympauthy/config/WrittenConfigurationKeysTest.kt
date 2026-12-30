@@ -25,6 +25,7 @@ class WrittenConfigurationKeysTest {
 
     private fun keysUnder(prefix: String, source: PropertySource): Set<String> {
         val builder = ApplicationContext.builder().deduceEnvironment(false).propertySources(source)
+            .overrideConfigLocations("classpath:/", "file:$directory/")
         return builder.build().use { context ->
             context.environment.start()
             WrittenConfigurationKeys(context.environment, directory).under(prefix)
@@ -192,6 +193,25 @@ class WrittenConfigurationKeysTest {
         }
 
         assertEquals(listOf("file:${directory.resolve("application-default.yml")}"), locations)
+    }
+
+    /**
+     * The source stands for the one Micronaut reads off `micronaut.config.files`, which names the file by the
+     * path the deployment wrote.
+     */
+    @Test
+    fun `sources - List once a file of the config directory the deployment also names by its path`() {
+        val file = directory.resolve("application.yml")
+        Files.writeString(file, "auth:\n  bogus-key: x\n")
+        val source = PropertySource.of(
+            "$file", mapOf<String, Any>("auth.bogus-key" to "x"), PropertySource.Origin.of("file:$file")
+        )
+
+        val locations = withDefaultEnvironment(source = source) { keys ->
+            keys.sources.filter { "auth.bogus-key" in it }.map { it.origin.location() }
+        }
+
+        assertEquals(listOf("file:$file"), locations)
     }
 
     /**
