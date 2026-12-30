@@ -68,7 +68,8 @@ class UserClaimController(
             audienceId = userAuth.client.audience.id,
             doors = doors
         )
-        val generatedClaimValues = generatedClaimsManager.computeValuesReadableByPerson(user, doors)
+        val generatedClaimValues =
+            generatedClaimsManager.computeValuesReadableByPerson(user, userAuth.client.audience, doors)
         return claimMapper.toResource(claims, generatedClaimValues)
     }
 
@@ -175,7 +176,8 @@ class UserClaimController(
             AuditCause.PersonThroughClient(user.id, userAuth.client.id)
         }
         val claims = consentAwareCollectedClaimManager.updateByPerson(user, audienceId, updates, doors, cause)
-        val generatedClaimValues = generatedClaimsManager.computeValuesReadableByPerson(user, doors)
+        val generatedClaimValues =
+            generatedClaimsManager.computeValuesReadableByPerson(user, userAuth.client.audience, doors)
         return claimMapper.toResource(claims, generatedClaimValues)
     }
 

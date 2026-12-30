@@ -84,6 +84,35 @@ class CollectedClaimRepositoryTest {
 
     @ParameterizedTest
     @EnumSource(Database::class)
+    fun `findMaxCollectionDateByUserIdAndClaimInList - Return the latest collection date of the listed claims`(
+        database: Database
+    ) = withFixture(database) {
+        val claims = repository<CollectedClaimRepository>()
+        val userId = newUser()
+        newClaim(userId, "email", aliceEmail, collectionDate = BASE_DATE)
+        newClaim(userId, "name", aliceName, collectionDate = BASE_DATE.plusDays(1))
+        newClaim(userId, "nickname", bobName, collectionDate = BASE_DATE.plusDays(2))
+
+        val latest = claims.findMaxCollectionDateByUserIdAndClaimInList(userId, listOf("email", "name"))
+
+        assertEquals(BASE_DATE.plusDays(1), latest)
+    }
+
+    @ParameterizedTest
+    @EnumSource(Database::class)
+    fun `findMaxCollectionDateByUserIdAndClaimInList - Return null when no claim is listed`(database: Database) =
+        withFixture(database) {
+            val claims = repository<CollectedClaimRepository>()
+            val userId = newUser()
+            newClaim(userId, "email", aliceEmail, collectionDate = BASE_DATE)
+
+            val latest = claims.findMaxCollectionDateByUserIdAndClaimInList(userId, emptyList())
+
+            assertNull(latest)
+        }
+
+    @ParameterizedTest
+    @EnumSource(Database::class)
     fun `updateClaimsToVerified - Verify the claim and date it`(database: Database) = withFixture(database) {
         val claims = repository<CollectedClaimRepository>()
         val userId = newUser()

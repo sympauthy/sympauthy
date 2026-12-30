@@ -71,7 +71,8 @@ class ClientUserClaimController(
         val clientUser = clientUserManager.findUserForClientOrNull(client, userId).orNotFound()
         val doors = claimAclManager.getTokenDoors(clientAuth.claimAclContext(clientUser.consent.scopes))
         val claims = consentAwareCollectedClaimManager.findByUserIdAndReadableByClient(userId, audienceId, doors)
-        val generatedClaimValues = generatedClaimsManager.computeValuesReadableByClient(clientUser.user, doors)
+        val generatedClaimValues =
+            generatedClaimsManager.computeValuesReadableByClient(clientUser.user, client.audience, doors)
         return claimMapper.toResource(userId, claims, generatedClaimValues)
     }
 
@@ -151,7 +152,8 @@ class ClientUserClaimController(
         val claims = consentAwareCollectedClaimManager.updateByClient(
             clientUser.user, client.audience, updates, doors, AuditCause.Client(client.id)
         )
-        val generatedClaimValues = generatedClaimsManager.computeValuesReadableByClient(clientUser.user, doors)
+        val generatedClaimValues =
+            generatedClaimsManager.computeValuesReadableByClient(clientUser.user, client.audience, doors)
         return claimMapper.toResource(userId, claims, generatedClaimValues)
     }
 }

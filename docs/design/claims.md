@@ -66,6 +66,12 @@ describe the account and are answered for a person wherever this server is asked
 in the abstract, and the surfaces that list what is known about somebody leave it out rather than
 answering null for everybody.
 
+**`updated_at` is dated by what its reader may read.** It is the last time a claim was collected
+among the ones the reader is answered — those of its audience whose read door is open to it —
+because when a claim was written says something about the person, as its value does. A reader is
+never told that something it may not read changed, so two readers of one account can be answered
+two dates; the administration API reads every claim, and dates by all of them.
+
 ## Who may read and write a claim
 
 **A claim has one door per party and direction, and each is opened by a rule expression.** The flow
