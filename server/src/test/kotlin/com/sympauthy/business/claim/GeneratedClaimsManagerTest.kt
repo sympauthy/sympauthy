@@ -11,6 +11,7 @@ import io.mockk.junit5.MockKExtension
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import java.time.LocalDateTime
@@ -31,19 +32,22 @@ class GeneratedClaimsManagerTest {
 
     private val userId: UUID = UUID.randomUUID()
 
-    private val user = mockk<User> { every { id } returns userId }
+    private val user by lazy { mockk<User> { every { id } returns userId } }
 
     private val audience = mockk<Audience> { every { id } returns AUDIENCE }
 
+    private val subject = generatedClaim(OpenIdConnectClaimId.SUB)
+    private val updatedAt = generatedClaim(OpenIdConnectClaimId.UPDATED_AT)
+    private val email = personalClaim("email")
+    private val tier = personalClaim("tier", audienceId = AUDIENCE)
+    private val billingNote = personalClaim("billing_note", audienceId = OTHER_AUDIENCE)
+
+    private val latest = LocalDateTime.of(2026, 1, 2, 3, 4, 5)
+
     @Test
     fun `computeValuesReadableByClient - Leave out a generated claim whose client read door is shut`() = runTest {
-        val subject = generatedClaim(OpenIdConnectClaimId.SUB)
-        val updatedAt = generatedClaim(OpenIdConnectClaimId.UPDATED_AT)
         every { claimManager.listEnabledClaims() } returns listOf(subject, updatedAt)
-        val doors = mockk<ClaimAclTokenDoors> {
-            every { canBeReadByClient(subject) } returns true
-            every { canBeReadByClient(updatedAt) } returns false
-        }
+        val doors = clientDoorsOpenTo(subject)
 
         // The repository is left unstubbed: reaching the assertion is proof `updated_at` was not computed.
         val result = manager.computeValuesReadableByClient(user, audience, doors)
@@ -52,31 +56,99 @@ class GeneratedClaimsManagerTest {
     }
 
     @Test
-    fun `computeUpdatedAt - Date it by the claims the audience has alone`() = runTest {
-        val unrestricted = claimOf("email", belongsToAudience = true)
-        val restrictedHere = claimOf("tier", belongsToAudience = true)
-        val restrictedElsewhere = claimOf("billing_note", belongsToAudience = false)
-        every { claimManager.listEnabledClaims() } returns listOf(unrestricted, restrictedElsewhere, restrictedHere)
-        val latest = LocalDateTime.of(2026, 1, 2, 3, 4, 5)
+    fun `computeValuesReadableByClient - Date updated_at by the claims the client may read alone`() = runTest {
+        every { claimManager.listEnabledClaims() } returns listOf(subject, updatedAt, email, tier, billingNote)
+        val doors = clientDoorsOpenTo(subject, updatedAt, email, billingNote)
         coEvery {
-            collectedClaimRepository.findMaxCollectionDateByUserIdAndClaimInList(userId, listOf("email", "tier"))
+            collectedClaimRepository.findMaxCollectionDateByUserIdAndClaimInList(
+                userId,
+                listOf(OpenIdConnectClaimId.SUB, OpenIdConnectClaimId.UPDATED_AT, "email")
+            )
         } returns latest
 
-        val result = manager.computeUpdatedAt(userId, audience)
+        val result = manager.computeValuesReadableByClient(user, audience, doors)
+
+        assertEquals(latest.toEpochSecond(ZoneOffset.UTC), result[OpenIdConnectClaimId.UPDATED_AT])
+    }
+
+    @Test
+    fun `computeValuesReadableByPerson - Date updated_at by the claims the person may read alone`() = runTest {
+        every { claimManager.listEnabledClaims() } returns listOf(subject, updatedAt, email, tier, billingNote)
+        val doors = personDoorsOpenTo(subject, updatedAt, tier, billingNote)
+        coEvery {
+            collectedClaimRepository.findMaxCollectionDateByUserIdAndClaimInList(
+                userId,
+                listOf(OpenIdConnectClaimId.SUB, OpenIdConnectClaimId.UPDATED_AT, "tier")
+            )
+        } returns latest
+
+        val result = manager.computeValuesReadableByPerson(user, audience, doors)
+
+        assertEquals(latest.toEpochSecond(ZoneOffset.UTC), result[OpenIdConnectClaimId.UPDATED_AT])
+    }
+
+    @Test
+    fun `computeUpdatedAtReadableByPerson - Date it by the claims the person may read alone`() = runTest {
+        every { claimManager.listEnabledClaims() } returns listOf(subject, updatedAt, email, tier, billingNote)
+        val doors = personDoorsOpenTo(updatedAt, email, billingNote)
+        coEvery {
+            collectedClaimRepository.findMaxCollectionDateByUserIdAndClaimInList(
+                userId,
+                listOf(OpenIdConnectClaimId.UPDATED_AT, "email")
+            )
+        } returns latest
+
+        val result = manager.computeUpdatedAtReadableByPerson(userId, audience, doors)
 
         assertEquals(latest.toEpochSecond(ZoneOffset.UTC), result)
     }
 
-    private fun generatedClaim(claimId: String): EnabledClaim = mockk {
-        every { id } returns claimId
+    @Test
+    fun `computeUpdatedAtReadableByPerson - Answer null where the person read door of updated_at is shut`() =
+        runTest {
+            every { claimManager.listEnabledClaims() } returns listOf(subject, updatedAt, email)
+            val doors = personDoorsOpenTo(subject, email)
+
+            // The repository is left unstubbed: reaching the assertion is proof nothing was dated.
+            val result = manager.computeUpdatedAtReadableByPerson(userId, audience, doors)
+
+            assertNull(result)
+        }
+
+    /** Client read doors open to the [openClaims], and shut to every other. */
+    private fun clientDoorsOpenTo(vararg openClaims: EnabledClaim) = mockk<ClaimAclTokenDoors> {
+        every { canBeReadByClient(any()) } answers { firstArg<EnabledClaim>() in openClaims }
     }
 
-    private fun claimOf(claimId: String, belongsToAudience: Boolean): EnabledClaim = mockk {
-        every { id } returns claimId
-        every { belongsToAudience(AUDIENCE) } returns belongsToAudience
+    /** Person read doors open to the [openClaims], and shut to every other. */
+    private fun personDoorsOpenTo(vararg openClaims: EnabledClaim) = mockk<ClaimAclTokenDoors> {
+        every { canBeReadByPerson(any()) } answers { firstArg<EnabledClaim>() in openClaims }
     }
+
+    private fun generatedClaim(claimId: String): EnabledClaim = GeneratedClaim(
+        id = claimId,
+        verifiedId = null,
+        dataType = ClaimDataType.STRING,
+        group = null,
+        publishedIn = emptySet(),
+        acl = ClaimAcl.SHUT
+    )
+
+    private fun personalClaim(claimId: String, audienceId: String? = null): EnabledClaim = PersonalClaim(
+        id = claimId,
+        verifiedId = null,
+        dataType = ClaimDataType.STRING,
+        group = null,
+        required = false,
+        allowedValues = null,
+        audienceId = audienceId,
+        publishedIn = emptySet(),
+        publishedInWhenRequested = emptySet(),
+        acl = ClaimAcl.SHUT
+    )
 
     companion object {
         private const val AUDIENCE = "default"
+        private const val OTHER_AUDIENCE = "billing"
     }
 }

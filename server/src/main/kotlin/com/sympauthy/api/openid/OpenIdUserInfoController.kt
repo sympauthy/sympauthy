@@ -63,16 +63,17 @@ class OpenIdUserInfoController(
         val grant = authentication.userAuthentication.authenticationToken.grant
         val client = authentication.userAuthentication.client
         // The person's own read rather than the client's, as `docs/design/claims.md` has `/userinfo` ask.
+        val doors = claimAclManager.getTokenDoors(authentication.userAuthentication.claimAclContext())
         val claims = consentAwareCollectedClaimManager.findByUserIdAndReadableByPerson(
             userId = authentication.userId,
             audienceId = client.audience.id,
-            doors = claimAclManager.getTokenDoors(authentication.userAuthentication.claimAclContext())
+            doors = doors
         )
         // Off the grant rather than off a session: the authorization that carried the `claims` parameter
         // is long over, and every access token issued under its grant answers the request it made.
         // The account is not resolved here as other surfaces do: this is a protocol endpoint, whose
         // specification names the answer to a token that does not resolve, and the validated token is it.
-        return userInfoMapper.toResource(authentication.userId, client.audience, claims, grant.requestedClaims)
+        return userInfoMapper.toResource(authentication.userId, client.audience, doors, claims, grant.requestedClaims)
     }
 
     companion object {
