@@ -55,6 +55,14 @@ class NormalizedPasswordTest {
     }
 
     @Test
+    fun `of - Refuse an unpaired surrogate ahead of too many combining marks`() {
+        assertEquals(
+            PasswordNormalization.Refused.UNPAIRED_SURROGATE,
+            NormalizedPassword.of("a" + "\u0301".repeat(MAX_COMBINING_MARKS_IN_A_ROW + 1) + UNPAIRED_SURROGATE)
+        )
+    }
+
+    @Test
     fun `of - Accept as many combining marks in a row as the limit, however many runs`() {
         val run = "a" + "̖́".repeat(MAX_COMBINING_MARKS_IN_A_ROW / 2)
 

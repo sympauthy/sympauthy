@@ -30,10 +30,11 @@ superscript `²` with `2` — which a person may have chosen as distinct. NIST n
 passwords.
 
 **A password holding a surrogate that is not half of a pair is refused where it is chosen**, with
-`flow.password.unpaired_surrogate` at sign-up and at the reset's choice step alike. Such a string
-is no Unicode text, so it has no normal form, and UTF-16, the encoding the hash reads, replaces the
-surrogate with U+FFFD: every password differing from it only there would match one stored hash. No
-keyboard produces one; it reaches the server only as a JSON escape such as `\ud800`.
+`flow.password.unpaired_surrogate` at sign-up and at the reset's choice step alike, and the person
+stays on the step. Such a string is no Unicode text, so it has no normal form, and a JDK encoder
+left to its default puts U+FFFD in its place: hashed through one, every password differing from it
+only there would match one stored hash. No keyboard produces one; it reaches the server only as a
+JSON escape such as `\ud800`.
 
 **A password holding a code point the server's Unicode version leaves unassigned is refused where
 it is chosen**, with `flow.password.unassigned_code_point` at sign-up and at the reset's choice step

@@ -11,6 +11,8 @@ import io.mockk.impl.annotations.SpyK
 import io.mockk.junit5.MockKExtension
 import io.opentelemetry.api.OpenTelemetry
 import kotlinx.coroutines.test.runTest
+import org.bouncycastle.crypto.generators.SCrypt
+import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -51,5 +53,31 @@ class PasswordHashGeneratorTest {
         )
 
         assertEquals(32, hash.size)
+    }
+
+    @Test
+    fun `hash - Hash the UTF-16 bytes behind a byte order mark that every stored hash was taken over`() = runTest {
+        val hashConfig = HashConfig(
+            costParameter = 1024,
+            blockSize = 8,
+            parallelizationParameter = 1,
+            saltLengthInBytes = 0,
+            keyLengthInBytes = 32
+        )
+        every { advancedConfig.hashConfig } returns hashConfig
+        val password = "crème\uD83D\uDE00"
+        val salt = "test".toByteArray(Charsets.UTF_16)
+
+        val hash = generator.hash(normalizedPasswordOf(password), salt, PasswordHashGenerator.VERIFY)
+
+        val expected = SCrypt.generate(
+            password.toByteArray(Charsets.UTF_16),
+            salt,
+            hashConfig.costParameter,
+            hashConfig.blockSize,
+            hashConfig.parallelizationParameter,
+            hashConfig.keyLengthInBytes
+        )
+        assertArrayEquals(expected, hash)
     }
 }
