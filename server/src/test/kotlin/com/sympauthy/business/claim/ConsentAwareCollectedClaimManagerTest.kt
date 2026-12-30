@@ -709,7 +709,7 @@ class ConsentAwareCollectedClaimManagerTest {
         }
 
     @Test
-    fun `listMissingIdentifierAndRequiredClaimsInFlow - Hold no client to a required claim of another audience`() =
+    fun `listMissingIdentifierAndRequiredClaimsInFlow - Hold a client to no required claim of another audience`() =
         runTest {
             val scope = "scope1"
             val required = claimWithConsentScope(scope, audienceId = "billing", required = true)

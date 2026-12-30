@@ -559,14 +559,14 @@ class TokenRefreshManagerTest {
     }
 
     @Test
-    fun `shouldRefreshToken - Be false if refresh has no expiration`() {
+    fun `shouldRefreshToken - Return false if refresh has no expiration`() {
         val refreshToken = mockk<AuthenticationToken>()
         every { refreshToken.expirationDate } returns null
         assertFalse(manager.shouldRefreshToken(refreshToken, mockk()))
     }
 
     @Test
-    fun `shouldRefreshToken - Be true if refresh expiration is before access expiration`() {
+    fun `shouldRefreshToken - Return true if refresh expiration is before access expiration`() {
         val refreshToken = mockk<AuthenticationToken>()
         val accessToken = mockk<EncodedAuthenticationToken>()
 
@@ -577,7 +577,7 @@ class TokenRefreshManagerTest {
     }
 
     @Test
-    fun `shouldRefreshToken - Be false if refresh expiration is after access expiration`() {
+    fun `shouldRefreshToken - Return false if refresh expiration is after access expiration`() {
         val refreshToken = mockk<AuthenticationToken>()
         val accessToken = mockk<EncodedAuthenticationToken>()
 

@@ -52,7 +52,7 @@ class ValidationCodeManagerTest {
     }
 
     @Test
-    fun `canSendValidationCodeForReason - Be true if a sender is available for the reason`() {
+    fun `canSendValidationCodeForReason - Return true if a sender is available for the reason`() {
         val sender = mockk<ValidationCodeMediaSender> {
             every { media } returns EMAIL
             every { enabled } returns true
@@ -63,7 +63,7 @@ class ValidationCodeManagerTest {
     }
 
     @Test
-    fun `canSendValidationCodeForReason - Be false if no sender is available for the reason`() {
+    fun `canSendValidationCodeForReason - Return false if no sender is available for the reason`() {
         assertFalse(manager.canSendValidationCodeForReason(EMAIL_CLAIM))
     }
 

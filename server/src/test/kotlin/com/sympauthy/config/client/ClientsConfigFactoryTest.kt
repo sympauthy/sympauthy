@@ -390,7 +390,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Refuse a client naming a template that does not exist for the template alone`() =
+    fun `provideClients - Refuse a client naming a nonexistent template for that alone, not for what it inherits`() =
         runTest {
             val factory = factoryReferencing(listOf(receiver("backend")), apps())
 
@@ -564,7 +564,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Tell a client no scope is disallowed by a list that lost it to an error`() = runTest {
+    fun `provideClients - Report no disallowed default for a scope the list lost to an error`() = runTest {
         val inherited = ConsentableUserScope("other-scope")
         val factory = factoryServing(
             listOf(ConsentableUserScope("my-scope"), DisabledScope("other-scope", ScopeType.CONSENTABLE)),

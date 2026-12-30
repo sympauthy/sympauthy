@@ -156,7 +156,7 @@ class InteractiveFlowSessionMfaManagerTest {
     }
 
     @Test
-    fun `isMfaPending - Be true while the account calls for a second factor the session has not passed`() = runTest {
+    fun `isMfaPending - Return true while the account calls for a second factor the session did not pass`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { mfaPassed } returns false
         }
@@ -166,7 +166,7 @@ class InteractiveFlowSessionMfaManagerTest {
     }
 
     @Test
-    fun `isMfaPending - Be false once the session passed its second factor`() = runTest {
+    fun `isMfaPending - Return false once the session passed its second factor`() = runTest {
         // getRequiredMfaStepOrNull is left unstubbed: reaching the assertion proves it was never consulted.
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { mfaPassed } returns true
@@ -176,7 +176,7 @@ class InteractiveFlowSessionMfaManagerTest {
     }
 
     @Test
-    fun `isMfaPending - Be false where the account calls for no second factor`() = runTest {
+    fun `isMfaPending - Return false where the account calls for no second factor`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { mfaPassed } returns false
         }
@@ -186,7 +186,7 @@ class InteractiveFlowSessionMfaManagerTest {
     }
 
     @Test
-    fun `isMfaPending - Be false for a session holding no account`() = runTest {
+    fun `isMfaPending - Return false for a session holding no account`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { mfaPassed } returns false
             every { userId } returns null
@@ -314,7 +314,7 @@ class InteractiveFlowSessionMfaManagerTest {
         }
 
     @Test
-    fun `getChallengeFollowUpSteps - Return no step once a passkey passed the account's second factor`() = runTest {
+    fun `getChallengeFollowUpSteps - Return no step once the session passed its second factor`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns true }
 
         assertTrue(manager.getChallengeFollowUpSteps(session).isEmpty())

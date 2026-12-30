@@ -19,17 +19,17 @@ class EnabledAuthConfigTest {
     )
 
     @Test
-    fun `passwordEnabled - Be true where passwords are enabled and an identifier claim names the login`() {
+    fun `passwordEnabled - Return true where passwords are enabled and an identifier claim names the login`() {
         assertTrue(authConfig(passwordEnabled = true, identifierClaims = listOf("email")).passwordEnabled)
     }
 
     @Test
-    fun `passwordEnabled - Be false where passwords are disabled`() {
+    fun `passwordEnabled - Return false where passwords are disabled`() {
         assertFalse(authConfig(passwordEnabled = false, identifierClaims = listOf("email")).passwordEnabled)
     }
 
     @Test
-    fun `passwordEnabled - Be false where no identifier claim names the login`() {
+    fun `passwordEnabled - Return false where no identifier claim names the login`() {
         assertFalse(authConfig(passwordEnabled = true, identifierClaims = emptyList()).passwordEnabled)
     }
 }
