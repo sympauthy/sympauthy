@@ -108,6 +108,8 @@ class PasswordResetChoiceController(
                 responseCode = "400",
                 description = FLOW_STATE_BAD_REQUEST_DESCRIPTION +
                     "\n- `flow.password.reset.missing_password`: `password` is absent or blank.\n" +
+                    "- `flow.password.unpaired_surrogate`: `password` holds a UTF-16 surrogate that is not half " +
+                    "of a pair.\n" +
                     "- `flow.password.unassigned_code_point`: `password` holds a character the Unicode version " +
                     "of this server does not assign.\n" +
                     "- `flow.password.too_many_combining_marks`: `password` holds more than " +

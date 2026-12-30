@@ -159,6 +159,19 @@ class PasswordManagerTest {
     }
 
     @Test
+    fun `hashPassword - Refuse an unpaired surrogate before the rules and before drawing a salt`() = runTest {
+        val exception = assertThrows<BusinessException> {
+            hashPassword("pass${UNPAIRED_SURROGATE}word")
+        }
+
+        assertEquals("flow.password.unpaired_surrogate", exception.detailsId)
+        assertEquals("description.flow.password.unpaired_surrogate", exception.descriptionId)
+        assertTrue(exception.recoverable)
+        verify(exactly = 0) { uncheckedAuthConfig.byPassword }
+        verify(exactly = 0) { randomGenerator.generate(any()) }
+    }
+
+    @Test
     fun `hashPassword - Refuse an unassigned code point before the rules and before drawing a salt`() =
         runTest {
             val exception = assertThrows<BusinessException> {
@@ -306,6 +319,13 @@ class PasswordManagerTest {
             coVerify(exactly = 0) { passwordRepository.findByUserId(any()) }
             coVerify(exactly = 0) { hashGenerator.hash(any(), any(), any()) }
         }
+
+    @Test
+    fun `findMatchingPasswordIdOrNull - Return null for an unpaired surrogate, whatever is stored`() = runTest {
+        assertNull(manager.findMatchingPasswordIdOrNull(user, "pass${UNPAIRED_SURROGATE}word"))
+        coVerify(exactly = 0) { passwordRepository.findByUserId(any()) }
+        coVerify(exactly = 0) { hashGenerator.hash(any(), any(), any()) }
+    }
 
     @Test
     fun `findMatchingPasswordIdOrNull - Return null where only an expired password matches`() = runTest {

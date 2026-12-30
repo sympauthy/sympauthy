@@ -182,6 +182,8 @@ class SignUpController(
                     "invitation, and the flow was started without one.\n" +
                     "- `flow.password.sign_up.missing_claim`: an identifier claim has no value.\n" +
                     "- `flow.password.sign_up.missing_password`: `password` is absent or blank.\n" +
+                    "- `flow.password.unpaired_surrogate`: `password` holds a UTF-16 surrogate that is not half " +
+                    "of a pair.\n" +
                     "- `flow.password.unassigned_code_point`: `password` holds a character the Unicode version " +
                     "of this server does not assign.\n" +
                     "- `flow.password.too_many_combining_marks`: `password` holds more than " +

@@ -13,3 +13,8 @@ fun normalizedPasswordOf(password: String): NormalizedPassword =
 val unassignedCodePoint: String = String(
     Character.toChars((0..Character.MAX_CODE_POINT).first { Character.getType(it) == Character.UNASSIGNED.toInt() })
 )
+
+/**
+ * A high surrogate with no low surrogate after it, as a JSON escape such as `\ud800` decodes.
+ */
+const val UNPAIRED_SURROGATE = "\uD800"

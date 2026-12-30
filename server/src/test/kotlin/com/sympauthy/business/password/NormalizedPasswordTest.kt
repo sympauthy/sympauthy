@@ -18,6 +18,35 @@ class NormalizedPasswordTest {
     }
 
     @Test
+    fun `of - Keep a character outside the Basic Multilingual Plane`() {
+        assertEquals("crème\uD83D\uDE00", normalizedPasswordOf("crème\uD83D\uDE00").value)
+    }
+
+    @Test
+    fun `of - Refuse a password holding an unpaired high surrogate`() {
+        assertEquals(
+            PasswordNormalization.Refused.UNPAIRED_SURROGATE,
+            NormalizedPassword.of("pass${UNPAIRED_SURROGATE}word")
+        )
+    }
+
+    @Test
+    fun `of - Refuse a password holding an unpaired low surrogate`() {
+        assertEquals(
+            PasswordNormalization.Refused.UNPAIRED_SURROGATE,
+            NormalizedPassword.of("pass\uDFFFword")
+        )
+    }
+
+    @Test
+    fun `of - Refuse an unpaired surrogate ahead of an unassigned code point`() {
+        assertEquals(
+            PasswordNormalization.Refused.UNPAIRED_SURROGATE,
+            NormalizedPassword.of("a$unassignedCodePoint$UNPAIRED_SURROGATE")
+        )
+    }
+
+    @Test
     fun `of - Refuse a password holding an unassigned code point`() {
         assertEquals(
             PasswordNormalization.Refused.UNASSIGNED_CODE_POINT,
