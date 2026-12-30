@@ -10,6 +10,7 @@ import io.micronaut.transaction.annotation.Transactional
 import jakarta.inject.Inject
 import jakarta.inject.Singleton
 import java.time.LocalDateTime
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Deletes the recorded events older than `audit.retention`, since they hold addresses and identifiers, which are
@@ -27,11 +28,14 @@ open class AuditEventCleaner(
 
     private val logger = loggerForClass()
 
+    /** Whether the skip was said already: configuration is read once, so the next run would only repeat it. */
+    private val skipSaid = AtomicBoolean(false)
+
     /**
      * Delete what has expired and answer how many events went, recorded under [CLEAN_EXPIRED_AUDIT_EVENTS].
      *
-     * Answers zero without touching the table where the configuration did not parse, and says so: no retention
-     * says what expired means, and a sweep that never runs keeps addresses indefinitely.
+     * Answers zero without touching the table where the configuration did not parse, and says so once: no
+     * retention says what expired means, and a sweep that never runs keeps addresses indefinitely.
      */
     suspend fun clean(): Int = deleteExpired().also {
         jobMetrics.recordDeletions(CLEAN_EXPIRED_AUDIT_EVENTS.leaseName, "audit_event", it.toLong())
@@ -40,9 +44,11 @@ open class AuditEventCleaner(
     private suspend fun deleteExpired(): Int {
         val retention = (uncheckedAuditConfig as? EnabledAuditConfig)?.retention
         if (retention == null) {
-            logger.warn {
-                "Not deleting expired security events: the configuration did not parse, so no retention says what " +
-                    "expired means. Readiness reports which keys are at fault."
+            if (skipSaid.compareAndSet(false, true)) {
+                logger.warn {
+                    "Not deleting expired security events: the configuration did not parse, so no retention " +
+                        "says what expired means. Readiness reports which keys are at fault."
+                }
             }
             return 0
         }
