@@ -29,25 +29,25 @@ class DeclaredConfigurationKeysTest {
     )
 
     @Test
-    fun `answersFor - A key under a prefix a pattern declares is ours`() {
+    fun `answersFor - Answer for a key under a prefix a pattern declares`() {
         assertTrue(keys.answersFor("ui.display-name"))
         assertTrue(keys.answersFor("ui.mail.background-color"))
     }
 
     @Test
-    fun `answersFor - A key under a prefix misspelt is ours as well`() {
+    fun `answersFor - Answer for a key under a misspelt prefix as well`() {
         assertTrue(keys.answersFor("client.admin.allowed-scopes"))
         assertTrue(keys.answersFor("audience.default.token-audience"))
     }
 
     @Test
-    fun `answersFor - A key under a prefix resembling none of them is not`() {
+    fun `answersFor - Disown a key under a prefix resembling none of them`() {
         assertFalse(keys.answersFor("micronaut.server.port"))
         assertFalse(keys.answersFor("my-vars.root"))
     }
 
     @Test
-    fun `findUnboundKeys - A section under a prefix misspelt is refused key by key`() {
+    fun `findUnboundKeys - Refuse a section under a misspelt prefix key by key`() {
         assertEquals(
             listOf("client.admin.allowed-scopes"),
             keys.findUnboundKeys("client.admin.allowed-scopes", listOf("openid"))
@@ -56,34 +56,34 @@ class DeclaredConfigurationKeysTest {
     }
 
     @Test
-    fun `findUnboundKeys - A key matching a pattern entire binds`() {
+    fun `findUnboundKeys - Bind a key matching a pattern entire`() {
         assertEquals(emptyList<String>(), keys.findUnboundKeys("advanced.keys-generation-strategy", "auto-increment"))
     }
 
     @Test
-    fun `findUnboundKeys - A key is matched hyphenated`() {
+    fun `findUnboundKeys - Match a key hyphenated`() {
         assertEquals(emptyList<String>(), keys.findUnboundKeys("advanced.keysGenerationStrategy", "auto-increment"))
     }
 
     @Test
-    fun `findUnboundKeys - An id the operator chose matches the star that stands for it`() {
+    fun `findUnboundKeys - Match an id the operator chose to the star that stands for it`() {
         assertEquals(emptyList<String>(), keys.findUnboundKeys("clients.admin.allowed-scopes", listOf("openid")))
     }
 
     @Test
-    fun `findUnboundKeys - A key that is a prefix of a pattern binds`() {
+    fun `findUnboundKeys - Bind a key that is a prefix of a pattern`() {
         assertEquals(emptyList<String>(), keys.findUnboundKeys("audiences.default", emptyMap<String, Any>()))
         assertEquals(emptyList<String>(), keys.findUnboundKeys("templates.clients", emptyMap<String, Any>()))
     }
 
     @Test
-    fun `findUnboundKeys - A key under a map binds whatever it names`() {
+    fun `findUnboundKeys - Bind a key under a map whatever it names`() {
         assertEquals(emptyList<String>(), keys.findUnboundKeys("clients.admin.uris.sign-in", "/sign-in"))
         assertEquals(emptyList<String>(), keys.findUnboundKeys("clients.admin.uris.sign-in.fragment", "#top"))
     }
 
     @Test
-    fun `findUnboundKeys - A key no pattern declares is unbound`() {
+    fun `findUnboundKeys - Report a key no pattern declares as unbound`() {
         assertEquals(
             listOf("ui.mail.background-color"),
             keys.findUnboundKeys("ui.mail.background-color", "#ffffff")
@@ -91,13 +91,13 @@ class DeclaredConfigurationKeysTest {
     }
 
     @Test
-    fun `findUnboundKeys - A key the operator indexed is read as the entry it names`() {
+    fun `findUnboundKeys - Read a key the operator indexed as the entry it names`() {
         assertEquals(emptyList<String>(), keys.findUnboundKeys("rules.user[0].name", "admins"))
         assertEquals(emptyList<String>(), keys.findUnboundKeys("clients.admin.allowed-scopes[0]", "openid"))
     }
 
     @Test
-    fun `findUnboundKeys - The entries of a list are read from the value the key holds`() {
+    fun `findUnboundKeys - Read the entries of a list from the value the key holds`() {
         val rules = listOf(
             mapOf("name" to "admins", "scopes" to listOf("admin:users:read")),
             mapOf("nmae" to "readers", "scopes" to listOf("openid"))
@@ -107,12 +107,12 @@ class DeclaredConfigurationKeysTest {
     }
 
     @Test
-    fun `findUnboundKeys - A list of entries written as a map binds to nothing`() {
+    fun `findUnboundKeys - Bind a list of entries written as a map to nothing`() {
         assertEquals(listOf("rules.user.name"), keys.findUnboundKeys("rules.user.name", "admins"))
     }
 
     @Test
-    fun `findUnboundKeys - An index written where no list is binds to nothing`() {
+    fun `findUnboundKeys - Bind an index written where no list is to nothing`() {
         assertEquals(
             listOf("clients.admin[0].allowed-scopes"),
             keys.findUnboundKeys("clients.admin[0].allowed-scopes", listOf("openid"))
@@ -124,19 +124,19 @@ class DeclaredConfigurationKeysTest {
     }
 
     @Test
-    fun `findUnboundKeys - An index too long to be a number is still read as an index`() {
+    fun `findUnboundKeys - Read an index too long to be a number as an index all the same`() {
         assertEquals(emptyList<String>(), keys.findUnboundKeys("rules.user[99999999999].name", "admins"))
     }
 
     @Test
-    fun `findUnboundKeys - An entry naming nothing under it is a key of its own`() {
+    fun `findUnboundKeys - Read an entry naming nothing under it as a key of its own`() {
         val rules = listOf(mapOf("nmae" to emptyMap<String, Any>()))
 
         assertEquals(listOf("rules.user[0].nmae"), keys.findUnboundKeys("rules.user", rules))
     }
 
     @Test
-    fun `findUnboundKeys - A list of values holds no key of its own`() {
+    fun `findUnboundKeys - Read no key of its own in a list of values`() {
         assertEquals(
             emptyList<String>(),
             keys.findUnboundKeys("clients.admin.allowed-scopes", listOf("openid", "profile"))
@@ -144,7 +144,7 @@ class DeclaredConfigurationKeysTest {
     }
 
     @Test
-    fun `nearestKeyOrNull - A key sharing a word with a declared one is answered by it`() {
+    fun `nearestKeyOrNull - Answer a key sharing a word with a declared one by that one`() {
         assertEquals(
             "templates.clients.default.authorization-flow",
             keys.nearestKeyOrNull("templates.clients.default.flow")
@@ -152,24 +152,24 @@ class DeclaredConfigurationKeysTest {
     }
 
     @Test
-    fun `nearestKeyOrNull - A misspelt segment is corrected where it was written`() {
+    fun `nearestKeyOrNull - Correct a misspelt segment where it was written`() {
         assertEquals("audiences.default.token-audience", keys.nearestKeyOrNull("audiences.default.token-audence"))
         assertEquals("clients.admin.allowed-scopes", keys.nearestKeyOrNull("clients.admin.allowd-scopes"))
         assertEquals("rules.user[1].name", keys.nearestKeyOrNull("rules.user[1].nmae"))
     }
 
     @Test
-    fun `nearestKeyOrNull - A corrected entry keeps the index it was written with`() {
+    fun `nearestKeyOrNull - Keep the index a corrected entry was written with`() {
         assertEquals("rules.user[0].name", keys.nearestKeyOrNull("rules.usr[0].name"))
     }
 
     @Test
-    fun `nearestKeyOrNull - Two keys equally near are answered by the same one every time`() {
+    fun `nearestKeyOrNull - Answer the same one of two keys equally near every time`() {
         assertEquals("clients.admin.allowed-scopes", keys.nearestKeyOrNull("clients.admin.scopes"))
     }
 
     @Test
-    fun `nearestKeyOrNull - A segment the server split into several is answered by all of them`() {
+    fun `nearestKeyOrNull - Answer a segment the server split into several by all of them`() {
         assertEquals(
             "clients.admin.webhooks.authorization.on-failure",
             keys.nearestKeyOrNull("clients.admin.authorization-webhook.on-failure")
@@ -177,17 +177,17 @@ class DeclaredConfigurationKeysTest {
     }
 
     @Test
-    fun `nearestKeyOrNull - A key resembling none of the segments that replaced it is answered by nothing`() {
+    fun `nearestKeyOrNull - Answer nothing for a key resembling none of the segments that replaced it`() {
         assertNull(keys.nearestKeyOrNull("clients.admin.callback.url"))
     }
 
     @Test
-    fun `nearestKeyOrNull - A key nothing resembles is answered by nothing`() {
+    fun `nearestKeyOrNull - Answer nothing for a key nothing resembles`() {
         assertNull(keys.nearestKeyOrNull("ui.mail.background-color"))
     }
 
     @Test
-    fun `nearestKeyOrNull - A key needing a second correction to bind is answered by nothing`() {
+    fun `nearestKeyOrNull - Answer nothing for a key needing a second correction to bind`() {
         assertNull(keys.nearestKeyOrNull("templates.clints.default.flow"))
     }
 }

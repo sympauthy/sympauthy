@@ -564,7 +564,7 @@ class ConsentAwareCollectedClaimManagerTest {
     }
 
     @Test
-    fun `listMissingIdentifierAndRequiredClaimsInFlow - A required claim of the audience must be collected`() =
+    fun `listMissingIdentifierAndRequiredClaimsInFlow - List a required claim of the audience as missing`() =
         runTest {
             val scope = "scope1"
             val required = claimWithConsentScope(scope, audienceId = "storefront", required = true)
@@ -579,7 +579,7 @@ class ConsentAwareCollectedClaimManagerTest {
         }
 
     @Test
-    fun `listMissingIdentifierAndRequiredClaimsInFlow - A required claim no client may read reads as collected`() =
+    fun `listMissingIdentifierAndRequiredClaimsInFlow - Read a required claim no client may read as collected`() =
         runTest {
             val userId = UUID.randomUUID()
             val scope = "scope1"
@@ -607,7 +607,7 @@ class ConsentAwareCollectedClaimManagerTest {
         }
 
     @Test
-    fun `listMissingIdentifierAndRequiredClaimsInFlow - An identifier claim is held to whatever its file says`() =
+    fun `listMissingIdentifierAndRequiredClaimsInFlow - Hold an identifier claim to whatever its file says`() =
         runTest {
             // Neither required, nor collected in the flow, nor under a consented scope: an identifier claim
             // is held to by being what the account signs in with.
@@ -627,7 +627,7 @@ class ConsentAwareCollectedClaimManagerTest {
         }
 
     @Test
-    fun `listMissingIdentifierAndRequiredClaimsInFlow - An identifier claim the sign-up collected is collected`() =
+    fun `listMissingIdentifierAndRequiredClaimsInFlow - Read an identifier claim the sign-up collected as collected`() =
         runTest {
             val identifier = claimWithConsentScope(
                 "scope1",
@@ -683,7 +683,7 @@ class ConsentAwareCollectedClaimManagerTest {
         }
 
     @Test
-    fun `listMissingIdentifierAndRequiredClaimsInFlow - A claim submitted blank is not collected`() =
+    fun `listMissingIdentifierAndRequiredClaimsInFlow - List a claim submitted blank as missing`() =
         runTest {
             // A blank submission writes a row holding null rather than none, so a gate reading the row
             // would be satisfied by a person posting an empty field.
@@ -709,7 +709,7 @@ class ConsentAwareCollectedClaimManagerTest {
         }
 
     @Test
-    fun `listMissingIdentifierAndRequiredClaimsInFlow - A required claim of another audience is not held to`() =
+    fun `listMissingIdentifierAndRequiredClaimsInFlow - Hold a client to no required claim of another audience`() =
         runTest {
             val scope = "scope1"
             val required = claimWithConsentScope(scope, audienceId = "billing", required = true)
@@ -724,7 +724,7 @@ class ConsentAwareCollectedClaimManagerTest {
         }
 
     @Test
-    fun `listMissingIdentifierAndRequiredClaimsInFlow - A required claim of no audience is every audience's`() =
+    fun `listMissingIdentifierAndRequiredClaimsInFlow - Hold every audience to a required claim of no audience`() =
         runTest {
             val scope = "scope1"
             val required = claimWithConsentScope(scope, required = true)
@@ -739,7 +739,7 @@ class ConsentAwareCollectedClaimManagerTest {
         }
 
     @Test
-    fun `listMissingIdentifierAndRequiredClaimsInFlow - A required claim outside the consented scopes`() =
+    fun `listMissingIdentifierAndRequiredClaimsInFlow - List no required claim outside the consented scopes`() =
         runTest {
             val required = claimWithConsentScope("scope1", audienceId = "storefront", required = true)
 

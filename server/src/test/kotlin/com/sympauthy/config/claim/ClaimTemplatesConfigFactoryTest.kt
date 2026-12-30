@@ -93,7 +93,7 @@ class ClaimTemplatesConfigFactoryTest {
     }
 
     @Test
-    fun `provideClaimTemplates - All fields are nullable`() {
+    fun `provideClaimTemplates - Leave unset every field a template does not write`() {
         setUp()
         val templates = listOf(templateProperties(id = "minimal"))
 

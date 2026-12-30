@@ -57,7 +57,7 @@ class InteractiveFlowSessionMfaManagerTest {
     }
 
     @Test
-    fun `getFollowUpSteps - Empty when the account calls for no MFA step`() = runTest {
+    fun `getFollowUpSteps - Return no step when the account calls for no MFA step`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { mfaPassed } returns false
             every { steps } returns listOf(InteractiveFlowStep.SIGN_IN, InteractiveFlowStep.CLAIMS)
@@ -68,7 +68,7 @@ class InteractiveFlowSessionMfaManagerTest {
     }
 
     @Test
-    fun `getFollowUpSteps - Empty when a challenge is already present`() = runTest {
+    fun `getFollowUpSteps - Return no step when a challenge is already present`() = runTest {
         // getRequiredMfaStepOrNull is left unstubbed: reaching the assertion proves it was never consulted.
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { mfaPassed } returns false
@@ -79,7 +79,7 @@ class InteractiveFlowSessionMfaManagerTest {
     }
 
     @Test
-    fun `getFollowUpSteps - Empty when an enrollment is already present`() = runTest {
+    fun `getFollowUpSteps - Return no step when an enrollment is already present`() = runTest {
         // getRequiredMfaStepOrNull is left unstubbed: reaching the assertion proves it was never consulted.
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { mfaPassed } returns false
@@ -106,7 +106,7 @@ class InteractiveFlowSessionMfaManagerTest {
         }
 
     @Test
-    fun `getChallengeFollowUpSteps - Empty when the account is not enrolled, even where MFA is required`() = runTest {
+    fun `getChallengeFollowUpSteps - Return no step for an unenrolled account, even where MFA is required`() = runTest {
         // signedUp is left unstubbed: reaching the assertion proves the account signing up was never consulted.
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { mfaPassed } returns false
@@ -122,7 +122,7 @@ class InteractiveFlowSessionMfaManagerTest {
     }
 
     @Test
-    fun `getChallengeFollowUpSteps - Empty when MFA is disabled`() = runTest {
+    fun `getChallengeFollowUpSteps - Return no step when MFA is disabled`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { mfaPassed } returns false
             every { steps } returns listOf(InteractiveFlowStep.REAUTHENTICATION)
@@ -133,7 +133,7 @@ class InteractiveFlowSessionMfaManagerTest {
     }
 
     @Test
-    fun `getChallengeFollowUpSteps - Empty when an MFA step is already present`() = runTest {
+    fun `getChallengeFollowUpSteps - Return no step when an MFA step is already present`() = runTest {
         // uncheckedMfaConfig and totpManager are left unstubbed: reaching the assertion proves neither was consulted.
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { mfaPassed } returns false
@@ -144,7 +144,7 @@ class InteractiveFlowSessionMfaManagerTest {
     }
 
     @Test
-    fun `getChallengeFollowUpSteps - Empty when the session holds no account`() = runTest {
+    fun `getChallengeFollowUpSteps - Return no step when the session holds no account`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { mfaPassed } returns false
             every { steps } returns listOf(InteractiveFlowStep.REAUTHENTICATION)
@@ -156,7 +156,7 @@ class InteractiveFlowSessionMfaManagerTest {
     }
 
     @Test
-    fun `isMfaPending - True while the account calls for a second factor the session has not passed`() = runTest {
+    fun `isMfaPending - Return true while the account calls for a second factor the session did not pass`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { mfaPassed } returns false
         }
@@ -166,7 +166,7 @@ class InteractiveFlowSessionMfaManagerTest {
     }
 
     @Test
-    fun `isMfaPending - False once the session passed its second factor`() = runTest {
+    fun `isMfaPending - Return false once the session passed its second factor`() = runTest {
         // getRequiredMfaStepOrNull is left unstubbed: reaching the assertion proves it was never consulted.
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { mfaPassed } returns true
@@ -176,7 +176,7 @@ class InteractiveFlowSessionMfaManagerTest {
     }
 
     @Test
-    fun `isMfaPending - False where the account calls for no second factor`() = runTest {
+    fun `isMfaPending - Return false where the account calls for no second factor`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { mfaPassed } returns false
         }
@@ -186,7 +186,7 @@ class InteractiveFlowSessionMfaManagerTest {
     }
 
     @Test
-    fun `isMfaPending - False for a session holding no account`() = runTest {
+    fun `isMfaPending - Return false for a session holding no account`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { mfaPassed } returns false
             every { userId } returns null
@@ -305,7 +305,7 @@ class InteractiveFlowSessionMfaManagerTest {
     }
 
     @Test
-    fun `getFollowUpSteps - Empty once the session passed its second factor, as a passkey signing it in does`() =
+    fun `getFollowUpSteps - Return no step once the session passed its second factor, as a passkey sign-in does`() =
         runTest {
             // getRequiredMfaStepOrNull is left unstubbed: reaching the assertion proves it was never consulted.
             val session = mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns true }
@@ -314,7 +314,7 @@ class InteractiveFlowSessionMfaManagerTest {
         }
 
     @Test
-    fun `getChallengeFollowUpSteps - Empty once a passkey proving the account passed its second factor`() = runTest {
+    fun `getChallengeFollowUpSteps - Return no step once the session passed its second factor`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> { every { mfaPassed } returns true }
 
         assertTrue(manager.getChallengeFollowUpSteps(session).isEmpty())

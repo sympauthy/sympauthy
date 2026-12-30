@@ -28,7 +28,7 @@ class ScopeGrantingRuleManagerTest {
     lateinit var scopeGrantingRuleManager: ScopeGrantingRuleManager
 
     @Test
-    fun `mergeResult - no rule applicable to requested scopes`() {
+    fun `mergeResult - Grant and decline nothing when no rule applies to the requested scopes`() {
         val unruledScope = mockk<EnabledScope>()
         val result = scopeGrantingRuleManager.mergeResult(
             requestedScopes = listOf(unruledScope),
@@ -39,7 +39,7 @@ class ScopeGrantingRuleManagerTest {
     }
 
     @Test
-    fun `mergeResult - decline win over grant at same order`() {
+    fun `mergeResult - Let a decline win over a grant at the same order`() {
         val scope = mockk<EnabledScope>()
 
         val grantRule = mockk<ScopeGrantingRule>()
@@ -69,7 +69,7 @@ class ScopeGrantingRuleManagerTest {
     }
 
     @Test
-    fun `mergeResult - higer order win over lower order`() {
+    fun `mergeResult - Let a higher order win over a lower order`() {
         val scope = mockk<EnabledScope>()
 
         val grantRule = mockk<ScopeGrantingRule>()

@@ -162,7 +162,7 @@ class ClaimsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClaims - Explicit template applied`() {
+    fun `provideClaims - Apply the template a claim names`() {
         val properties = listOf(
             claimProperties(id = "email", type = "email", template = PERSONAL)
         )
@@ -257,7 +257,7 @@ class ClaimsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClaims - Error when referencing nonexistent template`() {
+    fun `provideClaims - Refuse a claim referencing a nonexistent template`() {
         val properties = listOf(
             claimProperties(id = "department", type = "string", template = "nonexistent")
         )
@@ -268,7 +268,7 @@ class ClaimsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClaims - Claim fields override template`() {
+    fun `provideClaims - Override the template with the fields of the claim`() {
         val properties = listOf(
             claimProperties(id = "email", type = "email", template = PERSONAL, enabled = "true")
         )
@@ -281,7 +281,7 @@ class ClaimsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClaims - type is required`() {
+    fun `provideClaims - Require a type`() {
         val properties = listOf(
             claimProperties(id = "department")
         )
@@ -292,7 +292,7 @@ class ClaimsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClaims - group parsed from config`() {
+    fun `provideClaims - Parse the group from the configuration`() {
         val properties = listOf(
             claimProperties(id = "department", type = "string", group = "identity")
         )
@@ -364,7 +364,7 @@ class ClaimsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClaims - verifiedId set from config`() {
+    fun `provideClaims - Set verifiedId from the configuration`() {
         val properties = listOf(
             claimProperties(id = "email", type = "email", template = PERSONAL, verifiedId = "email_verified")
         )
@@ -377,7 +377,7 @@ class ClaimsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClaims - Generated claims are always present and enabled`() {
+    fun `provideClaims - Serve every generated claim, never collected in the flow`() {
         val result = factory.provideClaims(emptyList())
 
         assertInstanceOf(EnabledClaimsConfig::class.java, result)
@@ -394,7 +394,7 @@ class ClaimsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClaims - Generated claims are not duplicated when also in properties`() {
+    fun `provideClaims - Serve a generated claim once when the properties also declare it`() {
         val properties = listOf(
             claimProperties(id = "sub")
         )
@@ -503,7 +503,7 @@ class ClaimsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClaims - collectedInFlow is true when ACL allows user write`() {
+    fun `provideClaims - Collect a claim in the flow when the ACL lets the user write it`() {
         val writableFactory = factoryWithTemplate(
             applicationTemplate().copy(
                 kind = ClaimKind.PERSONAL,
@@ -525,7 +525,7 @@ class ClaimsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClaims - collectedInFlow is false when ACL disallows user write`() {
+    fun `provideClaims - Collect no claim in the flow when the ACL does not let the user write it`() {
         val properties = listOf(
             claimProperties(id = "department", type = "string")
         )
@@ -540,7 +540,7 @@ class ClaimsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClaims - OpenID claim has OPENID_CONNECT origin`() {
+    fun `provideClaims - Give an OpenID claim the OPENID_CONNECT origin`() {
         val properties = listOf(
             claimProperties(id = "email", type = "email", template = PERSONAL, enabled = "true")
         )
@@ -553,7 +553,7 @@ class ClaimsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClaims - Custom claim has CUSTOM origin`() {
+    fun `provideClaims - Give a custom claim the CUSTOM origin`() {
         val properties = listOf(
             claimProperties(id = "department", type = "string")
         )

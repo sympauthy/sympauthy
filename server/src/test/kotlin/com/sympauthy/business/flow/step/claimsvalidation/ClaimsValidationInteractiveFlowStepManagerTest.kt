@@ -508,7 +508,7 @@ class ClaimsValidationInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `validateClaimsByCode - Invalid if the claim no longer holds the value the code was sent to`() = runTest {
+    fun `validateClaimsByCode - Refuse the code if the claim no longer holds the value it was sent to`() = runTest {
         val user = mockk<User>()
         val session = sessionPastItsSecondFactor()
         val media = EMAIL
@@ -545,7 +545,7 @@ class ClaimsValidationInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `validateClaimsByCode - Invalid if no code is matching`() = runTest {
+    fun `validateClaimsByCode - Refuse when no code matches`() = runTest {
         val session = sessionPastItsSecondFactor()
         val media = EMAIL
         val validValidationCode = mockk<ValidationCode> {
@@ -567,7 +567,7 @@ class ClaimsValidationInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `validateClaimsByCode - Invalid if code is expired`() = runTest {
+    fun `validateClaimsByCode - Refuse an expired code`() = runTest {
         val session = sessionPastItsSecondFactor()
         val media = EMAIL
         val validCode = "123456"

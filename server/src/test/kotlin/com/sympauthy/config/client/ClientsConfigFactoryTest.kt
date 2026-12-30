@@ -244,7 +244,7 @@ class ClientsConfigFactoryTest {
         .map { (it as ConfigurationException).key to it.messageId }
 
     @Test
-    fun `provideClients - Clients sharing a receiver both send their authorization callback to it`() = runTest {
+    fun `provideClients - Send the authorization callback of both clients sharing a receiver to it`() = runTest {
         val backend = receiver("backend")
         val factory = factoryReferencing(listOf(backend), apps())
 
@@ -261,7 +261,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Client writing no list inherits the receivers and the policy of its template`() = runTest {
+    fun `provideClients - Give a client writing no list the receivers and the policy of its template`() = runTest {
         val backend = receiver("backend")
         val factory = factoryReferencing(
             listOf(backend), apps(listOf(backend), AuthorizationWebhookOnFailure.FALLBACK_TO_RULES)
@@ -275,7 +275,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Client list replaces the one of its template`() = runTest {
+    fun `provideClients - Replace the list of a template by the one of its client`() = runTest {
         val backend = receiver("backend")
         val other = receiver("other")
         val factory = factoryReferencing(listOf(backend, other), apps(listOf(backend)))
@@ -290,7 +290,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Client writing an empty list references none, and may inherit a policy`() = runTest {
+    fun `provideClients - Reference none for a client writing an empty list, and let it inherit a policy`() = runTest {
         val backend = receiver("backend")
         val factory = factoryReferencing(
             listOf(backend), apps(listOf(backend), AuthorizationWebhookOnFailure.FALLBACK_TO_RULES)
@@ -306,7 +306,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Client referencing an undeclared or repeated receiver is refused`() = runTest {
+    fun `provideClients - Refuse a client referencing an undeclared or repeated receiver`() = runTest {
         val factory = factoryReferencing(listOf(receiver("backend")), apps())
 
         val result = factory.provideClients(
@@ -323,7 +323,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Client referencing two receivers of the authorization callback is refused`() = runTest {
+    fun `provideClients - Refuse a client referencing two receivers of the authorization callback`() = runTest {
         val factory = factoryReferencing(listOf(receiver("backend"), receiver("other")), apps())
 
         val result = factory.provideClients(listOf(clientReferencing("app-a", listOf("backend", "other")))).first()
@@ -335,7 +335,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Client referencing two receivers of the shared-signals callback is refused`() = runTest {
+    fun `provideClients - Refuse a client referencing two receivers of the shared-signals callback`() = runTest {
         val factory = factoryReferencing(
             listOf(receiver("risk", Callback.SHARED_SIGNALS), receiver("other", Callback.SHARED_SIGNALS)),
             apps()
@@ -370,7 +370,7 @@ class ClientsConfigFactoryTest {
         }
 
     @Test
-    fun `provideClients - Client writing a policy no receiver of its follows is refused`() = runTest {
+    fun `provideClients - Refuse a client writing a policy no receiver of its follows`() = runTest {
         val factory = factoryReferencing(listOf(receiver("backend")), apps())
 
         val result = factory.provideClients(
@@ -390,7 +390,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Client naming a template that does not exist is not refused for what it inherits`() =
+    fun `provideClients - Refuse a client naming a nonexistent template for that alone, not for what it inherits`() =
         runTest {
             val factory = factoryReferencing(listOf(receiver("backend")), apps())
 
@@ -407,7 +407,7 @@ class ClientsConfigFactoryTest {
         }
 
     @Test
-    fun `provideClients - Receiver no client references is refused`() = runTest {
+    fun `provideClients - Refuse a receiver no client references`() = runTest {
         val factory = factoryReferencing(listOf(receiver("backend"), receiver("unused")), apps())
 
         val result = factory.provideClients(listOf(clientReferencing("app-a", listOf("backend")))).first()
@@ -416,7 +416,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Client may name a scope this deployment serves`() = runTest {
+    fun `provideClients - Let a client name a scope this deployment serves`() = runTest {
         val factory = factoryServing(
             listOf(ConsentableUserScope("my-scope")),
             clientTemplate(
@@ -437,7 +437,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Client may not name a scope this deployment turned off`() = runTest {
+    fun `provideClients - Refuse a client naming a scope this deployment turned off`() = runTest {
         val factory = factoryServing(
             listOf(DisabledScope("my-scope", ScopeType.CONSENTABLE)),
             clientTemplate(
@@ -455,7 +455,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Client may default to a scope it is allowed`() = runTest {
+    fun `provideClients - Let a client default to a scope it is allowed`() = runTest {
         val factory = factoryServing(
             listOf(ConsentableUserScope("my-scope"), ConsentableUserScope("other-scope")),
             clientTemplate(
@@ -483,7 +483,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Client may not default to a scope outside its allowed scopes`() = runTest {
+    fun `provideClients - Refuse a client defaulting to a scope outside its allowed scopes`() = runTest {
         val factory = factoryServing(
             listOf(ConsentableUserScope("my-scope"), ConsentableUserScope("other-scope")),
             clientTemplate(
@@ -513,7 +513,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Client may not default to a template scope outside its allowed scopes`() = runTest {
+    fun `provideClients - Refuse a client defaulting to a template scope outside its allowed scopes`() = runTest {
         val inherited = ConsentableUserScope("other-scope")
         val factory = factoryServing(
             listOf(ConsentableUserScope("my-scope"), inherited),
@@ -539,7 +539,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Client may not default to a scope its template does not allow`() = runTest {
+    fun `provideClients - Refuse a client defaulting to a scope its template does not allow`() = runTest {
         val allowed = ConsentableUserScope("my-scope")
         val factory = factoryServing(
             listOf(allowed, ConsentableUserScope("other-scope")),
@@ -564,7 +564,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Client is not told a scope is disallowed by a list that lost it to an error`() = runTest {
+    fun `provideClients - Report no disallowed default for a scope the list lost to an error`() = runTest {
         val inherited = ConsentableUserScope("other-scope")
         val factory = factoryServing(
             listOf(ConsentableUserScope("my-scope"), DisabledScope("other-scope", ScopeType.CONSENTABLE)),
@@ -591,7 +591,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Client may inherit a scope of its own audience`() = runTest {
+    fun `provideClients - Let a client inherit a scope of its own audience`() = runTest {
         val inherited = ConsentableUserScope("my-scope", audienceId = "test-audience")
         val factory = factoryServing(
             listOf(inherited),
@@ -615,7 +615,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Client may not default to a template scope of another audience`() = runTest {
+    fun `provideClients - Refuse a client defaulting to a template scope of another audience`() = runTest {
         val inherited = ConsentableUserScope("admin-scope", audienceId = "admin")
         val factory = factoryServing(
             listOf(inherited),
@@ -641,7 +641,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Client may not be allowed a template scope of another audience`() = runTest {
+    fun `provideClients - Refuse a client allowed a template scope of another audience`() = runTest {
         val inherited = ConsentableUserScope("admin-scope", audienceId = "admin")
         val factory = factoryServing(
             listOf(inherited),
@@ -664,7 +664,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Client may not default to a client scope it is allowed`() = runTest {
+    fun `provideClients - Refuse a client defaulting to a client scope it is allowed`() = runTest {
         val factory = factoryServing(
             listOf(ConsentableUserScope("my-scope"), ClientScope("users:claims:read")),
             clientTemplate(
@@ -691,7 +691,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Client allowed every scope may default to any of them`() = runTest {
+    fun `provideClients - Let a client allowed every scope default to any of them`() = runTest {
         val factory = factoryServing(
             listOf(ConsentableUserScope("my-scope")),
             clientTemplate(
@@ -713,7 +713,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Client allowed the refresh_token grant may name offline_access`() = runTest {
+    fun `provideClients - Let a client allowed the refresh_token grant name offline_access`() = runTest {
         val offlineAccess = GrantableUserScope(BuiltInGrantableScopeId.OFFLINE_ACCESS, publishedIn = emptySet())
         val factory = factoryServing(
             listOf(offlineAccess),
@@ -738,7 +738,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Client not allowed the refresh_token grant may not name offline_access`() = runTest {
+    fun `provideClients - Refuse offline_access named by a client not allowed the refresh_token grant`() = runTest {
         val offlineAccess = GrantableUserScope(BuiltInGrantableScopeId.OFFLINE_ACCESS, publishedIn = emptySet())
         val factory = factoryServing(
             listOf(ConsentableUserScope("my-scope"), offlineAccess),
@@ -774,7 +774,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Client not allowed the refresh_token grant may not inherit offline_access`() = runTest {
+    fun `provideClients - Refuse offline_access inherited by a client not allowed the refresh_token grant`() = runTest {
         val offlineAccess = GrantableUserScope(BuiltInGrantableScopeId.OFFLINE_ACCESS, publishedIn = emptySet())
         val factory = factoryServing(
             listOf(offlineAccess),
@@ -801,7 +801,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Client inherits grant types from default template`() = runTest {
+    fun `provideClients - Inherit the grant types of the default template`() = runTest {
         val grantTypes = setOf(GrantType.AUTHORIZATION_CODE)
         val redirectUris = listOf("https://example.com/callback")
 
@@ -827,7 +827,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Client property overrides default template`() = runTest {
+    fun `provideClients - Override the default template with a client property`() = runTest {
         val templateGrantTypes = setOf(GrantType.AUTHORIZATION_CODE)
         val clientGrantTypes = setOf(GrantType.CLIENT_CREDENTIALS)
         val redirectUris = listOf("https://example.com/callback")
@@ -859,7 +859,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Client with explicit template uses that template instead of default`() = runTest {
+    fun `provideClients - Use the template a client names instead of the default one`() = runTest {
         val defaultFlow = mockk<AuthorizationFlow>()
         val customFlow = mockk<AuthorizationFlow>()
         val grantTypes = setOf(GrantType.CLIENT_CREDENTIALS)
@@ -883,7 +883,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Client inherits the return URIs of its template`() = runTest {
+    fun `provideClients - Inherit the return URIs of a client's template`() = runTest {
         passGrantTypesThrough()
         val factory = factory(
             clientTemplate(
@@ -902,7 +902,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Client inherits the post-logout redirect URIs of its template`() = runTest {
+    fun `provideClients - Inherit the post-logout redirect URIs of a client's template`() = runTest {
         passGrantTypesThrough()
         val factory = factory(
             clientTemplate(
@@ -920,7 +920,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Client without authorization_code writing post-logout redirect URIs is refused`() =
+    fun `provideClients - Refuse a client without authorization_code writing post-logout redirect URIs`() =
         runTest {
             passGrantTypesThrough()
             val factory = factory(
@@ -943,7 +943,7 @@ class ClientsConfigFactoryTest {
         }
 
     @Test
-    fun `provideClients - Client without authorization_code inherits no post-logout redirect URIs`() = runTest {
+    fun `provideClients - Inherit no post-logout redirect URIs for a client without authorization_code`() = runTest {
         passGrantTypesThrough()
         val factory = factory(
             clientTemplate(
@@ -960,7 +960,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Client return URI replaces the one of its template`() = runTest {
+    fun `provideClients - Replace the return URI of a template by the one of its client`() = runTest {
         passGrantTypesThrough()
         coEvery { fieldParser.parseUri(any(), any(), any(), any(), any()) } answers { arg(3) }
         val factory = factory(
@@ -981,7 +981,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Client is named by the display name it declares`() = runTest {
+    fun `provideClients - Name a client by the display name it declares`() = runTest {
         passGrantTypesThrough()
         val factory = factory(
             clientTemplate(
@@ -1001,7 +1001,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Client states whether it is first-party or third-party`() = runTest {
+    fun `provideClients - Read whether a client is first-party or third-party`() = runTest {
         passGrantTypesThrough()
         val factory = factory(webTemplate())
         val clients = listOf(
@@ -1018,7 +1018,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Client stating no kind is refused`() = runTest {
+    fun `provideClients - Refuse a client stating no kind`() = runTest {
         passGrantTypesThrough()
         val factory = factory(webTemplate())
         val clients = listOf(clientProperties(id = "partner-app", kind = null, secret = "secret"))
@@ -1029,7 +1029,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Client stating a kind this server does not know is refused`() = runTest {
+    fun `provideClients - Refuse a client stating a kind this server does not know`() = runTest {
         passGrantTypesThrough()
         val factory = factory(webTemplate())
         val clients = listOf(clientProperties(id = "partner-app", kind = "partner", secret = "secret"))
@@ -1040,7 +1040,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Flow declaring no consent page and serving a third-party client is refused once`() = runTest {
+    fun `provideClients - Refuse once a flow declaring no consent page and serving a third-party client`() = runTest {
         passGrantTypesThrough()
         val factory = factory(webTemplate(authorizationFlow = flowWithoutConsentPage()))
         val clients = listOf(
@@ -1054,7 +1054,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Third-party client of a template naming no flow is held to the default template flow`() =
+    fun `provideClients - Hold a third-party client of a template naming no flow to the default template flow`() =
         runTest {
             passGrantTypesThrough()
             val factory = factory(
@@ -1075,7 +1075,7 @@ class ClientsConfigFactoryTest {
         }
 
     @Test
-    fun `provideClients - Flow declaring no consent page may serve a client allowed no authorization_code`() =
+    fun `provideClients - Let a flow declaring no consent page serve a client allowed no authorization_code`() =
         runTest {
             passGrantTypesThrough()
             val factory = factory(
@@ -1093,7 +1093,7 @@ class ClientsConfigFactoryTest {
         }
 
     @Test
-    fun `provideClients - Flow declaring no consent page and serving a client of a prompted audience is refused`() =
+    fun `provideClients - Refuse a flow declaring no consent page and serving a client of a prompted audience`() =
         runTest {
             passGrantTypesThrough()
             val factory = factory(
@@ -1108,7 +1108,7 @@ class ClientsConfigFactoryTest {
         }
 
     @Test
-    fun `provideClients - Flow declaring no consent page may serve the first-party clients of an automatic audience`() =
+    fun `provideClients - Let a flow with no consent page serve the first-party clients of an automatic audience`() =
         runTest {
             passGrantTypesThrough()
             val factory = factory(webTemplate(authorizationFlow = flowWithoutConsentPage()))
@@ -1120,7 +1120,7 @@ class ClientsConfigFactoryTest {
         }
 
     @Test
-    fun `provideClients - Client declaring a blank display name is refused`() = runTest {
+    fun `provideClients - Refuse a client declaring a blank display name`() = runTest {
         passGrantTypesThrough()
         val factory = factory(
             clientTemplate(
@@ -1141,7 +1141,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Referencing default template by name produces error`() = runTest {
+    fun `provideClients - Refuse a client referencing the default template by name`() = runTest {
         val factory = factory(
             clientTemplate(id = "default", allowedGrantTypes = setOf(GrantType.AUTHORIZATION_CODE))
         )
@@ -1158,7 +1158,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Referencing nonexistent template produces error`() = runTest {
+    fun `provideClients - Refuse a client referencing a nonexistent template`() = runTest {
         val factory = factory()
         val clients = listOf(
             clientProperties(id = "my-app", template = "nonexistent", secret = "secret")
@@ -1173,7 +1173,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Client without template and no default requires all fields`() = runTest {
+    fun `provideClients - Require every field of a client without a template and no default`() = runTest {
         val factory = factory()
         val clients = listOf(
             clientProperties(id = "my-app", secret = "secret")
@@ -1185,7 +1185,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Public client inherits public from default template`() = runTest {
+    fun `provideClients - Inherit public from the default template`() = runTest {
         val grantTypes = setOf(GrantType.CLIENT_CREDENTIALS)
 
         passGrantTypesThrough()
@@ -1207,7 +1207,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Client public word that is not a boolean is refused against its key`() = runTest {
+    fun `provideClients - Refuse against its key a client public word that is not a boolean`() = runTest {
         passGrantTypesThrough()
 
         val factory = factory(
@@ -1223,7 +1223,7 @@ class ClientsConfigFactoryTest {
     }
 
     @Test
-    fun `provideClients - Client public reads the words every boolean key reads`() = runTest {
+    fun `provideClients - Read in a client public the words every boolean key reads`() = runTest {
         passGrantTypesThrough()
 
         val factory = factory(

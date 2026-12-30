@@ -1326,7 +1326,7 @@ class OAuth2AuthorizeInteractiveFlowTypeManagerTest {
     }
 
     @Test
-    fun `startAuthorizationWith - Client error takes priority over other errors`() = runTest {
+    fun `startAuthorizationWith - Report the client error before any other`() = runTest {
         setupDefaultFlow()
         coEvery { clientManager.parseRequestedClient(null) } throws businessExceptionOf(
             detailsId = "client.parse_requested.missing"

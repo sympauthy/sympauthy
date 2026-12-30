@@ -45,43 +45,43 @@ class ClaimTest {
     )
 
     @Test
-    fun `origin - OPENID_CONNECT for known OpenID claim id`() {
+    fun `origin - Return OPENID_CONNECT for a known OpenID claim id`() {
         val claim = claim(id = OpenIdConnectClaimId.EMAIL)
         assertEquals(ClaimOrigin.OPENID_CONNECT, claim.origin)
     }
 
     @Test
-    fun `origin - CUSTOM for unknown claim id`() {
+    fun `origin - Return CUSTOM for an unknown claim id`() {
         val claim = claim(id = "custom_field")
         assertEquals(ClaimOrigin.CUSTOM, claim.origin)
     }
 
     @Test
-    fun `isPublishedIn - true for a place the claim names`() {
+    fun `isPublishedIn - Return true for a place the claim names`() {
         val claim = claim(publishedIn = setOf(ClaimPublicationPlace.USERINFO))
         assertTrue(claim.isPublishedIn(ClaimPublicationPlace.USERINFO))
     }
 
     @Test
-    fun `isPublishedIn - false for a place the claim does not name`() {
+    fun `isPublishedIn - Return false for a place the claim does not name`() {
         val claim = claim(publishedIn = setOf(ClaimPublicationPlace.USERINFO))
         assertFalse(claim.isPublishedIn(ClaimPublicationPlace.ID_TOKEN))
     }
 
     @Test
-    fun `isPublishedIn - false for every place when the claim names none`() {
+    fun `isPublishedIn - Return false for every place when the claim names none`() {
         val claim = claim(publishedIn = emptySet())
         ClaimPublicationPlace.entries.forEach { assertFalse(claim.isPublishedIn(it)) }
     }
 
     @Test
-    fun `isPublishedIn - true for a place the claim names, whatever the request named`() {
+    fun `isPublishedIn - Return true for a place the claim names, whatever the request named`() {
         val claim = claim(publishedIn = setOf(ClaimPublicationPlace.USERINFO))
         assertTrue(claim.isPublishedIn(ClaimPublicationPlace.USERINFO, RequestedClaims.NONE))
     }
 
     @Test
-    fun `isPublishedIn - true for an on-request place the request named`() {
+    fun `isPublishedIn - Return true for an on-request place the request named`() {
         val claim = claim(
             publishedIn = emptySet(),
             publishedInWhenRequested = setOf(ClaimPublicationPlace.ID_TOKEN)
@@ -91,7 +91,7 @@ class ClaimTest {
     }
 
     @Test
-    fun `isPublishedIn - false for an on-request place no request named`() {
+    fun `isPublishedIn - Return false for an on-request place no request named`() {
         val claim = claim(
             publishedIn = emptySet(),
             publishedInWhenRequested = setOf(ClaimPublicationPlace.ID_TOKEN)
@@ -100,14 +100,14 @@ class ClaimTest {
     }
 
     @Test
-    fun `isPublishedIn - false for a place the request named and the claim opened to no request`() {
+    fun `isPublishedIn - Return false for a place the request named and the claim opened to no request`() {
         val claim = claim(publishedIn = emptySet(), publishedInWhenRequested = emptySet())
         val requested = RequestedClaims(idTokenClaimIds = setOf("test_claim"), userInfoClaimIds = emptySet())
         assertFalse(claim.isPublishedIn(ClaimPublicationPlace.ID_TOKEN, requested))
     }
 
     @Test
-    fun `isPublishedIn - false where the request named the claim in the other channel`() {
+    fun `isPublishedIn - Return false where the request named the claim in the other channel`() {
         val claim = claim(
             publishedIn = emptySet(),
             publishedInWhenRequested = setOf(ClaimPublicationPlace.ID_TOKEN)
@@ -117,7 +117,7 @@ class ClaimTest {
     }
 
     @Test
-    fun `isPublishedIn - false where the request named another claim`() {
+    fun `isPublishedIn - Return false where the request named another claim`() {
         val claim = claim(
             publishedIn = emptySet(),
             publishedInWhenRequested = setOf(ClaimPublicationPlace.ID_TOKEN)
@@ -127,7 +127,7 @@ class ClaimTest {
     }
 
     @Test
-    fun `isPublishedIn - false for every place on a claim the deployment turned off`() {
+    fun `isPublishedIn - Return false for every place on a claim the deployment turned off`() {
         val claim = disabledClaim()
         ClaimPublicationPlace.entries.forEach {
             assertFalse(claim.isPublishedIn(it), "Disabled claim should not be published in $it")
@@ -135,7 +135,7 @@ class ClaimTest {
     }
 
     @Test
-    fun `isPublishedInWhenRequested - false for every place on a claim the deployment turned off`() {
+    fun `isPublishedInWhenRequested - Return false for every place on a claim the deployment turned off`() {
         val claim = disabledClaim()
         ClaimPublicationPlace.entries.forEach {
             assertFalse(claim.isPublishedInWhenRequested(it), "Disabled claim should not open $it to a request")
@@ -143,13 +143,13 @@ class ClaimTest {
     }
 
     @Test
-    fun `belongsToScope - true when a door opens on consent to the scope`() {
+    fun `belongsToScope - Return true when a door opens on consent to the scope`() {
         val claim = claim(acl = ClaimAcl.SHUT.copy(readableByClient = consentedTo("profile")))
         assertTrue(claim.belongsToScope("profile"))
     }
 
     @Test
-    fun `belongsToScope - true for each scope its doors open on`() {
+    fun `belongsToScope - Return true for each scope its doors open on`() {
         val claim = claim(
             acl = ClaimAcl.SHUT.copy(
                 readableByPerson = consentedTo("profile"),
@@ -161,24 +161,24 @@ class ClaimTest {
     }
 
     @Test
-    fun `belongsToScope - false when no door opens on consent to the scope`() {
+    fun `belongsToScope - Return false when no door opens on consent to the scope`() {
         val claim = claim(acl = ClaimAcl.SHUT.copy(readableByClient = consentedTo("profile")))
         assertFalse(claim.belongsToScope("email"))
     }
 
     @Test
-    fun `belongsToScope - false when no door opens on consent`() {
+    fun `belongsToScope - Return false when no door opens on consent`() {
         val claim = claim(acl = ClaimAcl.SHUT.copy(readableByClient = ClaimAclExpression("true")))
         assertFalse(claim.belongsToScope("profile"))
     }
 
     @Test
-    fun `collectedInFlow - true where the flow's door is opened by any expression`() {
+    fun `collectedInFlow - Return true where the flow's door is opened by any expression`() {
         assertTrue(claim(acl = ClaimAcl.SHUT.copy(collectedInFlow = consentedTo("profile"))).collectedInFlow)
     }
 
     @Test
-    fun `collectedInFlow - false where the flow's door is shut`() {
+    fun `collectedInFlow - Return false where the flow's door is shut`() {
         assertFalse(claim(acl = ClaimAcl.SHUT.copy(readableByPerson = consentedTo("profile"))).collectedInFlow)
     }
 }

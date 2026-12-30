@@ -31,27 +31,27 @@ class ActAsRuleManagerTest {
     )
 
     @Test
-    fun `isActAsAllowed - no rule fails closed`() = runTest {
+    fun `isActAsAllowed - Fail closed without a rule`() = runTest {
         assertFalse(manager().isActAsAllowed(client, emptyList()))
     }
 
     @Test
-    fun `isActAsAllowed - no matching rule fails closed`() = runTest {
+    fun `isActAsAllowed - Fail closed when no rule matches`() = runTest {
         assertFalse(manager(rule(ALLOW, 0, "false")).isActAsAllowed(client, emptyList()))
     }
 
     @Test
-    fun `isActAsAllowed - matching allow rule allows`() = runTest {
+    fun `isActAsAllowed - Allow on a matching allow rule`() = runTest {
         assertTrue(manager(rule(ALLOW, 0, "true")).isActAsAllowed(client, emptyList()))
     }
 
     @Test
-    fun `isActAsAllowed - matching deny rule denies`() = runTest {
+    fun `isActAsAllowed - Deny on a matching deny rule`() = runTest {
         assertFalse(manager(rule(DENY, 0, "true")).isActAsAllowed(client, emptyList()))
     }
 
     @Test
-    fun `isActAsAllowed - deny wins over allow at same order`() = runTest {
+    fun `isActAsAllowed - Let a deny win over an allow at the same order`() = runTest {
         assertFalse(
             manager(
                 rule(ALLOW, 0, "true"),
@@ -61,7 +61,7 @@ class ActAsRuleManagerTest {
     }
 
     @Test
-    fun `isActAsAllowed - higher order allow wins over lower order deny`() = runTest {
+    fun `isActAsAllowed - Let a higher order allow win over a lower order deny`() = runTest {
         assertTrue(
             manager(
                 rule(ALLOW, 1, "true"),
@@ -71,7 +71,7 @@ class ActAsRuleManagerTest {
     }
 
     @Test
-    fun `isActAsAllowed - all expressions of a rule must match`() = runTest {
+    fun `isActAsAllowed - Require every expression of a rule to match`() = runTest {
         assertFalse(manager(rule(ALLOW, 0, "true", "false")).isActAsAllowed(client, emptyList()))
     }
 }

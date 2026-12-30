@@ -299,6 +299,10 @@ value the assertion turns on that never appears; a departure a reader would take
 holding two files to each other, a bundle checked against the sources — is named for what it reads,
 and no shape is set for it.
 
+**A test of the tests.** No test reads `server/src/test` to hold a test to this standard — its name,
+its mood, its shape. Such a test proves nothing the server does; what it would check is read by
+every reviewer of the change that writes the test, and a rule here that drifts is answered there.
+
 **Coverage as a gate.** Kover measures it and nothing turns on the number: the integration suite
 drives the server out of process, so every protocol rule it proves reads as uncovered and the figure
 understates by a margin nothing can compute. Read the report as a map of where no unit test reaches,

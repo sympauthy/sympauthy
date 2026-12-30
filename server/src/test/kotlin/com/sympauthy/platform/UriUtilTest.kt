@@ -15,7 +15,7 @@ class UriUtilTest {
     }
 
     @Test
-    fun `hasLocalHost - Be true for a name or an address reserved for a machine or a local network`() {
+    fun `hasLocalHost - Return true for a name or an address reserved for a machine or a local network`() {
         listOf(
             "http://localhost:8080",
             "http://LOCALHOST",
@@ -47,7 +47,7 @@ class UriUtilTest {
     }
 
     @Test
-    fun `hasLocalHost - Be false for a public name or address`() {
+    fun `hasLocalHost - Return false for a public name or address`() {
         listOf(
             "https://auth.example.com",
             "https://localhost.example.com",

@@ -207,12 +207,12 @@ class PasswordResetInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `isOffered - Offered where the flow names its pages, mail is sent and passwords sign in`() {
+    fun `isOffered - Offer the reset where the flow names its pages, mail is sent and passwords sign in`() {
         assertTrue(manager.isOffered(session, flow))
     }
 
     @Test
-    fun `isOffered - Not offered where the flow names no reset pages`() {
+    fun `isOffered - Offer no reset where the flow names no reset pages`() {
         val withoutReset = InteractiveFlow(
             id = "web",
             signInUri = flow.signInUri,
@@ -225,14 +225,14 @@ class PasswordResetInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `isOffered - Not offered where this server sends no mail`() {
+    fun `isOffered - Offer no reset where this server sends no mail`() {
         every { messageSender.enabled } returns false
 
         assertFalse(manager.isOffered(session, flow))
     }
 
     @Test
-    fun `isOffered - Not offered to a session an invitation sends to the sign-up`() {
+    fun `isOffered - Offer no reset to a session an invitation sends to the sign-up`() {
         every { session.steps } returns listOf(InteractiveFlowStep.SIGN_UP, InteractiveFlowStep.CLAIMS)
 
         assertFalse(manager.isOffered(session, flow))

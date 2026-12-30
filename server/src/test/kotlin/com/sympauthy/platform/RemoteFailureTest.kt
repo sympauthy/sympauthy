@@ -26,28 +26,28 @@ class RemoteFailureTest {
         HttpClientResponseException("Answered $code", HttpResponse.status<Any>(code, "Answered $code"))
 
     @Test
-    fun `isRemoteFailure - Be true for a 5xx`() {
+    fun `isRemoteFailure - Return true for a 5xx`() {
         assertTrue(answered(HttpStatus.SERVICE_UNAVAILABLE).isRemoteFailure())
     }
 
     @Test
-    fun `isRemoteFailure - Be false for a 4xx, which answers what was sent`() {
+    fun `isRemoteFailure - Return false for a 4xx, which answers what was sent`() {
         assertFalse(answered(HttpStatus.BAD_REQUEST).isRemoteFailure())
     }
 
     @Test
-    fun `isRemoteFailure - Be true for a server that cannot be reached, however deep the cause`() {
+    fun `isRemoteFailure - Return true for a server that cannot be reached, however deep the cause`() {
         assertTrue(IllegalStateException("wrapped", ConnectException("Connection refused")).isRemoteFailure())
         assertTrue(HttpClientException("Read Timeout").isRemoteFailure())
     }
 
     @Test
-    fun `isRemoteFailure - Be false for a failure that is not a call's`() {
+    fun `isRemoteFailure - Return false for a failure that is not a call's`() {
         assertFalse(IllegalArgumentException("invalid token").isRemoteFailure())
     }
 
     @Test
-    fun `isRemoteFailure - Be true for a 5xx HttpStatus does not name`() {
+    fun `isRemoteFailure - Return true for a 5xx HttpStatus does not name`() {
         assertTrue(answered(520).isRemoteFailure())
     }
 

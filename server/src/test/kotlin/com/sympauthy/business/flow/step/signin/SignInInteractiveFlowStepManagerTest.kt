@@ -243,7 +243,7 @@ class SignInInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `signInWithPassword - Re-authentication proves the account the gate names`() = runTest {
+    fun `signInWithPassword - Prove the account the gate names on a re-authentication`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
         val observedRequest = observedRequestOf()
         stubSuccessfulCredential()
@@ -262,7 +262,7 @@ class SignInInteractiveFlowStepManagerTest {
 
     @Test
     @Suppress("MaxLineLength")
-    fun `signInWithPassword - Re-authentication in front of a sign-in answers the session the proof signed in`() = runTest {
+    fun `signInWithPassword - Answer the session the proof signed in on a re-authentication in front of a sign-in`() = runTest {
         // A gate put in front of an authorization runs while nobody is signed in: the proof, and nothing
         // here, is what signs the named account in.
         val session = mockk<OnGoingInteractiveFlowSession> { every { this@mockk.userId } returns null }
@@ -282,7 +282,7 @@ class SignInInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `signInWithPassword - Re-authentication rejects a different account and never switches identity`() = runTest {
+    fun `signInWithPassword - Reject a different account on a re-authentication and never switch identity`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> {
             every { this@mockk.userId } returns UUID.randomUUID() // a different, already-fixed user
         }
@@ -301,7 +301,7 @@ class SignInInteractiveFlowStepManagerTest {
 
     @Test
     @Suppress("MaxLineLength")
-    fun `signInWithPassword - Re-authentication in front of a sign-in rejects another account and establishes none`() = runTest {
+    fun `signInWithPassword - Reject another account on a re-authentication in front of a sign-in and establish none`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession> { every { this@mockk.userId } returns null }
         stubSuccessfulCredential()
         val current = reauthenticating(session, UUID.randomUUID())
@@ -337,7 +337,7 @@ class SignInInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `signInWithPassword - Normal sign-in establishes identity and skips the re-authentication branch`() = runTest {
+    fun `signInWithPassword - Establish identity on a normal sign-in and skip re-authentication`() = runTest {
         val session = acceptingAnyUser()
         stubSuccessfulCredential()
         val updated = stubSignedIn(session)
@@ -682,7 +682,7 @@ class SignInInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `signInWithPasskey - Re-authentication proves the account the gate names, passkey included`() = runTest {
+    fun `signInWithPasskey - Prove the account the gate names on a re-authentication, passkey included`() = runTest {
         val session = mockk<OnGoingInteractiveFlowSession>()
         val observedRequest = observedRequestOf()
         stubPasskeyHeld()
@@ -698,7 +698,7 @@ class SignInInteractiveFlowStepManagerTest {
     }
 
     @Test
-    fun `signInWithPasskey - Re-authentication refuses the verified passkey of another account and records nothing`() =
+    fun `signInWithPasskey - Refuse another account's verified passkey on a re-authentication and record nothing`() =
         runTest {
             val session = mockk<OnGoingInteractiveFlowSession> { every { this@mockk.userId } returns null }
             stubPasskeyHeld()
@@ -715,7 +715,7 @@ class SignInInteractiveFlowStepManagerTest {
         }
 
     @Test
-    fun `signInWithPasskey - Re-authentication records against the gate a passkey of another account not verified`() =
+    fun `signInWithPasskey - Record against the gate another account's unverified passkey on a re-authentication`() =
         runTest {
             val session = mockk<OnGoingInteractiveFlowSession>()
             stubPasskeyHeld()

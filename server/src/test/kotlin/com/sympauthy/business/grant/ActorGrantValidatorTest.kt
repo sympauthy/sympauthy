@@ -34,7 +34,7 @@ class ActorGrantValidatorTest {
     }
 
     @Test
-    fun `validateActorGrant - No-op when the grant is not an act-as grant`() = runTest {
+    fun `validateActorGrant - Do nothing when the grant is not an act-as grant`() = runTest {
         val grant = mockk<Grant> {
             every { actorGrantId } returns null
         }

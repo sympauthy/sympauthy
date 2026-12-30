@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test
 class SecurityContextKeyTest {
 
     @Test
-    fun `securityContextKey - One address written two ways keys the same`() {
+    fun `securityContextKey - Key one address written two ways the same`() {
         val expanded = observedRequestOf(ipAddress = "2001:0db8:0000:0000:0000:0000:0000:0001")
         val compressed = observedRequestOf(ipAddress = "2001:db8::1")
 
@@ -26,7 +26,7 @@ class SecurityContextKeyTest {
     }
 
     @Test
-    fun `securityContextKey - An IPv4-mapped address keys as the IPv4 it is`() {
+    fun `securityContextKey - Key an IPv4-mapped address as the IPv4 it is`() {
         val mapped = observedRequestOf(ipAddress = "::ffff:203.0.113.7")
         val plain = observedRequestOf(ipAddress = "203.0.113.7")
 
@@ -35,7 +35,7 @@ class SecurityContextKeyTest {
     }
 
     @Test
-    fun `securityContextKey - Upper and lower case hex in IPv6 key the same`() {
+    fun `securityContextKey - Key upper and lower case hex in IPv6 the same`() {
         val upper = observedRequestOf(ipAddress = "2001:DB8::ABCD")
         val lower = observedRequestOf(ipAddress = "2001:db8::abcd")
 
@@ -43,7 +43,7 @@ class SecurityContextKeyTest {
     }
 
     @Test
-    fun `securityContextKey - A bracketed address keys as the address inside it`() {
+    fun `securityContextKey - Key a bracketed address as the address inside it`() {
         assertEquals(
             observedRequestOf(ipAddress = "2001:db8::1").securityContextKey().fingerprint,
             observedRequestOf(ipAddress = "[2001:db8::1]").securityContextKey().fingerprint
@@ -52,7 +52,7 @@ class SecurityContextKeyTest {
 
     /** A scope id names an interface on the machine, not a different place. */
     @Test
-    fun `securityContextKey - An address with a scope id keys as the address`() {
+    fun `securityContextKey - Key an address with a scope id as the address`() {
         assertEquals(
             observedRequestOf(ipAddress = "2001:db8::1").securityContextKey().fingerprint,
             observedRequestOf(ipAddress = "2001:db8::1%eth0").securityContextKey().fingerprint
@@ -65,14 +65,14 @@ class SecurityContextKeyTest {
      * reach the network.
      */
     @Test
-    fun `securityContextKey - A value that is not an address literal is kept as it stands`() {
+    fun `securityContextKey - Keep a value that is not an address literal as it stands`() {
         val key = observedRequestOf(ipAddress = " not.an.address.at.all ").securityContextKey()
 
         assertEquals("not.an.address.at.all", key.ip)
     }
 
     @Test
-    fun `securityContextKey - Four numeric groups that are not an address are not treated as one`() {
+    fun `securityContextKey - Treat four numeric groups that are not an address as no address`() {
         // 1.2.3.4.5 has five groups and 300.1.1.1 has an octet no address holds. Neither is canonical
         // and neither may be handed to anything that would look it up.
         assertEquals("1.2.3.4.5", observedRequestOf(ipAddress = "1.2.3.4.5").securityContextKey().ip)
@@ -86,7 +86,7 @@ class SecurityContextKeyTest {
      * caller-written header text to the platform's name service, once per sign-in.
      */
     @Test
-    fun `securityContextKey - A colon-bearing value that is not an address is kept as it stands`() {
+    fun `securityContextKey - Keep a colon-bearing value that is not an address as it stands`() {
         for (value in listOf(".:1", ".:.", "...:...", ":1", "12345::1", "1:2:3:4:5:6:7:8:9", "::1::2", "1:")) {
             assertEquals(value, observedRequestOf(ipAddress = value).securityContextKey().ip, value)
         }
@@ -107,7 +107,7 @@ class SecurityContextKeyTest {
     }
 
     @Test
-    fun `securityContextKey - An address it could not canonicalise is bounded too`() {
+    fun `securityContextKey - Bound an address it could not canonicalise too`() {
         val long = "9".repeat(MAX_IP_LENGTH + 500) + ":"
 
         val key = observedRequestOf(ipAddress = long).securityContextKey()
@@ -118,7 +118,7 @@ class SecurityContextKeyTest {
     }
 
     @Test
-    fun `securityContextKey - Two addresses key differently`() {
+    fun `securityContextKey - Key two addresses differently`() {
         assertNotEquals(
             observedRequestOf(ipAddress = "203.0.113.7").securityContextKey().fingerprint,
             observedRequestOf(ipAddress = "203.0.113.8").securityContextKey().fingerprint
@@ -126,7 +126,7 @@ class SecurityContextKeyTest {
     }
 
     @Test
-    fun `securityContextKey - The user agent is part of the key`() {
+    fun `securityContextKey - Key on the user agent as well`() {
         assertNotEquals(
             observedRequestOf(userAgent = "one").securityContextKey().fingerprint,
             observedRequestOf(userAgent = "two").securityContextKey().fingerprint
@@ -138,7 +138,7 @@ class SecurityContextKeyTest {
      * caller sending nothing from keying as one sending "".
      */
     @Test
-    fun `securityContextKey - An absent user agent keys differently from an empty one`() {
+    fun `securityContextKey - Key an absent user agent differently from an empty one`() {
         assertNotEquals(
             observedRequestOf(userAgent = null).securityContextKey().fingerprint,
             observedRequestOf(userAgent = "").securityContextKey().fingerprint
@@ -150,7 +150,7 @@ class SecurityContextKeyTest {
      * end of the address.
      */
     @Test
-    fun `securityContextKey - A user agent cannot be written to look like another address`() {
+    fun `securityContextKey - Keep a user agent from being written to look like another address`() {
         assertNotEquals(
             observedRequestOf(ipAddress = "203.0.113.7", userAgent = "x").securityContextKey().fingerprint,
             observedRequestOf(ipAddress = "203.0.113.7x", userAgent = null).securityContextKey().fingerprint
@@ -158,7 +158,7 @@ class SecurityContextKeyTest {
     }
 
     @Test
-    fun `securityContextKey - The user agent is bounded, and bounded before it is keyed`() {
+    fun `securityContextKey - Bound the user agent, and bound it before it is keyed`() {
         val long = "a".repeat(MAX_USER_AGENT_LENGTH + 500)
 
         val key = observedRequestOf(userAgent = long).securityContextKey()

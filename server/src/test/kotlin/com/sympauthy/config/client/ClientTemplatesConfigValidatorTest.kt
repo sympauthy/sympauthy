@@ -47,7 +47,7 @@ class ClientTemplatesConfigValidatorTest {
     }
 
     @Test
-    fun `validate - Template writing no list may set the policy of every client built from it`() {
+    fun `validate - Let a template writing no list set the policy of every client built from it`() {
         val (templates, errors) = validate(template(null, AuthorizationWebhookOnFailure.FALLBACK_TO_RULES))
 
         assertEquals(emptyList<Pair<String, String>>(), errors)
@@ -58,7 +58,7 @@ class ClientTemplatesConfigValidatorTest {
     }
 
     @Test
-    fun `validate - Template writing a list no receiver of the authorization callback is in may set no policy`() {
+    fun `validate - Refuse the policy of a template writing a list no receiver of the authorization callback is in`() {
         val (_, errors) = validate(template(emptyList(), AuthorizationWebhookOnFailure.FALLBACK_TO_RULES))
 
         assertEquals(
@@ -71,7 +71,7 @@ class ClientTemplatesConfigValidatorTest {
     }
 
     @Test
-    fun `validate - Template listing two receivers of the authorization callback is refused where it wrote them`() {
+    fun `validate - Refuse a template listing two receivers of the authorization callback where it wrote them`() {
         val (_, errors) = validate(template(listOf("backend", "other"), null))
 
         assertEquals(
