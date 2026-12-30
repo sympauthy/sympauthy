@@ -12,7 +12,7 @@ plugins {
 allprojects {
     apply<JavaPlugin>()
 
-    version = "0.5.0"
+    version = "0.5.1"
     group = "com.sympauthy"
 
     repositories {
