@@ -1,5 +1,9 @@
 package com.sympauthy.business.securitycontext
 
+import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import com.sympauthy.config.advanced.DisabledAdvancedConfig
 import com.sympauthy.config.advanced.SecurityContextConfig
 import com.sympauthy.config.advanced.SecurityContextGeoConfig
@@ -16,10 +20,13 @@ import io.mockk.mockk
 import io.mockk.slot
 import io.opentelemetry.api.OpenTelemetry
 import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.slf4j.LoggerFactory
 import java.time.Duration
 import java.time.LocalDateTime
 import java.util.*
@@ -34,6 +41,21 @@ class UserSecurityContextCleanerTest {
     private val jobMetrics = JobMetrics(OpenTelemetry.noop())
 
     private val contextRepository = mockk<UserSecurityContextRepository>(relaxed = true)
+
+    private val written = ListAppender<ILoggingEvent>()
+
+    private val logger = LoggerFactory.getLogger(UserSecurityContextCleaner::class.java) as Logger
+
+    @BeforeEach
+    fun attach() {
+        written.start()
+        logger.addAppender(written)
+    }
+
+    @AfterEach
+    fun detach() {
+        logger.detachAppender(written)
+    }
 
     @Test
     fun `clean - Delete what was last seen before the retention`() = runTest {
@@ -71,6 +93,17 @@ class UserSecurityContextCleanerTest {
         assertEquals(0, cleaner.clean())
 
         coVerify(exactly = 0) { contextRepository.claimExpired(any(), any()) }
+    }
+
+    @Test
+    fun `clean - Say once that it did not run, not at every run`() = runTest {
+        val cleaner = UserSecurityContextCleaner(contextRepository, DisabledAdvancedConfig(emptyList()), jobMetrics)
+
+        cleaner.clean()
+        cleaner.clean()
+
+        val warning = written.list.single { it.level == Level.WARN }
+        assertTrue(warning.formattedMessage.startsWith("Not deleting expired security contexts"))
     }
 
     @Test

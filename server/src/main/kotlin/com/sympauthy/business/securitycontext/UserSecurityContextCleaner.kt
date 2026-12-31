@@ -5,6 +5,7 @@ import com.sympauthy.config.advanced.EnabledAdvancedConfig
 import com.sympauthy.data.securitycontext.UserSecurityContextEntity
 import com.sympauthy.data.securitycontext.UserSecurityContextRepository
 import com.sympauthy.platform.lock.LeasedJob.CLEAN_EXPIRED_USER_SECURITY_CONTEXTS
+import com.sympauthy.platform.log.LatchedWarning
 import com.sympauthy.platform.log.loggerForClass
 import com.sympauthy.platform.telemetry.JobMetrics
 import io.micronaut.transaction.annotation.Transactional
@@ -31,12 +32,15 @@ open class UserSecurityContextCleaner(
 
     private val logger = loggerForClass()
 
+    /** Never cleared: configuration is read once, so a run after the first that skipped would only repeat it. */
+    private val skippedWarning = LatchedWarning(logger)
+
     /**
      * Delete what has expired and answer how many rows went, recorded under [CLEAN_EXPIRED_USER_SECURITY_CONTEXTS].
      *
      * Answers zero without touching the table where the configuration did not parse — the retention is the
      * only thing that says what expired means, and guessing one would delete somebody's history on a number
-     * no operator chose — and says so, because a sweep that never runs keeps addresses indefinitely.
+     * no operator chose — and says so, once, because a sweep that never runs keeps addresses indefinitely.
      */
     suspend fun clean(): Int = deleteExpired().also {
         jobMetrics.recordDeletions(CLEAN_EXPIRED_USER_SECURITY_CONTEXTS.leaseName, "user_security_context", it.toLong())
@@ -50,7 +54,7 @@ open class UserSecurityContextCleaner(
             // Said rather than passed over in silence: this is the one job whose not running keeps personal
             // data past the point an operator asked for it to go, and silence there is indistinguishable
             // from a table that had nothing to delete.
-            logger.warn {
+            skippedWarning.warn {
                 "Not deleting expired security contexts: the configuration did not parse, so no retention " +
                     "says what expired means. Readiness reports which keys are at fault."
             }

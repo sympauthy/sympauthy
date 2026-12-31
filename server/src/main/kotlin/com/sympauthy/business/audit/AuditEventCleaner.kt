@@ -4,6 +4,7 @@ import com.sympauthy.config.audit.AuditConfig
 import com.sympauthy.config.audit.EnabledAuditConfig
 import com.sympauthy.data.audit.AuditEventRepository
 import com.sympauthy.platform.lock.LeasedJob.CLEAN_EXPIRED_AUDIT_EVENTS
+import com.sympauthy.platform.log.LatchedWarning
 import com.sympauthy.platform.log.loggerForClass
 import com.sympauthy.platform.telemetry.JobMetrics
 import io.micronaut.transaction.annotation.Transactional
@@ -27,11 +28,14 @@ open class AuditEventCleaner(
 
     private val logger = loggerForClass()
 
+    /** Never cleared: configuration is read once, so a run after the first that skipped would only repeat it. */
+    private val skippedWarning = LatchedWarning(logger)
+
     /**
      * Delete what has expired and answer how many events went, recorded under [CLEAN_EXPIRED_AUDIT_EVENTS].
      *
-     * Answers zero without touching the table where the configuration did not parse, and says so: no retention
-     * says what expired means, and a sweep that never runs keeps addresses indefinitely.
+     * Answers zero without touching the table where the configuration did not parse, and says so once: no
+     * retention says what expired means, and a sweep that never runs keeps addresses indefinitely.
      */
     suspend fun clean(): Int = deleteExpired().also {
         jobMetrics.recordDeletions(CLEAN_EXPIRED_AUDIT_EVENTS.leaseName, "audit_event", it.toLong())
@@ -40,9 +44,9 @@ open class AuditEventCleaner(
     private suspend fun deleteExpired(): Int {
         val retention = (uncheckedAuditConfig as? EnabledAuditConfig)?.retention
         if (retention == null) {
-            logger.warn {
-                "Not deleting expired security events: the configuration did not parse, so no retention says what " +
-                    "expired means. Readiness reports which keys are at fault."
+            skippedWarning.warn {
+                "Not deleting expired security events: the configuration did not parse, so no retention " +
+                    "says what expired means. Readiness reports which keys are at fault."
             }
             return 0
         }
